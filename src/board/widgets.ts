@@ -1,4 +1,7 @@
 import { alarm, arm } from './alarm.ts';
+import { faces } from './faces.ts';
+import { community } from '../shared/brand/names.ts';
+import { getBuddy } from '../shared/theme/buddy.ts';
 import { timeDigits } from './digits.ts';
 import { select } from '../shared/ui/components.ts';
 import { alarmSounds, elapsed, missedQuietly, nextAlarm, type Of } from './model.ts';
@@ -129,6 +132,12 @@ export function timer(t: Of<'timer'>, view: View) {
     update();
   };
   controls.append(mode, sound);
+  // The buddy who brings the news when time is up.
+  const friend = () => (community ? 'Uno' : (t.buddy ?? getBuddy()));
+  faces(view, 'timer', friend, (id) => {
+    if (id !== 'off') t.buddy = id;
+    changed();
+  });
   let target: Date | undefined;
   let refreshDay = 0;
   function missed(due: number) {
@@ -138,6 +147,7 @@ export function timer(t: Of<'timer'>, view: View) {
     const stamp = end.toDateString() === new Date(Date.now()).toDateString() ? time + ' · ' + date : date + ' · ' + time;
     return alarm({
       message: (t.alarm ? 'Alarm' : 'Time’s up!') + ' · ' + stamp,
+      buddy: friend(),
       due,
       acknowledge() {
         delete t.missedAt;
@@ -171,6 +181,7 @@ export function timer(t: Of<'timer'>, view: View) {
         });
         alert = alarm({
           message: time ? 'Alarm · ' + time : 'Time’s up!',
+          buddy: friend(),
           sound: audible ? (t.sound ?? 'Chime') : undefined,
         });
       }

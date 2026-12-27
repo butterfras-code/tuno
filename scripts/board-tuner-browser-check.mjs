@@ -50,6 +50,7 @@ const tools = page => {
     // The panel's own tools appear when it is pointed at.
     async frame(name) { await panel.hover({ position: { x: 100, y: 60 } }); await page.getByRole('button', { name, exact: true }).click(); await settle(); },
     async set(name, value) { await panel.hover({ position: { x: 100, y: 60 } }); await page.getByLabel(name, { exact: true }).selectOption(value); if (name === 'View') await page.locator(`.tuner-stage[data-view=${value}]`).waitFor(); await settle(); },
+    async pick(id) { await panel.hover({ position: { x: 100, y: 60 } }); await panel.locator('.choose-buddy').click(); await panel.locator(`.pick[data-id=${id}]`).click(); await settle(); },
     async start() { await page.getByRole('button', { name: 'Start mic', exact: true }).click(); await page.waitForFunction(() => window.hear); },
     async size(w, h) { await panel.evaluate((node, [w, h]) => { node.style.width = w + 'px'; node.style.height = h + 'px'; }, [w, h]); await settle(); },
     async hear(cents) {
@@ -135,24 +136,24 @@ await Promise.all([...['dial', 'trail'].map(view => scenario(`sizes-${view}`, { 
   assert.deepEqual(problems, []);
 })),
 
-scenario('choices', {}, async (page, { set, start, hear, panel, press }) => {
+scenario('choices', {}, async (page, { set, start, hear, panel, press, pick }) => {
   await start();
   await hear(null);
-  const options = await page.getByLabel('Tuner buddy', { exact: true }).locator('option').evaluateAll(list => list.map(option => option.value));
+  const options = await panel.locator('.pick').evaluateAll(list => list.map(pick => pick.dataset.id));
   for (const buddy of options.filter(id => id !== 'off')) {
-    await set('Tuner buddy', buddy); await page.waitForTimeout(120);
+    await pick(buddy); await page.waitForTimeout(120);
     const drawn = await page.locator('.tuner-friend .pitch-dog > *').evaluateAll(list => list.filter(node => node.checkVisibility()).length);
     assert.equal(drawn, 1, `${buddy} is drawn once`);
     assert.equal(await page.locator('.tuner-friend .pitch-dog').count(), 1);
   }
-  await set('Tuner buddy', 'off');
+  await pick('off');
   assert(await page.locator('.tuner-friend').isHidden());
   assert.equal(await page.evaluate(() => window.track.readyState), 'live', 'choosing a buddy leaves the microphone on');
   await set('View', 'trail');
   await page.waitForTimeout(900);
   await page.reload();
   await page.locator('.tuner-stage[data-view=trail]').waitFor();
-  assert.equal(await page.getByLabel('Tuner buddy', { exact: true }).inputValue(), 'off');
+  assert.equal(await panel.locator('.choose-buddy').getAttribute('data-id'), 'off');
   await page.getByRole('button', { name: 'Start mic', exact: true }).waitFor();
   // A refused microphone is explained on the panel, clear of the way to try again.
   await page.evaluate(() => { window.deny = true; });

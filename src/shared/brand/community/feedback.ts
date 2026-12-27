@@ -35,6 +35,6 @@ export function animatedUno(_prefix = '', _personal = true, _fixed?: Buddy, _sce
       head.style.transformOrigin = '649px 577px';
       head.style.rotate = `${value && node.dataset.pose !== 'sleep' ? value.cents * .4 * value.amount : 0}deg`;
     },
-    seat: { head: [.5, .5], ground: [.5, .92], rise: 0, awake: 1.05, asleep: .8 },
+    seat: { head: [.5, .5], ground: [.5, .92], rise: 0, awake: 1.05, asleep: .8 } as { head: number[]; ground: number[]; rise: number; awake: number; asleep: number; reach?: number },
     specials: [] as readonly string[], performs: (_act: string) => false, live: true, lasts: 0, onRedraw(_listener: () => void) {}, mouth: () => new DOMPoint(649,585), dispose() {} };
 }

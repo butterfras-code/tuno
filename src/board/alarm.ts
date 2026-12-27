@@ -1,3 +1,4 @@
+import type { Buddy } from '../shared/theme/buddy.ts';
 import type { AlarmSound } from './model.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { actionButton, el } from './ui.ts';
@@ -57,25 +58,25 @@ export function ring() {
 
 // Live finishes share one stop. A missed finish needs its own acknowledgment,
 // even when two timers show exactly the same time.
-type Live = { message: string; sound?: AlarmSound };
-type Missed = { message: string; due: number; acknowledge: () => void };
+type Live = { message: string; buddy: Buddy; sound?: AlarmSound };
+type Missed = { message: string; buddy: Buddy; due: number; acknowledge: () => void };
 type Notice = Live | Missed;
 const briefly = 8000;
 let active: ReturnType<typeof createAlert> | undefined;
 export function alarm(notice: Notice) {
-  const group = (active ??= createAlert());
+  const group = (active ??= createAlert(notice.buddy));
   return group.add(notice);
 }
 
-function createAlert() {
+function createAlert(who: Buddy) {
   // An alarm takes the whole screen's attention. Ending a celebration first also returns focus
   // to the teacher's control, so stopping the alarm lands there again.
   document.querySelector<HTMLDialogElement>('.celebration')?.close();
   const words = keepTyping();
   const panel = el('dialog', 'ui-controls alarm-alert');
   const titles = el('div', 'alarm-titles');
-  // The buddy the teacher practices with looks up and greets. No treat: this is news, not praise.
-  const buddy = animatedUno('time-up-');
+  // The buddy of the timer named first looks up and greets. No treat: this is news, not praise.
+  let buddy = animatedUno('time-up-', false, who);
   const button = actionButton('primary', 'Dismiss', answer);
   const live = new Set<Live>();
   const missed: Missed[] = [];
@@ -96,9 +97,19 @@ function createAlert() {
     titles.style.setProperty('--length', String(Math.max(...[...messages].map((m) => m.length))));
     panel.ariaLabel = [...messages].join(', ');
     button.textContent = silence ? 'Stop alarm' : 'Dismiss';
-    if (panel.open) return;
-    panel.showModal();
-    button.focus();
+    const next = ([...live][0] ?? missed[0]!).buddy;
+    if (panel.open && next === who) return;
+    if (next !== who) {
+      who = next;
+      buddy.dispose();
+      const last = buddy.node;
+      buddy = animatedUno('time-up-', false, who);
+      last.replaceWith(buddy.node);
+    }
+    if (!panel.open) {
+      panel.showModal();
+      button.focus();
+    }
     buddy.pose('rest', true);
     buddy.pose('wag');
   }

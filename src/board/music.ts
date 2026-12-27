@@ -9,6 +9,9 @@ import {
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import { beatDog } from '../official/ui/beat-dog.ts';
 import { select, numberInput } from '../shared/ui/components.ts';
+import { community } from '../shared/brand/names.ts';
+import { getBuddy } from '../shared/theme/buddy.ts';
+import { faces } from './faces.ts';
 import { clamp, type Of } from './model.ts';
 import { tunerPanel } from './tuner.ts';
 import { actionButton, btn, el, labeled, quick, row, sym, toggle, type View } from './ui.ts';
@@ -17,8 +20,10 @@ export function music() {
   const store = createPracticeStore(),
     audio = createAudioController(store);
   document.addEventListener('visibilitychange', () => audio.visibilityChanged(document.hidden));
-  function metronome(d: Of<'metronome'>, { body, changed, controls, dispose }: View) {
-    const dog = beatDog();
+  function metronome(d: Of<'metronome'>, view: View) {
+    const { body, changed, controls, dispose } = view;
+    const companion = () => (community ? 'Uno' : (d.buddy ?? getBuddy()));
+    const dog = beatDog(companion);
     const bpm = numberInput(LIMITS.tempo.min, LIMITS.tempo.max, d.tempo);
     bpm.dataset.hint = bpm.ariaLabel = 'Beats per minute';
     const tapBeat = () => {
@@ -127,6 +132,11 @@ export function music() {
     });
     audioTools.ariaExpanded = 'false';
     controls.append(meter, parts, audioTools);
+    faces(view, 'metronome', companion, (id) => {
+      if (id !== 'off') d.buddy = id;
+      dog.recast();
+      changed();
+    });
     let visible = true;
     const observer = new IntersectionObserver((entries) => {
       visible = entries[0]?.isIntersecting ?? false;

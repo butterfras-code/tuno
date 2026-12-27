@@ -8,7 +8,7 @@ export function createDrummer() {
   return holder;
 }
 
-export function beatDog() {
+export function beatDog(_who?: () => string) {
   const node = document.createElement('div');
   node.className = 'uno uno-animated pulse-dog';
   node.setAttribute('aria-hidden', 'true');
@@ -37,6 +37,7 @@ export function beatDog() {
       const y = move && mode === 'bounce' ? angle * .4 : 0;
       indicator.setAttribute('transform', `translate(${x} ${y})`);
     },
+    recast() { /* One member in this edition. */ },
     dispose() { tap?.cancel(); },
   };
 }

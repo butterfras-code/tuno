@@ -1,5 +1,5 @@
 import { home, print } from '../../official/ui/tuner-art.ts';
-import { clamp, label, marker, n, place, plate, type Grip, type Room, type Setting, type Sound } from './room.ts';
+import { clamp, label, marker, n, place, plate, textWidth, type Grip, type Room, type Setting, type Sound } from './room.ts';
 
 // Degrees of the arc for each cent.
 const SPREAD = 1.14, EDGE = 51;
@@ -43,8 +43,10 @@ export function createDial(back: SVGGElement, front: SVGGElement) {
       }
       for (const side of [-1, 1]) {
         const [x, y] = polar(cx, cy, r, side * EDGE * SPREAD), below = y + thick / 2 + size;
+        const words = side < 0 ? '50 flat' : '50 sharp';
         o += wide ? label(x, below + 12, size - 1, side < 0 ? 'FLAT' : 'SHARP', { weight: 900, name: 'tuner-side' })
-          : label(clamp(x + side * thick * .6, 12, room.w - 12), below + 9, size, side < 0 ? '50 flat' : '50 sharp', { anchor: side < 0 ? 'start' : 'end' });
+          // The bed lies between these two, so they hang outside the scale as far as the room allows.
+          : label(clamp(x + side * Math.max(thick * .6, textWidth(words, size, 800) - 2), 12, room.w - 12), below + 9, size, words, { anchor: side < 0 ? 'start' : 'end' });
       }
       const half = wide ? 6 : 5;
       o += `<path class="tuner-needle" d="M${n(cx - half)} ${n(cy)}L${n(cx - 1.5)} ${n(cy - r + thick / 2)}H${n(cx + 1.5)}L${n(cx + half)} ${n(cy)}Z"/>`;
