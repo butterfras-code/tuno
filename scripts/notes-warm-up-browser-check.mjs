@@ -215,8 +215,8 @@ try {
         assert.match(await outro.locator('.outro-next').innerText(), /fingerings/i);
         await practiceResult(page, 'Retry').click();
       } else await page.locator('[data-invitation="fingering"]').click();
-      assert.equal(await outro.count(), 0);
-      await warmUp(page).waitFor(); assert.equal(await page.locator('.practice-results').isVisible(), false);
+      await warmUp(page).waitFor(); assert.equal(await outro.count(), 0);
+      assert.equal(await page.locator('.practice-results').isVisible(), false);
       await button(page, 'Skip').click(); await toPractice(page); assert.equal(await method(page), 'fingering');
       await page.context().close();
     }),
