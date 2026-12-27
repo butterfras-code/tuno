@@ -202,6 +202,7 @@ async function checkDisplay() {
   for (const [width,height] of [[390,844],[844,390],[3840,2160]]) {
     const intro=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
     await intro.clock.install();await intro.goto(new URL('/notes/',host.url).href);
+    await intro.locator('.activity-setup-toolbar:visible').waitFor();
     await button(intro,await intro.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click();await intro.clock.runFor(100);
     assert.equal(await intro.locator('#home').evaluate(node=>node.classList.contains('is-playing')),false,`${width}: intro retains the regular layout`);
     assert.equal(await intro.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${width}: intro has no horizontal overflow`);

@@ -434,6 +434,7 @@
   opacity: .34;
 }
 #app .chromatic-tug .tug-marks .control {
+  padding-inline: 0;
   position: absolute;
   top: 6px;
   width: 43px;
