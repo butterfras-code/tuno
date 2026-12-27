@@ -140,7 +140,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     systems.node.hidden = inputHint.hidden = roundInput.value !== 'solfege';
     systems.update([available ? preferredSystem : 'fixed']);
     systems.buttons[1]!.disabled = !available;
-    inputHint.textContent = 'Each player uses their written key. Keyless and chromatic ranges use Fixed Do.';
+    inputHint.textContent = 'Each player uses their written key. Keyless ranges and unsupported alterations use Fixed Do.';
   }
   roundInput.onchange = () => {
     try { localStorage.setItem(inputPreference,roundInput.value); } catch { /* Session-only settings. */ }
@@ -654,8 +654,9 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     const keys = ['Q–U = A–G · hold 1/2/3','Z–M = A–G · hold 8/9/0'];
     active.forEach((lane,index) => {
       if (lane.answers.isSolfege) lane.answers.hint(lane.answers.solfege.context);
+      const modifiers = index === 0 ? ' · 1 lower / 3 raise' : ' · 8 lower / 0 raise';
       lane.keyHelp.textContent = lane.answers.isSolfege
-        ? `${seats[index]}: ${index === 0 ? 'Q–U' : 'Z–M'} = Do–Ti · ${lane.answers.solfege.system === 'fixed' ? 'Fixed' : 'Movable'} Do`
+        ? `${seats[index]}: ${index === 0 ? 'Q–U' : 'Z–M'} = Do–Ti · ${lane.answers.solfege.system === 'fixed' ? 'Fixed' : 'Movable'} Do${lane.answers.alteredDegrees() ? modifiers : ''}`
         : `${seats[index]}: ${keys[index]} for ♭/♮/♯.`;
     });
   }
@@ -685,9 +686,12 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     if (lane.session.phase !== 'playing' || lane.session.state !== 'running' || event.timeStamp < lane.inputSince) return;
     const letters = panelIndex === 0 ? leftLetters : rightLetters;
     const index = letters.indexOf(code.slice(3));
-    if (lane.answers.isSolfege) { lane.answers.syllableIndex(index); return; }
     const letter = letterNames[index];
     const codes = modifierCodes[panelIndex]!; const pressed = codes.filter(v => set.has(v));
+    if (lane.answers.isSolfege) {
+      if (pressed.length < 2) lane.answers.syllableIndex(index,pressed[0] === codes[0] ? -1 : pressed[0] === codes[2] ? 1 : 0);
+      return;
+    }
     if (letter && pressed.length < 2) lane.answers.keyboard(letter,pressed[0] === codes[0] ? -1 : pressed[0] === codes[2] ? 1 : 0,pressed.length > 0,lane.session, hint =>
       hint.replace(/[↓→↑]/, arrow => codes[arrow === '↓' ? 0 : arrow === '↑' ? 2 : 1]!.replace('Digit','')).replace(` + ${letter} `, ` + ${letters[letterNames.indexOf(letter)]} `));
   };

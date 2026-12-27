@@ -710,7 +710,7 @@ export function chromaticTug(
         : !allowed && draft.method === 'trombone' ? (slideRestriction(p.pool) || 'Choose Trombone to use slide positions.') + ' Or choose another answer method.'
         : allowed ? setup.unrecorded(source.id) ? 'Your list of saved ranges is full. You can play this one, but its score won’t be kept.' : ''
         : draft.method === 'movable-do'
-          ? 'Movable do needs notes in the key. Restore them or choose another answer method.'
+          ? 'Movable do needs a key and a syllable for every spelling. Change the notes or answer method.'
           : 'These fingerings don’t cover every note. Choose another answer method.';
     message.hidden = !message.textContent;
     store.hidden = presets.some((preset) => preset.id === source.id);

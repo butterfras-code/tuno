@@ -98,7 +98,7 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R11 | Shortest response windows are 1.0, 1.5 and 2.0 seconds for names, fingering and microphone | 4 | Physical answers take longer | Deliberate |
 | R12 | Yard Guard has no microphone | 2 | Speaker bleed and delay | Deliberate |
 | R13 | An instrument input is offered only when its chart covers every note of the chosen range. Notes that Adaptive added do not count | 2 | No unanswerable prompt | Deliberate |
-| R14 | Movable do is offered only when every note belongs to the key | 2 | Seven syllables have no chromatic names | Deliberate |
+| R14 | Movable Do needs a written key and supported degrees | 2 | [Seventeen syllables](#chromatic-solfège) distinguish written functions | Deliberate |
 | R15 | Note Names always shows the same 17 everyday buttons. While a question contains an uncommon name, the buttons of that family show a second name | 2 | A clear board that never moves, and complete scales in every key. Teaching reason: [B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026. For a short time E♯, B♯, C♭ and F♭ had their own buttons in keys that use them |
 | R20 | In Note Names, an uncommon name is also right by its everyday partner: G for F𝄪, E for F♭, F♯ for E𝄪. Everyday names accept only themselves | 5 | [B02 and B08](../pedagogy.md#behavior-catalog) | Owner decision, December 2026 |
 | R21 | In Chromatic Tug, moving the start by semitones and stepping through keys lead to the 15 ordinary major keys. One semitone above G is A♭ | 1 | Common keys first. A theoretical key is a deliberate choice | Owner decision, December 2026 |
@@ -143,7 +143,7 @@ What was made earlier keeps working:
 - **Records keep the written name.** `Practice` stores F𝄪 as the answer when the student gave G, because version 1 history refuses a correct answer with another name. `lastEquivalent` remembers G for the feedback line only. A page also sends a class the written name, so an older class server understands it.
 - **Feedback.** An answer by partner says “Correct! F𝄪 sounds like G.” The exact spelling, a piano key, a fingering and a sung note get ordinary praise.
 - **Keyboard.** Up or Down with a letter works as before. With Shift as well it means 𝄪 or 𝄫, and only where the exercise has one. Shift is read from each key event, so the order does not matter and a release outside the page cannot leave it on. Some keyboards do not report three keys at once. The partner’s ordinary keys always work.
-- **Solfège is unchanged.** Fixed Do and movable Do follow the letter. F𝄪 is Fa in fixed Do, and Sol is wrong, because the syllable follows the written letter. The owner took this as the default in December 2026. A solfège teacher’s view could reopen it.
+- **Solfège follows spelling.** F𝄪 is Fa in traditional fixed Do. Movable Do follows the written degree and its change from the signature.
 - **In a class, nothing tells before the class does.** The relay and the Doghouse show “E♯ sounds like F” beside the server’s own “Correct!”. In teacher-led notes it waits until the teacher reveals the answer. Until then the receipt names the button, “F / E♯”, because the written name alone would tell a student who pressed F that the answer was right (`boardName()`).
 
 ## One accidental at a time
@@ -178,3 +178,42 @@ Every link, class message and version 1 range holds at most one sharp or flat, a
 | `tests/musical-spelling.test.ts` | All 35 spellings in nine octaves, 21 major scales, transposition, naming and refusals. Agreement between module and adapter |
 
 The [fixture guide](../../tests/fixtures/musical-model/README.md) explains when a recording may change.
+
+## Chromatic solfège
+
+In tuNotes choose **Vocal**, a voice and a random pool, then **Solfège → Movable Do**.
+Use 1–7 for Do through Ti. Hold Up or Down before the number to raise or lower
+the written degree. The board keeps each degree in one column (B01, B02).
+Diatonic practice uses one row. An altered range shows the entire layout, with
+unavailable choices disabled by the pool, never by the current question (P01).
+
+| Change | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| Raised | Di | Ri | | Fi | Si | Li | |
+| In key | Do | Re | Mi | Fa | Sol | La | Ti |
+| Lowered | | Ra | Me | | Se | Le | Te |
+
+Count letters from the written tonic, then subtract the signature accidental
+from the printed pitch's accidental. In F major B♭ is Fa and B♮ is Fi. In G major
+F♯ is Ti and F♮ is Te. In C, F♯ and G♭ sound alike but answer Fi and Se (B08).
+Blank cells and offsets beyond one semitone have no answer. They prevent a
+movable selection. Yard Guard skips unsupported additions when growing the
+range. The written tonic stays fixed throughout a drill, including for any Do
+reference. For sung feedback use the same pitchSyllable function with the
+exercise key. Traditional fixed Do uses letters alone. New movable observations
+store doAccidental alongside doLetter so that zero means a natural tonic and
+absence preserves historical letter-only grading.
+
+The 36 UIL 1–3 cards keep their original notes. Additional random pitch pools
+use the existing level 3 sounding limits for each part, with octave treble for
+tenor. C, F and G name the relative major. Start on La when singing minor.
+Natural and descending melodic minor use the signature. Harmonic replaces Sol
+with Si. Ascending melodic replaces Fa and Sol with Fi and Si. These choices
+practice identifying individual notes in random order. They do not play an
+ordered scale. The full 17-spelling pool uses C to fit the everyday note board.
+
+The [UIL choir sight-reading criteria](https://www.uiltexas.org/music/concert-sight-reading/choir-sight-reading-criteria)
+for Level 5 (6A/5A Varsity) permit relative minor modulation and specify stepwise
+approach and departure for the featured alterations. The Level 5 pool adds Fi,
+Si, Di and Te to the major notes for isolated recognition. It does not simulate
+a UIL piece, enforce melodic motion or prescribe middle school repertoire.

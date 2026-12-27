@@ -4,6 +4,7 @@ import type { ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { commonNotes, restoreInstrument, matchingCatalogPreset, normalizePreset, generatedPresetName, presets, selectedPitches } from './domain/presets.ts';
 import type { Preset, PresetSource } from './domain/presets.ts';
 import { refuseLater } from './domain/collection.ts';
+import { movableReady } from './domain/solfege.ts';
 import { expansionPlan } from './engine/adaptive.ts';
 import { pitchLabel, parsePitch, spelling, storable } from './domain/notation.ts';
 import { defaultTimed, validateRules } from './engine/challenge.ts';
@@ -21,7 +22,7 @@ export interface NotesActivity {
   rules: ChallengeRules;
   format: Format;
 }
-const sourceKeys = ['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument','expansion'];
+const sourceKeys = ['drill','id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument','expansion'];
 /** One resolved value for built-ins, custom selections, and incoming links. */
 export function resolveSharedPreset(source: PresetSource, legacySpellings = false): Preset {
   const normalized = normalizePreset(source,{legacySpellings});
@@ -104,6 +105,11 @@ export const notesAdapter: ActivityAdapter<NotesActivity> = {
     if (raw.auto !== undefined && pace !== 'auto') throw new Error('Unexpected automatic pacing settings.');
     if (pace === 'auto' && mode !== 'practice') throw new Error('Automatic pacing requires Practice.');
     const solfege = raw.solfege === undefined ? undefined : choice(raw.solfege,['fixed','movable']);
+    if (solfege === 'movable' && mode !== 'multiplayer') {
+      const range = ranges[0]!, preset = rangePreset(range);
+      if (!movableReady(preset,range.adaptive ? expansionPlan(preset) : []))
+        throw Error('Movable Do needs a key and a supported syllable for every note.');
+    }
     return {mode,ranges,pace,...(solfege ? {solfege} : {}),...(pace === 'auto' ? { auto: validateAuto(raw.auto) } : {}),intro:bool(raw.intro),rules:mode === 'practice' ? defaultTimed : rules,format:choice(raw.format,['turns','pairs','head-to-head'])};
   },
   describe(value) {

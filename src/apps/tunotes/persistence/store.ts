@@ -44,12 +44,13 @@ function unique(values: string[]) { if (new Set(values).size !== values.length) 
 function source(v: unknown): PresetSource {
   refuseLater(v,2);
   if (isVersion2(v)) return readVersion2(v);
-  const o = object(v,['id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument']);
+  const o = object(v,['drill','id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument']);
   const range = array(o.range,2); if (range.length !== 2) fail('A range needs two boundaries.');
   const key = object(o.key,['tonic','fifths','mode']); const tonic = object(key.tonic,['letter','accidental','octave']);
   const canonical = keySignature(keyName({ fifths: integer(key.fifths,-7,7), tonic: { letter: 'C', accidental: 0 }, mode: 'major' }));
   if (key.mode !== 'major' || tonic.letter !== canonical.tonic.letter || tonic.accidental !== canonical.tonic.accidental || tonic.octave !== undefined && tonic.octave !== 4) fail('Invalid key signature.');
   const result: PresetSource = { id: id(o.id), name: string(o.name,80), clef: string(o.clef) as PresetSource['clef'], range: [string(range[0],3),string(range[1],3)], content: string(o.content) as PresetSource['content'], key: canonical, accidentals: string(o.accidentals) as PresetSource['accidentals'], ledgerBelow: o.ledgerBelow === undefined ? undefined : integer(o.ledgerBelow,0,4), ledgerAbove: o.ledgerAbove === undefined ? undefined : integer(o.ledgerAbove,0,4) };
+  if (o.drill !== undefined) Object.assign(result,{drill:string(o.drill)});
   if (o.collection !== undefined) Object.assign(result,{collection:collectionRule(o.collection)});
   if (o.instrument !== undefined) {
     const instrument = catalogInstrumentId(id(o.instrument));
@@ -71,17 +72,18 @@ function observation(v: unknown, version: number, signs: 1 | 2): Observation {
   const p = object(o.pitch,['letter','accidental','octave']);
   if (!letters.includes(p.letter as never) || !['practice','challenge'].includes(String(o.activity))) fail('Invalid observation.');
   const pitch = parseSpelledPitch(pitchCode({ letter: p.letter as Letter, accidental: integer(p.accidental,-signs,signs) as Alteration, octave: integer(p.octave,0,8) }));
-  const a = object(o.answer,['letter','accidental','kind','mask','code','note','matchOctave','instrument','syllable','doLetter']);
+  const a = object(o.answer,['letter','accidental','kind','mask','code','note','matchOctave','instrument','syllable','doLetter','doAccidental']);
   const correct = boolean(o.correct);
   let answer: Observation['answer'];
   if (a.kind === 'unanswered') {
     object(a,['kind']); if (correct || o.activity !== 'practice') fail('Invalid unanswered note.');
     answer = {kind:'unanswered'};
   } else if (a.kind === 'solfege') {
-    object(a,['kind','syllable','doLetter']);
+    object(a,['kind','syllable','doLetter','doAccidental']);
     const syllable = syllables.find(value => value === a.syllable);
     if (!syllable || !letters.includes(a.doLetter as Letter)) fail('Invalid solfège answer.');
-    answer = {kind:'solfege',syllable:syllable!,doLetter:a.doLetter as Letter};
+    answer = {kind:'solfege',syllable:syllable!,doLetter:a.doLetter as Letter,
+      ...(a.doAccidental === undefined ? {} : {doAccidental:integer(a.doAccidental,-1,1) as -1|0|1})};
     if (correct !== acceptsSolfege(pitch,answer)) fail('Invalid solfège observation.');
   } else if (a.kind === 'fingering') {
     const field = version < 7 ? 'mask' : 'code';

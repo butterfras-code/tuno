@@ -1,6 +1,6 @@
 import { trombone, type SlideLayouts } from './trombone.ts';
 import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
-import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
+import { movableReady, degreeAnswer, pitchSyllable, degreeOf, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
 import { micGap, micGapNotice, type MicGap } from './mic-gap.ts';
@@ -84,7 +84,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const effectiveSystem = () => canMove() ? system : 'fixed';
   function answerLabel(pitch: SpelledPitch) {
     const tonic = doLetter();
-    return tonic ? syllableFor(pitch.letter, tonic) : spelling(pitch);
+    return tonic ? pitchSyllable(pitch,movableKey()) : spelling(pitch);
   }
   /** The right sound under another name is close, so say what the staff showed. */
   function missed(session: Practice) {
@@ -96,6 +96,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     return again ? 'Try again' : `That was ${answerLabel(pitch)}.`;
   }
   const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
+  const movableKey = () => effectiveSystem() === 'movable' ? currentPreset?.key : undefined;
   const question = () => {
     if (options.question) return options.question();
     const pitch = options.currentPitch?.();
@@ -103,8 +104,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   };
   const answers = answerControls((value,token) => {
     const tonic = doLetter();
-    accept(tonic ? {kind:'solfege',syllable:syllableFor(value.letter,tonic),doLetter:tonic} : value,token);
-  }, {...options,doLetter,question});
+    accept(tonic ? degreeAnswer(value,movableKey()) : value,token);
+  }, {...options,doLetter,movable: () => !!movableKey(),question});
   const feedback = answerFeedback();
   const status = el('p', 'feedback'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const statusText = el('span');
@@ -262,6 +263,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const chosenRange = (preset: Preset) => options.chosenRange?.() ?? preset;
   /** Whether the current input has a way to give this written note. */
   function canAnswer(pitch: SpelledPitch) {
+    if (method === 'solfege') return !!degreeOf(pitch,movableKey());
     if (method === 'mic') return !currentPreset || microphoneHears({ ...currentPreset, pool: [pitch] }, microphone.soundOffset);
     const chart = method === 'fingering' ? fingeringFor(selectedInstrument.instrument, selectedInstrument.valves) : undefined;
     return !chart || !!chart.pitches[chromatic(pitch)];
@@ -394,8 +396,18 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       get preferredSystem() { return system; },
       get system() { return effectiveSystem(); },
       get movableAvailable() { return canMove(); },
+      get shortcut() {
+        return answers.alteredDegrees() ? '1–7 · ↑ raise · ↓ lower' : 'Tap a syllable or press 1–7.';
+      },
+      get help() {
+        return 'Tap a syllable or press 1–7 for Do through Ti. ' + (effectiveSystem() === 'fixed'
+          ? 'Fixed Do follows the written letter. C is Do even with an accidental.'
+          : 'Do follows the written major key. Hold ↑ to raise a degree or ↓ to lower it. For example, ↑ + 4 is Fi and ↓ + 5 is Se.');
+      },
       get context() {
         const key = currentPreset && !currentPreset.keyless ? spelling(currentPreset.key.tonic) + ' major' : 'No key signature';
+        if (system === 'movable' && !canMove() && currentPreset && !currentPreset.keyless)
+          return key + ' · Fixed Do (unsupported alteration)';
         return key + ' · ' + (effectiveSystem() === 'fixed' ? 'Fixed Do' : 'Movable Do');
       },
       setSystem,
@@ -442,15 +454,16 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     /** The chart the student chose, known before the first note is drawn. */
     get chosenFingering() { return method === 'fingering' ? fingeringFor(selectedInstrument.instrument,selectedInstrument.valves) : undefined; },
     get isFingering() { return supported && method === 'fingering'; },
-    syllableIndex(index: number) {
+    syllableIndex(index: number, offset: Alteration) {
       const tonic = doLetter();
-      if (tonic && index >= 0 && index < 7) answers.letter(letters[(letters.indexOf(tonic)+index)%7]!);
+      if (tonic && index >= 0 && index < 7) answers.letter(letters[(letters.indexOf(tonic)+index)%7]!,offset);
     },
-    syllableKey(event: KeyboardEvent, fresh: boolean) {
+    syllableKey(event: KeyboardEvent, fresh: boolean, arrows: ReadonlySet<string>) {
       const tonic = doLetter();
       if (!tonic || !/^[1-7]$/.test(event.key)) return false;
       event.preventDefault();
-      if (fresh) answers.letter(letters[(letters.indexOf(tonic)+Number(event.key)-1)%7]!);
+      if (fresh && arrows.size <= 1) answers.letter(letters[(letters.indexOf(tonic)+Number(event.key)-1)%7]!,
+        arrows.has('ArrowUp') ? 1 : arrows.has('ArrowDown') ? -1 : 0);
       return true;
     },
     heldKeydown(event: KeyboardEvent) {
