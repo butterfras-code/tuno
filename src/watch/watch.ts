@@ -23,10 +23,20 @@ function clear() {
   action.textContent = 'Your turn';
 }
 
+function destination() {
+  const rhythm = clips[index]!.id === 'rhythm';
+  const name = rhythm ? names.rhythm : names.tunotes;
+  start.href = action.href = rhythm ? '/rhythm/' : '/notes/';
+  start.ariaLabel = 'Start ' + name + ' with Enter, Space or a tap';
+  invitation.textContent = 'Try ' + name;
+  document.querySelector('strong span')!.textContent = name + ' · ';
+  caption.textContent = clips[index]!.caption;
+}
+
 function lost(reason: string) {
   console.error('Autoplay stopped at', reason);
   clear();
-  invitation.textContent = 'Try ' + names.tunotes;
+  destination();
   if (++failures < 3) timer = window.setTimeout(play, 300);
 }
 
@@ -39,7 +49,7 @@ function play() {
   frame.inert = true;
   frame.tabIndex = -1;
   frame.setAttribute('aria-hidden', 'true');
-  frame.src = '/watch/notes/#' + clip.id;
+  frame.src = clip.id === 'rhythm' ? '/watch/rhythm/' : '/watch/notes/#' + clip.id;
   stage.prepend(frame);
   timer = window.setTimeout(() => lost('loading'), 8000);
 }
@@ -52,11 +62,13 @@ window.addEventListener('message', event => {
     previous?.remove();
     previous = undefined;
     action.textContent = 'Your turn';
-    caption.textContent = clips[index]!.caption;
+    destination();
     frame.classList.add('ready');
     stage.classList.add('playing');
     clearTimeout(timer);
     timer = window.setTimeout(() => lost('playback'), 30000);
+  } else if (message === 'perform') {
+    caption.textContent = 'Perform';
   } else if (message === 'finished') {
     // Keep the real results in view during the invitation.
     clearTimeout(timer);
@@ -78,6 +90,12 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     (event.target instanceof HTMLAnchorElement ? event.target : start).click();
   }
+});
+// A change of orientation releases held valves and asks for a new hand.
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  if (clips[index]!.id !== 'hand' || !frame) return;
+  clear();
+  play();
 });
 document.addEventListener('visibilitychange', () => {
   clear();

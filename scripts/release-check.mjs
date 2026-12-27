@@ -70,7 +70,7 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
 }
 
 // Watch has no manifest or offline worker. Its artifacts are separate from the installed apps.
-for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'notes.js', 'notes.css']) {
+for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css']) {
   const bytes = await readFile(new URL('hosted/watch/' + file, dist));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), manifestRelease.watch.checksums[file], file);
 }

@@ -117,12 +117,12 @@ async function buildApp(app) {
           await Promise.all([
             ...Object.entries(allHosted).map(([name, contents]) => writeFile(path.join(hosted, name), contents)),
           ]);
-          if (app.id === 'tunotes') {
-            const folder = path.join(hostedRoot, 'watch/notes');
+          if (app.id === 'tunotes' || app.id === 'rhythm') {
+            const folder = path.join(hostedRoot, 'watch', app.directory);
             await mkdir(folder, { recursive: true });
             const frame = render(
               '<meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; media-src \'none\'; worker-src \'none\'">' +
-              '<link rel="stylesheet" href="/notes/app.css"><link rel="stylesheet" href="../notes.css">',
+              `<link rel="stylesheet" href="/${app.directory}/app.css"><link rel="stylesheet" href="../notes.css">`,
               '<script defer src="../notes.js"></script>');
             await writeFile(path.join(folder, 'index.html'), frame);
           }
@@ -175,7 +175,7 @@ const watch = {
     build.onEnd(async () => {
       const template = await readFile('src/watch/index.html', 'utf8');
       await writeFile(path.join(watch.outdir, 'index.html'), template
-        .replaceAll('{{name}}', names.tunotes));
+        .replaceAll('{{name}}', names.tunotes).replaceAll('{{rhythm}}', names.rhythm));
     });
   } }],
 };
@@ -186,7 +186,7 @@ if (dev) {
 } else {
   const result = await esbuild.build(watch);
   const checksums = {};
-  for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'notes.js', 'notes.css']) {
+  for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css']) {
     checksums[file] = createHash('sha256').update(await readFile(path.join(watch.outdir, file))).digest('hex');
   }
   const releaseFile = path.join(root, 'dist/release.json');

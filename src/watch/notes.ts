@@ -1,53 +1,9 @@
-import { clips, type Clip } from './clips.ts';
+import { notesClips, type Clip } from './clips.ts';
 import { answerButton, readStaff } from './staff.ts';
 
-// Only run inside an opaque sandbox. A direct visit or missing guard cannot boot the app.
-function isolate() {
-  if (self === parent || self.origin !== 'null') throw Error('Missing sandbox');
-  for (const key of ['localStorage', 'sessionStorage']) {
-    const values = new Map<string, string>();
-    Object.defineProperty(window, key, { value: {
-      getItem: (name: string) => values.get(name) ?? null,
-      setItem: (name: string, value: string) => values.set(name, String(value)),
-      removeItem: (name: string) => values.delete(name),
-      clear: () => values.clear(),
-    } });
-  }
-  // Use the app's memory-only session. No database or lock survives a killed tab.
-  for (const key of ['indexedDB', 'AudioContext', 'webkitAudioContext', 'WebSocket', 'fetch']) {
-    Object.defineProperty(window, key, { value: undefined });
-  }
-  for (const key of ['locks', 'mediaDevices']) Object.defineProperty(navigator, key, { value: undefined });
-  Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
-  if ('serviceWorker' in navigator) throw Error('Worker still available');
-  HTMLMediaElement.prototype.play = async () => {};
-  Object.defineProperty(HTMLElement.prototype, 'autofocus', { get: () => false, set() {} });
-  HTMLElement.prototype.focus = () => {};
-}
-
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-async function until<T>(step: string, find: () => T, timeout = 2500) {
-  const end = performance.now() + timeout;
-  do {
-    const found = find();
-    if (found) return found;
-    await wait(30);
-  } while (performance.now() < end);
-  throw Error(step);
-}
-
-// Setup buttons include hidden metadata and labelled staff illustrations.
-function label(node: Node): string {
-  if (!(node instanceof Element)) return node.textContent?.trim() ?? '';
-  if (node.ariaHidden === 'true') return '';
-  return node.ariaLabel ?? Array.from(node.childNodes, label).filter(Boolean).join(' ');
-}
-
-function button(name: string) {
-  return until('button ' + name, () => Array.from(document.querySelectorAll('button')).find(node =>
-    !node.disabled && node.getAttribute('aria-disabled') !== 'true' && node.getClientRects().length &&
-    getComputedStyle(node).visibility === 'visible' && label(node) === name));
-}
+import { isolate, button, wait, until, pointer } from './controls.ts';
+import { trumpet } from './trumpet.ts';
+import { rhythm, SilentClock } from './rhythm.ts';
 
 async function choose(label: string, option: string) {
   const select = await until(label, () => Array.from(document.querySelectorAll('select')).find(node =>
@@ -77,11 +33,14 @@ async function setup(clip: Clip) {
 }
 
 async function play() {
-  isolate();
+  const counts = location.pathname === '/watch/rhythm/';
+  isolate(counts ? SilentClock : undefined);
   const app = document.createElement('script');
-  app.src = '/notes/app.js';
+  app.src = counts ? '/rhythm/app.js' : '/notes/app.js';
   document.body.append(app);
-  const clip = clips.find(item => item.id === location.hash.slice(1));
+  if (counts) return rhythm();
+  if (location.hash === '#hand') return trumpet();
+  const clip = notesClips.find(item => item.id === location.hash.slice(1));
   if (!clip) throw Error('Unknown clip');
   await setup(clip);
   const staff = () => document.querySelector('.practice-play:not([hidden]) .staff-panel > .staff')?.getAttribute('aria-label');
@@ -89,26 +48,7 @@ async function play() {
     await until('countdown', () => document.querySelector('.challenge-scene[data-phase=playing]'), 5500);
   }
   await until('staff', staff);
-  const cursor = document.createElement('div');
-  cursor.id = 'watch-cursor';
-  cursor.append(document.createElement('span'));
-  document.body.append(cursor);
-  let target: HTMLButtonElement | undefined;
-  function point() {
-    if (!target) return;
-    const box = target.getBoundingClientRect();
-    cursor.style.transform = `translate(${box.x + box.width * .62}px, ${box.y + box.height * .62}px)`;
-  }
-  window.addEventListener('resize', () => requestAnimationFrame(point));
-  async function press(name: string) {
-    target = await button(name);
-    point();
-    await wait(410);
-    cursor.classList.add('down');
-    target.click();
-    await wait(140);
-    cursor.classList.remove('down');
-  }
+  const { cursor, press } = pointer();
   parent.postMessage('playing', '*');
   for (let attempt = 1; attempt <= 11; attempt++) {
     await wait(attempt === 1 ? 360 : attempt === 5 ? 1350 : 770);
@@ -135,7 +75,6 @@ async function play() {
     await until('challenge results', () => document.querySelector('#challenge-result:not([hidden]) #challenge-correct')?.textContent === '10');
   }
   cursor.remove();
-  parent.postMessage('finished', '*');
 }
 
-if (self !== parent) void play().catch(error => parent.postMessage({ error: String(error) }, '*'));
+if (self !== parent) void play().then(() => parent.postMessage('finished', '*')).catch(error => parent.postMessage({ error: String(error) }, '*'));

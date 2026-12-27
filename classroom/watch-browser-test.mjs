@@ -31,6 +31,8 @@ try {
   });
   await demo.goto(base + '/watch/');
   await demo.frameLocator('iframe').locator('#practice-counts').filter({hasText:'3 correct / 4 attempts'}).waitFor();
+  await demo.locator('strong b').filter({hasText:'Perform'}).waitFor({timeout:50000});
+  await demo.frameLocator('iframe.ready').locator('#performance-results-heading').filter({hasText:'Performance results'}).waitFor({state:'attached'});
   await demo.close();
   assert.deepEqual(connections, []);
   assert.deepEqual(await seat(), before);

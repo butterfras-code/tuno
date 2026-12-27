@@ -90,6 +90,29 @@ try {
   assert.ok(await rope.isVisible());
   await reviewScreenshot(page, {path:`dist/validation/watch-${engine}/rope.png`});
   const caption = text => page.locator('strong b').filter({ hasText:text }).waitFor({ timeout:9000 });
+  await caption('B♭ Trumpet');
+  const held = frame.locator('.watch-finger[aria-pressed=true]');
+  await held.nth(1).waitFor();
+  assert.deepEqual(await held.evaluateAll(nodes => nodes.map(n => n.ariaLabel)), ['Valve 1','Valve 2']);
+  await held.first().waitFor({ state:'hidden' });
+  await frame.locator('.warm-up-note.is-done').nth(2).waitFor();
+  await frame.locator('.warm-up-note.is-done').nth(3).waitFor();
+  await caption('Counts');
+  const passage = frame.locator('.passage');
+  const exercise = await passage.getAttribute('data-exercise-id');
+  assert.ok(exercise);
+  const rhythm = origin + '/rhythm/';
+  for (const link of ['#start','.control--cta']) assert.equal(await page.locator(link).getAttribute('href'), '/rhythm/');
+  await frame.locator('.counting-totals').filter({hasText:'100%'}).waitFor({state:'attached', timeout:14000});
+  await caption('Perform');
+  assert.equal(await passage.getAttribute('data-exercise-id'), exercise);
+  // A tap lasts only 145 ms. Observe every animation frame instead of sampling
+  // the pad at Playwright’s increasingly spaced locator retries.
+  const performanceFrame = page.frame({url:watch + 'rhythm/'});
+  await performanceFrame.waitForFunction(() => document.querySelector('.pad[aria-pressed=true]'), null,
+    { polling:'raf', timeout:12000 });
+  await frame.locator('#performance-results-heading').filter({hasText:'Performance results'}).waitFor({state:'attached',timeout:12000});
+  assert.equal(await passage.getAttribute('data-exercise-id'), exercise);
   await caption('Bass · Fixed Do');
   await score(1,1);
   assert.match(await frame.locator('.staff-panel > .staff:visible').getAttribute('aria-label'), /^bass clef, .* line from bottom/);
@@ -112,7 +135,7 @@ try {
   console.log('Second loop answering at', Date.now()-began, 'ms');
   assert.deepEqual(errors, []);
   assert.deepEqual(await snapshot(page), before);
-  assert.deepEqual(requests.filter(url => !url.startsWith(watch) && ![notes+'app.js',notes+'app.css'].includes(url)), []);
+  assert.deepEqual(requests.filter(url => !url.startsWith(watch) && ![notes+'app.js',notes+'app.css',rhythm+'app.js',rhythm+'app.css'].includes(url)), []);
   assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY');
 
   await page.emulateMedia({ reducedMotion:'reduce' });

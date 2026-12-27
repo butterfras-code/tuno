@@ -40,3 +40,40 @@
   }
   @keyframes tap { to { scale: 1.8; opacity: 0 } }
 }
+
+/* The real pads own placement, including landscape and resize. */
+.watch-finger::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  top: 92%;
+  left: 50%;
+  width: 48%;
+  height: 160%;
+  border: 3px solid #243d30;
+  border-radius: 99px;
+  background: radial-gradient(ellipse 36% 10% at 50% 13%, #fff8ce 95%, transparent), #ffce55;
+  box-shadow: inset -5px 0 #e29c36;
+  transform: translateX(-50%);
+  opacity: .65;
+  z-index: 3;
+}
+.watch-finger[aria-pressed=true]::after { top: 52%; opacity: .95 }
+@media (prefers-reduced-motion: no-preference) {
+  .watch-finger::after { transition: top 180ms, left 180ms, opacity 180ms }
+}
+.watch-side .watch-finger::after {
+  top: 50%;
+  left: 92%;
+  transform-origin: 50% 0;
+  transform: translateX(-50%) rotate(-90deg);
+}
+.watch-side .watch-finger[aria-pressed=true]::after { left: 52% }
+@media (prefers-reduced-motion: reduce) {
+  .watch-finger::after { top: 64% }
+  .watch-side .watch-finger::after { left: 64% }
+}
+/* Leave room for the count palette and performance pad below the Watch bar. */
+@media (max-height: 580px) and (max-width: 620px) {
+  .watch-passage .rhythm-app :is(.app-header, .level-configuration) { display: none }
+}
