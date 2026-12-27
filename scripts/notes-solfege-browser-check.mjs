@@ -1,10 +1,10 @@
+import { startRound, openRange, openCustom, setKey, setModifiers, useRange, rangeDialog, notesMode, startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
-import { openRange, openCustom, setKey, setModifiers, useRange, rangeDialog, notesMode, startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { vocalPresets } from '../src/apps/tunotes/domain/presets.ts';
 import { pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 
@@ -64,9 +64,7 @@ async function scoreAcrossActivities() {
   await configureMultiplayerNotes(page);
   await page.getByRole('combobox',{name:'Answer with',exact:true}).selectOption('solfege');
   await page.getByRole('group',{name:'Solfège system'}).getByRole('button',{name:'Fixed Do'}).click();
-  await page.getByRole('button',{name:'Start round',exact:true}).click();
-  await page.getByRole('button',{name:'Side by Side'}).click();
-  await page.getByRole('button',{name:'Continue to round'}).click();
+  await startRound(page,'Side by Side');
   await page.getByRole('button',{name:'Ready',exact:true}).click();
   await page.clock.fastForward(3000);
   await page.clock.runFor(50);
@@ -151,9 +149,17 @@ try {
     await page.getByRole('button',{name:'Input method: Solfège, '+(fixed?'Fixed Do':'Movable Do')}).waitFor();
     assert.match(await page.locator('#preset-name').textContent(),new RegExp(voice+' — UIL '+level));
     if (id === 'classroom') {
-      await openCustom(page); await setModifiers(page,[]); await useRange(page);
+      await openCustom(page); await setModifiers(page,[]);
       const start = page.getByRole('button',{name:'Start Practice',exact:true});
-      assert.ok(await start.isEnabled());
+      if (await page.locator('.tug-inline').count()) {
+        await rangeDialog(page).getByRole('button',{name:'Accept',exact:true}).click();
+        assert.ok(await start.isDisabled());
+        assert.equal(await page.locator('.tug-method select').inputValue(),'movable-do');
+        assert.match(await page.locator('.tug-message:visible').innerText(),/Movable do needs notes in the key/);
+      } else {
+        await useRange(page);
+        assert.ok(await start.isEnabled());
+      }
       await page.getByRole('button',{name:'Input method: Solfège, Fixed Do'}).waitFor();
       await openCustom(page); await setKey(page,'D'); await setModifiers(page,['key']); await useRange(page);
       assert.ok(await start.isEnabled());

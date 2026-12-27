@@ -2,6 +2,15 @@ import { presets, stringInstruments } from '../src/apps/tunotes/domain/presets.t
 import { keyAccidental, majorKey, parseSpelling, pitchAt, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { waitNotesSaved } from './notes-storage-helpers.mjs';
 export const rangeDialog = page => page.locator('.range-picker-dialog[open]');
+export async function startRound(page, style) {
+  const start = page.getByRole('button',{name:'Start round',exact:true});
+  const inline = await page.locator('.multiplayer-setup .tug-inline:visible').isVisible();
+  if (!inline) await start.click();
+  const styles = page.getByRole('group',{name:'Play Style',exact:true});
+  if (style) await styles.getByRole('button',{name:style,exact:true}).click();
+  await styles.locator('[aria-pressed=true]').waitFor();
+  await (inline ? start : page.getByRole('button',{name:'Continue to round',exact:true})).click();
+}
 export async function configureMultiplayerNotes(page) {
   const next = page.getByRole('button',{name:'Start round',exact:true});
   for (let remaining = 8; remaining > 0 && await next.isVisible() && Number(await next.getAttribute('data-notes-remaining')) > 0; remaining--) {
@@ -16,9 +25,29 @@ export async function configureMultiplayerNotes(page) {
 }
 export async function openRange(page) {
   if (await rangeDialog(page).isVisible()) return;
+  const toolbar = page.locator('.activity-setup-toolbar:visible');
+  await toolbar.waitFor();
+  if (!await toolbar.getByRole('button',{name:/^Expand notes(?: — .+)?$/}).count()) return expandRange(page);
+  await page.locator('.tug-inline:visible .tug-presets').click();
+  const dialog = rangeDialog(page);
+  for (let i=0; i<2 && await dialog.getAttribute('data-screen') !== 'home'; i++)
+    await dialog.getByRole('button',{name:/^Back to /}).click();
+  await dialog.locator('.range-picker-home').waitFor();
+}
+export async function expandRange(page) {
+  if (await rangeDialog(page).isVisible()) return;
   await page.locator('.activity-setup-toolbar:visible').getByRole('button',{name:/^(?:Choose Notes|Change notes|Expand notes)(?: — .+)?$/}).click();
 }
-export async function choosePreset(page,id,adaptive=false) {
+// Persistence scenarios need an explicit commit without starting a question.
+// The classic picker already commits. Tug accepts the same draft in its expanded view.
+export async function applyDraft(page) {
+  if (await page.locator('.tug-inline:visible').count()) {
+    await expandRange(page);
+    await page.locator('.chromatic-tug:modal').getByRole('button',{name:'Apply',exact:true}).click();
+  }
+  await waitNotesSaved(page);
+}
+export async function choosePreset(page,id,adaptive=false,{commit=true}={}) {
   await notesMode(page,'Practice');
   await openRange(page);
   const dialog = rangeDialog(page);
@@ -35,7 +64,16 @@ export async function choosePreset(page,id,adaptive=false) {
   }
   await dialog.locator(`[data-preset-id="${id}"]`).click();
   await dialog.getByRole('button',{name:adaptive ? 'Yes, let Uno help' : 'Keep this range',exact:true}).click();
-  await waitNotesSaved(page);
+  if (commit) await applyDraft(page);
+}
+export async function chooseSaved(page,name) {
+  await notesMode(page,'Practice');
+  await openRange(page);
+  const dialog = rangeDialog(page);
+  await dialog.getByRole('button',{name:'My Presets',exact:true}).click();
+  await dialog.getByRole('button',{name:new RegExp(name)}).click();
+  await dialog.getByRole('button',{name:'Keep this range',exact:true}).click();
+  await applyDraft(page);
 }
 export async function openCustom(page) {
   if (await rangeDialog(page).isVisible() && await rangeDialog(page).getAttribute('data-screen') === 'Custom') return;
@@ -49,13 +87,13 @@ export async function setKey(page,value) {
   // The dialog's queued close event restores focus to Key. Let it finish before editing a range.
   await rangeDialog(page).locator('[aria-label="Key"][aria-expanded="false"]').waitFor();
 }
-export async function useRange(page) { await rangeDialog(page).getByRole('button',{name:'Accept',exact:true}).click(); }
+export async function useRange(page) { await rangeDialog(page).getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page); }
 export async function saveCustom(page,name) {
   await rangeDialog(page).getByRole('button',{name:'Save Preset',exact:true}).click();
   const dialog = page.getByRole('dialog',{name:'Save Preset',exact:true});
   await dialog.getByLabel('Preset name',{exact:true}).fill(name);
   await dialog.getByRole('button',{name:'Save Preset',exact:true}).click();
-  await waitNotesSaved(page);
+  await applyDraft(page);
 }
 export async function setEndpoint(page,label,pitch) {
   await openCustom(page);
@@ -84,7 +122,14 @@ export async function setModifiers(page,values) {
     if ((await button.getAttribute('aria-pressed') === 'true') !== values.includes(id)) await button.click();
   }
 }
+export const outro = page => page.locator('.tug-outro[open]');
+export function practiceResult(page, action) {
+  const title = { 'Edit setup':'Change notes', Retry:'Practice →' }[action];
+  return outro(page).getByRole('button',{name:title,exact:true})
+    .or(page.getByRole('button',{name:action,exact:true}));
+}
 export async function notesMode(page, name) {
+  if (await outro(page).isVisible()) await outro(page).getByRole('button',{name:'Done',exact:true}).click();
   const control = page.getByRole('navigation',{name:/^(?:tu)?Notes modes$/}).getByRole('button',{name,exact:true});
   await control.click();
   await control.and(page.locator('[aria-pressed="true"]')).waitFor();

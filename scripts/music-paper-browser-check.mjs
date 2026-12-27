@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { startPractice } from './notes-setup-helpers.mjs';
+import { openRange, startPractice } from './notes-setup-helpers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -31,7 +31,7 @@ try {
       const root = page.locator(selector).first();
       await root.waitFor();
       const colors = await root.evaluate(svg=>{
-        const paper = svg.closest('.passage') || svg;
+        const paper = svg.closest('.passage,.tug-score') || svg;
         const line = svg.querySelector('line:not([class])');
         const note = svg.querySelector('.notehead, [data-hollow], [data-rest]');
         return [getComputedStyle(paper).backgroundColor,getComputedStyle(svg).color,getComputedStyle(line).stroke,
@@ -42,9 +42,9 @@ try {
       await reviewScreenshot(page, {path:out+'/'+theme+'-'+label+'.png'});
     }
     await open('/notes/');
-    await check('range','.endpoint-staff:visible');
+    await check('range','.endpoint-staff:visible,.tug-inline:visible .tug-score svg.staff');
     const button = name => page.getByRole('button',{name,exact:true});
-    await button('Choose Notes').click();
+    await openRange(page);
     const band = button('Band instruments');
     await page.mouse.move(0,0);
     const idle = await band.evaluate(el=>getComputedStyle(el).backgroundColor);

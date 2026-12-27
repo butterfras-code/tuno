@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { notesMode, openRange, startPractice } from './notes-setup-helpers.mjs';
+import { notesMode, expandRange as openRange, startPractice } from './notes-setup-helpers.mjs';
 
 const expected = process.argv[2]; assert.ok(['open', 'closed'].includes(expected), 'Say which one to expect: open or closed.');
 const host = process.env.TUNO_URL ? undefined : await hostBuild(), site = process.env.TUNO_URL ?? host.url;

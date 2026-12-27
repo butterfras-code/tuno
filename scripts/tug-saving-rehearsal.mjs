@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { answerName, notesMode, openData, openRange, printedNote, readyForAnswer } from './notes-setup-helpers.mjs';
+import { answerName, notesMode, openData, expandRange as openRange, printedNote, readyForAnswer } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 

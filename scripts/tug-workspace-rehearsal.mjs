@@ -184,6 +184,12 @@ try {
     for (const mode of ['Practice','Challenge','Multi Player']) {
       await notesMode(layout.page,mode);
       await layout.tug.locator('.tug-handle').waitFor();
+      if (mode === 'Practice' && ['chromebook','classroom-small','phone','phone-landscape'].includes(profile.id)) {
+        const row = layout.page.getByRole('group',{name:'Practice Mode',exact:true});
+        const box = await row.boundingBox();
+        assert.ok(box.y >= 0 && box.y+box.height <= profile.viewport.height,profile.id+' pace controls '+JSON.stringify(box));
+        console.log(profile.id,'Practice pacing bottom',Math.ceil(box.y+box.height));
+      }
       assert.ok(await layout.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),profile.id+' '+mode);
     }
   }

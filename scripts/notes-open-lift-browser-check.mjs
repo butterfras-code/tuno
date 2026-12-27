@@ -1,9 +1,9 @@
 // Solo Practice without the Open button: open notes are answered by lifting fingers, by touch and by keyboard.
+import { practiceResult, choosePreset, notesMode, printedNote, setPacing, startPractice } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { choosePreset, notesMode, printedNote, setPacing, startPractice } from './notes-setup-helpers.mjs';
 import { openMethods } from './notes-hand-checks.mjs';
 import { inputInstruments } from '../src/apps/tunotes/domain/input.ts';
 import { chromatic, parsePitch } from '../src/apps/tunotes/domain/notation.ts';
@@ -66,8 +66,8 @@ const attempted = (page, count, timeout = 5000) => page.waitForFunction(count =>
 /** Restart after choosing the instrument so the round begins with fingering input on. */
 async function restart(page) {
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.locator('.practice-results').waitFor();
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await practiceResult(page, 'Retry').waitFor();
+  await practiceResult(page, 'Retry').click();
   await page.locator('.preview-start:visible, .practice-play:visible').first().waitFor();
   if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
   await page.locator('.practice-view[data-screen="playing"] .fingering-input').waitFor();
@@ -163,7 +163,7 @@ try {
         await hand.press(primary(chart, note)); await attempted(page, i); await hand.lift(); await page.waitForTimeout(300);
       }
       await page.getByRole('button', { name: 'Finish', exact: true }).click();
-      await page.locator('.practice-results').waitFor();
+      await practiceResult(page, 'Retry').waitFor();
       const result = page.locator('#result-summary'), before = await result.innerText();
       assert.match(before, new RegExp(`${i - 1} attempts`));
       await page.waitForTimeout(1500);

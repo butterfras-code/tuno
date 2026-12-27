@@ -1,8 +1,8 @@
+import { startRound, startPractice, notesMode, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { startPractice, notesMode, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch();
@@ -18,6 +18,37 @@ try {
       await page.getByRole('button',{name:'Finish',exact:true}).click();
       await page.waitForFunction(() => !document.querySelector('.play-stage'));
       const compact = width <= 760 || width <= 900 && height <= 500;
+      const outro = page.locator('.tug-outro[open]');
+      if (await outro.isVisible()) {
+        const details = outro.getByRole('button',{name:'Round details',exact:true});
+        const fits = async () => {
+          const bounds = await outro.evaluate(dialog => ({
+            wide:dialog.scrollWidth-dialog.clientWidth,
+            outside:[...dialog.querySelectorAll('h2,button,dt,dd')].filter(el=>{
+              const r=el.getBoundingClientRect();
+              return r.width && (r.left < -1 || r.right > innerWidth+1 || r.top < -1 || r.bottom > innerHeight+1);
+            }).map(el=>el.textContent)
+          }));
+          assert.ok(bounds.wide <= 1);
+          assert.deepEqual(bounds.outside,[],width+'×'+height);
+        };
+        assert.equal(await details.isVisible(),answered);
+        assert.equal(await outro.locator('h2:focus').count(),1);
+        await fits();
+        if (answered) {
+          await details.click();
+          assert.deepEqual(await outro.locator('dt:visible').allTextContents(),['Points','Accuracy','Best streak','Average answer','Practice time','Treats']);
+          assert.match(await outro.locator('dd').first().innerText(),/^[01]\.00$/);
+          await fits();
+          await page.keyboard.press('Escape');
+          assert.equal(await details.getAttribute('aria-expanded'),'false');
+        } else {
+          assert.match(await outro.innerText(),/No notes yet/);
+          assert.doesNotMatch(await outro.innerText(),/points|Accuracy|streak|treats/i);
+        }
+        await outro.getByRole('button',{name:'Change notes',exact:true}).click();
+        assert.equal(await page.locator('.tug-inline .tug-handle:focus').count(),1);
+      } else {
       const inspect = async () => page.evaluate(() => {
         const result = document.querySelector('.practice-results');
         const outside = [...result.querySelectorAll('h2,button,strong,summary,.result-uno,.result-treats,#recommendation,.practice-result-details[open] > p')]
@@ -49,6 +80,7 @@ try {
       }
       await page.getByText('Session details',{exact:true}).click();
       await page.getByRole('button',{name:'Edit setup',exact:true}).click();
+      }
       await page.getByRole('button',{name:'Start Practice',exact:true}).waitFor();
       await page.close();
     }
@@ -67,7 +99,7 @@ try {
           await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
         }
         await configureMultiplayerNotes(page);
-        await button('Start round').click();await button('Continue to round').click();await button('End round').click();
+        await startRound(page);await button('End round').click();
       } else {
         if(mode==='Goal') await button('Goal').click();
         await button('Start Challenge').click();await button('Finish').click();
@@ -95,7 +127,7 @@ try {
       } else if(mode !== 'Multi Player') {
         assert.match(await page.locator('#challenge-result').innerText(),/No notes attempted/);
         assert.equal(await page.locator('#challenge-result .practice-result-stats').isVisible(),false);
-        await page.getByText('Round details',{exact:true}).click();await check();
+        await page.locator('#challenge-result').getByText('Round details',{exact:true}).click();await check();
       }
       await page.close();console.log(`${engine}: ${width}×${height} ${mode} results fit.`);
     }

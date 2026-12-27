@@ -1,10 +1,10 @@
+import { applyDraft, answerName, notesMode, openRange, printedNote, rangeDialog, startPractice, useRange } from './notes-setup-helpers.mjs';
 /** Saved ranges in version 2, such as G♯ major: opened and practiced as written, named where they cannot be played, never sent and never rewritten.
  * WRITTEN_SCREENSHOTS=<folder> also saves the screens for review. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
-import { answerName, notesMode, openRange, printedNote, rangeDialog, startPractice, useRange } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -65,10 +65,10 @@ try {
     assert.equal(await rangeDialog(page).locator('[data-preset-id]').count(), rows.length + 1);
     assert.deepEqual(await rangeDialog(page).locator('.range-picker-unread li').allTextContents(), ['“Later study” needs a newer version of tuNotes.']);
     await shot('4-my-presets');
-    await rangeDialog(page).locator('[data-preset-id="custom-a-sharp"]').click(); await rangeDialog(page).getByRole('button', { name: 'Keep this range', exact: true }).click();
+    await rangeDialog(page).locator('[data-preset-id="custom-a-sharp"]').click(); await rangeDialog(page).getByRole('button', { name: 'Keep this range', exact: true }).click(); await applyDraft(page);
     assert.match(await page.locator('#preset-summary').textContent(), /^A♯ Major · A♯3–G𝄪4 /);
     await startPractice(page); await round(page, rows.find(row => row.id === 'a-sharp').notes.split(' '), 6); await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    assert.equal((await untouched(page, 'after another range')).configuration.presetId, study.source.id, 'the choice lasts for the visit');
+    assert.equal((await untouched(page, 'after another range')).configuration.presetId, await page.locator('.tug-inline').count() ? 'custom-a-sharp' : study.source.id, 'only builds that can record version 2 remember the new choice');
 
     await page.reload(); await notesMode(page, 'Practice'); await openRange(page); await rangeDialog(page).getByRole('button', { name: 'Custom', exact: true }).click();
     await useRange(page); await startPractice(page); await waitNotesSaved(page);

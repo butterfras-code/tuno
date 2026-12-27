@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { notesMode, openRange } from './notes-setup-helpers.mjs';
+import { notesMode, expandRange as openRange } from './notes-setup-helpers.mjs';
 
 const touch = process.env.TUNO_BROWSER !== 'firefox';
 const browser = touch ? await chromium.launch({

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { openRange, notesMode } from './notes-setup-helpers.mjs';
+import { expandRange as openRange, notesMode } from './notes-setup-helpers.mjs';
 
 const browser = await chromium.launch(), host = await tugHost();
 try {

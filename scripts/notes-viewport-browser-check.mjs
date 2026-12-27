@@ -1,5 +1,5 @@
+import { startRound, startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
-import { startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir } from 'node:fs/promises';
@@ -82,9 +82,7 @@ try {
         await button(page,'Add player').click();await button(page.getByRole('dialog'),'Save').click();
         await configureMultiplayerNotes(page);
         assert.equal(await button(page,'Start round').isDisabled(),false);
-        await button(page,'Start round').click();
-        await button(page.getByRole('dialog',{name:'Choose a play style'}),mode).click();
-        await button(page,'Continue to round').click();
+        await startRound(page,mode);
       }
       const label=`${engine} ${width}×${height} ${mode}`;
       await check(page,`${label} ready`);
@@ -204,7 +202,7 @@ async function checkDisplay() {
   for (const [width,height] of [[390,844],[844,390],[3840,2160]]) {
     const intro=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
     await intro.clock.install();await intro.goto(new URL('/notes/',host.url).href);
-    await button(intro,'Start Practice').click();await intro.clock.runFor(100);
+    await button(intro,await intro.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click();await intro.clock.runFor(100);
     assert.equal(await intro.locator('#home').evaluate(node=>node.classList.contains('is-playing')),false,`${width}: intro retains the regular layout`);
     assert.equal(await intro.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${width}: intro has no horizontal overflow`);
     const panel=await intro.locator('#notes-practice').boundingBox();
