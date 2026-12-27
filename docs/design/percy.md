@@ -17,7 +17,7 @@ He is a 95 pound black Lab: broad chest, long muzzle, compact folded ears, amber
 
 He takes about six seconds to lie down and fall asleep, and a second and a half to get up. On Show & Tail he goes on breathing. Everywhere else he is still once he is asleep, so a quiet page stays quiet.
 
-[figure.js](../../src/official/shared/ui/percy/figure.js) draws one moment, and [acting.js](../../src/official/shared/ui/percy/acting.js) decides which. The whole scene is one [named drawing](buddy-contract.md#named-drawings). A piece that passes behind another has a place on both sides and shows in one of them.
+[figure.js](../../src/official/shared/ui/percy/figure.js) draws one moment, and [acting.js](../../src/official/shared/ui/percy/acting.js) decides which. The order and timing of the nap are shared with Daisy in [napper.js](../../src/official/shared/ui/storybook/napper.js). The whole scene is one [named drawing](buddy-contract.md#named-drawings). A piece that passes behind another has a place on both sides and shows in one of them.
 
 `tests/percy-story.test.mjs` measures his body through the whole nap and follows both elbows. With reduced motion he holds one still pose for each state.
 

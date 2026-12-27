@@ -31,8 +31,8 @@ export type Scene = (typeof stock)[keyof typeof stock];
 export type StockAct = keyof typeof stock;
 export const stockActs = Object.keys(stock) as StockAct[];
 
-/** Acts that belong to one buddy. A screen asks for them and is ready for a no. */
-export type Special = 'biscuit' | 'wiggle' | 'petting' | 'wrestle';
+/** Acts beyond the stock set. Most belong to one buddy, and a few may share petting. A screen asks for them and is ready for a no. */
+export type Special = 'biscuit' | 'wiggle' | 'petting' | 'wrestle' | 'zoomies';
 export const specials: Record<Buddy, readonly Special[]> = {
   // Catches a biscuit on his bed, shakes it, lies down with it and finishes it.
   Uno: ['biscuit'],
@@ -40,16 +40,15 @@ export const specials: Record<Buddy, readonly Special[]> = {
   Percy: ['wrestle'],
   // Mr. Wiggle Buttz, and leaning into a hand on his head.
   Trooper: ['wiggle', 'petting'],
-  Daisy: [],
+  // Runs flat out round the whole screen, skids, and sits down as if nothing happened. Holds out for a second under a hand, then leans in.
+  Daisy: ['zoomies', 'petting'],
   Ollie: [],
 };
 
 /** Stock acts a buddy cannot do in Storybook yet. Take an act off this list when you draw it. */
 export const gaps: Partial<Record<Buddy, readonly StockAct[]>> = {
-  // Percy and Daisy are still their Classic sprites in Yard Guard. Percy naps between visits on Show & Tail,
-  // which is not yet a quiet minute. Daisy sits awake in place of a nap.
+  // Percy is still his Classic sprite in Yard Guard. He naps between visits on Show & Tail, which is not yet a quiet minute.
   Percy: ['minute', 'watch', 'bark', 'bonk', 'leave'],
-  Daisy: ['sleep', 'minute', 'watch', 'bark', 'bonk', 'leave'],
   Ollie: ['minute'],
 };
 /** Acts with no place for this buddy. Ollie is not in the Yard Guard pack. */
@@ -117,6 +116,8 @@ export interface Companion {
   cushion?(opacity: number | string): string;
   /** He needs his bed to lie down. Where the page has none, as in tuNotes, he sits instead. */
   bedOnly?: boolean;
+  /** The same buddy drawn for a page with no bed, when that is a different view: Daisy turns to face the music. */
+  seated?: Companion;
   asleep: Pose;
   state(value: UnoPose | 'idle'): Pose;
   /** The still pose for reduced motion and result pictures. */

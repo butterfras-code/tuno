@@ -15,8 +15,8 @@ const casts = { companion: companions, beat: beats, drum: drummers, foreman: for
 const missing = (id) => gaps[id] ?? [],
   noPlace = (id) => notApplicable[id] ?? [];
 
-test('Uno and Trooper have the whole stock set', () => {
-  for (const id of ['Uno', 'Trooper']) {
+test('Uno, Trooper and Daisy have the whole stock set', () => {
+  for (const id of ['Uno', 'Trooper', 'Daisy']) {
     assert.deepEqual([...missing(id), ...noPlace(id)], [], id);
     for (const [scene, cast] of Object.entries(casts)) assert.ok(cast[id], `${id} has no ${scene}`);
     for (const act of stockActs) assert.ok(can(id, act), `${id} ${act}`);
@@ -80,9 +80,15 @@ test('every companion act starts where he is, ends, and settles', () => {
   }
 });
 
-test('specials belong to one buddy, and a screen can be told no', () => {
+test('specials belong to one buddy, except petting, and a screen can be told no', () => {
   const all = buddies.flatMap((id) => specials[id]);
-  assert.equal(new Set(all).size, all.length, 'no special is shared');
+  const own = all.filter((act) => act !== 'petting');
+  assert.equal(new Set(own).size, own.length, 'only petting is shared');
   for (const id of buddies) for (const act of all) assert.equal(can(id, act), specials[id].includes(act), `${id} ${act}`);
-  assert.deepEqual(buddies.filter((id) => can(id, 'petting')), ['Trooper']);
+  assert.deepEqual(buddies.filter((id) => can(id, 'petting')), ['Trooper', 'Daisy']);
+  // A buddy who can be petted feels a hand during the quiet minute, and no one else says they do.
+  for (const [id, buddy] of Object.entries(companions)) {
+    const idle = buddy.perform({ value: 'idle', from: buddy.state('rest'), duration: 600, contact: 333, lead: 0, raised: 1, quiet: true });
+    assert.equal(typeof idle.touch === 'function', can(id, 'petting'), id);
+  }
 });

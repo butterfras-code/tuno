@@ -97,7 +97,7 @@ export function createDrummer() {
     if(drawn){own=drumming(drawn);holder.append(own.root)}
     for(const part of seated)part.style.display=id==='Uno'?'':'none';
     if(id==='Uno' || drawn)return;
-    const {root,parts}=id==='Trooper' ? buddyDrawing(id,true) : buddyDrawing(id,flat);
+    const {root,parts}=id==='Trooper' || id==='Daisy' ? buddyDrawing(id,true) : buddyDrawing(id,flat);
     for(const key of ['tail','haunches','forelegs','raised-paws','near-haunch','far-haunch','leg-left','leg-right','paw-left','paw-right','contact'])
       parts.get(key)?.remove();
     if(id==='Ollie'){
@@ -118,7 +118,7 @@ export function createDrummer() {
         paint(classic.part(side+'-paw').firstElementChild!,toes);
       }
     }else{
-      art.setAttribute('transform',id==='Percy'?'translate(102 -5) scale(.28)':id==='Ollie'?'translate(67 -6) scale(.54)':'translate(97 -16) scale(.22)');
+      art.setAttribute('transform',id==='Percy'?'translate(102 -5) scale(.28)':'translate(67 -6) scale(.54)');
       arms.before(art);
       paint(arms.firstElementChild!,coat);
       paint(arms.lastElementChild!,light);

@@ -2,5 +2,6 @@
 import * as Uno from '../uno/story/acting.js';
 import * as Trooper from '../trooper/acting.js';
 import * as Percy from '../percy/acting.js';
+import * as Daisy from '../daisy/acting.js';
 import type { Cast, Companion } from './contract.ts';
-export const companions: Cast<Companion> = { Uno, Trooper, Percy };
+export const companions: Cast<Companion> = { Uno, Trooper, Percy, Daisy };

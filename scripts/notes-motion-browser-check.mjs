@@ -145,7 +145,7 @@ async function exercise(theme) {
       // much smaller than the treat, in the drawing's own units.
       const held = (path,x,y,slack) => [0,slack,-slack].some(dy => path.isPointInFill(new DOMPoint(x,y+dy)));
       const classic = document.documentElement.dataset.theme === 'classic';
-      if (['Trooper','Percy'].includes(node.dataset.buddy) && !classic) {
+      if (['Trooper','Percy','Daisy'].includes(node.dataset.buddy) && !classic) {
         const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
         return {dog:node.dataset.buddy,inside:[...node.querySelectorAll('[id$="-jaw"] path')].some(path => {
           if (!path.checkVisibility()) return false;
@@ -209,7 +209,7 @@ async function exercise(theme) {
   const expression = () => dog.evaluate(node => node.dataset.buddy==='Ollie' ? {
     jaw:node.querySelector('[id$="-Muzzle-and-jaw-Mouth"]').getAttribute('d'),
     gaze:[...node.querySelectorAll('[id$="-pupil"]')].map(eye=>eye.getAttribute('d')),
-  } : ['Trooper','Percy'].includes(node.dataset.buddy) && document.documentElement.dataset.theme!=='classic' ? {
+  } : ['Trooper','Percy','Daisy'].includes(node.dataset.buddy) && document.documentElement.dataset.theme!=='classic' ? {
     jaw:[...node.querySelectorAll('[id$="-jaw"] path')].map(path=>path.getAttribute('d')).join(),
     gaze:[...node.querySelectorAll('[id$="-gaze-near"],[id$="-gaze-far"],[id*="-gaze-eye-"]')].map(eye=>eye.getAttribute('transform')),
   } : ({
@@ -269,10 +269,10 @@ async function exercise(theme) {
       assert.ok(raised.toes < lowered.toes,'Percy lowers his paw after the catch');
     }
     assert.notEqual(recovered.jaw,catching.jaw);
-    const drawn = ['Trooper','Percy'].includes(buddy) && await page.locator('html').getAttribute('data-theme')!=='classic';
+    const drawn = ['Trooper','Percy','Daisy'].includes(buddy) && await page.locator('html').getAttribute('data-theme')!=='classic';
     if (buddy==='Ollie' || drawn) assert.notDeepEqual(recovered.gaze,catching.gaze);
     else assert.deepEqual(recovered.gaze,['translate(0 0)','translate(0 0)']);
-    // Storybook Trooper crunches his ice cube before it is gone, and Percy his biscuit.
+    // Storybook Trooper crunches his ice cube before it is gone, and Percy and Daisy their biscuits.
     if (drawn) await tick(3200);
     assert.equal(await dog.locator('.treat').isVisible(),false);
     await choose('Uno');

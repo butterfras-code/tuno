@@ -9,6 +9,7 @@ import { foremen } from '../src/official/shared/ui/storybook/foremen.ts';
 import { guards } from '../src/official/shared/ui/storybook/guards.ts';
 import { play } from '../src/official/shared/ui/percy-wrestle.js';
 import { wiggle, LENGTH } from '../src/official/shared/ui/trooper/wiggle.js';
+import { LENGTH as ZOOMIES, zoomies } from '../src/official/shared/ui/daisy/zoomies.js';
 import { drawings, nameOf, run, shape } from './story-drawing.mjs';
 
 const pulse = (t, every) => Math.max(0, Math.sin(t / every));
@@ -67,14 +68,15 @@ test('each guard keeps his shapes on watch and on the way home', () => {
     run(seen, `${id} getting up`, GONE, (t) => leaves(t, 5000 + t).seated);
     run(seen, `${id} going home`, GONE, (t) => leaves(t, 5000 + t).moving);
   }
-  assert.deepEqual(seen.names(), names(guards, 'guard', ['trooper/guard/standing', 'trooper/walk', 'uno/trot']));
+  assert.deepEqual(seen.names(), names(guards, 'guard', ['daisy/walk', 'trooper/guard/standing', 'trooper/walk', 'uno/trot']));
 });
 
 test('the specials keep their shapes too', () => {
   const seen = drawings();
   run(seen, 'wiggle', LENGTH, wiggle);
+  run(seen, 'zoomies', ZOOMIES, zoomies);
   run(seen, 'pig wrestle, in frames', 180, (frame) => play(frame, true), 0.25);
-  assert.deepEqual(seen.names(), ['percy/wrestle', 'trooper/wiggle', 'trooper/wiggle/standing']);
+  assert.deepEqual(seen.names(), ['daisy/zoomies', 'percy/wrestle', 'trooper/wiggle', 'trooper/wiggle/standing']);
 });
 
 test('a mistake in a drawing is caught, nesting included', () => {
