@@ -39,7 +39,7 @@ export const rehearsals = [
   'continued-practice-browser-test.mjs held',
   'continued-practice-browser-test.mjs inputs',
   'hot-dog-browser-test.mjs',
-  'mixed-version-rehearsal.mjs',
+  'mixed-version-rehearsal.mjs --previous 82e9a5ab3a625404ace68cc2cfcba1c9fe3af023',
   'survival-lifecycle-test.mjs',
   'continued-practice-browser-test.mjs traffic',
   'teacher-clarity-browser-test.mjs',

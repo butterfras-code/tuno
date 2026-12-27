@@ -2,9 +2,9 @@
 // Starts its own local servers. Never contacts a hosted room.
 //
 //   npm run build:official
-//   node classroom/mixed-version-rehearsal.mjs [--previous <ref>] [--candidate <ref>] [--case <text>]
+//   node classroom/mixed-version-rehearsal.mjs --previous <SHA> [--candidate <ref>] [--case <text>]
 //
-// The previous release is the recorded baseline unless you name another. It is built once, outside the checkout.
+// The named previous release is built once, outside the checkout.
 // The candidate is this checkout's dist/ and class server unless you name a ref. TUNO_BROWSER=firefox selects Firefox.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -29,8 +29,22 @@ import { captureRhythm } from '../src/apps/rhythm-walk/sharing.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const baseline = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/classroom/baseline-82e9a5a.json'), 'utf8'));
-const { values: options } = parseArgs({ options: { previous: { type: 'string', default: baseline.commit }, candidate: { type: 'string' }, case: { type: 'string', default: '' } } });
+const { values: options } = parseArgs({ options: { previous: { type: 'string' }, candidate: { type: 'string' }, case: { type: 'string', default: '' } } });
 const run = (command, args, cwd = root) => execFileSync(command, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28 });
+
+// Pin expectations independently of what the pages or server actually send during the test.
+const releases = new Map([
+  // The recorded baseline predates format declarations and uses the original relay.
+  [baseline.commit, []],
+  // src/shared/classroom/formats.ts in this release declares these for both pages and the Worker.
+  ['81ce5cad2840a948a6f3b630c97d7d0d03f322d0', ['range-collection-1', 'team-survival-1', 'uncommon-names-1', 'level-meter-1']],
+]);
+if (!/^[0-9a-f]{8,40}$/i.test(options.previous ?? '')) throw Error('Pass --previous <release SHA> (8–40 hex digits), never a branch name.');
+const matches = [...releases.keys()].filter(sha => sha.startsWith(options.previous.toLowerCase()));
+if (matches.length !== 1) throw Error('Unknown or ambiguous previous release ' + options.previous + '. Check its class formats and add evidence to the releases table.');
+const [previous] = matches;
+const reads = format => releases.get(previous).includes(format);
+const teamSurvival = reads('team-survival-1');
 
 /** Builds a release from its commit. The folder is reused, because a commit never changes. */
 function release(ref) {
@@ -126,9 +140,15 @@ function people(host) {
       const teacher = await person(version); await teacher.goto(host.url); await btn(teacher, 'Start class').click();
       await teacher.waitForFunction(() => window.view?.projector);
       const code = await teacher.evaluate(() => JSON.parse(sessionStorage.getItem('tuno.class.seat')).code), key = await teacher.evaluate(() => view.projector);
-      const join = async page => { await page.goto(`${host.url}/join/?room=${code}`); await page.waitForFunction(() => window.view?.name); return page.evaluate(() => view.name); };
+      // A late arrival can leave /join/ as soon as the first view arrives. Read the name only in a stable lobby.
+      const enter = page => page.goto(`${host.url}/join/?room=${code}`);
+      const join = async page => {
+        await enter(page);
+        await page.waitForFunction(() => window.view?.name);
+        return page.evaluate(() => view.name);
+      };
       const wall = page => page.goto(`${host.url}/class/?room=${code}&display#${key}`);
-      return { teacher, code, join, wall };
+      return { teacher, enter, join, wall };
     },
     done: () => Promise.all(contexts.map(context => context.close().catch(() => {}))),
   };
@@ -158,6 +178,45 @@ const rejoined = (page, name) => page.waitForFunction(name => location.pathname 
 const inRelay = page => btn(page, 'I’m ready').waitFor();
 const connected = (teacher, count) => teacher.waitForFunction(count => view.roster.filter(seat => seat.connected !== false).length === count && view.roster.length === count, count);
 
+// With two players each gets a first turn. Check the point on both sides of the socket.
+async function scoreTurn(teacher, player, partner) {
+  await Promise.all([player, partner].map(page => btn(page, 'I’m ready').click()));
+  await teacher.waitForFunction(() => view.classMode.relay.ready.length === 2);
+  await send(teacher, 'relayStart', { cap: 3 });
+  const turn = player.locator('[data-mode="turn"]');
+  await turn.waitFor();
+  const note = await printedNote(player, '[data-mode="turn"] .staff');
+  await btn(turn, answerName(note)).first().click();
+  await player.waitForFunction(() => window.view?.classMode?.relay?.self?.points === 1);
+  const name = await player.evaluate(() => view.name);
+  await teacher.waitForFunction(name => view.classMode.relay.roster[name]?.points === 1, name);
+}
+
+async function playCFlat(page) {
+  await page.waitForFunction(() => location.search.includes('game=memory') && window.view?.classMode?.arcade?.range.notes.includes('C♭4') && document.querySelector('.memory-view'));
+  assert.deepEqual(await page.evaluate(() => view.classMode.arcade.range.notes), saysCFlat.settings.range.notes);
+  // Draw the first pitch so a game that silently drops uncommon names cannot pass by chance.
+  await page.evaluate(() => { Math.random = () => 0; });
+  await btn(page, 'Start game').click();
+  await page.locator('.memory-staff .notehead').waitFor();
+  assert.equal(await printedNote(page, '.memory-staff .staff'), 'C♭4');
+  await page.locator('.memory-view[data-phase="response"]').waitFor();
+  await btn(page.locator('.memory-play'), answerName('C♭4')).and(page.locator('[data-repeat="false"]')).click();
+  await page.locator('.memory-view[data-phase="complete"]').waitFor();
+}
+
+async function submitCount(page, round) {
+  await page.waitForFunction(round => location.pathname === '/rhythm/' && window.view?.round === round && document.querySelector('.count-slot'), round);
+  const exercise = await page.evaluate(() => view.exercise);
+  assert.deepEqual(exercise.preferences.generation.meters, ['3/4']);
+  assert.ok(exercise.preferences.generation.figureProfile);
+  assert.ok(exercise.score.measures.length && exercise.score.measures.every(bar => bar.meter.join('/') === '3/4'));
+  await page.locator('.count-slot').first().click();
+  await page.keyboard.press('1');
+  await btn(page, 'Submit').click();
+  await page.waitForFunction(round => window.view?.round === round && view.revision === 1 && Object.values(view.accepted.counts).includes('1'), round);
+}
+
 // ---- Cases ----
 const cases = {
   async 'ordinary activities: nobody notices the release'({ room, person }) {
@@ -173,21 +232,29 @@ const cases = {
     for (const page of [old, current, display]) assert.equal(await page.evaluate(() => window.told), undefined);
     return [teacher, old, current, display];
   },
-  async 'Team Survival: an old page waits kindly and comes back to the same seat'({ room, person }) {
-    const { teacher, join, wall } = await room('candidate'), [stuck, a, b, display] = await Promise.all([person('previous'), person('candidate'), person('candidate'), person('previous')]);
-    const [name] = await Promise.all([join(stuck), join(a), join(b), wall(display)]);
-    await launch(teacher, survival); await Promise.all([inRelay(a), inRelay(b), waitsKindly(stuck)]);
+  async 'Team Survival: reconnect on the same seat'({ room, person }) {
+    const { teacher, join, wall } = await room('candidate'), [old, a, b, display] = await Promise.all([person('previous'), person('candidate'), person('candidate'), person('previous')]);
+    const [name] = await Promise.all([join(old), join(a), join(b), wall(display)]);
+    if (teamSurvival) {
+      assert.equal(await launch(teacher, survival), undefined);
+      await Promise.all([inRelay(old), inRelay(a), inRelay(b), display.waitForFunction(() => window.view?.classMode?.relay)]);
+      await old.reload(); await rejoined(old, name); await connected(teacher, 3);
+      await scoreTurn(teacher, old, a);
+      await display.waitForFunction(() => window.view?.classMode?.relay?.sides.some(side => side.points === 1));
+      return [teacher, old, a, b, display];
+    }
+    await launch(teacher, survival); await Promise.all([inRelay(a), inRelay(b), waitsKindly(old)]);
     await display.waitForFunction(() => /Refresh this page to show the class activity/.test(document.body.innerText));
     await btn(a, 'I’m ready').click(); await btn(b, 'I’m ready').click(); await teacher.waitForFunction(() => view.classMode.relay.ready.length === 2);
     await send(teacher, 'relayStart', { cap: 3 }); await teacher.waitForFunction(() => view.classMode.relay.phase === 'playing');
     // Reconnects keep the seat and the explanation. The relay goes on for the others.
-    await stuck.evaluate(() => socket.close()); await delay(900); await waitsKindly(stuck);
+    await old.evaluate(() => socket.close()); await delay(900); await waitsKindly(old);
     assert.equal(Object.keys(await teacher.evaluate(() => view.classMode.relay.roster)).includes(name), false);
     // The student refreshes, as asked, once the release has reached this device.
-    await stuck.gets('candidate'); await stuck.reload(); await rejoined(stuck, name); await connected(teacher, 3);
+    await old.gets('candidate'); await old.reload(); await rejoined(old, name); await connected(teacher, 3);
     await display.gets('candidate'); await display.reload(); await display.waitForFunction(() => window.view?.classMode?.relay);
-    await launch(teacher, survival); await inRelay(stuck);
-    return [teacher, stuck, a, b, display];
+    await launch(teacher, survival); await inRelay(old);
+    return [teacher, old, a, b, display];
   },
   async 'Team Survival: the launch itself updates a page left open since before the release'({ room, person }) {
     const { teacher, join, wall } = await room('candidate'), [asleep, current, display] = await Promise.all([person('previous'), person('candidate'), person('previous')]);
@@ -195,51 +262,78 @@ const cases = {
     await Promise.all([asleep.gets('candidate'), display.gets('candidate')]); // Released while the class waits.
     await launch(teacher, survival); await Promise.all([inRelay(asleep), inRelay(current)]); await display.waitForFunction(() => window.view?.classMode?.relay);
     await rejoined(asleep, name); await connected(teacher, 2);
+    await scoreTurn(teacher, asleep, current);
     return [teacher, asleep, current, display];
   },
   async 'Team Survival: late arrival on an old page, then the next activity takes everyone along'({ room, person }) {
-    const { teacher, join } = await room('candidate'), [a, b, late] = await Promise.all([person('candidate'), person('candidate'), person('previous')]);
+    const { teacher, enter, join } = await room('candidate'), [a, b, late] = await Promise.all([person('candidate'), person('candidate'), person('previous')]);
     await Promise.all([join(a), join(b)]); await launch(teacher, survival); await Promise.all([a, b].map(async page => { await inRelay(page); await btn(page, 'I’m ready').click(); }));
     await teacher.waitForFunction(() => view.classMode.relay.ready.length === 2); await send(teacher, 'relayStart', { cap: 0 });
-    await join(late); await waitsKindly(late); await connected(teacher, 3);
+    await enter(late);
+    if (teamSurvival) await late.getByText('Join the next round', { exact: true }).waitFor();
+    else await waitsKindly(late);
+    await connected(teacher, 3);
+    if (teamSurvival) {
+      assert.equal(await launch(teacher, survival), undefined);
+      await scoreTurn(teacher, late, a);
+    }
     await launch(teacher, practice); await Promise.all([a, b, late].map(page => plays(page)));
     return [teacher, a, b, late];
   },
   async 'C♭ major by note names: an old page never plays a shortened game'({ room, person }) {
     const { teacher, join } = await room('candidate'), [old, current] = await Promise.all([person('previous'), person('candidate')]);
     await Promise.all([join(old), join(current)]); await launch(teacher, saysCFlat);
-    await waitsKindly(old); await current.waitForFunction(() => location.search.includes('game=memory') && view.classMode?.arcade?.range.notes.includes('C♭4') && document.querySelector('[class*=memory]'));
+    await Promise.all([playCFlat(current), reads('uncommon-names-1') ? playCFlat(old) : waitsKindly(old)]);
     return [teacher, old, current];
   },
-  async 'UIL III in 3/4: an old page waits kindly, and every round stays in 3/4'({ room, person }) {
+  async 'UIL III in 3/4: every round stays in 3/4'({ room, person }) {
     const { teacher, join, wall } = await room('candidate'), [old, current, display] = await Promise.all([person('previous'), person('candidate'), person('previous')]);
     const [name] = await Promise.all([join(old), join(current), wall(display)]);
-    const plays = page => page.waitForFunction(() => location.pathname === '/rhythm/' && document.querySelectorAll('.count-slot').length && view.exercise?.score.measures.every(bar => bar.meter.join('/') === '3/4'));
-    assert.equal(await launch(teacher, { activity: 'rhythm', exercise: threeFour() }), undefined); await Promise.all([plays(current), waitsKindly(old)]);
-    await launch(teacher, { activity: 'rhythm', exercise: threeFour() }); await Promise.all([plays(current), waitsKindly(old)]);
-    assert.equal(await old.evaluate(() => JSON.stringify(view).includes('figureProfile')), false);
-    await old.gets('candidate'); await old.reload(); await plays(old); assert.equal(await old.evaluate(() => view.name), name);
-    await display.waitForFunction(() => /Refresh this page to show the class activity/.test(document.body.innerText));
-    await launch(teacher, { activity: 'rhythm', exercise: baseline.activities.rhythm.examples[0] }); await display.waitForFunction(() => window.view?.exercise);
+    const supported = reads('level-meter-1');
+    for (let i = 0; i < 2; i++) {
+      assert.equal(await launch(teacher, { activity: 'rhythm', exercise: threeFour() }), undefined);
+      const round = await teacher.evaluate(() => view.round);
+      await Promise.all([submitCount(current, round), supported ? submitCount(old, round) : waitsKindly(old)]);
+      await teacher.waitForFunction(count => view.roster.filter(seat => seat.submitted).length === count, supported ? 2 : 1);
+      if (supported) await display.waitForFunction(round => window.view?.round === round && view.exercise?.score.measures.every(bar => bar.meter.join('/') === '3/4'), round);
+      else {
+        assert.equal(await old.evaluate(() => JSON.stringify(view).includes('figureProfile')), false);
+        await display.waitForFunction(() => /Refresh this page to show the class activity/.test(document.body.innerText));
+      }
+    }
+    if (!supported) {
+      await old.gets('candidate'); await old.reload(); await submitCount(old, await teacher.evaluate(() => view.round));
+      assert.equal(await old.evaluate(() => view.name), name);
+    }
+    assert.equal(await launch(teacher, { activity: 'rhythm', exercise: baseline.activities.rhythm.examples[0] }), undefined);
+    await display.waitForFunction(round => window.view?.round === round && view.exercise, await teacher.evaluate(() => view.round));
     return [teacher, old, current, display];
   },
-  async 'an old teacher page keeps its class and is told what to do'({ room, person }) {
-    const { teacher, join } = await room('previous'), student = await person('candidate'); await join(student);
+  async 'a previous teacher page keeps its class through a relay and rollback'({ room, person }) {
+    const { teacher, enter, join } = await room('previous'), student = await person('candidate'); await join(student);
     await launch(teacher, practice); await plays(student);
-    const refused = await launch(teacher, survival); assert.match(refused ?? '', /Refresh this page, then start the activity again/);
-    assert.equal(await student.evaluate(() => view.classMode.mode), 'practice');
-    await teacher.gets('candidate'); await teacher.reload(); await teacher.waitForFunction(() => window.view?.roster?.length === 1);
-    assert.equal(await launch(teacher, survival), undefined); await inRelay(student);
+    const response = await launch(teacher, survival);
+    if (teamSurvival) assert.equal(response, undefined);
+    else {
+      assert.match(response ?? '', /Refresh this page, then start the activity again/);
+      assert.equal(await student.evaluate(() => view.classMode.mode), 'practice');
+      await teacher.gets('candidate'); await teacher.reload(); await teacher.waitForFunction(() => window.view?.roster?.length === 1);
+      assert.equal(await launch(teacher, survival), undefined);
+    }
+    await inRelay(student);
+    const partner = await person('candidate'); await enter(partner); await inRelay(partner);
+    await scoreTurn(teacher, student, partner);
     // Back on the previous site with the relay open: the supported rollback. The class and its controls stay.
-    await teacher.gets('previous'); await teacher.reload(); await teacher.waitForFunction(() => window.view?.roster?.length === 1);
+    await teacher.gets('previous'); await teacher.reload(); await teacher.waitForFunction(() => window.view?.roster?.length === 2);
     assert.equal(await launch(teacher, practice), undefined); await btn(student, 'Begin').waitFor();
-    return [teacher, student];
+    return [teacher, student, partner];
   },
   async 'new site, old class server: ordinary activities keep working'({ room, person }) {
     const { teacher, join } = await room('candidate'), [current, old] = await Promise.all([person('candidate'), person('previous')]);
     await Promise.all([join(current), join(old)]); await launch(teacher, practice); await Promise.all([plays(current), plays(old)]);
-    // The old server cannot run Team Survival. Its own relay must not leave anyone in front of a broken page.
-    await launch(teacher, survival); await btn(current, 'Join my class').waitFor();
+    assert.equal(await launch(teacher, survival), undefined);
+    if (teamSurvival) await scoreTurn(teacher, old, current);
+    else await btn(current, 'Join my class').waitFor();
     await launch(teacher, practice); await btn(current, 'Begin').waitFor();
     return [teacher, current, old];
   },
@@ -264,7 +358,7 @@ const needsOldServer = new Set(['new site, old class server: ordinary activities
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'tuno-mixed-')), results = [], cleanup = [];
 try {
-  const folders = { previous: release(options.previous), candidate: options.candidate ? release(options.candidate) : root };
+  const folders = { previous: release(previous), candidate: options.candidate ? release(options.candidate) : root };
   const selected = Object.entries(cases).filter(([name]) => name.includes(options.case));
   let shared;
   const servers = selected.some(([name]) => !needsOldServer.has(name)) ? (shared = await classServer(folders.candidate, path.join(scratch, 'shared'))) : undefined;
@@ -283,8 +377,8 @@ try {
     finally { await group?.done(); host?.close(); if (own) await server?.stop(); }
   }));
   const output = path.join(root, 'dist/validation/mixed-version'); mkdirSync(output, { recursive: true });
-  const report = { previous: path.basename(folders.previous).slice(0, 7), candidate: options.candidate ?? run('git', ['describe', '--always', '--dirty']).toString().trim(), browser: browser.browserType().name(), results };
-  writeFileSync(path.join(output, `${report.browser}${options.candidate ? '-' + report.candidate.replace(/\W/g, '-') : ''}.json`), JSON.stringify(report, null, 2) + '\n');
+  const report = { previous, candidate: options.candidate ?? run('git', ['describe', '--always', '--dirty']).toString().trim(), browser: browser.browserType().name(), results };
+  writeFileSync(path.join(output, `${report.browser}-${previous.slice(0, 8)}${options.candidate ? '-' + report.candidate.replace(/\W/g, '-') : ''}.json`), JSON.stringify(report, null, 2) + '\n');
   for (const { name, result, reason, seconds } of results) console.log(result === 'passed' ? '✔' : '✖', name, reason ?? `(${seconds.toFixed(0)} s)`);
   console.log(`Previous ${report.previous}, candidate ${report.candidate}: ${results.filter(item => item.result === 'passed').length} of ${results.length} cases passed.`);
   if (results.some(item => item.result !== 'passed')) process.exitCode = 1;
