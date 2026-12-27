@@ -214,8 +214,8 @@ export function ticket(d: Of<'ticket'>, view: View) {
     const shown = performance.now();
     let timer = window.setTimeout(clear, hold);
     function clear() {
+      if (pass.classList.contains('clearing')) return; // Its removal is already on the way.
       clearTimeout(timer);
-      if (pass.classList.contains('clearing')) return;
       pass.classList.add('clearing');
       card.inert = false;
       if (focused) card.querySelector<HTMLElement>('h3,.answer:not(:disabled)')?.focus({ preventScroll: true });
