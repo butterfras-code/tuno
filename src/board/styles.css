@@ -2123,12 +2123,12 @@ button:disabled {
 }
 
 /* The face in a widget's controls, and the row of buddies it opens inside the widget. */
-.widget .widget-head .buddy-face {
+.widget .widget-head .choose-buddy {
   flex: none;
   min-width: 40px;
   padding: 2px;
 }
-.buddy-face :is(img, .nobody),
+.choose-buddy :is(img, .nobody),
 .pick :is(img, .nobody) {
   display: grid;
   place-items: center;
@@ -2138,11 +2138,11 @@ button:disabled {
   background: var(--color-tint);
   color: var(--color-ink);
 }
-.buddy-face :is(img, .nobody) {
+.choose-buddy :is(img, .nobody) {
   width: 34px;
   box-shadow: 0 0 0 2px var(--color-accent);
 }
-.inline-controls .buddy-face[aria-expanded='true'] {
+.inline-controls .choose-buddy[aria-expanded='true'] {
   background: none;
 }
 .faces {
@@ -2199,11 +2199,11 @@ button:disabled {
 }
 /* The face takes a little room from the menus beside it. They read as well without their arrows. */
 @container (width < 350px) {
-  .inline-controls:has(.buddy-face:not([hidden])) .quick {
+  .inline-controls:has(.choose-buddy:not([hidden])) .quick {
     appearance: none;
     padding-inline: 3px;
   }
-  .widget:not([data-kind='tuner']) .widget-head .symbol:not(.buddy-face) {
+  .widget:not([data-kind='tuner']) .widget-head .symbol:not(.choose-buddy) {
     min-width: 30px;
     padding: 3px;
   }

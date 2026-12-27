@@ -13,7 +13,7 @@ export const friends: readonly Buddy[] = community ? ['Uno'] : buddies;
 /** A face in the widget's controls that opens a row of buddies inside the widget. `none` also offers no buddy at all. */
 export function faces(view: View, what: string, get: () => Choice, set: (id: Choice) => void, none = false) {
   const open = button('');
-  open.className = 'symbol buddy-face';
+  open.className = 'symbol choose-buddy';
   const row = el('div', 'faces');
   row.role = 'group';
   row.ariaLabel = 'Buddy for the ' + what;

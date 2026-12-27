@@ -50,7 +50,7 @@ const tools = page => {
     // The panel's own tools appear when it is pointed at.
     async frame(name) { await panel.hover({ position: { x: 100, y: 60 } }); await page.getByRole('button', { name, exact: true }).click(); await settle(); },
     async set(name, value) { await panel.hover({ position: { x: 100, y: 60 } }); await page.getByLabel(name, { exact: true }).selectOption(value); if (name === 'View') await page.locator(`.tuner-stage[data-view=${value}]`).waitFor(); await settle(); },
-    async pick(id) { await panel.hover({ position: { x: 100, y: 60 } }); await panel.locator('.buddy-face').click(); await panel.locator(`.pick[data-id=${id}]`).click(); await settle(); },
+    async pick(id) { await panel.hover({ position: { x: 100, y: 60 } }); await panel.locator('.choose-buddy').click(); await panel.locator(`.pick[data-id=${id}]`).click(); await settle(); },
     async start() { await page.getByRole('button', { name: 'Start mic', exact: true }).click(); await page.waitForFunction(() => window.hear); },
     async size(w, h) { await panel.evaluate((node, [w, h]) => { node.style.width = w + 'px'; node.style.height = h + 'px'; }, [w, h]); await settle(); },
     async hear(cents) {
@@ -153,7 +153,7 @@ scenario('choices', {}, async (page, { set, start, hear, panel, press, pick }) =
   await page.waitForTimeout(900);
   await page.reload();
   await page.locator('.tuner-stage[data-view=trail]').waitFor();
-  assert.equal(await panel.locator('.buddy-face').getAttribute('data-id'), 'off');
+  assert.equal(await panel.locator('.choose-buddy').getAttribute('data-id'), 'off');
   await page.getByRole('button', { name: 'Start mic', exact: true }).waitFor();
   // A refused microphone is explained on the panel, clear of the way to try again.
   await page.evaluate(() => { window.deny = true; });
