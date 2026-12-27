@@ -1,4 +1,4 @@
-import { g, p, line, tr, sc } from './anatomy.js';
+import { g, p, line } from './anatomy.js';
 
 // An open-front fabric bolster. The outside contour stays fixed. The
 // nap of the seat darkens under the haunches and supporting wrists.
@@ -50,25 +50,5 @@ export function bed(flat) {
       (flat
         ? ''
         : line('M69 437Q62 444 60 465M418 437Q425 441 424 467M70 449l9 3M417 449l-9 4', '#254f51', 1.8)),
-  );
-}
-export function contacts(m, flat, near, far) {
-  const mark = (x, y, width, height, weight) =>
-    g(
-      'pressure-' + weight[0],
-      p('M-1 0Q-.9 -1 0 -1Q1 -1 1 0Q.8 1 0 1Q-.9 1 -1 0', '#543020'),
-      tr(x, y) + sc(width, height),
-      'opacity="' + weight[1] + '"',
-    );
-  const pad = (l, k, step, h) =>
-    mark(l.W[0] - 8, (flat ? 460 : 935) - (k == 'far' ? 9 : 0), flat ? 29 : 32, 5.4, [
-      k,
-      0.26 * (1 - h) * (1 - 0.97 * Math.sin(Math.PI * step)),
-    ]);
-  return g(
-    'cushion-load',
-    mark(flat ? 290 : 788, flat ? 449 : 915, flat ? 83 : 82, 10, ['hips', 0.27]) +
-      pad(near, 'near', m.nearStep, m.nearLift) +
-      pad(far, 'far', m.farStep, m.farLift),
   );
 }
