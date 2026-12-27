@@ -3,6 +3,7 @@ import { chromium, firefox } from './test-browsers.mjs';
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 const dir = process.env.TUNO_EVIDENCE_DIR || 'dist/validation/ollie';
 await mkdir(dir, { recursive: true });
 const bundle = await build({
@@ -15,7 +16,6 @@ import {setTheme} from './src/shared/theme/state.ts';
 import {chooseBuddy} from './src/shared/theme/buddy.ts';
 import {renderConstructionBuddy} from './src/official/apps/rhythm-craft/construction-buddy.ts';
 import {ollie} from './src/official/shared/ui/ollie/index.js';
-import { reviewScreenshot } from './verification-screenshots.mjs';
 Object.assign(window,{animatedUno,beatDog,setTheme,chooseBuddy,renderConstructionBuddy,ollie});
 `,
   },

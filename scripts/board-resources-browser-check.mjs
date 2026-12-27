@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
@@ -10,6 +10,7 @@ const host = await hostBuild(),
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 }, hasTouch: true });
 const p = await ctx.newPage(),
   out = process.env.BOARD_CAPTURE || 'dist/validation/resources-' + engine;
+await mkdir(out, { recursive: true });
 const button = (name, root = p) => root.getByRole('button', { name, exact: true });
 const click = async (name, root) => button(name, root).click();
 const field = (name) => p.getByLabel(name, { exact: true }).last();
