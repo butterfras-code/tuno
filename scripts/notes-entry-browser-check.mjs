@@ -1,8 +1,8 @@
+import { startRound, notesMode, startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { notesMode, startPractice, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 
 const name = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[name].launch();
@@ -19,9 +19,7 @@ try {
     else if (mode === 'Challenge') await page.getByRole('button',{name:'Start Challenge',exact:true}).click();
     else {
       await configureMultiplayerNotes(page);
-      await page.getByRole('button',{name:'Start round',exact:true}).click();
-      await page.getByRole('button',{name:'Pass and Play',exact:true}).click();
-      await page.getByRole('button',{name:'Continue to round',exact:true}).click();
+      await startRound(page,'Pass and Play');
     }
     if (mode !== 'Practice') {
       await page.getByRole('button',{name:mode==='Multi Player'?'I’m ready!':'Ready',exact:true}).click();

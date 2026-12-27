@@ -1,9 +1,9 @@
+import { practiceResult, answerName, choosePreset, notesMode, printedNote } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { answerName, choosePreset, notesMode, printedNote } from './notes-setup-helpers.mjs';
 import { openMethods } from './notes-hand-checks.mjs';
 import { viewportProfiles, primaryViewports } from './viewport-profiles.mjs';
 import { activityUrl } from '../src/shared/sharing/activity-link.ts';
@@ -166,7 +166,7 @@ try {
           const page = await open({ stored: saved });
           await start(page); await button(page, 'Skip').click(); await toPractice(page);
           assert.equal(await handStep(page).count(), 0);
-          await button(page, 'Finish').click(); await button(page, 'Retry').click(); await toPractice(page); assert.equal(await warmUp(page).count(), 0);
+          await button(page, 'Finish').click(); await practiceResult(page, 'Retry').click(); await toPractice(page); assert.equal(await warmUp(page).count(), 0);
           await page.reload(); await start(page); await toPractice(page);
           assert.equal(await warmUp(page).count() + await handStep(page).count(), 0); await page.context().close();
         },
@@ -208,8 +208,15 @@ try {
     scene('Uno’s invitation', async () => {
       const page = await open(); await choosePreset(page, 'trumpet-bb-starter'); await start(page); await toPractice(page);
       for (let i = 0; i < 20; i++) { await button(page, answerName(await printedNote(page))).first().click(); await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(`/ ${n} attempts`), i + 1); }
-      await button(page, 'Finish').click(); await page.locator('[data-invitation="fingering"]').click();
-      await warmUp(page).waitFor(); assert.equal(await page.locator('.practice-results').isVisible(), false);
+      await button(page, 'Finish').click();
+      const outro = page.locator('.tug-outro[open]');
+      if (await outro.isVisible()) {
+        await outro.locator('.outro-goal.is-low .outro-goal-main').click();
+        assert.match(await outro.locator('.outro-next').innerText(), /fingerings/i);
+        await practiceResult(page, 'Retry').click();
+      } else await page.locator('[data-invitation="fingering"]').click();
+      await warmUp(page).waitFor(); assert.equal(await outro.count(), 0);
+      assert.equal(await page.locator('.practice-results').isVisible(), false);
       await button(page, 'Skip').click(); await toPractice(page); assert.equal(await method(page), 'fingering');
       await page.context().close();
     }),
@@ -228,8 +235,8 @@ try {
       await ask('Violin'); await playAll(page, warmUpLesson('violin')); await button(page, 'Practice Big 5: D').click(); await toPractice(page);
       assert.match(await page.locator('.practice-play-header h2').textContent(), /Violin — Big 5: D/); assert.equal(await method(page), 'fingering');
       // Leaving for another view closes it. Notes for an instrument without fingerings do not offer it.
-      await button(page, 'Finish').click(); await button(page, 'Edit setup').click(); await button(page, 'Try fingerings').click(); await warmUp(page).waitFor(); await button(page, 'Skip').click();
-      await choosePreset(page, 'flute-starter'); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
+      await button(page, 'Finish').click(); await practiceResult(page, 'Edit setup').click(); await button(page, 'Try fingerings').click(); await warmUp(page).waitFor(); await button(page, 'Skip').click();
+      await choosePreset(page, 'flute-starter', false, {commit:false}); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
       await page.context().close();
     }),
     ...['euphonium-4', 'violin', 'tuba-4'].map(value => scene(`every size on ${value}`, async () => {

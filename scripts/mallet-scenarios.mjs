@@ -1,3 +1,4 @@
+import { openRange } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { viewportProfiles } from './viewport-profiles.mjs';
@@ -9,7 +10,7 @@ export async function checkMalletPicker(browser, url, theme) {
   try {
     await page.goto(new URL('/notes/?theme=' + theme, url).href);
     const button = name => page.getByRole('button',{name,exact:true});
-    await button('Choose Notes').click();
+    await openRange(page);
     await button('Band instruments').click();
     await page.mouse.move(0,0);
     assert.equal(await page.locator('html').getAttribute('data-theme'), theme);

@@ -42,7 +42,7 @@ try {
   // Independent practice keeps the choice through the student's own Next Exercise.
   await teacher.locator('.teacher-area-navigation a[href="/rhythm/"]').click(); await button(teacher, 'Independent practice').click();
   await teacher.locator('.teacher-primary:visible .control--primary').click(); await confirm.locator('[data-confirm]').click();
-  await student.waitForFunction(() => view.classMode.mode === 'rhythm-practice'); await button(student, 'Next Exercise').waitFor();
+  await student.waitForFunction(() => window.view?.classMode?.mode === 'rhythm-practice'); await button(student, 'Next Exercise').waitFor();
   for (let n = 0; n < 6; n++) { await button(student, 'Next Exercise').click(); assert.match(await student.locator('.exercise-summary').textContent(), /UIL III · 3\/4 .*· 3\/4\.$/); }
   assert.deepEqual([...teacher.errors, ...student.errors], []);
   console.log('Class rounds and independent practice stay in UIL III · 3/4.');

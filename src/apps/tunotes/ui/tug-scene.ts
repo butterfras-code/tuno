@@ -221,6 +221,8 @@ export function tugScene(resize: (n: number) => void) {
     paint(performance.now());
   }
   function stop() {
+    // Resize, dialog close and unmount can all stop the same scene.
+    if (!visible) return;
     visible = false;
     hand = release = undefined;
     cancelAnimationFrame(frame);

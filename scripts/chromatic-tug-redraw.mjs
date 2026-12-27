@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { notesMode, openRange } from './notes-setup-helpers.mjs';
+import { notesMode, expandRange as openRange } from './notes-setup-helpers.mjs';
 
 const touch = process.env.TUNO_BROWSER !== 'firefox';
 const browser = touch ? await chromium.launch({
@@ -18,7 +18,7 @@ try {
   await page.goto(host.origin + '/notes/');
   await notesMode(page, 'Practice');
   await openRange(page);
-  const dialog = page.locator('.chromatic-tug[open]');
+  const dialog = page.locator('.chromatic-tug:modal');
   const pitch = dialog.getByLabel('Starting pitch', { exact: true });
   await dialog.getByLabel('Activity', { exact: true }).selectOption('play');
   await dialog.getByLabel('Part', { exact: true }).selectOption('trumpet-bb');

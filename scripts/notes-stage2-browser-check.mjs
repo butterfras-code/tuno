@@ -1,7 +1,5 @@
+import { chooseSaved, practiceResult, startPractice, readyForAnswer, notesMode, openData, setToggle, setPacing, choosePreset, setEndpoint, setModifiers, setKey, useRange, openCustom, rangeDialog, saveCustom } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
-import { startPractice, readyForAnswer } from './notes-setup-helpers.mjs';
-import { notesMode, openData, setToggle, setPacing } from './notes-setup-helpers.mjs';
-import { choosePreset, setEndpoint, setModifiers, setKey, useRange, openCustom, rangeDialog, saveCustom } from './notes-setup-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { build } from 'esbuild';
@@ -25,7 +23,7 @@ try {
   await custom(page);
   await useRange(page); await setPacing(page,'Normal'); await startPractice(page);
   assert.equal(await page.locator('.key-accidental:visible').count(),0); assert.equal(await page.locator('.note-accidental:visible').count(),1);
-  assert.ok(!(await page.locator('.staff').getAttribute('aria-label')).includes('F sharp'));
+  assert.ok(!(await page.locator('.practice-play .staff').getAttribute('aria-label')).includes('F sharp'));
   assert.equal(await page.locator('.answer').count(),18);
   assert.equal(await page.getByRole('button',{name:'F',exact:true}).first().getAttribute('aria-disabled'),'true');
   await page.keyboard.down('ArrowUp'); await page.keyboard.press('f'); await page.keyboard.up('ArrowUp'); assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 1 attempts/);
@@ -33,7 +31,7 @@ try {
   await page.getByRole('button',{name:'F sharp',exact:true}).first().focus(); await page.keyboard.press('Enter'); assert.match(await page.locator('#practice-counts').textContent(),/2 correct \/ 2 attempts/);
   await readyForAnswer(page);
   assert.equal(await page.getByRole('button',{name:'F flat',exact:true}).count(),0); assert.match(await page.locator('#practice-counts').textContent(),/2 attempts/);
-  await page.getByRole('button',{name:'Finish',exact:true}).first().click(); await page.getByRole('button',{name:'Edit setup',exact:true}).first().click();
+  await page.getByRole('button',{name:'Finish',exact:true}).first().click(); await practiceResult(page, 'Edit setup').click();
   await setKey(page,'F');
   await setEndpoint(page,'Lowest note','C4'); await setEndpoint(page,'Highest note','C4');
   assert.equal(await page.getByRole('button',{name:'Accept',exact:true}).isEnabled(),true);
@@ -43,9 +41,11 @@ try {
   await saveCustom(page,'Middle C');
   results.push('Custom live spelling/key preview, empty-pool rejection, saved Custom, fixed spelling targets, disabled out-of-pool spellings, explicit sharp keyboard answer and focused Enter submission');
   await expandData(page); await page.getByRole('button',{name:'Add profile',exact:true}).first().click(); await page.getByLabel('Profile name',{exact:true}).fill('<Student>'); await page.getByLabel('Profile name',{exact:true}).press('Enter');
+  // A new profile has its own default. Pick this exercise from My Presets.
+  await chooseSaved(page,'Middle C');
   await startPractice(page);
   for(let i=0;i<20;i++) { await page.getByRole('button',{name:'C',exact:true}).first().click(); if(i<19) await readyForAnswer(page); }
-  await page.getByRole('button',{name:'Finish',exact:true}).first().click(); await page.getByRole('button',{name:'Edit setup',exact:true}).first().click();
+  await page.getByRole('button',{name:'Finish',exact:true}).first().click(); await practiceResult(page, 'Edit setup').click();
   assert.match(await page.locator('#profile-history').textContent(),/1 recent sessions · 20 correct/);
   await page.reload(); await expandData(page); assert.match(await page.locator('#profile option:checked').textContent(),/<Student>/); assert.match(await page.locator('#profile-history').textContent(),/20 correct/);
   assert.equal(await page.locator('student').count(),0); assert.equal(await page.getByRole('button',{name:'Start Practice',exact:true}).first().isVisible(),false);
@@ -56,7 +56,7 @@ try {
   await upload(page,backup); await page.getByRole('button',{name:'Replace tuNotes data',exact:true}).first().waitFor();
   assert.match(await page.locator('#import-preview').textContent(),/1 profiles, 2 custom presets, 1 results/);
   await page.getByRole('button',{name:'Replace tuNotes data',exact:true}).first().click();
-  await setToggle(page,'remember-progress',false); await startPractice(page); await page.getByRole('button',{name:'C',exact:true}).first().click(); await page.getByRole('button',{name:'Finish',exact:true}).first().click(); await page.getByRole('button',{name:'Edit setup',exact:true}).first().click(); await setToggle(page,'remember-progress',true);
+  await setToggle(page,'remember-progress',false); await startPractice(page); await page.getByRole('button',{name:'C',exact:true}).first().click(); await page.getByRole('button',{name:'Finish',exact:true}).first().click(); await practiceResult(page, 'Edit setup').click(); await setToggle(page,'remember-progress',true);
   assert.match(await page.locator('#profile-history').textContent(),/1 recent sessions · 20 correct/);
   assert.equal(await page.evaluate(() => localStorage.getItem('tuno-preferences')),'preserve');
   results.push('Profile names render as text; progress/configuration survive reload into setup; export, previewed replacement, malformed/future-schema rejection, Guest isolation and tUno preferences preserved');
@@ -81,7 +81,7 @@ try {
     },mode);
     const p = await ctx.newPage(); p.on('pageerror',e => errors.push(e.message)); await p.goto(new URL('/notes/', host.url).href); await expandData(p);
     await p.getByRole('button',{name:'Add profile',exact:true}).first().click(); await p.getByLabel('Profile name',{exact:true}).fill('Memory'); await p.getByLabel('Profile name',{exact:true}).press('Enter'); assert.match(await p.locator('#storage-status').textContent(),/memory/i);
-    await startPractice(p); await p.getByRole('button',{name:'A',exact:true}).first().click(); await p.getByRole('button',{name:'Finish',exact:true}).first().click(); await p.getByRole('button',{name:'Edit setup',exact:true}).first().click();
+    await startPractice(p); await p.getByRole('button',{name:'A',exact:true}).first().click(); await p.getByRole('button',{name:'Finish',exact:true}).first().click(); await practiceResult(p, 'Edit setup').click();
     await upload(p,backup); await p.getByRole('button',{name:'Replace tuNotes data',exact:true}).first().waitFor(); assert.match(await p.locator('#import-preview').textContent(),/memory-only/); await p.getByRole('button',{name:'Replace tuNotes data',exact:true}).first().click(); await ctx.close();
   }
   results.push('Denied/corrupt/quota storage allows play and explicit memory-only import');

@@ -9,6 +9,7 @@ test('Tug is open on tuno.cc, beta, its own preview and in development, and nowh
   assert.deepEqual([deployment(pages('main')), tugIsOpen(pages('main'))], ['production', true]);
   assert.deepEqual([deployment(pages('dev')), tugIsOpen(pages('dev'))], ['beta', true]);
   assert.deepEqual([deployment(pages('feature/tug-saving')), tugIsOpen(pages('feature/tug-saving'))], ['preview', true]);
+  assert.equal(tugIsOpen(pages('feature/tunotes-tug-integration')), true);
   assert.deepEqual([deployment({}, true), tugIsOpen({}, true)], ['development', true]);
   for (const env of [{}, pages(undefined), pages(''), pages('feature/other'), pages('Dev'), pages('dev2'), pages('constructor'), { CF_PAGES_BRANCH: 'dev' }, { CF_PAGES: '0', CF_PAGES_BRANCH: 'dev' }, { ...pages('dev'), CF_PAGES: 'true' }])
     assert.deepEqual([deployment(env), tugIsOpen(env)], ['unknown', false], JSON.stringify(env));

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { notesMode, openRange } from './notes-setup-helpers.mjs';
+import { notesMode, expandRange as openRange } from './notes-setup-helpers.mjs';
 
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch(), host = await tugHost();
 try {
@@ -26,7 +26,7 @@ try {
   });
   await page.goto(host.origin + '/notes/?theme=sunny');
   await notesMode(page, 'Practice');
-  const dialog = page.locator('.chromatic-tug[open]');
+  const dialog = page.locator('.chromatic-tug:modal');
   const button = name => dialog.getByRole('button', { name, exact: true });
   const field = name => dialog.getByLabel(name, { exact: true });
   const handle = dialog.locator('.tug-handle');
@@ -37,7 +37,7 @@ try {
     assert.equal(await handle.locator('text').textContent(), String(n));
     assert.equal(await button(String(n)).getAttribute('aria-pressed'), 'true');
     await page.waitForFunction(() => {
-      const yard = document.querySelector('.chromatic-tug[open] .tug-yard');
+      const yard = document.querySelector('.chromatic-tug:modal .tug-yard');
       const center = selector => {
         const box = yard.querySelector(selector).getBoundingClientRect();
         return box.left + box.width / 2;
@@ -56,6 +56,7 @@ try {
     assert.ok(distances[0] < 1.5 && distances[1] < 3, 'Knot and mouth errors in px ' + distances);
   }
   await open();
+  await button('↻ Reset').click();
   await button('8').click();
   await geometry(8);
   await close('Apply');
@@ -92,10 +93,7 @@ try {
   const mounted = await page.evaluate(() => window.listenerCounts());
   for (const n of [12, 15, 5]) {
     await close('Cancel');
-    await page.waitForFunction(([v,m]) => {
-      const [a,b] = window.listenerCounts();
-      return a === v - 1 && b === m - 1;
-    }, mounted);
+    assert.deepEqual(await page.evaluate(() => window.listenerCounts()), mounted, "The same live editor stays mounted inline");
     await open();
     await geometry(8);
     assert.deepEqual(await page.evaluate(() => window.listenerCounts()), mounted);

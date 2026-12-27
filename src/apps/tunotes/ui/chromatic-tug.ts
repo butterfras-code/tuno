@@ -1,3 +1,4 @@
+import { slideRestriction } from '../domain/fingering.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
@@ -5,10 +6,11 @@ import { control, titleCase } from './preset-picker.ts';
 import { spellingGrid } from './tug-spellings.ts';
 import { tugScore, miniature } from './tug-score.ts';
 import { tugScene, stops } from './tug-scene.ts';
-import type { soloSetup } from './setup.ts';
+import type { presetSetup } from './setup.ts';
 import type { noteEntry } from './note-entry.ts';
 import {
-  defaultPreset,
+  generatedPresetName,
+  fitsStorage,
   clefs,
   instruments,
   vocalRanges,
@@ -53,7 +55,8 @@ import {
 import { storedForm } from '../domain/saved-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
 import { customized, EmptyCollection } from '../domain/collection.ts';
-import { encodeInput } from '../domain/input.ts';
+import { encodeInput, practiceInstruments, instrumentAvailability } from '../domain/input.ts';
+import { beginnerPreview } from '../engine/preview.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 import './chromatic-tug.css';
 
@@ -103,14 +106,31 @@ function stepper(field: HTMLElement, name: Target, step: (d: number) => void) {
 }
 type Draft = { source: PresetSource; signature: boolean; method: string; adaptive?: boolean };
 export function chromaticTug(
-  setup: ReturnType<typeof soloSetup>,
-  answers: ReturnType<typeof noteEntry>,
-  start: () => void,
-  available: () => boolean,
-  adapt: () => boolean,
+  setup: ReturnType<typeof presetSetup>,
+  host: {
+    adapt: () => boolean;
+    // Only solo modes own an input per range. Multiplayer owns one input for the round.
+    answers?: ReturnType<typeof noteEntry>;
+    practice?: () => void;
+    canPractice?: () => boolean;
+    lesson?: () => void;
+    preview: (preset: Preset | undefined, valid: boolean) => void;
+  },
 ) {
-  const dialog = el('dialog', 'chromatic-tug');
+  const { answers, adapt } = host;
+  const dialog = el('dialog', 'chromatic-tug tug-inline');
+  const focused = () => dialog.matches(':modal');
+  const inputMethod = () => {
+    if (!answers) return 'names';
+    const input = answers.getInputState();
+    return encodeInput(input.mode, input.selectedInstrument.value, answers.solfege.system);
+  };
+  dialog.id = answers ? 'solo-tug' : 'multi-tug';
+  setup.rangeTrigger.setAttribute('aria-controls', dialog.id);
   dialog.setAttribute('aria-label', 'Choose Notes · Chromatic Tug');
+  // Challenge uses note names in place of the Practice-only slide chart.
+  // Keep the draft intact so returning to Practice restores slide positions.
+  const activeMethod = () => draft.method === 'trombone' && !host.canPractice?.() ? 'names' : draft.method;
   const fresh = (): Draft => ({
     source: startingPreset('vocal-soprano'),
     method: 'movable-do',
@@ -132,7 +152,11 @@ export function chromaticTug(
     if (record) remember();
     draft = next;
     span = bounds(p);
-    simple = editable(p);
+    // A plain keyless staff (including the initial treble range) can be pulled
+    // without turning it into a keyed collection. Other custom filters stay intact.
+    simple = editable(p) || !!p.keyless && !p.instrument && !p.editorVersion &&
+      p.content === 'lines-and-spaces' && p.ledgerBelow === undefined && p.ledgerAbove === undefined &&
+      p.pool.length >= 3 && p.pool.every(n => n.accidental === 0);
     render();
   }
   const undo = control('↶ Undo', () => {
@@ -158,7 +182,7 @@ export function chromaticTug(
   for (const id of ['play', 'sing', 'read']) mode.add(new Option(id, id));
   const context = () => parts[mode.value as keyof typeof parts];
   const subject = (id: string) => {
-    if (opening.source.instrument === id && !last.disabled) {
+    if ((opening.source.instrument ?? opening.source.clef) === id) {
       load(opening);
       return;
     }
@@ -182,12 +206,12 @@ export function chromaticTug(
         if (custom && draft.source.instrument && source.clef === draft.source.clef)
           source = { ...source, instrument: draft.source.instrument };
         if (save) source = setup.saveRange(source, source.name);
-        const p = runningPreset(source);
         load({
           source,
           signature,
           adaptive: adaptive ?? draft.adaptive,
-          method: !custom && source.instrument !== draft.source.instrument ? defaultMethod(p) : draft.method,
+          // A range choice in Presets does not replace the student’s answer method.
+          method: draft.method,
         });
         if (save) void confirmSaved(`Saved “${source.name}” in My Presets.`);
       },
@@ -249,14 +273,20 @@ export function chromaticTug(
     }
     (menu === keys ? key : size).setAttribute('aria-expanded', String(open));
   }
-  function update(next: Span, effect?: 'alias', record = true) {
+  function update(next: Span, effect?: 'alias', record = true, chooseKey = false) {
     if (record) remember();
     closeMenus();
     simple = true;
     const motion = effect ?? (chromatic(next.first) !== chromatic(span.first) ? 'pitch'
       : next.key.fifths !== span.key.fifths ? 'key' : 'notes');
     span = next;
-    draft = { ...draft, source: rangeSource(draft.source, span) };
+    let source = rangeSource(draft.source, span);
+    if ((drag?.prior ?? draft).source.keyless && !chooseKey && !span.first.accidental && !span.rule.linked &&
+        !span.key.fifths && !customized(span.rule)) {
+      const { collection, ...natural } = source;
+      source = { ...natural, keyless: true, name: generatedPresetName({ ...natural, keyless: true }) };
+    }
+    draft = { ...draft, source };
     render(motion);
   }
   function setPitch(p: WrittenPitch) {
@@ -274,7 +304,7 @@ export function chromaticTug(
   link.setAttribute('aria-label', 'Link starting pitch and key');
   function setKey(to: KeySignature, center?: number) {
     const next = changeKey(span, to, center);
-    update(next, span.rule.linked && chromatic(next.first) === chromatic(span.first) ? 'alias' : undefined);
+    update(next, span.rule.linked && chromatic(next.first) === chromatic(span.first) ? 'alias' : undefined, true, true);
   }
   let keyAt = -Infinity,
     center = 0;
@@ -374,6 +404,8 @@ export function chromaticTug(
   };
   const sign = control('Key signature', () => swap(true)),
     inline = control('On notes', () => swap(false));
+  const lesson = control('Meet notes', () => host.lesson?.());
+  lesson.setAttribute('aria-label', 'Meet your notes');
   const labelToggle = control('Labels', () => {
     labels = !labels;
     render();
@@ -425,7 +457,7 @@ export function chromaticTug(
     const saved = setup.presetById(draft.source.id);
     if (!current) return;
     const title = el('h3', '', saved ? 'Saved range' : 'Save range');
-    title.id = 'tug-naming-title';
+    title.id = answers ? 'tug-naming-title' : 'multi-tug-naming-title';
     naming.setAttribute('aria-labelledby', title.id);
     const name = el('input', 'control');
     name.maxLength = 80;
@@ -479,21 +511,44 @@ export function chromaticTug(
   naming.onclose = () => {
     if (dialog.open) render(), store.focus({ preventScroll: true });
   };
+  const methodRow = row('method', 'I’ll answer with', method, '.');
+  methodRow.hidden = !answers;
+  const title = el('strong');
+  const top = row('top', title, last, undo, reset, store, message);
+  const actions = row('actions', cancel, apply, practice);
   dialog.append(
-    row('top', el('strong', '', 'Choose Notes'), last, undo, reset),
-    row('who', row('subject', 'I', mode, part, '.'), row('method', 'I’ll answer with', method, '.'), toolbox),
+    top,
+    row('who', row('subject', 'I', mode, part, '.'), methodRow, toolbox),
     phrase,
     regular,
     keys,
-    row('paper', row('notation', row('switch', sign, inline), respell, labelToggle), score.node),
+    row('paper', row('notation', row('switch', sign, inline), respell, lesson, labelToggle), score.node),
     row('stats', summary, continuation, grid.reset, edit),
     grid.node,
     prompt,
     yard,
-    row('actions', cancel, message, store, apply, practice),
+    actions,
     naming,
   );
   setup.node.append(dialog);
+  setup.node.classList.add('has-tug');
+  let published: Draft | undefined;
+  let publishedValid = false;
+  let practiceMode: boolean | undefined;
+  let syncing = false;
+  let selected = setup.selected();
+  let lastInput = inputMethod();
+  const offInput = answers?.onInputChange(() => {
+    if (syncing || focused() || !dialog.getClientRects().length) return;
+    const next = inputMethod();
+    if (lastInput === next) return;
+    lastInput = next;
+    if (draft.method !== next) {
+      remember();
+      draft = { ...draft, method: next };
+      render();
+    }
+  });
   let drag:
     | { id: number; x: number; y: number; step: number; origin: Span; prior: Draft; grip: { x: number; y: number } }
     | undefined;
@@ -528,6 +583,7 @@ export function chromaticTug(
     else if (prior !== draft) {
       remember(prior);
       undo.disabled = false;
+      publish();
     }
     paint();
   }
@@ -582,7 +638,7 @@ export function chromaticTug(
     if (Math.hypot(e.clientX - wx, e.clientY - wy) > 5) wheelTarget = undefined;
   };
   function paint() {
-    if (!simple || !dialog.open) {
+    if (!simple || !dialog.getClientRects().length) {
       scene.stop();
       return;
     }
@@ -622,8 +678,18 @@ export function chromaticTug(
     const methods = p
       ? availableMethods(p, (draft.adaptive ?? adapt()) ? expansionPlan(p) : [])
       : new Map<string, string>();
-    const allowed = methods.has(draft.method);
-    if (!allowed)
+    // The split control can choose a chart independently of the written part.
+    // Keep that explicit choice without suggesting unrelated instruments here.
+    if (p && answers && !methods.has(draft.method)) {
+      const chart = practiceInstruments.find(item => item.value === draft.method);
+      if (chart && !instrumentAvailability(chart, p).disabled) methods.set(chart.value, chart.label);
+    }
+    if (!host.canPractice?.()) methods.delete('trombone');
+    title.textContent = focused() ? 'Choose Notes' : p?.name ?? source.name;
+    title.title = title.textContent;
+    const unsupported = !answers && !!p && !fitsStorage(p);
+    const allowed = !!p && !unsupported && (!answers || methods.has(activeMethod()));
+    if (!allowed && activeMethod() === draft.method)
       methods.set(
         draft.method,
         draft.method === 'movable-do'
@@ -634,20 +700,21 @@ export function chromaticTug(
             ? 'Fixed do'
             : draft.method === 'names'
               ? 'Note names'
-              : 'Fingerings',
+              : draft.method === 'trombone' ? 'Slide positions' : 'Fingerings',
       );
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
-    method.value = draft.method;
+    method.value = activeMethod();
     apply.disabled = practice.disabled = !allowed;
-    message.textContent = !p ? ''
+    message.textContent = !p ? reason : unsupported ? 'This spelling is available in Practice and Challenge only. Undo or choose another key.'
         : note?.draft === draft ? note.text
+        : !allowed && draft.method === 'trombone' ? (slideRestriction(p.pool) || 'Choose Trombone to use slide positions.') + ' Or choose another answer method.'
         : allowed ? setup.unrecorded(source.id) ? 'Your list of saved ranges is full. You can play this one, but its score won’t be kept.' : ''
         : draft.method === 'movable-do'
           ? 'Movable do needs notes in the key. Restore them or choose another answer method.'
           : 'These fingerings don’t cover every note. Choose another answer method.';
     message.hidden = !message.textContent;
     store.hidden = presets.some((preset) => preset.id === source.id);
-    store.disabled = !p;
+    store.disabled = !p || unsupported;
     store.textContent = setup.presetById(source.id) ? 'Rename…' : 'Save…';
     undo.disabled = !history.length;
     regular.hidden = simple;
@@ -668,7 +735,7 @@ export function chromaticTug(
     }
     size.value = String(span.size);
 
-    key.textContent = spelling(span.key.tonic) + ' major';
+    key.textContent = p?.keyless ? 'No key' : spelling(span.key.tonic) + ' major';
     link.replaceChildren(
       el('span', 'tug-wide', 'in'),
       el('span', 'tug-narrow', 'Key'),
@@ -679,6 +746,9 @@ export function chromaticTug(
     const other = alias(span.first);
     const alternate = other && move(span, other);
     respell.disabled = !!alternate && (alternate.first !== other || alternate.size !== span.size);
+    lesson.hidden = focused() || !host.canPractice?.() || !p || !beginnerPreview(p);
+    lesson.disabled = !allowed;
+    respell.hidden = !lesson.hidden && !(other && simple);
     respell.style.visibility = other && simple ? 'visible' : 'hidden';
     respell.textContent = other ? '⇄ ' + spelling(other) : '';
     respell.title = span.rule.linked ? 'Respell the range' : 'Respell starting pitch';
@@ -724,78 +794,145 @@ export function chromaticTug(
     continuation.hidden = !compact;
     placeKeys();
     paint();
+    publish();
   }
   const ownSource = ({ pool, version, ...source }: Preset): PresetSource => source;
   /** What leaves this dialog: a built-in or saved range as it is, and anything else in its one stored form. */
   function applied() {
-    const source = ownSource(current!), { id } = source;
+    // No Key uses C for playback. The Custom editor keeps the student's
+    // last signature in its source for when Key is switched on again.
+    const source = draft.source.editorVersion === 2 ? draft.source : ownSource(current!), { id } = source;
     if (presets.some((preset) => preset.id === id)) return source;
     // A preset that was deleted meanwhile is an unsaved range.
     return setup.presetById(id) ?? storedForm(unnamed(id) ? source : { ...source, id: workingRange });
   }
-  function finish(play: boolean) {
-    if (!current || apply.disabled) return;
+  // Preview through the existing input control without saving a range. Pointer moves and
+  // ResizeObserver redraws must not repeatedly reconfigure the input or chart.
+  function publish() {
+    if (focused() || drag || (published === draft && publishedValid === !apply.disabled && practiceMode === host.canPractice?.())) return;
+    practiceMode = host.canPractice?.();
+    published = draft;
+    publishedValid = !apply.disabled;
+    syncing = true;
+    try {
+      if (answers && current) {
+        answers.syncPreset(current);
+        if (!apply.disabled && inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
+        lastInput = inputMethod();
+      }
+      host.preview(current, !apply.disabled);
+    } finally { syncing = false; }
+  }
+  function commit() {
+    if (!current || apply.disabled || drag) return false;
+    if (draft === opening && draft.signature === setup.showKeySignature()) return true;
+    syncing = true;
     try {
       setup.applyRange(applied(), draft.signature, false, draft.adaptive);
+      selected = setup.selected();
+      if (answers && selected) {
+        answers.syncPreset(selected);
+        if (inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
+        lastInput = inputMethod();
+      }
+      opening = draft;
+      return true;
     } catch (error) {
       message.hidden = false;
       message.textContent = (error as Error).message;
-      return;
-    }
-    answers.syncPreset(setup.selected()!);
-    answers.applyInput(draft.method);
-    dialog.close();
-    if (play) start();
+      return false;
+    } finally { syncing = false; }
   }
-  let unsubscribe = () => {};
-  const observer = new ResizeObserver((entries) => {
-    if (!dialog.open) return;
+  function finish(play: boolean) {
+    if (!commit()) return;
+    collapse(false);
+    if (play) host.practice?.();
+  }
+  const observer = new ResizeObserver(entries => {
+    if (!dialog.getClientRects().length) { scene.stop(); return; }
     if (entries.some(entry => entry.target === score.node && entry.contentRect.width)) render();
     else paint();
   });
-  const dispose = () => {
-    if (drag && handle.hasPointerCapture(drag.id)) handle.releasePointerCapture(drag.id);
-    drag = undefined;
-    scene.stop();
-    score.clear();
-    observer.disconnect();
-    unsubscribe();
-  };
-  onUnmount(dialog, dispose);
-  dialog.onclose = () => {
-    if (dialog.open) return; // A queued close may belong to the previous opening.
-    dispose();
-    if (!setup.rangeTrigger.closest('[hidden]')) setup.rangeTrigger.focus();
-  };
-  setup.rangeEntry(() => {
-    if (!available()) return false;
-    const p = setup.selected();
-    const existing = setup.established() || p?.id !== defaultPreset.id ? p : undefined;
-    const input = answers.getInputState();
-    opening = existing
-      ? {
-          source: existing,
-          method: encodeInput(input.mode, input.selectedInstrument.value, answers.solfege.preferredSystem),
-          signature: setup.showKeySignature(),
-        }
-      : fresh();
-    last.disabled = !existing;
-    history.length = 0;
-    drag = undefined;
-    wheelTarget = undefined;
+  function closeGrid() {
     grid.node.hidden = true;
     edit.textContent = 'Edit notes';
     edit.setAttribute('aria-expanded', 'false');
     closeMenus();
+  }
+  function sync(force = false, initial?: { preset: Preset; signature: boolean }) {
+    if (syncing || focused()) return;
+    const p = setup.selected();
+    if (!p) return;
+    if (!force && selected === p) { render(); return; }
+    // A change of player or profile must never carry an in-flight drag across.
+    if (drag && handle.hasPointerCapture(drag.id)) handle.releasePointerCapture(drag.id);
+    drag = undefined;
+    if (answers) {
+      syncing = true;
+      try { answers.syncPreset(p); } finally { syncing = false; }
+    }
+    // Challenge temporarily answers by name. Returning from its results
+    // must not erase the slide choice for this same Practice range.
+    const resumeSlide = selected === p && draft.method === 'trombone' && practiceMode === false && inputMethod() === 'names';
+    selected = p;
+    lastInput = inputMethod();
+    opening = { source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
+    history.length = 0;
+    closeGrid();
+    load(initial ? { ...opening, source: ownSource(initial.preset), signature: initial.signature } : opening, false);
+  }
+  // Expand the same editor for detail/zoom. Only the expanded view is a
+  // transaction: Cancel restores precisely the inline draft at entry.
+  let checkpoint: Draft;
+  let undoBefore: Draft[];
+  function collapse(cancelled: boolean) {
+    drag = undefined;
+    if (focused()) dialog.close();
+    top.append(store, message);
+    dialog.classList.add('tug-inline');
+    dialog.open = true;
+    closeGrid();
+    if (cancelled) {
+      history.splice(0, history.length, ...undoBefore);
+      loadDraft(checkpoint);
+    } else render();
+    setup.rangeTrigger.focus({ preventScroll: true });
+  }
+  dialog.onclose = () => { if (!dialog.open && dialog.isConnected) collapse(true); };
+  setup.rangeEntry(() => {
+    if (focused() || drag) return true;
+    checkpoint = draft;
+    undoBefore = history.slice();
+    closeGrid();
+    wheelTarget = undefined;
+    dialog.open = false;
+    apply.before(message, store);
+    dialog.classList.remove('tug-inline');
+    practice.hidden = !host.canPractice?.();
     dialog.showModal();
     dialog.scrollTop = 0;
-    load(opening, false);
-    observer.observe(score.node);
-    observer.observe(yard);
-    unsubscribe();
-    unsubscribe = subscribeTheme(() => {
-      if (dialog.open) render();
-    });
+    render();
     return true;
   });
+  dialog.open = true;
+  observer.observe(score.node);
+  observer.observe(yard);
+  const unsubscribe = subscribeTheme(() => { if (dialog.open) render(); });
+  onUnmount(dialog, () => {
+    offInput?.();
+    scene.stop();
+    score.clear();
+    observer.disconnect();
+    unsubscribe();
+  });
+  sync(true);
+  return {
+    sync, commit, top,
+    selection: () => current,
+    changed: () => draft.source !== opening.source,
+    valid: () => !apply.disabled && !drag,
+    signature: () => draft.signature,
+    adaptive: () => draft.adaptive ?? adapt(),
+    focus: () => (simple ? handle : toolbox).focus(),
+  };
 }

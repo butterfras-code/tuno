@@ -312,7 +312,7 @@ const scenes = {
       const page = await round(preset('trumpet-bb-starter'), count, slips);
       assert.equal(await text(page, '.outro-said'), said); assert.match(await text(page, '.outro-coach'), cheer);
       assert.equal(await shown(page).locator('.outro-goal:visible').count(), 0); assert.equal(await button(page, 'Round details').isVisible(), count > 0);
-      await button(page, 'Change notes').click(); await page.locator('.chromatic-tug[open]:not(.tug-outro)').waitFor();
+      await button(page, 'Change notes').click(); await page.locator('.tug-inline .tug-handle').waitFor();
       await page.context().close();
     }
   },

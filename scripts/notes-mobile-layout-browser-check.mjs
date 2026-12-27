@@ -1,9 +1,9 @@
+import { startRound, openRange, openCustom, saveCustom, rangeDialog, notesMode, startPractice, configureMultiplayerNotes, openData } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { openRange, openCustom, saveCustom, rangeDialog, notesMode, startPractice, configureMultiplayerNotes, openData } from './notes-setup-helpers.mjs';
 const browser=await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium'].launch(), host=await hostBuild();
 await mkdir(`dist/validation/mobile-layout-${process.env.TUNO_BROWSER || 'chromium'}`,{recursive:true});
 const findings=[], errors=[];
@@ -11,7 +11,7 @@ const b=(p,name)=>p.getByRole('button',{name,exact:true});
 async function inspect(page,label) {
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
  const result=await page.evaluate(()=>{
-  const root=[...document.querySelectorAll('dialog[open]')].at(-1) || document.documentElement;
+  const root=[...document.querySelectorAll('dialog:modal')].at(-1) || document.documentElement;
   const visible=n=>n.getClientRects().length&&!n.closest('[hidden]');
   const problems=[];
   for(const n of root.querySelectorAll('button,strong,h2,h3,h4,label,input,select')) {
@@ -49,15 +49,17 @@ for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],
  await notesMode(page,'Challenge');await check('challenge');await b(page,'Start Challenge').click();await check('challenge-ready');await page.clock.install();await b(page,'Ready').click();await page.clock.fastForward(3000);await page.clock.runFor(200);await page.clock.resume();await b(page,'Finish').click();await check('challenge-results');
  await notesMode(page,'Practice');await startPractice(page,{returning:true});await check('practice-playing');await b(page,'Finish').click();await check('practice-results');
  await notesMode(page,'Multi Player');await check('multiplayer');await b(page,'Add player').click();await page.getByRole('dialog').getByRole('textbox').fill('W'.repeat(40));await check('player-editor');await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();await check('multiplayer-two');
- await configureMultiplayerNotes(page);await b(page,'Start round').click();await check('style-dialog');await b(page,'Cancel').click();
+ await configureMultiplayerNotes(page);if(await page.locator('.tug-inline:visible').count()) {
+   await page.getByRole('group',{name:'Play Style'}).scrollIntoViewIfNeeded();await check('style-inline');
+ } else {await b(page,'Start round').click();await check('style-dialog');await b(page,'Cancel').click();}
  await openRange(page);await check('chooser-players');await b(rangeDialog(page),'Copy from player').click();await check('copy-player');await b(page,'Close range selection').click();
- await b(page,'Start round').click();await b(page,'Continue to round').click();await b(page,'End round').click();await check('multiplayer-results');
+ await startRound(page);await b(page,'End round').click();await check('multiplayer-results');
  await openData(page);await check('options-data');await b(page,'Add profile').click();await page.getByLabel('Profile name',{exact:true}).fill('Mobile reader');await check('profile');
  await page.locator('.profile-card .preset-picker > button').click();await check('profile-presets');await b(page.locator('dialog[open]'),'Close').click();
  const toggles=await page.locator('.display-settings > .setting,.keyboard-guidance-settings > .setting').evaluateAll(nodes=>nodes.map(n=>({height:n.getBoundingClientRect().height,input:n.querySelector('input').getBoundingClientRect().width})));
  assert.ok(toggles.every(n=>n.height>=44&&n.input>=24),'option labels remain usable touch targets');
  if(width===360) {
-  await notesMode(page,'Practice');await b(page,'Edit setup').click();await openRange(page);
+  await notesMode(page,'Practice');if(!await page.locator('.tug-inline:visible').count()) await b(page,'Edit setup').click();await openRange(page);
   await b(rangeDialog(page),'Clef').click();
   for(const clef of ['Treble','Bass','Alto','Tenor']) {await b(rangeDialog(page),clef).click();await check(`clef-${clef}`);await b(rangeDialog(page),'Back to clefs').click();}
   await b(page,'Back to range options').click();await b(rangeDialog(page),'Band instruments').click();

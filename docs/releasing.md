@@ -28,14 +28,22 @@ A class can have pages from the last release and this one in the same room. Befo
 
 ```sh
 npm ci --prefix classroom
-npm run test:class-releases
-TUNO_BROWSER=firefox node classroom/mixed-version-rehearsal.mjs
-node classroom/mixed-version-rehearsal.mjs --previous origin/main
+npm run build:official
+# Replace the second SHA with the verified live production commit for the release.
+for previous in 82e9a5ab3a625404ace68cc2cfcba1c9fe3af023 81ce5cad2840a948a6f3b630c97d7d0d03f322d0
+do
+  for browser in chromium firefox
+  do
+    TUNO_BROWSER="$browser" node classroom/mixed-version-rehearsal.mjs --previous "$previous" || exit 1
+  done
+done
 ```
 
-The [rehearsal](../classroom/mixed-version-rehearsal.mjs) builds the real previous release in the system's temporary folder and puts its pages and class server next to the candidate's. The first two commands use the oldest supported release, the [baseline](architecture/class-formats.md). The last one uses what is live now. Each run takes about a quarter of a minute after the first build. It is not part of `npm run verify`, because it needs Wrangler and the Git history. Results are in `dist/validation/mixed-version/`.
+Confirm the production SHA from the live deployment. A local `origin/main` can be stale. The first SHA checks the [baseline](architecture/class-formats.md). For one build and run, use `npm run test:class-releases -- --previous <SHA>`.
 
-It covers ordinary activities, Team Survival, C♭ major by note names, late arrivals, reconnects, projectors, an old teacher page, a page left open since before the release, a new site with the old class server, and the class server changing in the middle of a round.
+The [rehearsal](../classroom/mixed-version-rehearsal.mjs) builds the named release in the system temporary folder and mixes its pages and class server with the candidate's. It needs Wrangler and Git history and runs separately from `npm run verify`. Reports in `dist/validation/mixed-version/` include the browser and previous SHA.
+
+An unknown release stops the run. Inspect that commit's `src/shared/classroom/formats.ts` and the page and server behavior before adding its full SHA, formats and evidence to the rehearsal's `releases` table. A supported page must score a Team Survival point, repeat C♭ in Uno Says or submit a count in each UIL III round in 3/4. Unsupported pages must explain how to rejoin and protect the student's place. The cases also cover ordinary activities, late arrivals, reconnects, projectors, a teacher page left open and class server updates and rollbacks mid-round.
 
 **Going back: the site.** Never go back to a site from before `81ce5ca`, released on 2026-12-26, once people can save ranges from Chromatic Tug. That release is the first on tuno.cc that opens and keeps them. The one before it, `82e9a5a`, opens none of a student's saved work when one such range is on the device. The data stays there and opens again after an update, but rounds played meanwhile are lost.
 

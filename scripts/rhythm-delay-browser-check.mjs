@@ -144,29 +144,69 @@ const scenarios = {
       assert.doesNotMatch(text, /not graded/, action);
     }
   },
+  'steady displaced taps disclose the correction only in See details': async () => {
+    const page = await open({ preferences: { mode: 'tap', bpm: 100 } });
+    const offset = await play(page, .22, { bpm: 100 });
+    await scored(page);
+    assert(Math.abs(offset.seconds - .22) < .05);
+    const details = page.locator('.treat-details');
+    const note = details.locator('.timing-adjustment');
+    assert.equal(await page.locator('.performance-guide .timing-adjustment').count(), 0);
+    assert.equal(await page.locator('.timing-adjustment').count(), 1);
+    assert.equal(await note.textContent(), 'Timing adjusted to match the beat.');
+    assert.equal(await note.isVisible(), false);
+    await details.locator('summary').tap();
+    for (const { id, viewport } of primaryViewports) {
+      await page.setViewportSize(viewport);
+      await details.scrollIntoViewIfNeeded();
+      assert(await note.isVisible());
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
+      await reviewScreenshot(page, { path: `${output}/adjusted-${id}.png` });
+    }
+    await details.locator('summary').tap();
+    assert.equal(await note.isVisible(), false);
+    await btn(page, 'Perform').tap();
+    await page.locator('.timing-evidence > summary').tap();
+    assert((await page.locator('.timing-evidence').innerText()).includes(`${Math.round(offset.seconds * 1000)} ms timing offset`));
+  },
   'an unscored take points to the timing check': async () => {
     const page = await open({ preferences: { mode: 'tap' } });
-    await play(page, 0, { at: [0, .5, 1, 1.5, 2, 2.5, 3, 3.5] });
+    const at = [0, .5, 1, 1.5, 2, 2.5, 3, 3.5];
+    await play(page, 0, { at });
     assert.equal(await summary(page), 'We couldn’t line up your taps with the sound.');
     assert.doesNotMatch(await page.locator('.performance-guide').textContent(), /one tap for each/);
+    assert.equal(await page.locator('.result-suggestion').textContent(), 'Listen to the count-in. Try again with that beat.');
+    assert.equal(await page.locator('.timing-adjustment').count(), 0);
     const check = btn(page, 'Check timing');
-    for (const { id, viewport } of [...primaryViewports, { id: 'narrow', viewport: { width: 320, height: 568 } }]) {
-      await page.setViewportSize(viewport);
-      await check.scrollIntoViewIfNeeded();
-      const box = await check.boundingBox();
-      assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= viewport.width, id);
-      const retry = await btn(page, 'Try again').boundingBox(), text = await page.locator('.performance-guide .feedback-guide').boundingBox();
-      const apart = (a, b) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
-      assert(apart(box, retry) && apart(box, text) && apart(retry, text), id + ' overlap');
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
-      await reviewScreenshot(page, { path: `${output}/${id}.png` });
-    }
+    const review = async prefix => {
+      for (const { id, viewport } of [...primaryViewports, { id: 'narrow', viewport: { width: 320, height: 568 } }]) {
+        await page.setViewportSize(viewport);
+        await check.scrollIntoViewIfNeeded();
+        const box = await check.boundingBox();
+        assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= viewport.width, id);
+        const retry = await btn(page, 'Try again').boundingBox(), text = await page.locator('.performance-guide .feedback-guide').boundingBox();
+        const apart = (a, b) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
+        assert(apart(box, retry) && apart(box, text) && apart(retry, text), id + ' overlap');
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
+        await reviewScreenshot(page, { path: `${output}/${prefix}${id}.png` });
+      }
+    };
+    await review('');
+    await btn(page, 'Perform').tap();
+    await btn(page, 'Feedback').tap();
+    assert.equal(await page.locator('.result-suggestion').textContent(), 'Listen to the count-in. Try again with that beat.');
+    await play(page, 0, { at, start: false });
+    assert.equal(await page.locator('.result-suggestion').textContent(), 'Sound can arrive late on some phones and headphones. Choose “Check timing” to test it.');
+    await review('repeat-');
     await check.focus();
     await page.keyboard.press('Enter');
     await page.locator('.timing-dialog[open]').waitFor();
     await btn(page, 'Close timing setup').tap();
     assert(await page.locator('.performance-surface .pad').evaluate(node => node === document.activeElement), 'the pad is ready afterwards');
     assert.equal(await page.locator('.performance-surface .pad-action').textContent(), 'Tap to start');
+    await page.reload();
+    await play(page, 0, { at });
+    assert.equal(await page.locator('.result-suggestion').textContent(), 'Listen to the count-in. Try again with that beat.');
   },
 };
 let passed = false;

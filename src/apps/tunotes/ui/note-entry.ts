@@ -1,4 +1,5 @@
-import { inputInstruments as instruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
+import { trombone, type SlideLayouts } from './trombone.ts';
+import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
 import { movableReady, syllableFor, type DoSystem } from '../domain/solfege.ts';
 import { letters } from '../domain/notation.ts';
 import { microphoneInput, type MicSnapshot } from './microphone-input.ts';
@@ -6,7 +7,7 @@ import { micGap, micGapNotice, type MicGap } from './mic-gap.ts';
 import type { MicrophoneHoldOptions } from '../engine/microphone.ts';
 import { isOpenFingering } from '../../../shared/input/fingering-code.ts';
 import { keyboardAnswers } from './keyboard-answers.ts';
-import { fingeringFor, isOpenNote } from '../domain/fingering.ts';
+import { fingeringFor, isOpenNote, slideRestriction, primarySlide } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { chromatic, sameSound } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
@@ -29,6 +30,7 @@ export type InstrumentChoiceState = Readonly<{
   label: string;
   disabled: boolean;
   reason: string;
+  hidden?: boolean;
   selected: boolean;
 }>;
 export type InputState = Readonly<{
@@ -52,6 +54,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   liftForOpen?: () => boolean;
   openWait?: OpenWait;
   fingering?: boolean;
+  slidePractice?: { enabled: () => boolean; layouts: SlideLayouts };
   disableFingeringWhenLocked?: boolean;
   allowMic?: boolean;
   showMicPitch?: () => boolean;
@@ -69,6 +72,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   showKeySignature: () => boolean | undefined;
   disableGuidance: () => void;
 }) {
+  const instruments = options.slidePractice ? practiceInstruments : inputInstruments;
   const allowMic = options.allowMic !== false;
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
@@ -87,6 +91,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const { pitch, answer } = session.last!, again = session.continueAfter === 'correct';
     const respelled = !('kind' in answer) && sameSound(answer, pitch);
     if (respelled) return again ? 'Same sound! Read its written name.' : `Same sound! It’s written ${spelling(pitch)}.`;
+    if ('kind' in answer && answer.kind === 'fingering' && answer.instrument === 'trombone' && !again)
+      return `${answerLabel(pitch)} · position ${primarySlide(pitch)}`;
     return again ? 'Try again' : `That was ${answerLabel(pitch)}.`;
   }
   const doLetter = () => method === 'solfege' ? effectiveSystem() === 'fixed' ? 'C' : currentPreset?.key.tonic.letter : undefined;
@@ -181,7 +187,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     if (focusAfter) {
       if (inputPaused && method !== 'fingering') instrumentButton.focus();
       else if (method === 'keyboard') keyboard.focus();
-      else hand.focus();
+      else panel().focus();
     }
   };
   for (const [value, title] of [['names', 'Note Names'], ['solfege','Solfège'], ['instrument', 'Instrument'], ['mic', 'Mic']] as const) {
@@ -221,9 +227,12 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   }
   const interactionBody = el('div', 'interaction-body');
   let configuration: ReturnType<typeof fingeringFor>;
+  const sliding = () => selectedInstrument.value === 'trombone' && method === 'fingering';
+  const slide = options.slidePractice ? trombone((code,token) => accept({kind:'fingering',instrument:'trombone',code},token),options.slidePractice.layouts,options.beforeFit) : undefined;
+  const panel = () => sliding() && slide ? slide : hand;
   const hand = createFingeringPanel(node, {
     beforeFit: options.beforeFit, enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
-    active: () => supported && method === 'fingering', paused: () => inputPaused,
+    active: () => supported && method === 'fingering' && !sliding(), paused: () => inputPaused,
     locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
     submit: (code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token),
     timing: options.fingeringTiming, openWait: options.openWait,
@@ -246,7 +255,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const instrumentHint = el('p', 'muted instrument-picker-hint', 'Choose an instrument preset in Choose Notes to unlock its chart.');
   instrumentHint.hidden = true;
   instrumentPicker.append(instrumentHint);
-  const resetGestures = () => { answers.reset(); hand.reset(); keyboard.reset(); microphone.disarm(); };
+  const resetGestures = () => { answers.reset(); slide?.reset(); hand.reset(); keyboard.reset(); microphone.disarm(); };
   const reset = () => { resetGestures(); microphone.stop(); };
   const instrumentReasons = new Map<string, string>();
   let anyInstrumentDisabled = false;
@@ -273,14 +282,19 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     for (const item of instruments) {
       const choice = instrumentChoices.get(item.value)!;
       const { chart, disabled } = instrumentAvailability(item, chosenRange(preset));
-      choice.disabled = disabled;
-      if (choice.disabled) anyInstrumentDisabled = true;
-      const reason = choice.disabled ? (chart?.control === 'finger' ? 'string presets only' : 'outside note range') : '';
+      choice.hidden = item.value === 'trombone' && !options.slidePractice?.enabled();
+      const slideReason = item.value === 'trombone' ? slideRestriction(chosenRange(preset).pool) || slideRestriction(preset.pool) : '';
+      choice.disabled = choice.hidden || disabled || !!slideReason;
+      if (choice.disabled && !choice.hidden) anyInstrumentDisabled = true;
+      const reason = slideReason || (choice.disabled ? (chart?.control === 'finger' ? 'string presets only' : 'outside note range') : '');
       instrumentReasons.set(item.value, reason);
       choice.textContent = item.label + (reason ? ` (${reason})` : '');
     }
     instrumentHint.hidden = !anyInstrumentDisabled;
-    if (instrumentChoices.get(selectedInstrument.value)!.disabled) selectedInstrument = pianoInstrument;
+    if (instrumentChoices.get(selectedInstrument.value)!.disabled) {
+      if (sliding()) { slide?.reset(); method = 'names'; }
+      selectedInstrument = pianoInstrument;
+    }
     for (const item of instruments) instrumentChoices.get(item.value)!.setAttribute('aria-pressed', String(item === selectedInstrument));
     if (method !== 'names' && method !== 'solfege' && method !== 'mic') method = selectedInstrument.instrument ? 'fingering' : 'keyboard';
     refreshMethod();
@@ -293,6 +307,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       value: item.value,
       label: item.label,
       disabled: instrumentChoices.get(item.value)?.disabled ?? false,
+      hidden: !!instrumentChoices.get(item.value)?.hidden,
       reason: instrumentReasons.get(item.value) ?? '',
       selected: item === selectedInstrument,
     })),
@@ -317,14 +332,19 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     microphone.enable(method === 'mic');
     keyboard.node.hidden = method !== 'keyboard'; keyboard.enable(method === 'keyboard');
     for (const [value, button] of methodButtons) button.setAttribute('aria-pressed', String(value === (method === 'names' || method === 'solfege' || method === 'mic' ? method : 'instrument')));
-    instrumentButton.textContent = instrumentChosen ? selectedInstrument.label : 'Instrument';
+    instrumentButton.textContent = sliding() ? 'Slide' : instrumentChosen ? selectedInstrument.label : 'Instrument';
     instrumentButton.setAttribute('aria-label', instrumentChosen ? `Choose instrument: ${selectedInstrument.label}` : 'Choose instrument');
     hand.sync();
+    if (slide) {
+      slide.node.hidden = !active || !sliding();
+      if (slide.node.hidden) slide.stopPlacing();
+    }
     node.dataset.inputMethod = active ? 'fingering' : method;
     notifyInput();
   };
   if (options.fingering) {
     interactionBody.append(answers.node, hand.node, keyboard.node, microphone.node);
+    if (slide) interactionBody.append(slide.node);
     interaction.append(methodSelector, systems, interactionBody, instrumentPicker); node.append(interaction);
   } else node.append(answers.node);
 
@@ -335,7 +355,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const availability = options.fingering && instrumentAvailability(selectedInstrument, chosenRange(preset));
     const config = availability ? availability.chart : undefined;
     supported = Boolean(availability && config && !availability.disabled);
-    configuration = config; hand.configure(config);
+    configuration = config; hand.configure(config?.instrument === 'trombone' ? undefined : config);
     if (!supported && method === 'fingering') method = 'names';
     microphone.setExercise(preset);
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
@@ -344,6 +364,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const primary = pitch && config?.pitches[chromatic(pitch)]?.[0];
     const open = pitch && config && options.liftForOpen?.() ? isOpenNote(config,pitch) : Boolean(primary && isOpenFingering(primary));
     hand.update(token, locked, open, overlap);
+    slide?.update(token, locked || !sliding());
     refreshMethod();
     const identity = `${token.session}:${token.prompt}`;
     if (identity !== prompt || locked) dismiss.hidden = true;
@@ -351,14 +372,22 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     answers.update(...args);
   }
 
-  function focus() { if (method === 'mic') microphone.focus(); else if (method === 'keyboard') keyboard.focus(); else if (supported && method === 'fingering') hand.focus(); else answers.focus(); }
+  function focus() { if (method === 'mic') microphone.focus(); else if (method === 'keyboard') keyboard.focus(); else if (supported && method === 'fingering') panel().focus(); else answers.focus(); }
   // Keep controls and their live announcement together in every mode.
   node.append(feedback.node);
   return {
-    ...answers, dock: hand.dock, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
+    ...answers,
+    dock(...args: Parameters<typeof hand.dock>) {
+      const [bounds,schedule] = args;
+      if (slide && sliding() && supported && bounds && schedule) {
+        hand.dock();
+        return slide.dock(bounds,schedule);
+      }
+      return hand.dock(...args);
+    }, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
-    placeFirstHand(begin: () => void) { return supported && method === 'fingering' && hand.placeFirst(begin); },
-    closeHandScreen: hand.stopPlacing,
+    placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
+    closeHandScreen() { slide?.stopPlacing(); hand.stopPlacing(); },
     get isSolfege() { return method === 'solfege'; },
     getInputState,
     solfege: {
@@ -397,7 +426,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       inputListeners.add(listener);
       return () => { inputListeners.delete(listener); };
     },
-    dispose() { reset(); hand.dispose(); microphone.dispose(); inputListeners.clear(); },
+    dispose() { reset(); slide?.stopPlacing(); hand.dispose(); microphone.dispose(); inputListeners.clear(); },
     get isMusicalKeyboard() { return method === 'keyboard'; },
     applyInput(input: string) {
       const choice = decodeInput(input);
@@ -426,9 +455,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     },
     heldKeydown(event: KeyboardEvent) {
       if (!supported || method !== 'fingering' || instrumentPicker.matches(':popover-open')) return false;
-      return hand.keydown(event);
+      return panel().keydown(event);
     },
-    heldKeyup(event: KeyboardEvent) { hand.keyup(event); },
+    heldKeyup(event: KeyboardEvent) { panel().keyup(event); },
     focus,
     update,
     paused(paused: boolean) {

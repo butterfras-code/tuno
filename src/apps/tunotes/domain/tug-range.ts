@@ -30,7 +30,7 @@ import {
   type PresetSource,
   type Preset,
 } from './presets.ts';
-import { instrumentAvailability, inputInstruments } from './input.ts';
+import { instrumentAvailability, practiceInstruments } from './input.ts';
 import { movableReady } from './solfege.ts';
 import { commonName } from './answer-layout.ts';
 
@@ -170,17 +170,13 @@ export function availableMethods(p: Preset, expansion: readonly (readonly Spelle
   if (movableReady(p, expansion)) methods.set('movable-do', 'Movable do');
   methods.set('names', 'Note names');
   methods.set('fixed-do', 'Fixed do');
-  for (const item of inputInstruments) {
+  for (const item of practiceInstruments) {
     if (item.instrument && item.instrument !== p.instrument) continue;
-    if (!instrumentAvailability(item, p).disabled)
-      methods.set(
-        item.value,
-        item.instrument
-          ? item.instrument === 'tuba' || item.instrument === 'euphonium'
-            ? item.valves + 'V fingers'
-            : 'Fingerings'
-          : 'Piano keys',
-      );
+    if (instrumentAvailability(item, p).disabled) continue;
+    if (!item.instrument) methods.set(item.value, 'Piano keys');
+    else if (item.instrument === 'trombone') methods.set(item.value, 'Slide positions');
+    else if (item.instrument === 'tuba' || item.instrument === 'euphonium') methods.set(item.value, item.valves + 'V fingers');
+    else methods.set(item.value, 'Fingerings');
   }
   methods.set('mic', 'Mic');
   return methods;
@@ -189,7 +185,7 @@ export function defaultMethod(p: Preset) {
   const available = availableMethods(p);
   if (p.instrument?.startsWith('vocal-') && available.has('movable-do')) return 'movable-do';
   return (
-    inputInstruments.find((i) => i.instrument && i.instrument === p.instrument && available.has(i.value))?.value ??
+    practiceInstruments.find((i) => i.instrument && i.instrument === p.instrument && available.has(i.value))?.value ??
     'names'
   );
 }

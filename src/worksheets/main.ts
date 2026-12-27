@@ -16,6 +16,7 @@ import type { RhythmScore } from '../music/score.ts';
 import { movableReady } from '../apps/tunotes/domain/solfege.ts';
 import { notes, rhythms, manuscript, type NoteOptions, type Paper } from './engraving.ts';
 import { sheet, type Layout } from './layout.ts';
+import { partPicker, type Part } from './parts.ts';
 import { download } from './pdf.ts';
 
 const element = (id:string) => document.getElementById(id)!;
@@ -82,19 +83,31 @@ const page = element('page');
 const print = element('print') as HTMLButtonElement;
 const pdf = element('pdf') as HTMLButtonElement;
 const both = element('both') as HTMLButtonElement;
-function makePage(answers:boolean) {
+const chooseParts = partPicker(render);
+let parts: Part[] = [];
+function makePages(answers:boolean) {
+  const pages = [makePage(answers)];
+  if (type==='notes') for (const part of parts) pages.push(makePage(answers,part));
+  return pages;
+}
+function makePage(answers:boolean,part?:Part) {
+  let heading = value('heading');
   let music='', instructions='';
   if (type==='notes') {
-    if (!pitches.length) {
-      const bag = new ShuffledBag(preset.pool);
-      pitches = Array.from({length:30},()=>bag.next());
-    }
     const format = value('format') as NoteOptions['format'];
     const continuous = value('presentation')==='continuous';
-    const tonic = format==='fixed' ? 'C' : spelling(preset.key.tonic);
+    const key = part?.key ?? preset.key;
+    const tonic = format==='fixed' ? 'C' : spelling(key.tonic);
     instructions = format==='letters' ? 'Write the letter name of each note.' :
       'Write the solfège syllable for each note. '+(format==='fixed'?'Fixed':'Movable')+' Do = '+tonic+'.';
-    music = notes(preset,pitches.slice(0,+value('questions')),{answers,signature,format,continuous});
+    const range = part ? {clef:part.instrument.clef,key,keyless:preset.keyless,pool:part.pitches} : preset;
+    if (parts.length) {
+      const name = part?.instrument.name ?? preset.name.split(' — ')[0]!;
+      if (headings.notes!==undefined) heading = heading ? name+' · '+heading : name;
+      else if (part) heading = name;
+      if (part?.octaveNote) heading+=' · '+part.octaveNote;
+    }
+    music = notes(range,part?.pitches ?? pitches.slice(0,+value('questions')),{answers,signature,format,continuous});
   } else if (type==='rhythm') {
     if (!scores.length) {
       scores = Array.from({length:generation.measures>2 ? 3 : 6},()=>generateExercise(generation));
@@ -111,9 +124,15 @@ function makePage(answers:boolean) {
       spacing:+value('spacing'),measures:+value('bars'),key:value('key'),meter:value('time')});
   }
   const container = document.createElement('div');
-  container.innerHTML = sheet({type,heading:value('heading'),name:checked('name'),date:checked('date'),
+  container.innerHTML = sheet({type,heading,name:checked('name'),date:checked('date'),
     design:select('design').selectedIndex,answers,instructions},music);
-  return container.querySelector('svg')!;
+  const svg=container.querySelector('svg')!;
+  if (type==='notes' && parts.length) svg.setAttribute('aria-label',heading+(answers?' · Answer key':''));
+  if (part) {
+    svg.querySelector('#exercises')!.id+='-'+part.instrument.id;
+    svg.querySelector('#sheet-title')!.id+='-'+part.instrument.id;
+  }
+  return svg;
 }
 function render() {
   element('notes-detail').textContent = preset.name;
@@ -124,7 +143,14 @@ function render() {
   if (!movable && value('format')==='movable') select('format').value='letters';
   element('movable-hint').hidden=movable;
   try {
-    page.replaceChildren(makePage(type!=='paper' && checked('answer')));
+    if (type==='notes') {
+      if (!pitches.length) {
+        const bag = new ShuffledBag(preset.pool);
+        pitches = Array.from({length:30},()=>bag.next());
+      }
+      parts=chooseParts(preset,pitches.slice(0,+value('questions')));
+    }
+    page.replaceChildren(...makePages(type!=='paper' && checked('answer')));
     element('error').textContent='';
     print.disabled=both.disabled=pdf.disabled=false;
   } catch (error) {
@@ -174,6 +200,7 @@ const options = document.querySelector<HTMLFormElement>('#options')!;
 options.onsubmit=e=>e.preventDefault();
 options.oninput=e=>{
   const target=e.target as HTMLElement;
+  if (target.closest('#parts')) return;
   if (target.id==='heading') {
     headings[type]=value('heading');
     element('suggestion').hidden=false;
@@ -193,12 +220,12 @@ element('shuffle').onclick=()=>{
 };
 print.onclick=()=>window.print();
 pdf.onclick=async()=>{
-  try { await download([page.querySelector('svg')!],type+(type!=='paper'&&checked('answer')?'-key':'')); }
+  try { await download([...page.querySelectorAll<SVGSVGElement>(':scope > svg')],type+(type!=='paper'&&checked('answer')?'-key':'')); }
   catch { element('error').textContent='PDF download failed. Choose Print and save as PDF.'; }
 };
 both.onclick=async()=>{
   try {
-    await download([makePage(false),makePage(true)],type+'-worksheet-and-key');
+    await download([...makePages(false),...makePages(true)],type+'-worksheet-and-key');
   } catch (error) {
     element('error').textContent=error instanceof Error ? error.message : 'Could not download both pages.';
   }

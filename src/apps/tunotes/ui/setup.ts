@@ -43,8 +43,9 @@ export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' 
   function present() {
     if (!start) return;
     const established = setup.established() || (personal && confirmedProfileDefault(store));
-    const ready = established && !start.disabled;
-    trigger.textContent = established ? 'Change notes' : game ? 'Choose notes' : 'Choose Notes';
+    const inline = setup.node.classList.contains('has-tug');
+    const ready = (inline || established) && !start.disabled;
+    trigger.textContent = inline ? 'Expand notes' : established ? 'Change notes' : game ? 'Choose notes' : 'Choose Notes';
     recommendAction(trigger, !ready);
     recommendAction(start, ready);
   }
@@ -71,7 +72,11 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let rangeChoice = () => {};
   let established = false;
   function commitChoice() {
-    standIn = '';
+    if (standIn) {
+      standIn = '';
+      standInNotice.hidden = true;
+      standInNotice.textContent = '';
+    }
     if (personal && current) rememberRange(store, current, showKeySignature());
     if (current) established = true;
     rangeChoice();
@@ -223,7 +228,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     if (!current) summary.textContent = selectionError;
     if (current) {
       pickerUI.set(current.id,current.name); summary.textContent = describe(current);
-      renderRangeEndpoints(preview,current,showKeySignature());
+      if (!node.classList.contains('has-tug')) renderRangeEndpoints(preview,current,showKeySignature());
     }
     changed();
   }
@@ -328,7 +333,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
     saveForRoster: () => {
       if (editing || !currentSource) return undefined;
       try {
-        if (currentSource.id === 'custom-current') { currentSource = {...currentSource,id:`custom-${crypto.randomUUID()}`}; current = normalize(currentSource); }
+        if (currentSource.id === 'custom-current' || isWorking(currentSource.id)) { currentSource = {...currentSource,id:`custom-${crypto.randomUUID()}`}; current = normalize(currentSource); }
         if (!persistCurrent(true)) return undefined;
         renderOverview(); return current;
       } catch (error) { summary.textContent = (error as Error).message; return undefined; }
