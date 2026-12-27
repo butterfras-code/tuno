@@ -238,7 +238,7 @@ main.rhythm-craft-shell:has(.rc-workspace-shell[data-walkthrough='open']) {
   font-size: 13px;
 }
 
-.rc-howto-btn[aria-pressed='true'] {
+.rc-workspace-main .rc-stage-tools .rc-howto-btn[aria-pressed='true'] {
   border-color: var(--color-teal);
   background: var(--color-feedback-positive-bg);
   color: var(--color-teal);
@@ -1874,13 +1874,7 @@ body.rc-dragging {
 }
 
 @media (max-width: 979px) {
-  .rc-workspace-shell[data-walkthrough='open'] .rc-workspace-main {
-    display: contents;
-  }
-
-  .rc-workspace-shell[data-walkthrough='open'] .rc-top-band { order: 1; }
   .rc-workspace-shell[data-walkthrough='open'] .rc-walkthrough-panel {
-    order: 2;
     padding: 8px 10px;
     gap: 6px;
   }
@@ -1891,8 +1885,6 @@ body.rc-dragging {
   .rc-workspace-shell[data-walkthrough='open'] .rc-walkthrough-actions .control {
     min-height: 44px;
   }
-  .rc-workspace-shell[data-walkthrough='open'] .rc-stage { order: 3; }
-  .rc-workspace-shell[data-walkthrough='open'] .rc-dock { order: 4; }
 }
 
 @media (max-width: 720px) {
