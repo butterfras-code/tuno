@@ -6,8 +6,8 @@ import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { initialRhythms, noteChooser, rhythmChooser, rhythmSummary } from './pickers.ts';
 import './style.css';
-import { clefs, defaultPreset, stringInstruments, type Preset } from '../apps/tunotes/domain/presets.ts';
-import { diatonic, keyAccidental, keyNames, spelling, type SpelledPitch } from '../apps/tunotes/domain/notation.ts';
+import { clefs, defaultPreset } from '../apps/tunotes/domain/presets.ts';
+import { keyNames, spelling, type SpelledPitch } from '../apps/tunotes/domain/notation.ts';
 import { ShuffledBag } from '../apps/tunotes/engine/practice.ts';
 import { generateExercise, type GenerationSettings } from '../apps/rhythm-walk/shared/generation.ts';
 import { meters } from '../apps/rhythm-walk/shared/meter.ts';
@@ -16,6 +16,7 @@ import type { RhythmScore } from '../music/score.ts';
 import { movableReady } from '../apps/tunotes/domain/solfege.ts';
 import { notes, rhythms, manuscript, type NoteOptions, type Paper } from './engraving.ts';
 import { sheet, type Layout } from './layout.ts';
+import { partPicker, type Part } from './parts.ts';
 import { download } from './pdf.ts';
 
 const element = (id:string) => document.getElementById(id)!;
@@ -78,42 +79,33 @@ configure.onclick=()=>{
   configure.textContent=expanded?'Show preview':'Worksheet settings';
 };
 let pitches: SpelledPitch[] = [], scores: RhythmScore[] = [];
-// A Big 5 pool has exactly one written pitch per degree, ascending from the tonic.
-function stringBigFive(range: Preset) {
-  const first = range.pool[0];
-  return stringInstruments.some(i=>i.id===range.instrument) && !range.keyless &&
-    range.pool.length===5 && first && first.letter===range.key.tonic.letter &&
-    range.pool.every((pitch,index)=>diatonic(pitch)===diatonic(first)+index &&
-      pitch.accidental===keyAccidental(pitch.letter,range.key));
-}
-const keepOrder = input('keep-order');
-const orderHint = element('order-hint');
-function updateOrderHint() {
-  keepOrder.disabled = !stringBigFive(preset);
-  orderHint.textContent = keepOrder.disabled ? 'Choose a Big 5 range under Orchestra to match string parts.' :
-    keepOrder.checked ? 'Choose another Big 5 part in the same key. Shuffle starts a new order.' :
-    'Match Big 5 string parts in the same key.';
-}
-keepOrder.onchange=updateOrderHint;
-updateOrderHint();
-
 const page = element('page');
 const print = element('print') as HTMLButtonElement;
 const pdf = element('pdf') as HTMLButtonElement;
 const both = element('both') as HTMLButtonElement;
-function makePage(answers:boolean) {
+const chooseParts = partPicker(render);
+let parts: Part[] = [];
+function makePages(answers:boolean) {
+  const pages = [makePage(answers)];
+  if (type==='notes') for (const part of parts) pages.push(makePage(answers,part));
+  return pages;
+}
+function makePage(answers:boolean,part?:Part) {
+  let heading = value('heading');
   let music='', instructions='';
   if (type==='notes') {
-    if (!pitches.length) {
-      const bag = new ShuffledBag(preset.pool);
-      pitches = Array.from({length:30},()=>bag.next());
-    }
     const format = value('format') as NoteOptions['format'];
     const continuous = value('presentation')==='continuous';
     const tonic = format==='fixed' ? 'C' : spelling(preset.key.tonic);
     instructions = format==='letters' ? 'Write the letter name of each note.' :
       'Write the solfège syllable for each note. '+(format==='fixed'?'Fixed':'Movable')+' Do = '+tonic+'.';
-    music = notes(preset,pitches.slice(0,+value('questions')),{answers,signature,format,continuous});
+    const range = part ? {clef:part.instrument.clef,key:preset.key,keyless:preset.keyless,pool:part.pitches} : preset;
+    if (parts.length) {
+      const name = part?.instrument.name ?? preset.name.split(' — ')[0]!;
+      if (headings.notes!==undefined) heading = heading ? name+' · '+heading : name;
+      else if (part) heading = name;
+    }
+    music = notes(range,part?.pitches ?? pitches.slice(0,+value('questions')),{answers,signature,format,continuous});
   } else if (type==='rhythm') {
     if (!scores.length) {
       scores = Array.from({length:generation.measures>2 ? 3 : 6},()=>generateExercise(generation));
@@ -130,9 +122,15 @@ function makePage(answers:boolean) {
       spacing:+value('spacing'),measures:+value('bars'),key:value('key'),meter:value('time')});
   }
   const container = document.createElement('div');
-  container.innerHTML = sheet({type,heading:value('heading'),name:checked('name'),date:checked('date'),
+  container.innerHTML = sheet({type,heading,name:checked('name'),date:checked('date'),
     design:select('design').selectedIndex,answers,instructions},music);
-  return container.querySelector('svg')!;
+  const svg=container.querySelector('svg')!;
+  if (type==='notes' && parts.length) svg.setAttribute('aria-label',heading+(answers?' · Answer key':''));
+  if (part) {
+    svg.querySelector('#exercises')!.id+='-'+part.instrument.id;
+    svg.querySelector('#sheet-title')!.id+='-'+part.instrument.id;
+  }
+  return svg;
 }
 function render() {
   element('notes-detail').textContent = preset.name;
@@ -143,7 +141,14 @@ function render() {
   if (!movable && value('format')==='movable') select('format').value='letters';
   element('movable-hint').hidden=movable;
   try {
-    page.replaceChildren(makePage(type!=='paper' && checked('answer')));
+    if (type==='notes') {
+      if (!pitches.length) {
+        const bag = new ShuffledBag(preset.pool);
+        pitches = Array.from({length:30},()=>bag.next());
+      }
+      parts=chooseParts(preset,pitches.slice(0,+value('questions')));
+    }
+    page.replaceChildren(...makePages(type!=='paper' && checked('answer')));
     element('error').textContent='';
     print.disabled=both.disabled=pdf.disabled=false;
   } catch (error) {
@@ -193,6 +198,7 @@ const options = document.querySelector<HTMLFormElement>('#options')!;
 options.onsubmit=e=>e.preventDefault();
 options.oninput=e=>{
   const target=e.target as HTMLElement;
+  if (target.closest('#parts')) return;
   if (target.id==='heading') {
     headings[type]=value('heading');
     element('suggestion').hidden=false;
@@ -207,20 +213,17 @@ options.oninput=e=>{
 };
 input('answer').onchange=render;
 element('shuffle').onclick=()=>{
-  if (type==='notes') {
-    pitches=[];
-    updateOrderHint();
-  } else scores=[];
+  if (type==='notes') pitches=[]; else scores=[];
   render();
 };
 print.onclick=()=>window.print();
 pdf.onclick=async()=>{
-  try { await download([page.querySelector('svg')!],type+(type!=='paper'&&checked('answer')?'-key':'')); }
+  try { await download([...page.querySelectorAll<SVGSVGElement>(':scope > svg')],type+(type!=='paper'&&checked('answer')?'-key':'')); }
   catch { element('error').textContent='PDF download failed. Choose Print and save as PDF.'; }
 };
 both.onclick=async()=>{
   try {
-    await download([makePage(false),makePage(true)],type+'-worksheet-and-key');
+    await download([...makePages(false),...makePages(true)],type+'-worksheet-and-key');
   } catch (error) {
     element('error').textContent=error instanceof Error ? error.message : 'Could not download both pages.';
   }
@@ -229,22 +232,11 @@ void document.fonts.ready.then(render);
 activate(readRoute());
 
 void noteChooser((next,show) => {
-  if (keepOrder.checked) {
-    if (!stringBigFive(next) || next.key.fifths!==preset.key.fifths) {
-      orderHint.textContent = `Kept ${preset.name}. Choose a Big 5 string part in ${spelling(preset.key.tonic)} or turn off Keep question order to change ranges.`;
-      return false;
-    }
-    // Transfer all 30 degrees, including any hidden by the question count.
-    // The target supplies the written octave. Concert transposition never enters the score.
-    const degrees = pitches.map(pitch=>diatonic(pitch)-diatonic(preset.pool[0]!));
-    pitches = degrees.map(degree=>next.pool[degree]!);
-  } else if (JSON.stringify(next.pool) !== JSON.stringify(preset.pool)) pitches=[];
+  if (JSON.stringify(next.pool) !== JSON.stringify(preset.pool)) pitches=[];
   preset=next;
   signature=show;
-  updateOrderHint();
   updateTitle();
   render();
-  return true;
 });
 rhythmChooser(generation,(next,prefs) => {
   if (JSON.stringify(next) !== JSON.stringify(generation)) scores=[];

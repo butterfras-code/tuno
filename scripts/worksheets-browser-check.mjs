@@ -1,6 +1,6 @@
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
@@ -159,70 +159,98 @@ try {
       await page.check('#answer');
       assert.deepEqual(await page.locator('.solution').allTextContents(),order.map(p=>['Do','Re','Mi','Fa','Sol','La','Ti']['CDEFGAB'.indexOf(p[0])]));
       await page.selectOption('#format','letters');
-      // P02/P10: the teacher can start with an existing sheet and cue the same question.
-      const keep = page.locator('#keep-order');
-      assert.ok(await keep.isDisabled());
-      assert.ok(!await keep.isChecked());
-      const chooseString = async (name,id) => {
-        await page.click('#notes button');
-        await page.locator('.range-picker-home').getByText('Orchestra').click();
+      // P02/P10: build the packet from the questions already on the stand.
+      const choose = async (group,name,id,inline=false) => {
+        await page.click('#notes button:first-child');
+        await page.locator('.range-picker-home').getByText(group).click();
         await page.locator('dialog[open]').getByText(name,{exact:true}).click();
+        if (inline) await page.getByRole('button',{name:'On each note'}).click();
         await page.click('[data-preset-id="'+id+'"]');
+      };
+      const add = async (group,...ids) => {
+        await page.click('#add-pages');
+        assert.equal(await page.locator('#part-choices legend').first().textContent(),group);
+        for (const id of ids) await page.check('#part-choices input[value="'+id+'"]');
+        await page.click('#add-parts button[type=submit]');
         await valid();
       };
-      const letters = () => page.locator('.solution').allTextContents();
+      const pages = page.locator('#page > svg');
+      const verifyParts = async (octaves) => {
+        const source = await sequence();
+        const names = source.map(note=>note.slice(0,-1));
+        assert.equal(await pages.count(),octaves.length);
+        for (const [index,shift] of octaves.entries()) {
+          const part = pages.nth(index);
+          assert.deepEqual(await part.locator('.question').evaluateAll(items=>items.map(q=>q.dataset.pitch)),
+            source.map((note,i)=>names[i]+(Number(note.at(-1))+shift)));
+          assert.deepEqual(await part.locator('.solution').allTextContents(),names);
+          assert.equal(await part.locator('.staff-start').count(),Math.min(source.length/5,5));
+          const text = await part.textContent();
+          assert.ok(text.includes('Name') && !text.includes('Date'));
+        }
+      };
+      const proof = async name => {
+        if (engine!=='chromium') return;
+        const sample = output+'/ensemble-'+name;
+        await page.pdf({path:sample+'-keys.pdf',preferCSSPageSize:true});
+        await page.uncheck('#answer');
+        await page.pdf({path:sample+'.pdf',preferCSSPageSize:true});
+        const download = page.waitForEvent('download',{timeout:30000});
+        await page.click('#both');
+        const file = await download;
+        await file.saveAs(sample+'-pair.pdf');
+        const bytes = await readFile(sample+'-pair.pdf');
+        assert.equal(bytes.toString('latin1').match(/\/Type \/Page /g).length,2*await pages.count());
+        await page.check('#answer');
+      };
       await page.selectOption('#questions','10');
       await page.uncheck('#date');
-      await chooseString('Cello','cello-starter');
-      const independent = await letters();
-      await chooseString('Viola','viola-starter');
-      assert.notDeepEqual(await letters(),independent);
-      await chooseString('Cello','cello-starter');
-      const shared = await letters();
-      assert.deepEqual(new Set(shared),new Set(['D','E','F♯','G','A']));
-      await keep.check();
-      for (const [name,id,octave,clef] of [
-        ['Cello','cello',3,'bass'], ['Viola','viola',4,'alto'],
-        ['Violin','violin',4,'treble'], ['Double bass','double-bass',3,'bass'],
-      ]) {
-        if (id!=='cello') await chooseString(name,id+'-starter');
-        const expected = shared.map(note=>note+octave);
-        assert.deepEqual(await sequence(),expected);
-        assert.deepEqual(await letters(),shared);
-        assert.ok(await page.isChecked('#name') && !await page.isChecked('#date'));
-        assert.equal(await page.locator('.staff-start').count(),2);
-        assert.equal(await page.locator('.staff-start .key-accidental').count(),4);
-        const glyph = page.locator('.staff-start > g:first-child').first();
-        assert.equal(await glyph.locator('circle').count(),clef==='bass'?2:0);
-        assert.equal(await glyph.locator('path').count(),clef==='alto'?2:1);
-        const sample = output+'/ensemble-'+id;
-        if (engine==='chromium') {
-          await page.pdf({path:sample+'-key.pdf',preferCSSPageSize:true});
-          const download = page.waitForEvent('download');
-          await page.click('#both');
-          await (await download).saveAs(sample+'-pair.pdf');
-        }
-        await page.uncheck('#answer');
-        assert.deepEqual(await sequence(),expected);
-        assert.deepEqual(await letters(),[]);
-        if (engine==='chromium') await page.pdf({path:sample+'.pdf',preferCSSPageSize:true});
-        await page.check('#answer');
-      }
-      const unchanged = await content();
-      await chooseString('Viola','viola-starter-g');
-      assert.equal(await content(),unchanged);
-      assert.match(await page.innerText('#order-hint'),/Kept Double bass/);
+      await choose('Orchestra','Cello','cello-starter');
+      const originalSheet = await content();
+      await add('Strings','violin','viola','double-bass');
+      assert.equal(await content(),originalSheet);
+      await verifyParts([0,1,1,0]);
+      assert.equal(await pages.locator('.staff-start .key-accidental').count(),16);
+      await proof('strings');
+      await page.click('#add-pages');
+      await page.locator('#part-choices input:checked').evaluateAll(items=>items.forEach(item=>item.click()));
+      await page.click('#add-parts button[type=submit]');
+      assert.equal(await content(),originalSheet);
+      await choose('Orchestra','Violin','violin-starter');
+      const violin = await sequence();
+      await add('Strings','trumpet-bb','tuba');
+      assert.deepEqual(await sequence(),violin);
+      await verifyParts([0,0,-2]);
+      await proof('mixed');
+      await page.selectOption('#register-trumpet-bb','1');
+      await verifyParts([0,1,-2]);
+      assert.match(await page.innerText('#parts'),/Check this register/);
       await page.click('#shuffle');
-      assert.notDeepEqual(await letters(),shared);
-      const shuffled = await letters();
+      assert.notDeepEqual(await sequence(),violin);
+      await verifyParts([0,1,-2]);
+      await page.getByRole('button',{name:'Remove B♭ Trumpet'}).click();
+      await verifyParts([0,-2]);
+      await choose('Band','Flute','flute-two-octaves');
       await page.selectOption('#questions','30');
-      const extended = await letters();
-      assert.deepEqual(extended.slice(0,10),shuffled);
-      await chooseString('Viola','viola-starter');
-      assert.deepEqual(await letters(),extended);
-      await keep.uncheck();
-      await chooseString('Viola','viola-starter-g');
-      assert.deepEqual(new Set(await letters()),new Set(['G','A','B','C','D']));
+      assert.match(await page.innerText('#error'),/No single octave shift fits/);
+      for (const id of ['print','pdf','both']) assert.ok(await page.isDisabled('#'+id));
+      await page.getByRole('button',{name:/Remove Tuba/}).click();
+      await valid();
+      await choose('Band','Flute','flute-starter',true);
+      await page.selectOption('#questions','10');
+      await add('Band','oboe','bassoon','clarinet-bb','alto-sax','horn-f','trombone');
+      await verifyParts([0,0,-2,0,0,0,-2]);
+      assert.equal(await pages.locator('.staff-start .key-accidental').count(),0);
+      for (let i=0;i<7;i++) assert.equal(await pages.nth(i).locator('.note-accidental').count(),2);
+      await proof('band');
+      await choose('Band','Flute','flute-one-octave');
+      await page.selectOption('#questions','30');
+      await valid();
+      assert.equal(await pages.locator('.question').count(),210);
+      await page.click('#add-pages');
+      await page.locator('#part-choices input:checked').evaluateAll(items=>items.forEach(item=>item.click()));
+      await page.click('#add-parts button[type=submit]');
+      assert.equal(await pages.count(),1);
       await page.check('#date');
       await page.click('#notes button');
       await page.locator('.range-picker-home').getByText('Band').click();

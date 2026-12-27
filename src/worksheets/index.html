@@ -9,8 +9,8 @@
 <button id="configure" aria-expanded="false" aria-controls="options">Worksheet settings</button>
 <form id="options">
 <section id="notes"><p id="notes-detail"></p>
-<label><input type="checkbox" id="keep-order" aria-describedby="order-hint" disabled> Keep question order</label>
-<small id="order-hint" role="status"></small>
+<button type="button" id="add-pages" aria-haspopup="dialog">Add pages</button>
+<div id="parts"></div>
 <label>Presentation style<select id="presentation"><option value="individual">Individual notes</option><option value="continuous">Continuous staff</option></select></label>
 <label>Questions<select id="questions"><option>10</option><option>15</option><option>20</option><option>25</option><option selected>30</option></select></label>
 <label>Answer format<select id="format"><option value="letters">Letter names</option><option value="fixed">Solfège · Fixed Do</option><option value="movable">Solfège · Movable Do</option></select></label>
@@ -34,4 +34,9 @@
 <div class="print-actions"><label id="answerLabel"><input type="checkbox" id="answer"> Answer key</label><button id="print">Print</button><button id="pdf">Download PDF</button><button id="both">Worksheet + key PDF</button></div>
 <div role="alert" id="error"></div><div id="page"></div>
 <p>US Letter · 8½ × 11 in · Print at actual size</p>
-</article></div></div></main><div id="app"><div class="notes-home"></div><div id="editor" class="rhythm-app"></div></div></body></html>
+</article></div></div><dialog id="add-parts" aria-labelledby="parts-title">
+<form><h2 id="parts-title">Add pages</h2>
+<p>Each part reads the same written notes in the same order. Only octaves change. Instruments may sound in different keys.</p>
+<div id="part-choices"></div>
+<footer><button type="button">Cancel</button><button type="submit">Apply</button></footer>
+</form></dialog></main><div id="app"><div class="notes-home"></div><div id="editor" class="rhythm-app"></div></div></body></html>
