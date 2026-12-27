@@ -559,7 +559,18 @@
   }
 }
 
-/* At the door: the ticket is the whole page. */
+/* At the door: the ticket is the whole page, and students are the ones pressing. Only Exit is left of the controls,
+   and nothing hidden here can be reached with a keyboard or a screen reader. */
+.at-door .widget[data-kind='ticket'] :is(.inline-controls, .faces, .move, .resize) {
+  display: none;
+}
+.at-door .widget[data-kind='ticket'] .maximize {
+  margin-left: auto;
+}
+/* Full screen starts from a ticket that is ready. A teacher finishes or closes Setup first. */
+.board:not(.at-door) .widget[data-kind='ticket']:has(.ticket-setup:not([hidden])) .maximize {
+  display: none;
+}
 .board.at-door {
   padding: 0;
   gap: 0;

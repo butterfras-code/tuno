@@ -377,6 +377,66 @@ scenario('full-screen', async h => {
   assert.equal(await h.note(), note, 'none of it restarts the question');
 });
 
+// At the door a student can answer and leave, and change nothing (Justin, 2026-12-27).
+scenario('only-exit', async h => {
+  const start = h.button('Full screen ticket'), setup = h.button('Change parts and range'), face = h.ticket.locator('.choose-buddy');
+  // Setup comes first. A new ticket has no full screen until it is ready.
+  assert.equal(await start.count(), 0);
+  await h.press('Whole band'); await h.press('Set the range'); assert.equal(await start.count(), 0);
+  await h.press('Match the others'); assert.equal(await start.count(), 0);
+  await h.press('Good to go');
+  const place = () => h.ticket.evaluate(n => ['left', 'top', 'width', 'height'].map(k => n.style[k]).join());
+  const before = await place();
+  const only = async () => {
+    const names = await h.page.getByRole('button').evaluateAll(list => list.filter(n => !n.matches('.ticket-player,.answer')).map(n => n.ariaLabel || n.textContent));
+    assert.deepEqual(names, ['Exit full screen ticket']);
+    assert.equal(await h.page.getByRole('group', { name: /Buddy|controls/ }).count(), 0);
+    const corner = await h.button('Exit full screen ticket').evaluate(n => { const r = n.getBoundingClientRect(); return [innerWidth - r.right, r.top, r.height]; });
+    assert(corner[0] < 24 && corner[1] < 12 && corner[2] >= 38, 'Exit keeps its corner: ' + corner);
+    // Tab all the way around, both ways.
+    const reached = new Set();
+    for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < 24; i++) {
+      await h.page.keyboard.press(key);
+      reached.add(await h.page.evaluate(() => { const n = document.activeElement; return n === document.body || n === document.documentElement ? '' : n.matches('.ticket-player') ? 'part' : n.matches('.answer') ? 'answer' : n.ariaLabel || n.textContent || n.className; }));
+    }
+    reached.delete('');
+    return [...reached].sort();
+  };
+  const back = async () => {
+    await h.page.locator('.dock').waitFor();
+    await h.page.waitForFunction(want => { const s = document.querySelector('[data-kind=ticket]').style; return [s.left, s.top, s.width, s.height].join() === want; }, before);
+    await h.ticket.hover({ position: { x: 40, y: 12 } });
+    assert(await setup.isVisible());
+    assert.equal(await face.isVisible(), !community);
+  };
+  await h.control('Full screen ticket');
+  assert.deepEqual(await only(), ['Exit full screen ticket', 'part']);
+  await h.shot('only-exit');
+  await h.play('horn-f'); await h.wrong();
+  const note = await h.note(), said = await h.said.innerText();
+  assert.deepEqual(await only(), ['Exit full screen ticket', 'answer']);
+  await h.press('Exit full screen ticket'); await back();
+  assert.deepEqual([await h.note(), await h.said.innerText()], [note, said], 'the turn goes on where it was');
+  // An open row of buddies closes on the way in, and does not come back.
+  if (!community) {
+    await h.control(await face.getAttribute('aria-label'));
+    await h.ticket.locator('.faces').waitFor();
+    await start.press('Enter');
+    assert.deepEqual(await only(), ['Exit full screen ticket', 'answer']);
+    await h.press('Exit full screen ticket'); await back();
+    assert(await h.ticket.locator('.faces').isHidden());
+  }
+  // With Setup open there is no full screen, and Setup itself is the way back.
+  await h.control('Change parts and range');
+  assert.equal(await start.count(), 0);
+  await h.press('Back'); assert.equal(await start.count(), 0);
+  await h.control('Change parts and range');
+  await h.ticket.getByText('What do you play?').waitFor();
+  await h.control('Full screen ticket');
+  assert.deepEqual(await only(), ['Exit full screen ticket', 'part']);
+  await h.press('Exit full screen ticket'); await back();
+});
+
 scenario('alarm', async h => {
   await h.setUp();
   await h.dock('Timer');
@@ -448,8 +508,8 @@ scenario('missed', async h => {
   await h.shot('full-missed');
   await h.page.waitForFunction(() => document.fullscreenElement);
   const words = await title.innerText();
-  await h.page.evaluate(() => document.exitFullscreen());
-  await h.page.waitForFunction(() => !document.fullscreenElement);
+  // The browser reports the change a moment after it happens, sooner than anyone can press again.
+  await h.page.evaluate(() => new Promise(done => { document.addEventListener('fullscreenchange', () => done(), { once: true }); void document.exitFullscreen(); }));
   assert.equal(await title.innerText(), words);
   // The next one answers the notice, and only the one after that leaves the ticket.
   await h.page.keyboard.press('Escape');
