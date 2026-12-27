@@ -46,10 +46,24 @@ async function perform(browser, [id, run, { theme = 'sunny', clock = false, who,
       }),
       key: ({ letter, accidental }) => ticket.locator(`.answer[data-letter=${letter}][data-accidental="${accidental}"]:visible`).first(),
       async right() { await this.key(await this.answer()).click(); },
-      async wrong() {
+      // Every other guess has a sharp or flat, so the sizes below see the widest names.
+      async wrong(accidental = 1) {
         const { letter } = await this.answer();
-        await ticket.locator(`.answer:not(:disabled):not([data-letter=${letter}]):visible`).first().click();
+        await ticket.locator(`.answer:not([data-letter=${letter}])[data-accidental="${accidental}"]:visible`).first().click();
       },
+      /** What the board shows about each answer. It must be the same whatever the key is. */
+      board: () => ticket.locator('.answers').evaluate(grid => {
+        const box = grid.getBoundingClientRect(), all = [...grid.querySelectorAll('.answer')];
+        return all.map(b => {
+          const r = b.getBoundingClientRect(), style = getComputedStyle(b), bone = getComputedStyle(b.querySelector('path'));
+          return {
+            name: b.dataset.letter + b.dataset.accidental, label: b.ariaLabel, text: b.textContent, classes: b.className, title: b.title,
+            disabled: b.disabled, ariaDisabled: b.ariaDisabled, tab: b.tabIndex, keys: b.getAttribute('aria-keyshortcuts'),
+            place: [r.left - box.left, r.top - box.top, r.width, r.height].map(Math.round).join(),
+            look: [style.opacity, style.color, style.backgroundColor, style.boxShadow, style.border, style.filter, style.fontSize, style.fontWeight, style.cursor, style.animationName, bone.fill, bone.stroke, bone.strokeWidth, bone.strokeDasharray].join(' | '),
+          };
+        });
+      }),
     };
   };
   const h = {
@@ -102,8 +116,11 @@ const audit = (node, least = 44) => node.evaluate((widget, least) => {
     const box = staff.getBoundingClientRect(), view = staff.viewBox.baseVal, scale = Math.min(box.width / view.width, box.height / view.height);
     // One staff space is 20 units.
     if (20 * scale < 9) issues.push(`staff spaces are ${(20 * scale).toFixed(1)}px`);
+    const guess = staff.querySelector('.ticket-theirs text'), lines = [...staff.children].filter(n => n.tagName === 'line' && n.getAttribute('x1') === '24');
+    if (guess && guess.getBoundingClientRect().left < lines[0].getBoundingClientRect().right) issues.push('staff lines cross the guess');
     for (const part of staff.querySelectorAll('.notehead,.ticket-theirs,.ticket-theirs text')) {
       const r = part.getBoundingClientRect();
+      if (part.matches('text') && r.height < 14) issues.push(`the guess is ${r.height.toFixed(1)}px tall`);
       if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1) issues.push('a note leaves the staff');
     }
   }
@@ -209,6 +226,68 @@ scenario('turn', async h => {
   await h.pass.waitFor();
 }, { clock: true });
 
+// The key signature is the student's to read. Nothing on the board gives it away, and every answer can be tried (B09).
+scenario('any-answer', async h => {
+  await h.ticket.locator('[data-at=trumpet-bb]').click();
+  const boards = [];
+  // Trumpet reads a whole step above concert pitch: concert A♭ is B♭ major, and concert C is D major.
+  for (const [concert, name, letter, accidental, wrongs] of [['A♭', 'B flat', 'B', -1, [0, 1]], ['C', 'D', 'F', 1, [0, -1]]]) {
+    if (boards.length) await h.control('Change parts and range');
+    else await h.press('Set the range');
+    await h.press(concert); await h.press('Good to go');
+    assert.match(await h.note(), new RegExp(`, ${name} major`));
+    for (let tries = 0; (await h.answer()).letter !== letter; tries++) {
+      assert(tries < 60, letter + ' comes up');
+      await h.right(); await h.page.clock.runFor(3000);
+    }
+    assert.deepEqual(await h.answer(), { letter, accidental });
+    // A resting pointer outlines the answer under it.
+    await h.page.mouse.move(0, 0);
+    const board = await h.board(), note = await h.note();
+    assert.equal(new Set(board.map(b => b.name)).size, 17);
+    for (const b of board) {
+      assert(!b.disabled && b.ariaDisabled === 'false' && b.tab === 0, `${b.name} can be tapped`);
+      assert(!/unavailable|default|added/.test(b.classes), b.classes);
+    }
+    for (const row of ['0', '1', '-1']) assert.equal(new Set(board.filter(b => b.name.slice(1) === row).map(b => b.look)).size, 1, 'one look in row ' + row);
+    boards.push(board);
+    const missed = async how => {
+      assert.equal(await h.said.textContent(), 'Right letter. Now check the key signature.', how);
+      assert.equal(await h.ticket.locator('.ticket-theirs').count(), 0, how + ' draws nothing');
+      assert.equal(await h.note(), note, how + ' keeps the note');
+    };
+    const reset = async () => { await h.ticket.locator(`.answer[data-letter=${letter === 'B' ? 'C' : 'G'}][data-accidental="0"]:visible`).first().tap(); assert.equal(await h.ticket.locator('.ticket-theirs').count(), 1); };
+    for (const wrong of wrongs) {
+      const key = h.key({ letter, accidental: wrong });
+      if (!await key.count()) continue;
+      await key.tap(); await missed('a tap');
+      if (wrong === 0) await h.shot('right-letter-' + letter);
+      for (const press of ['Enter', 'Space']) { await reset(); await key.focus(); await h.page.keyboard.press(press); await missed(press); }
+    }
+    // Every other letter, with every accidental on the board, sits on its own line or space with its own name.
+    for (const b of board.filter((b, i) => b.name[0] !== letter && board.findIndex(c => c.name === b.name) === i)) {
+      const guess = b.name[0] + ({ 1: '♯', '-1': '♭', 0: '' })[b.name.slice(1)];
+      await h.key({ letter: b.name[0], accidental: b.name.slice(1) }).tap();
+      assert.equal(await h.said.textContent(), guess + ' sits here. Where is your note?');
+      assert.equal(await h.ticket.locator('.ticket-theirs text').textContent(), guess);
+      const place = await h.ticket.locator('.ticket-theirs ellipse').evaluate(n => ['C', 'D', 'E', 'F', 'G', 'A', 'B'][(2 + (140 - n.getAttribute('cy')) / 10 + 70) % 7]);
+      assert.equal(place, b.name[0], guess + ' is on its own line or space');
+      assert.deepEqual(await audit(h.ticket), []);
+    }
+    await h.shot('any-answer-' + letter);
+    // Tab reaches the whole board, in the order it is drawn.
+    await h.ticket.locator('.answer').first().focus();
+    for (const b of board) {
+      assert.equal(await h.page.evaluate(() => document.activeElement.dataset.letter + document.activeElement.dataset.accidental), b.name);
+      await h.page.keyboard.press('Tab');
+    }
+    await h.right();
+    await h.pass.getByText('Come on in!').waitFor();
+    await h.page.clock.runFor(3000);
+  }
+  assert.deepEqual(boards[0], boards[1], 'a flat key and a sharp key show the same board');
+}, { viewport: { width: 1920, height: 1080 }, clock: true });
+
 scenario('one-part', async h => {
   await h.ticket.locator('[data-at=violin]').click();
   await h.press('Set the range');
@@ -262,6 +341,9 @@ scenario('sizes-turn', async h => {
   const note = await h.note();
   await all('question');
   await h.wrong(); await all('miss');
+  await h.key({ letter: 'E', accidental: 0 }).tap();
+  await h.ticket.getByText('Right letter. Now check the key signature.').waitFor();
+  await all('accidental');
   assert.equal(await h.note(), note, 'a resize never changes the question');
   // B08: the everyday name of the same sound is right too.
   await h.ticket.locator('.answer[data-letter=F][data-accidental="0"]:visible').first().click();
@@ -324,7 +406,8 @@ for (const who of buddies) scenario('buddy-' + who, async h => {
       if (Object.keys(cut).length || covered.length) problems.push(`${name} welcome: ${JSON.stringify(cut)} ${covered}`);
       await h.shot(`buddy-${who}-${name}`, h.ticket);
     }
-    await h.pass.click({ force: true }).catch(() => {});
+    // Sent to the welcome itself. A real click could arrive late and pick the part behind it.
+    await h.pass.dispatchEvent('pointerdown', {}, { timeout: 500 }).catch(() => {});
     await h.pass.waitFor({ state: 'detached' });
   }
   // Filling the page gives these exact sizes. A test browser's own full screen has a size of its own.

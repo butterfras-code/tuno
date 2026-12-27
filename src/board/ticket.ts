@@ -102,7 +102,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
     (answer, token) => {
       if (token.prompt === prompt) judge(answer);
     },
-    { question: () => (pitch ? [pitch] : []) },
+    { question: () => (pitch ? [pitch] : []), everyAnswer: true },
   );
   answers.node.classList.add('ticket-answers');
 
@@ -145,7 +145,10 @@ export function ticket(d: Of<'ticket'>, view: View) {
     last.set(id, spelling(pitch) + pitch.octave);
     say('What note is this?');
     const paper = el('div', 'ticket-staff');
-    paper.append(renderStaff(pitch, preset.clef, preset.key, preset.keyless, true, undefined, undefined, 'turn'));
+    const staff = renderStaff(pitch, preset.clef, preset.key, preset.keyless, true, undefined, undefined, 'turn');
+    // Room past the staff lines for the name of a wrong answer, kept from the start so the staff never shifts sideways.
+    staff.viewBox.baseVal.width += 28;
+    paper.append(staff);
     card.dataset.state = 'asking';
     card.replaceChildren(top(partName(id)), paper, said, answers.node);
     answers.update(preset, { session: 1, prompt: ++prompt }, false);
@@ -267,7 +270,8 @@ function theirs(staff: SVGSVGElement, near: SpelledPitch, clef: Clef) {
   const group = node('g', { class: 'ticket-theirs' });
   for (const p of ledgerPositions(position)) group.append(node('path', { d: `M${x - 21} ${staffY(p)}h42` }));
   group.append(node('ellipse', { cx: x, cy: y, rx: 14, ry: 9, transform: `rotate(-15 ${x} ${y})` }));
-  const name = node('text', { x: x + 20, y: y + 7 });
+  // Past the end of the lines, where nothing crosses a sharp or flat.
+  const name = node('text', { x: staff.viewBox.baseVal.width - 48, y: y + 10 });
   name.textContent = spelling(near);
   group.append(name);
   staff.append(group);

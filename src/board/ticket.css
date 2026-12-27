@@ -119,7 +119,7 @@
 }
 .ticket-theirs text {
   fill: currentColor;
-  font: 900 21px var(--font-heading);
+  font: 900 29px var(--font-heading);
 }
 .ticket-said {
   flex: none;
@@ -197,9 +197,6 @@
 }
 .ticket-answers .answer-pending {
   color: var(--ink);
-}
-.ticket-answers .answer-unavailable {
-  opacity: 0.36;
 }
 /* The second name of an uncommon note takes no room of its own, so no answer moves (B08). */
 .ticket-answers .answer-name {

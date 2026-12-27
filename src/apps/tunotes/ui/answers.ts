@@ -2,7 +2,7 @@ import { syllableFor } from '../domain/solfege.ts';
 import { answerLayout, boardTonic } from '../domain/answer-layout.ts';
 import { contextualNames } from '../domain/enharmonic.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { keyAccidental, letters, spelling, spokenSpelling } from '../domain/notation.ts';
+import { keyAccidental, keySignature, letters, spelling, spokenSpelling } from '../domain/notation.ts';
 import type { Letter, Spelling } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import type { PromptToken } from '../engine/practice.ts';
@@ -10,7 +10,10 @@ import type { PromptToken } from '../engine/practice.ts';
 /** One spelling model for tap targets and keyboard answers. */
 export function answerControls(accept: (answer: Spelling, token: PromptToken) => void, options: { concurrentPointers?: boolean; submitOnPress?: boolean; doLetter?: () => Letter | undefined;
   /** The written notes the student is being asked now. An uncommon name shows its whole family on the board (B08). */
-  question?: () => readonly Spelling[] } = {}) {
+  question?: () => readonly Spelling[];
+  /** Every name on the board is an answer, inside the key or not, and nothing on it shows which key it is:
+   * no marks, and the same C to C board for every key. For an Entry Ticket (B09). */
+  everyAnswer?: boolean } = {}) {
   const node = el('div', 'answer-input');
   const rows = el('div', 'answer-rows');
   const hints = el('div', 'answer-key-hints');
@@ -48,6 +51,7 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
   };
   let doLetter: Letter | undefined;
   let board = '';
+  const boardKey = (next: Preset) => options.everyAnswer ? keySignature('C') : next.key;
   let also: ReturnType<typeof contextualNames> = new Map();
   let shown = '';
   /** Notes in the exercise, and every name on the board while a question shows second names. */
@@ -77,7 +81,7 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
     const layout = doLetter ? letters.map((_,i) => ({
       answer:{letter:letters[(letters.indexOf(doLetter!) + i) % 7]!, accidental:0 as const},
       column:i*2+1,row:2,repeat:false,
-    })) : answerLayout(next.key);
+    })) : answerLayout(boardKey(next));
     hints.hidden = !!doLetter;
     grid.setAttribute('aria-label',doLetter ? 'Solfège answers' : 'Answer spelling');
     for (const target of layout) {
@@ -96,7 +100,7 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
       outline.setAttribute('vector-effect', 'non-scaling-stroke'); bone.append(outline); b.prepend(bone);
       b.style.gridColumn = `${target.column} / span 2`; b.style.gridRow = String(target.row);
       // Compact layouts stack spellings by letter, starting at the same tonic.
-      b.style.setProperty('--answer-compact-column', String((letters.indexOf(letter) - letters.indexOf(doLetter ?? boardTonic(next.key).letter) + letters.length) % letters.length + 1));
+      b.style.setProperty('--answer-compact-column', String((letters.indexOf(letter) - letters.indexOf(doLetter ?? boardTonic(boardKey(next)).letter) + letters.length) % letters.length + 1));
       b.dataset.repeat = String(target.repeat);
       b.type = 'button'; b.dataset.letter = letter; b.dataset.accidental = String(accidental);
       values.set(b, value); buttons.push(b); grid.append(b);
@@ -156,14 +160,14 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
     },
     update(next: Preset, nextToken: PromptToken, nextLocked: boolean, overlap = false) {
       const nextDo = options.doLetter?.();
-      const nextBoard = JSON.stringify([nextDo, next.key.fifths]);
+      const nextBoard = JSON.stringify([nextDo, boardKey(next).fifths]);
       if (board !== nextBoard) {
         board = nextBoard; doLetter = nextDo; build(next);
       }
       const changed = token?.session !== nextToken.session || token?.prompt !== nextToken.prompt;
       if (changed && !overlap || nextLocked) reset();
       if (changed || locked && !nextLocked) since = performance.now();
-      const nextAvailable = new Set(next.pool.map(p => doLetter ? p.letter : spelling(p)));
+      const nextAvailable = new Set(options.everyAnswer ? [...values.values()].map(spelling) : next.pool.map(p => doLetter ? p.letter : spelling(p)));
       const sameSession = token?.session === nextToken.session;
       const previous = available;
       preset = next; token = nextToken; locked = nextLocked; available = nextAvailable;
@@ -180,7 +184,7 @@ export function answerControls(accept: (answer: Spelling, token: PromptToken) =>
           b.classList.remove('answer-added'); void b.offsetWidth; b.classList.add('answer-added');
         } else if (!sameSession) b.classList.remove('answer-added');
         b.classList.toggle('answer-unavailable', !usable);
-        b.classList.toggle('answer-default', value.accidental === keyAccidental(value.letter, next.key));
+        b.classList.toggle('answer-default', !options.everyAnswer && value.accidental === keyAccidental(value.letter, next.key));
         b.disabled = !usable && b !== document.activeElement;
         b.setAttribute('aria-disabled', String(locked || !usable));
         b.tabIndex = locked || !usable ? -1 : 0;
