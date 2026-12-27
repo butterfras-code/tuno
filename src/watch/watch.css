@@ -1,0 +1,46 @@
+@import '../tokens.css';
+@import '../shared/ui/fonts.css';
+@import '../shared/ui/controls.css';
+
+body {
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  color: var(--color-ink);
+  font: 800 clamp(1rem, 1.4vw, 1.5rem)/1.2 var(--font-heading);
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.5vw, 24px);
+  padding: 5px 6px 8px;
+  background: var(--color-surface);
+  border-bottom: var(--rim);
+}
+a { color: inherit; text-decoration: none; display: grid; place-items: center }
+header .ui-control { padding-inline: clamp(9px, 2vw, 26px); font-size: inherit; flex: none }
+main { position: relative }
+iframe, #start {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+}
+iframe { pointer-events: none; opacity: 0 }
+main.playing iframe { opacity: 1 }
+#start:focus-visible { outline: 4px solid var(--color-accent); outline-offset: -5px }
+#start span {
+  font-size: clamp(2rem, 6vw, 6rem);
+  font-weight: 1000;
+  background: var(--cta);
+  padding: .35em .65em;
+  border-radius: .5em;
+  box-shadow: var(--lift);
+}
+main.playing #start span { display: none }
+@media (max-width: 32rem) {
+  strong span { display: none }
+}

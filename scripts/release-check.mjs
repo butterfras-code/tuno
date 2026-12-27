@@ -15,7 +15,7 @@ const archive = manifestRelease.dirty ? '/source.zip' : `/source-${manifestRelea
 const source = community ? archive : `https://github.com/butterfras-code/tuno/tree/${manifestRelease.revision}`;
 if (community) {
   const files = unzipSync(await readFile(new URL('hosted' + source, dist)));
-  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
+  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/watch/index.html', 'src/watch/notes.ts', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
     assert.ok(files[file], `Missing community source: ${file}`);
   }
   const declarations = communityDeclarations();
@@ -67,6 +67,12 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
     assert.equal(png.readUInt32BE(20), size);
   }
   console.log(`Release ${release.version} / ${release.build}: checksums, icons, manifest and shared versions passed; source ${release.revision}${release.dirty ? ' (working changes)' : ''}.`);
+}
+
+// Watch has no manifest or offline worker. Its artifacts are separate from the installed apps.
+for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'notes.js', 'notes.css']) {
+  const bytes = await readFile(new URL('hosted/watch/' + file, dist));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), manifestRelease.watch.checksums[file], file);
 }
 
 const landing = await readFile(new URL('hosted/index.html', dist), 'utf8');

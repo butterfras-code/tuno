@@ -48,6 +48,7 @@ export const rehearsals = [
   'lesson-browser-test.mjs',
   'receipt-browser-test.mjs',
   'roster-browser-test.mjs',
+  'watch-browser-test.mjs',
   'waiting-practice-browser-test.mjs',
   'update-recovery-browser-test.mjs',
   'browser-test.mjs',
