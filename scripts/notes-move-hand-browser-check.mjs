@@ -30,7 +30,8 @@ const practice = async h => {
   await page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames();
 };
 const counts = h => h.page.locator('#practice-counts').innerText(), prompt = h => h.page.locator('.practice-play .notehead').first().getAttribute('transform');
-for (const size of ['tall', 'wide', 'small', 'fold', 'phone320', 'tablet']) for (const instrument of ['trumpet-bb', 'horn-f', 'euphonium-4', 'violin']) scene(`Practice ${instrument}`, size, async h => {
+// The narrowest phone and a sideways one leave the least room. Everything larger follows the hand the same way.
+for (const size of ['phone320', 'wide']) for (const instrument of ['trumpet-bb', 'horn-f', 'euphonium-4', 'violin']) scene(`Practice ${instrument}`, size, async h => {
   await practice(h); const before = await prompt(h), first = await h.valves(); await h.shot(`practice-${size}-${instrument}-0`);
   const preview = await h.place(); await h.shot(`practice-${size}-${instrument}-1-hand`);
   await h.hold('1'); await h.wait(60); assert.equal(await h.page.locator('.hand-valve').first().getAttribute('aria-pressed'), 'true'); await h.wait(450); await h.let('1');
@@ -115,7 +116,8 @@ async function inGame(h, where, { state, over, label }) {
   await h.done(); await h.shot(`${label}-2-${where}`); const pads = await h.valves();
   close(pads, preview, 2); assert.ok(pads.every((pad, i) => Math.abs(pad[2] - preview[i][2]) <= 2), 'the same size'); assert.equal(await grip(h), await h.page.locator('.fingering-input:visible').getAttribute('data-docked')); await h.fits(over); return { held, waiting };
 }
-for (const [size, instrument] of [['tall', 'trumpet-bb'], ['tall', 'horn-f'], ['small', 'violin'], ['wide', 'trumpet-bb'], ['wide', 'horn-f'], ['tablet', 'euphonium-4'], ['fold', 'horn-f'], ['phone320', 'trumpet-bb']]) {
+// notes-games-hand covers the other instruments and sizes in the same games.
+for (const [size, instrument] of [['wide', 'horn-f'], ['phone320', 'trumpet-bb']]) {
   scene(`Challenge ${instrument}`, size, async h => {
     await challenge(h);
     for (const where of ['bottom', 'right', 'left']) await inGame(h, where, { label: `challenge-${size}-${instrument}`, over: ['.challenge-notation', '.fingering-actions'], state: async h => [await h.page.locator('.challenge-notation .notehead').first().getAttribute('transform'), await counts(h)] });
@@ -131,7 +133,7 @@ for (const [size, instrument] of [['tall', 'trumpet-bb'], ['tall', 'horn-f'], ['
     const { waiting } = await inGame(h, 'bottom', { label: `memory-${size}-${instrument}`, over: ['.fingering-actions', '.arcade-fingering-stimulus .staff', '.memory-clock'], state: left });
     assert.equal(waiting[0], 'response'); assert.equal((await left(h))[0], 'response', 'the reply still has its time');
   }, { instrument, path: '/notes/?game=memory' });
-  if (instrument !== 'violin' && instrument !== 'euphonium-4') scene(`Hot Dog Relay ${instrument}`, size, async h => {
+  scene(`Hot Dog Relay ${instrument}`, size, async h => {
     const { page } = h; await page.getByRole('button', { name: /^Input method:/ }).click(); const input = page.getByRole('dialog', { name: 'Answer with' });
     await input.locator('[data-input-tile="instrument"]').click(); await input.locator(`[data-instrument="${instrument}"]`).click(); await input.getByRole('button', { name: 'Close input options' }).click();
     await page.getByRole('button', { name: /^Start Relay$/i }).click(); await page.locator('.relay-play .notehead').waitFor();

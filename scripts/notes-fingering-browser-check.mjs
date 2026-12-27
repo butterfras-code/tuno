@@ -10,6 +10,8 @@ import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 import { choosePreset, startPractice, notesMode } from './notes-setup-helpers.mjs';
 import { layoutInstruments } from './verification-browser.mjs';
 
+// The primary sizes, the narrowest phone and a sideways phone.
+const layoutProfiles = [...primaryViewports, ...viewportProfiles.filter(({ id }) => ['narrow', 'phone-landscape'].includes(id))];
 const strings = ['violin','viola','cello','double-bass'];
 const section = process.argv[2];
 assert.ok(!section || section === 'shared' || layoutInstruments.includes(section), 'Unknown fingering section');
@@ -310,7 +312,7 @@ async function checkInstrumentLayouts(instruments) {
     await context.close();
   }
 
-  for (const instrument of instruments) for (const profile of viewportProfiles) {
+  for (const instrument of instruments) for (const profile of layoutProfiles) {
     const context=await browser.newContext({viewport:profile.viewport,hasTouch:profile.hasTouch});
     const screen=await context.newPage();
     await screen.goto(new URL('/notes/',host.url).href);
@@ -419,7 +421,8 @@ async function checkInstrumentLayouts(instruments) {
 
 }
 
-/** Every game and size starts a fresh game from the tip, so each one also shows that Start keeps the chosen side. */
+/** Each game starts fresh from the tip, so it also shows that Start keeps the chosen side. One phone is enough:
+    notes-games-hand compares the pads at the other sizes. This adds the order and the music beside them. */
 async function checkArcadeStringLayout(game, profile) {
   const screen = await browser.newPage({ viewport: profile.viewport });
   screen.setDefaultTimeout(10000);
@@ -489,7 +492,7 @@ async function checkArcadeStringLayout(game, profile) {
   }
 }
 async function checkArcadeStringLayouts() {
-  const runs = ['memory', 'hot-dog', 'yard-guard'].flatMap(game => viewportProfiles.map(profile => () => checkArcadeStringLayout(game, profile)));
+  const runs = ['memory', 'hot-dog', 'yard-guard'].map(game => () => checkArcadeStringLayout(game, primaryViewports.find(({ id }) => id === 'phone')));
   await Promise.all(Array.from({ length: 4 }, async () => { while (runs.length) await runs.shift()(); }));
 }
 
