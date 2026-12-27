@@ -26,10 +26,11 @@ export function slideWarmUp(preset: Preset, layouts: SlideLayouts, skip: () => v
     if (ok) index++;
     draw(!ok);
   },layouts);
-  const replay = button('Again',()=>{ index = 0; draw(); slide.focus(); });
+  const replay = button('Play again',()=>{ index = 0; draw(); slide.focus(); });
   const next = button('Start Practice',play,true);
   const controls = el('div');
-  controls.append(button('Skip',skip),replay,next);
+  const leave = button('Skip',skip);
+  controls.append(leave,next,replay);
   area.append(el('b','','Trombone · Four notes, no score'),paper,message,
     el('span','','One position can play several notes. Listen and adjust on your horn.'),slide.node,controls);
   node.append(area);
@@ -39,7 +40,7 @@ export function slideWarmUp(preset: Preset, layouts: SlideLayouts, skip: () => v
   }
   function draw(missed = false) {
     const note = notes[index];
-    slide.node.hidden = !note; replay.hidden = !!note;
+    slide.node.hidden = !note; replay.hidden = !!note; leave.hidden = !note;
     slide.update({session:0,prompt:index},!note);
     paper.replaceChildren(warmUpStaff(notes,preset.clef,index,missed));
     const n = note && primarySlide(note);

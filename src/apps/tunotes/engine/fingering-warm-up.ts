@@ -67,31 +67,26 @@ export class FingeringWarmUp {
   private seenTimer?: ReturnType<typeof setTimeout>; private liftTimer?: ReturnType<typeof setTimeout>;
   /** Finished until it starts, so pads can be mounted first. */
   finished = true;
-  index = 0; lights = true; helped = false; missed = false;
+  index = 0; missed = false;
   prompt: WarmUpPrompt = { text: '', tone: '', pads: [] };
 
   constructor(lesson: WarmUpLesson, changed: FingeringWarmUp['changed'] = () => {}) { this.lesson = lesson; this.changed = changed; }
 
   get note() { return this.finished ? undefined : this.lesson.notes[this.index]; }
-  get showing() { return !this.finished && (this.lights || this.helped); }
   get held() { return this.lesson.chart.fingers.filter(finger => fingerHeld(this.code, finger.position)).map(finger => finger.label); }
-  /** What each pad should do next, while the lights are on. */
+  /** What each pad should do next. */
   get cues(): ReadonlyMap<string, Cue> {
     const want = this.note?.hold ?? [], have = this.held;
-    return new Map(this.showing ? [...want.map(label => [label, have.includes(label) ? 'keep' : 'hold'] as const),
+    return new Map(this.note ? [...want.map(label => [label, have.includes(label) ? 'keep' : 'hold'] as const),
       ...have.filter(label => !want.includes(label)).map(label => [label, 'lift'] as const)] : []);
   }
 
-  start(lights: boolean) {
-    this.session++; this.index = 0; this.lights = lights; this.finished = false;
+  start() {
+    this.session++; this.index = 0; this.finished = false;
     this.policy.cancel();
     this.present();
-    if (lights) this.guide(); else this.say('Your turn. Take your time.');
+    this.guide();
     this.changed();
-  }
-  showMe() {
-    if (this.finished) return;
-    this.helped = true; this.guide(); this.changed();
   }
   /** A note that nobody can see waits. */
   setVisible(visible: boolean) {
@@ -121,7 +116,7 @@ export class FingeringWarmUp {
 
   private say(text: string, tone: WarmUpPrompt['tone'] = '', pads: readonly string[] = []) { this.prompt = { text, tone, pads }; }
   private present() {
-    this.arrived = this.held; this.attempt = undefined; this.missed = this.helped = false;
+    this.arrived = this.held; this.attempt = undefined; this.missed = false;
     this.policy.update({ session: this.session, prompt: this.index }, false);
     this.look();
   }
@@ -141,34 +136,34 @@ export class FingeringWarmUp {
     // Still coming up from the last note, or still building this one.
     const lifting = !note.hold.length && this.held.every(label => this.arrived.includes(label));
     if (lifting || isPartialFingering(chart, note.pitch, code)) {
-      if (this.showing) this.guide(); else this.say('Keep going…');
+      this.guide();
       return this.changed();
     }
     this.miss();
   }
   private miss() {
     this.missed = true;
-    if (this.showing) this.guide('Not yet.'); else this.say('Not yet. Try again.', 'miss');
+    this.guide('Not yet.');
     this.changed('missed');
   }
   private tooQuick(code: FingeringCode) {
-    if (acceptsFingering(this.lesson.chart, this.note!.pitch, code)) this.say('Hold it a little longer.', 'miss', this.showing ? this.note!.hold : []);
+    if (acceptsFingering(this.lesson.chart, this.note!.pitch, code)) this.say('Hold it a little longer.', 'miss', this.note!.hold);
     else this.miss();
   }
   private land() {
     this.index++;
     if (this.index === this.lesson.notes.length) {
       this.finished = true; this.policy.cancel(); clearTimeout(this.seenTimer);
-      this.say(this.lights ? 'You played all four.' : 'You’re ready.', 'good');
+      this.say('You played all four.', 'good');
       return this.changed('finished');
     }
     this.present();
-    if (this.lights) this.guide(); else this.say('Yes. Next one.', 'good');
+    this.guide();
     this.changed('landed');
   }
   /** One short instruction, from what is wanted and what is down now. */
   private guide(lead = '') {
-    if (!this.showing || !this.note) return;
+    if (!this.note) return;
     const want = this.note.hold, have = this.held;
     const keep = want.filter(label => have.includes(label)), add = want.filter(label => !have.includes(label)), lift = have.filter(label => !want.includes(label));
     const say = (text: string) => this.say(lead ? `${lead} ${text}` : text, lead ? 'miss' : '', add);

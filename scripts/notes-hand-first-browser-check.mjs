@@ -54,7 +54,7 @@ for (const size of ['tall', 'wide', 'small', 'fold']) {
     await h.lift(); await h.phase('play'); await h.order('1 2 3'); await h.says(/^Hold 1\./); await h.shot(`${size}-3-play`);
     assert.match(await h.readout(), /Most touches: 3 · Phone cancelled: never · Widest: \d+ px · Guess: bottom edge/);
     await h.lesson(); await h.sound(); await h.shot(`${size}-4-done`);
-    await h.tap('Try it without the lights'); await h.says(/Your turn/); await h.lesson(); assert.match(await h.text(), /ready/);
+    await h.tap('Play again'); await h.says(/^Hold 1\./); await h.lesson(); await h.says(/You played all four/);
     await h.tap('Start Practice'); await h.page.locator('.hand-first').waitFor({ state: 'detached' });
   });
   scene('horn', size, async h => { await h.rest(horn[size]); await h.shot(`${size}-horn-1-resting`); await h.lift(); await h.phase('play'); await h.sound(); await h.shot(`${size}-horn-2-play`); await h.order('3 2 1 T'); await h.lesson(); }, { instrument: 'horn-f' });

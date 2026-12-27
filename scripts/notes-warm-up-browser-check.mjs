@@ -110,10 +110,14 @@ try {
       assert.equal(await button(page, 'Skip').isVisible(), true);
       await playAll(page, lesson, touch);
       assert.equal(await says(page), 'You played all four.');
-      await button(page, 'Try it without the lights').click();
-      assert.equal(await page.locator('.hand-cue:not(:empty)').count(), 0);
+      // One main button, first and focused. The way back to the lesson stays quiet.
+      await button(page, 'Play again').waitFor();
+      assert.deepEqual(await warmUp(page).locator('.hand-actions button:visible').allInnerTexts(), ['Start Practice', 'Play again']);
+      assert.equal(await warmUp(page).locator('.control--cta:visible').count(), 1);
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Start Practice');
+      await button(page, 'Play again').click(); assert.equal(await played(page), 0);
       await playAll(page, lesson, touch);
-      assert.equal(await says(page), 'You’re ready.');
+      assert.equal(await says(page), 'You played all four.');
       await warmUp(page).getByRole('button', { name: 'Start Practice', exact: true }).click(); await toPractice(page);
       assert.match(await counts(page), /0 correct \/ 0 attempts/);
       assert.equal(await page.locator('.practice-play-header h2').textContent(), lesson.starter.name);
@@ -144,9 +148,7 @@ try {
       await h.up('1', '2');
       await page.waitForTimeout(1200); assert.equal(await played(page), 3, 'resting fingers do not answer a held note');
       await h.down('1', '3'); await h.lands(4); await h.up('1', '3');
-      await button(page, 'Try it without the lights').click();
-      await h.down('2'); await page.waitForFunction(() => document.querySelector('.hand-prompt').textContent === 'Not yet. Try again.');
-      await h.up('2'); await button(page, 'Show me').click(); assert.equal(await says(page), 'Hold 1.');
+      await button(page, 'Play again').click(); assert.equal(await says(page), 'Hold 1.');
       assert.equal(await page.locator('.hand-cue:not(:empty)').innerText(), '↓ Hold');
       // Tab reaches a pad, which holds with Space like any finger.
       await page.locator('.warm-up .hand-valve').first().focus(); await page.keyboard.down('Space'); await h.lands(1); await page.keyboard.up('Space');
@@ -281,7 +283,6 @@ try {
       await h.up(...lesson.notes[0].hold); await h.down(...lesson.notes[1].hold); await h.lands(2); await look('lift'); await back();
       await h.up(...lesson.notes[1].hold); await h.lands(3);
       await h.down(...lesson.notes[3].hold); await h.lands(4); await h.up(...lesson.notes[3].hold); await look('done');
-      await button(page, 'Try it without the lights').click(); await look('alone');
       await page.context().close();
     })),
   ];

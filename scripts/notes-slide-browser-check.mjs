@@ -77,6 +77,8 @@ try {
         await page.keyboard.down(n); await page.waitForTimeout(410); await page.keyboard.up(n);
       }
       await lesson.getByText('You got all four!').waitFor();
+      assert.deepEqual(await lesson.locator('button:visible').filter({hasText:/^(Skip|Start Practice|Play again)$/}).allInnerTexts(),['Start Practice','Play again']);
+      await reviewScreenshot(page,{path:folder+'/warm-up-done.png'});
       await button(lesson,'Start Practice').click();
     } else {
       await page.locator('.start-split-toggle:visible').click();
