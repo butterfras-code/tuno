@@ -11,6 +11,9 @@ const paths = [
   'Far-haunch-Folded-leg',
   'Torso-Mantle',
   'Chest-Bib',
+  'Chest-Collar-band',
+  'Chest-Collar-tag',
+  'Chest-Collar-letter',
   'Far-foreleg-Leg',
   'Near-haunch-Hip-and-hock',
   'Near-foreleg-Leg',
@@ -28,11 +31,12 @@ const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `import art from './src/official/shared/ui/ollie/Storybook.svg';
+import { dress } from './src/official/shared/ui/ollie/collar.js';
 import { mount, rig } from './src/official/shared/ui/ollie/renderer.js';
 import { calibrate, preset } from './src/official/shared/ui/ollie/model.js';
 import { alert, tiny } from './src/official/shared/ui/ollie/dream-poses.js';
 window.read = (paths, turns) => Object.fromEntries(Object.entries({ alert, tiny }).map(([name, pose]) => {
-  const svg = mount(document.createElement('div'), art, ''), { render, id } = rig(svg, 'Storybook', '');
+  const svg = mount(document.createElement('div'), dress(art, 'Storybook'), ''), { render, id } = rig(svg, 'Storybook', '');
   render({ ...preset('Storybook', 0), ...pose }, calibrate('Storybook'));
   return [name, Object.fromEntries([...paths.map((key) => [key, id(key).getAttribute('d')]), ...turns.map((key) => [key + ' turn', id(key).getAttribute('transform')])])];
 }));`,

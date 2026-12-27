@@ -6,9 +6,9 @@ Classic is flat, warm and simple: one confident outline, two or three flat color
 | --- | --- |
 | Uno | Folded ears, tan brows, graying muzzle, white bib, red collar with a U, ivory tail tip |
 | Percy | Broad black head, long low ears, spotted tongue, orange collar with a P |
-| Trooper | Brown coat, dark muzzle, white blaze and paws, dark collar with a blue tag |
+| Trooper | Brown coat, dark muzzle, white blaze and paws, dark collar with a blue T tag |
 | Daisy | Tall ears set apart, boxy muzzle, purple harness with a daisy tag, curled tail |
-| Ollie | Orange tabby with an M on his forehead, half-closed green eyes, ringed tail |
+| Ollie | Orange tabby with an M on his forehead, half-closed green eyes, ringed tail, teal collar with an O |
 
 ## How they work
 
@@ -22,8 +22,22 @@ Each buddy is one figure in [classic-pack](../../src/official/shared/ui/classic-
 
 Classic buddies nap on the floor. Specials such as minutes and petting belong to Storybook.
 
+## Super toasts
+
+Each buddy has a longer performance for the Super button on Show & Tail, in [toasts](../../src/official/shared/ui/classic-pack/toasts/). The ideas are the same as in Storybook. The acting is their own.
+
+| Buddy | Performance |
+| --- | --- |
+| Uno | Catches a long biscuit, shakes it, lies down with it, finishes it and smiles |
+| Percy | Flops over with his pig, wrestles it, holds it up high and hugs it |
+| Trooper | Wiggles until his back end nearly tips him over, looks round at it and goes again |
+| Daisy | Runs past three times and skids. When the dust clears she is sitting there |
+| Ollie | Puffs up into a tiger, roars, shrinks and goes on roaring. The message waits until he has noticed |
+
+`draw(ms, half)` returns the whole drawing. `half` is how much floor shows on each side of the middle, so Uno's biscuit and Daisy come from beyond the edge of any screen. `BOX` frames the performance, `HELD` is the picture for reduced motion and `REVEAL` holds the message back. [signature.ts](../../src/official/shared/ui/signature.ts) plays them.
+
 The Uno234 drummer, the Rhythm Craft crew and Uno's scene pictures on the home page and in the launcher still use the [older Classic drawings](../../src/official/assets/character/classic/).
 
 ## Checks
 
-Run `node --test tests/classic-pack.test.mjs` after any edit. It plays every act and interruption and checks that the drawing never changes its parts, jumps or draws a broken number. Then look at the tuner, tuNotes, UnoMet, Yard Guard and the picker with `?theme=classic`.
+Run `node --test tests/classic-pack.test.mjs tests/classic-toasts.test.mjs` after any edit, and `scripts/classic-toasts-browser-check.mjs` on an official build after changing a toast. It plays every act and interruption and checks that the drawing never changes its parts, jumps or draws a broken number. Then look at the tuner, tuNotes, UnoMet, Yard Guard and the picker with `?theme=classic`.

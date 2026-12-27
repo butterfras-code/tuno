@@ -165,6 +165,10 @@ On 2026-12-27 the maintainer asked for the Classic buddies to be brought up to t
 - **Human decisions:** the maintainer chose the direction between the old Classic look and a more realistic one, corrected head shapes, muzzles, chests, necks and coat detail over several rounds, and approved the poses and then the movement. The metronome tails and the way the figures fit each screen came after that approval.
 - **Uncertain:** nothing further is known. The work falls under the [current GPL grant](../../ASSET-LICENSES.md) like the art it replaces, and is official-edition character art that could be licensed separately later.
 
+The [five super toasts](../../src/official/shared/ui/classic-pack/toasts/) were added the same day: Uno's biscuit, Percy's pig, Trooper's wiggle, Daisy's zoomies and Ollie's tiger. GPT-6.3 (Astra) drew and animated them from these figures, after the ideas of the project's own Storybook performances. The maintainer approved the stills after one round of corrections, asked for less swing to the left from Trooper, and accepted the films. Claude wrote the briefs, reviewed the stills, framed the performances for the app and made Uno's biscuit start off screen. No photographs or third-party artwork were used. Their terms and their possible separate licensing are the same as for the figures.
+
+Also on 2026-12-27 the maintainer asked for a T on Trooper's tag and a collar with an O for Ollie, in both looks. Claude drew them as code. The teal and cream were Claude's choice.
+
 They replace the Classic drawings in the tuner, tuNotes, Show & Tail, UnoMet, Yard Guard and the picker. The Uno234 drummer, the Rhythm Craft crew and Uno's Classic scene pictures are unchanged.
 
 ### Classic Yard Pack for Yard Guard

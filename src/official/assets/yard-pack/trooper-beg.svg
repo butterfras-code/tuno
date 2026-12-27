@@ -35,11 +35,12 @@
       <path fill="none" stroke="#371e1c" stroke-width="1.8" d="M158 271Q156 265 162 262M168 271Q166 266 171 263" />
     </g>
     <g id="equipment">
-      <path fill="#413337" d="M108 123Q144 147 185 118L189 136Q145 165 105 139Z" stroke="#371e1c" stroke-width="3" />
+      <path fill="#413337" d="M109 123Q144 147 184 118Q189 126 189 136Q145 163 106 139Q105 130 109 123Z" stroke="#371e1c" stroke-width="3" />
       <g class="shading">
         <path fill="#ffd38b" d="M110 131Q129 141 151 138Q137 143 110 135" />
       </g>
-      <path fill="#b3a595" d="M124 151a5 6 0 1 0 10 0a5 6 0 1 0 -10 0" stroke="#371e1c" stroke-width="2" />
+      <path fill="#2f6fbe" d="M126 146a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0" stroke="#371e1c" stroke-width="2.4" />
+      <path fill="none" d="M130.2 142.4H140.8M135.5 142.4V152" stroke="#fff6e4" stroke-width="2.8" stroke-linecap="butt" />
     </g>
     <g id="raised-paws" class="pack-raised-paws">
       <g id="raised-far-foreleg" transform="translate(101 166) rotate(22)" data-pivot="0 0">

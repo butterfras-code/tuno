@@ -87,6 +87,7 @@ if (community) {
     ...['contract', 'companions', 'beats', 'drummers', 'foremen', 'guards'].map(
       name => `src/official/shared/ui/storybook/${name}.ts`),
     ...['host', 'uno', 'percy', 'trooper', 'daisy', 'ollie'].map(name => `src/official/shared/ui/classic-pack/${name}.js`),
+    ...['uno', 'percy', 'trooper', 'daisy', 'ollie'].map(name => `src/official/shared/ui/classic-pack/toasts/${name}.js`),
     ...['figure', 'actor', 'acting', 'minute', 'metronome', 'watch', 'drumming', 'on-site', 'stills'].map(
       name => `src/official/shared/ui/uno/story/${name}.js`),
     ...['figure', 'acting', 'minute', 'nap', 'beat', 'guard', 'drum', 'foreman', 'wiggle', 'pet', 'stills'].map(

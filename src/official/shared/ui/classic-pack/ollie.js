@@ -346,7 +346,32 @@ function trunk({q,b,stretch,breath,lift,tilt}){
  const waist=q>0&&fold<3?'M'+front.match(num).slice(-2).join(' ')+belly:'M0 0';
  const chestEdge='<path d="'+waist+'" fill="none" stroke="#432119" stroke-width="'+n(3.8*ramp(q,.31,.45))+'"/>';
  const tf=tr(0,5*clamp(roll-2))+' translate(0 245) scale(1 '+(1+breath*.009+stretch*.014)+') translate(0 -245)';
- return {body,art:group('torso',tf,'<use href="#sitting" fill="#c97438"/><g clip-path="url(#body-clip)">'+path(coat)+path(bib,'cream')+path(bands,'stripe')+'</g>'+path(fold===3?'M77 241C86 174 150 137 218 153C260 163 279 205 262 232M110 255Q143 255 178 249':front+border+back,'outline')+chestEdge)};
+ return {body,art:group('torso',tf,'<use href="#sitting" fill="#c97438"/><g clip-path="url(#body-clip)">'+path(coat)+path(bib,'cream')+path(bands,'stripe')+'</g>'+path(fold===3?'M77 241C86 174 150 137 218 153C260 163 279 205 262 232M110 255Q143 255 178 249':front+border+back,'outline')+chestEdge),collar:collar(front,back,q,tilt,tf)};
+}
+// His collar is held by the two contours of the neck: each end lies along its contour and rounds away behind it, in every
+// pose. Curled up, both ends tuck behind his head, so only a sliver shows past his cheek and the tag is under his chin.
+function along(p,far){
+ const at=t=>[0,1].map(i=>(1-t)**3*p[i]+3*(1-t)**2*t*p[i+2]+3*(1-t)*t*t*p[i+4]+t**3*p[i+6]);
+ let was=at(0),gone=0;
+ for(let i=1;i<=60;i++){
+  const now=at(i/60),step=Math.hypot(now[0]-was[0],now[1]-was[1]);
+  if(gone+step>=far)return was.map((v,k)=>mix(v,now[k],(far-gone)/step));
+  gone+=step;was=now;
+ }
+ return was;
+}
+function collar(front,back,q,tilt,tf){
+ const down=ramp(q,.45,1),both=(a,b,u=down)=>a.map((v,i)=>mix(v,b[i],u)),s=p=>n(p[0])+' '+n(p[1]);
+ const a=front.match(num).slice(0,8).map(Number),z=back.match(num).slice(-8).map(Number),b=[6,7,4,5,2,3,0,1].map(i=>z[i]);
+ const A=both(along(a,21),[150,232]),B=both(along(a,34),[148,244]),D=both(along(b,27),[168,176]),C=both(along(b,41),[176,166]);
+ const w=Math.hypot(C[0]-B[0],C[1]-B[1])||1,ux=(C[0]-B[0])/w,uy=(C[1]-B[1])/w,move=(p,x,y)=>[p[0]+ux*x-uy*y,p[1]+uy*x+ux*y];
+ const sag=mix(.27,.52,down)*w,edge=(p,r,y)=>'C'+s(move(both(p,r,.26),0,y))+' '+s(move(both(p,r,.74),0,y))+' '+s(r);
+ const [a1,b1,c1,d1]=[move(A,-1,0),move(B,-1,0),move(C,1,0),move(D,1,0)];
+ const band='M'+s(a1)+edge(a1,d1,sag)+'Q'+s(move(both(d1,c1,.5),3.5,0))+' '+s(c1)+edge(c1,b1,sag+4*down)+'Q'+s(move(both(b1,a1,.5),-3.5,0))+' '+s(a1)+'Z';
+ const la=both(a1,b1,.34),ld=both(d1,c1,.34),l1=move(both(la,ld,.09),0,sag*.25),l2=move(both(la,ld,.86),0,sag*.36);
+ const hang=move(both(b1,c1,.36),0,sag*.7+9),x=mix(hang[0],130,down),y=mix(hang[1],212,down);
+ return group('collar',tf,'<path d="'+band+'" fill="#23918b"/><path d="M'+s(l1)+edge(l1,l2,sag*.72)+'" fill="none" stroke="#7fd0c2" stroke-width="2.2" opacity="'+n(1-down)+'"/><path d="'+band+'" fill="none" stroke="#432119" stroke-width="3.4"/>'+
+  group('tag',rot(-.35*tilt,x,y-12),'<circle cx="'+n(x)+'" cy="'+n(y)+'" r="12" fill="#fff1cf" stroke="#432119" stroke-width="2.8"/><ellipse cx="'+n(x)+'" cy="'+n(y)+'" rx="4.2" ry="6" fill="none" stroke="#14605f" stroke-width="3"/>'));
 }
 function hip(q,stretch){
  const r=key(q,0,0,.3,0,.54,1,.71,2,.9,3);
@@ -466,6 +491,6 @@ export function figure(c){
  const swish=tail(c),chest=trunk(c),rear=hip(q,stretch);
  return (header+'<path id="curl" d="'+swish.curve+'"/><path id="sitting" d="'+chest.body+'"/>'+face+
  '<path id="rump" d="'+rear.rump+'"/>'+clips+'<ellipse id="ground" cx="'+(169-4*q)+'" cy="279" rx="'+(106+18*q)+'" ry="10" fill="#48293a" opacity=".14"/><g id="body">'+
- swish.art+farSide(q,b,stretch)+chest.art+rear.art+offer(q,a,tap,stretch)+portrait(c)+'<g id="equipment"/></g></g>')
+ swish.art+farSide(q,b,stretch)+chest.art+rear.art+offer(q,a,tap,stretch)+chest.collar+portrait(c)+'<g id="equipment"/></g></g>')
  .replaceAll('id="','id="ollie-').replaceAll('href="#','href="#ollie-').replaceAll('url(#','url(#ollie-');
 }

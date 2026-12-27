@@ -115,6 +115,7 @@ export const browserChecks = [
   { file: 'uno-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'ollie-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'ollie-daydream-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'classic-toasts-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'theme-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'count-writing-browser-check.mjs', status: 'retired', engines: [], reason: 'Historical endpoint editor; replaced by counting-plan-browser-check and counting-corrections-browser-check.' },
   { file: 'count-writing-meters-browser-check.mjs', status: 'retired', engines: [], reason: 'Historical endpoint editor; replaced by counting-plan-browser-check and counting-corrections-browser-check.' },

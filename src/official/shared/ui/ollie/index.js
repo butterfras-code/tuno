@@ -1,5 +1,6 @@
-import classic from './Classic.svg' with { type: 'text' };
-import story from './Storybook.svg' with { type: 'text' };
+import classicArt from './Classic.svg' with { type: 'text' };
+import storyArt from './Storybook.svg' with { type: 'text' };
+import { asleep, dress } from './collar.js';
 import { mount, rig, glintWidth } from './renderer.js';
 import { calibrate, preset, mix } from './model.js';
 import { perform, schedule } from './score.js';
@@ -7,6 +8,9 @@ import { sleepingBody } from './sleep.js';
 import { maw } from './dream.js';
 import { joint } from './anatomy.js';
 import { smooth, clamp } from './engine.js';
+
+const classic = dress(classicArt, 'Classic'),
+  story = dress(storyArt, 'Storybook');
 
 let serial = 0;
 function drawing(flat) {
@@ -54,7 +58,7 @@ export function sleepingOllie(flat) {
     // serialized once per family for an isolated <img>, with no idle clock.
     render(preset(style, 4), calibrate(style));
     const head = id('Head');
-    idRoot.innerHTML = sleepingBody(flat).replaceAll('url(#', 'url(#' + prefix);
+    idRoot.innerHTML = sleepingBody(flat).replace('<g id="Chin-rest"', asleep(flat) + '$&').replaceAll('url(#', 'url(#' + prefix);
     idRoot.querySelector('#Chin-rest').append(head);
     root.dataset.pose = 'sleep';
     root.setAttribute('viewBox', '-14 10 480 480');
