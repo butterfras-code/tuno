@@ -410,6 +410,10 @@ for (const who of buddies) scenario('buddy-' + who, async h => {
     await h.pass.dispatchEvent('pointerdown', {}, { timeout: 500 }).catch(() => {});
     await h.pass.waitFor({ state: 'detached' });
   }
+  // A press that arrives while the welcome is already fading does not keep it there.
+  await h.play('flute'); await h.right(); await h.pass.waitFor();
+  await h.page.locator('.ticket-pass.clearing').dispatchEvent('pointerdown');
+  await h.pass.waitFor({ state: 'detached' });
   // Filling the page gives these exact sizes. A test browser's own full screen has a size of its own.
   await h.page.evaluate(() => { document.documentElement.requestFullscreen = async () => { throw new TypeError('denied'); }; });
   for (const { id, viewport } of primaryViewports) {

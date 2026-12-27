@@ -1,7 +1,7 @@
 // Ranges with individual note choices in Class Mode. Official build and local Wrangler.
 // The server refuses to launch one, so pages that must read one get it from a rewritten server message,
 // as they would from a later server.
-// Works on an ordinary build and on one with Chromatic Tug open. With Tug open, a student's page refuses its own range
+// Works with Chromatic Tug open, as every build has it, and closed. With Tug open, a student's page refuses its own range
 // with note choices, so nothing plays it; tug-class-browser-test.mjs covers that choice and the relay.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';

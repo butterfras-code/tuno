@@ -12,7 +12,7 @@ import { contentType, hostedFolder, waitForAsync } from './test-host.mjs';
 
 const folders = { older: resolve(process.argv[2]), current: fileURLToPath(hostedFolder()) };
 const releases = Object.fromEntries(Object.entries(folders).map(([name, folder]) => [name, JSON.parse(readFileSync(join(folder, '../release.json'), 'utf8'))]));
-assert.equal(releases.current.chromaticTug, true, 'Build the current version as beta does.');
+assert.equal(releases.current.chromaticTug, true, 'Chromatic Tug is closed in the current build.');
 const work = JSON.parse(readFileSync(new URL('../tests/fixtures/musical-model/saved-work-v7.json', import.meta.url), 'utf8'));
 work.configuration.remember = true; work.configuration.profileId = work.profiles[0].id;
 const parse = raw => ({ presets: raw.state.customPresets, profiles: raw.state.profileIds.map(id => raw.profiles.find(row => row.value.id === id).value) });

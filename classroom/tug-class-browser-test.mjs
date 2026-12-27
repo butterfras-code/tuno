@@ -1,6 +1,5 @@
 // With Chromatic Tug open, no range with note choices reaches a class: not from the teacher, and not a student's own.
-// Needs a build made as beta makes it (CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official) and local Wrangler.
-// TUNO_BROWSER=firefox runs it there. Not in rehearse.mjs, which uses the ordinary build.
+// Needs npm run build:official and local Wrangler. TUNO_BROWSER=firefox runs it there.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
