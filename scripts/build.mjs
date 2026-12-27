@@ -175,7 +175,7 @@ const watch = {
     build.onEnd(async () => {
       const template = await readFile('src/watch/index.html', 'utf8');
       await writeFile(path.join(watch.outdir, 'index.html'), template
-        .replaceAll('{{name}}', names.tunotes).replace('{{taps}}', tugOpen ? '1 tap' : '2 taps'));
+        .replaceAll('{{name}}', names.tunotes));
     });
   } }],
 };

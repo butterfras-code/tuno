@@ -30,7 +30,7 @@ iframe, #start {
   height: 100%;
 }
 iframe { pointer-events: none; opacity: 0 }
-main.playing iframe { opacity: 1 }
+iframe.ready { opacity: 1 }
 #start:focus-visible { outline: 4px solid var(--color-accent); outline-offset: -5px }
 #start span {
   font-size: clamp(2rem, 6vw, 6rem);

@@ -46,10 +46,8 @@ async function play() {
   const app = document.createElement('script');
   app.src = '/notes/app.js';
   document.body.append(app);
-  await until('setup', () => document.querySelector('.practice-view'));
+  await until('Tug setup', () => document.querySelector('.tug-inline'));
   (await button('Start Practice')).click();
-  await until('start', () => document.querySelector('.note-preview, .practice-play:not([hidden]) .staff'));
-  if (document.querySelector('.note-preview')) (await button('Start Practice')).click();
   const staff = () => document.querySelector('.practice-play:not([hidden]) .staff')?.getAttribute('aria-label');
   await until('staff', staff);
   const cursor = document.createElement('div');
@@ -63,25 +61,30 @@ async function play() {
     cursor.style.transform = `translate(${box.x + box.width * .62}px, ${box.y + box.height * .62}px)`;
   }
   window.addEventListener('resize', () => requestAnimationFrame(point));
+  async function press(name: string) {
+    target = await button(name);
+    point();
+    await wait(410);
+    cursor.classList.add('down');
+    target.click();
+    await wait(140);
+    cursor.classList.remove('down');
+  }
   parent.postMessage('playing', '*');
   for (let attempt = 1; attempt <= 11; attempt++) {
     await wait(attempt === 1 ? 360 : attempt === 5 ? 1350 : 770);
     const note = readStaff(await until('question', staff));
     const miss = attempt === 4;
     const name = miss ? 'BCDEFGA'['ABCDEFG'.indexOf(note)]! : note;
-    target = await button(name);
-    point();
-    await wait(410);
-    cursor.classList.add('down');
-    target.click();
+    await press(name);
     const correct = attempt < 4 ? attempt : attempt - 1;
     await until('answer ' + attempt, () => document.querySelector('#practice-counts')?.textContent
       .startsWith(`${correct} correct / ${attempt} attempts`));
-    await wait(140);
-    cursor.classList.remove('down');
   }
+  await wait(2000);
+  await press('Finish');
   cursor.remove();
-  await wait(3200);
+  await until('rope results', () => document.querySelector('.tug-outro[open] .tug-yard svg')?.getClientRects().length);
   parent.postMessage('finished', '*');
 }
 

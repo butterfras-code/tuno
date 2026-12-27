@@ -4,16 +4,21 @@ const clips = [{ frame: '/watch/notes/', name: names.tunotes, url: '/notes/' }];
 const stage = document.querySelector('main')!;
 const start = document.querySelector<HTMLAnchorElement>('#start')!;
 const invitation = start.querySelector('span')!;
+const action = document.querySelector<HTMLAnchorElement>('.control--cta')!;
 let index = 0;
 let failures = 0;
 let frame: HTMLIFrameElement | undefined;
+let previous: HTMLIFrameElement | undefined;
 let timer: number;
 
 function clear() {
   clearTimeout(timer);
+  previous?.remove();
+  previous = undefined;
   frame?.remove();
   frame = undefined;
   stage.classList.remove('playing');
+  action.textContent = 'Your turn';
 }
 
 function lost(reason: string) {
@@ -43,15 +48,24 @@ window.addEventListener('message', event => {
   const message = event.data;
   if (message?.error) return lost(message.error);
   if (message === 'playing') {
+    previous?.remove();
+    previous = undefined;
+    action.textContent = 'Your turn';
+    frame.classList.add('ready');
     stage.classList.add('playing');
     clearTimeout(timer);
     timer = window.setTimeout(() => lost('playback'), 30000);
   } else if (message === 'finished') {
-    clear();
+    // Keep the real results in view during the invitation.
+    clearTimeout(timer);
     failures = 0;
-    invitation.textContent = 'Your turn!';
-    index = (index + 1) % clips.length;
-    timer = window.setTimeout(play, 2200);
+    action.textContent = 'Your turn!';
+    timer = window.setTimeout(() => {
+      // Hold the rope on screen until the next frame has a playable question.
+      previous = frame;
+      index = (index + 1) % clips.length;
+      play();
+    }, 3100);
   }
 });
 

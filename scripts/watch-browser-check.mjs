@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { names } from './built-brand.mjs';
+import { names, chromaticTug } from './built-brand.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 
+if (!chromaticTug) throw Error('Chromatic Tug is closed in this build. Run CF_PAGES=1 CF_PAGES_BRANCH=dev npm run build:official before checking Watch.');
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild();
@@ -46,12 +47,8 @@ try {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(notes);
   const start = page.getByRole('button', { name: 'Start Practice', exact: true });
-  let taps = 0;
-  do {
-    await start.click();
-    taps++;
-    await page.locator('.note-preview:visible, .practice-play:visible .staff').first().waitFor();
-  } while (taps < 2 && await page.locator('.note-preview').isVisible());
+  await page.locator('.tug-inline:visible').first().waitFor();
+  await start.click();
   await page.locator('.practice-play .staff').waitFor();
   assert.ok(!requests.some(url => url.startsWith(watch)));
   await page.getByText('Offline ready', { exact: true }).waitFor({ state: 'attached', timeout: 15000 });
@@ -69,13 +66,13 @@ try {
   requests.length = 0;
   const began = Date.now();
   await page.goto(watch);
-  assert.equal(await page.locator('strong').textContent(), names.tunotes + ' · ' + taps + (taps === 1 ? ' tap' : ' taps') + ' to play');
-  const frame = page.frameLocator('iframe');
+  assert.equal(await page.locator('strong').textContent(), names.tunotes + ' · 1 tap to play');
+  const frame = page.frameLocator('iframe.ready');
   const counts = frame.locator('#practice-counts');
   const score = (correct, total) => counts.filter({ hasText: new RegExp('^' + correct + ' correct / ' + total + ' attempts') }).waitFor();
   await page.mouse.move(200,300);
   await score(1,1);
-  console.log(engine, taps, 'tap(s), first answer at', Date.now()-began, 'ms');
+  console.log(engine, '1 tap, first answer at', Date.now()-began, 'ms');
   assert.equal(await frame.locator('#offline-status').isVisible(), false);
   assert.equal(await frame.locator('html').evaluate(() => self.origin), 'null');
   assert.ok(await frame.locator('html').evaluate(() => !indexedDB && !navigator.locks && !navigator.mediaDevices &&
@@ -87,7 +84,11 @@ try {
   await score(4,5);
   for (let i=6; i<=11; i++) await score(i-1,i);
   await frame.locator('.answer-feedback').filter({hasText:'A treat for'}).waitFor();
-  await page.getByText('Your turn!', { exact: true }).waitFor();
+  const rope = frame.locator('.tug-outro[open] .tug-yard svg[aria-label$="pulling the rope"]');
+  await rope.waitFor();
+  await page.getByRole('link', { name: 'Your turn!', exact: true }).waitFor();
+  assert.ok(await rope.isVisible());
+  await reviewScreenshot(page, {path:`dist/validation/watch-${engine}/rope.png`});
   await score(1,1);
   console.log('Second loop answering at', Date.now()-began, 'ms');
   assert.deepEqual(errors, []);
