@@ -138,7 +138,7 @@ try {
           assert(await p.locator('.suite-header').evaluate((n,limit)=>n.getBoundingClientRect().height<=limit,maxHeight),tag+' header');
           await p.getByRole('button', {name:'More',exact:true}).click();
           await p.locator('footer').getByRole('button',{name:'About',exact:true}).click();
-          assert(await p.getByRole('dialog').evaluate(el=>{
+          assert(await p.getByRole('dialog').and(p.locator('#about-information:modal')).evaluate(el=>{
             const r=el.getBoundingClientRect();
             return r.x>=-1&&r.right<=innerWidth+1&&r.y>=-1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
           }),tag+' About dialog');
