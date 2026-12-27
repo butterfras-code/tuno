@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
-import { fit, measure, near } from './tuner-measure.mjs';
+import { fit, near, steady } from './tuner-measure.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 
 // Show & Tail runs the Tuner's own stage. It must stay exact and uncovered from the smallest panel to a projector.
@@ -63,17 +63,18 @@ const tools = page => {
   };
 };
 const exact = async (page, cents, target, label) => {
-  const seen = await measure(page), slack = 1.6;
+  const seen = await steady(page, cents - target, label), slack = 1.6;
   near(seen.target, target, slack, `${label}: house`);
   near(seen.pitch, cents, slack + 1, `${label}: marker`);
   if (seen.needle !== null) near(seen.needle, cents, slack + 1, `${label}: needle`);
   near(seen.enter[0], target - 18, slack, `${label}: in tune starts`); near(seen.enter[1], target + 18, slack, `${label}: in tune ends`);
   near(seen.stay[0], Math.max(-51, target - 25), slack, `${label}: kept from`); near(seen.stay[1], target + 25, slack, `${label}: kept to`);
+  return seen;
 };
 
 const sizes = [[260, 212], [382, 340], [340, 600], [600, 240], [640, 340], [900, 420], [1340, 560], [3780, 1850]];
 // Firefox sends every page's mouse to a captured drag, so this one runs alone.
-await scenario('target', {}, async (page, { start, hear, press, frame, settle, stage, set }) => {
+await scenario('target', {}, async (page, { start, hear, press, frame, settle, set }) => {
   await start();
   for (const enlarge of [false, true]) {
     if (enlarge) await frame('Enlarge');
@@ -95,7 +96,7 @@ await scenario('target', {}, async (page, { start, hear, press, frame, settle, s
       await page.mouse.up(); await settle();
       near(Number(await page.locator('.tuner-target').getAttribute('aria-valuenow')), aim, 1.5, `${view} dragged to 25${enlarge ? ', enlarged' : ''}`);
       await hear(24);
-      assert.equal(await stage.getAttribute('data-tuned'), 'true');
+      assert.equal((await steady(page, 24 - Number(await page.locator('.tuner-target').getAttribute('aria-valuenow')), `${view} at 24`)).tuned, 'true');
       await page.locator('.tuner-reset').click();
       assert.equal(await page.locator('.tuner-target').getAttribute('aria-valuenow'), '0');
       await hear(-32);
@@ -111,7 +112,7 @@ await scenario('target', {}, async (page, { start, hear, press, frame, settle, s
   await page.getByRole('button', { name: 'Start mic', exact: true }).waitFor();
 });
 
-await Promise.all([...['dial', 'trail'].map(view => scenario(`sizes-${view}`, { viewport: { width: 3840, height: 2160 } }, async (page, { set, start, size, hear, stage }) => {
+await Promise.all([...['dial', 'trail'].map(view => scenario(`sizes-${view}`, { viewport: { width: 3840, height: 2160 } }, async (page, { set, start, size, hear }) => {
   await set('View', view);
   const problems = [];
   for (const [w, h] of sizes) { await size(w, h); problems.push(...await fit(page, `${view} ${w}x${h} asleep`)); }
@@ -121,16 +122,17 @@ await Promise.all([...['dial', 'trail'].map(view => scenario(`sizes-${view}`, { 
     for (let i = 0; i < -target / 5; i++) await page.keyboard.press('PageDown');
     for (const cents of [-32, target + 4]) {
       await hear(cents);
+      let seen;
       for (const [w, h] of sizes) {
         await size(w, h);
         const label = `${view} ${w}x${h} at ${cents}, target ${target}`;
-        await exact(page, cents, target, label);
+        seen = await exact(page, cents, target, label);
         problems.push(...await fit(page, label));
         // The words have to be readable from a seat, so nothing shrinks away with the panel.
         const text = await page.locator('.pitch-feedback').evaluate(node => parseFloat(getComputedStyle(node).fontSize) * node.getBoundingClientRect().width / node.offsetWidth);
         if (text < 12) problems.push(`${label}: hint is ${text.toFixed(1)}px`);
       }
-      assert.equal(await stage.getAttribute('data-tuned'), String(cents !== -32 || target === -20));
+      assert.equal(seen.tuned, String(cents !== -32 || target === -20));
     }
   }
   assert.deepEqual(problems, []);
