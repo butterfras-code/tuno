@@ -56,11 +56,17 @@ export async function verifySurface(page, label) {
 /**
  * A celebration ends by itself after 3.6 s, and a slow screenshot can use all of that. From
  * here on, keep each one open until the check dismisses it. Only its closing timers are
- * dropped: they are the only ones of 3 s or more set while a celebration is opening.
+ * dropped: they are the only ones of 3 s or more set while a celebration is opening. A
+ * message that waits for the end of a performance comes at once, so its layout is checked too.
  */
 export const holdCelebrations = (page) =>
   page.evaluate(() => {
     const later = window.setTimeout;
-    window.setTimeout = (run, ms, ...args) =>
-      ms >= 3000 && document.querySelector('.celebration[open]') ? 0 : later(run, ms, ...args);
+    window.setTimeout = (run, ms, ...args) => {
+      const stage = document.querySelector('.celebration[open]');
+      if (ms < 3000 || !stage) return later(run, ms, ...args);
+      if (!stage.classList.contains('waiting') || stage.dataset.held) return 0;
+      stage.dataset.held = 'true';
+      return later(run, 0, ...args);
+    };
   });

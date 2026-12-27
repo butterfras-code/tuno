@@ -29,6 +29,7 @@ The tests fail if a gap appears without being listed, or stays listed after it i
 | Trooper | `wiggle` (Mr. Wiggle Buttz) and `petting` (leaning into a hand on his head) |
 | Percy | `wrestle`, with his pig |
 | Daisy | `zoomies`, flat out round the whole screen, and `petting` (she holds out for a second, then leans in) |
+| Ollie | `daydream`, in which he is a tiger until he opens his eyes |
 
 `petting` is the one special that buddies share. Each answers a hand in their own way.
 
@@ -57,7 +58,7 @@ Each buddy keeps their own drawings, joints and acting. Never copy one animal's 
 
 ## Named drawings
 
-Every live drawing writes its name on its `<svg>`, such as `data-drawing="trooper/companion"`. The slash matters: the host renames anything that starts with `uno-`, `trooper-`, `percy-` or `daisy-`.
+Every live drawing writes its name on its `<svg>`, such as `data-drawing="trooper/companion"`. The slash matters: the host renames anything that starts with `uno-`, `trooper-`, `percy-`, `daisy-` or `ollie-`.
 
 - The same name means the same elements, nested the same way, in the same order and with the same attributes. The host patches it in place.
 - A new name is a new drawing. The host replaces the contents and keeps the root. Trooper standing up is `trooper/foreman/standing`.
@@ -93,7 +94,7 @@ A new act for everyone also goes in `stock`. List it in `gaps` for each buddy wh
 ## Adding a special
 
 1. Add the name to `Special` and to that buddy in `specials`. A special belongs to one buddy.
-2. If it is a celebration, add its scene to `performances` in [signature.ts](../../src/official/shared/ui/signature.ts). The other buddies keep the stock celebration.
+2. If it is a celebration, add its scene to `performances` in [signature.ts](../../src/official/shared/ui/signature.ts). The other buddies keep the stock celebration. If it has an ending to wait for, give the act a `reveal` time. The message, confetti and sound wait until then.
 3. If a screen starts it, have the screen ask `dog.specials` or `dog.performs()` and do something sensible when the answer is no.
 
 ## Checks
