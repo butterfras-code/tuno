@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { handFits, handPage, spots } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 
 // What a student sees on the hand screen is what they play, in every activity with fingerings. Each scene starts with a
 // browser that remembers nothing, and compares the center and size of every pad before and after Done.
@@ -162,9 +163,9 @@ scene('two players, two instruments, both before the first beat', 'tall', async 
 }, { path: games.relay.path });
 
 try {
-  const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
+  const { parts, mine } = shard(); scenes.splice(0, scenes.length, ...scenes.filter(mine));
   const total = scenes.length;
-  await Promise.all(Array.from({ length: 6 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await Promise.all(Array.from({ length: parts > 1 ? 4 : 6 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];

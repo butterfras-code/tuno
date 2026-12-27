@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
 import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 
@@ -12,13 +13,13 @@ const engine = process.env.TUNO_BROWSER || 'chromium', out = process.env.BOARD_C
 await mkdir(out, { recursive: true });
 const community = JSON.parse(await readFile('dist/release.json', 'utf8')).edition === 'community';
 const host = await hostBuild(), browser = await { chromium, firefox }[engine].launch();
-const only = process.argv.slice(2);
+const only = process.argv.slice(2), { mine } = shard();
 // Which part of each widget draws its buddy.
 const drawn = { metronome: '.pulse-dog', tuner: '.tuner-friend .pitch-dog' };
 const names = { timer: 'Timer', metronome: 'Metronome', tuner: 'Tuner' };
 
 async function scenario(id, { time, who, ...options }, run) {
-  if (only.length && !only.includes(id)) return;
+  if (only.length && !only.includes(id) || !mine()) return;
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', hasTouch: true, ...options });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(8000);

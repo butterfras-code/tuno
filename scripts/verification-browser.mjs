@@ -45,11 +45,17 @@ const releaseSections = {
   'notes-viewport-browser-check.mjs': [...viewportModes, 'display'],
 };
 
+// Long checks whose scenes are independent. Each part takes every nth scene, so a new scene always lands in one of them.
+export const releaseShards = {
+  'notes-games-hand-browser-check.mjs': 3, 'board-day-browser-check.mjs': 3, 'notes-hand-first-browser-check.mjs': 2,
+  'board-buddy-browser-check.mjs': 2, 'board-ticket-browser-check.mjs': 2,
+};
+
 // Keep the slowest scenarios off the tail of the queue in both engines.
 // Interleave engines even for unranked jobs. Launching an entire queue of
 // Firefox instances together can stall navigation on an otherwise idle host.
 const priority = [
-  'notes-multiplayer', 'rhythm-uil', 'hot-dog', 'counting-plan', 'notes-memory',
+  'notes-games-hand', 'board-day', 'notes-multiplayer', 'rhythm-uil', 'hot-dog', 'counting-plan', 'notes-memory', 'board-ticket', 'notes-hand-first', 'board-buddy',
   'responsive-workspace', 'notes-range-picker', 'activity-sharing', 'notes-challenge',
   'theme', 'notes-mobile-layout', 'updates', 'yard-guard', 'suite', 'rhythm-source',
   'layout', 'notes-viewport', 'viewport', 'notes-microphone', 'notes-solfege',
@@ -66,6 +72,8 @@ const pairedSuites = new Set(['browser-check.mjs', 'animation-browser-check.mjs'
 export function releaseBrowserJobs(plan = browserPlan(), { pairEngines = false } = {}) {
   const jobs = browserJobs(plan).flatMap(job => {
     if (pairEngines && pairedSuites.has(job.file)) return [{ ...job, pair: job.file }];
+    const parts = releaseShards[job.file];
+    if (parts) return Array.from({ length: parts }, (_, i) => ({ ...job, check: `${job.check} (${i + 1} of ${parts})`, env: { ...job.env, TUNO_SHARD: `${i + 1}/${parts}` } }));
     const sections = releaseSections[job.file];
     if (!sections) return [job];
     return sections.map(section => ({
@@ -75,7 +83,7 @@ export function releaseBrowserJobs(plan = browserPlan(), { pairEngines = false }
   function rank(job) {
     if (job.exclusive) return -1;
     if (shortChecks.has(job.file)) return priority.length + 1;
-    if (job.file === 'notes-fingering-browser-check.mjs' && ['shared', 'horn-f'].includes(job.args[1])) return 4;
+    if (job.file === 'notes-fingering-browser-check.mjs' && ['shared', 'horn-f'].includes(job.args[1])) return priority.indexOf('notes-memory-browser-check.mjs');
     const index = priority.indexOf(job.file);
     return index < 0 ? priority.length : index;
   }

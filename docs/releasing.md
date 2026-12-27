@@ -83,13 +83,27 @@ Four `count-writing-*` endpoint-editor runners are historical; the current edito
 
 ## Verification scheduling and focused checks
 
-Verification shares runner slots across processes and worktrees for the current OS user. Browser-only invocations use at most three of the first six slots. A release can use up to 14 slots. It allows one slot per physical core and per 2 GiB of installed memory, leaves two logical CPUs free, and uses at least one. The scheduler starts long checks early and distributes fingering layouts by instrument and tuNotes viewports by mode. The classroom display and introduction checks have their own job. Every instrument still runs in both engines across all viewport profiles. A runner is one check command, not each browser page or subprocess that command creates. Locks live in the OS temporary directory, outside the checkout, so every checkout uses the same numbered slots and exclusive lock. Different users or machines have separate pools. Directly executing an individual check script bypasses this scheduler; use the commands below when sharing the machine.
+Verification shares runner slots across processes and worktrees for the current OS user. Browser-only invocations use at most three of the first six slots. A release can use up to 14 slots. It allows one slot per physical core and per 2 GiB of installed memory, leaves two logical CPUs free, and uses at least one. The scheduler starts long checks early and distributes fingering layouts by instrument and tuNotes viewports by mode. The classroom display and introduction checks have their own job. Every instrument still runs in both engines across all viewport profiles. A runner is one check command, not each browser page or subprocess that command creates. Five other long checks are split into parts that each take every second or third scene; `releaseShards` in [verification-browser.mjs](../scripts/verification-browser.mjs) lists them. Browser-only runs use the same parts. Locks live in `/tmp`, outside the checkout and regardless of `TMPDIR`, so every checkout uses the same numbered slots and exclusive lock. Different users or machines have separate pools. Directly executing an individual check script bypasses this scheduler; use the commands below when sharing the machine.
 
 `verify` and `test:browser` use the same runner. Performance, animation, and integrated real-time audio suites take an exclusive lock across the entire pool. Within a suite, independent cases use separate browser contexts, with up to one case per four logical CPUs per engine and a minimum of one. Hosted and offline cases have separate servers. On machines with at least 14 logical CPUs and 24 GiB of memory, Chromium and Firefox can share one exclusive lock for the same integrated, animation, audio-render or playback-following suite. Each engine has its own results and log. The performance benchmark still runs one engine at a time. Preflight builds, unit tests and pitch benchmarks also run exclusively. Exclusive work runs before parallel browser work; an exclusive waiter reserves admission so existing jobs can finish without being replaced by new shared jobs. It starts only when other managed jobs have released their locks. Unrelated applications and development servers are not controlled by this pool.
 
 A second verification in the same checkout is rejected before it builds or writes reports. Concurrent tasks must use separate worktrees. Stop that checkout's development server before building, as before; the checkout lock does not lock out manually launched builds or dev servers. The scheduler never stops other worktrees' servers.
 
-Every invocation creates a unique ignored `.verification-runs/<timestamp>-<kind>-<id>/` directory. It retains individual stdout/stderr logs, timings (execution and slot-wait time), and an atomic incremental/final summary even if a later build replaces `dist/`. The conventional `dist/validation/summary.json` or `browser-summary.json` contains the same summary and links to that retained run. Detailed fixture measurements live in `dist/validation/`. Archive them with the build before rebuilding. No successful test results are cached or silently reused. Failed checks are not automatically retried.
+Every invocation creates a unique ignored `.verification-runs/<timestamp>-<kind>-<id>/` directory. It retains individual stdout/stderr logs, timings (execution and slot-wait time), and an atomic incremental/final summary even if a later build replaces `dist/`. The conventional `dist/validation/summary.json` or `browser-summary.json` contains the same summary and links to that retained run. Detailed fixture measurements live in `dist/validation/`. Archive them with the build before rebuilding. Failed checks are not automatically retried.
+
+### Results that count again
+
+`npm run verify` does not rerun a browser check that already passed on exactly the same code. The type check, unit tests, build, pitch benchmark and release integrity check always run.
+
+While a check runs, [a recorder](../scripts/verification-trace.mjs) writes down every project file it opens: its own script and helpers, fixtures, imported sources and each built page it is served. [The saved result](../scripts/verification-evidence.mjs) holds a hash of each file with the commit, time and log. A pass counts again only when all of those files, the Node version and `package-lock.json` are unchanged, for up to 14 days. The commit and the version stamps made from it are left out of the comparison, because they change in every build. An installed app downloads its whole suite for offline use, so a check that loads it also depends on those pages.
+
+- A check that starts another program, such as esbuild, depends on every source file and built page. Documentation is left out.
+- Nothing is saved when a file changed during the check, when it timed out, when one of its processes ended without writing its record, or when a local override such as `TUNO_HOSTED` was set.
+- Browser-only runs save results that a release can use, but always run what they were asked to run.
+- `npm run verify -- --fresh` runs everything. So does `TUNO_SCREENSHOTS=1`, which needs real runs for its images.
+- The recorder sees files, not the network, the clock or the machine. Use `--fresh` after changing browsers' system libraries or the computer itself.
+
+The summary marks each such result with `reused`: when it passed, on which commit, and where its log is. `unsteady` lists checks that have also failed on exactly this code. A later pass does not explain that failure, so look into it before release. Records are in `~/.cache/tuno-verification-evidence`; `TUNO_EVIDENCE` names another folder.
 
 By default, `npm run verify` saves screenshots on failure. Browser checks try to capture each open page before cleanup. Look in `dist/validation/failures/` or the retained run’s `failures/` directory. A crashed browser, a closed page or a process killed by the scheduler may leave only logs. Tests that check image or PDF data still generate their inputs. Set `TUNO_SCREENSHOTS=1` for all review images. Browser-only and direct checks keep their usual screenshots. Use `reviewScreenshot` from [verification-screenshots.mjs](../scripts/verification-screenshots.mjs) for new review images and `captureFailure` before closing pages on error. Use Playwright directly for assertions that read screenshot data.
 
@@ -105,8 +119,11 @@ node scripts/browser-suite.mjs --engine firefox --check notes-mobile-layout-brow
 # Repeat --check or --engine to select more than one.
 node scripts/browser-suite.mjs --engine chromium --check notes-entry-browser-check.mjs --check notes-results-browser-check.mjs
 
-# Full release verification always uses both engines and rejects filters.
+# Full release verification always covers both engines and rejects filters.
 npm run verify
+
+# The same, without counting earlier passes.
+npm run verify -- --fresh
 ```
 
 After source changes, rebuild before using the direct `node scripts/browser-suite.mjs` command; it deliberately reuses existing artifacts and does not certify that they match current source.

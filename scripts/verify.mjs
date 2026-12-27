@@ -2,10 +2,12 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
 import { activeBrowserOverrides, releaseBrowserJobs } from './verification-browser.mjs';
+import { Evidence } from './verification-evidence.mjs';
 import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, PAIR_ENGINES, RELEASE_RUNNERS } from './verification-runner.mjs';
 
 await withCheckoutLock(async signal => {
-  if (process.argv.length > 2) throw Error('verify always runs the full release matrix. Use browser-suite.mjs --check/--engine for focused checks.');
+  const [option, ...rest] = process.argv.slice(2);
+  if (rest.length || option && option !== '--fresh') throw Error('verify always covers the full release matrix. Its only option is --fresh, which reruns checks that already passed on this code. Use browser-suite.mjs --check/--engine for focused checks.');
   const overrides = activeBrowserOverrides(process.env);
   if (overrides.length) throw Error(`Unset ${overrides.join(', ')} before release verification. Use browser-suite.mjs for focused checks.`);
   const directory = createRun('release');
@@ -19,7 +21,8 @@ await withCheckoutLock(async signal => {
     const report = {
       build: release.build, revision: release.revision, dirty: release.dirty,
       checkedAt: new Date().toISOString(), elapsedMs: Date.now() - started,
-      automatedChecksPassed, screenshots, physicalAcceptance: 'pending', failure, results,
+      automatedChecksPassed, screenshots, physicalAcceptance: 'pending', failure,
+      reused: results.filter(item => item.reused).length, unsteady: results.filter(item => item.earlierFailures).map(item => item.check), results,
       runners: { global: pool.slots, perTask: RELEASE_RUNNERS }, runDirectory: directory,
       untested: ['Managed Chromebook', 'Physical Safari', 'Real microphone/speakers/headphones', 'OS installation', 'Production HTTPS deployment', 'Classroom projection', 'Galaxy Z Fold8 measured viewports and physical fold/unfold transition'],
       unavailable: ['Automated WebKit: required system libraries absent on this host'],
@@ -51,10 +54,16 @@ await withCheckoutLock(async signal => {
         TUNO_FAILURE_DIR: join(directory, 'failures', job.check.replace(/[^a-zA-Z0-9_.-]/g, '-')),
       },
     }));
+    // Checks that passed before on exactly this code count again. Review images need a real run.
+    const evidence = new Evidence({ reuse: option !== '--fresh' && screenshots !== 'all' });
     await runJobs(jobs, {
+      evidence,
       directory: join(directory, 'browser'), pool, workers: RELEASE_RUNNERS,
       onUpdate: browser => { results = [...preflight, ...browser.map(item => ({ ...item }))]; save(); },
     });
+    const kept = results.filter(item => item.reused), unsteady = results.filter(item => item.earlierFailures);
+    if (kept.length) console.log(`${kept.length} of ${jobs.length} browser checks were not run again: each passed on exactly this code, the oldest on ${kept.map(item => item.reused.passedAt).sort()[0]}. --fresh runs them all.`);
+    for (const item of unsteady) console.log(`Unsteady: ${item.check} also failed ${item.earlierFailures} time${item.earlierFailures === 1 ? '' : 's'} on exactly this code. Find out why before release.`);
     automatedChecksPassed = results.length === preflight.length + jobs.length && results.every(item => item.result === 'passed');
     if (!automatedChecksPassed) failure = 'One or more browser checks failed or were cancelled. See individual logs; all checks were collected.';
   } catch (error) { failure = error.message; }

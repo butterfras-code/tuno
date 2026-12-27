@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
 import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
 
@@ -12,7 +13,8 @@ const engine = process.env.TUNO_BROWSER || 'chromium', out = process.env.BOARD_C
 await mkdir(out, { recursive: true });
 const community = JSON.parse(await readFile('dist/release.json', 'utf8')).edition === 'community';
 const host = await hostBuild(), only = process.argv.slice(2), scenarios = [];
-const scenario = (id, run, options = {}) => { if (!only.length || only.includes(id)) scenarios.push([id, run, options]); };
+const { parts, mine } = shard();
+const scenario = (id, run, options = {}) => { if ((!only.length || only.includes(id)) && mine()) scenarios.push([id, run, options]); };
 const approved = {
   flute: 'B♭4–B♭5', oboe: 'B♭4–B♭5', bassoon: 'B♭2–B♭3', 'clarinet-bb': 'C4–C5', 'alto-sax': 'G4–G5', 'tenor-sax': 'C4–C5',
   'trumpet-bb': 'C4–C5', 'horn-f': 'F3–F4', trombone: 'B♭2–B♭3', euphonium: 'B♭2–B♭3', tuba: 'B♭1–B♭2', keyboards: 'B♭3–B♭4',
@@ -678,7 +680,7 @@ scenario('board', async h => {
 });
 
 try {
-  if (only.length) assert.equal(scenarios.length, new Set(only).size, 'Unknown scenario');
+  if (only.length && parts === 1) assert.equal(scenarios.length, new Set(only).size, 'Unknown scenario');
   const failures = [];
   await Promise.all([0, 1, 2, 3].map(async () => {
     const browser = await { chromium, firefox }[engine].launch();
