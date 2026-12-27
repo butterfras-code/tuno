@@ -242,6 +242,16 @@ async function exercise(theme) {
     assert.ok(Math.hypot(switched.x-point.x,switched.y-point.y)<1,buddy+' switch moved the treat');
     const tracking = await expression();
     assert.equal(tracking.gaze.length,2);
+    if (buddy !== 'Ollie' && await page.locator('html').getAttribute('data-theme') === 'classic') {
+      const clipped = await dog.locator('.buddy-gaze').evaluateAll(eyes => eyes.every(eye => {
+        const opening = eye.parentElement;
+        const clip = opening.previousElementSibling;
+        return clip.localName === 'clipPath' && document.getElementById(clip.id) === clip
+          && opening.getAttribute('clip-path') === `url(#${clip.id})`
+          && clip.firstElementChild.getAttribute('d') === clip.previousElementSibling.getAttribute('d');
+      }));
+      assert.ok(clipped, buddy+' must track the treat inside its own stationary eyelids');
+    }
     await tick(230);
     await atMouth();
     const catching = await expression();

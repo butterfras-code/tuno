@@ -17,8 +17,8 @@
 <path fill="url(#fur)" d="M43 91q8-30 36-36l-6-10q14 0 21 5l5-12 8 13q40 5 45 44l9-5-2 14q23 20 4 41l9-1q-15 27-65 28-58 0-75-32l9 3q-13-18 0-37l-3-11 12 5Z"/>
 <path stroke="none" fill="url(#cream)" d="M34 119q20-17 36 0 22 6 26-31 10 28 23 34 20-23 38-5 14 18-6 27l8 1q-16 23-61 23-41-1-63-23l10 3q-17-15-11-29"/>
 <path fill="#fff7df" d="M53 102c0-41 39-34 35 1-1 23-34 24-35-1Zm53 0c-3-35 39-39 37 1-1 19-36 23-37-1Z" stroke-width="2.7"/>
-<g fill="url(#iris)" stroke-width="2.5"><ellipse cx="74" cy="101" rx="13" ry="17"/><ellipse cx="121" cy="101" rx="13" ry="17"/></g>
-<g fill="white" stroke="none"><circle cx="69" cy="94" r="5"/><circle cx="116" cy="94" r="5"/><circle cx="79" cy="106" r="2.5"/><circle cx="126" cy="106" r="2.5"/></g>
+<g fill="url(#iris)" stroke-width="2.5"><ellipse cx="72" cy="98" rx="13" ry="17"/><ellipse cx="123" cy="98" rx="13" ry="17"/></g>
+<g fill="white" stroke="none"><circle cx="67" cy="91" r="5"/><circle cx="118" cy="91" r="5"/><circle cx="77" cy="103" r="1.9" opacity=".72"/><circle cx="128" cy="103" r="1.9" opacity=".72"/></g>
 <path fill="none" d="M52 76q11-12 22-9m38-3q16-6 25 6"/>
 <path fill="#431e20" d="M72 132q23 8 53-5-12 37-36 26Z"/>
 <path fill="#f8877a" stroke="none" d="M90 151q12-11 22-4-9 11-22 4"/>

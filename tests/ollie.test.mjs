@@ -6,8 +6,8 @@ import { resolveBuddy } from '../src/shared/theme/buddy.ts';
 test('Ollie has complete local Classic and Storybook rigs', () => {
   assert.equal(resolveBuddy('Ollie'), 'Ollie');
   for (const [folder, poses] of Object.entries({
-    character: ['rest', 'play', 'box'],
-    'yard-pack': ['rest', 'play', 'box'],
+    character: ['rest', 'play', 'box', 'expectant', 'welcome'],
+    'yard-pack': ['rest', 'play', 'box', 'beg'],
   })) {
     for (const pose of poses) {
       const svg = readFileSync(
@@ -20,6 +20,7 @@ test('Ollie has complete local Classic and Storybook rigs', () => {
       for (const [, ref] of svg.matchAll(/url\(#([^)]+)\)/g))
         assert.ok(unique.has(ref), ref);
       assert.doesNotMatch(svg, /<(?:image|script|foreignObject)\b/);
+      assert.doesNotMatch(svg, /\b(?:rx|ry|r)="#|\bfill="undefined"/, pose);
       const prefix = folder === 'character' ? 'ollie-' + pose + '-' : '';
       const parts = ['head', 'tail', 'muzzle', 'nose'];
       for (const part of parts)

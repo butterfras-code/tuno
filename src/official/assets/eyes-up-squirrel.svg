@@ -10,14 +10,14 @@
       <stop stop-color="#fff1d3"/><stop offset="1" stop-color="#e9bf88"/>
     </linearGradient>
     <g id="pupil">
-      <ellipse rx="12" ry="14" fill="#855238"/>
-      <ellipse rx="8.5" ry="10.5" fill="#342727"/>
+      <ellipse rx="13" ry="16" fill="#855238"/>
+      <ellipse rx="9" ry="11.5" fill="#342727"/>
       <circle cx="-3" cy="-5" r="3.2" fill="#fffaf0"/>
     </g>
   </defs>
   <style>
-    #look-up:target ~ g .left-iris { transform: translate(209px, 133px); }
-    #look-up:target ~ g .right-iris { transform: translate(258px, 133px); }
+    #look-up:target ~ g .left-iris { transform: translate(209px, 135px); }
+    #look-up:target ~ g .right-iris { transform: translate(258px, 135px); }
   </style>
   <g id="look-up"/>
   <ellipse cx="198" cy="327" rx="131" ry="8" fill="#936c53" opacity=".15"/>
@@ -49,8 +49,8 @@
     <ellipse cx="260" cy="141" rx="20" ry="25" transform="rotate(7 260 141)"/>
   </g>
   <g>
-    <use class="left-iris" href="#pupil" transform="translate(212 142)"/>
-    <use class="right-iris" href="#pupil" transform="translate(255 142)"/>
+    <use class="left-iris" href="#pupil" transform="translate(210 141)"/>
+    <use class="right-iris" href="#pupil" transform="translate(257 141)"/>
   </g>
   <path d="M189 112Q197 104 208 107M259 107Q269 104 277 112" fill="none" stroke="#814530" stroke-width="4" stroke-linecap="round"/>
   <path fill="url(#cream)" d="M160 164C174 171 186 170 200 163C216 154 226 155 234 163C244 154 256 155 269 163Q290 174 306 162C298 188 278 204 255 205Q235 220 213 206C185 205 167 188 160 164Z"/>

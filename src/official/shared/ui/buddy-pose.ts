@@ -26,9 +26,19 @@ function trackingEye(eye: SVGGElement) {
   // Keep the iris, pupil and catchlight together inside the stationary lid.
   const center = eye.querySelector('path[fill="#181318"]')!;
   const iris = center.previousElementSibling!, shine = center.nextElementSibling!;
-  iris.before(pupil);
+  // Only the animated copy needs a clip. The eye ID is unique to this buddy.
+  const sclera = iris.previousElementSibling!;
+  const lid = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
+  lid.id = eye.id + '-opening';
+  lid.append(sclera.cloneNode());
+  const aperture = group('buddy-eye-opening');
+  aperture.setAttribute('clip-path', `url(#${lid.id})`);
+  iris.before(lid, aperture);
+  aperture.append(pupil);
   pupil.append(iris,center,shine);
   const direction = eye.transform.baseVal.consolidate()!.matrix.a < 0 ? 1 : -1;
+  // Inset the reflection so the upper lid clears it even at the top of the catch.
+  shine.setAttribute('transform', `translate(${-direction*1.4} 1.6)`);
   return (attention: number, gaze: number, opening: number) => {
     eye.style.translate = '0 '+(-attention)+'px';
     pupil.setAttribute('transform',`translate(${direction*gaze*(2.5-1.8*opening)} ${gaze*(3*opening-1.4)})`);
