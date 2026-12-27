@@ -538,7 +538,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const countingInLocked = Boolean(session.auto && session.countingIn && !session.inputOpen);
     staff.classList.toggle('staff-counting-in', countingInLocked);
     const solfege = answers.isSolfege;
-    answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · Tap a syllable or press 1–7.' : countingInLocked ? 'Count in — get ready…' : undefined);
     answerNotice.mount(staff.querySelector('svg')!);
     if (waiting || (paused && (!studentPractice || isChallenge))) answerNotice.clear();
     staff.hidden = !isChallenge && paused;
@@ -548,8 +547,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     hear.hidden = paused || !movable || !(answers.isMic || answers.isSolfege);
     ear.hidden = sounds.hidden && hear.hidden;
     answers.setVoiceFeedback(soloPractice() && !!session.preset.instrument?.startsWith('vocal-'));
+    answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · ' + answers.solfege.shortcut : countingInLocked ? 'Count in — get ready…' : undefined);
     const slide = answers.inputFingering?.instrument === 'trombone';
-    const help = slide ? slideHelp : otherHelp;
+    const help = solfege ? answers.solfege.help : slide ? slideHelp : otherHelp;
+    doubleHelp.hidden = solfege || !session.preset.pool.some(p => Math.abs(p.accidental) === 2);
     if (helpCopy.textContent !== help) helpCopy.textContent = help;
     showModifier();
     continueButton.hidden = !(session.selfPaced && session.state === 'feedback');
@@ -715,7 +716,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       heading.textContent = `${rules ? `${store.profile()?.name ?? 'Player 1'} · ` : ''}${session.preset.name}`; dog.pose('rest'); dog.look(false);
       node.dataset.screen = 'playing';
       if (shared) reportStudentStatus('working', classRound);
-      doubleHelp.hidden = !preset.pool.some(p => Math.abs(p.accidental) === 2);
       setup.hidden = true; result.hidden = true; play.hidden = false; render(); if (rules) scene.focus(); else heading.focus();
       showHandStep();
     };
@@ -899,7 +899,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (event.key === 'Escape') answers.heldKeydown(event);
       return;
     }
-    if (answers.syllableKey(event,fresh) || answers.isMusicalKeyboard) return;
+    if (answers.syllableKey(event,fresh,arrows) || answers.isMusicalKeyboard) return;
     if (answers.isFingering) { answers.heldKeydown(event); return; }
     if (event.key === 'Shift') { showModifier(); return; }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); if (fresh) arrows.add(event.key); showModifier(); return; }
@@ -993,7 +993,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (!rules) throw new Error('Fix the challenge rules before sharing.');
       const selectedPace = setup.hidden && session ? session.continueAfter : pace;
       const automatic = activity === 'practice' && selectedPace === 'auto';
-      return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.preferredSystem} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
+      return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.system} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
     },
     loadActivity: (value: NotesActivity) => {
       if (value.solfege && !namesOnly) {

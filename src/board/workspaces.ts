@@ -1,6 +1,8 @@
 import { select } from '../shared/ui/components.ts';
 import {
   backupLimit,
+  dock,
+  docked,
   duplicate,
   entry,
   imported,
@@ -10,7 +12,6 @@ import {
   titleLimit,
   uniqueName,
   type Entry,
-  type Library,
   type Named,
 } from './library.ts';
 import { maxBytes, portable, tools, type Board, type Kind } from './model.ts';
@@ -110,8 +111,8 @@ export function workspaces(
       if (!menu.open) opener.focus({ preventScroll: true });
     }
   }
-  async function commit(entries: Entry[], writes: Map<string, Board>, remove?: string, visible = library.visible) {
-    const next: Library = { ...library, entries, visible };
+  async function commit(entries: Entry[], writes: Map<string, Board>, remove?: string, shown = docked(library)) {
+    const next = dock({ ...library, entries }, shown);
     await store.change(next, writes, remove);
     library = next;
     reflect();
@@ -302,7 +303,7 @@ export function workspaces(
   }
   function libraryTools() {
     const d = dialog('More tools', el('p', '', 'Add another copy or choose which tools stay in the dock on this device.'));
-    const visible = new Set(library.visible);
+    const visible = new Set(docked(library));
     for (const k of kinds) {
       const addTool = sym(
         'Add ' + tools[k].name,
@@ -323,7 +324,7 @@ export function workspaces(
     d.append(actionButton('primary', 'Done', () => d.close()));
     d.addEventListener('close', () => {
       const selected = kinds.filter((k) => visible.has(k));
-      if (selected.join() !== library.visible.join())
+      if (selected.join() !== docked(library).join())
         void run(() => commit(library.entries, new Map(), undefined, selected));
     });
   }
@@ -351,7 +352,7 @@ export function workspaces(
     opener.ariaDescription = opener.dataset.hint = 'Board menu · ' + current().name;
     group.replaceChildren();
     buttons.clear();
-    for (const k of library.visible) {
+    for (const k of docked(library)) {
       const tool = tools[k];
       const button = sym(tool.name, k, () => {
         if (k === 'qr' && !board.locked) add(k);

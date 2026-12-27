@@ -24,6 +24,7 @@ const paths = {
   whiteboard: 'M4 19 5 14 17 2l5 5-12 12-6 1z M14 5l5 5 M13 21h9',
   classroom: 'M3 4h18v12H3z M12 16v5 M7 21h10 M7 8h10 M7 12h6',
   qr: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4v4 M14 19v2h2 M21 14h.1',
+  ticket: 'M3 6h18v3.5a2.5 2.5 0 0 0 0 5V18H3v-3.5a2.5 2.5 0 0 0 0-5z M14 8v1.5 M14 11.2v1.6 M14 14.5V16',
   close: 'M6 6l12 12 M6 18 18 6',
   resize: 'M7 20 20 7 M14 20l6-6',
   expand: 'M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6',

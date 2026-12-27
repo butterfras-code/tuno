@@ -13,7 +13,7 @@
 <path class="uno-rest-eye" transform="translate(-2 -7)" id="Rest pose artwork &#194;&#183; part 12" d="M158.731 126.031C161.365 126.031 163.5 123.591 163.5 120.581C163.5 117.571 161.365 115.131 158.731 115.131C156.098 115.131 153.962 117.571 153.962 120.581C153.962 123.591 156.098 126.031 158.731 126.031Z" fill="#9B7750"/>
 <path class="uno-rest-eye" transform="translate(-2 -7)" id="Rest pose artwork &#194;&#183; part 13" d="M160.094 122.625C161.599 122.625 162.819 121.405 162.819 119.9C162.819 118.395 161.599 117.175 160.094 117.175C158.589 117.175 157.369 118.395 157.369 119.9C157.369 121.405 158.589 122.625 160.094 122.625Z" fill="#211F1E"/>
 <path class="uno-rest-eye" transform="translate(-2 -7)" id="Rest pose artwork &#194;&#183; part 14" d="M160.775 119.219C161.527 119.219 162.138 118.609 162.138 117.856C162.138 117.104 161.527 116.494 160.775 116.494C160.023 116.494 159.413 117.104 159.413 117.856C159.413 118.609 160.023 119.219 160.775 119.219Z" fill="#FFFCF7"/>
-<path class="uno-sleep-eye" transform="translate(-2 -7)" d="M154 120Q159 124 163 119" stroke="#9B7750" stroke-width="2.5" stroke-linecap="round"/>
+<path class="uno-sleep-eye" display="none" transform="translate(-2 -7)" d="M154 120Q159 124 163 119" stroke="#9B7750" stroke-width="2.5" stroke-linecap="round"/>
 <path id="Rest pose artwork &#194;&#183; part 15" d="M188 126Q193 124 197 128Q199 131 195 135Q191 137 188 134Q186 131 188 126Z" fill="#211F1E"/>
 </g>
 </svg>

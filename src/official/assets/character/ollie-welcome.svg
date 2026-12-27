@@ -130,8 +130,8 @@
 <g id="ollie-welcome-gaze-eye-left">
 <ellipse cx="0" cy="0" rx="14.7" ry="15" fill="url(#ollie-welcome-iris)"/>
 <ellipse cx="0" cy="-3" rx="9" ry="10.8" fill="#150f11"/>
-<ellipse cx="-4" cy="-9" rx="3.3" ry="#fff" fill="undefined"/>
-<ellipse cx="4" cy="-5" rx="1.45" ry="1.45" fill="#fff3da"/>
+<circle cx="-4" cy="-9" r="3.3" fill="#fffaf0"/>
+<ellipse cx="4" cy="-5" rx="1.45" ry="1.45" fill="#fff3da" opacity=".72"/>
 <path d="M4 12Q10 9 11 5" fill="none" stroke="#fffbc1" stroke-width="1.1"/>
 </g>
 <path d="M-21 0Q-16 -25 5 -19Q15 -17 21 -4Q12 -15 4 -16Q-11 -18 -17 3Z" fill="#291916" stroke="none" stroke-width="0"/>
@@ -141,8 +141,8 @@
 <g id="ollie-welcome-gaze-eye-right">
 <ellipse cx="0" cy="0" rx="14.7" ry="15" fill="url(#ollie-welcome-iris)"/>
 <ellipse cx="0" cy="-3" rx="9" ry="10.8" fill="#150f11"/>
-<ellipse cx="-4" cy="-9" rx="3.3" ry="#fff" fill="undefined"/>
-<ellipse cx="4" cy="-5" rx="1.45" ry="1.45" fill="#fff3da"/>
+<circle cx="-4" cy="-9" r="3.3" fill="#fffaf0"/>
+<ellipse cx="4" cy="-5" rx="1.45" ry="1.45" fill="#fff3da" opacity=".72"/>
 <path d="M4 12Q10 9 11 5" fill="none" stroke="#fffbc1" stroke-width="1.1"/>
 </g>
 <path d="M-21 0Q-16 -25 5 -19Q15 -17 21 -4Q12 -15 4 -16Q-11 -18 -17 3Z" fill="#291916" stroke="none" stroke-width="0"/>

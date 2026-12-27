@@ -1,0 +1,590 @@
+/* Entry Ticket. Every rule answers to the widget's own size, never the page. When room runs out the buddy goes
+   first, then the ticket's trim. The staff, the answers and their touch targets stay. */
+.widget[data-kind='ticket'] .widget-body {
+  --paper: #ffe9ae;
+  --page: #fff8e4;
+  --ink: #3b2a16;
+  --stamp: #a5341f;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
+  padding: 0 1px 1px;
+  overflow: hidden;
+  text-align: left;
+}
+/* The corner handle keeps a strip of its own, clear of the answers. */
+.board-area:not(.locked, .expanded) .widget[data-kind='ticket'] .widget-body {
+  padding-bottom: 26px;
+}
+[data-kind='ticket'] .resize {
+  min-height: 26px;
+}
+.ticket-desk {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 'card' minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 1.5cqw;
+}
+.ticket-card {
+  grid-area: card;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 10px;
+}
+.ticket-card h3 {
+  margin: 0;
+  flex: none;
+  font: 1000 clamp(20px, min(5cqw, 8cqh), 60px) / 1.1 var(--font-heading);
+  letter-spacing: -0.03em;
+  text-align: center;
+  outline: none;
+}
+.ticket-top,
+.ticket-friend {
+  display: none;
+}
+
+/* What do you play? */
+.ticket-band {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(clamp(92px, 17cqw, 220px), 1fr));
+  grid-auto-rows: minmax(52px, 1fr);
+  gap: clamp(4px, 1.2cqmin, 14px);
+  padding: 2px;
+}
+.ticket-player {
+  min-width: 0;
+  padding: 4px 2px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 3px;
+  border: 2px solid #d9ae5b;
+  border-radius: clamp(10px, 2cqmin, 22px);
+  color: inherit;
+  background: var(--page);
+  font: 900 clamp(14px, min(2.2cqw, 4cqh), 30px) / 1.1 var(--font-heading);
+  touch-action: manipulation;
+}
+.ticket-player:hover {
+  border-color: var(--stamp);
+  background: #fff;
+}
+.ticket-player .range-picker-instrument-icon {
+  min-height: 24px;
+  max-height: 130px;
+  background: var(--stamp);
+}
+:is(.ticket-player, .ticket-part) .range-picker-instrument-icon {
+  width: 100%;
+  height: 100%;
+  mask: center / contain no-repeat;
+}
+
+/* The question */
+.ticket-staff {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  background: var(--page);
+}
+.ticket-staff .staff {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: #2c2013;
+}
+.ticket-theirs {
+  color: var(--stamp);
+}
+.ticket-theirs ellipse {
+  fill: color-mix(in srgb, currentColor 14%, transparent);
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-dasharray: 5 4;
+}
+.ticket-theirs path {
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.ticket-theirs text {
+  fill: currentColor;
+  font: 900 29px var(--font-heading);
+}
+.ticket-said {
+  flex: none;
+  min-height: 1.4em;
+  font: 900 clamp(16px, min(3.4cqw, 5cqh), 44px) / 1.4 var(--font-heading);
+  text-align: center;
+}
+.ticket-said.again {
+  color: var(--stamp);
+}
+.ticket-answers {
+  --key: clamp(44px, 9.5cqh, 100px);
+  --letters: 5.6cqw;
+  flex: none;
+}
+.ticket-answers :is(.answer-key-hints, .answer-preview) {
+  display: none;
+}
+.ticket-answers .answers {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(3, var(--key));
+  gap: 1px;
+}
+.ticket-answers .answer {
+  position: relative;
+  isolation: isolate;
+  grid-column: var(--answer-compact-column) !important;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  color: var(--ink);
+  background: none;
+  font: 900 clamp(18px, min(var(--key) * 0.42, var(--letters)), 40px) / 1 var(--font-heading);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ticket-answers .answer[data-repeat='true'] {
+  display: none;
+}
+.ticket-answers .answer-bone {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  overflow: visible;
+  pointer-events: none;
+}
+.ticket-answers .answer-bone path {
+  fill: var(--page);
+  stroke: #b98a3c;
+  stroke-width: 1.5px;
+}
+.ticket-answers :is(.answer-sharp, .answer-flat) {
+  color: var(--page);
+}
+.ticket-answers :is(.answer-sharp, .answer-flat) .answer-bone path {
+  fill: #7a4119;
+  stroke: #7a4119;
+}
+.ticket-answers .answer:enabled:hover .answer-bone path {
+  stroke: var(--stamp);
+  stroke-width: 3px;
+}
+.ticket-answers .answer-pending .answer-bone path {
+  fill: #ffd76a;
+  stroke: var(--stamp);
+}
+.ticket-answers .answer-pending {
+  color: var(--ink);
+}
+/* The second name of an uncommon note takes no room of its own, so no answer moves (B08). */
+.ticket-answers .answer-name {
+  position: relative;
+  top: -0.42em;
+  display: inline-flex;
+  font-size: 0.86em;
+}
+.ticket-answers .answer-also {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 0.1em);
+  font-size: 0.72em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Come on in! */
+.ticket-pass {
+  z-index: 1;
+  cursor: pointer;
+  background: #ffd76a;
+}
+.ticket-welcome {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  gap: 0.5cqh;
+  text-align: center;
+}
+.ticket-welcome p {
+  font: 900 clamp(18px, min(4.4cqw, 7cqh), 54px) / 1.2 var(--font-heading);
+}
+.ticket-welcome h3 {
+  color: var(--stamp);
+  font-size: clamp(38px, min(11cqw, 20cqh), 200px);
+}
+.ticket-pass.clearing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.5s ease-in;
+}
+
+/* A 320 pixel phone has a little less than the smallest size. Give the answers all of it. */
+@container (width < 319px) {
+  .ticket-card {
+    padding-inline: 0;
+  }
+  .ticket-answers .answers {
+    gap: 1px 0;
+  }
+}
+
+/* Short and wide: the staff moves beside the answers. */
+@container (width >= 620px) and (height < 480px) {
+  .ticket-card[data-state='asking'] {
+    display: grid;
+    grid-template: 'staff said' auto 'staff answers' minmax(0, 1fr) / minmax(0, 1fr) minmax(322px, 1.1fr);
+    gap: 4px 10px;
+  }
+  .ticket-staff {
+    grid-area: staff;
+  }
+  .ticket-said {
+    grid-area: said;
+  }
+  .ticket-answers {
+    grid-area: answers;
+    align-self: center;
+    --key: clamp(44px, 17cqh, 84px);
+    --letters: 3cqw;
+  }
+}
+/* Room for the ticket's own trim. */
+@container (width >= 440px) and (height >= 480px) {
+  .ticket-card {
+    --bite: clamp(8px, 1.2cqw, 16px);
+    gap: clamp(6px, 1.2cqh, 16px);
+    padding: 0 clamp(18px, 3.4cqw, 60px) clamp(10px, 2cqh, 26px);
+    border-radius: 0;
+    mask:
+      radial-gradient(circle at 0 50%, #0000 var(--bite), #000 calc(var(--bite) + 0.5px)) 0 0/51% calc(var(--bite) * 2.7) repeat-y,
+      radial-gradient(circle at 100% 50%, #0000 var(--bite), #000 calc(var(--bite) + 0.5px)) 100% 0/51% calc(var(--bite) * 2.7) repeat-y;
+  }
+  .ticket-top {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: clamp(8px, 1.6cqh, 20px) 4px clamp(5px, 1cqh, 14px);
+    border-bottom: 3px dashed #c79a45;
+    font: 850 clamp(16px, min(2.2cqw, 3cqh), 34px) var(--font-heading);
+  }
+  .ticket-top strong {
+    font: 1000 clamp(21px, min(3.6cqw, 5cqh), 56px) / 1 var(--font-heading);
+    letter-spacing: -0.03em;
+    color: var(--stamp);
+  }
+  .ticket-answers .answers {
+    gap: clamp(2px, 0.6cqmin, 8px);
+  }
+}
+/* Room for the buddy, beside the ticket or under it. */
+@container (width >= 820px) and (height >= 480px) {
+  .ticket-desk {
+    grid-template: 'card friend' minmax(0, 1fr) / minmax(0, 1fr) clamp(130px, 22cqw, 460px);
+  }
+  .ticket-friend {
+    display: block;
+  }
+  /* Black keys sit between their neighbors, as on the tuNotes board. */
+  .ticket-answers .answers {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: clamp(2px, 0.6cqmin, 8px) 0;
+  }
+  .ticket-answers .answer {
+    grid-column: var(--answer-wide-column) / span 2 !important;
+  }
+  .ticket-answers .answer[data-repeat='true'] {
+    display: flex;
+  }
+  .ticket-answers :is(.answer-sharp, .answer-flat) {
+    width: 84%;
+    justify-self: center;
+  }
+}
+@container (440px <= width < 820px) and (height >= 780px) {
+  .ticket-desk {
+    grid-template: 'card' minmax(0, 1fr) 'friend' clamp(110px, 17cqh, 260px) / minmax(0, 1fr);
+    gap: 4px;
+  }
+  .ticket-friend {
+    display: block;
+  }
+}
+.ticket-friend {
+  grid-area: friend;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+/* Whatever its own proportions, a buddy takes the space it is given. */
+.ticket-friend .uno {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-items: end;
+}
+.ticket-friend .uno > svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Setup */
+.widget-head [aria-label='Change parts and range'] span {
+  white-space: nowrap;
+}
+.ticket-setup {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 0 clamp(7px, 2cqw, 30px);
+}
+.ticket-trail {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 800 14px var(--font-heading);
+  color: var(--color-muted);
+}
+.ticket-trail li {
+  flex: 1;
+  padding: 0 2px 2px;
+  border-bottom: 4px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+.ticket-trail [aria-current] {
+  color: var(--color-ink);
+  border-color: var(--color-accent);
+}
+.ticket-setup-main {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.8cqh, 18px);
+  padding: 4px;
+}
+.ticket-setup h3 {
+  margin: 0;
+  flex: none;
+  font: 950 clamp(19px, min(3.6cqw, 6cqh), 44px) / 1.1 var(--font-heading);
+  letter-spacing: -0.02em;
+  outline: none;
+}
+.ticket-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.widget-body .ticket-setup .ui-control {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 12px;
+  font: 850 clamp(15px, 1.8cqw, 24px) var(--font-heading);
+}
+.widget-body .ticket-setup .ticket-chip[aria-pressed='true'],
+.ticket-part[aria-pressed='true'] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.ticket-families {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 10px 22px;
+}
+.ticket-families fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(84px, 9cqw, 150px), 1fr));
+  gap: 6px;
+  align-content: start;
+}
+.ticket-families legend {
+  padding: 0 0 4px;
+  font: 850 15px var(--font-heading);
+}
+.ticket-part {
+  min-width: 0;
+  min-height: 62px;
+  padding: 5px 2px;
+  display: grid;
+  grid-template-rows: clamp(28px, 5cqh, 60px) auto;
+  gap: 3px;
+  justify-items: center;
+  border: 2px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
+  border-radius: 14px;
+  color: inherit;
+  background: var(--color-surface);
+  font: 800 clamp(13px, 1.4cqw, 20px) / 1.1 var(--font-heading);
+  touch-action: manipulation;
+}
+.ticket-part .range-picker-instrument-icon {
+  background: currentColor;
+}
+.ticket-setup-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ticket-count {
+  font: 800 clamp(14px, 1.7cqw, 22px) / 1.15 var(--font-heading);
+}
+.ticket-next {
+  margin-left: auto;
+}
+.ticket-line {
+  flex: none;
+  display: grid;
+  gap: 4px;
+}
+.ticket-line-name {
+  font: 850 clamp(14px, 1.7cqw, 22px) var(--font-heading);
+}
+.ticket-see {
+  flex: 1 0 auto;
+  height: clamp(150px, 36cqh, 420px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 16px;
+  color: #2c2013;
+  background: #fffaf0;
+  text-align: center;
+}
+.ticket-setup .range-preset-staff {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ticket-setup .range-preset-note-label {
+  font: 800 19px var(--font-heading);
+}
+.ticket-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(140px, min(30cqw, 205px)), 1fr));
+  gap: 8px;
+}
+.ticket-match {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 14px;
+  color: #2c2013;
+  background: #fffaf0;
+}
+.ticket-match header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: 6px;
+  font: 800 13px var(--font-heading);
+}
+.ticket-match header strong {
+  font-size: 17px;
+  font-weight: 950;
+}
+.ticket-match .range-preset-staff {
+  height: 100px;
+}
+.ticket-match .range-preset-note-label {
+  display: none;
+}
+.widget-body .ticket-setup .ticket-match .ui-control {
+  width: 100%;
+  padding: 2px 6px;
+  font-size: 15px;
+  color: #2c2013;
+  background-color: #fff;
+  border: 1.5px solid #b89f77;
+}
+.ticket-only {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  font: 850 16px var(--font-heading);
+}
+.ticket-warn {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 750;
+  color: #8a3a12;
+}
+.ticket-match.stuck {
+  box-shadow: inset 0 0 0 3px #b4461a;
+}
+@container (width >= 620px) {
+  .ticket-line {
+    grid-template-columns: 7.5em minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+/* At the door: the ticket is the whole page, and students are the ones pressing. Only Exit is left of the controls,
+   and nothing hidden here can be reached with a keyboard or a screen reader. */
+.at-door .widget[data-kind='ticket'] :is(.inline-controls, .faces, .move, .resize) {
+  display: none;
+}
+.at-door .widget[data-kind='ticket'] .maximize {
+  margin-left: auto;
+}
+/* Full screen starts from a ticket that is ready. A teacher finishes or closes Setup first. */
+.board:not(.at-door) .widget[data-kind='ticket']:has(.ticket-setup:not([hidden])) .maximize {
+  display: none;
+}
+.board.at-door {
+  padding: 0;
+  gap: 0;
+}
+.board.at-door > :is(.app-header, .dock) {
+  display: none;
+}
+.board.at-door > .board-area {
+  margin: 0;
+}
+.at-door .widget[data-kind='ticket'] {
+  border: 0;
+  border-radius: 0;
+}
+@media (forced-colors: active) {
+  .ticket-player,
+  .ticket-answers .answer {
+    border: 1px solid;
+  }
+}

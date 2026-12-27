@@ -12,6 +12,7 @@ import {
   LIMITS,
   type Meter,
 } from '../music/tool-options.ts';
+import { validTicketPart, type TicketPart } from './ticket-parts.ts';
 import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
@@ -88,6 +89,7 @@ export type Content =
       clickVolume: number;
       accent: boolean;
     }
+  | { kind: 'ticket'; buddy?: Buddy; parts: TicketPart[] }
   | { kind: 'tuner'; buddy?: Buddy | 'off'; view?: TunerView; a4: number; transposition: number; accuracy: TunerAccuracy };
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
@@ -195,6 +197,18 @@ export const tools: { [K in Kind]: Tool<K> } = {
     minH: 118,
     initial: () => ({ kind: 'qr', mode: 'Link', heading: '', entries: [] }),
   },
+  ticket: {
+    ratio: 1.3,
+    grow: 1.5,
+    name: 'Entry Ticket',
+    short: 'Ticket',
+    width: 0.5,
+    height: 0.75,
+    // Seven answers side by side, each wide enough to touch.
+    minW: 322,
+    minH: 340,
+    initial: () => ({ kind: 'ticket', parts: [] }),
+  },
 };
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 // Fractions are never rewritten by a viewport change. Only a deliberate edit
@@ -291,7 +305,7 @@ function valid(d: Content) {
         (d.kind === 'timer' && d.missedAt !== undefined ? ' missedAt' : '') +
         (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
-        ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner') && d.buddy !== undefined ? ' buddy' : '') +
+        ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner' || d.kind === 'ticket') && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
         (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
@@ -361,6 +375,13 @@ function valid(d: Content) {
         range(d.a4, LIMITS.a4.min, LIMITS.a4.max) &&
         TUNER_ACCURACIES.some((t) => t.value === d.accuracy) &&
         TRANSPOSITIONS.some((t) => t.value === d.transposition)
+      );
+    case 'ticket':
+      return (
+        (d.buddy === undefined || buddies.includes(d.buddy)) &&
+        Array.isArray(d.parts) &&
+        d.parts.every(validTicketPart) &&
+        new Set(d.parts.map((part) => part.id)).size === d.parts.length
       );
     case 'metronome':
       return (

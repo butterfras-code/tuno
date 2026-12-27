@@ -6,6 +6,7 @@ import { magnets } from './snap.ts';
 import { clamp, maxItems, relative, tools, type Board, type Item, type Kind, type Rect } from './model.ts';
 import { confirmAction, el, notice, sym, type View } from './ui.ts';
 import { picker } from './picker.ts';
+import { ticket } from './ticket.ts';
 import { announcement, timer } from './widgets.ts';
 import { whiteboard } from './drawing.ts';
 import type { music } from './music.ts';
@@ -126,6 +127,52 @@ export function windows(
     sync();
     changed();
   }
+  // An Entry Ticket stands at the door on its own, so it takes the whole screen. Other tools fill the board.
+  const fills = (item: Item) => item.data.kind === 'ticket';
+  function sizer(item: Item, on: boolean) {
+    const full = fills(item);
+    const b = sym(
+      full ? (on ? 'Exit full screen ticket' : 'Full screen ticket') : on ? 'Restore size' : 'Enlarge',
+      on ? 'shrink' : 'expand',
+      () => expand(on ? undefined : item),
+      on ? (full ? 'Exit' : 'Restore') : '',
+    );
+    b.classList.add('maximize');
+    return b;
+  }
+  // The page itself goes full screen, because alarms and notices live outside the widget. Where the browser
+  // refuses, the ticket still fills the page. `ours` leaves a teacher's own full screen as it was.
+  let door = false,
+    ours = false;
+  const page = () => area.closest('.board')!.classList;
+  function enterDoor() {
+    door = true;
+    page().add('at-door');
+    if (document.fullscreenElement) return;
+    ours = true;
+    void document.documentElement
+      .requestFullscreen?.({ navigationUI: 'hide' })
+      .then(() => {
+        // The teacher may already be back on the board.
+        if (!door && document.fullscreenElement) return document.exitFullscreen();
+        return undefined;
+      })
+      .catch(() => (ours = false));
+  }
+  function leaveDoor() {
+    if (!door) return;
+    door = false;
+    page().remove('at-door');
+    if (ours && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    ours = false;
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (!door || document.fullscreenElement) return;
+    ours = false;
+    // Browsers spend Escape on full screen. While an alarm is up, that press was for the alarm: the ticket stays,
+    // filling the page, and the next Escape returns to the board.
+    if (!document.querySelector('.alarm-alert[open]')) expand();
+  });
   function expand(item?: Item) {
     const target = big ?? item;
     if (!target) return;
@@ -133,13 +180,9 @@ export function windows(
     big = item;
     const frame = views.get(target)!.frame;
     const b = frame.querySelector<HTMLButtonElement>('.maximize')!;
-    const next = sym(
-      big ? 'Restore size' : 'Enlarge',
-      big ? 'shrink' : 'expand',
-      () => expand(big ? undefined : target),
-      big ? 'Restore' : '',
-    );
-    next.classList.add('maximize');
+    const next = sizer(target, !!big);
+    if (big && fills(big)) enterDoor();
+    else leaveDoor();
     b.replaceWith(next);
     reflow();
     if (!big) area.scrollTop = scroll;
@@ -265,8 +308,7 @@ export function windows(
     resize.ariaDescription = 'Shift and arrow keys resize one pixel. Alt ignores snapping while dragging.';
     handle(move, item, false);
     handle(resize, item, true);
-    const max = sym('Enlarge', 'expand', () => expand(item));
-    max.classList.add('maximize');
+    const max = sizer(item, false);
     const close = sym('Remove ' + t.name, 'close', () => {
       function remove() {
         cancelDrag?.();
@@ -283,7 +325,8 @@ export function windows(
         (d.kind === 'announcement' && d.text) ||
         (d.kind === 'whiteboard' && d.strokes.length) ||
         (d.kind === 'classroom' && d.pins.length) ||
-        (d.kind === 'qr' && d.entries.length)
+        (d.kind === 'qr' && d.entries.length) ||
+        (d.kind === 'ticket' && d.parts.length)
       )
         confirmAction('Remove ' + t.name + '?', 'Its contents will be deleted from this board.', 'Remove', remove);
       else remove();
@@ -401,6 +444,9 @@ export function windows(
       case 'qr':
         resources(d, view);
         break;
+      case 'ticket':
+        ticket(d, view);
+        break;
       case 'picker':
         picker(d, view);
         break;
@@ -486,6 +532,7 @@ export function windows(
     cancelDrag?.();
     previous = undefined;
     big = undefined;
+    leaveDoor();
     for (const view of views.values()) view.dispose();
     views.clear();
     shown.clear();

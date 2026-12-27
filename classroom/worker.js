@@ -6,7 +6,7 @@ import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.t
 // One named object per room. SQLite mutations are synchronous and serialized.
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
 import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
-import { syllables } from '../src/apps/tunotes/domain/solfege.ts';
+import { degrees, syllables } from '../src/apps/tunotes/domain/solfege.ts';
 import { classNotes, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { toolAdapter } from '../src/shared/sharing/tools.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
@@ -434,7 +434,7 @@ export class Room {
         requireValue(s.collective && !s.paused);
         let response = cmd.answer;
         if (cmd.action === 'noteAnswer') {
-          requireValue(s.mode === 'practice' && cmd.prompt === s.prompt.id && typeof response === 'string' && (s.settings.solfege ? syllables.includes(response) : /^[A-G][♯♭]?$/.test(response)));
+          requireValue(s.mode === 'practice' && cmd.prompt === s.prompt.id && typeof response === 'string' && (s.settings.solfege ? (s.settings.solfege === 'movable' ? syllables : degrees).includes(response) : /^[A-G][♯♭]?$/.test(response)));
         } else {
           requireValue(s.mode === 'challenge');
           response = record(cmd.result,['range','attempts','correct','score','qualified','end','activeMs']);

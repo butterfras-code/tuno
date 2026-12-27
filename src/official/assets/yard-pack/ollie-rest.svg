@@ -52,15 +52,15 @@
 <g id="far-eye" transform="translate(-29 -4) scale(1 1)" >
 <path d="M-15 -4H15C14 15 -12 16 -15 -4Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
 <path d="M-12 -2H12C9 12 -9 12 -12 -2Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
-<path d="M-10 -3H7C5 8 -9 8 -10 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
-<ellipse cx="-5" cy="0" rx="2" ry="2" fill="#fffaf0"/>
+<path d="M-8.5 -3H8.5C6.5 8 -7.5 8 -8.5 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="-3.5" cy=".6" rx="2" ry="2" fill="#fffaf0"/>
 <path d="M-18 -4H16" fill="none" stroke="#40221c" stroke-width="4"/>
 </g>
 <g id="near-eye" transform="translate(29 -4) scale(-1 1)" >
 <path d="M-15 -4H15C14 15 -12 16 -15 -4Z" fill="#40221c" stroke="#40221c" stroke-width="2"/>
 <path d="M-12 -2H12C9 12 -9 12 -12 -2Z" fill="#c0ce89" stroke="none" stroke-width="0"/>
-<path d="M-10 -3H7C5 8 -9 8 -10 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
-<ellipse cx="-5" cy="0" rx="2" ry="2" fill="#fffaf0"/>
+<path d="M-8.5 -3H8.5C6.5 8 -7.5 8 -8.5 -3Z" fill="#181318" stroke="none" stroke-width="0"/>
+<ellipse cx="3.5" cy=".6" rx="2" ry="2" fill="#fffaf0"/>
 <path d="M-18 -4H16" fill="none" stroke="#40221c" stroke-width="4"/>
 </g>
 <g id="muzzle" transform="translate(4 13)" data-pivot="0 6">

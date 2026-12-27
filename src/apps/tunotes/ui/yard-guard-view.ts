@@ -8,7 +8,6 @@ import { choice } from '../../../shared/sharing/activity-link.ts';
 import { encodeInput, nonMicInputs } from '../domain/input.ts';
 import { captureYardRange, type YardSettings } from '../yard-sharing.ts';
 import { movableReady } from '../domain/solfege.ts';
-import { expansionPlan } from '../engine/adaptive.ts';
 import { endRun } from './end-run.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { animatedUno } from './notes-uno.ts';
@@ -222,7 +221,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       fingering: true,
       disableFingeringWhenLocked: true,
       allowMic: false,
-      movableDoAllowed: preset => movableReady(preset,adaptive ? expansionPlan(currentRunPreset) : []),
+      movableDoAllowed: movableReady,
       submitOnPress: true,
       currentPitch: () => game?.currentPitch,
       fingeringTiming: {
@@ -252,7 +251,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     const preset = picker.selected();
     if (!preset) throw new Error('Choose a note range first.');
     const state = entry.getInputState();
-    const input = choice(encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.preferredSystem),nonMicInputs);
+    const input = choice(encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.system),nonMicInputs);
     return {timerMode, muted, input, expansionModel: 'yard-v1',
       range: captureYardRange(preset, input, adaptive, !!store.data.configuration.showKeySignature)};
   };
@@ -315,7 +314,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   entry.onInputChange(() => {
     if (!game) updateRewardPreview();
     else entry.hint(entry.isSolfege ? entry.solfege.context : 'Answer the highlighted note in order.',
-      entry.isSolfege ? 'Press 1–7 for Do through Ti.' : 'Press 1–6 for upgrades & abilities.');
+      entry.isSolfege ? entry.solfege.shortcut : 'Press 1–6 for upgrades & abilities.');
   });
 
   picker.onAdaptiveChoice(enabled => {
@@ -631,7 +630,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       setNotice("This range isn't compatible with fingering input — switched to Note Names.", 'warn');
     } else {
       entry.update(playable, { session, prompt: ++prompt }, locked);
-      game.setRange(playable, entry.inputFingering, entry.getInputState().mode === 'names');
+      game.setRange(playable, entry.inputFingering, entry.getInputState().mode === 'names', entry.isSolfege && entry.solfege.system === 'movable');
       setNotice(`Range updated · ${playable.pool.length} notes · ${game.multiplier}× Treats`, 'info');
     }
     picker.establish();
@@ -853,6 +852,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     game = new YardGuard({
       preset: playable,
       namesOnly: entry.getInputState().mode === 'names',
+      movable: entry.isSolfege && entry.solfege.system === 'movable',
       timerMode,
       adaptive,
       chart: entry.inputFingering,

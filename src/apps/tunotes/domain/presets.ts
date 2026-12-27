@@ -1,3 +1,4 @@
+import { degreeOf, degreeName } from './solfege.ts';
 import { canonical } from '../../../shared/canonical.ts';
 import { commonName, namedInKey } from './answer-layout.ts';
 import { EmptyCollection, collectionPool, collectionRule, refuseLater, type Collection } from './collection.ts';
@@ -6,7 +7,17 @@ import type { Accidental, Clef, KeySignature, SpelledPitch, WrittenPitch } from 
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
 export type Modifier = 'key' | 'flat' | 'natural' | 'sharp';
+const drills = {
+  natural: ['La minor · natural', []],
+  harmonic: ['La minor · harmonic (Si)', ['Si']],
+  ascending: ['La minor · melodic up (Fi Si)', ['Fi','Si']],
+  descending: ['La minor · melodic down (natural)', []],
+  chromatic: ['Fully chromatic', ['Di','Ri','Fi','Si','Li','Ra','Me','Se','Le','Te']],
+  altered: ['UIL Level 5 tones (Fi Si Di Te)', ['Fi','Si','Di','Te']],
+} as const;
+type Drill = keyof typeof drills;
 export interface PresetSource {
+  readonly drill?: Drill;
   /** Individual note choices, made in Chromatic Tug. */
   readonly collection?: Collection;
   readonly editorVersion?: 2; readonly modifiers?: readonly Modifier[]; readonly availableClefs?: readonly Clef[]; readonly endpointClefs?: readonly [Clef, Clef];
@@ -98,6 +109,10 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
   if (!Number.isInteger(selectedKey.fifths) || Math.abs(selectedKey.fifths) > 7 || selectedKey.mode !== 'major' || keySignature(keyName(selectedKey)).tonic.letter !== selectedKey.tonic.letter || keySignature(keyName(selectedKey)).tonic.accidental !== selectedKey.tonic.accidental) throw new Error('Invalid major key.');
   if (!['key-only','sharps','flats','both'].includes(policy)) throw new Error('Invalid accidental policy.');
   for (const limit of [source.ledgerBelow, source.ledgerAbove]) if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 4)) throw new Error('Ledger limits must be 0–4.');
+  const drill = source.drill;
+  if (drill !== undefined && (typeof drill !== 'string' || !Object.hasOwn(drills,drill) || keyless ||
+      policy !== 'both' || source.collection || source.editorVersion || !source.exactRange))
+    throw Error('Invalid vocal practice pool.');
   if (source.collection !== undefined) {
     const collection = collectionRule(source.collection);
     const pool = collectionPool(source, key, collection);
@@ -133,7 +148,16 @@ export function normalizePreset(source: PresetSource, options: { legacySpellings
     for (const accidental of exactRange && source.editorVersion !== 2 ? [...alterations].sort((a,b) => a-b) : alterations) {
       const pitch = { ...natural, accidental };
       if ((source.editorVersion === 2 || exactRange) && (chromatic(pitch) < chromatic(low) || chromatic(pitch) > chromatic(high))) continue;
-      if (options.legacySpellings || namedInKey(pitch, key)) pool.push(Object.freeze(pitch));
+      if (drill) {
+        const value = degreeOf(pitch,key);
+        const extras: readonly string[] = drills[drill][1];
+        if (!value) continue;
+        const syllable = degreeName(value,key.tonic.letter)!;
+        if (accidental !== inKey && !extras.includes(syllable)) continue;
+        if (syllable === 'Sol' && (drill === 'harmonic' || drill === 'ascending')) continue;
+        if (syllable === 'Fa' && drill === 'ascending') continue;
+      }
+      if ((!drill && options.legacySpellings) || namedInKey(pitch, key)) pool.push(Object.freeze(pitch));
     }
   }
   if (!pool.length) throw new Error('These settings produce an empty pool. Widen the range or change content or modifiers.');
@@ -379,7 +403,18 @@ export const vocalStarters = vocalRanges.map(({ name, clef }) => {
   });
 });
 export const vocalPresets = [...uilPresets, ...vocalStarters];
-export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...ledgerPresets, ...instrumentPresets, ...instrumentRangePresets, ...vocalPresets]);
+// Random drills use the broadest existing SATB bounds. C major has all 17 everyday spellings.
+export const vocalDrills = vocalRanges.flatMap(voice => (Object.keys(drills) as Drill[]).flatMap(drill =>
+  (drill === 'chromatic' ? ['C'] : ['C','F','G']).map(name => {
+    const instrument = 'vocal-' + voice.name.toLowerCase();
+    return normalizePreset({
+      id: instrument + '-' + drill + '-' + name.toLowerCase(), instrument, drill,
+      name: voice.name + ' — ' + drills[drill][0] + ' in ' + name + ' · random pool',
+      clef:voice.clef, range:voice.ranges[2], exactRange:true, content:'lines-and-spaces',
+      key:keySignature(name), accidentals:'both',
+    });
+  })));
+export const presets: readonly Preset[] = Object.freeze([...staffPresets, ...ledgerPresets, ...instrumentPresets, ...instrumentRangePresets, ...vocalPresets, ...vocalDrills]);
 if (new Set(presets.map(p => p.id)).size !== presets.length) throw new Error('Duplicate catalog preset IDs.');
 export const defaultPreset = presets[2]!;
 export function fingerprint(p: Preset, adaptive = false, activity: 'practice' | 'challenge' = 'practice') {

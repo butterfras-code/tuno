@@ -49,7 +49,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .piano { height: clamp(108px,21dvh,255px); min-width: 0; }
   .answer-input { max-width: 960px; margin: auto; }
   .note-entry[data-input-method=solfege] .answer-input { max-width: 720px; }
-  .note-entry[data-input-method=solfege] .answer { min-height: clamp(48px,8dvh,74px); }
+  .degrees-only .answer { min-height: clamp(48px,8dvh,74px); }
   .notes-mic { max-width: 660px; margin: auto; }
   .notes-mic-pitch { font-size: clamp(22px,4dvh,42px); }
   .notes-mic-meter { height: 12px; }
@@ -167,6 +167,11 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
   .answer { min-width: min(44px,100%); padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
   .answer[data-repeat=true] { display: none; }
+  .note-entry:has(.altered-degrees) {
+    .answer-preview { display: none; }
+    .answer-scroll, .answers { padding-block: 0; }
+    .interaction-body { padding: 0; }
+  }
   .practice-play-header { margin: 0; }
 }
 /* A dedicated 44px lane keeps the picker outside both the face and

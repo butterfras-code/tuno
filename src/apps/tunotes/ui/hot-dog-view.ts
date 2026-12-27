@@ -207,7 +207,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
       entry.applyInput(p.input === 'mic' ? 'names' : p.input);
       entry.node.hidden = p.input === 'mic'; micHint.hidden = !entry.node.hidden;
       entry.update(p.preset,token,false); entry.node.inert = false;
-      entry.hint(entry.isSolfege ? entry.solfege.context + ' · Tap a syllable or press 1–7.' : undefined);
+      entry.hint(entry.isSolfege ? entry.solfege.context + ' · ' + entry.solfege.shortcut : undefined);
       title.textContent = p.name;
       staff.replaceChildren(renderStaff(g.pitch,clefForPitch(p.preset,g.pitch),p.preset.key,p.preset.keyless,store.data.configuration.showKeySignature));
       if (!handoff.hidden || g.prompt === 1) {

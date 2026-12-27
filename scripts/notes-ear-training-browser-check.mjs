@@ -175,6 +175,14 @@ try {
   await page.waitForFunction(() => document.querySelector('.answer-feedback')?.textContent.includes('That was Mi (A).'));
   assert.deepEqual(await tones(), []);
   await page.evaluate(() => { window.hz = 0; });
+  // In F major, B natural is a raised fourth. Letter-only feedback would say Fa.
+  await start(normalizePreset({ ...vocalStarters[0], id: 'custom-shared', range: ['B4', 'B4'], accidentals: 'both' }));
+  await button('Mic').click();
+  await button('Start mic').click();
+  await hear.waitFor();
+  await page.evaluate(() => { window.hz = 349.228; });
+  await page.waitForFunction(() => document.querySelector('.answer-feedback')?.textContent.includes('That was Fi (B).'));
+  assert.match(await page.locator('.practice-play .answer-feedback-announcement').first().textContent(), /That was Fi, B\./);
   await start(vocalStarters[0], 'auto');
   await page.waitForFunction(() => !document.querySelector('.staff-counting-in'));
   await page.waitForTimeout(1100);
