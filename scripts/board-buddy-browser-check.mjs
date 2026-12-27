@@ -267,7 +267,7 @@ try {
       await h.press('Stop');
       await h.press('Metronome'); await h.press('Tuner'); await singer(page);
       await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}.png` }); });
-      await h.press('Start mic'); await page.waitForFunction(() => window.sing);
+      await h.press('Start mic'); await page.waitForFunction(() => window.sing, null, { timeout: 30000 });
       await sized('tuner', async at => {
         for (const cents of [-45, 45, 0]) { await page.evaluate(cents => window.sing(cents), cents); await page.waitForTimeout(700); await look(h, 'tuner', `${at} at ${cents}`, problems); }
         await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}-awake.png` });
