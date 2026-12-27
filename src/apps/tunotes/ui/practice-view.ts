@@ -18,7 +18,7 @@ import { activitySetup } from './activity-setup.ts';
 import { challengeScene } from './challenge-scene.ts';
 import { defaultTimed, Challenge } from '../engine/challenge.ts';
 import { challengeSetup } from './challenge-setup.ts';
-import { movableReady } from '../domain/solfege.ts';
+import { movableReady, referenceDo } from '../domain/solfege.ts';
 import { activePool, expansionPlan, recommendation, strongRound } from '../engine/adaptive.ts';
 import { broaderPreset, invitations, type Invitation } from '../engine/invitation.ts';
 import type { NextRound } from '../engine/next-round.ts';
@@ -199,7 +199,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
   });
-  const setupHear = actionButton('primary', 'Hear Do', playReference);
+  // Expanded Tug edits a draft without changing the round's input until Apply.
+  const setupHear = actionButton('primary', 'Hear Do', () => {
+    const draft = tug?.selection();
+    playReference(draft ? referenceDo(draft) : answers.solfege.reference, 0);
+  });
   setupHear.setAttribute('aria-label', 'Hear Do');
   setupHear.classList.add('reference-do', 'ui-controls');
   presetsUI.companion.after(setupHear);
@@ -210,7 +214,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (tug && !setup.hidden) { tug.sync(); return; }
     const preset = selected();
     if (preset) answers.syncPreset(preset);
-    showSetupReference(preset);
+    if (!tug) showSetupReference(preset);
   };
   const dataUI = localData(store, () => {
     showSetup(); guestContexts.clear(); guestAdaptive = false; presetsUI.refresh();
@@ -730,19 +734,17 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     void import('./chromatic-tug.ts').then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
-        answers, practice: start, canPractice: ownPractice, adapt: () => useAdaptation,
+        answers, practice: start, canPractice: ownPractice, adapt: () => useAdaptation, reference: setupHear,
         lesson: () => {
           if (ownPractice() && !startButton.disabled && tug?.commit()) void launch(true);
         },
-        preview: (preset, valid) => {
-          showSetupReference(preset);
+        preview: (_, valid) => {
           startButton.disabled = !valid;
           if (activity === 'practice') startControl.setLabel(practiceLabel());
           presetsUI.present();
           syncTry();
         },
       });
-      setup.querySelector('.tug-inline .tug-stats')?.append(setupHear);
       if (pickerShortcut) tug.top.append(pickerShortcut);
       const toolbar = setup.querySelector('.activity-setup-toolbar')!;
       toolbar.append(tryRow);
@@ -813,10 +815,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     answers.referencePlaying(false);
     hear.textContent = setupHear.textContent = 'Hear Do';
   }
-  function playReference() {
-    const pitch = answers.solfege.reference;
+  function playReference(pitch: typeof answers.solfege.reference, offset: number) {
     if (!soloPractice() || !pitch) return;
-    const tone = player.play(pitch, answers.isMic ? Number(answers.micState().transpositionOffset) : instruments.find(item => item.id === session?.preset.instrument)?.transpose ?? 0);
+    const tone = player.play(pitch, offset);
     if (!tone) return;
     reference = tone;
     listeningSince ??= performance.now();
@@ -838,7 +839,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       setTimeout(release, 350);
     });
   }
-  const hear = actionButton('primary', 'Hear Do', playReference);
+  const hear = actionButton('primary', 'Hear Do', () => {
+    const offset = answers.isMic ? Number(answers.micState().transpositionOffset)
+      : instruments.find(item => item.id === session?.preset.instrument)?.transpose ?? 0;
+    playReference(answers.solfege.reference, offset);
+  });
   hear.setAttribute('aria-label', 'Hear Do');
   const sounds = actionButton('transport', 'Sound', () => {
     noteSounds = !noteSounds;

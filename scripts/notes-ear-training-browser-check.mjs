@@ -1,7 +1,9 @@
 // Run after build:official. Synthetic capture deliberately hears the reference.
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
-import { hostBuild } from './test-host.mjs';
+import { notesMode, expandRange } from './notes-setup-helpers.mjs';
+import { hostBuild, hostedFolder } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { vocalStarters, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
@@ -25,6 +27,24 @@ async function start(preset, pace = 'instant', prepare) {
   await button('Start Practice').click();
   await page.locator('.practice-play:visible').waitFor();
   await page.evaluate(() => document.fonts.ready);
+}
+// Sample at the end of the echo guard, before the next microphone frame or beat.
+async function listenThroughTail(hear) {
+  await hear.evaluate(button => {
+    window.listening = undefined;
+    button.addEventListener('click', () => {
+      const score = () => document.querySelector('#practice-counts').textContent;
+      const before = score();
+      const observer = new MutationObserver(() => {
+        if (button.textContent !== 'Hear Do') return;
+        observer.disconnect();
+        window.listening = { before, after: score(), hold: document.querySelector('.notes-mic-hold')?.value };
+      });
+      observer.observe(button, { childList: true });
+    }, { once: true, capture: true });
+  });
+  await hear.click();
+  return (await page.waitForFunction(() => window.listening)).jsonValue();
 }
 async function screens(mode) {
   for (const {id, viewport} of viewportProfiles) {
@@ -67,6 +87,25 @@ try {
       for (let i = 0; i < buffer.length; i++) buffer[i] = .2 * Math.sin(2 * Math.PI * window.hz * i / this.context.sampleRate);
     };
   });
+  await page.goto(new URL('/notes/', host.url).href);
+  await notesMode(page, 'Practice');
+  const tug = page.locator('#solo-tug');
+  if (JSON.parse(readFileSync(new URL('../release.json', hostedFolder()), 'utf8')).chromaticTug) {
+    await tug.waitFor();
+    await tug.getByLabel('Activity', { exact: true }).selectOption('sing');
+    await tug.getByLabel('Answer method', { exact: true }).selectOption('names');
+    await button('Hear Do').click();
+    assert.equal(Math.round((await tones()).at(-1)), 349);
+    await screens('setup');
+    await page.setViewportSize({width: 1366, height: 650});
+    await expandRange(page);
+    await tug.getByRole('button', { name: 'Major key' }).click();
+    await tug.locator('[data-key=G]').click();
+    await button('Hear Do').click();
+    assert.equal(Math.round((await tones()).at(-1)), 392, 'Hear the new key before Apply');
+    await tug.getByLabel('Activity', { exact: true }).selectOption('play');
+    assert.equal(await button('Hear Do').count(), 0);
+  }
   await start(single('C4', 'trumpet-bb'));
   const sounds = button('Sound after answers');
   assert.equal(await sounds.getAttribute('aria-pressed'), 'false');
@@ -117,10 +156,9 @@ try {
   await hear.click();
   await page.evaluate(() => { window.hz = 349.228; });
   await page.waitForTimeout(500);
-  await hear.click();
-  await page.waitForFunction(() => document.querySelector('[aria-label="Hear Do"]').textContent === 'Hear Do');
-  assert.match(await counts.textContent(), /0 attempts/);
-  assert.equal(await page.locator('.notes-mic-hold').evaluate(node => node.value), 0);
+  const echo = await listenThroughTail(hear);
+  assert.match(echo.after, /0 attempts/);
+  assert.equal(echo.hold, 0);
   // Same pitch, no silent frame between the echo tail and the singer.
   await page.waitForFunction(() => document.querySelector('#practice-counts').textContent.includes('1 correct'));
   assert.match(await page.locator('.answer-feedback').first().textContent(), /Do \(F\)!/);
@@ -145,10 +183,8 @@ try {
   await screens('names');
   await page.setViewportSize({width: 1366, height: 650});
   await button('Mic').click();
-  await hear.click();
-  const score = await counts.textContent();
-  await page.waitForTimeout(1050);
-  assert.equal(await counts.textContent(), score, 'Auto Every waits during Do and the tail');
+  const auto = await listenThroughTail(hear);
+  assert.equal(auto.after, auto.before, 'Auto Every waits during Do and the tail');
   await screens('mic');
   await page.setViewportSize({width: 1366, height: 650});
   await button('Solfège').click();
@@ -158,8 +194,7 @@ try {
   assert.equal(await references(), before + 1, 'Solfège plays Do without switching to Mic');
   await screens('solfege');
   await start(vocalStarters[0], 'instant', async () => {
-    await screens('setup');
-    await page.setViewportSize({width: 1366, height: 650});
+    await button('Hear Do').waitFor();
   });
   await start(single('C6', 'vocal-soprano'));
   await page.keyboard.press('c');

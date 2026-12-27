@@ -114,6 +114,7 @@ export function chromaticTug(
     practice?: () => void;
     canPractice?: () => boolean;
     lesson?: () => void;
+    reference?: HTMLButtonElement;
     preview: (preset: Preset | undefined, valid: boolean) => void;
   },
 ) {
@@ -523,7 +524,7 @@ export function chromaticTug(
     regular,
     keys,
     row('paper', row('notation', row('switch', sign, inline), respell, lesson, labelToggle), score.node),
-    row('stats', summary, continuation, grid.reset, edit),
+    row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : [])),
     grid.node,
     prompt,
     yard,
@@ -685,6 +686,7 @@ export function chromaticTug(
       if (chart && !instrumentAvailability(chart, p).disabled) methods.set(chart.value, chart.label);
     }
     if (!host.canPractice?.()) methods.delete('trombone');
+    if (host.reference) host.reference.hidden = !host.canPractice?.() || kind !== 'sing' || !methods.has('movable-do');
     title.textContent = focused() ? 'Choose Notes' : p?.name ?? source.name;
     title.title = title.textContent;
     const unsupported = !answers && !!p && !fitsStorage(p);
