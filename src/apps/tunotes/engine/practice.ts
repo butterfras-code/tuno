@@ -4,7 +4,7 @@ import { pitchedEvent, quarterBeats, validateAuto } from './auto-every.ts';
 import type { AutoSettings } from './auto-every.ts';
 import { handCode, validFingering, canonicalFingering } from '../../../shared/input/fingering-code.ts';
 import type { OpenHand } from '../../../shared/input/fingering-policy.ts';
-import { acceptsNote, fingeringFor, isOpenNote } from '../domain/fingering.ts';
+import { acceptsNote, fingeringFor, isOpenNote, primarySlide, slideRestriction, validInstrumentFingering } from '../domain/fingering.ts';
 import type { FingeringConfiguration, NoteAnswer } from '../domain/fingering.ts';
 import { ALGORITHM_VERSION, activePool, initialAdaptive, learn, observe, selectAdaptive } from './adaptive.ts';
 import type { CanAnswer, Learning, NoteHistory, AdaptiveState } from './adaptive.ts';
@@ -106,7 +106,14 @@ export class Practice {
   private asks(pitch: SpelledPitch) { return this.activePreset.pool.some(p => pitchLabel(p) === pitchLabel(pitch)); }
   /** After a change of input, replace an unanswered note that the new input cannot play. */
   keepAnswerable() {
-    if (!this.adaptive || this.state === 'finished') return;
+    if (this.state === 'finished') return;
+    // A lookahead drawn in Note Names may repeat the current slide position.
+    if (this.nextPreview && this.inputFingering()?.instrument === 'trombone'
+        && (!primarySlide(this.nextPreview) || primarySlide(this.nextPreview) === primarySlide(this.pitch))) {
+      this.nextPreview = this.nextPitch();
+      this.earlyAnswer = undefined;
+    }
+    if (!this.adaptive) return;
     const answered = this.state === 'feedback' || this.state === 'paused' && this.resumeState === 'feedback';
     if (!answered && !this.asks(this.pitch)) {
       this.pitch = this.nextPitch(); this.prompt++;
@@ -193,6 +200,10 @@ export class Practice {
     this.activity = options.activity ?? 'practice'; this.adaptive = options.adaptive ?? false; this.random = random; this.learning = initialAdaptive(options.notes,options.learning);
     this.continueAfter = options.continueAfter ?? (selfPaced ? 'click' : 'delay');
     this.preset = preset; this.selfPaced = this.continueAfter === 'click'; this.clock = clock; this.origin = clock();
+    if (this.inputFingering()?.instrument === 'trombone') {
+      const reason = slideRestriction(preset.pool);
+      if (reason) throw new Error(reason);
+    }
     this.bag = new ShuffledBag(preset.pool, random); this.pitch = this.nextPitch();
     if (this.continueAfter === 'auto') {
       this.auto = validateAuto(options.auto);
@@ -219,6 +230,8 @@ export class Practice {
     const now = this.activeMs;
     const config = fingeringFor('kind' in answer && answer.kind === 'fingering' ? answer.instrument ?? this.preset.instrument : this.preset.instrument, 4);
     if ('kind' in answer && answer.kind === 'fingering' && (!config || !config.pitches[chromatic(this.pitch)])) return false;
+    if ('kind' in answer && answer.kind === 'fingering' && config?.instrument === 'trombone'
+        && !validInstrumentFingering(config,answer.code)) return false;
     const correct = this.accepts(this.pitch,answer);
     answer = this.normalizedAnswer(answer);
     if (this.auto && !correct) { this.pendingWrong = { ...answer }; return true; }

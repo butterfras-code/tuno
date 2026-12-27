@@ -1,0 +1,182 @@
+import { button, el } from '../../../shared/ui/components.ts';
+import type { Bounds, Point } from '../../../shared/input/hand-geometry.ts';
+import type { PromptToken } from '../../../shared/input/fingering-policy.ts';
+import { device } from '../../../shared/input/hand-stage.ts';
+import { Slide } from '../engine/slide.ts';
+import { fitSlide, positionAt, type Swipe } from '../engine/slide-fit.ts';
+import { slideCodes } from '../domain/fingering.ts';
+
+const ordinal = (n: number) => n + (['','st','nd','rd'][n] || 'th');
+function rail() {
+  const node = el('div','slide-rail');
+  const pads = slideCodes.map((_, i) => {
+    const pad = el('span','',String(i+1));
+    pad.style.left = (100*i/6)+'%';
+    node.append(pad);
+    return pad;
+  });
+  function draw(fit: ReturnType<typeof fitSlide>) {
+    const angle = Math.atan2(fit.vy,fit.vx);
+    node.style.left = fit.startX+'px'; node.style.top = (fit.startY-26)+'px';
+    node.style.width = fit.length+'px';
+    node.style.transform = `rotate(${angle}rad)`;
+    node.style.setProperty('--upright',-angle+'rad');
+  }
+  return {node, pads, draw};
+}
+
+/** Only the U-shaped outer slide and its brace travel. The bell stays put. */
+function horn() {
+  const node = el('div','slide-horn');
+  node.setAttribute('aria-hidden','true');
+  node.innerHTML = `<svg viewBox="0 0 216 62" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M80 16H21a11 11 0 0 0 0 22h89M26 54h83M49 19v18" stroke="#723d19" stroke-width="8"/>
+    <path d="M80 16H21a11 11 0 0 0 0 22h89M26 54h83M49 19v18" stroke="#ffcc58" stroke-width="4"/>
+    <path d="M44 13Q74 13 89 3v26Q74 19 44 19Z" fill="#ffc34b" stroke="#874416" stroke-width="2"/>
+    <path d="M88 3v26M23 49v10" stroke="#874416" stroke-width="5"/>
+    <path d="M87 4v24M23 50v8" stroke="#ffe791" stroke-width="2"/>
+    <g class="slide-bow">
+      <path d="M32 38h80a8 8 0 0 1 0 16H32M39 38v16" stroke="#714015" stroke-width="8"/>
+      <path d="M32 38h80a8 8 0 0 1 0 16H32M39 38v16" stroke="#ffbc3c" stroke-width="4"/>
+      <path d="M32 37h80M32 53h80" stroke="#fff1b0" stroke-width="2"/>
+    </g></svg>`;
+  return node;
+}
+
+export type SlideLayouts = Map<string, Swipe | undefined>;
+export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void) {
+  const node = el('div','slide-input'), track = rail(), picture = horn(), label = el('b','','1–7');
+  const move = button('Move slide', () => place(beforeFit?.() ?? (() => {})));
+  label.setAttribute('aria-live','polite');
+  const cue = el('div','slide-cue');
+  cue.append(label,el('small','','Hold'));
+  node.append(picture,cue,move,track.node);
+  node.hidden = true;
+  track.node.tabIndex = 0;
+  track.node.setAttribute('role','slider');
+  track.node.setAttribute('aria-label','Hold a slide position. Use keys 1 to 7 or arrows.');
+  track.node.setAttribute('aria-valuemin','1'); track.node.setAttribute('aria-valuemax','7');
+  track.node.setAttribute('aria-valuenow','1');
+  const input = new Slide((n,token) => submit(slideCodes[n-1]!,token), n => {
+    track.pads.forEach((pad,i) => pad.classList.toggle('held',i+1===n));
+    if (n) {
+      picture.style.setProperty('--travel', (n-1)*12+'px');
+      track.node.setAttribute('aria-valuenow',String(n));
+    }
+    label.textContent = n ? ordinal(n) : '1–7';
+  });
+  let contact: number | undefined, anchor: Point | undefined;
+  let bounds: Bounds | undefined, fit: ReturnType<typeof fitSlide> | undefined;
+  let invalidate: (() => void) | undefined;
+  let dialog: HTMLDialogElement | undefined;
+  let stopResize: (() => void) | undefined;
+  const orientation = () => innerWidth > innerHeight ? 'wide' : 'tall';
+  function reset() {
+    if (contact !== undefined && track.node.hasPointerCapture(contact)) track.node.releasePointerCapture(contact);
+    contact = anchor = undefined; input.reset();
+  }
+  function follow(e: PointerEvent) {
+    if (contact !== e.pointerId || !fit) return;
+    const x = e.clientX, y = e.clientY;
+    const n = positionAt(fit,x,y,input.position);
+    if (!n) { input.reset(); anchor = undefined; return; }
+    // Slow travel through a stop must settle too. Ignore small finger tremors.
+    const moving = !anchor || Math.hypot(x-anchor[0],y-anchor[1]) > 5;
+    if (moving || input.position !== n) anchor = [x,y];
+    input.select(n,moving);
+  }
+  track.node.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0 || contact !== undefined || dialog || !fit) return;
+    e.preventDefault(); input.reset(); contact = e.pointerId;
+    track.node.setPointerCapture(contact); follow(e);
+  };
+  track.node.onpointermove = follow;
+  track.node.onpointerup = track.node.onpointercancel = track.node.onlostpointercapture = e => {
+    if (e.pointerId === contact) reset();
+  };
+  track.node.oncontextmenu = e => e.preventDefault();
+  function dock(b: Bounds, schedule: () => void) {
+    bounds = b; invalidate = schedule;
+    const next = fitSlide(b,layouts.get(orientation()));
+    if (!fit || next.startX !== fit.startX || next.startY !== fit.startY || next.length !== fit.length || next.vx !== fit.vx || next.vy !== fit.vy) {
+      if (fit) reset();
+      fit = next; track.draw(fit);
+      track.node.setAttribute('aria-orientation',fit.edge === 'bottom' ? 'horizontal' : 'vertical');
+    }
+    return { edge:next.edge, depth:next.depth };
+  }
+  function stopPlacing() {
+    stopResize?.(); stopResize = undefined;
+    dialog?.close(); dialog?.remove(); dialog = undefined;
+  }
+  function place(resume: () => void) {
+    if (dialog) return;
+    reset();
+    const sheet = dialog = el('dialog','slide-place');
+    sheet.setAttribute('aria-label','Place your slide');
+    const preview = rail(), box = el('div','slide-invite');
+    const hint = el('p','','Start at 1st and swipe to 7th. Choose a comfortable reach.');
+    hint.setAttribute('role','status');
+    let swipe = layouts.get(orientation()), origin: Point | undefined, pointer: number | undefined;
+    const draw = (trial = swipe) => {
+      const b = bounds ?? { ...device(),top:90,safe:{left:0,right:0,bottom:0},reading:{width:196,height:118} };
+      const g = fitSlide({...b,...device()},trial);
+      preview.draw(g);
+      sheet.dataset.edge = g.edge;
+      return g;
+    };
+    function done(value?: Swipe) {
+      layouts.set(orientation(), value);
+      stopPlacing(); invalidate?.(); resume();
+    }
+    const play = button('Play',()=>done(swipe),true);
+    box.append(el('strong','',"Swipe where you'd like your slide to go."),hint,
+      button('Use default',()=>done()),play);
+    sheet.append(preview.node,box); node.append(sheet);
+    sheet.oncancel = e => {e.preventDefault(); done(layouts.get(orientation()));};
+    sheet.onpointerdown = e => {
+      if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
+      origin = [e.clientX,e.clientY]; pointer = e.pointerId; sheet.setPointerCapture(pointer);
+    };
+    sheet.onpointermove = e => {
+      if (origin && e.pointerId === pointer && Math.hypot(e.clientX-origin[0],e.clientY-origin[1]) >= 72) {
+        draw([origin,[e.clientX,e.clientY]]);
+      }
+    };
+    sheet.onpointerup = e => {
+      if (!origin || pointer !== e.pointerId) return;
+      const length = Math.hypot(e.clientX-origin[0],e.clientY-origin[1]);
+      if (length >= 72) swipe = [origin,[e.clientX,e.clientY]];
+      origin = pointer = undefined;
+      const g = draw();
+      hint.textContent = length < 72 ? 'Try a longer swipe or use the default.' :
+        g.adjusted || Math.abs(g.length-length)>1 ? 'Adjusted to leave room for the notes. Swipe again or play.' : 'Looks good! Swipe again or play.';
+    };
+    sheet.onpointercancel = sheet.onlostpointercapture = e => {
+      if (pointer === e.pointerId) { origin = pointer = undefined; draw(); }
+    };
+    const resize = () => { origin = pointer = undefined; swipe = layouts.get(orientation()); draw(); };
+    window.addEventListener('resize',resize);
+    stopResize = () => window.removeEventListener('resize',resize);
+    sheet.showModal(); draw();
+  }
+  return {
+    node, dock, reset, stopPlacing, update:input.update.bind(input),
+    focus: () => track.node.focus({ preventScroll:true }),
+    placeFirst(resume: () => void) {
+      if (!device().touch || layouts.has(orientation())) return false;
+      place(resume); return true;
+    },
+    keydown(e: KeyboardEvent) {
+      if (dialog || contact !== undefined) return false;
+      const arrow = e.target === track.node && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key);
+      if (!arrow && !/^[1-7]$/.test(e.key)) return false;
+      e.preventDefault();
+      const current = Number(track.node.getAttribute('aria-valuenow'));
+      const n = arrow ? Math.min(7,Math.max(1,current+(['ArrowLeft','ArrowDown'].includes(e.key)?-1:1))) : Number(e.key);
+      if (!e.repeat) input.press(e.code || e.key,n);
+      return true;
+    },
+    keyup(e: KeyboardEvent) { input.release(e.code || e.key); },
+  };
+}
