@@ -132,6 +132,7 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 | B06 | Keep the rope interaction in Chromatic Tug. | A playful pull can make setup itself a musical experience worth repeating. |
 | B07 | In Rhythm Craft, let students listen, consult help indicators and move accents themselves. | A hint can direct attention while the student still makes the musical decision. |
 | B08 | Make enharmonic relationships visible when they become relevant. While a question contains E♯, B♯, C♭, F♭ or a double accidental, the answer board shows the second names of that whole family, such as F / E♯. Accept the written name or its everyday partner, and reinforce the link: “Correct! F𝄪 sounds like G.” | An unfamiliar spelling is a chance to connect notation with a pitch the student already knows. The whole family appears, so the student must still identify the note. |
+| B09 | On an Entry Ticket, a wrong answer draws a dashed notehead where that answer sits, beside the printed note: “F sits here. Where is your note?” The question stays, every answer stays, and the student tries again. | Seeing both notes on one staff gives the student something to compare. The ticket shows where their answer is, never what the printed note is called. |
 
 ### B08 in detail
 
@@ -144,6 +145,14 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 **Solfège is separate.** The same sound does not make the same syllable or scale function. Solfège answers did not change. In fixed Do, F𝄪 is Fa, not Sol.
 
 This decision draws on [P01](#p01--preserve-productive-struggle), [P03](#p03--foster-discovery), [P04](#p04--make-failure-recoverable), [P10](#p10--design-for-musical-transfer), [P11](#p11--build-bridges-between-skills) and [P12](#p12--diagnose-with-humility). The owner approved it in December 2026.
+
+### B09 in detail
+
+**Do** — Put the dashed notehead at the octave nearest the printed note, with its own accidental where the key needs one. Show only the latest try. When the letter is right and only the accidental is wrong, both notes would share one place, so draw nothing and say “Right letter. Now check the key signature.” Let the student answer again at once, for as long as they like. Follow [B08](#b08-in-detail) for uncommon spellings.
+
+**Avoid** — Naming the printed note, removing the wrong choice, counting tries, or changing the question after a miss. Keeping any record of who answered or how it went.
+
+This decision draws on [P01](#p01--preserve-productive-struggle), [P03](#p03--foster-discovery) and [P04](#p04--make-failure-recoverable). The owner approved it in December 2026.
 
 ### B03 in detail
 

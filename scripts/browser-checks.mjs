@@ -12,6 +12,7 @@ export const browserChecks = [
   { file: 'board-timer-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-tuner-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-buddy-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'board-ticket-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'activity-sharing-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'counting-plan-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

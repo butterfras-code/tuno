@@ -1,0 +1,438 @@
+// Entry Ticket: setup, a turn at the door, every size and shape, full screen, saving and leaving. Run on a build:
+//   node scripts/board-ticket-browser-check.mjs [scenario ...]
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { verifySurface } from './board-geometry.mjs';
+import { hostBuild } from './test-host.mjs';
+import { chromium, firefox } from './test-browsers.mjs';
+import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium', out = process.env.BOARD_CAPTURE || `dist/validation/board-ticket-${engine}`;
+await mkdir(out, { recursive: true });
+const community = JSON.parse(await readFile('dist/release.json', 'utf8')).edition === 'community';
+const host = await hostBuild(), only = process.argv.slice(2), scenarios = [];
+const scenario = (id, run, options = {}) => { if (!only.length || only.includes(id)) scenarios.push([id, run, options]); };
+const approved = {
+  flute: 'B♭4–B♭5', oboe: 'B♭4–B♭5', bassoon: 'B♭2–B♭3', 'clarinet-bb': 'C4–C5', 'alto-sax': 'G4–G5', 'tenor-sax': 'C4–C5',
+  'trumpet-bb': 'C4–C5', 'horn-f': 'F3–F4', trombone: 'B♭2–B♭3', euphonium: 'B♭2–B♭3', tuba: 'B♭1–B♭2', keyboards: 'B♭3–B♭4',
+};
+
+async function perform(browser, [id, run, { theme = 'sunny', clock = false, ...options }]) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', hasTouch: true, acceptDownloads: true, ...options });
+  const page = await context.newPage(), errors = [];
+  page.setDefaultTimeout(9000);
+  page.on('pageerror', error => errors.push(error.message));
+  if (clock) await page.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
+  const make = (ticket = page.locator('[data-kind=ticket]')) => {
+    const button = name => ticket.getByRole('button', { name, exact: true });
+    return {
+      ticket, button, card: ticket.locator('.ticket-card:not(.ticket-pass)'), pass: ticket.locator('.ticket-pass'), said: ticket.locator('.ticket-said'),
+      press: name => button(name).click(),
+      control: async name => { await ticket.hover({ position: { x: 40, y: 12 } }); await button(name).click(); },
+      async setUp(group = 'Whole band') { await button(group).click(); await button('Set the range').click(); await button('Match the others').click(); await button('Good to go').click(); },
+      play: part => ticket.locator(`.ticket-player[data-part=${part}]`).click(),
+      note: () => ticket.locator('.ticket-staff .staff').getAttribute('aria-label'),
+      // The page never says the answer, so work it out from where the note is printed and the key signature.
+      answer: () => ticket.locator('.ticket-staff .staff').evaluate(staff => {
+        const label = staff.getAttribute('aria-label'), names = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+        const bottom = { treble: 2, bass: 4, alto: 3, tenor: 1, 'treble-8': 2 }[label.split(' ')[0]];
+        const y = Number(/translate\([\d.]+ (-?[\d.]+)/.exec(staff.querySelector('.notehead').getAttribute('transform'))[1]);
+        const letter = names[(bottom + (140 - y) / 10 + 70) % 7], key = /, ([A-G])( flat| sharp)? major/.exec(label);
+        const fifths = 'FCGDAEB'.indexOf(key[1]) - 1 + (key[2] === ' flat' ? -7 : key[2] === ' sharp' ? 7 : 0);
+        const flat = fifths < 0 && 'BEADGCF'.indexOf(letter) < -fifths, sharp = fifths > 0 && 'FCGDAEB'.indexOf(letter) < fifths;
+        return { letter, accidental: flat ? -1 : sharp ? 1 : 0 };
+      }),
+      key: ({ letter, accidental }) => ticket.locator(`.answer[data-letter=${letter}][data-accidental="${accidental}"]:visible`).first(),
+      async right() { await this.key(await this.answer()).click(); },
+      async wrong() {
+        const { letter } = await this.answer();
+        await ticket.locator(`.answer:not(:disabled):not([data-letter=${letter}]):visible`).first().click();
+      },
+    };
+  };
+  const h = {
+    page, make, ...make(),
+    ready: async () => { await page.locator('main:not([inert]) .dock').waitFor(); await page.evaluate(() => document.fonts.ready); },
+    dock: name => page.locator('.tools').getByRole('button', { name, exact: true }).click(),
+    size: (w, ht, node = h.ticket) => node.evaluate((node, [w, ht]) => { Object.assign(node.style, { left: 0, top: 0, width: w + 'px', height: ht + 'px' }); return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }, [w, ht]),
+    shot: (name, node = page) => node.screenshot({ path: `${out}/${name}.png` }),
+    saved: () => page.waitForTimeout(700),
+  };
+  try {
+    await page.goto(new URL('/board/?theme=' + theme, host.url).href);
+    await h.ready();
+    await h.dock('Entry Ticket');
+    await run(h);
+    assert.deepEqual(errors, []);
+    console.log(engine, id, 'passed');
+  } catch (error) {
+    await h.shot('failed-' + id).catch(() => {});
+    error.message = id + ': ' + error.message;
+    throw error;
+  } finally { await context.close(); }
+}
+
+// What must hold at any size: nothing outside the frame, nothing cut off, and every target big enough and uncovered.
+const audit = (node, least = 44) => node.evaluate((widget, least) => {
+  const issues = [], slack = 1.1;
+  const scrollers = [...widget.querySelectorAll('.ticket-setup-main,.ticket-band')].filter(n => n.checkVisibility());
+  const targets = [...widget.querySelectorAll('.ticket-player,.answer,.ticket-setup button,.ticket-setup select')].filter(n => n.checkVisibility() && !n.closest('[inert]'));
+  for (const target of targets) {
+    // A small screen scrolls the whole board to reach the rest of a tool.
+    target.scrollIntoView({ block: 'nearest' });
+    const r = target.getBoundingClientRect(), frame = widget.getBoundingClientRect(), name = target.ariaLabel || target.textContent;
+    if (r.width < least - .1 || r.height < least - .1) issues.push(`${name} is ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+    if (r.left < frame.left - slack || r.right > frame.right + slack || r.top < frame.top - slack || r.bottom > frame.bottom + slack) issues.push(name + ' is outside');
+    if (target.scrollWidth > target.clientWidth + 1) issues.push(name + ' is cut off');
+    const letters = document.createRange();
+    for (const label of target.querySelectorAll('.answer-name,.answer-also')) { letters.selectNodeContents(label); if (letters.getBoundingClientRect().width > r.width - 2) issues.push(name + ' outgrows its button'); }
+    if (target.disabled) continue;
+    for (const [x, y] of [[.5, .5], [.12, .2], [.88, .8]]) {
+      const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+      if (!target.contains(hit)) { issues.push(`${name} is covered by ${hit?.className || hit?.tagName}`); break; }
+    }
+  }
+  for (const n of scrollers) if (n.scrollWidth > n.clientWidth + 1) issues.push(n.className + ' scrolls sideways');
+  for (const n of widget.querySelectorAll('.widget-head,.widget-body,.ticket-card,.ticket-setup,.ticket-setup-foot,.ticket-said,.ticket-welcome'))
+    if (n.checkVisibility() && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 2)) issues.push(`${n.className} overflows ${n.scrollWidth}x${n.scrollHeight} in ${n.clientWidth}x${n.clientHeight}`);
+  const staff = widget.querySelector('.ticket-staff .staff');
+  if (staff?.checkVisibility()) {
+    const box = staff.getBoundingClientRect(), view = staff.viewBox.baseVal, scale = Math.min(box.width / view.width, box.height / view.height);
+    // One staff space is 20 units.
+    if (20 * scale < 9) issues.push(`staff spaces are ${(20 * scale).toFixed(1)}px`);
+    for (const part of staff.querySelectorAll('.notehead,.ticket-theirs,.ticket-theirs text')) {
+      const r = part.getBoundingClientRect();
+      if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1) issues.push('a note leaves the staff');
+    }
+  }
+  return issues;
+}, least);
+
+scenario('setup', async h => {
+  await h.button('Whole band').click();
+  assert.equal(await h.ticket.locator('.ticket-part[aria-pressed=true]').count(), 12);
+  await h.shot('setup-parts');
+  await h.press('Set the range');
+  await h.ticket.getByText('Flute reads B♭4–B♭5.').waitFor();
+  await h.shot('setup-range');
+  await h.press('Match the others');
+  await h.ticket.getByText('1 octave from concert B♭').waitFor();
+  for (const [part, range] of Object.entries(approved)) {
+    const card = h.ticket.locator(`[data-part=${part}]`), octave = card.locator('select');
+    const text = await octave.count() ? await octave.evaluate(s => s.selectedOptions[0].textContent) : await card.locator('.ticket-only').textContent();
+    assert.equal(text, range, part);
+  }
+  await h.shot('setup-check');
+  // A different octave is the teacher's to choose, and Setup remembers it.
+  await h.ticket.getByLabel('Horn octave').selectOption({ label: 'F4–F5 · higher' });
+  await h.press('Good to go');
+  await h.ticket.getByText('What do you play?').waitFor();
+  assert.equal(await h.ticket.locator('.ticket-player').count(), 12);
+  await h.shot('picker');
+  await h.saved(); await h.page.reload(); await h.ready();
+  assert.equal(await h.ticket.locator('.ticket-player').count(), 12);
+  await h.control('Change parts and range');
+  await h.press('Match the others');
+  assert.equal(await h.ticket.getByLabel('Horn octave').evaluate(s => s.selectedOptions[0].textContent), 'F4–F5 · higher');
+  // Setup again goes back without changing anything.
+  await h.press('Back'); await h.press('Eb'.replace('b', '♭')); await h.control('Change parts and range');
+  await h.play('horn-f');
+  assert.match(await h.note(), /F major/);
+});
+
+scenario('own-range', async h => {
+  // Two octaves do not fit every part. The ticket waits for a decision instead of changing one.
+  await h.press('Choir'); await h.press('Set the range');
+  await h.ticket.getByRole('button', { name: '2 octaves', exact: true }).click();
+  assert(await h.button('Match the others').isDisabled(), 'the first part has to fit');
+  await h.shot('setup-too-wide');
+  await h.press('Back'); await h.ticket.locator('[data-at=flute]').click();
+  await h.press('Set the range');
+  await h.ticket.getByLabel('Part to set first').selectOption('flute');
+  await h.press('Match the others');
+  assert(await h.button('Good to go').isDisabled());
+  assert.equal(await h.ticket.locator('.ticket-match.stuck').count(), 4);
+  await h.ticket.getByText('4 parts need a choice').waitFor();
+  await h.shot('setup-stuck');
+  for (const part of ['soprano', 'alto', 'tenor']) await h.ticket.locator(`[data-part=${part}]`).getByRole('button', { name: /^Use / }).click();
+  await h.ticket.locator('[data-part=bass]').getByRole('button', { name: 'Leave out' }).click();
+  await h.press('Good to go');
+  assert.equal(await h.ticket.locator('.ticket-player').count(), 4);
+  await h.control('Change parts and range'); await h.press('Match the others');
+  assert.equal(await h.ticket.getByText('Same key, their own range').count(), 3, 'Setup remembers the exceptions');
+});
+
+scenario('turn', async h => {
+  await h.setUp();
+  await h.play('trumpet-bb');
+  const note = await h.note();
+  await h.wrong();
+  assert.match(await h.said.textContent(), /^[A-G][♯♭]? sits here\. Where is your note\?$/);
+  const guess = (await h.said.textContent()).split(' ')[0];
+  assert.equal(await h.ticket.locator('.ticket-theirs text').textContent(), guess, 'the dashed note carries the name they chose');
+  assert.notEqual(await h.ticket.locator('.ticket-theirs ellipse').evaluate(n => getComputedStyle(n).strokeDasharray), 'none');
+  assert.equal(await h.note(), note, 'a miss keeps the same note');
+  await h.shot('miss');
+  await h.wrong();
+  assert.equal(await h.ticket.locator('.ticket-theirs').count(), 1, 'only the newest guess is shown');
+  await h.right();
+  await h.pass.getByText('Come on in!').waitFor();
+  await h.shot('welcome');
+  // The next student can start while the welcome clears.
+  await h.page.clock.runFor(1300);
+  await h.play('tuba');
+  await h.page.clock.runFor(1600);
+  assert.equal(await h.pass.count(), 0);
+  // A second tap of the same finger does nothing, and a later tap moves on.
+  await h.right();
+  await h.pass.click();
+  assert.equal(await h.ticket.locator('.ticket-pass.clearing').count(), 0);
+  await h.page.clock.runFor(400);
+  await h.pass.click();
+  assert.equal(await h.ticket.locator('.ticket-pass.clearing').count(), 1);
+  // Someone who walks away leaves a fresh ticket behind. Any touch starts the wait again.
+  await h.page.clock.runFor(1600);
+  await h.play('flute');
+  await h.page.clock.runFor(15000);
+  await h.wrong();
+  await h.page.clock.runFor(15000);
+  assert.equal(await h.ticket.locator('.ticket-player').count(), 0);
+  await h.page.clock.runFor(5100);
+  await h.ticket.getByText('What do you play?').waitFor();
+  // Keyboard, start to finish.
+  await h.ticket.locator('.ticket-player[data-part=oboe]').focus();
+  await h.page.keyboard.press('Enter');
+  await h.key(await h.answer()).focus();
+  await h.page.keyboard.press('Enter');
+  await h.pass.waitFor();
+}, { clock: true });
+
+scenario('one-part', async h => {
+  await h.ticket.locator('[data-at=violin]').click();
+  await h.press('Set the range');
+  await h.ticket.getByText('Violin reads D4–A4.').waitFor();
+  assert.equal(await h.ticket.getByLabel('Part to set first').count(), 0);
+  await h.press('Good to go');
+  assert.equal(await h.ticket.locator('.ticket-player').count(), 0, 'one part needs no picker');
+  const first = await h.note();
+  await h.page.clock.runFor(60000);
+  assert.equal(await h.note(), first, 'an untouched note waits all day');
+  await h.wrong();
+  await h.page.clock.runFor(20100);
+  assert.equal(await h.ticket.locator('.ticket-theirs').count(), 0);
+  assert.notEqual(await h.note(), first, 'the next student gets another note');
+}, { clock: true });
+
+const shapes = { smallest: [322, 340], small: [420, 400], tall: [340, 900], 'tall-wide': [600, 860], wide: [1200, 345], 'wide-short': [640, 340], medium: [760, 560], large: [1300, 800], projector: [1900, 1000] };
+scenario('sizes-setup', async h => {
+  const problems = [];
+  const all = async step => { for (const [name, [w, ht]] of Object.entries(shapes)) {
+    await h.size(w, ht);
+    problems.push(...(await audit(h.ticket)).map(issue => `${step} ${name}: ${issue}`));
+    if (['smallest', 'tall', 'wide', 'large'].includes(name)) await h.shot(`size-${step}-${name}`, h.ticket);
+  } };
+  await h.press('Whole band'); await all('parts');
+  await h.press('Set the range'); await all('range');
+  await h.press('Match the others'); await all('check');
+  assert.deepEqual(problems, []);
+  // A resize never starts the setup over.
+  await h.ticket.getByText('1 octave from concert B♭').waitFor();
+  assert.equal(await h.ticket.locator('.ticket-match').count(), 12);
+}, { viewport: { width: 1920, height: 1080 } });
+scenario('sizes-turn', async h => {
+  // Concert A gives alto sax six sharps, with an E♯ that shows second names on the board.
+  await h.press('Whole band'); await h.press('Set the range'); await h.press('A'); await h.press('Match the others');
+  await h.press('Good to go');
+  const problems = [];
+  const all = async step => { for (const [name, [w, ht]] of Object.entries(shapes)) {
+    await h.size(w, ht);
+    problems.push(...(await audit(h.ticket)).map(issue => `${step} ${name}: ${issue}`));
+    await h.shot(`size-${step}-${name}`, h.ticket);
+  } };
+  await all('picker');
+  for (let tries = 0; ; tries++) {
+    await h.play('alto-sax');
+    if ((await h.answer()).letter === 'E') break;
+    assert(tries < 60, 'E♯ comes up');
+    await h.right(); await h.page.clock.runFor(3000);
+  }
+  assert(await h.ticket.locator('.answer-also').count() > 0);
+  const note = await h.note();
+  await all('question');
+  await h.wrong(); await all('miss');
+  assert.equal(await h.note(), note, 'a resize never changes the question');
+  // B08: the everyday name of the same sound is right too.
+  await h.ticket.locator('.answer[data-letter=F][data-accidental="0"]:visible').first().click();
+  await h.pass.getByText('Yes, E♯! It sounds like F.').waitFor();
+  await all('welcome');
+  await h.page.clock.runFor(3000);
+  await h.play('tuba');
+  await all('low');
+  assert.deepEqual(problems, []);
+}, { viewport: { width: 1920, height: 1080 }, clock: true });
+
+for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewports]) scenario('screen-' + id, async h => {
+  const problems = [], least = id === 'narrow' ? 41 : 44;
+  const look = async (step, full = false) => {
+    problems.push(...(await audit(h.ticket, least)).map(issue => `${step}: ${issue}`));
+    await h.shot(`${id}-${step}`);
+    if (!full) await verifySurface(h.page, id + ' ' + step);
+  };
+  await h.press('Whole band'); await look('parts');
+  await h.press('Set the range'); await look('range');
+  await h.press('Match the others'); await look('check');
+  await h.press('Good to go'); await look('picker');
+  await h.control('Full screen ticket');
+  await h.button('Exit full screen ticket').waitFor();
+  await look('full-picker', true);
+  await h.play('horn-f'); await h.wrong(); await look('full-miss', true);
+  const note = await h.note();
+  await h.press('Exit full screen ticket');
+  assert.equal(await h.note(), note);
+  await look('miss');
+  assert.deepEqual(problems, []);
+}, { viewport, hasTouch });
+
+scenario('full-screen', async h => {
+  await h.setUp();
+  const full = () => h.page.evaluate(() => !!document.fullscreenElement);
+  const until = want => h.page.waitForFunction(want => !!document.fullscreenElement === want, want);
+  const box = () => h.ticket.evaluate(n => ['left', 'top', 'width', 'height'].map(k => n.style[k]).join());
+  const before = await box();
+  const covers = async () => assert.deepEqual(await h.ticket.evaluate(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, Math.round(r.width - innerWidth), Math.round(r.height - innerHeight)]; }), [0, 0, 0, 0]);
+  const back = async () => { await h.page.locator('.dock').waitFor(); await h.page.locator('.app-header').waitFor(); assert.equal(await h.page.locator('.at-door').count(), 0); await h.page.waitForFunction(want => { const s = document.querySelector('[data-kind=ticket]').style; return [s.left, s.top, s.width, s.height].join() === want; }, before); };
+  await h.play('flute');
+  const note = await h.note();
+  // Exit.
+  await h.control('Full screen ticket'); await until(true); await covers();
+  assert(await h.page.evaluate(() => document.fullscreenElement === document.documentElement), 'alarms and notices stay visible');
+  assert(await h.page.locator('.dock').isHidden());
+  await h.shot('full-question');
+  await h.press('Exit full screen ticket'); await until(false); await back();
+  assert.equal(await h.note(), note);
+  // The browser's own way out, which is also where Escape goes.
+  await h.control('Full screen ticket'); await until(true);
+  await h.page.evaluate(() => document.exitFullscreen()); await until(false); await back();
+  // A teacher's own full screen stays.
+  await h.page.locator('.dock').getByRole('button', { name: 'Full screen', exact: true }).click(); await until(true);
+  // The board fits itself to the new page over the next few frames.
+  await h.page.waitForTimeout(400);
+  const wide = await box();
+  await h.control('Full screen ticket'); await covers();
+  await h.press('Exit full screen ticket');
+  await h.page.locator('.dock').waitFor(); assert(await full());
+  await h.page.waitForFunction(want => { const s = document.querySelector('[data-kind=ticket]').style; return [s.left, s.top, s.width, s.height].join() === want; }, wide);
+  await h.page.evaluate(() => document.exitFullscreen()); await until(false); await back();
+  // A browser that refuses still gives the ticket the whole page, and Escape brings the board back.
+  await h.page.evaluate(() => { document.documentElement.requestFullscreen = async () => { throw new TypeError('denied'); }; });
+  await h.control('Full screen ticket'); await covers(); assert.equal(await full(), false);
+  await h.page.keyboard.press('Escape'); await back();
+  assert.equal(await h.note(), note, 'none of it restarts the question');
+});
+
+scenario('alarm', async h => {
+  await h.setUp();
+  await h.dock('Timer');
+  const timer = h.page.locator('[data-kind=timer]'), alert = h.page.locator('.alarm-alert');
+  await timer.getByRole('button', { name: '1 min', exact: true }).click();
+  const ring = async () => {
+    await timer.getByRole('button', { name: /^(Start|Restart)$/ }).click();
+    await h.control('Full screen ticket');
+    await h.play('flute');
+    await h.page.clock.fastForward(60200);
+    await alert.waitFor();
+    // The minute also ended that turn.
+    await h.shot('full-alarm');
+  };
+  const door = () => h.page.locator('.at-door').count();
+  await ring();
+  // The press that leaves the browser's full screen was for the alarm. The ticket stays at the door.
+  await h.page.waitForFunction(() => document.fullscreenElement);
+  await h.page.evaluate(() => document.exitFullscreen());
+  await alert.waitFor({ state: 'detached' });
+  assert.equal(await door(), 1);
+  await h.page.keyboard.press('Escape');
+  assert.equal(await door(), 0);
+  // Where the browser refused full screen, Escape reaches the page. It ends the alarm first, then the ticket.
+  await h.page.evaluate(() => { document.documentElement.requestFullscreen = async () => { throw new TypeError('denied'); }; });
+  await ring();
+  await h.page.keyboard.press('Escape');
+  await alert.waitFor({ state: 'detached' });
+  assert.equal(await door(), 1);
+  await h.page.keyboard.press('Escape');
+  assert.equal(await door(), 0);
+  // A tap answers the alarm and leaves the ticket alone.
+  await ring();
+  await alert.click();
+  await alert.waitFor({ state: 'detached' });
+  assert.equal(await door(), 1);
+}, { clock: true });
+
+scenario('board', async h => {
+  await h.setUp();
+  if (!community) {
+    await h.ticket.hover({ position: { x: 40, y: 12 } });
+    await h.ticket.locator('.choose-buddy').click();
+    await h.shot('buddies');
+    await h.ticket.locator('.pick[data-id=Percy]').click();
+    assert.equal(await h.ticket.locator('.ticket-friend .uno').getAttribute('data-buddy'), 'Percy');
+  }
+  // Hiding the ticket ends the turn. So does the next class.
+  await h.play('flute');
+  await h.dock('Entry Ticket'); await h.ticket.waitFor({ state: 'hidden' });
+  await h.dock('Entry Ticket');
+  await h.ticket.getByText('What do you play?').waitFor();
+  await h.play('flute');
+  const press = (name, scope = h.page) => scope.getByRole('button', { name, exact: true }).click();
+  await press('Board menu'); await press('Next class'); await press('Reset for next class');
+  await h.ticket.getByText('What do you play?').waitFor();
+  // A locked layout keeps its place and still takes answers.
+  await press('Lock layout');
+  await h.play('oboe'); await h.right(); await h.pass.waitFor();
+  assert(await h.ticket.locator('.resize').isHidden());
+  await h.pass.waitFor({ state: 'detached' });
+  await press('Unlock layout');
+  // A second ticket is a separate one.
+  await press('More tools'); await press('Add Entry Ticket');
+  const [one, two] = [h.make(h.ticket.nth(0)), h.make(h.ticket.nth(1))];
+  await two.setUp('Strings');
+  await one.play('tuba'); await two.play('cello'); await one.wrong();
+  assert.equal(await two.ticket.locator('.ticket-theirs').count(), 0);
+  assert.equal(await one.ticket.locator('.ticket-theirs').count(), 1);
+  assert.deepEqual(await h.page.evaluate(() => { const ids = [...document.querySelectorAll('[data-kind=ticket] [id]')].map(n => n.id); return ids.filter((id, i) => ids.indexOf(id) !== i); }), [], 'two tickets share no IDs');
+  await press('Arrange widgets');
+  await verifySurface(h.page, 'two tickets arranged');
+  await h.shot('two-tickets');
+  assert.equal(await one.ticket.locator('.ticket-theirs').count(), 1, 'Arrange keeps both turns');
+  // Downloads carry the setup and nothing about a student.
+  await h.saved();
+  const download = async () => {
+    await press('Board menu'); await press('Board actions'); await press('Download board');
+    const wait = h.page.waitForEvent('download');
+    await press('Download');
+    return JSON.parse(await readFile(await (await wait).path(), 'utf8'));
+  };
+  const setups = file => file.items.map(item => item.data).sort((a, b) => b.parts.length - a.parts.length);
+  const file = await download(), tickets = setups(file);
+  assert.deepEqual(tickets.map(data => Object.keys(data).sort()), [community ? ['kind', 'parts'] : ['buddy', 'kind', 'parts'], ['kind', 'parts']]);
+  assert.deepEqual(tickets[0].parts[0], { id: 'flute', range: ['Bb4', 'Bb5'], key: 'Bb' });
+  // The same tickets come back, ready for a new student, after a reload, in a copy and from a file.
+  const same = async () => { await h.ready(); assert.equal(await h.ticket.getByText('What do you play?').count(), 2); assert.equal(await h.page.locator('.ticket-theirs').count(), 0); assert.deepEqual(setups(await download()), tickets); };
+  await h.page.reload(); await same();
+  await press('Board menu'); await press('Board actions'); await press('Duplicate'); await press('Create copy'); await same();
+  await press('Board menu');
+  await h.page.locator('input[type=file]').setInputFiles({ name: 'door.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await press('Import board'); await same();
+});
+
+try {
+  if (only.length) assert.equal(scenarios.length, new Set(only).size, 'Unknown scenario');
+  const failures = [];
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    const browser = await { chromium, firefox }[engine].launch();
+    for (let next; (next = scenarios.shift()); ) await perform(browser, next).catch(error => failures.push(error));
+    await browser.close();
+  }));
+  for (const error of failures) console.error(error.message.slice(0, 3000), '\n', error.stack.split('\n').filter(line => line.includes('board-ticket')).slice(0, 3).join('\n'));
+  if (failures.length) process.exitCode = 1;
+} finally { await host.close(); }

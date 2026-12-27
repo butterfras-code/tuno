@@ -166,7 +166,8 @@ test('Arrange and adaptive projection keep dense boards usable, deterministic an
       assert.equal(boxes.size, n);
       for (const [i, r] of boxes) {
         assert(r.x >= -1e-5 && r.y >= -1e-5 && r.x + r.w <= W + 1e-5 && (stacked || r.y + r.h <= H + 1e-5));
-        assert(r.w >= tools[i.data.kind].minW - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
+        // The narrowest phone gives a ticket its whole width.
+        assert(r.w >= Math.min(W, tools[i.data.kind].minW) - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
         for (const [other, p] of boxes) if (other !== i) assert(!intersects(p, r), n + ' at ' + W + 'x' + H);
       }
       if (n <= 8 && W >= 1320) assert(!stacked);
