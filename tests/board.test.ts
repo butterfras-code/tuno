@@ -420,6 +420,25 @@ test('a finish missed by more than an hour returns quietly', () => {
   assert.equal(missedQuietly(3600000), false);
   assert.equal(missedQuietly(3600001), true);
 });
+test('unacknowledged finishes belong only to the saved board', () => {
+  const board = fresh();
+  const item = place([], 'timer', 1200, 600);
+  board.items.push(item);
+  const data = item.data;
+  if (data.kind !== 'timer') throw Error();
+  data.elapsed = data.duration;
+  data.bell = true;
+  data.missedAt = Date.now() - 7200000;
+  assert.deepEqual(validate(structuredClone(board)), board);
+  assert(!('missedAt' in portable(board, true).items[0]!.data));
+  assert(!('missedAt' in imported(structuredClone(board), 'Timer')[0]!.board.items[0]!.data));
+  for (const invalid of [{ missedAt: -1 }, { missedAt: 'now' }, { since: Date.now() }, { up: true }]) {
+    assert.throws(() => validate({ ...board, items: [{ ...item, data: { ...data, ...invalid } }] }));
+  }
+  nextClass(board);
+  assert(!('missedAt' in data));
+});
+
 test('alarm files retain preferences without arming or accepting arbitrary sounds', () => {
   const board = fresh();
   const item = place([], 'timer', 1200, 600);

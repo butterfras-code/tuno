@@ -55,6 +55,7 @@ export type Content =
       bell: boolean;
       sound?: AlarmSound;
       alarm?: string;
+      missedAt?: number;
     }
   | {
       kind: 'announcement';
@@ -213,7 +214,10 @@ export const missedQuietly = (overdue: number) => overdue > 60 * 60000;
 export const elapsed = (t: Of<'timer'>, now = Date.now()) => t.elapsed + (t.since ? Math.max(0, now - t.since) : 0);
 export function nextClass(board: Board) {
   for (const { data: d } of board.items) {
-    if (d.kind === 'timer') d.since = d.elapsed = 0;
+    if (d.kind === 'timer') {
+      d.since = d.elapsed = 0;
+      delete d.missedAt;
+    }
     if (d.kind === 'picker') {
       d.used = [];
       delete d.out;
@@ -233,6 +237,7 @@ export function portable(board: Board, include: boolean): Board {
       d.used = [];
     }
     if (d.kind === 'timer') {
+      delete d.missedAt;
       d.elapsed = d.alarm ? 0 : elapsed(d);
       d.since = 0;
     }
@@ -281,6 +286,7 @@ function valid(d: Content) {
       Object.keys(tools[d.kind].initial()).join(' ') +
         (d.kind === 'picker' && d.out !== undefined ? ' out' : '') +
         (d.kind === 'timer' && d.sound !== undefined ? ' sound' : '') +
+        (d.kind === 'timer' && d.missedAt !== undefined ? ' missedAt' : '') +
         (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         (d.kind === 'tuner' && d.buddy !== undefined ? ' buddy' : '') +
@@ -305,6 +311,9 @@ function valid(d: Content) {
         d.duration % 1000 === 0 &&
         integer(d.elapsed, 0, 1e14) &&
         integer(d.since, 0, Date.now() + 86400000) &&
+        (d.missedAt === undefined ||
+          (integer(d.missedAt, 1, Date.now() + 86400000) &&
+            !d.up && !d.since && d.bell && (!!d.alarm || d.elapsed === d.duration))) &&
         bool(d.up) &&
         bool(d.bell) &&
         (d.sound === undefined || alarmSounds.includes(d.sound)) &&

@@ -14,7 +14,7 @@ export function timer(t: Of<'timer'>, view: View) {
     t.since = 0;
     update(false);
   };
-  let fired = false;
+  let fired = !!t.alarm && !!t.missedAt;
   const clock = el('input', 'alarm-clock');
   clock.type = 'time';
   clock.required = true;
@@ -131,9 +131,24 @@ export function timer(t: Of<'timer'>, view: View) {
   controls.append(mode, sound);
   let target: Date | undefined;
   let refreshDay = 0;
+  function missed(due: number) {
+    const end = new Date(due);
+    const date = end.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    const time = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const stamp = end.toDateString() === new Date(Date.now()).toDateString() ? time + ' · ' + date : date + ' · ' + time;
+    return alarm({
+      message: (t.alarm ? 'Alarm' : 'Time’s up!') + ' · ' + stamp,
+      due,
+      acknowledge() {
+        delete t.missedAt;
+        changed();
+      },
+    });
+  }
   function tick() {
-    const passed = elapsed(t);
-    const remaining = target ? target.getTime() - Date.now() : t.duration - passed;
+    const now = Date.now();
+    const passed = elapsed(t, now);
+    const remaining = target ? target.getTime() - now : t.duration - passed;
     const done = t.alarm ? fired : !t.up && remaining <= 0;
     // Every finish waits for the teacher to return to this tab.
     if (t.since && !t.up && remaining <= 0 && !document.hidden) {
@@ -143,16 +158,21 @@ export function timer(t: Of<'timer'>, view: View) {
         restore();
         t.elapsed = t.duration;
       }
-      if (Date.now() + remaining > opened) {
-        const today = target?.toDateString() === new Date(Date.now()).toDateString();
+      const due = now + remaining;
+      if (due > opened && audible && missedQuietly(-remaining)) {
+        t.missedAt = due;
+        alert = missed(due);
+      } else if (due > opened) {
+        const today = target?.toDateString() === new Date(now).toDateString();
         const time = target?.toLocaleTimeString([], {
           hour: 'numeric',
           minute: '2-digit',
           ...(today ? {} : { weekday: 'short' }),
         });
-        // Long after the time, such as the next morning, show the screen without startling anyone.
-        const heard = audible && !missedQuietly(-remaining) ? (t.sound ?? 'Chime') : undefined;
-        alert = alarm(heard, time ? 'Alarm · ' + time : 'Time’s up!', !audible);
+        alert = alarm({
+          message: time ? 'Alarm · ' + time : 'Time’s up!',
+          sound: audible ? (t.sound ?? 'Chime') : undefined,
+        });
       }
       update();
       return;
@@ -221,6 +241,7 @@ export function timer(t: Of<'timer'>, view: View) {
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', silence);
   update(false);
+  if (t.missedAt) alert = missed(t.missedAt);
   dispose(() => {
     clearInterval(interval);
     clearTimeout(refreshDay);

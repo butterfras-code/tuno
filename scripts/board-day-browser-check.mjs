@@ -594,9 +594,7 @@ try {
   await scenario('alarm-late', async () => {
     // Browser timers follow this clock too, so the one-minute limit can be checked.
     await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
-    await p.reload();
-    await ready();
-    await p.evaluate(() => {
+    await p.addInitScript(() => {
       let away = false;
       Object.defineProperty(document, 'hidden', { get: () => away });
       Object.defineProperty(document, 'visibilityState', { get: () => (away ? 'hidden' : 'visible') });
@@ -611,6 +609,8 @@ try {
         return start.apply(this, args);
       };
     });
+    await p.reload();
+    await ready();
     const alert = p.locator('.alarm-alert');
     const dismissal = button('Dismiss', alert);
     const stop = button('Stop alarm', alert);
@@ -645,10 +645,10 @@ try {
       await p.waitForFunction((before) => window.notes > before, before);
     };
     const views = async (id) => {
-      for (const { id: name, viewport } of primaryViewports) {
+      for (const { id: name, viewport } of [...primaryViewports, { id: 'display', viewport: size }]) {
         const { width, height } = viewport;
         await p.setViewportSize({ width, height });
-        for (const part of [alert, alert.getByRole('button')]) {
+        for (const part of [alert, alert.locator('.alarm-titles'), alert.getByRole('button')]) {
           const box = await part.boundingBox();
           assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, id + name);
         }
@@ -674,12 +674,15 @@ try {
     };
     const countDown = async (timer) => {
       const restart = button('Restart', timer);
-      if (await restart.count()) await restart.click();
-      else {
-        await click('1 min', timer);
-        await click('Start', timer);
-      }
-      return (await now()) + minute;
+      const again = await restart.count();
+      if (!again) await click('1 min', timer);
+      const start = again ? restart : button('Start', timer);
+      // Record the click itself, before the test driver can cross a minute boundary.
+      await start.evaluate((node) => {
+        node.addEventListener('click', () => { window.started = Date.now(); }, { once: true });
+      });
+      await start.click();
+      return (await p.evaluate(() => window.started)) + minute;
     };
     await click('Timer');
     await click('More tools');
@@ -754,10 +757,12 @@ try {
       await rings(before);
       await alert.getByText('Time’s up!').waitFor();
       await alert.getByText(/^Alarm · /).waitFor();
-      await close(stop);
+      await stop.click();
+      assert.equal(await dismissal.count(), 1, 'Stopping the live alarm keeps the missed countdown');
+      await close(dismissal);
     }
 
-    // An alarm that comes due under a quiet pop-up takes it over, then ends as alarms do.
+    // A live alarm can end three ways. Each leaves the missed countdown waiting.
     for (const ending of ['stop', 'leave', 'minute']) {
       await choose(first, 'alarm', 'Bells');
       await choose(second, 'down', 'Chime');
@@ -776,16 +781,54 @@ try {
       assert(await stop.evaluate((node) => node === document.activeElement));
       if (ending === 'stop') {
         await views('joined');
-        await close(stop);
-        continue;
-      }
-      if (ending === 'leave') await leave();
+        await stop.click();
+      } else if (ending === 'leave') await leave();
       else await p.clock.fastForward(minute);
-      await alert.waitFor({ state: 'detached' });
       if (ending === 'leave') await back();
-      await button('Continue').click();
-      await ready();
+      assert.equal(await dismissal.count(), 1, ending + ' keeps the missed countdown');
+      assert.equal(await alert.getByText(/^Alarm · /).count(), 0);
+      await quiet(await notes());
+      await close(dismissal);
     }
+
+    // Two missed notices share the screen one at a time. A reload must neither
+    // replay a sound nor bring back a notice the teacher already dismissed.
+    await choose(first, 'down', 'Chime');
+    await choose(second, 'alarm', 'Bells');
+    await p.waitForTimeout(1500);
+    const boxes = () => Promise.all([first.boundingBox(), second.boundingBox()]);
+    const original = await boxes();
+    due = await countDown(first);
+    await setAlarm(second, 5 * minute);
+    before = await notes();
+    await leave();
+    await until(due + 24 * hour);
+    await back();
+    await quiet(before);
+    const title = alert.locator('h2');
+    const countdown = await title.innerText();
+    assert.match(countdown, /^Time’s up! · /);
+    const [time, day] = await p.evaluate((due) => [
+      new Date(due).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+      new Date(due).toLocaleDateString([], { weekday: 'short' }),
+    ], due);
+    assert(countdown.includes(time) && countdown.includes(day), countdown);
+    await views('missed');
+    await p.reload();
+    await quiet(0);
+    assert.equal(await title.innerText(), countdown);
+    await dismissal.click();
+    await quiet(0);
+    assert.match(await title.innerText(), /^Alarm · /);
+    await p.reload();
+    await quiet(0);
+    assert.match(await title.innerText(), /^Alarm · /);
+    await close(dismissal);
+    await p.reload();
+    await ready();
+    assert.equal(await alert.count(), 0);
+    assert.equal(await notes(), 0);
+    assert.deepEqual(await boxes(), original);
   });
   await scenario('celebrations', async () => {
     const stage = p.locator('.celebration');
