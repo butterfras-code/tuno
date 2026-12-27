@@ -1,0 +1,140 @@
+// Run after build:official. Synthetic capture deliberately hears the reference.
+import assert from 'node:assert/strict';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+import { vocalStarters, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
+import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { activityUrl } from '../src/shared/sharing/activity-link.ts';
+
+const engine = process.env.TUNO_BROWSER || 'chromium';
+const browser = await ({ chromium, firefox })[engine].launch(), host = await hostBuild();
+const page = await browser.newPage({ reducedMotion: 'reduce' });
+page.setDefaultTimeout(5000);
+const errors = [];
+page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
+const button = name => page.getByRole('button', { name, exact: true });
+const counts = page.locator('#practice-counts');
+const tones = () => page.evaluate(() => window.tones);
+const single = (pitch, instrument) => normalizePreset({ ...vocalStarters[0], id: 'custom-shared', range: [pitch, pitch], instrument });
+async function start(preset, pace = 'instant', prepare) {
+  const auto = { value: { type: 'half', dots: 0 }, bpm: 120, lookahead: true, sound: true };
+  await page.goto(await activityUrl(host.url, notesAdapter, { mode: 'practice', ranges: [captureRange(preset, false, true)], pace,
+    ...(pace === 'auto' ? { auto } : {}), intro: false, rules: { goal: 'timed', seconds: 60, scoring: 'adjusted' }, format: 'turns' }));
+  if (prepare) await prepare();
+  await button('Start Practice').click();
+  await page.locator('.practice-play:visible').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+}
+async function screens(mode) {
+  for (const {id, viewport} of viewportProfiles) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(160);
+    await page.screenshot({ path: 'dist/validation/ear-' + engine + '-' + id + '-' + mode + '.png' });
+    const bad = await page.locator('.practice-play > .control-row button:visible').evaluateAll(items => items.filter(item => {
+      const r = item.getBoundingClientRect();
+      return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 ||
+        !item.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }).map(item => item.textContent));
+    assert.deepEqual(bad, [], id + ' ' + mode);
+  }
+}
+try {
+  await page.addInitScript(() => {
+    window.hz = 0;
+    window.tones = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.tones.push(this.frequency.value);
+      return start.apply(this, args);
+    };
+    navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+    AnalyserNode.prototype.getFloatTimeDomainData = function (buffer) {
+      for (let i = 0; i < buffer.length; i++) buffer[i] = .2 * Math.sin(2 * Math.PI * window.hz * i / this.context.sampleRate);
+    };
+  });
+  await start(single('C4', 'trumpet-bb'));
+  const sounds = button('Note sounds');
+  assert.equal(await sounds.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.press('c');
+  assert.deepEqual(await tones(), []);
+  await sounds.click();
+  for (const key of ['c', 'c', 'c']) await page.keyboard.press(key);
+  assert.deepEqual((await tones()).map(Math.round), [233,233,233]);
+  await button('Solfège').click();
+  await page.keyboard.press('5'); // C is Sol in F.
+  assert.equal((await tones()).length, 4);
+  const instrument = async id => {
+    await page.getByRole('button', { name: /^Choose instrument/ }).click();
+    await page.locator('.instrument-picker [data-instrument="' + id + '"]').click();
+  };
+  await instrument('piano');
+  await button('Answer C 4').click();
+  assert.equal((await tones()).length, 5);
+  await instrument('trumpet-bb');
+  const step = page.getByRole('dialog', { name: 'Rest your hand' });
+  if (await step.isVisible()) await step.getByRole('button', { name: /^(Skip|Play)$/ }).first().click();
+  await button('Open (Space)').click();
+  await page.waitForFunction(() => window.tones.length === 6);
+  assert.deepEqual((await tones()).map(Math.round), Array(6).fill(233));
+  const miss = async () => {
+    const transform = await page.locator('.practice-play .staff .notehead').first().getAttribute('transform');
+    const y = Number(/translate\(\S+ ([-\d.]+)\)/.exec(transform)[1]);
+    await page.keyboard.press(y === 130 ? 'g' : 'f');
+    assert.match(await counts.textContent(), /0 correct . 1 attempts/);
+  };
+  await start(vocalStarters[0]);
+  await miss();
+  assert.equal((await tones()).length, 1);
+  await start(vocalStarters[0], 'correct');
+  assert.equal(await sounds.getAttribute('aria-pressed'), 'true');
+  await miss();
+  assert.deepEqual(await tones(), []);
+  await start(single('F4', 'vocal-soprano'), 'instant', async () => {
+    await page.locator('.activity-setup-toolbar:visible .start-split-toggle').click();
+    await page.locator('[data-input-tile="mic"]:visible').click();
+    await button('Hear Do').click();
+    await page.keyboard.press('Escape');
+  });
+  await button('Start mic').click();
+  await button('Stop mic').waitFor();
+  await button('Solfège feedback').click();
+  const hear = button('Hear Do');
+  await hear.click();
+  await page.evaluate(() => { window.hz = 349.228; });
+  await page.waitForTimeout(500);
+  await hear.click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Hear Do"]').textContent === 'Hear Do');
+  assert.match(await counts.textContent(), /0 attempts/);
+  assert.equal(await page.locator('.notes-mic-hold').evaluate(node => node.value), 0);
+  // Same pitch, no silent frame between the echo tail and the singer.
+  await page.waitForFunction(() => document.querySelector('#practice-counts').textContent.includes('1 correct'));
+  assert.deepEqual((await tones()).map(Math.round), [349,349,349]);
+  await button('Finish').click();
+  const result = await page.getByText(/Average response/).first().textContent();
+  assert.ok(Number(/Average response ([\d.]+)/.exec(result)[1]) < 1.5, result);
+  await start(single('A4', 'vocal-soprano'));
+  await button('Mic').click();
+  await button('Start mic').click();
+  await button('Solfège feedback').click();
+  assert.doesNotMatch(await page.locator('.answer-feedback').first().textContent(), /Mi/);
+  await page.evaluate(() => { window.hz = 349.228; });
+  await page.waitForFunction(() => document.querySelector('.answer-feedback')?.textContent.includes('That was Mi.'));
+  assert.deepEqual(await tones(), []);
+  await page.evaluate(() => { window.hz = 0; });
+  await start(vocalStarters[0], 'auto');
+  await page.waitForFunction(() => !document.querySelector('.staff-counting-in'));
+  await page.waitForTimeout(1100);
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => window.tones.some(hz => hz >= 349 && hz <= 524));
+  await screens('names');
+  await page.setViewportSize({width: 1366, height: 650});
+  await button('Mic').click();
+  await hear.click();
+  const score = await counts.textContent();
+  await page.waitForTimeout(1050);
+  assert.equal(await counts.textContent(), score, 'Auto Every waits during Do and the tail');
+  await screens('mic');
+  assert.deepEqual(errors, []);
+  console.log(engine, 'Practice ear training passed');
+} finally { await browser.close(); await host.close(); }

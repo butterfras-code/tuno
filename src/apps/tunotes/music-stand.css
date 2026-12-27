@@ -234,3 +234,25 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .challenge-interlude .muted { margin: 0; text-align: left; }
   }
 }
+
+/* Let the staff use the space beside the extra controls on short laptops. */
+#home.is-playing.music-stand:not([data-compact],[data-short],[data-hand]) .play-stage.practice-view:has(.practice-ear:not([hidden])) {
+  grid-template-areas: 'title friend' 'counts friend' 'paper friend' 'paper actions' 'feedback actions' 'entry entry';
+  grid-template-rows: auto auto minmax(32px,1fr) auto auto auto;
+  .practice-play > .control-row { align-self: end; }
+}
+#home.is-playing.music-stand[data-compact][data-fold] .practice-play > .control-row:has(.practice-ear:not([hidden])) {
+  .control { padding-inline: 4px; gap: 3px; }
+  .practice-help summary { font-size: 0; min-width: 28px; text-align: center; }
+  .practice-help summary::after { content: '?'; font-size: 16px; }
+}
+@media (max-width: 345px) {
+  #home.is-playing.music-stand[data-compact]:has(.practice-ear:not([hidden])) {
+    .notes-workspace-header .focus-navigation .control { font-size: 10px; }
+    .play-stage.practice-view { grid-template-rows: auto max-content minmax(64px,1fr) auto auto auto; row-gap: 1px; }
+    .notes-mic { gap: 2px; }
+    .answers { padding-block: 0; }
+    .practice-play > .control-row { gap: 2px; }
+    .practice-play > .control-row .control { padding-inline: 3px; font-size: 12px; }
+  }
+}
