@@ -682,6 +682,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       setup.hidden = true; result.hidden = true; play.hidden = true; dog.node.hidden = true; node.classList.add('previewing'); resetGestures();
       introduction = notePreview({ ...preset, pool: useAdaptive ? activePool(preset,context?.learning,answers.canAnswer) : preset.pool },begin,store.data.configuration.showKeySignature,showSetup);
       stage.append(introduction.node); introduction.start();
+      if (tug) window.scrollTo(0,0);
     } else begin({ shown: false, skipped: false, completed: false });
     if (classHold) pauseClass();
   }
@@ -703,7 +704,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         },
       });
       if (pickerShortcut) tug.top.append(pickerShortcut);
-      setup.querySelector('.activity-setup-toolbar')!.append(tryRow);
+      const toolbar = setup.querySelector('.activity-setup-toolbar')!;
+      toolbar.append(tryRow);
+      toolbar.after(practiceMode);
       syncTry();
     });
     void import('./round-outro.ts').then(({roundOutro}) => {

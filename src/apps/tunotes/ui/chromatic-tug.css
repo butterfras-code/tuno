@@ -349,6 +349,7 @@
   color: var(--color-muted);
 }
 .tug-message {
+  overflow-wrap: anywhere;
   padding: 8px;
   color: var(--color-ink);
   background: var(--warm);
@@ -1061,7 +1062,7 @@
   .activity-setup-toolbar .try-fingerings { grid-column: 2; grid-row: 1; }
 }
 @media (max-width: 960px) {
-  .activity-setup-toolbar .try-fingerings .muted { flex: 1; font-size: 12px; }
+  .activity-setup-toolbar .try-fingerings .muted { flex: 1; font-size: 12px; line-height: 1.25; }
 }
 @media (max-width: 759px) {
   .tug-inline .tug-top strong { flex-basis: 100%; }
@@ -1094,3 +1095,6 @@
   .tug-inline .tug-subject select:nth-child(2) { width: 33vw; }
   #app .tug-inline .tug-presets svg { display: none; }
 }
+
+/* A zoomed root can make viewport units larger than a modal's containing block. */
+.chromatic-tug:modal { max-width: 100%; max-height: min(100%, 98dvh); }

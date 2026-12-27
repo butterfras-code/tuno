@@ -133,7 +133,8 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
   });
   const inputHint = el('p','muted');
   roundSetup.append(inputLabel,systems.node,inputHint);
-  const supportsMovable = (preset: Preset) => movableReady(preset,adaptive ? expansionPlan(preset) : []);
+  const setupAdaptive = () => tug?.adaptive() ?? adaptive;
+  const supportsMovable = (preset: Preset) => movableReady(preset,setupAdaptive() ? expansionPlan(preset) : []);
   function refreshInput() {
     const available = players.some(player => supportsMovable(player.preset));
     systems.node.hidden = inputHint.hidden = roundInput.value !== 'solfege';
@@ -289,7 +290,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     start.dataset.notesRemaining = String(remaining);
     start.title = remaining ? `Choose notes for ${remaining} more ${remaining === 1 ? 'player' : 'players'} before starting.` : 'Start round';
     copyToAll.disabled = players.length < 2 || !players.find(player => player.id === selectedId)?.notesChosen;
-    setupUI.summary(`${players.length} ${players.length === 1 ? 'player' : 'players'} · ${selectedFormat === 'turns' ? 'Pass and Play' : selectedFormat === 'pairs' ? 'Side by Side' : 'Head to Head'} · ${rules.summary()}${adaptive ? ' · Adapt Range on' : ''}`);
+    setupUI.summary(`${players.length} ${players.length === 1 ? 'player' : 'players'} · ${selectedFormat === 'turns' ? 'Pass and Play' : selectedFormat === 'pairs' ? 'Side by Side' : 'Head to Head'} · ${rules.summary()}${setupAdaptive() ? ' · Adapt Range on' : ''}`);
   }
   rules.onChange(updateSetupSummary);
   function focusSelectedPlayer() { roster.querySelector<HTMLElement>('.multiplayer-player-tab[aria-pressed="true"]')?.focus(); }
@@ -761,7 +762,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
       const roundRules = setup.hidden ? rulesValue : rules.read();
       if (!roundRules) throw new Error('Fix the round rules before sharing.');
       const signature = tug?.signature() ?? store.data.configuration.showKeySignature ?? false;
-      const ranges = players.map(player => captureRange(player.preset, tug?.adaptive() ?? adaptive, signature));
+      const ranges = players.map(player => captureRange(player.preset, setupAdaptive(), signature));
       return {mode:'multiplayer',...(roundInput.value === 'solfege' ? {solfege:preferredSystem} : {}),ranges,pace:'instant',intro:false,rules:roundRules,format:selectedFormat};
     },
     loadActivity: (value: NotesActivity) => {

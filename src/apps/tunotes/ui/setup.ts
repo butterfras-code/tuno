@@ -72,7 +72,11 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   let rangeChoice = () => {};
   let established = false;
   function commitChoice() {
-    standIn = '';
+    if (standIn) {
+      standIn = '';
+      standInNotice.hidden = true;
+      standInNotice.textContent = '';
+    }
     if (personal && current) rememberRange(store, current, showKeySignature());
     if (current) established = true;
     rangeChoice();

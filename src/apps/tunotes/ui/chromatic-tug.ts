@@ -206,12 +206,12 @@ export function chromaticTug(
         if (custom && draft.source.instrument && source.clef === draft.source.clef)
           source = { ...source, instrument: draft.source.instrument };
         if (save) source = setup.saveRange(source, source.name);
-        const p = runningPreset(source);
         load({
           source,
           signature,
           adaptive: adaptive ?? draft.adaptive,
-          method: !custom && source.instrument !== draft.source.instrument ? defaultMethod(p) : draft.method,
+          // A range choice in Presets does not replace the student’s answer method.
+          method: draft.method,
         });
         if (save) void confirmSaved(`Saved “${source.name}” in My Presets.`);
       },
@@ -799,7 +799,9 @@ export function chromaticTug(
   const ownSource = ({ pool, version, ...source }: Preset): PresetSource => source;
   /** What leaves this dialog: a built-in or saved range as it is, and anything else in its one stored form. */
   function applied() {
-    const source = ownSource(current!), { id } = source;
+    // No Key uses C for playback. The Custom editor keeps the student's
+    // last signature in its source for when Key is switched on again.
+    const source = draft.source.editorVersion === 2 ? draft.source : ownSource(current!), { id } = source;
     if (presets.some((preset) => preset.id === id)) return source;
     // A preset that was deleted meanwhile is an unsaved range.
     return setup.presetById(id) ?? storedForm(unnamed(id) ? source : { ...source, id: workingRange });
@@ -869,9 +871,12 @@ export function chromaticTug(
       syncing = true;
       try { answers.syncPreset(p); } finally { syncing = false; }
     }
+    // Challenge temporarily answers by name. Returning from its results
+    // must not erase the slide choice for this same Practice range.
+    const resumeSlide = selected === p && draft.method === 'trombone' && practiceMode === false && inputMethod() === 'names';
     selected = p;
     lastInput = inputMethod();
-    opening = { source: ownSource(p), method: lastInput, signature: setup.showKeySignature() };
+    opening = { source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
     history.length = 0;
     closeGrid();
     load(initial ? { ...opening, source: ownSource(initial.preset), signature: initial.signature } : opening, false);
