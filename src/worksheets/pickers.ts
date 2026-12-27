@@ -7,7 +7,7 @@ import { applyTeachingPreset, generationLevels, teachingPresetLabel } from '../a
 import { defaultGeneration, selectedSixteenthPatterns, type GenerationSettings } from '../apps/rhythm-walk/shared/generation.ts';
 import { defaultCountingPreferences, type CountingPreferences } from '../music/counting/preferences.ts';
 
-export async function noteChooser(change: (preset: Preset, signature: boolean) => void) {
+export async function noteChooser(change: (preset: Preset, signature: boolean) => boolean) {
   let storage: Storage | undefined;
   try { storage = window.localStorage; } catch { /* Presets stay in memory. */ }
   const { store } = await connectNotesStore(storage, navigator.locks);
@@ -17,9 +17,9 @@ export async function noteChooser(change: (preset: Preset, signature: boolean) =
   const apply = (source: PresetSource, show: boolean, save = false) => {
     const preset = normalizePreset(source, { legacySpellings: true });
     if (save) store.update(data => data.customPresets.push(source));
+    if (!change(preset, show)) return;
     current = source;
     signature = show;
-    change(preset, show);
   };
   const picker = rangePicker('worksheet-', (id, _adaptive, show) => {
     const source = findPresetSource(id, store.data.customPresets, 'catalog');

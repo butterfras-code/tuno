@@ -6,8 +6,8 @@ import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { initialRhythms, noteChooser, rhythmChooser, rhythmSummary } from './pickers.ts';
 import './style.css';
-import { clefs, defaultPreset } from '../apps/tunotes/domain/presets.ts';
-import { keyNames, spelling, type SpelledPitch } from '../apps/tunotes/domain/notation.ts';
+import { clefs, defaultPreset, stringInstruments, type Preset } from '../apps/tunotes/domain/presets.ts';
+import { diatonic, keyAccidental, keyNames, spelling, type SpelledPitch } from '../apps/tunotes/domain/notation.ts';
 import { ShuffledBag } from '../apps/tunotes/engine/practice.ts';
 import { generateExercise, type GenerationSettings } from '../apps/rhythm-walk/shared/generation.ts';
 import { meters } from '../apps/rhythm-walk/shared/meter.ts';
@@ -78,6 +78,25 @@ configure.onclick=()=>{
   configure.textContent=expanded?'Show preview':'Worksheet settings';
 };
 let pitches: SpelledPitch[] = [], scores: RhythmScore[] = [];
+// A Big 5 pool has exactly one written pitch per degree, ascending from the tonic.
+function stringBigFive(range: Preset) {
+  const first = range.pool[0];
+  return stringInstruments.some(i=>i.id===range.instrument) && !range.keyless &&
+    range.pool.length===5 && first && first.letter===range.key.tonic.letter &&
+    range.pool.every((pitch,index)=>diatonic(pitch)===diatonic(first)+index &&
+      pitch.accidental===keyAccidental(pitch.letter,range.key));
+}
+const keepOrder = input('keep-order');
+const orderHint = element('order-hint');
+function updateOrderHint() {
+  keepOrder.disabled = !stringBigFive(preset);
+  orderHint.textContent = keepOrder.disabled ? 'Choose a Big 5 range under Orchestra to match string parts.' :
+    keepOrder.checked ? 'Choose another Big 5 part in the same key. Shuffle starts a new order.' :
+    'Match Big 5 string parts in the same key.';
+}
+keepOrder.onchange=updateOrderHint;
+updateOrderHint();
+
 const page = element('page');
 const print = element('print') as HTMLButtonElement;
 const pdf = element('pdf') as HTMLButtonElement;
@@ -188,7 +207,10 @@ options.oninput=e=>{
 };
 input('answer').onchange=render;
 element('shuffle').onclick=()=>{
-  if (type==='notes') pitches=[]; else scores=[];
+  if (type==='notes') {
+    pitches=[];
+    updateOrderHint();
+  } else scores=[];
   render();
 };
 print.onclick=()=>window.print();
@@ -207,11 +229,22 @@ void document.fonts.ready.then(render);
 activate(readRoute());
 
 void noteChooser((next,show) => {
-  if (JSON.stringify(next.pool) !== JSON.stringify(preset.pool)) pitches=[];
+  if (keepOrder.checked) {
+    if (!stringBigFive(next) || next.key.fifths!==preset.key.fifths) {
+      orderHint.textContent = `Kept ${preset.name}. Choose a Big 5 string part in ${spelling(preset.key.tonic)} or turn off Keep question order to change ranges.`;
+      return false;
+    }
+    // Transfer all 30 degrees, including any hidden by the question count.
+    // The target supplies the written octave. Concert transposition never enters the score.
+    const degrees = pitches.map(pitch=>diatonic(pitch)-diatonic(preset.pool[0]!));
+    pitches = degrees.map(degree=>next.pool[degree]!);
+  } else if (JSON.stringify(next.pool) !== JSON.stringify(preset.pool)) pitches=[];
   preset=next;
   signature=show;
+  updateOrderHint();
   updateTitle();
   render();
+  return true;
 });
 rhythmChooser(generation,(next,prefs) => {
   if (JSON.stringify(next) !== JSON.stringify(generation)) scores=[];

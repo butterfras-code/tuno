@@ -159,6 +159,71 @@ try {
       await page.check('#answer');
       assert.deepEqual(await page.locator('.solution').allTextContents(),order.map(p=>['Do','Re','Mi','Fa','Sol','La','Ti']['CDEFGAB'.indexOf(p[0])]));
       await page.selectOption('#format','letters');
+      // P02/P10: the teacher can start with an existing sheet and cue the same question.
+      const keep = page.locator('#keep-order');
+      assert.ok(await keep.isDisabled());
+      assert.ok(!await keep.isChecked());
+      const chooseString = async (name,id) => {
+        await page.click('#notes button');
+        await page.locator('.range-picker-home').getByText('Orchestra').click();
+        await page.locator('dialog[open]').getByText(name,{exact:true}).click();
+        await page.click('[data-preset-id="'+id+'"]');
+        await valid();
+      };
+      const letters = () => page.locator('.solution').allTextContents();
+      await page.selectOption('#questions','10');
+      await page.uncheck('#date');
+      await chooseString('Cello','cello-starter');
+      const independent = await letters();
+      await chooseString('Viola','viola-starter');
+      assert.notDeepEqual(await letters(),independent);
+      await chooseString('Cello','cello-starter');
+      const shared = await letters();
+      assert.deepEqual(new Set(shared),new Set(['D','E','F♯','G','A']));
+      await keep.check();
+      for (const [name,id,octave,clef] of [
+        ['Cello','cello',3,'bass'], ['Viola','viola',4,'alto'],
+        ['Violin','violin',4,'treble'], ['Double bass','double-bass',3,'bass'],
+      ]) {
+        if (id!=='cello') await chooseString(name,id+'-starter');
+        const expected = shared.map(note=>note+octave);
+        assert.deepEqual(await sequence(),expected);
+        assert.deepEqual(await letters(),shared);
+        assert.ok(await page.isChecked('#name') && !await page.isChecked('#date'));
+        assert.equal(await page.locator('.staff-start').count(),2);
+        assert.equal(await page.locator('.staff-start .key-accidental').count(),4);
+        const glyph = page.locator('.staff-start > g:first-child').first();
+        assert.equal(await glyph.locator('circle').count(),clef==='bass'?2:0);
+        assert.equal(await glyph.locator('path').count(),clef==='alto'?2:1);
+        const sample = output+'/ensemble-'+id;
+        if (engine==='chromium') {
+          await page.pdf({path:sample+'-key.pdf',preferCSSPageSize:true});
+          const download = page.waitForEvent('download');
+          await page.click('#both');
+          await (await download).saveAs(sample+'-pair.pdf');
+        }
+        await page.uncheck('#answer');
+        assert.deepEqual(await sequence(),expected);
+        assert.deepEqual(await letters(),[]);
+        if (engine==='chromium') await page.pdf({path:sample+'.pdf',preferCSSPageSize:true});
+        await page.check('#answer');
+      }
+      const unchanged = await content();
+      await chooseString('Viola','viola-starter-g');
+      assert.equal(await content(),unchanged);
+      assert.match(await page.innerText('#order-hint'),/Kept Double bass/);
+      await page.click('#shuffle');
+      assert.notDeepEqual(await letters(),shared);
+      const shuffled = await letters();
+      await page.selectOption('#questions','30');
+      const extended = await letters();
+      assert.deepEqual(extended.slice(0,10),shuffled);
+      await chooseString('Viola','viola-starter');
+      assert.deepEqual(await letters(),extended);
+      await keep.uncheck();
+      await chooseString('Viola','viola-starter-g');
+      assert.deepEqual(new Set(await letters()),new Set(['G','A','B','C','D']));
+      await page.check('#date');
       await page.click('#notes button');
       await page.locator('.range-picker-home').getByText('Band').click();
       await page.locator('dialog[open]').getByText(/Clarinet/).first().click();

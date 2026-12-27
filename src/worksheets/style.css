@@ -34,6 +34,7 @@ main.worksheet-app { padding:0 0 32px;max-width:none;font:750 16px/1.4 var(--fon
 .worksheet-app :is(input:not([type=checkbox]),select) { display:block;width:100%;margin-top:5px;padding-inline:10px;box-shadow:none;font-weight:700;background:var(--sheet,var(--color-surface)) }
 .worksheet-app input[type=checkbox] { width:21px;height:21px;accent-color:var(--color-accent);vertical-align:middle;margin:5px }
 .print-actions,.worksheet-app .pair { display:flex;gap:10px;align-items:center;flex-wrap:wrap }
+.worksheet-app #order-hint { display:block;margin:-8px 0 14px }
 .worksheet-app .pair label { flex:1;min-width:110px }
 .worksheet-app article { min-width:0 }
 .print-actions { margin-bottom:18px;padding:12px;justify-content:flex-end }
