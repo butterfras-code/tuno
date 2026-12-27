@@ -138,7 +138,7 @@ Before removing it, every page that can receive a range has to refuse what it ca
 1. Keep unreadable rows safe. Done in slice 3a.
 2. Read version 1. Done in slice 3b.
 3. Read version 2. Done in slice 9D.
-4. Turn on writing. Done for beta in slice 9E, with [one switch](chromatic-tug.md#where-it-is-open). All three readers reached tuno.cc on 2026-12-26. tuno.cc waits for the maintainer.
+4. Turn on writing. Done for beta in slice 9E, with [one switch](chromatic-tug.md#where-it-is-open). All three readers reached tuno.cc on 2026-12-26. The maintainer opened it for tuno.cc the same day, from the next release.
 
 ## Protection
 

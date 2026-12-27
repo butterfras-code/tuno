@@ -1,8 +1,8 @@
 /** Where Chromatic Tug, its result screen and saving from it are open. This is the only place that decides.
  *
- * To open Tug on tuno.cc, change `production` to true. */
+ * To close Tug on tuno.cc, change `production` to false. Saved ranges stay on the device. */
 const open = {
-  production: false, // tuno.cc
+  production: true, // tuno.cc
   beta: true, // beta.tuno.cc
   preview: true, // The preview of a branch listed below
   development: true, // npm run dev
