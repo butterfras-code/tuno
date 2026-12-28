@@ -188,6 +188,10 @@
       padding: 0.65rem 0.75rem;
       margin: 0;
     }
+    .failures { margin: 0; padding-left: 1.1rem; font-size: 0.84rem; overflow-wrap: anywhere; }
+    .fix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .fix-row button, .fix-row .btn { min-height: 2.5rem; }
+    .prompt-box { width: 100%; min-height: 9rem; font: 0.78rem/1.4 ui-monospace, monospace; }
     .thumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .thumbs a { display: block; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); }
     .thumbs img { display: block; max-height: 92px; max-width: 160px; object-fit: cover; }
@@ -266,6 +270,9 @@
       previews: [],
       jobs: [],
       openLogs: new Set(),
+      openPrompts: new Set(),
+      prompts: new Map(),
+      fixNotes: new Map(),
       logCache: new Map(),
       token: localStorage.getItem('verifyd_token') || '',
     };
@@ -405,6 +412,49 @@
       `).join('');
     }
 
+    // A failed run and what to do about it.
+    const isDevRun = job => job.branch === 'dev' && [job.kind, job.groupKind].includes('dev-train');
+    const list = names => `<ul class="failures">${names.map(name => `<li>${esc(name)}</li>`).join('')}</ul>`;
+
+    function renderFailure(job) {
+      const failing = ((job.progress && job.progress.failures) || []).map(item => item.check);
+      const unsteady = (job.unsteady || []).length ? `<span class="muted">Unsteady, passed on the second try: ${esc(job.unsteady.join(', '))}</span>` : '';
+      if (job.status === 'queued' && job.firstFailures) return `<span class="muted">${job.firstFailures.length} failed. Running them once more before asking for you.</span>`;
+      if (job.status !== 'failed') return (failing.length ? list(failing) : '') + unsteady;
+      const fix = job.fix, prompt = state.prompts.get(job.id), note = state.fixNotes.get(job.id);
+      const thread = !isDevRun(job) ? ''
+        : fix && fix.status === 'started' ? (fix.link ? `<a class="btn btn-primary" href="${esc(fix.link)}" target="_blank" rel="noopener">Open fix thread</a>` : `<span>Fix thread started: ${esc(fix.title)}</span>`)
+        : `<button type="button" class="btn-primary" data-action="fix-thread" data-id="${esc(job.id)}" ${fix ? 'disabled' : ''}>${fix ? 'Starting…' : 'Start fix thread'}</button>`;
+      return `${list(failing)}${unsteady}
+        <div class="fix-row">${thread}
+          <button type="button" data-action="copy-prompt" data-id="${esc(job.id)}">Copy prompt</button>
+          ${note ? `<span class="muted" role="status">${esc(note)}</span>` : ''}
+        </div>
+        ${state.openPrompts.has(job.id) && prompt ? `<textarea class="prompt-box" readonly aria-label="Prompt to copy">${esc(prompt)}</textarea>` : ''}`;
+    }
+
+    async function loadPrompt(id) {
+      const res = await fetch(`/api/jobs/${encodeURIComponent(id)}/fix-prompt`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
+      return data.prompt;
+    }
+
+    // Browsers only offer the clipboard on https pages, and this one is not. Selecting and copying still works.
+    function copyText(text) {
+      const box = document.createElement('textarea');
+      box.value = text;
+      box.readOnly = true;
+      box.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.append(box);
+      box.select();
+      box.setSelectionRange(0, text.length);
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch { /* Shown for copying by hand. */ }
+      box.remove();
+      return copied;
+    }
+
     function renderJobs() {
       const container = $('jobs-list');
       if (!state.jobs.length) {
@@ -458,6 +508,7 @@
                 <div class="seg-run" style="width:${pct(running)}%"></div>
               </div>
             ` : ''}
+            ${renderFailure(job)}
             ${screenshots.length ? `
               <div class="thumbs">
                 ${screenshots.slice(0, 8).map(rel => {
@@ -500,6 +551,24 @@
       if (action === 'log') {
         if (state.openLogs.has(id)) { state.openLogs.delete(id); renderJobs(); }
         else { state.openLogs.add(id); renderJobs(); await loadLog(id); }
+      } else if (action === 'copy-prompt') {
+        try {
+          const prompt = await loadPrompt(id);
+          state.prompts.set(id, prompt);
+          const copied = copyText(prompt);
+          state.fixNotes.set(id, copied ? 'Copied. Paste it into a thread.' : 'Select the text below and copy it.');
+          if (!copied) state.openPrompts.add(id);
+        } catch (err) { state.fixNotes.set(id, err.message); }
+        renderJobs();
+      } else if (action === 'fix-thread') {
+        state.fixNotes.delete(id);
+        btn.disabled = true;
+        btn.textContent = 'Starting…';
+        const res = await authedFetch(`/api/jobs/${encodeURIComponent(id)}/fix-thread`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) state.fixNotes.set(id, data.error || `Failed (${res.status})`);
+        else if (job) job.fix = data.fix;
+        renderJobs();
       } else if (action === 'cancel') {
         await authedFetch(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
       } else if ((action === 'rerun' || action === 'fresh') && job) {

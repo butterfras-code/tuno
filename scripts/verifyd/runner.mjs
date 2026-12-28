@@ -171,7 +171,7 @@ const failureName = name => name.replace(/[^a-zA-Z0-9_.-]+/g, '-');
 
 /**
  * Copies the full log of every failed check into the job's artifacts. The next job clears the worktree, and the
- * originals with it. Returns the end of each browser check's log; rehearsals already print theirs. Checks in `seen`
+ * originals with it. Returns the end of each log; `print` is false for rehearsals, which print their own. Checks in `seen`
  * are skipped, and new ones added to it, so that this can run while the job does.
  */
 export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60, seen = new Set() } = {}) {
@@ -185,7 +185,7 @@ export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60, seen = n
   }
   const rehearsals = readJsonSafe(join(validation, 'rehearsals/summary.json'));
   for (const item of Array.isArray(rehearsals) ? rehearsals : rehearsals?.results ?? []) {
-    if (failed(item)) checks.set(`classroom: ${item.name}`, { log: join(validation, 'rehearsals', item.name.replace(/[^a-z0-9.-]+/gi, '-') + '.log') });
+    if (failed(item)) checks.set(`classroom: ${item.name}`, { log: join(validation, 'rehearsals', item.name.replace(/[^a-z0-9.-]+/gi, '-') + '.log'), print: false });
   }
   const tails = [];
   for (const [check, { log, print }] of checks) {
@@ -194,7 +194,7 @@ export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60, seen = n
     const file = `logs/${failureName(check)}.log`;
     mkdirSync(join(artifactDir, 'logs'), { recursive: true });
     cpSync(log, join(artifactDir, file));
-    if (print) tails.push({ check, file, tail: readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n') });
+    tails.push({ check, file, print, tail: readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n') });
   }
   return tails;
 }
@@ -469,8 +469,8 @@ export function createDefaultRunner({
     const seenFailures = new Set(), failures = [];
     // The job's own log also reaches the hub from another computer, whose copied files do not.
     const reportFailures = () => {
-      for (const { check, file, tail } of keepFailureLogs(worktreeDir, artifactDir, { seen: seenFailures })) {
-        emitLog(`${check} failed. Full log: ${join(artifactDir, file)}\n${tail.replace(/^/gm, '    ')}`);
+      for (const { check, file, print, tail } of keepFailureLogs(worktreeDir, artifactDir, { seen: seenFailures })) {
+        if (print) emitLog(`${check} failed. Full log: ${join(artifactDir, file)}\n${tail.replace(/^/gm, '    ')}`);
         // Enough for a waiting agent to start on it. The first few are plenty to carry with every update.
         failures.push({ check, ...(failures.length < 5 ? { tail: tail.split('\n').slice(-30).join('\n').slice(-3000) } : {}) });
       }

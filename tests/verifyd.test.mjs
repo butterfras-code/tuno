@@ -3,10 +3,11 @@ import test from 'node:test';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import http from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fixPrompt, fromDashboard, launchT3Thread } from '../scripts/verifyd/fixes.mjs';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
@@ -1094,9 +1095,10 @@ test('failure logs are kept with the job, outside the worktree that the next job
   ] }));
   writeFileSync(join(validation, 'rehearsals/summary.json'), JSON.stringify({ results: [{ name: 'tug-class.mjs turns', result: 'timed out' }] }));
   const kept = keepFailureLogs(worktree, artifacts, { lines: 2 });
-  assert.deepEqual(kept, [{ check: 'firefox: bad.mjs (1 of 2)', file: 'logs/firefox-bad.mjs-1-of-2-.log', tail: 'line 98\nline 99' }]);
+  assert.deepEqual(kept, [{ check: 'firefox: bad.mjs (1 of 2)', file: 'logs/firefox-bad.mjs-1-of-2-.log', print: true, tail: 'line 98\nline 99' },
+    { check: 'classroom: tug-class.mjs turns', file: 'logs/classroom-tug-class.mjs-turns.log', print: false, tail: 'class failure' }]);
   const seen = new Set();
-  assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 1);
+  assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 2);
   assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 0, 'each failure is reported once');
   rmSync(worktree, { recursive: true });
   assert.match(readFileSync(join(artifacts, 'logs/firefox-bad.mjs-1-of-2-.log'), 'utf8'), /^line 0\n/);
@@ -1352,4 +1354,108 @@ test('replacing a running job does not fail the next one', { skip: !existsSync('
   const second = await run({ id: 'two', kind: 'preview', sha: two, slug: 'x' }, {});
   assert.deepEqual([second.status, second.error], ['passed', undefined]);
   assert.ok(existsSync(join(home, 'churned')), 'the leftover was allowed to finish');
+});
+
+test('failed dev checks run once more, and what fails twice can be handed to one thread', async t => {
+  const runs = [], launched = [], failing = names => ({ total: 3, passed: 3 - names.length, failed: names.length, failures: names.map(check => ({ check, tail: `${check} broke` })) });
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), repoPath: makeTempDir(t), previewPortStart: 0,
+    launchThread: async options => { launched.push(options); if (launched.length === 1) throw new Error('T3 is closed'); return { threadId: 't1', link: 'https://example.com/t1' }; },
+    runner: async job => {
+      runs.push([job.sha[0], job.fresh]);
+      const again = runs.filter(([sha]) => sha === job.sha[0]).length > 1;
+      const names = { a: again ? ['chromium: two.mjs'] : ['firefox: one.mjs', 'chromium: two.mjs'], b: again ? [] : ['firefox: one.mjs'], c: ['chromium: two.mjs'], d: ['chromium: two.mjs'], e: [] }[job.sha[0]];
+      return { status: names.length || job.sha[0] === 'e' ? 'failed' : 'passed', sha: job.sha, elapsedMs: 1, progress: failing(names), error: 'stopped' };
+    },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const finish = async (sha, extra = {}) => {
+    const { jobId } = await daemon.enqueueJob({ kind: 'dev-train', branch: 'dev', sha: sha.repeat(40), ...extra });
+    await waitFor(() => daemon.getState().recentJobs.some(item => item.id === jobId && item.finishedAt));
+    return daemon.getState().recentJobs.find(item => item.id === jobId);
+  };
+  const press = (id, headers = { 'Content-Type': 'application/json' }) => fetch(`${srv.dashboardUrl}api/jobs/${id}/fix-thread`, { method: 'POST', headers, body: '{}' });
+
+  const twice = await finish('a', { fresh: true });
+  assert.deepEqual([twice.status, twice.unsteady, runs.filter(([sha]) => sha === 'a').map(([, fresh]) => fresh)], ['failed', ['firefox: one.mjs'], [true, false]]);
+  const { prompt } = await (await fetch(`${srv.dashboardUrl}api/jobs/${twice.id}/fix-prompt`)).json();
+  assert.match(prompt, /failed twice in a row/);
+  assert.match(prompt, /Leave these alone: firefox: one\.mjs/);
+  assert.equal((await press(twice.id, { 'Content-Type': 'text/plain' })).status, 403);
+  assert.equal((await press(twice.id, { 'Content-Type': 'application/json', Origin: 'https://elsewhere.example' })).status, 403);
+  assert.equal(launched.length, 0);
+  assert.equal((await press(twice.id)).status, 502, 'a failed start can be tried again');
+  assert.equal((await press(twice.id)).status, 200);
+  assert.equal((await press(twice.id)).status, 200);
+  assert.equal(launched.length, 2, 'one thread for one run');
+  assert.equal(launched[1].prompt, prompt);
+  assert.match(launched[1].branch, /^fix\/dev-a{8}-/);
+
+  assert.equal((await finish('c')).fix?.link, 'https://example.com/t1', 'the same failure on a later commit has its thread');
+  const steady = await finish('b');
+  assert.deepEqual([steady.status, steady.unsteady], ['passed', ['firefox: one.mjs']]);
+  assert.equal((await finish('d')).fix, null, 'dev has passed since, so this is a new failure');
+  await finish('e');
+  assert.equal(runs.filter(([sha]) => sha === 'e').length, 1, 'a run that stopped before its checks is not repeated');
+
+  const branch = await daemon.enqueueJob({ kind: 'smart', branch: 'feat/x', sha: 'c'.repeat(40) });
+  await waitFor(() => daemon.getState().recentJobs.some(item => item.id === branch.jobId && item.finishedAt));
+  assert.equal(runs.filter(([sha]) => sha === 'c').length, 3, 'only dev runs again by itself');
+  assert.equal((await press(branch.jobId)).status, 409);
+});
+
+test('another computer’s failed dev checks also run once more', async t => {
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true,
+    runner: async job => ({ status: 'passed', sha: job.sha, elapsedMs: 1 }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const post = async (path, body) => (await fetch(`${srv.dashboardUrl}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  await post('api/workers/heartbeat', { workerId: 'w', name: 'laptop', status: 'idle' });
+  const { jobs } = await post('api/jobs', { kind: 'dev-train', branch: 'dev', sha: 'a'.repeat(40) });
+  const leg = daemon.getState().recentJobs.concat(daemon.getState().queuedJobs, daemon.getState().activeJobs).find(item => item.kind === 'classroom-only');
+  assert.ok(leg, JSON.stringify(jobs));
+  const claim = () => post('api/workers/claim', { workerId: 'w', name: 'laptop', kinds: ['classroom-only'] });
+  const current = () => daemon.getState().recentJobs.concat(daemon.getState().queuedJobs, daemon.getState().activeJobs).find(item => item.id === leg.id);
+  const progress = { total: 1, passed: 0, failed: 1, failures: [{ check: 'classroom: tug' }] };
+  if (!(await claim()).job) return t.skip('the hub took this part itself');
+  await post(`api/workers/jobs/${leg.id}/complete`, { workerId: 'w', status: 'failed', progress });
+  await waitFor(() => current().finishedAt || current().workerId !== 'w' || current().status === 'queued');
+  assert.deepEqual(current().firstFailures, ['classroom: tug']);
+});
+
+test('the prompt names the commands that repeat each failure', () => {
+  const prompt = fixPrompt([{ id: 'j', kind: 'verify-only', groupKind: 'dev-train', branch: 'dev', sha: 'a'.repeat(40), progress: { failures: [
+    { check: 'firefox: board-day-browser-check.mjs (2 of 3)', tail: 'width 266/263' }, { check: 'firefox: board-day-browser-check.mjs (1 of 3)' }, { check: 'classroom: tug-rehearsal' },
+  ] } }], { baseUrl: 'http://hub:7777', lastGreenDev: { sha: 'b'.repeat(40) }, merges: ['abc1234 Merge #1'] });
+  assert.match(prompt, /^ {3}node scripts\/browser-suite\.mjs --fresh --engine firefox --check board-day-browser-check\.mjs$/m);
+  assert.match(prompt, /^ {3}node classroom\/rehearse\.mjs --fresh tug-rehearsal$/m);
+  assert.match(prompt, /Merged since dev last passed \(b{10}\):\n- abc1234 Merge #1/);
+  assert.match(prompt, /width 266\/263/);
+  assert.match(prompt, /draft pull request into dev/);
+});
+
+test('only the dashboard itself can start a thread', () => {
+  const json = { 'content-type': 'application/json' };
+  assert.equal(fromDashboard({ ...json, host: '100.125.52.13:7777', origin: 'http://100.125.52.13:7777' }), true);
+  assert.equal(fromDashboard({ ...json, host: 'desk.tail1.ts.net:7777', origin: 'http://desk.tail1.ts.net:7777' }), true);
+  assert.equal(fromDashboard({ ...json, host: '100.125.52.13:7777', origin: 'https://evil.example' }), false);
+  assert.equal(fromDashboard({ ...json, host: 'evil.example:7777', origin: 'http://evil.example:7777' }), false, 'a name pointed at this computer');
+  assert.equal(fromDashboard({ ...json, host: '100.125.52.13:7777', origin: 'null' }), false);
+});
+
+test('T3 gets the prompt on stdin, and its own reason when it refuses', async t => {
+  const dir = makeTempDir(t), t3 = join(dir, 't3');
+  await execFileAsync('git', ['init', '-q'], { cwd: dir });
+  writeFileSync(t3, `#!/bin/sh\nif [ "$2" = list ]; then echo '[{"threadId":"t9","title":"Fix","link":"https://example.com/t9"}]'; exit; fi\n[ -z "$REFUSE" ] || { echo "No server is running" >&2; exit 1; }\nprintf '%s|' "$@" > args; cat > stdin; echo '{"threadId":"t9"}'\n`);
+  chmodSync(t3, 0o755);
+  const options = { title: 'Fix', branch: 'fix/x', prompt: 'line one\n$(echo no) "quotes"\n', repoPath: dir, env: { TUNO_VERIFYD_T3: t3 } };
+  assert.deepEqual(await launchT3Thread(options), { threadId: 't9', link: 'https://example.com/t9' });
+  assert.equal(readFileSync(join(dir, 'stdin'), 'utf8'), options.prompt);
+  assert.match(readFileSync(join(dir, 'args'), 'utf8'), /^thread\|start\|--json\|--title\|Fix\|--worktree\|origin\/dev\|--branch\|fix\/x\|.+\|-\|$/);
+  process.env.REFUSE = '1';
+  t.after(() => { delete process.env.REFUSE; });
+  await assert.rejects(launchT3Thread(options), /No server is running/);
 });
