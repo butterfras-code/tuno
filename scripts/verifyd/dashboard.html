@@ -53,6 +53,7 @@
     .desk h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--soft); }
     .desk p { margin: 0; overflow-wrap: anywhere; }
     .desk b { font-weight: 700; }
+    .task + .task { margin-top: 12px; }
     .bar { display: flex; height: 8px; margin: 7px 0 4px; border-radius: 4px; background: var(--dip); overflow: hidden; }
     .bar i { background: var(--good); transition: width .4s; }
     .bar i + i { background: var(--bad); }
@@ -373,12 +374,17 @@
       document.title = `${title} · Checks`;
     }
     function drawDesks(runs) {
-      const byJob = new Map(runs.flatMap(run => run.parts.map(job => [job.id, [run, job]])));
-      const desks = state.workers.map(worker => {
-        const [run, job] = byJob.get(worker.activeJobId) ?? [], p = job?.progress || {}, off = worker.status === 'offline' ? 'Offline' : worker.status === 'paused' ? `Paused, ${worker.pauseReason === 'battery' || !worker.pauseReason ? 'on battery' : worker.pauseReason}` : 'Free';
-        return [worker.id, `<div class="desk"><h2>${worker.role === 'local' ? 'Desktop' : esc(worker.name || worker.id)}</h2>${job ? `<p><b>${esc(run.branch)}</b> ${esc(KINDS[job.kind] ?? job.kind).toLowerCase()} check</p>
+      // The jobs say who runs them. A computer's own record of it can be older, and the desktop can run two at once.
+      const running = runs.flatMap(run => run.parts.filter(job => job.status === 'running').map(job => [run, job]));
+      const task = ([run, job]) => {
+        const p = job.progress || {};
+        return `<div class="task"><p><b>${esc(run.branch)}</b> ${esc(KINDS[job.kind] ?? job.kind).toLowerCase()} check${job.passing ? ', passing' : ''}</p>
           <div class="bar"><i style="width:${p.total ? p.passed / p.total * 100 : 0}%"></i><i style="width:${p.total ? p.failed / p.total * 100 : 0}%"></i></div>
-          <p class="note">${p.total ? `${(p.passed || 0) + (p.failed || 0)} of ${p.total}${p.failed ? `, ${p.failed} failed` : ''}, ` : ''}<span data-since="${at(job.startedAt)}">${took(Date.now() - at(job.startedAt))}</span></p>` : `<p>${esc(off)}</p>`}</div>`];
+          <p class="note">${p.total ? `${(p.passed || 0) + (p.failed || 0)} of ${p.total}${p.failed ? `, ${p.failed} failed` : ''}, ` : ''}<span data-since="${at(job.startedAt)}">${took(Date.now() - at(job.startedAt))}</span></p></div>`;
+      };
+      const desks = state.workers.map(worker => {
+        const own = running.filter(([, job]) => job.workerId === worker.id).sort(([, a], [, b]) => !!a.passing - !!b.passing), off = worker.status === 'offline' ? 'Offline' : worker.status === 'paused' ? `Paused, ${worker.pauseReason === 'battery' || !worker.pauseReason ? 'on battery' : worker.pauseReason}` : 'Free';
+        return [worker.id, `<div class="desk"><h2>${worker.role === 'local' ? 'Desktop' : esc(worker.name || worker.id)}</h2>${own.map(task).join('') || `<p>${esc(off)}</p>`}</div>`];
       });
       const waiting = runs.filter(run => run.status === 'queued').reverse();
       if (waiting.length) desks.push(['waiting', `<p class="waiting">Waiting: ${waiting.map(run => `<b>${esc(run.branch)}</b> ${esc(run.name.toLowerCase())}`).join(', ')}</p>`]);

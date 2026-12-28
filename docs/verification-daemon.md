@@ -1,6 +1,6 @@
 # Verification Daemon (`tuno-verifyd`)
 
-`tuno-verifyd` is an always-on background verification daemon and multi-port live preview hub for tUno. It runs builds, checks, and classroom rehearsals in a single isolated detached git worktree under `~/.cache/tuno-verifyd/worktree/`, keeps root-relative branch previews live on dedicated ports (`7801–7820`), serves a real-time SSE dashboard at `/`, and shares `Evidence` cache records with laptops over Tailscale.
+`tuno-verifyd` is an always-on background verification daemon and multi-port live preview hub for tUno. It runs builds, checks, and classroom rehearsals in an isolated detached git worktree under `~/.cache/tuno-verifyd/worktree/`, keeps root-relative branch previews live on dedicated ports (`7801–7820`), serves a real-time SSE dashboard at `/`, and shares `Evidence` cache records with laptops over Tailscale.
 
 ## Quick start (local)
 
@@ -99,7 +99,7 @@ How opportunistic execution works:
 
 Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (default `2000`), `--home <path>` (default `~/.cache/tuno-verifyd-worker`), `--token <secret>` (or `TUNO_VERIFYD_TOKEN`).
 
-- **Commits another computer cannot fetch**: a commit that no `origin` branch contains stays on the hub, and a `full` job for it is not split. If a remote worker still cannot find a commit, the hub takes the job back instead of failing it. Push first when you want the laptop's help.
+- **Commits that are not on GitHub**: the hub hands them to the other computer itself, as a git pack of what `origin/dev` does not have (`handover.mjs`). A `full` job for such a commit is not split. If a remote worker cannot get a commit, the hub takes the job back instead of failing it.
 
 ## Speed, turns and failure logs
 
@@ -107,7 +107,8 @@ Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (
 - **Reuse**: a saved pass counts until a file that check used changes. Opening a page saves the whole suite for offline use, which would tie every check to every app. Only the checks in `offlineCopyChecks` (`scripts/test-browsers.mjs`) get an offline copy; in the others, saving never finishes, as on a first visit. Add a check there when it tests offline use or updates. A unit test catches the usual signs of one that is missing.
 - **Closest checks first**: a `smart` job starts with up to eight checks that are most specific to the diff, before the timing checks that must run alone (`closestChecks` in `smart-check.mjs`).
 - **Turns**: a job's turn is when it was queued plus how long it should take (`turns.mjs`). Small jobs pass big ones, but only when queued that soon after, so nothing waits forever.
-- **A free computer**: while a second computer is online, big jobs run one at a time, so quick checks do not wait for them. A big job is held for ten minutes at most, so that a slow computer does not hold up the rest. An unpushed commit must stay on the hub and can still wait.
+- **A free computer**: while a second computer is online, big jobs run one at a time, so quick checks do not wait for them. A big job is held for ten minutes at most, so that a slow computer does not hold up the rest.
+- **Passing lane**: when the hub is busy with a longer job, one `quick` at a time runs beside it, in `~/.cache/tuno-verifyd/worktree-passing/`. A free second computer gets five seconds to take it first. It waits for a check that must run alone to end, and then goes through in one turn; the longer job's next such check waits for it. It runs three browser checks at a time, and its typecheck, unit tests and build at low priority.
 - **Restarts**: the queue survives a restart of the hub. A job it was running starts again and reuses the checks that passed; a job on another computer carries on.
 - **`dev`**: `--watch-dev` looks for new commits even while other jobs run, and queues one `dev-train` in turn. Merges that land meanwhile are covered by the next one.
 - **Failure logs**: the full log of each failed check is kept in `~/.cache/tuno-verifyd/artifacts/<job>/logs/` on the computer that ran it, and served by the hub for its own jobs. The last 60 lines of each failed browser check also appear in the job's log as soon as the check fails.
@@ -171,6 +172,7 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 | `POST` | `/api/jobs/:id/cancel` | Cancel queued or running job (auth if token set) |
 | `GET` | `/api/jobs/:id/fix-prompt` | A failed run as a prompt for an agent |
 | `POST` | `/api/jobs/:id/fix-thread` | Start a T3 thread on a failed `dev` run; same-origin JSON requests only (auth if token set) |
+| `GET` | `/api/jobs/:id/commit` | A commit that is not on GitHub, as a git pack, while another computer checks it (auth if token set) |
 | `GET` | `/api/jobs/:id/log` | Log tail (`?tail=<bytes>`) |
 | `GET` | `/api/jobs/:id/artifacts/*` | Serve validation JSON & failure screenshots (traversal-guarded) |
 | `GET` | `/api/workers` | List desktop local + remote workers and `leaseMs` |

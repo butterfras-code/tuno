@@ -3,11 +3,14 @@
 //
 // The daemon runs its own copy of this file inside the checkout under test, so it also works for commits from before it.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, fstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { planSmartCheck, selectBrowserChecks } from '../smart-check.mjs';
+import { VerificationPool } from '../verification-runner.mjs';
+import { canMovePool } from './more-runners.mjs';
 
 const MOST = 8, ENOUGH = 4;
 
@@ -34,8 +37,35 @@ export function changedSince(root, base) {
   } catch { return { files: branch, branch }; } // This computer may not have that commit.
 }
 
+/**
+ * Runs a command as one of the checks of the longer job beside it, so never during a check that must run alone. The
+ * whole quick check is one such turn: it waits for at most one of those, and then goes through without waiting again.
+ */
+export async function takeTurn(command, args, { pool: options, env } = {}) {
+  // The pool starts a process group of its own, which a stopped job would otherwise leave behind.
+  const controller = new AbortController(), abort = () => controller.abort(), signals = ['SIGTERM', 'SIGINT'];
+  for (const signal of signals) process.on(signal, abort);
+  const pool = new VerificationPool({ ...options, signal: controller.signal });
+  const directory = mkdtempSync(join(tmpdir(), 'tuno-quick-'));
+  // The daemon gives a job its log file as output. Write there at once, so that the log can be followed.
+  const live = fstatSync(1).isFile(), log = live ? '/dev/stdout' : join(directory, 'log');
+  try {
+    const outcome = await pool.run({ command, args, env: { ...env, TUNO_VERIFYD_POOL: join(directory, 'pool') } }, log, join(directory, 'started'));
+    if (!live) process.stdout.write(readFileSync(log, 'utf8'));
+    if (outcome.waitMs > 1000) console.log(`Waited ${(outcome.waitMs / 1000).toFixed(0)}s for the check that had to run alone.`);
+    return outcome.result === 'passed';
+  } finally {
+    for (const signal of signals) process.off(signal, abort);
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { base: { type: 'string' }, fresh: { type: 'boolean', default: false } } });
+  const { values } = parseArgs({ options: { base: { type: 'string' }, fresh: { type: 'boolean', default: false }, passing: { type: 'boolean', default: false } } });
+  if (values.passing && !process.env.TUNO_VERIFYD_POOL && canMovePool(readFileSync('scripts/verification-runner.mjs', 'utf8'))) {
+    if (!await takeTurn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)])) process.exitCode = 1;
+    return;
+  }
   const root = process.cwd(), started = Date.now();
   const load = file => import(pathToFileURL(join(root, 'scripts', file)));
   const { browserChecks } = await load('browser-checks.mjs');
@@ -60,11 +90,13 @@ async function main() {
     run('git', 'diff', '--check', 'origin/dev...HEAD');
     return done('Documentation only.');
   }
+  // Beside a longer job, these can use whatever processor time its checks leave.
+  const yielding = (command, ...args) => values.passing ? run('nice', '-n', '10', command, ...args) : run(command, ...args);
   // Even a commit that only merges dev should still compile and build.
-  run('npm', 'run', 'typecheck');
-  if (plan.unit.mode === 'full') run('npm', 'test');
-  else if (plan.unit.tests.length) run(process.execPath, '--test', ...plan.unit.tests);
-  run('npm', 'run', 'build:official');
+  yielding('npm', 'run', 'typecheck');
+  if (plan.unit.mode === 'full') yielding('npm', 'test');
+  else if (plan.unit.tests.length) yielding(process.execPath, '--test', ...plan.unit.tests);
+  yielding('npm', 'run', 'build:official');
 
   // The build tells which pages a file ends up in, so choose after it.
   const selected = selectBrowserChecks(root, present, { active });
@@ -72,8 +104,12 @@ async function main() {
   const checks = quickChecks(selected, { own, alone: exclusiveChecks });
   if (checks.length) {
     const suite = readFileSync(join(root, 'scripts/browser-suite.mjs'), 'utf8');
+    if (process.env.TUNO_VERIFYD_POOL) {
+      process.env.TUNO_VERIFYD_CHECKOUT = realpathSync(root);
+      process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, `--import=${new URL('./more-runners.mjs', import.meta.url).href}`].filter(Boolean).join(' ');
+    }
     run(process.execPath, 'scripts/browser-suite.mjs', '--engine', 'chromium',
-      ...(values.fresh ? ['--fresh'] : []), ...(suite.includes('wholeMachine') ? ['--whole-machine'] : []), ...checks.flatMap(name => ['--check', name]));
+      ...(values.fresh ? ['--fresh'] : []), ...(!values.passing && suite.includes('wholeMachine') ? ['--whole-machine'] : []), ...checks.flatMap(name => ['--check', name]));
   }
   done(`Ran ${checks.length} of the ${selected.checks.length} browser checks this change can affect, and no class rehearsals.`);
 }

@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
+import { packCommit } from './handover.mjs';
 import { createDefaultRunner } from './runner.mjs';
 import { estimateSmartMinutes, holdMs, inTurn, lastPassedSha, usualMinutes, VALID_KINDS } from './turns.mjs';
 import {
@@ -236,7 +237,8 @@ export function createVerifydServer({
   let actualPort = port;
   let baseUrl = formatBaseUrl(host, port);
   let activeJob = null;
-  let activeController = null;
+  let passingJob = null; // A quick check that runs beside a longer job on this computer.
+  const controllers = new Map(); // Of the jobs running here, by job id.
   let pumping = false;
   let closing = false;
   let pollingDev = false;
@@ -244,6 +246,7 @@ export function createVerifydServer({
   let keepaliveTimer = null;
   let leaseTimer = null;
   let graceTimer = null;
+  let passingTimer = null;
   let lastPolledDevSha = state.lastGreenDev?.sha ?? null;
 
   const persist = () => {
@@ -286,6 +289,14 @@ export function createVerifydServer({
     previewHub: hub,
     ghStatus,
   });
+  const passingRunner = runner ?? createDefaultRunner({
+    repoPath,
+    home,
+    evidenceStore,
+    previewHub: hub,
+    ghStatus,
+    passing: true,
+  });
 
   function getWorkersList() {
     const localWorker = {
@@ -305,12 +316,13 @@ export function createVerifydServer({
     return [localWorker, ...remotes];
   }
 
-  function hasAvailableRemoteWorker({ idleOnly = false } = {}) {
+  function hasAvailableRemoteWorker({ idleOnly = false, handover = false } = {}) {
     const ts = now();
     for (const worker of remoteWorkers.values()) {
       if (worker.status !== 'online' || worker.paused) continue;
       if (ts - worker.lastSeenMs > effectiveLeaseMs) continue;
       if (idleOnly && worker.activeJobId) continue;
+      if (handover && !worker.handover) continue;
       return true;
     }
     return false;
@@ -373,6 +385,7 @@ export function createVerifydServer({
     pinnedToHub = false,
     remoteEligible = false,
     preferRemote = false,
+    handover = false,
   }) {
     return {
       id,
@@ -392,6 +405,8 @@ export function createVerifydServer({
       pinnedToHub: Boolean(pinnedToHub),
       remoteEligible: Boolean(remoteEligible),
       preferRemote: Boolean(preferRemote),
+      handover: Boolean(handover),
+      passing: false,
       workerId: null,
       workerName: null,
       attempts: 0,
@@ -440,8 +455,8 @@ export function createVerifydServer({
         if (!differentSha) continue;
         existing.supersededBy = newJobId;
         supersededJobIds.push(existing.id);
-        if (activeJob?.id === existing.id) {
-          activeController?.abort();
+        if (controllers.has(existing.id)) {
+          controllers.get(existing.id).abort();
         } else if (existing.workerId && existing.workerId !== 'local') {
           existing.status = 'cancelled';
           existing.phase = 'cancelled';
@@ -606,7 +621,8 @@ export function createVerifydServer({
       };
     }
 
-    const pinnedToHub = !fetchable || kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only';
+    const handover = !fetchable && REMOTE_ELIGIBLE_KINDS.has(kind) && /^[a-f0-9]{40}$/.test(sha);
+    const pinnedToHub = (!fetchable && !handover) || kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only';
     const remoteEligible = REMOTE_ELIGIBLE_KINDS.has(kind) && !pinnedToHub;
     const job = makeJobRecord({
       id: primaryId,
@@ -624,6 +640,7 @@ export function createVerifydServer({
       pinnedToHub,
       remoteEligible,
       preferRemote: false,
+      handover,
     });
 
     state.jobs.unshift(job);
@@ -688,7 +705,41 @@ export function createVerifydServer({
     return { job: null, waitMs: shortestWait };
   }
 
+  /**
+   * A quick check passes a longer job that is running here: it runs beside it, in a folder of its own. One at a time,
+   * and a free computer gets the first chance, because it would not have to share.
+   */
+  function pickPassingJob() {
+    if (!activeJob || activeJob.kind === 'quick' || passingJob) return { job: null, waitMs: null };
+    const ts = now();
+    let waitMs = null;
+    for (const job of inTurn(state.jobs)) {
+      if (job.kind !== 'quick') continue;
+      const left = remoteClaimGraceMs - (ts - Date.parse(job.queuedAt || ''));
+      if (left > 0 && job.remoteEligible && hasAvailableRemoteWorker({ idleOnly: true, handover: job.handover })) {
+        waitMs = Math.min(waitMs ?? left, left);
+        continue;
+      }
+      return { job, waitMs: null };
+    }
+    return { job: null, waitMs };
+  }
+
+  async function startPassing() {
+    if (closing) return;
+    const { job, waitMs } = pickPassingJob();
+    clearTimeout(passingTimer);
+    if (waitMs !== null) {
+      passingTimer = setTimeout(() => { void startPassing(); }, Math.max(25, waitMs));
+      passingTimer.unref?.();
+    }
+    if (!job) return;
+    await runHere(job, { passing: true });
+    setImmediate(() => { void processQueue(); });
+  }
+
   async function processQueue() {
+    void startPassing();
     if (pumping || closing) return;
     pumping = true;
     try {
@@ -698,84 +749,97 @@ export function createVerifydServer({
           if (waitMs !== null) scheduleGraceWake(waitMs);
           break;
         }
-        activeJob = next;
-        activeController = new AbortController();
-        next.base = lastPassedSha(next, state.jobs);
-        next.status = 'running';
-        next.phase = 'starting';
-        next.workerId = 'local';
-        next.workerName = localWorkerName;
-        next.attempts = (next.attempts || 0) + 1;
-        next.leaseExpiresAt = null;
-        next.startedAt = new Date(now()).toISOString();
-        persist();
-        broadcast('job:started', next);
-
-        const startedMs = now();
-        let outcome;
-        try {
-          outcome = await jobRunner(next, {
-            signal: activeController.signal,
-            onPhase: phase => {
-              if (next.status !== 'running') return;
-              next.phase = phase;
-              broadcast('job:progress', { id: next.id, phase, progress: next.progress });
-            },
-            onProgress: progress => {
-              next.progress = progress;
-              broadcast('job:progress', { id: next.id, phase: next.phase, progress });
-            },
-          });
-        } catch (err) {
-          outcome = {
-            status: activeController.signal.aborted ? 'cancelled' : 'failed',
-            error: err?.message || String(err),
-            elapsedMs: now() - startedMs,
-          };
-        }
-
-        const wasAborted = activeController.signal.aborted;
-        if (closing && wasAborted && !next.supersededBy && outcome?.status !== 'passed') {
-          // Stopping the service interrupts the job; it does not answer it. It runs again after the restart.
-          persist();
-          break;
-        }
-        const finalStatus = wasAborted && outcome?.status !== 'passed'
-          ? 'cancelled'
-          : (outcome?.status || 'failed');
-
-        next.status = finalStatus;
-        next.phase = finalStatus;
-        next.finishedAt = new Date(now()).toISOString();
-        next.elapsedMs = outcome?.elapsedMs ?? (now() - startedMs);
-        if (outcome?.sha) next.sha = outcome.sha;
-        if (outcome?.progress) next.progress = outcome.progress;
-        if (outcome?.artifacts) next.artifacts = outcome.artifacts;
-        if (finalStatus === 'failed' && rerunOnce(next)) {
-          activeJob = null;
-          activeController = null;
-          persist();
-          continue;
-        }
-        if (outcome?.preview?.url) next.previewUrl = outcome.preview.url;
-        next.error = finalStatus === 'passed'
-          ? null
-          : (outcome?.error || (next.supersededBy ? `Superseded by ${next.supersededBy}` : (finalStatus === 'cancelled' ? 'Cancelled' : 'Verification failed')));
-
-        if (finalStatus !== 'passed' && !closing) {
-          await hub.releaseIfUnpublished(next.slug);
-        }
-
-        noteResult(next);
-        maybeStampGreenDev(next, outcome);
-
-        activeJob = null;
-        activeController = null;
-        persist();
-        broadcast(finalStatus === 'cancelled' ? 'job:cancelled' : 'job:finished', next);
+        const run = runHere(next);
+        void startPassing(); // A quick check may have been waiting behind this one.
+        await run;
       }
     } finally {
       pumping = false;
+    }
+  }
+
+  async function runHere(next, { passing = false } = {}) {
+    const controller = new AbortController();
+    const leave = () => {
+      controllers.delete(next.id);
+      if (passing) { if (passingJob === next) passingJob = null; } else if (activeJob === next) activeJob = null;
+    };
+    controllers.set(next.id, controller);
+    if (passing) passingJob = next; else activeJob = next;
+    try {
+      next.base = lastPassedSha(next, state.jobs);
+      next.status = 'running';
+      next.phase = 'starting';
+      next.passing = passing;
+      next.workerId = 'local';
+      next.workerName = localWorkerName;
+      next.attempts = (next.attempts || 0) + 1;
+      next.leaseExpiresAt = null;
+      next.startedAt = new Date(now()).toISOString();
+      persist();
+      broadcast('job:started', next);
+
+      const startedMs = now();
+      let outcome;
+      try {
+        outcome = await (passing ? passingRunner : jobRunner)(next, {
+          signal: controller.signal,
+          onPhase: phase => {
+            if (next.status !== 'running') return;
+            next.phase = phase;
+            broadcast('job:progress', { id: next.id, phase, progress: next.progress });
+          },
+          onProgress: progress => {
+            next.progress = progress;
+            broadcast('job:progress', { id: next.id, phase: next.phase, progress });
+          },
+        });
+      } catch (err) {
+        outcome = {
+          status: controller.signal.aborted ? 'cancelled' : 'failed',
+          error: err?.message || String(err),
+          elapsedMs: now() - startedMs,
+        };
+      }
+
+      const wasAborted = controller.signal.aborted;
+      if (closing && wasAborted && !next.supersededBy && outcome?.status !== 'passed') {
+        // Stopping the service interrupts the job; it does not answer it. It runs again after the restart.
+        persist();
+        return;
+      }
+      const finalStatus = wasAborted && outcome?.status !== 'passed'
+        ? 'cancelled'
+        : (outcome?.status || 'failed');
+
+      next.status = finalStatus;
+      next.phase = finalStatus;
+      next.finishedAt = new Date(now()).toISOString();
+      next.elapsedMs = outcome?.elapsedMs ?? (now() - startedMs);
+      if (outcome?.sha) next.sha = outcome.sha;
+      if (outcome?.progress) next.progress = outcome.progress;
+      if (outcome?.artifacts) next.artifacts = outcome.artifacts;
+      if (finalStatus === 'failed' && rerunOnce(next)) {
+        persist();
+        return;
+      }
+      if (outcome?.preview?.url) next.previewUrl = outcome.preview.url;
+      next.error = finalStatus === 'passed'
+        ? null
+        : (outcome?.error || (next.supersededBy ? `Superseded by ${next.supersededBy}` : (finalStatus === 'cancelled' ? 'Cancelled' : 'Verification failed')));
+
+      if (finalStatus !== 'passed' && !closing) {
+        await hub.releaseIfUnpublished(next.slug);
+      }
+
+      noteResult(next);
+      maybeStampGreenDev(next, outcome);
+
+      leave();
+      persist();
+      broadcast(finalStatus === 'cancelled' ? 'job:cancelled' : 'job:finished', next);
+    } finally {
+      leave();
     }
   }
 
@@ -932,6 +996,8 @@ export function createVerifydServer({
       worker.lastSeenAt = new Date(ts).toISOString();
     }
 
+    worker.handover = body.handover === true;
+
     if (worker.paused || worker.activeJobId) {
       broadcast('worker:updated', publicWorker(worker));
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
@@ -939,7 +1005,7 @@ export function createVerifydServer({
 
     const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub && holdMs(job, state.jobs, computers(), ts) === 0
       // A computer that has not been updated yet would fail a kind it does not know.
-      && (job.kind !== 'quick' || body.kinds?.includes?.('quick')));
+      && (job.kind !== 'quick' || body.kinds?.includes?.('quick')) && (!job.handover || worker.handover));
     // Prioritize split legs marked preferRemote before general PR jobs.
     const next = candidates.find(job => job.preferRemote) ?? candidates[0] ?? null;
     if (!next) {
@@ -950,6 +1016,7 @@ export function createVerifydServer({
     next.base = lastPassedSha(next, state.jobs);
     next.status = 'running';
     next.phase = 'claimed';
+    next.passing = false;
     next.workerId = worker.id;
     next.workerName = worker.name;
     next.attempts = (next.attempts || 0) + 1;
@@ -1067,6 +1134,7 @@ export function createVerifydServer({
           paused,
           pauseReason: paused ? (body.pauseReason || 'battery') : null,
           activeJobId,
+          handover: existing?.handover ?? false,
           lastSeenMs: ts,
           lastSeenAt: new Date(ts).toISOString(),
         };
@@ -1348,8 +1416,8 @@ export function createVerifydServer({
           sendJson(res, 200, { ok: true, job });
           return;
         }
-        if (job.status === 'running' && activeJob?.id === job.id) {
-          activeController?.abort();
+        if (job.status === 'running' && controllers.has(job.id)) {
+          controllers.get(job.id).abort();
           sendJson(res, 200, { ok: true, job, cancelling: true });
           return;
         }
@@ -1386,6 +1454,18 @@ export function createVerifydServer({
         if (!tokenMatches(authToken, req.headers.authorization)) { sendJson(res, 401, { error: 'Unauthorized' }); return; }
         if (!fromDashboard(req.headers)) { sendJson(res, 403, { error: 'Use the dashboard to start a thread' }); return; }
         sendJson(res, 200, { ok: true, fix: await startFixThread(job) });
+        return;
+      }
+
+      // A commit that is not on GitHub, for the computer that is checking it
+      const commitMatch = /^\/api\/jobs\/([^/]+)\/commit$/.exec(rawPathname);
+      if (method === 'GET' && commitMatch) {
+        if (!tokenMatches(authToken, req.headers.authorization)) { sendJson(res, 401, { error: 'Unauthorized' }); return; }
+        const job = state.jobs.find(item => item.id === safeDecode(commitMatch[1]));
+        if (!job?.handover || job.status !== 'running') { sendJson(res, 404, { error: 'No commit to hand over' }); return; }
+        const pack = await packCommit(repoPath, job.sha);
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': pack.length });
+        res.end(pack);
         return;
       }
 
@@ -1548,7 +1628,8 @@ export function createVerifydServer({
     if (keepaliveTimer) { clearInterval(keepaliveTimer); keepaliveTimer = null; }
     if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null; }
     if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
-    activeController?.abort();
+    if (passingTimer) { clearTimeout(passingTimer); passingTimer = null; }
+    for (const controller of controllers.values()) controller.abort();
     for (const client of sseClients) {
       try { client.end(); } catch { /* ignore */ }
     }

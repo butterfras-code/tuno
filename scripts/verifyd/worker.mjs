@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { availableParallelism, homedir, hostname, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { syncEvidenceCache } from '../verifyd-client.mjs';
+import { unpackCommit } from './handover.mjs';
 import { createDefaultRunner } from './runner.mjs';
 import { VALID_KINDS } from './turns.mjs';
 import { ensureLayout, resolveEvidenceStore } from './store.mjs';
@@ -92,6 +93,7 @@ export function createVerifydWorker({
   checkAcPower = () => isOnAcPower(powerSupplyDir),
   runner,
   syncCache = syncEvidenceCache,
+  unpack = unpackCommit,
   fetchImpl = fetch,
   onEvent = () => {},
 } = {}) {
@@ -171,6 +173,17 @@ export function createVerifydWorker({
     }
   }
 
+  /** Fetches a commit that is not on GitHub from the hub. The hub takes the job back when this error reaches it. */
+  async function takeOver(job) {
+    try {
+      const res = await fetchImpl(`${baseUrl}/api/jobs/${encodeURIComponent(job.id)}/commit`, { headers: headers() });
+      if (!res.ok) throw new Error(`the hub answered ${res.status}`);
+      await unpack(repoPath, job.sha, Buffer.from(await res.arrayBuffer()));
+    } catch (err) {
+      throw new Error(`Unable to resolve git commit for ${job.sha}: ${err.message}`);
+    }
+  }
+
   async function executeJob(job, power) {
     activeJobId = job.id;
     activeController = new AbortController();
@@ -231,6 +244,7 @@ export function createVerifydWorker({
       const startedMs = Date.now();
       let outcome;
       try {
+        if (job.handover) await takeOver(job);
         outcome = await jobRunner(job, {
           signal: activeController.signal,
           onPhase: phase => {
@@ -315,6 +329,7 @@ export function createVerifydWorker({
         onAc: power.onAc,
         paused: false,
         kinds: [...VALID_KINDS],
+        handover: true,
       });
       if (!ok || !data?.job) return { claimed: false };
       return await executeJob(data.job, power);
