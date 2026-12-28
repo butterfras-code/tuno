@@ -13,7 +13,7 @@ import { keepFailureLogs, parseValidationProgress } from '../scripts/verifyd/run
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
 import { changedSince, quickChecks } from '../scripts/verifyd/quick.mjs';
-import { inTurn, lastPassedSha, mayStart } from '../scripts/verifyd/turns.mjs';
+import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
 
@@ -1238,10 +1238,12 @@ test('quick looks at what the branch changed since its last pass, not at what de
 
 test('big jobs leave one computer free for quick ones, and an older helper is not given a quick job', async t => {
   const running = { kind: 'smart', status: 'running' };
-  assert.equal(mayStart({ kind: 'smart' }, [running], 2), false);
-  assert.equal(mayStart({ kind: 'quick' }, [running], 2), true);
-  assert.equal(mayStart({ kind: 'smart', estimateMinutes: 4 }, [running], 2), true);
-  assert.equal(mayStart({ kind: 'smart' }, [], 1), true);
+  const queuedAt = new Date(0).toISOString(), hold = (job, jobs, computers, now = 0) => holdMs({ queuedAt, ...job }, jobs, computers, now);
+  assert.equal(hold({ kind: 'smart' }, [running], 2), LONGEST_HOLD_MS);
+  assert.equal(hold({ kind: 'smart' }, [running], 2, LONGEST_HOLD_MS), 0, 'not for ever');
+  assert.equal(hold({ kind: 'quick' }, [running], 2), 0);
+  assert.equal(hold({ kind: 'smart', estimateMinutes: 4 }, [running], 2), 0);
+  assert.equal(hold({ kind: 'smart' }, [], 1), 0);
 
   const gates = new Map(), bases = new Map();
   const daemon = createVerifydServer({
@@ -1271,4 +1273,30 @@ test('big jobs leave one computer free for quick ones, and an older helper is no
   await waitFor(() => gates.has('4'));
   assert.equal(bases.get('4'), '2'.repeat(40));
   gates.get('4')();
+});
+
+test('a big job held for a free computer starts after the longest hold', async t => {
+  let clock = Date.now();
+  const started = [];
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, leaseMs: 3_600_000,
+    isPublished: () => true, estimateMinutes: async () => null, now: () => clock,
+    runner: async job => { started.push(job.branch); return { status: 'passed', sha: job.sha }; },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const post = (path, body) => fetch(new URL(path, srv.dashboardUrl), { method: 'POST', body: JSON.stringify(body) });
+  await daemon.enqueueJob({ kind: 'smart', branch: 'slow', sha: '1'.repeat(40) });
+  await waitFor(() => daemon.getState().recentJobs[0].status === 'passed');
+  // As if another computer were still working on it.
+  daemon.getState().recentJobs.find(job => job.branch === 'slow').status = 'running';
+  await post('/api/workers/heartbeat', { id: 'lap' });
+  clock += 1000;
+  await daemon.enqueueJob({ kind: 'smart', branch: 'held', sha: '2'.repeat(40) });
+  clock += LONGEST_HOLD_MS - 50;
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(started.includes('held'), false);
+  clock += 100;
+  await daemon.enqueueJob({ kind: 'preview', branch: 'wake', sha: '3'.repeat(40) });
+  await waitFor(() => started.includes('held'));
 });
