@@ -33,6 +33,8 @@ function ropeGrip(handle: HTMLButtonElement) {
   handle.append(grip);
   return { grip, loop: grip.querySelector('g')!, label: grip.querySelector('text')! };
 }
+// SVG references only need to be unique on this page, including on HTTP previews.
+let nextGlowId = 0;
 export function tugScene(resize: (n: number) => void) {
   const yard = el('div', 'tug-yard'),
     handle = control('', () => {}),
@@ -60,7 +62,7 @@ export function tugScene(resize: (n: number) => void) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const spectrum = group('tug-spectrum');
   const glow = document.createElementNS(ns, 'filter');
-  glow.id = 'tug-glow-' + crypto.randomUUID();
+  glow.id = 'tug-glow-' + ++nextGlowId;
   // A taut, horizontal rope has no bounding-box height. Use yard coordinates.
   glow.setAttribute('filterUnits', 'userSpaceOnUse');
   glow.innerHTML = `<feGaussianBlur stdDeviation="4"/>

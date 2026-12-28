@@ -46,6 +46,8 @@ try {
   // First visit, with no saved settings or tuNotes range. Exercise the actual setup button.
   const fresh = await browser.newPage();
   fresh.setDefaultTimeout(10_000);
+  // The LAN preview runs over HTTP. SVG IDs must work without secure-context APIs.
+  await fresh.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }));
   await fresh.goto(url);
   const toggle = fresh.getByRole('button', { name: 'Melodic mode', exact: true });
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
