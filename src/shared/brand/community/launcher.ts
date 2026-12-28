@@ -10,7 +10,7 @@ function tile(symbol: string, fill: string) {
 
 const symbols = {
   'note-sheet': '♪', 'rhythm-sheet': '♫', 'staff-sheet': '≡', 'color-sheet': '✎',
-  memory: '↻', 'hot-dog': '→', 'yard-guard': '◇', 'double-whole': '+',
+  zoomies: '⚑', memory: '↻', 'hot-dog': '→', 'yard-guard': '◇', 'double-whole': '+',
   'yard-sweeper': '?', 'rhythm-craft': '▦',
 };
 export type Badge = keyof typeof symbols;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { hostBuild, prepareOfflineContext } from './test-host.mjs';
-import { notesMode, selectPracticeBuddy, reachDeadline } from './notes-setup-helpers.mjs';
+import { printedNote, notesMode, selectPracticeBuddy, reachDeadline } from './notes-setup-helpers.mjs';
 const name=process.env.TUNO_BROWSER || 'chromium';
 const browser=await ({chromium,firefox})[name].launch(), host=await hostBuild();
 const evidence=[];
@@ -246,9 +246,36 @@ async function run(page,url,label) {
   await notesMode(page,'Practice');assert.equal(await button(page,'Start Practice').isVisible(),true);assert.equal(await page.locator('.challenge-settings').isVisible(),false);
   assert.deepEqual(errors,[]);evidence.push(`${label}: rules validation, Ready/countdown gating, timed score, zero attempts, Target completion/timeout, visibility pause, partial run, retry, navigation, stable note area, centered wagging count-in, compact scoreboard/details, eight treats in a 61-correct run, mistake relief, reduced motion and responsive layout passed`);
 }
+async function race(page) {
+  await page.clock.install();
+  await page.goto(new URL('/notes/?game=zoomies',host.url).href);
+  await page.getByLabel('Race buddy').selectOption('Percy');
+  await button(page,'Start race').click();
+  await button(page,'Ready').click();
+  await reachDeadline(page,3200);
+  const lanes = page.locator('.race-lane');
+  assert.equal(await lanes.count(),4);
+  const staff = '.challenge-notation .staff';
+  const answer = (await printedNote(page,staff))[0].toLowerCase();
+  await page.keyboard.press(answer);
+  await reachDeadline(page,500);
+  assert.equal(await lanes.last().locator('b').textContent(),'1.0');
+  assert.ok((await lanes.last().boundingBox()).y < (await page.locator(staff).boundingBox()).y);
+  await reachDeadline(page,60000);
+  await page.locator('.race-finish[open]').waitFor();
+  assert.equal(await page.locator('.race-step').count(),4);
+  assert.equal(await page.locator('.race-step.is-player span').textContent(),'1.00');
+  assert.equal(await page.evaluate(() => localStorage.getItem('tuno.buddy.v1')),null);
+  await button(page,'See results').click();
+  await button(page,'Race Again').click();
+  await button(page,'Ready').waitFor();
+  evidence.push('Zoomies: race-only buddy, four lanes, correct note, podium and retry passed');
+}
 try {
   await mkdir('dist/validation',{recursive:true});
   const page=await browser.newPage();await run(page,new URL('/notes/', host.url).href,'hosted');await page.close();
+  const zoomies = await browser.newPage({viewport:{width:390,height:844}});
+  await race(zoomies); await zoomies.close();
   const offline = await browser.newContext();
   const offlineUrl = new URL('/notes/', host.url).href;
   await prepareOfflineContext(offline, offlineUrl);

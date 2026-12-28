@@ -17,6 +17,9 @@ import { pauseSurface } from './pause.ts';
 import { resultReward } from './result-reward.ts';
 import { resultOverview, resultMetric, scoreHint as resultScoreHint } from './results.ts';
 import { activitySetup } from './activity-setup.ts';
+import { raceSetup } from './zoomies.ts';
+import { Zoomies } from '../engine/zoomies.ts';
+import { names as brandNames } from '../../../shared/brand/names.ts';
 import { challengeScene } from './challenge-scene.ts';
 import { defaultTimed, Challenge } from '../engine/challenge.ts';
 import { challengeSetup } from './challenge-setup.ts';
@@ -26,7 +29,7 @@ import { broaderPreset, invitations, type Invitation } from '../engine/invitatio
 import type { NextRound } from '../engine/next-round.ts';
 import type { roundOutro } from './round-outro.ts';
 import { resultInvitation } from './result-invitation.ts';
-import { practiceInstruments as inputInstruments, instrumentAvailability } from '../domain/input.ts';
+import { practiceInstruments as inputInstruments, instrumentAvailability, encodeInput } from '../domain/input.ts';
 import { warmUpLesson } from '../engine/fingering-warm-up.ts';
 import { askInstrument, fingeringWarmUp } from './fingering-warm-up.ts';
 import { markWarmUpSeen, warmUpUnneeded } from '../persistence/fingering-warm-up.ts';
@@ -55,13 +58,15 @@ import { renderStaff } from './staff.ts';
 function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
-export function practiceView(store: NotesStore, shared = false, namesOnly = false, openPractice?: () => void) {
+export function practiceView(store: NotesStore, shared = false, namesOnly = false, openPractice?: () => void, zoomies = false) {
   const classroom = shared ? activeRoom() : undefined;
   const classRound = classroom?.state?.round;
   const mode = classroom?.state?.classMode;
   const studentPractice = classroom?.role === 'student' && (mode?.mode === 'lobby' || mode?.mode === 'practice') && !mode.collective;
   let labeled = true;
   let activity: 'practice' | 'challenge' = 'practice';
+  const race = zoomies ? raceSetup() : undefined;
+  let field: ReturnType<NonNullable<typeof race>['begin']> | undefined;
   const rulesUI = challengeSetup('Challenge Mode',true);
   const node = el('section', 'practice-view');
   node.dataset.activity = 'practice';
@@ -156,10 +161,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const settings = el('section','practice-settings');
   const setupUI = activitySetup(presetsUI.node,settings,'activity',presetsUI.rangeTrigger);
   const setup = setupUI.node; setupUI.practiceLayout(true); setup.append(practiceMode,rulesUI.node);
+  if (race) setup.prepend(race.node);
   function refreshSettingsSummary() {
     const pacingLabel = { instant: 'Instant', delay: 'Delay', click: 'Click/Tap', correct: 'Until correct', auto: `Every ${quarterBeats(auto.value)} beats at ${auto.bpm} BPM` }[pace];
     const preset = selected();
-    setupUI.summary([...(preset ? [`${pitchLabel(preset.pool[0]!)}–${pitchLabel(preset.pool.at(-1)!)}`] : []), ...(activity === 'challenge' ? [rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
+    setupUI.summary([...(preset ? [`${pitchLabel(preset.pool[0]!)}–${pitchLabel(preset.pool.at(-1)!)}`] : []), ...(activity === 'challenge' ? [race ? '60 seconds' : rulesUI.summary()] : [pacingLabel, showIntro ? 'Intro on' : 'Intro off']), ...(useAdaptation ? ['Adaptive'] : [])].join(' · '));
   }
   refreshPreferences(); refreshSettingsSummary();
   let shownProfile = store.profile()?.id;
@@ -168,6 +174,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   let demo = false;
   /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games only ask for a hand. */
   const ownPractice = () => personal && soloPractice();
+  const personalInputs = () => ownPractice() || !!race && soloChallenge();
   const slideLayouts: SlideLayouts = new Map();
   const answers = noteEntry((answer, token) => submit(answer, token), {
     movableDoAllowed: preset => {
@@ -182,7 +189,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') { pause.click(); if (!(session instanceof Challenge)) answers.focus(); }
       };
     },
-    slidePractice: personal && !namesOnly ? {enabled:ownPractice,layouts:slideLayouts} : undefined,
+    slidePractice: personal && !namesOnly ? {enabled:personalInputs,layouts:slideLayouts} : undefined,
     fingering: !namesOnly, allowMic: !namesOnly, shared,
     onMethodChange: () => {
       player.stop();
@@ -213,7 +220,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   setupHear.classList.add('reference-do', 'ui-controls');
   presetsUI.companion.after(setupHear);
   function showSetupReference(preset?: Preset) {
-    setupHear.hidden = !soloPractice() || !preset?.instrument?.startsWith('vocal-') || !answers.solfege.movableAvailable;
+    setupHear.hidden = !personalInputs() || !preset?.instrument?.startsWith('vocal-') || !answers.solfege.movableAvailable;
   }
   const syncSetupInput = () => {
     if (tug && !setup.hidden) { tug.sync(); return; }
@@ -420,6 +427,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     else startButton.focus({ preventScroll: true });
   };
   const showSetup = () => {
+    field?.node.remove(); field = undefined;
     answers.closeHandScreen(); demo = false;
     const trial = !!warmUp;
     const hadActive = Boolean(session || introduction || warmUp);
@@ -470,9 +478,14 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready to try again?';
     if (celebrate) { play.hidden = result.hidden = true; choosing = false; } else invite(session);
     dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
-    if (celebrate) outro!.show({ session, steps: nextSteps(session), whole: shortRun?.whole, micHere: answers.allowMic && 'mediaDevices' in navigator, input: answers.getInputState(), signature: store.data.configuration.showKeySignature ?? false,
-      player: store.data.profiles.find(p => p.id === profileId)?.name, points: resultScore.textContent, accuracy: accuracy(session), treats: progress.treats });
-    else if (!(session instanceof Challenge)) resultHeading.focus();
+    const finished = session;
+    const results = () => {
+      if (celebrate) outro!.show({ session: finished, steps: nextSteps(finished), whole: shortRun?.whole, micHere: answers.allowMic && 'mediaDevices' in navigator, input: answers.getInputState(), signature: store.data.configuration.showKeySignature ?? false,
+        player: store.data.profiles.find(p => p.id === profileId)?.name, points: resultScore.textContent, accuracy: accuracy(finished), treats: progress.treats });
+      else if (!(finished instanceof Challenge)) resultHeading.focus();
+    };
+    if (field && finished instanceof Zoomies && finished.end === 'completed') field.finish(node,results);
+    else results();
   };
   const pausedTask = pauseSurface(() => pause.click());
   const pause = button('Pause', () => {
@@ -520,6 +533,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     controls.hidden = focused; pause.hidden = paused;
     pausedTask.node.hidden = isChallenge || !paused || classHold;
     if (session instanceof Challenge) {
+      if (session.phase === 'playing' && !paused) field?.update();
       scene.update(session,progress.remaining,store.data.configuration.showKeySignature, classHold);
       const state = `${session.session}:${paused ? 'paused' : session.phase}`;
       if (presentedState !== state) {
@@ -562,7 +576,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     staff.hidden = !isChallenge && paused;
     const locked = !session.inputOpen || waiting;
     answers.update(session.activePreset, session.inputToken, locked, session.earlyNext);
-    const movable = soloPractice() && answers.solfege.movableAvailable;
+    const movable = (soloPractice() || !!race && soloChallenge()) && answers.solfege.movableAvailable;
     hear.hidden = paused || !movable || !(answers.isMic || answers.isSolfege);
     ear.hidden = sounds.hidden && hear.hidden;
     if (focused && inputLabel.textContent !== answers.inputLabel) inputLabel.textContent = answers.inputLabel;
@@ -707,7 +721,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     // Validate again after refreshing the profile or accepting a new round.
     if (incompatible(preset)) return;
     inputProblem.hidden = true;
-    const rules = activity === 'challenge' ? rulesUI.read() : undefined;
+    const rules = activity === 'challenge' ? race ? defaultTimed : rulesUI.read() : undefined;
     if (activity === 'challenge' && !rules) return;
     const lesson = firstFingering();
     if (lesson) {
@@ -731,8 +745,17 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const clock = pace === 'auto' ? autoClock.now : () => (listeningSince ?? performance.now()) - listeningMs;
       const solo = !activeRoom();
       const options = { inputFingering, microphone, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning };
-      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, options)
+      const input = answers.getInputState();
+      session = rules && race ? new Zoomies(preset,encodeInput(input.mode,input.selectedInstrument.value,answers.solfege.system),options)
+        : rules ? new Challenge(preset, rules, () => performance.now(), Math.random, options)
         : new Practice(preset, pace === 'click', clock, Math.random, { ...options, liftForOpen: solo, continueAfter: pace, auto });
+      field?.node.remove();
+      field = race && session instanceof Zoomies ? race.begin(session,store.profile()?.results) : undefined;
+      if (field) {
+        scene.notation.prepend(field.node);
+        scene.dogSlot.querySelector('.race-buddy')?.remove();
+        scene.dogSlot.append(field.buddy);
+      }
       if (session.auto && reference) autoClock.listen(session.pulseMs);
       store.beginRound(session, profileId);
       outro?.begin();
@@ -764,7 +787,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     void tugParts().then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
-        answers, canPractice: ownPractice, adapt: () => useAdaptation, reference: setupHear,
+        answers, canPractice: personalInputs, adapt: () => useAdaptation, reference: setupHear,
         preview: (_, valid) => {
           startButton.disabled = !valid;
           if (activity === 'practice') startControl.setLabel(practiceLabel());
@@ -846,7 +869,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     hear.textContent = setupHear.textContent = 'Hear Do';
   }
   function playReference(pitch: typeof answers.solfege.reference, offset: number) {
-    if (!soloPractice() || !pitch) return;
+    if (!personalInputs() || !pitch) return;
     const tone = player.play(pitch, offset);
     if (!tone) return;
     reference = tone;
@@ -898,7 +921,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const roundBar = el('div','round-bar'), inputLabel = el('span');
   roundBar.hidden = true;
   const identity = el('div','round-identity');
-  identity.append(el('strong','','Challenge'),inputLabel);
+  identity.append(el('strong','',race ? brandNames.zoomies : 'Challenge'),inputLabel);
   roundBar.append(identity);
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
@@ -1053,9 +1076,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     startControl.close();
     if (session && !resultRecorded) finish();
     activity = next; node.dataset.activity = next; presetsUI.rangeContext(next === 'challenge' ? 'Challenge' : 'Practice'); showSetup();
-    node.setAttribute('aria-label', next === 'challenge' ? 'Note reading Challenge' : 'Note reading Practice');
-    rulesUI.node.hidden = next !== 'challenge'; practiceMode.hidden = next === 'challenge';
-    startControl.setLabel(next === 'challenge' ? 'Start Challenge' : practiceLabel()); syncTry();
+    node.setAttribute('aria-label', next === 'challenge' ? race ? brandNames.zoomies : 'Note reading Challenge' : 'Note reading Practice');
+    if (race) race.node.hidden = next !== 'challenge';
+    rulesUI.node.hidden = !!race || next !== 'challenge'; practiceMode.hidden = next === 'challenge';
+    startControl.setLabel(next === 'challenge' ? race ? 'Start race' : 'Start Challenge' : practiceLabel()); syncTry();
     refreshSettingsSummary();
   }, leave: () => {
     startControl.close(); resetInput(); store.flush();

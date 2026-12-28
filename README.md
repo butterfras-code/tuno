@@ -6,7 +6,7 @@ tUno aims to make a dependable tuner, metronome, and reference tones available w
 
 tUno is a hosted, installable PWA with verified offline caching. Standalone HTML downloads are retired; open or install the tools from https://tuno.cc.
 
-The app provides a responsive tuner, reference-note keyboard, and metronome with shared session state. Microphone capture, live pitch detection, reference-tone playback, tap tempo, meter, subdivisions, accents, and click volume/sound work. Hosted builds prepare their essential resources for offline use and verify readiness. Installation controls open the browser’s native prompt when available and provide menu guidance otherwise. The suite also includes tuNotes, Uno234, six Arcade games, and optional live Class Mode for teacher, student and projector devices. Physical-device acceptance remains separate from browser automation.
+The app provides a responsive tuner, reference-note keyboard, and metronome with shared session state. Microphone capture, live pitch detection, reference-tone playback, tap tempo, meter, subdivisions, accents, and click volume/sound work. Hosted builds prepare their essential resources for offline use and verify readiness. Installation controls open the browser’s native prompt when available and provide menu guidance otherwise. The suite also includes tuNotes, Uno234, seven Arcade games, and optional live Class Mode for teacher, student and projector devices. Physical-device acceptance remains separate from browser automation.
 
 ## Project documents and info
 
@@ -107,11 +107,12 @@ On Coloring Pages, choose **Download all pages** for the complete packet, select
 
 ## Games and Class Mode
 
-**Play Time** at `/arcade/` links six games. Game query parameters select views inside the existing apps; games do not have separate bundles or PWA installations.
+**Play Time** at `/arcade/` links seven games. Game query parameters select views inside the existing apps; games do not have separate bundles or PWA installations.
 
 | Game | URL | Browser check in `scripts/` |
 | --- | --- | --- |
 | Uno Says | `/notes/?game=memory` | `notes-memory-browser-check.mjs` |
+| Zoomies | `/notes/?game=zoomies` | `tests/zoomies.test.ts` and `notes-challenge-browser-check.mjs` |
 | Hot Dog | `/notes/?game=hot-dog` | `hot-dog-browser-check.mjs` |
 | Yard Guard | `/notes/?game=yard-guard` | `yard-guard-browser-check.mjs` |
 | Mutt Merge | `/notes/?game=mutt-merge` | `double-whole-browser-check.mjs` |
@@ -120,6 +121,6 @@ On Coloring Pages, choose **Download all pages** for the complete packet, select
 
 `src/shared/classroom/activities.ts` owns the game URLs and supported class activities. `src/site/main.ts` renders the launcher and Arcade; `scripts/suite-build.mjs` emits their entry pages. tuNotes game views live under `src/apps/tunotes/ui/`; Rhythm Craft lives under `src/apps/rhythm-craft/`. Run a focused registered check with, for example, `npm run test:browser -- --check hot-dog-browser-check.mjs --engine chromium`.
 
-**Class Mode** connects teacher, student and projector devices through `/class-api/*`, a separate Cloudflare Worker with SQLite-backed Durable Objects and WebSockets. Solo activities remain local and work offline after preparation; live rooms require connectivity. All six Arcade games support class launches. Rhythm Craft offers live puzzles with completion/accuracy scores and independent practice; Hot Dog also has a live class relay distinct from its local pass-and-play game. In [Team Survival](docs/doghouse.md), teams answer on the same pulse and five correct Doghouse notes earn a return.
+**Class Mode** connects teacher, student and projector devices through `/class-api/*`, a separate Cloudflare Worker with SQLite-backed Durable Objects and WebSockets. Solo activities remain local and work offline after preparation; live rooms require connectivity. Six Arcade games support class launches. Zoomies is solo only. Rhythm Craft offers live puzzles with completion/accuracy scores and independent practice; Hot Dog also has a live class relay distinct from its local pass-and-play game. In [Team Survival](docs/doghouse.md), teams answer on the same pulse and five correct Doghouse notes earn a return.
 
 For local classroom work, follow [Run locally](classroom/README.md#run-locally): build the site, install the separate `classroom/` dependencies, and run Wrangler on port 8787. Restart Wrangler after each client rebuild to refresh its asset manifest. The guide includes browser identity rules, troubleshooting and the separate teacher/student/projector integration checks.

@@ -12,6 +12,7 @@ const rhythmCraftActivity = {
   'rhythm-craft': { name: brandNames.craft, path: '/rhythm/?game=rhythm-craft', kind: 'rhythmCraft', personalRanges: false },
 } as const;
 export const arcadeActivities = {
+  zoomies: { name: brandNames.zoomies, path: '/notes/?game=zoomies', kind: 'solo', personalRanges: true },
   ...notesArcadeActivities,
   ...rhythmCraftActivity,
 } as const;

@@ -42,7 +42,7 @@ try {
   await page.locator('.theme-toggle').click();
   await page.locator('[data-choice=classic]').click();
   await visit('/arcade/');
-  const games = { memory: names.memory, 'hot-dog': names.relay, 'mutt-merge': names.merge,
+  const games = { zoomies: names.zoomies, memory: names.memory, 'hot-dog': names.relay, 'mutt-merge': names.merge,
     'yard-sweeper': names.sweeper, 'yard-guard': names.guard, 'rhythm-craft': names.craft };
   for (const [id, label] of Object.entries(games)) {
     const path = arcadeActivities[id].path;

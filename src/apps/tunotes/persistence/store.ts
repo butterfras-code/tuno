@@ -11,6 +11,8 @@ import type { Unread } from './unread.ts';
 import { migrateLegacyFingering } from './legacy-fingering.ts';
 import { canonicalFingering } from '../../../shared/input/fingering-code.ts';
 import { acceptsFingering, acceptsKeyboard, fingeringFor, validFingering } from '../domain/fingering.ts';
+import { Zoomies } from '../engine/zoomies.ts';
+import { arcadeInputs } from '../domain/input.ts';
 import { Challenge, validateRules } from '../engine/challenge.ts';
 import type { ChallengeRules, ChallengeEnd } from '../engine/challenge.ts';
 import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive.ts';
@@ -22,7 +24,7 @@ import { chromatic, keySignature, keyName, parsePitch, parseSpelledPitch, pitchC
 import type { ContinueAfter, Observation, Practice } from '../engine/practice.ts';
 export const STORAGE_KEY = 'tunotes:data:v1';
 export const MAX_BYTES = 5 * 1024 * 1024;
-export interface Result { version: 1; context: string; attempts: number; correct: number; first20: number; interrupted: boolean; at: number; activeMs: number; challenge?: { rules: ChallengeRules; end: ChallengeEnd; bestStreak: number }; preview?: { shown: boolean; skipped: boolean; completed: boolean } }
+export interface Result { version: 1; context: string; attempts: number; correct: number; first20: number; interrupted: boolean; at: number; activeMs: number; challenge?: { rules: ChallengeRules; end: ChallengeEnd; bestStreak: number; raceInput?: string }; preview?: { shown: boolean; skipped: boolean; completed: boolean } }
 export interface Context { fingerprint: string; version: 1; updated: number; notes: Record<string, Observation[]>; learning?: Learning }
 export interface Profile { id: string; name: string; results: Result[]; contexts: Context[]; adaptive?: boolean; preview?: boolean; defaultPresetId: string; unread?: { results: Unread[]; contexts: Unread[] } }
 export interface Snapshot { appId: 'tunotes'; schemaVersion: 7; profiles: Profile[]; customPresets: PresetSource[]; configuration: { remember: boolean; profileId: string | null; presetId: string; selfPaced: boolean; auto?: AutoSettings; continueAfter?: ContinueAfter; showKeySignature?: boolean }; unread?: Unread[] }
@@ -122,13 +124,15 @@ function result(value: unknown, validPresets: Set<string>): Result {
   const attempts = integer(r.attempts), correct = integer(r.correct,0,attempts);
   let challenge: Result['challenge'];
   if (r.challenge !== undefined) {
-    const c = object(r.challenge,['rules','end','bestStreak']);
+    const c = object(r.challenge,['rules','end','bestStreak','raceInput']);
     const rules = validateRules(c.rules);
     if (!['completed','timeout','partial'].includes(String(c.end))) fail('Invalid Challenge outcome.');
     const end = c.end as ChallengeEnd, activeMs = integer(r.activeMs);
     const limit = (rules.goal === 'timed' ? rules.seconds : rules.timeout) * 1000;
     if (activeMs > limit || end === 'timeout' && (rules.goal !== 'target' || activeMs !== limit) || end === 'completed' && (rules.goal === 'timed' ? activeMs !== limit : correct !== rules.target || activeMs >= limit) || rules.goal === 'target' && (correct > rules.target || end !== 'completed' && correct >= rules.target)) fail('Inconsistent Challenge outcome.');
-    challenge = { rules, end, bestStreak: integer(c.bestStreak,0,correct) };
+    if (c.raceInput !== undefined && (![...arcadeInputs,'trombone'].includes(string(c.raceInput,40)) ||
+      rules.goal !== 'timed' || rules.seconds !== 60 || rules.scoring !== 'adjusted' || rules.correctOnly)) fail('Invalid race result.');
+    challenge = { ...(typeof c.raceInput === 'string' ? {raceInput:c.raceInput} : {}), rules, end, bestStreak: integer(c.bestStreak,0,correct) };
   }
   const context = validateContext(string(r.context,10000),validPresets);
   if ((JSON.parse(context)[6] === 'challenge') !== Boolean(challenge)) fail('Challenge result needs rules and outcome.');
@@ -543,7 +547,17 @@ export class NotesStore {
   private captureResult(profileId: string | undefined, session: Practice, final: boolean) {
     if (!this.records(session.preset) || this.roundGenerations.has(session) && this.roundGenerations.get(session) !== this.generation) return;
     const p = this.data.profiles.find(p => p.id === profileId); if (!p) return;
-    const result: Result = { version: 1, context: fingerprint(session.preset,session.adaptive,session.activity), attempts: session.attempts, correct: session.correct, first20: session.first20Correct, interrupted: !final || session.interrupted, at: this.roundResults.get(session)?.at ?? Date.now(), activeMs: session instanceof Challenge ? Math.floor(session.activeMs) : session.activeMs, ...(session instanceof Challenge ? { challenge: { rules: session.rules, end: session.end ?? 'partial', bestStreak: session.bestStreak } } : {}), preview: session.preview };
+    const result: Result = {
+      version: 1, context: fingerprint(session.preset,session.adaptive,session.activity),
+      attempts: session.attempts, correct: session.correct, first20: session.first20Correct,
+      interrupted: !final || session.interrupted, at: this.roundResults.get(session)?.at ?? Date.now(),
+      activeMs: session instanceof Challenge ? Math.floor(session.activeMs) : session.activeMs,
+      preview: session.preview,
+    };
+    if (session instanceof Challenge) {
+      result.challenge = { rules: session.rules, end: session.end ?? 'partial', bestStreak: session.bestStreak };
+      if (session instanceof Zoomies) result.challenge.raceInput = session.raceInput;
+    }
     const previous = this.roundResults.get(session);
     if (previous && JSON.stringify(previous) === JSON.stringify(result)) return;
     const index = previous ? p.results.indexOf(previous) : -1;
