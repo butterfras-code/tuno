@@ -1021,6 +1021,7 @@ try {
     assert.equal(await yard.locator('.rc-build-upgrade-btn').isVisible(), false);
   }
   await yard.reload();
+  await yard.locator('.rc-wallet-chip').first().waitFor();
   assert.deepEqual(await yard.locator('.rc-wallet-chip').allTextContents(), ['Structure 0', 'Detail 0', 'Connectors 0', 'Decor 0']);
   assert.ok((await yard.locator('.rc-build-card[data-path="house"]').textContent()).includes(brand.character + ' Manor'));
   assert.match(await yard.locator('.rc-build-card[data-path="toy"]').textContent(), /Automatic Ball Launcher/);

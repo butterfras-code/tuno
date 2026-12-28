@@ -30,6 +30,7 @@ import { createDrummer } from '../../official/shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import '../tunotes/ui/range-picker.css';
+import '../tunotes/ui/chromatic-tug.css';
 import '../rhythm-craft/melody.css';
 import '../rhythm-craft/listen.css';
 import '../rhythm-craft/perform.css';

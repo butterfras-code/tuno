@@ -43,6 +43,19 @@ const tones = page => page.evaluate(() => window.tones.splice(0).filter(f => f <
 const concert = half => Math.round(440 * 2 ** ((LOW + half - 2 - 69) / 12) * 10) / 10;
 
 try {
+  // First visit, with no saved settings or tuNotes range. Exercise the actual setup button.
+  const fresh = await browser.newPage();
+  fresh.setDefaultTimeout(10_000);
+  await fresh.goto(url);
+  const toggle = fresh.getByRole('button', { name: 'Melodic mode', exact: true });
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+  await toggle.click();
+  await fresh.locator('.rc-melody-change:enabled').waitFor();
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+  await fresh.locator('.rc-start-btn').click();
+  await fresh.locator('.rc-melody-staff').waitFor();
+  await fresh.close();
+
   // Off by default: nothing melodic on screen, and the suite's range is never read or written.
   const plain = await open({ melodic: false });
   assert.equal(await plain.locator('.rc-melody-staff, .rc-labels-btn:visible, .rc-staff-start:visible').count(), 0);
