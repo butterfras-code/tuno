@@ -1,3 +1,4 @@
+import { sequenceProblem } from '../domain/playability.ts';
 import { tugParts } from './tug-parts.ts';
 import './trombone.css';
 import { notePlayer } from './note-player.ts';
@@ -186,6 +187,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       resetGestures();
       queueMicrotask(() => {
         if (session && !play.hidden) {
+          if (incompatible(session.preset)) return;
           session.keepAnswerable();
           render(answers.chosenFingering?.instrument === 'trombone');
         }
@@ -665,6 +667,18 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     // Tug already shows and names every note.
     await launch(tug && ownPractice() ? false : showIntro);
   };
+  const inputFingering = () => answers.chosenFingering;
+  const microphone = () => answers.micOffset;
+  function incompatible(preset: Preset) {
+    const chart = inputFingering();
+    const problem = (chart?.instrument === 'trombone' && slideRestriction(preset.pool))
+      || sequenceProblem(preset.pool, { chart, micOffset: microphone() });
+    if (!problem) return false;
+    showSetup();
+    inputProblem.hidden = false; inputProblem.textContent = problem;
+    inputProblem.scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   async function launch(intro: boolean): Promise<void> {
     if (startButton.disabled) return;
     if (noteSounds && soloPractice() && !answers.isMic) player.enable();
@@ -679,12 +693,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (disposed) return;
     const preset = selected(); if (!preset) return;
     // Validate again after refreshing the profile or accepting a new round.
-    if (answers.chosenFingering?.instrument === 'trombone' && slideRestriction(preset.pool)) {
-      showSetup();
-      tryHint.textContent = slideRestriction(preset.pool);
-      tryRow.hidden = false;
-      return;
-    }
+    if (incompatible(preset)) return;
+    inputProblem.hidden = true;
     const rules = activity === 'challenge' ? rulesUI.read() : undefined;
     if (activity === 'challenge' && !rules) return;
     const lesson = firstFingering();
@@ -708,7 +718,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       resultRecorded = false;
       const clock = pace === 'auto' ? autoClock.now : () => (listeningSince ?? performance.now()) - listeningMs;
       const solo = !activeRoom();
-      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, { inputFingering: () => answers.inputFingering, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning }) : new Practice(preset, pace === 'click', clock, Math.random, { inputFingering: () => solo ? answers.chosenFingering : answers.inputFingering, liftForOpen: solo, canAnswer: answers.canAnswer, continueAfter: pace, auto, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning });
+      const options = { inputFingering, microphone, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning };
+      session = rules ? new Challenge(preset, rules, () => performance.now(), Math.random, options)
+        : new Practice(preset, pace === 'click', clock, Math.random, { ...options, liftForOpen: solo, continueAfter: pace, auto });
       if (session.auto && reference) autoClock.listen(session.pulseMs);
       store.beginRound(session, profileId);
       outro?.begin();
@@ -772,6 +784,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     presetsUI.present();
     refreshPreferences(); refreshSettingsSummary(); syncSetupInput(); syncTry();
   });
+  const inputProblem = el('span', 'muted');
+  inputProblem.setAttribute('role', 'alert');
+  setup.prepend(inputProblem);
+  inputProblem.hidden = true;
   setupUI.action(startControl.node);
   const tryRow = el('div','try-fingerings'); tryRow.hidden = true;
   /** Instruments that these notes allow. A preset for one instrument already answers the question. */

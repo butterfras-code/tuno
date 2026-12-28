@@ -1,11 +1,11 @@
 /** Input-aware rules R1–R20. The reasons are in docs/architecture/musical-model.md.
- * These rules differ between activities on purpose. Do not merge them.
+ * B05 applies across activities, including shared ranges.
  * "Owner review" marks current behavior whose intent is still an open question.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chartsFor, classNotes, display, labels, practiceNotes, range, reference, seeded, selection, unoSaysNotes, withRandom, yardNotes } from './musical-model-support.ts';
-import { acceptsNote, disjointFingeringNeighbors, fingeringFor, isPartialFingering, trumpetFingering, type FingeringConfiguration, type NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
+import { acceptsNote, fingeringFor, isPartialFingering, trumpetFingering, type FingeringConfiguration, type NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
 import { answerLayout, commonName, namedInKey } from '../src/apps/tunotes/domain/answer-layout.ts';
 import { parsePitch as parseWritten } from '../src/music/spelling.ts';
 import { inputInstruments, instrumentAvailability, nonMicInputs } from '../src/apps/tunotes/domain/input.ts';
@@ -45,26 +45,16 @@ test('R3: Uno Says microphone never repeats a sound, on every card and across en
   // An octave is a different sound.
   assert.ok(pairs(unoSaysNotes(selection('F#4 F#5'), 6, 'mic')).every(([a, b]) => Math.abs(chromatic(a) - chromatic(b)) === 12));
 });
-test('R4: Practice changes the preferred fingering when the range allows it, and still plays when it does not', () => {
-  const first = (chart: FingeringConfiguration, note: SpelledPitch) => chart.pitches[chromatic(note)]?.[0];
-  for (const { preset, chart, name } of fingered) for (const adaptive of [false, true])
-    for (const [before, after] of pairs(practiceNotes(preset, 120, { chart, adaptive })))
-      assert.ok(first(chart, before) === undefined || first(chart, before) !== first(chart, after), `${name}: ${labels([before, after])}`);
-  const open = practiceNotes(selection('C4 G4 C5'), 12, { chart: trumpetFingering });
-  assert.equal(new Set(open.map(pitchLabel)).size, 3, 'an all-Open range is not locked out');
-  // Weaker than R1 on purpose: D4 (1+3) may follow G4, which also accepts 1+3.
-  assert.ok(pairs(practiceNotes(selection('G4 D4'), 6, { chart: trumpetFingering })).every(([a, b]) => pitchLabel(a) !== pitchLabel(b)));
-});
-test('R5: Yard Guard prefers the Uno Says rule, but its queue never stalls', () => {
+test('R4 and R5: Practice and Yard Guard start fingered and respect every alternate', () => {
   for (const { preset, chart, name } of fingered) {
-    const near = disjointFingeringNeighbors(preset.pool, chart);
-    for (const [before, after] of pairs(yardNotes(preset, chart)))
-      if (near.get(before)!.length) assert.ok(near.get(before)!.includes(after), `${name}: ${labels([before, after])}`);
+    for (const notes of [practiceNotes(preset, 120, { chart }), practiceNotes(preset, 120, { chart, adaptive: true }), yardNotes(preset, chart)]) {
+      assert.ok(!shapes(chart, notes[0]!).includes(OPEN_FINGERING), name);
+      for (const [before, after] of pairs(notes)) assert.ok(shapes(chart, before).every(code => !shapes(chart, after).includes(code)), name);
+    }
   }
-  for (const notes of ['C4 G4 C5', 'C4']) {
-    const { pool } = selection(notes), queue = yardNotes(selection(notes), trumpetFingering).map(note => note && pitchLabel(note));
-    assert.equal(queue.length, 10);
-    assert.ok(queue.every(note => pool.map(pitchLabel).includes(note)), notes);
+  for (const notes of ['C4 G4 C5', 'C4', 'G4 D4']) {
+    assert.throws(() => practiceNotes(selection(notes), 6, { chart: trumpetFingering }), /no fingering in common/);
+    assert.throws(() => yardNotes(selection(notes), trumpetFingering), /no fingering in common/);
   }
 });
 test('R6: Practice, Class Mode and Yard Guard avoid the same written note twice when they can', () => {
@@ -82,12 +72,12 @@ test('R7: a held note answers once and needs 250 ms of quiet to answer again', (
   for (let now = 0; now <= 1500; now += 75) { const { answer } = policy.update(now, 440, 0); if (answer !== undefined) answers.push(answer); }
   assert.deepEqual(answers, [69]);
 });
-test('R8, owner review: Practice compares names, so F♯ may be followed by G♭ for the microphone', () => {
+test('R8: direct answers can repeat a sound, microphone answers cannot', () => {
   const notes = pairs(practiceNotes(selection('F#4 Gb4 A4'), 60));
   assert.ok(notes.some(([before, after]) => chromatic(before) === chromatic(after)));
-  assert.throws(() => new NoteMemory(selection('F#4 Gb4'), seeded(), 'mic'), /two different pitches/, 'Uno Says is deliberately stricter');
+  assert.throws(() => new NoteMemory(selection('F#4 Gb4'), seeded(), 'mic'), /two different pitches/, 'one sound cannot make a microphone sequence');
 });
-test('R9, owner review: Hot Dog Relay may repeat a note, in the solo game and in Class Mode', () => {
+test('R9: Hot Dog Relay may repeat a written name in local and Class Mode', () => {
   const preset = card('treble-lines-and-spaces'), seats = ['A', 'B'].map(name => ({ name, preset, input: 'names' }));
   const game = new HotDog(seats, { start: 60, beats: 4, rounds: 1, increase: 0 }, 0, () => 0), solo: string[] = [];
   for (let turn = 0; turn < 3; turn++) {

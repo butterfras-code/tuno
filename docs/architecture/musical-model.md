@@ -8,7 +8,7 @@ tUno teaches written notes. F♯ and G♭ sound the same and are different notes
 |---|---|---|
 | 1. Vocabulary | What note is written? | `src/music/spelling.ts`, adapted by `src/apps/tunotes/domain/notation.ts` |
 | 2. Input eligibility | Can this input answer that note? | `answer-layout.ts`, `playablePreset()`, `instrumentAvailability()`, `movableReady()` |
-| 3. Sequencing | May this note follow that one? | `engine/memory.ts`, `practice.ts`, `yard-guard.ts`, each with its own rule |
+| 3. Sequencing | May this note follow that one? | [Shared target choices](../../src/apps/tunotes/domain/playability.ts) |
 | 4. Activity rules | Timing, retries, scoring, teaching order | Each engine |
 | 5. Answer equality | Is this answer right? | `acceptsNote()`, with `enharmonic.ts` for names |
 
@@ -81,19 +81,19 @@ G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ 
 
 ## Input-aware rules
 
-Input methods influence exercises on purpose. **R1, R4 and R5 are three deliberate levels of strictness, not three copies of one rule. Do not merge them.**
+The owner extended [B05](../pedagogy.md#b05-in-detail) to every generated sequence in December 2026. R1–R5 now use the same eligibility check.
 
 | # | Rule | Layer | Why | Status |
 |---|---|---|---|---|
 | R1 | Uno Says, fingering: neighbouring notes share no accepted hand shape, including alternates | 3 | The player can hold and change. The app can tell when a new note begins | Deliberate |
 | R2 | Uno Says, fingering: the first note cannot be played Open | 3 | Release-to-Open stays natural and clear | Deliberate |
 | R3 | Uno Says, microphone: neighbouring notes never sound the same. An octave counts as different | 3 | A repeated attack is not reliably heard | Deliberate |
-| R4 | Practice and Challenge, fingering: the next preferred fingering differs when the range allows it. If not, repeat | 3 | Clear prompts without locking out small ranges | Deliberate |
-| R5 | Yard Guard, fingering: prefer R1, then allow any note | 3 | The queue must never stall | Deliberate |
+| R4 | Practice and Challenge enforce R1–R2 before bag draws, lookahead and adaptive weighting | 3 | Keep each transition playable | Deliberate |
+| R5 | Yard Guard enforces R1–R2 on opening, refill and range changes | 3 | Each card must fit its new neighbor | Deliberate |
 | R6 | Practice, Class Mode and Yard Guard avoid the same written note twice when possible | 3 | Variety | Deliberate |
 | R7 | Practice, microphone: a held note counts once. The same sound counts again after 250 ms of quiet | 2 | One long note cannot answer two prompts | Deliberate |
-| R8 | Practice, microphone: F♯ may be followed by G♭ | 3 | Follows from R6 comparing names | **Owner review** |
-| R9 | Hot Dog Relay repeats notes freely | 4 | A new player answers each turn | **Owner review**, probably deliberate |
+| R8 | Practice and Challenge microphone targets follow R3 | 3 | F♯4 and G♭4 are one sound | Deliberate |
+| R9 | Local Hot Dog applies R1–R2 per student and R3 across the shared microphone. Direct answers may repeat | 3 | Each hand has its own history and one microphone hears the whole relay | Deliberate |
 | R10 | Uno Says waits 120 ms for fingers to settle and forgives a released partial shape | 4 | Fair to beginners | Deliberate |
 | R11 | Shortest response windows are 1.0, 1.5 and 2.0 seconds for names, fingering and microphone | 4 | Physical answers take longer | Deliberate |
 | R12 | Yard Guard has no microphone | 2 | Speaker bleed and delay | Deliberate |
@@ -109,7 +109,25 @@ Input methods influence exercises on purpose. **R1, R4 and R5 are three delibera
 | R18 | Piano answers ignore the octave. Microphone answers do not | 5 | The screen piano is short. A played note has a real octave. Mallet Percussion counts three octaves, because xylophone and bells sound above the written note | Deliberate. Mallets: December 2026, **owner review** |
 | R19 | Adaptive practice repeats contrasts, but never the same written note twice in a row | 4 | Teaches confused pairs | Deliberate |
 
-When a range cannot make a valid sequence, Uno Says refuses to start and explains why. Practice and Yard Guard keep playing. No activity changes the range, the input or the rule by itself.
+### Activity audit
+
+Use `sequenceProblem` before starting and `targetChoices` before each draw. Pass the selected chart or concert-to-written offset. An opening must have a successor. Since hand overlap is symmetric, any valid pair remains playable in either direction. Unreachable candidates (for example D5 on the two-octave horn card) cannot enter the sequence. A single sound or mutually overlapping shapes block a continuing round. Never widen a range to make a pair. A detector limit can also remove candidates. The existing mic notice identifies affected ranges.
+
+| Activity | Input | Previous behavior | Corrected behavior | Test coverage |
+|---|---|---|---|---|
+| Practice, Auto Every, shared and independent rounds | Hand, slide, mic | Solo lift flag controlled Open starts. Primary positions and spelling could hide repeats | Check every shape and audible pitch before shuffle, adaptive review, lookahead and short runs | target-playability, tunotes-open-lift, tunotes-slide, sent-ranges |
+| Challenge, timed and target | Hand, mic | No lift flag and sometimes no initialized chart at first draw | Use the chosen input before countdown and through advancement | target-playability, tunotes-fingering |
+| Uno Says | Hand, mic, direct | Separate neighbor graph and mic filter | Shared choices on every extension. Replay the same learned prefix after Watch. Direct repeats remain legal | tunotes-memory, musical-model-rules |
+| Yard Guard | Hand, direct | Unfiltered opener, unsafe fallback and retained queue neighbors | Filter the opening and every new or retained neighbor before weighting. No mic offered | target-playability, yard-guard, sent-ranges |
+| Local Hot Dog, including assigned games | Per-seat hand, shared mic, direct | Independent random index per turn | Keep each hand’s last target through rotations. Compare consecutive mic turns at concert pitch | target-playability, hot-dog |
+| Local multiplayer and live class note prompts | Names, solfège | Written prompts and seeded replay | Preserve shared prompts, keys, scoring and independent ranges. No physical input selected | musical-model-rules, sent-ranges, multiplayer |
+| Class Hot Dog, Doghouse and waiting practice | Names | Written answers and scheduled reviews | Preserve the live protocol and private reviews. Independent games use the engines above | hot-dog, waiting-practice, class rehearsals |
+| Entry Ticket, preview, worksheets, tuner and reference playback | Names, display, print or free playing | No sequence of measured hand or mic responses | Keep the printed pitches and name rules | contextual-answers, worksheet and board tests |
+| Fingering warm-up | Authored hand cues | Instrument-specific hold, change and lift | Keep the exact actions. Only mapped lessons are offered | fingering-warm-up, target-playability |
+| Slide warm-up | Trombone | Compared only primary positions | Walk the selected range using disjoint positions, including alternates | target-playability, tunotes-slide |
+| Yard Sweeper, Mutt Merge, Rhythm Craft and Uno234 | Tiles, notation, counts or rhythm | No pitched response sequence | Preserve authored rests, ties, playback and scoring | Game and rhythm suites |
+
+The release timers and explicit Open control remain independent of generation. Correct Only retries the same question. A fresh game starts a new sequence. During a relay each student's turns form one sequence. In Uno Says the response restarts after a demonstration and a new response window. Only the new tail is drawn. Rewriting the prefix would change the memory task.
 
 ## E♯, B♯, C♭ and F♭
 

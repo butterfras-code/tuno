@@ -77,6 +77,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
   const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared, options.currentPitch);
+  // A new transposition can put the visible note or lookahead outside the detector.
+  microphone.node.addEventListener('change', () => options.onMethodChange?.());
   let system: DoSystem = 'movable';
   let currentPreset: Preset | undefined;
   const allowsMovable = options.movableDoAllowed ?? movableReady;
@@ -401,6 +403,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     closeHandScreen() { slide?.stopPlacing(); hand.stopPlacing(); },
     referencePlaying: microphone.referencePlaying,
     setVoiceFeedback(value: boolean) { voiceFeedback = value; }, showMiss,
+    get micOffset() { return method === 'mic' ? microphone.soundOffset : undefined; },
     get isMic() { return method === 'mic'; },
     get isSolfege() { return method === 'solfege'; },
     getInputState,

@@ -1,17 +1,10 @@
+import { microphoneHears } from '../domain/playability.ts';
+export { microphoneHears, microphoneMisses } from '../domain/playability.ts';
 import type { InputMode } from '../domain/input.ts';
 import { pitchLabel } from '../domain/notation.ts';
-import { matchingCatalogPreset, presets, writtenToConcert, type Preset } from '../domain/presets.ts';
+import { matchingCatalogPreset, presets, type Preset } from '../domain/presets.ts';
 
 export type Invitation = Readonly<{ kind: 'fingering' | 'instrument' | 'notes'; label: string; detail: string }>;
-
-/** Sounding pitches the microphone names reliably. Both ends stay a semitone inside the detector's 55–1766 Hz,
- * so a note played a little flat or sharp is still heard. */
-const heard = { low: 34, high: 92 };
-export function microphoneMisses(preset: Preset, concertToWritten: number): 'low' | 'high' | undefined {
-  const sounding = preset.pool.map(pitch => writtenToConcert(pitch, concertToWritten));
-  return sounding.some(note => note < heard.low) ? 'low' : sounding.some(note => note > heard.high) ? 'high' : undefined;
-}
-export const microphoneHears = (preset: Preset, concertToWritten: number) => !microphoneMisses(preset, concertToWritten);
 
 const staffLadder = ['lines-and-spaces', 'ledger-1-both', 'ledger-2-both'];
 /** Built-in sets that keep every note just practiced, smallest first. Custom sets have no clear next one. */

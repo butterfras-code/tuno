@@ -1,3 +1,4 @@
+import { sequenceProblem, type TargetInput } from '../domain/playability.ts';
 /** What the rope on the Chromatic Tug result screen can offer after a round. No screen code.
  * Every range made here is an ordinary one: none carries individual note choices. See docs/architecture/round-outro.md. */
 import { chromatic, diatonic, keyAccidental, keyName, parsePitch, pitchAt, pitchCode, pitchLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
@@ -49,7 +50,7 @@ export function moreNotes(preset: Preset, practiced: Preset['pool'] = preset.poo
 
 /** Three to five neighboring notes that cover the most misses, or nothing when the round is already that short.
  * It is played once and never saved. It keeps the ID of the range it came from, which is where its results belong. */
-export function trickyRun(preset: Preset, practiced: Preset['pool'], tally: RoundTally): Preset | undefined {
+export function trickyRun(preset: Preset, practiced: Preset['pool'], tally: RoundTally, input: TargetInput = {}): Preset | undefined {
   const pool = inOrder(practiced), misses = pool.map(pitch => tally.missed(pitch));
   const runs: { low: number; high: number; caught: number; lean: number }[] = [];
   for (let size = 3; size <= Math.min(5, pool.length - 1); size++) for (let low = 0; low + size <= pool.length; low++) {
@@ -62,7 +63,7 @@ export function trickyRun(preset: Preset, practiced: Preset['pool'], tally: Roun
   for (const { low, high } of runs) {
     const notes = pool.slice(low, high + 1), ends = [pitchLabel(notes[0]!), pitchLabel(notes.at(-1)!)];
     const run = between(preset, 'custom-tricky', `Tricky notes: ${ends.join(' to ')}`, notes[0]!, notes.at(-1)!);
-    if (run && inOrder(run.pool).map(pitchLabel).join() === notes.map(pitchLabel).join()) return { ...run, id: preset.id };
+    if (run && !sequenceProblem(run.pool, input) && inOrder(run.pool).map(pitchLabel).join() === notes.map(pitchLabel).join()) return { ...run, id: preset.id };
   }
 }
 
@@ -113,9 +114,11 @@ export function describeRound({ session, whole, micHere, steps, input, signature
   const piano = chosen.value === 'piano', instrument = preset.instrument ?? chosen.instrument;
   const words = (mode: InputMode) => wayWords(mode, { piano, instrument });
   // Asked again when the notes change: the microphone and the fingering charts both have limits.
-  const suits = (mode: InputMode) => (next: Preset) => mode === 'mic' ? microphoneHears(next, transpose)
+  const targetInput = (mode: InputMode): TargetInput => mode === 'mic' ? { micOffset: transpose }
+    : mode === 'instrument' ? { chart: instrumentAvailability(chosen, preset).chart } : {};
+  const suits = (mode: InputMode) => (next: Preset) => !sequenceProblem(next.pool, targetInput(mode)) && (mode === 'mic' ? microphoneHears(next, transpose)
     : mode === 'instrument' ? !instrumentAvailability(chosen, next).disabled
-    : mode === 'names' ? next.pool.every(pitch => hasNameButton(next, pitch)) : true;
+    : mode === 'names' ? next.pool.every(pitch => hasNameButton(next, pitch)) : true);
   const notes: NoteOffer[] = [], ways: WayOffer[] = [];
   let micNote: string | undefined;
   if (kind === 'strong') {
@@ -136,7 +139,7 @@ export function describeRound({ session, whole, micHere, steps, input, signature
     ways.sort((a, b) => place(a) - place(b));
     if (micHere && input.mode !== 'mic') micNote = micExplains(preset, transpose);
   } else if (kind === 'rough' || kind === 'between') {
-    const run = trickyRun(session.preset, preset.pool, tally);
+    const run = trickyRun(session.preset, preset.pool, tally, targetInput(input.mode));
     if (run && (chosen.value !== 'trombone' || input.mode !== 'instrument' || suits(input.mode)(run))) notes.push(noteOffer('tricky', run, size));
   }
   const mode = tally.modes.size === 1 ? [...tally.modes][0]! : undefined;

@@ -1,3 +1,6 @@
+import { slideRestriction, tromboneFingering } from '../domain/fingering.ts';
+import { targetChoices } from '../domain/playability.ts';
+import type { SpelledPitch } from '../domain/notation.ts';
 import { FINGERING_SETTLE_MS, type PromptToken } from '../../../shared/input/fingering-policy.ts';
 
 /** A continuous selector. Only a new selection can arm the current prompt. */
@@ -43,4 +46,18 @@ export class Slide {
   reset() {
     this.keys.clear(); this.cancel(); this.position = undefined; this.paint();
   }
+}
+
+/** Walk up the chosen range, wrapping to the first playable note when needed. */
+export function slideWarmUpNotes(pool: readonly SpelledPitch[]) {
+  const reason = slideRestriction(pool);
+  if (reason) throw Error(reason);
+  const notes: SpelledPitch[] = [];
+  for (let i = 0; i < 4; i++) {
+    const previous = notes.at(-1);
+    const choices = targetChoices(pool, { chart: tromboneFingering }, previous);
+    const start = previous ? pool.indexOf(previous) + 1 : 0;
+    notes.push(choices.find(note => pool.indexOf(note) >= start) ?? choices[0]!);
+  }
+  return notes;
 }

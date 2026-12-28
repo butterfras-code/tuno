@@ -55,7 +55,7 @@ test('sent ranges start with fingers down and never ask for one fingering or one
     follows(unoSays(says, 'mic', seed), 'sounds', 'Uno Says with the mic ' + context);
 
     const yard = yardAdapter.validate({ timerMode: '2m', input: 'trumpet-bb', expansionModel: 'yard-v1', muted: true, range: captureYardRange(preset, 'trumpet-bb', false, true) });
-    follows(new YardGuard({ preset: rangePreset(yard.range, 'yard', true), chart, random: seeded(seed) }).queue, 'hands', 'Yard Guard ' + context, false); // This game has no rule about its first note.
+    follows(new YardGuard({ preset: rangePreset(yard.range, 'yard', true), chart, random: seeded(seed) }).queue, 'hands', 'Yard Guard ' + context);
   }
 });
 test('live class questions use every note of a sent range and never repeat one', () => {
