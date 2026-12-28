@@ -10,15 +10,20 @@ import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
 // Rhythm Craft's Perform screen, played in real time. The same seed makes the same puzzle, so one page can show
 // the music and another has to keep it to itself.
 const engine = process.env.TUNO_BROWSER || 'chromium';
-const browser = await ({ chromium, firefox })[engine].launch(engine === 'chromium'
+const launch = () => ({ chromium, firefox })[engine].launch(engine === 'chromium'
   ? { args: ['--autoplay-policy=no-user-gesture-required'] } : { firefoxUserPrefs: { 'media.autoplay.default': 0 } });
+// With several pages in one Firefox, a click meant for one can reach another and stop its take. There, each page gets a browser of its own.
+const shared = engine === 'chromium' ? await launch() : null, browsers = new Set(shared ? [shared] : []);
 const host = await hostBuild();
 const output = `dist/validation/rhythm-craft-perform-${engine}`;
 await mkdir(output, { recursive: true });
 const errors = [];
 
 async function open({ width = 1366, height = 650, touch = false, listen = false, melody = false, preset = 'uno-3', seed = 4, theme = 'sunny' } = {}) {
+  const browser = shared ?? await launch();
+  browsers.add(browser);
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, reducedMotion: 'reduce' });
+  if (!shared) context.once('close', () => { browsers.delete(browser); void browser.close(); });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.message));
@@ -347,9 +352,9 @@ try {
   assert.deepEqual(errors, []);
   console.log(`${engine}: Rhythm Craft Perform before and after building, hidden rhythms, saved materials, practice measures, playback of a take and ${primaryViewports.length + secondaryViewports.length} viewports passed.`);
 } catch (error) {
-  await captureFailure(browser, error);
+  await captureFailure({ contexts: () => [...browsers].flatMap(browser => browser.contexts()) }, error);
   throw error;
 } finally {
-  await browser.close();
+  await Promise.all([...browsers].map(browser => browser.close()));
   await host.close();
 }
