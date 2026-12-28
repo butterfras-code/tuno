@@ -1,7 +1,7 @@
 /** The dig: choosing Uno234's rhythms by digging down to them. */
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
-import { names } from './built-brand.mjs';
+import { names, community } from './built-brand.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
@@ -45,6 +45,11 @@ const checks = {
   async 'a newcomer lands on the dig at the second layer, then goes straight to music'() {
     const v = await visit();
     await soon(v.name, `${who}2`); assert.equal(await v.hole.getAttribute('aria-valuenow'), '2');
+    const width = () => v.dig.locator('.dig-digger').evaluate(n => n.getBoundingClientRect().width);
+    const full = await width();
+    await v.hole.press('Home');
+    assert.equal(await width(), full, 'The pair stays full size in shallow dirt');
+    await v.hole.press('ArrowDown');
     assert.equal(await v.page.locator('.passage').isVisible(), false);
     assert.equal(await v.dig.evaluate(node => node.getAnimations({ subtree: true }).length), 0, 'Reduced motion stops every animation');
     assert.equal(await v.dig.getByRole('button', { name: 'Back to your rhythm' }).isVisible(), false);
@@ -84,7 +89,13 @@ const checks = {
   async 'tunnels make a custom mix, Undo clears it, and one time signature stays'() {
     const v = await visit({ motion: 'no-preference' });
     await v.find('Ties').click(); await soon(v.name, `${who}2 custom`); assert.equal(await v.find('Ties').getAttribute('aria-pressed'), 'true');
-    await v.page.waitForFunction(() => !document.querySelector('.dig-runner').hidden && document.querySelector('.dig-digger').hidden);
+    await v.page.waitForFunction(neutral => {
+      const pair = document.querySelector('.dig-digger');
+      if (document.querySelector('.dig-runner').hidden) return false;
+      if (neutral) return pair.hidden;
+      const ink = x => pair.getContext('2d').getImageData(x, 0, pair.width / 3, pair.height).data.some(Boolean);
+      return !pair.hidden && ink(0) && !ink(pair.width * 2 / 3);
+    }, community);
     await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden && !document.querySelector('.dig-digger').hidden);
     await v.start(); await v.page.locator('.passage').waitFor();
     assert.equal((await v.stored()).generation.ties, true);

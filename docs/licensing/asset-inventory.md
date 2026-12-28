@@ -410,7 +410,9 @@ The maintainer asked for cinder block borders, a plywood roof and other dogs giv
 
 Justin approved the four stills, the two final films and their use in the dig. This approval does not change the GPL grant or resolve the existing rights questions. Codex integrated Claude’s drawing code and prepared a WebP sheet from the small poses. No private reference material is included.
 
-Regenerate the sheet and frame coordinates with `node src/official/shared/ui/dig/render.mjs` using the project’s Playwright Chromium. The [renderer](../../src/official/shared/ui/dig/render.mjs) uses the approved paired film, the solo Uno cycle for side tunnels and both kicking films. The app mirrors only Trooper, adds flying dirt and moves the pair together on the existing hop. There is no new climbing pose.
+Regenerate the sheet and frame coordinates with `node src/official/shared/ui/dig/render.mjs` using the project’s Playwright Chromium. The [renderer](../../src/official/shared/ui/dig/render.mjs) uses the approved paired film, the solo Uno cycle for side tunnels and both kicking films. For the working poses the app mirrors only Trooper, adds flying dirt and moves the pair together on the existing hop. There is no new climbing pose.
+
+At Justin’s request, Codex reused the seated Storybook practice portraits between actions, mirroring seated Uno to face right and Trooper to face away from the hole. Daisy stays unmirrored. Percy and the pile remain in place during side trips. These frames use the same sources and permissions as the existing portraits and films.
 
 ### Uno digs with his front paws, u1
 

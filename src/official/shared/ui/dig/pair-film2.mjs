@@ -54,10 +54,10 @@ export function tossed(t,{small=false,rise=560,out=null}={}){t=((t%FILM)+FILM)%F
 export const VIEW=[-130,-2160,2610,2210];
 // the shadow and the pile never move, so the app can draw them once, behind the animals (`ground: false`)
 export const still=({hole=false,small=false}={})=>(hole||small?'':'<ellipse cx="1150" cy="8" rx="1080" ry="24" fill="#5b3a33" opacity=".16"/>')+MOUND[small?'small':'full']+`<g transform="translate(0 ${-TOP})">${PILE[small?'small':'full'][0]}</g>`;
-export function pair(t,{hole=false,small=false,id='a',box=VIEW,rise,out,sil=false,ground=true}={}){
+export function pair(t,{hole=false,small=false,id='a',box=VIEW,rise,out,sil=false,ground=true,withUno=true}={}){
   const k=toss({...percyAt(t),small,rim:hole?'#a67c54':null}),u=parts(t,{hole,small,id:'uno-'+id,pair:landing}),pile=PILE[small?'small':'full'];
   const percy=(k.defs+`<g stroke-linejoin="round" stroke-linecap="round">${k.svg}</g>`).replaceAll('percy-',`p${id}-`),on=x=>`<g transform="translate(${UNO_X} -1085) scale(-1 1)">${x}</g>`,none=x=>sil?'':x;
   const up=x=>`<g transform="translate(0 ${-TOP})">${x}</g>`,far=out&&{...out,y:out.y+TOP};
-  let g=(ground?none(still({hole,small})):'')+up(percy+none(tossed(t,{small,rise,out:far})+pile[1]))+on(none(u.back)+u.uno+none(u.front));
+  let g=(ground?none(still({hole,small})):'')+up(percy+none(tossed(t,{small,rise,out:far})+pile[1]))+(withUno?on(none(u.back)+u.uno+none(u.front)):'');
   if(sil)g=g.replace(/url\(#(uno-(?!a)[^)]*|p\w*-iris)\)/g,'#111').replace(/(fill|stroke)="#[^"]*"/g,'$1="#111"').replace(/opacity="[^"]*"/g,'');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}">${u.defs}${g}</svg>`;}

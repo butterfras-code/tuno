@@ -77,7 +77,6 @@ export function createScene(options: SceneOptions) {
   let flat = false;
   const total = () => levels;
   const bottom = () => depthToY(ground, depth) - 4;
-  const pairHeight = () => Math.min(unoSize, bottom() - ground.roof - 58);
   const finds = () => rows.querySelectorAll<HTMLElement>('[data-key]');
 
   function measure() {
@@ -157,8 +156,6 @@ export function createScene(options: SceneOptions) {
   function paint() {
     if (!ground.width) return;
     const { half, height, roof } = ground, floor = bottom(), now = performance.now();
-    // Allow for the full 44px grip, the hop and the turning shovel at the shallowest level.
-    const size = pairHeight();
     const drawn = drawHole(ground, depth, heap);
     const back = deepest > depth + .02 ? deepest : 0; if (back !== filled) { filled = back; backArt.innerHTML = back ? drawFill(ground, back) : ''; }
     holeArt.innerHTML = drawn.shaft; pileArt.innerHTML = drawn.pile;
@@ -168,21 +165,20 @@ export function createScene(options: SceneOptions) {
     canvas.classList.toggle('is-behind', kicking || clods.some(clod => clod.wall));
     for (const friend of friends) {
       friend.image.classList.toggle('is-kicking', kicking);
-      friend.show(still.matches ? null : kicking ? (now - kickStart) / 1000 : 3);
+      friend.show(kicking && !still.matches ? (now - kickStart) / 1000 : null);
     }
 
     const step = { y: 0, turn: 0 };
     if (hop) { const t = Math.min(1, (now - hop.start) / hop.length); step.y = hop.steps ? -Math.abs(Math.sin(Math.PI * hop.steps * t)) * 6 : -Math.sin(Math.PI * t) * 20; step.turn = Math.sin(Math.PI * (hop.steps || 2) * t) * (hop.steps ? 3 : 6); }
     showPair(now);
-    pair.image.style.transform = `translateY(${floor + 3 + step.y}px) rotate(${step.turn}deg) scale(${size / unoSize})`;
-    pair.image.hidden = !!run;
+    pair.image.style.transform = `translateY(${floor + 5 + step.y}px) rotate(${step.turn}deg)`;
     runner.hidden = !spot;
     if (spot && run) {
       solo.show((now - run.start) / 1000);
       solo.place(Math.max(38, half * .5), spot.x, spot.y + 9);
     }
     down.style.top = `${Math.min(floor + 2, height - 46) - roof}px`; down.hidden = depth > total() - .02;
-    up.style.top = `${Math.max(2, floor - size - 53 - roof)}px`; up.hidden = depth < 1.02;
+    up.style.top = `${Math.max(-12, floor - unoSize - 53 - roof)}px`; up.hidden = depth < 1.02;
 
     [...rows.children].forEach((row, i) => {
       const clean = flat ? 1 : Math.max(0, Math.min(1, depth - i));
@@ -203,15 +199,16 @@ export function createScene(options: SceneOptions) {
     tosses = 0;
   }
   function showPair(now: number) {
-    pair.show(still.matches ? null : digStart ? Math.max(0, now - digStart) / 1000 : 4.55);
+    pair.show(digStart && !still.matches && !run ? Math.max(0, now - digStart) / 1000 : null, !!run);
   }
   // Continue the shovel's three releases beyond the frame, up the left wall.
   function toss(now: number) {
     const elapsed = now - digStart;
-    if (elapsed >= 5500) { digStart = 0; return; }
+    // Settle after the current shovel stroke instead of digging through the idle pause.
+    if (elapsed >= 5500 || (depth === target && !grab && elapsed >= 1150 + 1400 * Math.max(0, tosses - 1))) { digStart = 0; return; }
     if (tosses >= 3 || elapsed < 760 + 1400 * tosses) return;
     tosses++;
-    const { middle, half, sky } = ground, y = bottom() - pairHeight() * .89;
+    const { middle, half, sky } = ground, y = bottom() - unoSize * .89;
     for (let i = 0; i < 8; i++) {
       const x = middle - half * (.72 + Math.random() * .12);
       const vy = -Math.sqrt(2 * gravity * (Math.max(0, y - sky) + 20 + Math.random() * 30));

@@ -1,8 +1,8 @@
 import { strips } from './strips.ts';
 
 export const sheet = '/rhythm/dig.webp';
-/** Seconds within the approved films. The last tile of each strip is the reduced-motion still. */
-export function tile(role: keyof typeof strips, seconds: number | null) {
+/** Seconds within the approved films. Null selects the seated still. The next tile leaves Percy alone. */
+export function tile(role: keyof typeof strips, seconds: number | null, away = false) {
   const { top, width, height, count, fps, columns } = strips[role];
   let time = seconds ?? 0;
   if (role === 'left' || role === 'right') {
@@ -10,6 +10,6 @@ export function tile(role: keyof typeof strips, seconds: number | null) {
     time %= 3.5;
     time = time < end ? time % period : period + time - end;
   }
-  const i = seconds === null ? count : Math.floor(time * fps) % count;
+  const i = seconds === null ? count + Number(away && role === 'pair') : Math.floor(time * fps) % count;
   return { x: i % columns * width, y: top + Math.floor(i / columns) * height, width, height };
 }

@@ -88,7 +88,7 @@ function shaft({ sky, middle, half }: Ground, bottom: number, wide = half) {
     const y = sky - 2 + (bottom - 14 - sky) * i / steps, reach = wide * (1 - .16 * i / steps);
     left.push(`${middle - reach + (scatter(i + 4) - .5) * 8} ${y}`); right.unshift(`${middle + reach + (scatter(i + 31) - .5) * 8} ${y}`);
   }
-  return `M${left.join(' L')} Q${middle - wide * .7} ${bottom + 5} ${middle} ${bottom + 5} Q${middle + wide * .7} ${bottom + 5} ${right.join(' L')} Z`;
+  return `M${left.join(' L')} Q${middle - wide * .84} ${bottom + 2} ${middle - wide * .68} ${bottom + 2} H${middle + wide * .68} Q${middle + wide * .84} ${bottom + 2} ${right.join(' L')} Z`;
 }
 /** Loose dirt filling what was dug before. The hole is drawn over its top. */
 export function drawFill(ground: Ground, deepest: number): string {

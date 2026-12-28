@@ -15,11 +15,13 @@ export function cast() {
     const { width, height } = tile(role, null);
     image.width = width || 128;
     image.height = height || 128;
-    let previous = -1, time: number | null = null;
-    function show(seconds: number | null) {
+    let previous = -1, time: number | null = null, away = false;
+    function show(seconds: number | null, travelling = false) {
+      away = travelling;
+      image.hidden = !width && away;
       time = seconds;
       if (!sheetImage.naturalWidth) return;
-      const { x, y } = tile(role, seconds);
+      const { x, y } = tile(role, seconds, away);
       const at = y * sheetImage.naturalWidth + x;
       if (at === previous) return;
       previous = at;
@@ -27,7 +29,7 @@ export function cast() {
       if (width) pen.drawImage(sheetImage, x, y, width, height, 0, 0, width, height);
       else pen.drawImage(sheetImage, 0, 0, image.width, image.height);
     }
-    sheetImage.addEventListener('load', () => show(time), { once: true });
+    sheetImage.addEventListener('load', () => show(time, away), { once: true });
     function place(wide: number, x: number, floor: number) {
       const tall = wide * image.height / image.width;
       image.style.width = wide + 'px';
