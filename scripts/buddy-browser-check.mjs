@@ -223,6 +223,8 @@ try {
     await page.setViewportSize(viewport);
     await toggle.click();
     const picker=page.locator('.appearance-picker');
+    // The pictures load when the panel first opens.
+    await page.waitForFunction(()=>[...document.querySelectorAll('.appearance-picker[open] img')].every(img=>img.getAttribute('src')));
     await group.locator('img').evaluateAll(items=>Promise.all(items.map(img=>img.decode())));
     assert(await picker.evaluate(d=>d.scrollWidth<=d.clientWidth+1),id);
     await reviewScreenshot(page, {path:out+'/'+id+'.png'});

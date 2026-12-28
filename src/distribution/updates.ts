@@ -48,7 +48,8 @@ function waitForActivation(worker: ServiceWorker) {
 
 async function verifyActiveVersion() {
   const active = registration?.active;
-  if (!active || !expectedVersion) return;
+  // A saved update is about to take over; `controllerchange` runs this again (see offline.ts).
+  if (!active || !expectedVersion || registration?.waiting) return;
   try {
     const result = await requestOfflineStatus(active);
     updateReady = Boolean(result.ready && result.version && result.version !== expectedVersion);
