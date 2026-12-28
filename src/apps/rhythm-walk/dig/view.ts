@@ -10,11 +10,12 @@ import type { Choice } from './choice.ts';
 import { countingTuner } from './counting-view.ts';
 import { featuredExample } from './example.ts';
 import { createStrip } from './strip.ts';
+import { helpers } from './cast.ts';
 import { drawFind } from './finds.ts';
 import { groupOf, keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
 import type { Find, FindKey, Way } from './layers.ts';
 import { scatter } from './ground.ts';
-import { createScene, helpers } from './scene.ts';
+import { createScene } from './scene.ts';
 import './dig.css';
 
 const levelsOf = (track: Way) => track === 'custom' ? 1 : track === 'uil' ? uilLayers.length : unoPresets.length;
@@ -83,7 +84,7 @@ export function createDig(options: {
   const rows = el('div', 'dig-rows');
   let perLine = 6;
   /** How many finds fit on a line, beside the layer's name on wide screens. */
-  const fitting = (track: Way, room: (flat: boolean) => number, small: boolean) => Math.max(3, Math.floor((room(track === 'custom') - (small ? 0 : track === 'custom' ? 124 : 80) + 3) / 47));
+  const fitting = (track: Way, room: number, small: boolean) => Math.max(3, Math.floor((room - (small ? 0 : track === 'custom' ? 124 : 80) + 3) / 47));
   const scene = createScene({
     rows,
     arrange(room, small) {
@@ -106,7 +107,7 @@ export function createDig(options: {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
       if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
       if (kind === 'bottom') { say(choice.track === 'uil' ? `${who} hit bottom. Tap a note below ${labels[at - 1]} to add it.` : `${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
-      if (at !== announced) say(at > announced ? `${who} dug down to ${labels[at - 1]}.` : `${helpers.map(name => companionNames[name]).join(' and ')} helped ${who} up to ${labels[at - 1]}.`);
+      if (at !== announced) say(at > announced ? `${who} dug down to ${labels[at - 1]}.` : `${helpers.map(({ name }) => companionNames[name]).join(' and ')} helped ${who} up to ${labels[at - 1]}.`);
       announced = at;
     },
     touched: stepAside,

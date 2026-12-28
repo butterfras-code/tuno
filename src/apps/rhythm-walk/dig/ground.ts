@@ -99,18 +99,19 @@ export function drawFill(ground: Ground, deepest: number): string {
   }
   return art;
 }
-/** The hole and the pile beside it, which grows with the dig. `help` is how high fresh dirt lies against the near wall. */
+/** The hole and the pile beside it, which grows with the dig. `help` is how high fresh dirt lies against both walls. */
 export function drawHole(ground: Ground, depth: number, help = 0): { shaft: string; pile: string } {
   const { sky, middle, half } = ground, bottom = depthToY(ground, depth) - 4;
   let front = `<path d="${shaft(ground, bottom)}" fill="#2a1a15"/><path d="${shaft(ground, bottom, half * .82)}" fill="#3a251c"/>`;
-  if (help > 0) {
-    const wall = middle + half * .86, top = bottom - 6 - help * half * .55, foot = middle - half * .1;
-    front += `<path d="M${foot} ${bottom + 3} Q${middle + half * .5} ${bottom - 5} ${middle + half * .64} ${top + (bottom - top) * .4} Q${middle + half * .74} ${top} ${wall} ${top - 3} L${wall} ${bottom + 3}Z" fill="#a77a52"/>` +
-      [.5, .62, .7, .78].map((at, i) => `<circle cx="${middle + half * at}" cy="${bottom - (at - .4) * half * .7 * help}" r="${2.5 + scatter(i + 3) * 2}" fill="${i % 2 ? '#bd8f64' : '#8b6140'}"/>`).join('');
+  if (help > 0) for (const side of [-1, 1]) {
+    const x = (n: number) => middle + side * half * n, top = bottom - 6 - help * half * .5;
+    front += `<path d="M${x(-.05)} ${bottom + 3} Q${x(.5)} ${bottom - 4} ${x(.64)} ${top + (bottom - top) * .4} Q${x(.74)} ${top} ${x(.86)} ${top - 3} L${x(.86)} ${bottom + 3}Z" fill="#a77a52"/>` +
+      [.5, .62, .7, .78].map((at, i) => `<circle cx="${x(at)}" cy="${bottom - (at - .4) * half * .7 * help}" r="${2 + scatter(i + 5 + side) * 2}" fill="${i % 2 ? '#bd8f64' : '#8b6140'}"/>`).join('');
   }
   const grown = Math.min(1, depth / ground.layers.length), x = (n: number, extra = 0) => middle + half * n + extra * grown;
   const pile = `<path d="M${x(.8)} ${sky + 5} Q${x(1.25)} ${sky - 8 - 22 * grown} ${x(1.5, 18)} ${sky - 6 - 14 * grown} T${x(2.1, 22)} ${sky + 5}Z" fill="#94683f"/>` +
-    `<path d="M${x(1)} ${sky + 5} Q${x(1.4)} ${sky - 4 - 14 * grown} ${x(1.8, 10)} ${sky + 5}Z" fill="#ab7e52"/>`;
+    `<path d="M${x(1)} ${sky + 5} Q${x(1.4)} ${sky - 4 - 14 * grown} ${x(1.8, 10)} ${sky + 5}Z" fill="#ab7e52"/>` +
+    `<path d="M${x(-.82)} ${sky + 5} Q${x(-1.1)} ${sky - 5 - 9 * grown} ${x(-1.65)} ${sky + 5}Z" fill="#a0744a"/>`;
   return { shaft: front, pile };
 }
 

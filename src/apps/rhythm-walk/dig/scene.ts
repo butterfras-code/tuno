@@ -1,6 +1,7 @@
-import { portrait } from '../../../official/shared/ui/buddies.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
+import { diggers, helpers, inkOf } from './cast.ts';
+import type { Actor, Ink } from './cast.ts';
 import { depthToY, drawFill, drawGrass, drawGround, drawHole, drawTunnel, pulled, trunkOf, tunnelWay } from './ground.ts';
 import type { Ground, Point } from './ground.ts';
 import type { FindKey } from './layers.ts';
@@ -15,9 +16,9 @@ const scoopsPerLayer = 3, gravity = 900;
 export interface SceneOptions {
   /** The rows of finds lie over the ground. The scene sizes them and shows how clean each one is. */
   rows: HTMLElement;
-  /** Lay the finds out in this much width, with or without a label beside them. Returns the lines in each layer, for
+  /** Lay the finds out in this much width. Returns the lines in each layer, for
    * what is shown and for every other way of choosing, so the yard keeps its height. */
-  arrange: (room: (flat: boolean) => number, small: boolean) => { lines: readonly number[]; others: readonly (readonly number[])[] };
+  arrange: (room: number, small: boolean) => { lines: readonly number[]; others: readonly (readonly number[])[] };
   /** A find that does not follow the depth: dug out (true) or buried (false) by hand. */
   override: (key: FindKey) => boolean | undefined;
   layer: (key: FindKey) => number;
@@ -29,12 +30,25 @@ export interface SceneOptions {
   touched: (on: boolean) => void;
 }
 /** `wall` is where kicked dirt stops going sideways and slides down. */
-interface Clod { x: number; y: number; vx: number; vy: number; r: number; color: string; floor: number; wall?: number }
+interface Clod { x: number; y: number; vx: number; vy: number; r: number; color: string; floor: number; wall?: number; side?: number }
 /** A climb goes up in steps, each on fresh dirt. In place, it is a hop. */
 interface Hop { from: number; to: number; start: number; length: number; steps: number }
 interface Run { key: FindKey; way: readonly Point[]; at: number; back: boolean; start: number }
-/** Who kicks dirt in when Uno wants up. */
-export const helpers = ['Daisy', 'Trooper'] as const;
+/** An animal's picture and where it stands. */
+function stand<A extends Actor>(actor: A, image: HTMLImageElement, moved: () => void) {
+  let ink: Ink = { left: 0, top: 0, right: 1, bottom: 1 }, last: [number, number, number, number, number] | undefined;
+  const box = { floor: 0 };
+  /** At most this tall and wide. With a side, the edge nearest the hole is at `x`. Otherwise the middle is. */
+  function place(tall: number, wide: number, x: number, side: number, floor = 0) {
+    last = [tall, wide, x, side, floor];
+    const width = ink.right - ink.left, size = Math.min(tall / (ink.bottom - ink.top), wide / width), centre = x + side * width * size / 2, foot = size * ink.bottom, middle = (ink.left + ink.right) / 2;
+    box.floor = foot; image.style.width = image.style.height = `${size}px`; image.style.left = `${centre - middle * size}px`; image.style.top = floor ? `${floor - foot}px` : '0'; image.style.transformOrigin = `${middle * 100}% ${ink.bottom * 100}%`;
+  }
+  return { actor, image, box, place, dress() {
+    const src = actor.picture(); if (image.src === src) return;
+    image.src = src; void inkOf(src).then(found => { if (image.src !== src) return; ink = found; if (last) place(...last); moved(); });
+  } };
+}
 
 /** The yard. It owns drawing, touch and motion. What the levels mean is decided elsewhere. */
 export function createScene(options: SceneOptions) {
@@ -53,9 +67,8 @@ export function createScene(options: SceneOptions) {
   }) as [Mouth, Mouth];
   const clip = soil.appendChild(document.createElementNS(ns, 'clipPath')), below = clip.appendChild(document.createElementNS(ns, 'rect')); clip.id = 'dig-below'; below.setAttribute('height', '9999');
   const picture = (name: string) => { const image = el('img', name); image.alt = ''; image.draggable = false; return image; };
-  const digger = picture('dig-digger'), runner = picture('dig-runner'); runner.hidden = true;
-  const friends = helpers.map(name => { const image = picture('dig-friend'); image.dataset.name = name; return image; });
-  const dress = () => { digger.src = runner.src = portrait('Uno'); helpers.forEach((name, i) => { friends[i]!.src = portrait(name); }); };
+  const inHole = diggers.map(actor => stand(actor, picture('dig-digger'), paint)), friends = helpers.map(actor => stand(actor, picture('dig-friend'), paint)), runner = picture('dig-runner'); runner.hidden = true;
+  const dress = () => { runner.src = diggers[0]!.picture(); for (const animal of [...inHole, ...friends]) animal.dress(); };
   dress(); subscribeTheme(dress);
   const rim = el('div', 'dig-rim'); rim.setAttribute('aria-hidden', 'true');
   const canvas = el('canvas', 'dig-clods'); canvas.setAttribute('aria-hidden', 'true');
@@ -66,7 +79,7 @@ export function createScene(options: SceneOptions) {
   up.innerHTML = chevrons('M5 11l7-6 7 6M5 19l7-6 7 6'); down.innerHTML = chevrons('M5 5l7 6 7-6M5 13l7 6 7-6');
   for (const grip of [up, down]) grip.setAttribute('aria-hidden', 'true');
   hole.append(up, down);
-  node.append(soil, ...friends, digger, rim, canvas, rows, runner, hole);
+  node.append(soil, ...friends.map(f => f.image), ...inHole.map(d => d.image), rim, canvas, rows, runner, hole);
 
   let ground: Ground = { width: 0, height: 0, roof: 0, sky: 0, layers: [1], middle: 0, half: 0, small: false };
   let palette: keyof typeof tones = 'uno';
@@ -91,11 +104,10 @@ export function createScene(options: SceneOptions) {
     const { width } = node.getBoundingClientRect();
     if (!width) return;
     const small = width < 620;
-    // With no levels the hole needs no room to dig in.
-    const holeOf = (level: boolean) => { const half = !small ? 84 : level ? 36 : Math.min(57, width * .127), middle = small ? half + 5 : Math.max(118, width * .2); return { half, middle, left: middle + half + (small ? 6 : 26) }; };
-    const { half, middle, left } = holeOf(flat), roof = small ? 57 : 60, sky = roof + (small ? 58 : 72);
+    // On a phone the hole is narrow enough to leave a friend some ground on its left, and a full line of notes on its right.
+    const half = small ? Math.min(48, width * .098) : 84, middle = small ? half + Math.max(26, width * .074) : Math.max(118, width * .2), left = middle + half + (small ? 6 : 26), roof = small ? 57 : 60, sky = roof + (small ? 58 : 72);
     const lanes = { flat: 9, level: small ? 15 : 18 }; lane = flat ? lanes.flat : lanes.level;
-    const { lines, others } = options.arrange(level => width - holeOf(level).left - 6, small), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
+    const { lines, others } = options.arrange(width - left - 6, small), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
     // Under each line of notes lies a bare lane for tunnels. None ever reaches the first layer, and Custom keeps none
     // open, so those lanes are thin. The first layer also clears the grass.
     const gap = (i: number, level: boolean) => level ? lanes.flat : i ? lanes.level : 5;
@@ -106,9 +118,14 @@ export function createScene(options: SceneOptions) {
     soil.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const ratio = Math.min(devicePixelRatio, 2);
     canvas.width = width * ratio; canvas.height = height * ratio; pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-    // Uno's head stays under the plywood, even in the shallowest hole.
-    unoSize = Math.min(half * 1.72, depthToY(ground, 1) - roof - 6);
-    friends.forEach((friend, i) => { const size = small ? 56 : 72; friend.style.cssText = `width:${size}px;height:${size}px;top:${sky - size + 5}px;left:${middle + half * 2.1 + (small ? 14 : 22) + i * size * .92}px`; });
+    // Heads stay under the plywood, even in the shallowest hole.
+    unoSize = Math.min(half * 1.6, depthToY(ground, 1) - roof - 14);
+    for (const stand of inHole) { const { at, share } = stand.actor; stand.place(unoSize, half * 1.42 * share, middle + at * half * .7, 0); }
+    for (const stand of friends) {
+      const { side } = stand.actor;
+      // The one on the left of a phone stands close to the hole, partly in front of the blocks.
+      stand.place(small ? 48 : 66, 99, middle + side * half + side * (small ? side < 0 ? -3 : 20 : 44), side, sky + 4);
+    }
     hole.style.top = `${roof}px`; hole.style.left = `${middle - half - 5}px`; hole.style.width = `${half * 2 + 10}px`;
     rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
     [...rows.children].forEach((row, i) => { (row as HTMLElement).style.height = `${ground.layers[i]}px`; (row as HTMLElement).style.setProperty('--lane', `${gap(i, flat)}px`); });
@@ -147,7 +164,7 @@ export function createScene(options: SceneOptions) {
   const spotOf = ({ way, at }: Run) => way[Math.min(way.length - 1, Math.floor(at * way.length))]!;
   function paint() {
     if (!ground.width) return;
-    const { middle, half, height, roof } = ground, floor = bottom(), now = performance.now();
+    const { middle, half, height, roof } = ground, floor = bottom(), size = unoSize, now = performance.now();
     const drawn = drawHole(ground, depth, heap);
     const back = deepest > depth + .02 ? deepest : 0; if (back !== filled) { filled = back; backArt.innerHTML = back ? drawFill(ground, back) : ''; }
     holeArt.innerHTML = drawn.shaft; pileArt.innerHTML = drawn.pile;
@@ -155,18 +172,19 @@ export function createScene(options: SceneOptions) {
     const spot = run && spotOf(run), kicking = helping > now;
     // Dirt for a climb falls behind Uno and the friends.
     canvas.classList.toggle('is-behind', kicking || clods.some(clod => clod.wall));
-    friends.forEach((friend, i) => { const beat = Math.sin(now / 62 + i * 1.9); friend.style.transform = kicking ? `translateY(${-Math.abs(beat) * 3}px) rotate(${beat * 3.2}deg)` : ''; });
+    for (const { image, actor } of friends) { const { y, turn } = kicking ? actor.work(now) : { y: 0, turn: 0 }; image.classList.toggle('is-kicking', kicking); image.style.transform = `translateY(${y}px) rotate(${turn}deg) scaleX(${actor.flip ? -1 : 1})`; }
 
     rim.style.cssText = `left:${middle - half * .86}px;width:${half * 1.72}px;top:${floor - 13}px`;
-    const size = unoSize;
-    let y = floor - size + 7, turn = 0, squash = 1;
-    if (digging > now) { const t = now / 52; turn = Math.sin(t) * 7; y += 7 + Math.abs(Math.sin(t)) * 7; squash = .95; }
-    if (hop) { const t = Math.min(1, (now - hop.start) / hop.length); y -= hop.steps ? Math.abs(Math.sin(Math.PI * hop.steps * t)) * 6 : Math.sin(Math.PI * t) * 20; turn = Math.sin(Math.PI * (hop.steps || 2) * t) * (hop.steps ? 3 : 6); }
-    digger.style.cssText = `width:${size}px;height:${size}px;left:${middle - size / 2}px;transform:translateY(${y}px) rotate(${turn}deg) scaleY(${squash});opacity:${run ? 0 : 1}`;
+    const step = { y: 0, turn: 0 };
+    if (hop) { const t = Math.min(1, (now - hop.start) / hop.length); step.y = hop.steps ? -Math.abs(Math.sin(Math.PI * hop.steps * t)) * 6 : -Math.sin(Math.PI * t) * 20; step.turn = Math.sin(Math.PI * (hop.steps || 2) * t) * (hop.steps ? 3 : 6); }
+    for (const [i, { image, actor, box }] of inHole.entries()) {
+      const { y, turn, squash = 1 } = digging > now ? actor.work(now) : { y: 0, turn: 0 };
+      image.style.transform = `translateY(${floor + 3 - box.floor + y + step.y}px) rotate(${turn + step.turn}deg) scale(${actor.flip ? -1 : 1},${squash})`; image.style.opacity = run && !i ? '0' : '1';
+    }
     runner.hidden = !spot;
     if (spot) { const mini = Math.max(38, half * .5); runner.style.cssText = `width:${mini}px;height:${mini}px;left:${spot.x - mini / 2}px;top:${spot.y - mini * .72}px;transform:rotate(${Math.sin(now / 45) * 7}deg)`; }
     down.style.top = `${Math.min(floor + 2, height - 46) - roof}px`; down.hidden = depth > total() - .02;
-    up.style.top = `${Math.max(2, floor - size - 38 - roof)}px`; up.hidden = depth < 1.02;
+    up.style.top = `${Math.max(2, floor - size - 43 - roof)}px`; up.hidden = depth < 1.02;
 
     [...rows.children].forEach((row, i) => {
       const clean = flat ? 1 : Math.max(0, Math.min(1, depth - i));
@@ -187,13 +205,14 @@ export function createScene(options: SceneOptions) {
     for (let i = 0; i < count; i++) clods.push({ x: middle + (Math.random() - .5) * half, y, vx: (Math.random() < .28 ? -1 : 1) * (40 + Math.random() * 130),
       vy: -Math.sqrt(2 * gravity * (y - sky + 24 + Math.random() * 46)), r: 2 + Math.random() * 4.5, color: tones[palette][Math.min(total() - 1, Math.floor(depth))]!, floor: sky + 1 });
   }
-  /** The friends kick dirt off the pile. It slides down the near wall, clear of Uno, and heaps up beside the paws. */
-  function kick(now: number, count: number) {
+  /** The friends kick dirt off the pile. It slides down both walls, clear of Uno, and heaps up under the paws. */
+  function kick(now: number) {
     helping = now + 150;
     const { middle, half, sky } = ground;
-    for (let i = 0; i < count; i++) {
-      const x = middle + half * (1.5 + Math.random() * .7), wall = middle + half * (.74 + Math.random() * .08), vy = -120 - Math.random() * 70;
-      clods.push({ x, y: sky - 8, vx: (wall - x) / (-2 * vy / gravity), vy, r: 1.5 + Math.random() * (ground.small ? 1.6 : 3), color: Math.random() < .5 ? '#bd8f64' : '#a77a52', floor: bottom() - heap * half * .4, wall });
+    for (const { actor: { side, throws } } of friends) {
+      if (!throws(now)) continue;
+      const x = middle + side * half * (1.2 + Math.random() * (side < 0 ? .35 : .8)), wall = middle + side * half * (.76 + Math.random() * .08), vy = -120 - Math.random() * 70;
+      clods.push({ x, y: sky - 8, vx: (wall - x) / (-2 * vy / gravity), vy, r: 1.5 + Math.random() * (ground.small ? 1.6 : 3), color: Math.random() < .5 ? '#bd8f64' : '#a77a52', floor: bottom() - heap * half * .4, wall, side });
     }
   }
   function setDepth(next: number) {
@@ -208,12 +227,12 @@ export function createScene(options: SceneOptions) {
       const t = Math.min(1, (now - hop.start) / hop.length), eased = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
       // The dirt lands first, then Uno steps onto it.
       const stair = hop.steps ? Math.min(1, (Math.floor(t * hop.steps) + Math.max(0, t * hop.steps % 1 * 1.7 - .7) ** 1.5) / hop.steps) : eased;
-      if (hop.steps && t < .88) kick(now, 2);
+      if (hop.steps && t < .88) kick(now);
       setDepth(hop.from + (hop.to - hop.from) * stair);
       if (t >= 1) { hop = null; arrive(); }
     } else if (!grab && Math.abs(depth - target) > .004) {
       const left = target - depth;
-      if (left > 0) { digging = now + 90; if (Math.random() < .55) throwClods(2); }
+      if (left > 0) { digging = now + 90; if (diggers.some(digger => digger.throws(now)) && Math.random() < .55) throwClods(2); }
       setDepth(depth + Math.sign(left) * Math.min(Math.abs(left), dt * 2.3));
       if (Math.abs(depth - target) <= .004) { setDepth(target); arrive(); }
     }
@@ -222,7 +241,7 @@ export function createScene(options: SceneOptions) {
     pen.clearRect(0, 0, ground.width, ground.height);
     clods = clods.filter(clod => {
       clod.vy += gravity * dt; clod.x += clod.vx * dt;
-      if (clod.wall && clod.x <= clod.wall) { clod.x = clod.wall; clod.vx = 0; } clod.y += clod.vy * dt;
+      if (clod.wall && (clod.x - clod.wall) * clod.side! <= 0) { clod.x = clod.wall; clod.vx = 0; } clod.y += clod.vy * dt;
       if (clod.vy > 0 && clod.y > clod.floor) return false;
       pen.fillStyle = clod.color; pen.beginPath(); pen.ellipse(clod.x, clod.y, clod.r * 1.2, clod.r, 0, 0, 7); pen.fill();
       return true;
@@ -301,7 +320,7 @@ export function createScene(options: SceneOptions) {
       grab = { ...grab, y: event.clientY, depth, moved: true }; scooping = false;
     }
     const was = depth; setDepth(pulled(ground, grab.depth, event.clientY - grab.y)); target = depth;
-    if (depth > was + .004) { digging = performance.now() + 110; if (Math.random() < .7) throwClods(2); } else if (depth < was - .004 && !still.matches) kick(performance.now(), 2);
+    if (depth > was + .004) { digging = performance.now() + 110; if (Math.random() < .7) throwClods(2); } else if (depth < was - .004 && !still.matches) kick(performance.now());
     wake();
   });
   function release() {
