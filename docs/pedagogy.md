@@ -118,6 +118,19 @@ Use these principles to judge design choices. The [behavior catalog](#behavior-c
 
 **Avoid** — Public humiliation, prolonged exclusion, or games where the students who need the most practice get the least.
 
+### P15 — Recognize partial mastery
+
+**Principle** — Show students each thing they can already do, even when the whole task is not finished.
+
+**Why** — Musical tasks combine several skills that develop independently. Difficulty with one should not hide understanding of another. Asking for help preserves what a student has already shown.
+
+**Avoid**
+
+- Withholding rhythm credit because a pitch was incorrect.
+- Requiring complete success before acknowledging progress.
+- Making students choose between receiving help and keeping what they earned.
+- Treating an unconventional but musically valid strategy as inferior.
+
 ## Behavior catalog
 
 Preserve the teaching intent when changing the implementation. Use the IDs in reviews and regression tests so the reason for each choice stays easy to find.

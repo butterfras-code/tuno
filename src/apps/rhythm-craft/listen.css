@@ -1,0 +1,624 @@
+/* Listen First. Ordinary play uses none of these rules: each starts from [data-listen] or an element only this mode adds. */
+
+.rc-listen-copy {
+  margin: 0;
+  font: 700 13.5px/1.3 var(--font-body);
+  color: var(--color-muted);
+}
+
+/* --- The panel --- */
+.rc-stage[data-listen] {
+  --roll-ink: color-mix(in srgb, var(--color-teal) 58%, #10231f);
+  --roll-light: color-mix(in srgb, var(--color-teal) 30%, white);
+  --roll-paper: color-mix(in srgb, var(--color-teal) 46%, white);
+  --roll-fold: color-mix(in srgb, var(--color-teal) 66%, white);
+  --roll-shade: color-mix(in srgb, var(--color-teal) 84%, #10231f);
+  --roll-gold: #f2c14e;
+  --roll-gold-edge: #81591c;
+}
+
+html[data-theme='under'] .rc-stage[data-listen] {
+  --roll-ink: #10231f;
+  --roll-light: #8fb9b1;
+  --roll-paper: #6d9c94;
+  --roll-fold: #55837b;
+  --roll-shade: #3c655e;
+}
+
+/* The build card beside the board can grow when a layer opens. The board keeps its place at the top. */
+.rc-workspace-main .rc-stage[data-listen] .rc-board-scroll {
+  justify-content: flex-start;
+}
+
+.rc-stage[data-listen] .rc-blueprint-host {
+  display: grid;
+  align-items: center;
+  overflow: clip;
+}
+
+.rc-stage[data-listen] .rc-blueprint-host > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.rc-stage[data-listen='rhythm'] .rc-blueprint-host > svg {
+  align-self: start;
+}
+
+/* The next roll waits at the bottom, so the sheet stops above it. */
+.rc-stage[data-listen='rhythm'] {
+  --unroll-stop: var(--roll-strip);
+}
+
+.rc-blank-sheet {
+  opacity: 0.62;
+}
+
+.rc-stage[data-listen] {
+  --roll-strip: 38px;
+}
+
+.rc-sheet-sizer {
+  display: grid;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.rc-sheet-sizer > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
+.rc-sized-rhythm::before {
+  content: '';
+  display: block;
+  aspect-ratio: var(--sheet);
+}
+
+.rc-sized-rhythm {
+  padding-bottom: var(--roll-strip);
+}
+
+/* --- The roll --- */
+.rc-roll {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 62px;
+  margin-inline: 1.4%;
+  filter: drop-shadow(0 5px 0 color-mix(in srgb, var(--color-ink) 13%, transparent));
+}
+
+.rc-roll[data-stage='rhythm'] {
+  align-self: end;
+  height: var(--roll-strip);
+}
+
+.rc-roll-end {
+  flex: none;
+  width: auto;
+  height: 100%;
+}
+
+.rc-roll-end:last-of-type {
+  transform: scaleX(-1);
+}
+
+.rc-roll-end [data-tone='k'] { fill: var(--roll-ink); }
+.rc-roll-end [data-tone='l'] { fill: var(--roll-light); }
+.rc-roll-end [data-tone='m'] { fill: var(--roll-fold); }
+.rc-roll-end [data-tone='s'] { fill: var(--roll-shade); }
+
+/* Flat bands instead of a smooth gradient, to match the pixel workshop. */
+.rc-roll-paper {
+  flex: 1;
+  margin-inline: -14px;
+  background:
+    repeating-linear-gradient(to right, transparent 0 15px, color-mix(in srgb, white 24%, transparent) 15px 16px),
+    linear-gradient(to bottom,
+      var(--roll-ink) 0 7%, var(--roll-light) 7% 21%, var(--roll-paper) 21% 50%,
+      var(--roll-fold) 50% 78%, var(--roll-shade) 78% 93%, var(--roll-ink) 93%);
+}
+
+/* While the target plays, light travels along the roll at an even speed. It says "listening" and nothing about the notes. */
+.rc-roll::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 7% 0;
+  opacity: 0;
+  background: radial-gradient(circle at var(--rc-heard, 50%) 50%, #ffeeb0d9, #ffe08a66 70px, transparent 150px);
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+
+.rc-blueprint-host.is-heard .rc-roll::before {
+  opacity: 1;
+}
+
+/* Centered on what is in view, not on the whole board, which can be wider than a phone. */
+.rc-roll-label {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.rc-roll-grip {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 100cqw - 72px);
+}
+
+.rc-reveal {
+  position: relative;
+  min-height: 44px;
+  padding: 6px 20px;
+  border: 2px solid var(--roll-gold-edge);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 800 15px/1.1 var(--font-heading);
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 3px var(--roll-gold);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+/* The gold band that holds the roll shut. */
+.rc-reveal::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -9px 38%;
+  background: var(--roll-gold);
+  border-inline: 2px solid var(--roll-gold-edge);
+}
+
+.rc-reveal:hover {
+  background: color-mix(in srgb, var(--roll-gold) 24%, var(--color-surface));
+}
+
+.rc-reveal:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.rc-roll[data-stage='rhythm'] .rc-reveal {
+  min-height: 34px;
+  padding-block: 2px;
+  font-size: 14px;
+}
+
+.rc-roll[data-stage='rhythm'] .rc-reveal::before {
+  inset-block: 0;
+}
+
+.rc-roll-worth {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1.5px solid var(--roll-ink);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 800 13px/1 var(--font-heading);
+}
+
+/* In Listen First, playing the target is the main thing to do. */
+.rc-workspace-main .rc-stage[data-listen='sound'] .rc-blueprint-section .rc-play:not([aria-pressed='true']) {
+  background: var(--color-teal);
+  color: var(--color-on-teal, #fff);
+}
+
+/* --- What is right --- */
+.rc-stage[data-listen],
+.rc-gold-key {
+  --gold: #f2c14e;
+  --gold-edge: #7a4d00;
+}
+
+/* A strip of its own under the melodic staff, so no gold lies on the music. */
+.rc-workspace-main .rc-stage[data-listen][data-melody='on'] .rc-workspace-track {
+  --lane: 12px;
+  padding-bottom: var(--lane);
+}
+
+.rc-stage[data-listen][data-melody='on'] .rc-ws-overlay {
+  bottom: var(--lane);
+}
+
+.rc-right {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rc-right-bar {
+  position: absolute;
+  inset: auto 3px calc(4px - var(--lane, 0px));
+  height: 5px;
+  border: 1px solid var(--gold-edge);
+  background: var(--gold);
+}
+
+/* A tied note or a longer silence is one thing, so its bar runs on. */
+.rc-right-bar.from-before {
+  left: 0;
+  border-left: 0;
+}
+
+.rc-right-bar.into-next {
+  right: 0;
+  border-right: 0;
+}
+
+.rc-right-gem {
+  position: absolute;
+  left: var(--head-x);
+  bottom: calc(2px - var(--lane, 0px));
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border: 1.5px solid var(--gold-edge);
+  background: var(--gold);
+  transform: rotate(45deg);
+}
+
+.rc-right-gem.is-given {
+  background: var(--music-paper, #fffef7);
+}
+
+.rc-right-frame {
+  position: absolute;
+  min-width: 20px;
+  border: 1.5px solid var(--gold-edge);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--gold) 34%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.rc-melody-staff .is-right .rc-staff-notehead {
+  fill: #dc9d1c;
+  stroke: var(--gold-edge);
+  stroke-width: 1.5;
+}
+
+.rc-melody-staff .is-right:is([data-value='half'], [data-value='whole']) .rc-staff-notehead {
+  fill: var(--music-paper);
+  stroke: #a36700;
+  stroke-width: 2.8;
+}
+
+/* --- The report --- */
+.rc-report {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 66px;
+  padding: 6px 8px 6px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--gold) 70%, var(--color-line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 13%, var(--color-surface));
+}
+
+.rc-report[hidden] {
+  display: none;
+}
+
+.rc-report-cells {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 6px 20px;
+  min-width: 0;
+}
+
+.rc-report-cell {
+  min-width: 0;
+}
+
+.rc-report-next,
+.rc-report-ready {
+  flex: 1;
+}
+
+.rc-report :is(h3, p) {
+  margin: 0;
+}
+
+.rc-report h3 {
+  font: 800 12.5px/1.25 var(--font-heading);
+  color: var(--color-muted);
+}
+
+.rc-report-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 10px;
+  font: 800 15px/1.3 var(--font-body);
+  color: var(--color-ink);
+}
+
+.rc-report-note {
+  font: 700 12.5px/1.3 var(--font-body);
+  color: var(--color-muted);
+}
+
+.rc-report-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.rc-report-count .rc-material-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.rc-right-glyph {
+  position: static;
+  display: inline-block;
+  flex: none;
+  margin: 0;
+  transform: none;
+}
+
+.rc-right-glyph.rc-right-bar {
+  width: 18px;
+  height: 6px;
+}
+
+.rc-right-glyph.rc-right-gem {
+  width: 10px;
+  height: 10px;
+  margin-inline: 3px;
+  transform: rotate(45deg);
+}
+
+.rc-right-glyph.rc-right-frame {
+  width: 18px;
+  height: 13px;
+}
+
+.rc-report .rc-compare-btn {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 12px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+.rc-gold-key {
+  margin-top: 16px;
+}
+
+.rc-gold-key-row {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.rc-gold-key-row p {
+  justify-self: stretch;
+  margin: 0;
+}
+
+/* --- Opening a layer --- */
+@keyframes rc-unroll {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes rc-unroll-edge {
+  0% { top: 0; opacity: 1; }
+  82% { opacity: 1; }
+  100% { top: calc(100% - 14px - var(--unroll-stop, 0px)); opacity: 0; }
+}
+
+/* --- Found by ear --- */
+.rc-found {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.rc-found-line {
+  position: absolute;
+  inset: auto 3px calc(4px - var(--lane, 0px));
+  height: 5px;
+  border: 1px solid var(--roll-gold-edge);
+  background: linear-gradient(100deg, var(--roll-gold) 40%, #fff3c4 50%, var(--roll-gold) 60%) 0 / 300% 100%;
+}
+
+.rc-found-spark {
+  position: absolute;
+  left: var(--head-x);
+  top: var(--head-y);
+  width: 42px;
+  height: 42px;
+  margin: -21px;
+  overflow: visible;
+}
+
+.rc-found-spark rect {
+  fill: var(--roll-gold);
+  stroke: var(--roll-gold-edge);
+  stroke-width: 0.14;
+}
+
+.rc-found-gem {
+  position: absolute;
+  left: 2px;
+  bottom: 26px;
+  width: 16px;
+  height: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rc-blueprint-host.is-unrolling > .rc-blueprint-svg {
+    animation: rc-unroll 0.6s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  }
+
+  .rc-blueprint-host.is-unrolling::after {
+    content: '';
+    position: absolute;
+    z-index: 3;
+    inset-inline: 1.4%;
+    height: 14px;
+    background: linear-gradient(to bottom, var(--roll-ink) 0 12%, var(--roll-light) 12% 34%, var(--roll-paper) 34% 62%, var(--roll-shade) 62% 88%, var(--roll-ink) 88%);
+    animation: rc-unroll-edge 0.6s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+    pointer-events: none;
+  }
+
+  .rc-found-line {
+    transform-origin: left;
+    animation: rc-found-line 1.6s ease-out both;
+    animation-delay: var(--at);
+  }
+
+  .rc-found-spark {
+    animation: rc-found-spark 1.6s steps(12, end) both;
+    animation-delay: var(--at);
+  }
+
+  .rc-found-gem {
+    animation: rc-found-gem 1.6s ease-out both;
+    animation-delay: var(--at);
+  }
+}
+
+@keyframes rc-found-line {
+  0% { transform: scaleX(0); background-position: 100% 0; opacity: 1; }
+  25% { transform: scaleX(1); }
+  70% { background-position: 0 0; opacity: 1; }
+  100% { transform: scaleX(1); background-position: 0 0; opacity: 0; }
+}
+
+@keyframes rc-found-spark {
+  0% { transform: scale(0.2) rotate(-20deg); opacity: 0; }
+  20% { transform: scale(1.15) rotate(0); opacity: 1; }
+  35%, 70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.6); opacity: 0; }
+}
+
+@keyframes rc-found-gem {
+  0% { transform: translateY(14px); opacity: 0; }
+  25%, 60% { opacity: 1; }
+  100% { transform: translateY(-18px); opacity: 0; }
+}
+
+/* Narrow stages: what is right and what it earned on one line, what to try on the next beside its button. */
+@media (max-width: 1019px) {
+  .rc-report,
+  .rc-report-cells {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: start;
+  }
+
+  .rc-report-cells {
+    display: contents;
+  }
+
+  .rc-report-next,
+  .rc-report-ready {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .rc-report-ready {
+    grid-row: 1;
+  }
+
+  .rc-report .rc-compare-btn {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: center;
+    justify-self: end;
+  }
+
+  .rc-report[data-state='ready'] .rc-compare-btn {
+    grid-row: 1;
+  }
+
+  .rc-report-earned {
+    grid-column: 2 / 4;
+  }
+}
+
+@media (max-width: 679px) {
+  .rc-report {
+    gap: 5px 12px;
+    padding: 6px 8px;
+  }
+
+  .rc-report .rc-compare-btn {
+    max-width: 92px;
+    padding: 4px 6px;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .rc-report-next .rc-report-body {
+    font-size: 14.5px;
+  }
+
+  /* The report already says what to do, and the board needs the room. */
+  .rc-stage:has(.rc-report[data-state='checked']) .rc-note-bar[data-state='idle'] {
+    display: none;
+  }
+}
+
+/* On the shortest phones the staff, the report, Submit and the palette come first, and the tools go below them. */
+@media (max-width: 520px) and (max-height: 700px) {
+  .rc-workspace-main > .rc-stage[data-listen] {
+    display: contents;
+  }
+
+  .rc-stage[data-listen] > :is(.rc-board-scroll, .rc-note-bar, .rc-report, .rc-workspace-footer) {
+    order: 2;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .rc-stage[data-listen] {
+    --roll-strip: 46px;
+  }
+
+  .rc-roll[data-stage='rhythm'] .rc-reveal {
+    min-height: 44px;
+  }
+}
+
+/* A phone held sideways has the least height, so the roll is slim there. */
+@media (min-width: 680px) and (max-width: 1019px) and (max-height: 480px) {
+  .rc-roll {
+    height: 50px;
+  }
+
+  .rc-stage[data-listen] {
+    --roll-strip: 38px;
+  }
+
+  .rc-roll[data-stage='rhythm'] .rc-reveal {
+    min-height: 36px;
+  }
+}

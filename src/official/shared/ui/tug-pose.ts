@@ -19,8 +19,9 @@ function layer(node: SVGGElement, prefix: string) {
     }
   };
 }
+let nextPoseId = 0;
 export function tugPose(defs: SVGDefsElement, body: SVGGElement, head: SVGGElement) {
-  const prefix = 'tug-' + crypto.randomUUID() + '-';
+  const prefix = 'tug-' + ++nextPoseId + '-';
   defs.innerHTML = rig.defs.replaceAll('id="', 'id="' + prefix).replaceAll('url(#', 'url(#' + prefix);
   const back = layer(body, prefix),
     front = layer(head, prefix);

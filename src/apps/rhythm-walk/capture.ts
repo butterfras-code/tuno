@@ -72,7 +72,7 @@ export class Capture {
   private deadline() {
     const { captureEnd, duration, notes } = this.plan;
     if (!this.delayOf) return captureEnd;
-    const attacks = this.events.filter(e => e.accepted && e.action === 'down' && !isCountIn(e, this.policy.attackWindow, this.timingOffset)).length;
+    const attacks = this.events.filter(e => e.accepted && e.action === 'down' && !isCountIn(e, this.policy, this.timingOffset)).length;
     let end = captureEnd;
     if (notes.length >= takeEstimate.minimumAttacks && attacks < notes.length) end = Math.max(end, notes.at(-1)!.start + largestOffset);
     if (this.owner !== null && this.playStyle === 'hold') {
