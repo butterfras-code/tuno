@@ -1,4 +1,4 @@
-import { tugOnScreen, practiceResult, startPractice, readyForAnswer, openCustom, setToggle, choosePreset } from './notes-setup-helpers.mjs';
+import { tugOnScreen, practiceResult, startPractice, readyForAnswer, openCustom, setToggle, choosePreset, openIntro } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -28,10 +28,10 @@ try {
     };
     await check('setup');
     const inline = await tugOnScreen(page);
-    const trigger = page.getByRole('button',{name:inline ? 'Expand notes' : 'Choose Notes',exact:true});
-    const setupChoose = await trigger.boundingBox();
+    if (inline) { await openIntro(page,page.url()); await page.getByRole('button',{name:'Back to setup',exact:true}).click(); }
+    const setupChoose = await page.locator('#activity-notes-tab').boundingBox();
     const setupStart = await page.locator('.activity-setup-toolbar:visible .start-split').boundingBox();
-    await page.getByRole('button',{name:inline ? 'Meet your notes' : 'Start Practice',exact:true}).click();
+    await page.getByRole('button',{name:'Start Practice',exact:true}).click();
     await page.waitForSelector('.note-preview');
     const introBack = await page.getByRole('button',{name:'Back to setup',exact:true}).boundingBox();
     const introStart = await page.getByRole('button',{name:'Start Practice',exact:true}).boundingBox();
@@ -82,7 +82,7 @@ try {
     await page.getByRole('button',{name:'Finish',exact:true}).click();
     await check('results');
     await practiceResult(page, 'Edit setup').click();
-    assert.equal(await (inline ? page.locator('.tug-inline .tug-handle') : trigger).evaluate(node => node === document.activeElement),true);
+    assert.equal(await page.getByRole('button',{name:'Change notes',exact:true}).evaluate(node => node === document.activeElement),true);
     // All spellings must remain reachable in the phone's letter-column layout,
     // including tonic spellings which repeat at octave endpoints.
     if (width === 360) {

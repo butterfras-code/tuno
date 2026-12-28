@@ -45,7 +45,7 @@ export function soloSetup(store: NotesStore, personal: boolean, game?: 'memory' 
     const established = setup.established() || (personal && confirmedProfileDefault(store));
     const inline = setup.node.classList.contains('has-tug');
     const ready = (inline || established) && !start.disabled;
-    trigger.textContent = inline ? 'Expand notes' : established ? 'Change notes' : game ? 'Choose notes' : 'Choose Notes';
+    trigger.textContent = established ? 'Change notes' : game ? 'Choose notes' : 'Choose Notes';
     recommendAction(trigger, !ready);
     recommendAction(start, ready);
   }
@@ -307,7 +307,7 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
   const savedRange = refresh();
   rangePickerUI.dialog.addEventListener('close', () => { draftPicker = undefined; });
   return { node,picker,savedRange,
-    rangeEntry: rangePickerUI.setEntry, showKeySignature, applyRange, renameRange, deleteRange,
+    showKeySignature, applyRange, renameRange, deleteRange,
     presetById: (id: string) => store.savedRange(id),
     saveRange: (source: PresetSource, name: string) => store.savePreset(source,name),
     unrecorded: (id: string) => !!store.profile() && noRoom(presets.some(p => p.id === id) || store.savedRange(id) || id === 'custom-current' ? id : workingRange),

@@ -56,8 +56,10 @@ try {
       if (mode === 'Practice') {
         const preview = await page.locator(inline ? '.tug-inline .tug-score' : '.preset-preview').boundingBox();
         const scene = await page.locator(inline ? '.tug-inline' : '.preset-preview-scene').boundingBox();
-        assert.ok(preview.width > 0 && preview.x >= scene.x - 1 && preview.x + preview.width <= scene.x + scene.width + 1, 'Range preview fits its responsive setup scene');
-        const start=await page.getByRole('button',{name:'Start Practice',exact:true}).boundingBox();
+        // On a phone, Tug's staff reaches into the page margin for bigger notes.
+        const reach = inline && width <= 600 ? 15 : 1;
+        assert.ok(preview.width > 0 && preview.x >= Math.max(0, scene.x - reach) && preview.x + preview.width <= Math.min(width, scene.x + scene.width + reach), 'Range preview fits its responsive setup scene');
+        const start=await page.getByRole('button',{name:/^(Start Practice|Continue)$/}).boundingBox();
         assert.ok(start.width >= 44 && start.height >= 44);
       }
       await reviewScreenshot(page, {path:`dist/validation/notes-ui-${process.env.TUNO_BROWSER || 'chromium'}-${mode.toLowerCase()}-${width}.png`,fullPage:true});

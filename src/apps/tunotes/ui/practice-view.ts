@@ -199,7 +199,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     guidance: () => { try { return storage ? storage.getItem(guidanceKey) !== 'false' : keyboardGuidance; } catch { return keyboardGuidance; } }, showKeySignature: () => store.data.configuration.showKeySignature,
     disableGuidance: () => setGuidance(false),
   });
-  // Expanded Tug edits a draft without changing the round's input until Apply.
+  // Tug edits a draft. The round's input changes when it starts.
   const setupHear = actionButton('primary', 'Hear Do', () => {
     const draft = tug?.selection();
     playReference(draft ? referenceDo(draft) : answers.solfege.reference, 0);
@@ -407,6 +407,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     await launch(false);
   }
   const accuracy = (s: Practice) => s.accuracy === null ? '—' : `${Math.round(s.accuracy * 100)}%`;
+  const setupFocus = () => {
+    if (!tug) picker.focus();
+    else if (startButton.disabled) tug.focus();
+    else startButton.focus({ preventScroll: true });
+  };
   const showSetup = () => {
     answers.closeHandScreen(); demo = false;
     const trial = !!warmUp;
@@ -425,7 +430,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     node.dataset.screen = 'setup';
     setup.hidden = false;
     if (hadActive) tug?.sync(!trial);
-    play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); if (!node.hidden) picker.focus();
+    play.hidden = true; result.hidden = true; dog.pose('rest'); dog.look(false); if (!node.hidden) setupFocus();
   };
   const finish = () => {
     if (!session) return;
@@ -656,7 +661,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   const start = async () => {
     if (startButton.disabled || (!setup.hidden && tug && !tug.commit())) return;
-    // Tug already shows the written range. Its lesson is a separate invitation.
+    // Tug already shows and names every note.
     await launch(tug && ownPractice() ? false : showIntro);
   };
   async function launch(intro: boolean): Promise<void> {
@@ -734,10 +739,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     void import('./chromatic-tug.ts').then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
-        answers, practice: start, canPractice: ownPractice, adapt: () => useAdaptation, reference: setupHear,
-        lesson: () => {
-          if (ownPractice() && !startButton.disabled && tug?.commit()) void launch(true);
-        },
+        answers, canPractice: ownPractice, adapt: () => useAdaptation, reference: setupHear,
         preview: (_, valid) => {
           startButton.disabled = !valid;
           if (activity === 'practice') startControl.setLabel(practiceLabel());
@@ -746,9 +748,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         },
       });
       if (pickerShortcut) tug.top.append(pickerShortcut);
-      const toolbar = setup.querySelector('.activity-setup-toolbar')!;
-      toolbar.append(tryRow);
-      toolbar.after(practiceMode);
+      setup.classList.add('tug-layout');
       syncTry();
     });
     void import('./round-outro.ts').then(({roundOutro}) => {
@@ -779,15 +779,16 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     return preset ? inputInstruments.filter(item => item.instrument && (item.value !== 'trombone' || preset.instrument === 'trombone') && (!preset.instrument || item.instrument === preset.instrument)) : [];
   };
   const tryButton = button('Try fingerings', () => {
+    startControl.close();
     const items = tryChoices(), input = answers.getInputState();
     const current = input.instrumentChosen && items.some(item => item.value === input.selectedInstrument.value) ? input.selectedInstrument.value : undefined;
-    if (items.length === 1 || current && editing()?.instrument) { tryFingerings(current ?? items[0]!.value); return; }
+    if (items.length === 1 || current) { tryFingerings(current ?? items[0]!.value); return; }
     const ask = askInstrument(items,current,tryFingerings);
     node.append(ask); ask.showModal();
   });
   const tryHint = el('span','muted');
   tryRow.append(tryButton,tryHint);
-  setup.querySelector('.activity-setup-toolbar')!.after(tryRow);
+  startControl.fingeringHelp(tryRow);
   const syncTry = () => {
     const preset = editing(), slide = preset?.instrument === 'trombone';
     tryRow.hidden = !ownPractice() || !tryChoices().length;

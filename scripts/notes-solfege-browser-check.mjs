@@ -220,7 +220,7 @@ try {
     assert.match(await page.locator('#preset-name').textContent(),new RegExp(voice+' — UIL '+level));
     if (id === 'classroom') {
       await openCustom(page); await setModifiers(page,[]);
-      const start = page.getByRole('button',{name:'Start Practice',exact:true});
+      const start = page.getByRole('button',{name:/^(Start Practice|Continue)$/});
       if (await page.locator('.tug-inline').count()) {
         await rangeDialog(page).getByRole('button',{name:'Accept',exact:true}).click();
         assert.ok(await start.isDisabled());

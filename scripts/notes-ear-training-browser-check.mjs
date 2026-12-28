@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
-import { notesMode, expandRange } from './notes-setup-helpers.mjs';
+import { notesMode } from './notes-setup-helpers.mjs';
 import { hostBuild, hostedFolder } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { vocalStarters, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
@@ -100,11 +100,10 @@ try {
     assert.equal(Math.round((await tones()).at(-1)), 349);
     await screens('setup');
     await page.setViewportSize({width: 1366, height: 650});
-    await expandRange(page);
     await tug.getByRole('button', { name: 'Major key' }).click();
     await tug.locator('[data-key=G]').click();
     await button('Hear Do').click();
-    assert.equal(Math.round((await tones()).at(-1)), 392, 'Hear the new key before Apply');
+    assert.equal(Math.round((await tones()).at(-1)), 392, 'Hear the new key before starting');
     await tug.getByLabel('Activity', { exact: true }).selectOption('play');
     assert.equal(await button('Hear Do').count(), 0);
   }

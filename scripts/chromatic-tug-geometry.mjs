@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { notesMode, expandRange as openRange } from './notes-setup-helpers.mjs';
+import { applyDraft, notesMode, openTug } from './notes-setup-helpers.mjs';
 
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch(), host = await tugHost();
 try {
@@ -26,18 +26,19 @@ try {
   });
   await page.goto(host.origin + '/notes/?theme=sunny');
   await notesMode(page, 'Practice');
-  const dialog = page.locator('.chromatic-tug:modal');
+  const dialog = page.locator('.tug-inline:visible');
   const button = name => dialog.getByRole('button', { name, exact: true });
   const field = name => dialog.getByLabel(name, { exact: true });
   const handle = dialog.locator('.tug-handle');
-  const open = async () => { await openRange(page); await handle.waitFor(); };
-  const close = async name => { await button(name).click(); await dialog.waitFor({state:'hidden'}); };
+  const open = async () => { await openTug(page); await handle.waitFor(); };
+  /** Leaves setup and comes back. The draft stays as it was. */
+  const away = async () => { await notesMode(page, 'Options'); await dialog.waitFor({state:'hidden'}); await notesMode(page, 'Practice'); await open(); };
   async function geometry(n) {
     assert.equal(await field('Range size').inputValue(), String(n));
     assert.equal(await handle.locator('text').textContent(), String(n));
     assert.equal(await button(String(n)).getAttribute('aria-pressed'), 'true');
     await page.waitForFunction(() => {
-      const yard = document.querySelector('.chromatic-tug:modal .tug-yard');
+      const yard = [...document.querySelectorAll('.tug-inline .tug-yard')].find(node => node.getClientRects().length);
       const center = selector => {
         const box = yard.querySelector(selector).getBoundingClientRect();
         return box.left + box.width / 2;
@@ -59,22 +60,20 @@ try {
   await button('↻ Reset').click();
   await button('8').click();
   await geometry(8);
-  await close('Apply');
-  await open();
+  await applyDraft(page);
+  await away();
   await geometry(8);
-  await close('Cancel');
   await page.reload();
   await notesMode(page, 'Practice');
   await open();
   await button('22').click();
   await geometry(22);
-  await close('Cancel');
-  await open();
+  await button('Last range').click();
   await geometry(8);
   await button('5').click();
   await geometry(5);
-  await close('Cancel');
-  await open();
+  await button('8').click();
+  await geometry(8);
   // A pull is one undo step, including when it is the first edit after opening.
   for (const dy of [0, -36]) {
     const box = await handle.boundingBox();
@@ -92,9 +91,8 @@ try {
   }
   const mounted = await page.evaluate(() => window.listenerCounts());
   for (const n of [12, 15, 5]) {
-    await close('Cancel');
-    assert.deepEqual(await page.evaluate(() => window.listenerCounts()), mounted, "The same live editor stays mounted inline");
-    await open();
+    await button('Last range').click();
+    await away();
     await geometry(8);
     assert.deepEqual(await page.evaluate(() => window.listenerCounts()), mounted);
     await button(String(n)).click();
@@ -142,8 +140,7 @@ try {
   await button('12').click();
   await geometry(12);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await close('Cancel');
-  await open();
+  await button('Last range').click();
   await geometry(8);
   await button('Edit notes').tap();
   const color = async expected => {
@@ -191,10 +188,10 @@ try {
   async function checkFit() {
     const layout = await dialog.evaluate(d => {
       const box = selector => d.querySelector(selector).getBoundingClientRect();
-      const grip = box('.tug-handle'), footer = box('.tug-actions'), yard = box('.tug-yard');
+      const grip = box('.tug-handle'), yard = box('.tug-yard');
       return {
-        overflow: d.scrollHeight - d.clientHeight,
-        clear: grip.bottom <= Math.min(innerHeight, yard.bottom, footer.top < yard.top ? innerHeight : footer.top),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        clear: grip.bottom <= yard.bottom + 1,
       };
     });
     assert.ok(layout.overflow <= 1 && layout.clear, JSON.stringify({ ...page.viewportSize(), ...layout }));
@@ -212,7 +209,7 @@ try {
     const pitches = await dialog.locator('.queue-note').evaluateAll(notes => notes.map(n => n.dataset.pitch));
     assert.equal(pitches.at(-1), 'F♯7');
     assert.ok(pitches.length >= 8 && pitches.length < 26);
-    for (const target of [button('F♯'), handle, button('Apply')]) await target.tap({trial:true});
+    for (const target of [button('F♯'), handle]) await target.tap({trial:true});
     await button('Use notes in key').tap();
     await button('Done').tap();
     await geometry(22);

@@ -263,9 +263,9 @@ async function run(page,url,label) {
   assert.equal(await selected.getByRole('button').count(),4);
   assert.equal(await selected.getByRole('button').first().textContent(),'Player 3');
   await selectPlayer(page,2);
-  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),inline ? /^Expand notes — / : /^Choose Notes — /);
+  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),/^Choose Notes — /);
   await selectPlayer(page,3);
-  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),inline ? /^Expand notes — / : /^Choose Notes — /);
+  assert.match(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),/^Choose Notes — /);
   const remove=button(page,'Remove Player 3');
   assert.equal(await page.locator('.multiplayer-editor .multiplayer-player-controls').count(),0);
   const destructiveColor = await page.evaluate(() => {

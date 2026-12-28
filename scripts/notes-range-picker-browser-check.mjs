@@ -6,7 +6,7 @@ import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { openRange, applyDraft, notesMode, startPractice, setPacing } from './notes-setup-helpers.mjs';
+import { openRange, applyDraft, notesMode, startPractice, setPacing, openIntro, tugOnScreen } from './notes-setup-helpers.mjs';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
 
@@ -51,7 +51,8 @@ try {
     if (width===375 || width===1366) await reviewScreenshot(page, {path:`dist/validation/notes-entry-${browser.browserType().name()}-${width}.png`});
     assert.equal(await page.getByRole('tab',{name:'Practice settings',exact:true}).count(),0);
     const actions = await page.locator('.activity-setup-toolbar > .practice-setup-tabs > button:not([hidden]), .activity-setup-toolbar > .start-split').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height,top:r.top};}));
-    assert.equal(actions.length,2); assert.ok(actions[0].right<=actions[1].left+1 && actions[1].width>=actions[0].width); assert.ok(Math.abs(actions[0].height-actions[1].height)<=1); assert.ok(Math.abs(actions[0].top-actions[1].top)<=1);
+    if (await tugOnScreen(page)) { assert.equal(actions.length,1,'one Start button'); assert.ok(actions[0].right > width*.75); }
+    else { assert.equal(actions.length,2); assert.ok(actions[0].right<=actions[1].left+1 && actions[1].width>=actions[0].width); assert.ok(Math.abs(actions[0].height-actions[1].height)<=1); assert.ok(Math.abs(actions[0].top-actions[1].top)<=1); }
     const modes = page.getByRole('group',{name:'Practice Mode',exact:true});
     assert.equal(await modes.getByRole('button',{name:'Normal',exact:true}).getAttribute('aria-pressed'),'true');
     assert.equal(await modes.getByRole('button',{name:'Auto Every',exact:true}).isDisabled(),false);
@@ -366,7 +367,8 @@ try {
   await previewPage.getByRole('button',{name:'Treble',exact:true}).click();
   assert.equal(await notation.isVisible(),false,'selector hides when presets have no nonzero key signatures');
   await previewPage.getByRole('button',{name:'Close range selection',exact:true}).click();
-  await previewPage.getByRole('button',{name:await previewPage.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice',exact:true}).click();
+  if (await previewPage.locator('.tug-inline:visible').count()) await openIntro(previewPage,previewPage.url(),'flute-starter');
+  else await previewPage.getByRole('button',{name:'Start Practice',exact:true}).click();
   const intro = previewPage.locator('.note-preview:visible');
   await intro.waitFor();
   assert.equal(await intro.locator('.key-accidental').count(),0,'practice uses accidentals on notes');

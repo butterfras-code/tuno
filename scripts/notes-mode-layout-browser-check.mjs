@@ -14,11 +14,14 @@ try {
    const action=page.getByRole('button',{name:mode==='Multi Player'?'Start round':`Start ${mode}`,exact:true});
    assert.equal(await action.isVisible(),true);
    const setup=page.locator('.activity-setup:visible');
-   const toolbar=await setup.locator('.activity-setup-toolbar').boundingBox();
+   const inline=await setup.locator('.tug-inline').count()>0;
+   // On a phone, Multi Player's toolbar only holds the player choices. Start floats on its own.
+   const toolbar=await (inline&&mode==='Multi Player'&&width<760 ? setup : setup.locator('.activity-setup-toolbar')).boundingBox();
    const actionBox=await (mode==='Multi Player' ? action : setup.locator('.start-split')).boundingBox();
    assert.ok(Math.abs(actionBox.x+actionBox.width-toolbar.x-toolbar.width)<1,'start aligns with toolbar right edge');
    const setupBox=await setup.boundingBox();
-   assert.ok(Math.abs(setupBox.width-toolbar.width)<1,'toolbar uses full setup width');
+   if(inline)assert.ok(actionBox.x+actionBox.width/2>width/2&&actionBox.y>=0&&actionBox.y+actionBox.height<=height,'Start is on the right, on the first screen');
+   else assert.ok(Math.abs(setupBox.width-toolbar.width)<1,'toolbar uses full setup width');
    if(mode==='Multi Player') {
     const full=setup.locator('.multiplayer-setup-fullscreen');
     if(await full.isVisible()) {
@@ -129,7 +132,12 @@ try {
   await page.getByRole('button',{name:'Add player',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
   const addBox=await page.getByRole('button',{name:'Add player',exact:true}).boundingBox();assert.ok(Math.abs(addBox.width-44)<0.1,'Add player keeps a fixed 44px width');
   const choose=await page.locator('#multiplayer-notes-tab').boundingBox(),copy=await page.getByRole('button',{name:'Copy to all',exact:true}).boundingBox(),start=await page.getByRole('button',{name:'Start round',exact:true}).boundingBox();
-  if(width<=760) {
+  if(await page.locator('.multiplayer-setup .tug-inline').count()) {
+   // Tug: Start on the right, by the thumb on a phone and at the top elsewhere, clear of Copy to all.
+   assert.equal(choose,null,'the notes are already on screen');assert.ok(start.x+start.width/2>width/2&&start.height>=44&&(width<760 ? start.y>height/2 : start.y<height/2));
+   assert.ok(copy.height<=60,'Copy to all is one button high');
+   assert.ok(copy.x+copy.width<=start.x||copy.y+copy.height<=start.y||copy.y>=start.y+start.height);
+  } else if(width<=760) {
    assert.ok(Math.abs(choose.width-copy.width)<1&&Math.abs(choose.x-copy.x)<1);assert.ok(start.x>choose.x+choose.width&&Math.abs(start.y-choose.y)<1&&Math.abs(start.y+start.height-copy.y-copy.height)<1);assert.ok(choose.width>start.width*1.9&&choose.width<start.width*2.3);
   } else {
    assert.ok(Math.abs(choose.y-copy.y)<1&&Math.abs(choose.y-start.y)<1,'desktop actions share one row');
@@ -140,7 +148,7 @@ try {
    assert.ok(Math.abs(editorBox.x-setupBox.x)<1&&Math.abs(editorBox.width-setupBox.width)<1,'desktop setup uses the full width without a roster sidebar');
   }
   await page.getByRole('button',{name:'Edit Player 2',exact:true}).click();await page.getByLabel('Player 2 name').fill('A'.repeat(40));await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
-  assert.equal(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),`${await page.locator(".tug-inline:visible").count() ? "Expand notes" : "Choose Notes"} — ${'A'.repeat(40)}`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.locator('#multiplayer-notes-tab').getAttribute('aria-label'),`Choose Notes — ${'A'.repeat(40)}`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await openRange(page);
   const playerTitle=rangeDialog(page).getByRole('heading',{name:`Choose Notes for ${'A'.repeat(40)}`,exact:true});
   assert.equal(await playerTitle.isVisible(),true);

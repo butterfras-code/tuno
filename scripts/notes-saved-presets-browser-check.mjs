@@ -47,7 +47,8 @@ try {
   for(const mode of ['Challenge','Multi Player']) {
    await notesMode(page,mode);await openRange(page);await rangeDialog(page).getByRole('button',{name:'My Presets',exact:true}).click();
    await rangeDialog(page).getByRole('button',{name:/My D major/}).click();await rangeDialog(page).getByRole('button',{name:'Keep this range',exact:true}).click(); await applyDraft(page);
-   assert.match(await page.locator('.activity-setup:visible .preset-summary').textContent(),/D Major/);
+   if(await page.locator('.tug-inline:visible').count())assert.equal(await page.locator('.tug-inline:visible .tug-top strong').textContent(),'My D major');
+   else assert.match(await page.locator('.activity-setup:visible .preset-summary').textContent(),/D Major/);
   }
   await context.close();
  }

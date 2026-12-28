@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { expandRange as openRange, notesMode } from './notes-setup-helpers.mjs';
+import { applyDraft, openTug, notesMode } from './notes-setup-helpers.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium', folder = process.env.KEYS_SCREENSHOTS;
 if (folder) await mkdir(folder, { recursive: true });
@@ -15,8 +15,8 @@ async function rehearse(id, viewport, hasTouch) {
   const page = await (await browser.newContext({ viewport, hasTouch })).newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message)); page.setDefaultTimeout(8000);
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
-  await page.goto(host.origin + '/notes/'); await notesMode(page, 'Practice'); await openRange(page);
-  const tug = page.locator('.chromatic-tug:modal'), button = name => tug.getByRole('button', { name, exact: true });
+  await page.goto(host.origin + '/notes/'); await notesMode(page, 'Practice'); await openTug(page);
+  const tug = page.locator('.tug-inline:visible'), button = name => tug.getByRole('button', { name, exact: true });
   const pitch = tug.getByLabel('Starting pitch', { exact: true }), size = tug.getByLabel('Range size'), key = button('Major key');
   const notes = async () => symbols(await tug.locator('.staff').getAttribute('aria-label')).replace(/ (?=\d)/g, '').replaceAll(', ', ' ');
   const signs = () => tug.locator('.staff').evaluate(svg => [svg.querySelectorAll('.key-accidental').length, svg.querySelectorAll('.note-accidental').length]);
@@ -25,9 +25,9 @@ async function rehearse(id, viewport, hasTouch) {
   // An ordinary range is used first.
   await button('↻ Reset').click();
   await pitch.selectOption('G4'); await size.fill('8'); await size.press('Enter');
-  await tug.getByLabel('Answer method').selectOption('names'); await button('Apply').click(); await tug.waitFor({ state: 'hidden' });
+  await tug.getByLabel('Answer method').selectOption('names'); await applyDraft(page);
   await page.waitForFunction(() => localStorage.getItem('tunotes:class-personal-range')?.includes('G4'));
-  await openRange(page);
+  await openTug(page);
   await button('Increase pitch').click();
   assert.equal(await key.innerText(), 'A♭ major', 'moving up from G major prefers the ordinary key');
   assert.equal(await notes(), 'A♭4 B♭4 C5 D♭5 E♭5 F5 G5 A♭5'); await shot('1-a-flat');
@@ -73,7 +73,7 @@ async function rehearse(id, viewport, hasTouch) {
   await page.keyboard.press('Escape'); await tug.locator('.tug-presets:focus').waitFor(); assert.equal(await key.innerText(), 'G♯ major');
 
   // Practice works, sharing says why it cannot, and the choice returns.
-  await button('Practice →').click(); await page.locator('.practice-play .staff').first().waitFor();
+  await page.locator('.start-split-main:visible').click(); await page.locator('.practice-play .staff').first().waitFor();
   assert.match(await page.locator('.practice-play h2').first().innerText(), /G♯ major/);
   assert.equal(await page.locator('.practice-play .staff .key-accidental').count(), 7); await shot('6-practice');
   await page.locator('.practice-play details.practice-help summary').click();
@@ -81,7 +81,7 @@ async function rehearse(id, viewport, hasTouch) {
   await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator('.tug-outro[open]').waitFor();
   await page.getByRole('button', { name: 'Done', exact: true }).click(); await shot('7-setup');
   assert.equal((await saved()).source.collection.version, 2);
-  await page.reload(); await notesMode(page, 'Practice'); await openRange(page);
+  await page.reload(); await notesMode(page, 'Practice'); await openTug(page);
   assert.equal(await key.innerText(), 'G♯ major', 'the last choice returns'); assert.match(await notes(), /^G♯4 A♯4 B♯4 C♯5 D♯5 E♯5 F𝄪5 G♯5$/);
   assert.deepEqual(errors, []); await page.context().close();
 }
