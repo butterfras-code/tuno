@@ -19,7 +19,8 @@ async function start(page, second) {
     Math.random = () => second === 'G4' ? .79 : .65;
   }, second);
   await page.goto(new URL('/notes/', host.url).href);
-  await choosePreset(page, 'trumpet-bb-starter');
+  // Saving the range would start a round, and that round would use up the first warm-up.
+  await choosePreset(page, 'trumpet-bb-starter', false, { commit: false });
   await page.locator('#notes-practice .start-split-main').click();
   const warm = page.locator('.warm-up');
   await warm.waitFor();
