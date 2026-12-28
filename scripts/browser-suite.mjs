@@ -5,10 +5,11 @@ import { Evidence } from './verification-evidence.mjs';
 import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';
 
 await withCheckoutLock(async signal => {
-  const { plan, build, focused } = selectedBrowserPlan(process.argv.slice(2));
+  const { plan, build, fresh, focused } = selectedBrowserPlan(process.argv.slice(2));
   // The same parts as a release, so that these results count there. Local overrides choose their own parts.
   const jobs = activeBrowserOverrides(process.env).length ? browserJobs(plan) : releaseBrowserJobs(plan);
   const directory = createRun('browser');
+  const screenshots = process.env.TUNO_SCREENSHOTS === '1' ? 'all' : 'failures';
   const started = Date.now();
   const pool = new VerificationPool({ signal });
   let results = [], passed = false, failure;
@@ -17,7 +18,10 @@ await withCheckoutLock(async signal => {
     try { release = JSON.parse(readFileSync('dist/release.json', 'utf8')); } catch { /* Retain preflight failures. */ }
     const report = {
       build: release.build, revision: release.revision, dirty: release.dirty, checkedAt: new Date().toISOString(),
-      elapsedMs: Date.now() - started, passed, focused, failure, results,
+      elapsedMs: Date.now() - started, passed, focused, screenshots, failure,
+      reused: results.filter(item => item.reused).length,
+      unsteady: results.filter(item => item.earlierFailures).map(item => item.check),
+      results,
       runners: { global: GLOBAL_RUNNERS, perTask: TASK_RUNNERS }, runDirectory: directory,
       pending: jobs.filter(job => !results.some(r => r.check === job.check && !['pending', 'queued'].includes(r.result))).map(({ check, engine, file }) => ({ check, engine, file })),
     };
@@ -33,12 +37,19 @@ await withCheckoutLock(async signal => {
     }
     // Fail before scheduling browser checks when there is no build to serve.
     JSON.parse(readFileSync('dist/release.json', 'utf8'));
-    await runJobs(jobs, { directory: join(directory, 'browser'), pool, evidence: new Evidence(), onUpdate: current => { results = current.map(item => ({ ...item })); save(); } });
+    const evidence = new Evidence({ reuse: !fresh && screenshots !== 'all' });
+    await runJobs(jobs, { directory: join(directory, 'browser'), pool, evidence, onUpdate: current => { results = current.map(item => ({ ...item })); save(); } });
+    const kept = results.filter(item => item.reused), unsteady = results.filter(item => item.earlierFailures);
+    if (kept.length) console.log(`${kept.length} of ${jobs.length} browser checks were reused: each passed on exactly this code, the oldest on ${kept.map(item => item.reused.passedAt).sort()[0]}. --fresh runs them all.`);
+    for (const item of unsteady) console.log(`Unsteady: ${item.check} also failed ${item.earlierFailures} time${item.earlierFailures === 1 ? '' : 's'} on exactly this code.`);
     passed = results.length === jobs.length && results.every(item => item.result === 'passed');
     if (!passed) failure = 'One or more checks failed or were cancelled. See individual logs.';
   } catch (error) { failure = error.message; }
   finally {
-    save(); console.log(`Browser verification ${passed ? 'passed' : 'FAILED'} in ${((Date.now() - started) / 60000).toFixed(1)} minutes. ${join(directory, 'browser-summary.json')}`);
+    const reusedCount = results.filter(item => item.reused).length;
+    const unsteadyCount = results.filter(item => item.earlierFailures).length;
+    save();
+    console.log(`Browser verification ${passed ? 'passed' : 'FAILED'} in ${((Date.now() - started) / 60000).toFixed(1)} minutes (${results.length - reusedCount} executed, ${reusedCount} reused${unsteadyCount ? `, ${unsteadyCount} unsteady` : ''}). ${join(directory, 'browser-summary.json')}`);
     if (failure) console.error(failure);
     if (!passed) process.exitCode = 1;
   }

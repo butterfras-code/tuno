@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { writeReport } from './verification-runner.mjs';
 
 // Raise this when the recording or comparison changes, so older records stop counting.
-const FORMAT = 1;
+const FORMAT = 2;
 export const MAX_AGE_DAYS = 14;
 const KEEP = 12;
 const recorder = new URL('./verification-trace.mjs', import.meta.url).href;
@@ -16,9 +16,13 @@ const defaultStore = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'
 const ordinary = new Set(['TUNO_BROWSER', 'TUNO_FAILURE_DIR', 'TUNO_SCREENSHOTS', 'TUNO_VERIFICATION_CHECKOUT', 'TUNO_EVIDENCE', 'TUNO_SHARD', 'TUNO_TRACE', 'TUNO_TRACE_ROOT']);
 const hash = value => createHash('sha256').update(value).digest('hex');
 
+/** Normalizes hashed ESM chunk filenames so unvisited lazy chunks do not invalidate cached checks. */
+export const normalizeChunkPath = text => text.replace(/(chunks\/[A-Za-z0-9._-]+)-[A-Za-z0-9]{6,}\.js/g, '$1-<chunk>.js');
+
 /** The commit and the version stamps made from it, which differ in every build even when nothing else does. */
 function stamps(root) {
-  const release = JSON.parse(readFileSync(join(root, 'dist/release.json'), 'utf8'));
+  const releasePath = join(root, 'dist/release.json');
+  const release = existsSync(releasePath) ? JSON.parse(readFileSync(releasePath, 'utf8')) : {};
   const worker = join(root, 'dist/hosted/suite-sw.js');
   const suite = existsSync(worker) ? /const VERSION = '([a-f0-9]{16})'/.exec(readFileSync(worker, 'utf8'))?.[1] : undefined;
   return [release.revision, release.build, ...Object.values(release.apps ?? {}).map(app => app.build), suite].filter(text => /^[a-f0-9]{16,}$/.test(text ?? ''));
@@ -38,6 +42,7 @@ export function fingerprints(root) {
     marks ??= stamps(root);
     let text = bytes.toString('utf8');
     for (const mark of marks) text = text.replaceAll(mark, '<stamp>');
+    if (path.endsWith('.js')) text = normalizeChunkPath(text);
     // An offline worker lists a hash of every page. The pages a check loads are recorded themselves.
     return /(^|\/)(suite-)?sw\.js$/.test(path) ? text.replace(/sha256-[A-Za-z0-9+/]{43}=/g, '<hash>') : text;
   }
@@ -70,8 +75,8 @@ export function readTrace(directory) {
  * Node version and packages, for up to two weeks. Records live outside the checkout, so every worktree can use them.
  */
 export class Evidence {
-  constructor({ root = process.cwd(), store = process.env.TUNO_EVIDENCE || defaultStore, reuse = false, env = process.env, now = Date.now } = {}) {
-    Object.assign(this, { root, store, reuse, now });
+  constructor({ root = process.cwd(), store, reuse = false, env = process.env, now = Date.now } = {}) {
+    Object.assign(this, { root, store: store ?? env.TUNO_EVIDENCE ?? defaultStore, reuse, now });
     this.off = Object.keys(env).some(name => (name.startsWith('TUNO_') && !ordinary.has(name)) || name === 'COUNT_WRITING_URL');
     this.options = env.NODE_OPTIONS;
     this.setup = hash(JSON.stringify([FORMAT, process.version, process.platform, process.arch, env.TZ ?? '', env.LANG ?? '', existsSync(join(root, 'package-lock.json')) ? hash(readFileSync(join(root, 'package-lock.json'))) : '']));
@@ -99,12 +104,13 @@ export class Evidence {
     mkdirSync(directory, { recursive: true });
     return { TUNO_TRACE: directory, TUNO_TRACE_ROOT: this.root, NODE_OPTIONS: [this.options, `--import=${recorder}`].filter(Boolean).join(' ') };
   }
-  save(job, result, directory) {
+  save(job, result, directory, extraFiles = []) {
     if (this.off) return;
-    const files = readTrace(directory);
+    const traced = readTrace(directory);
     rmSync(directory, { recursive: true, force: true });
     const finishedAt = this.now(), started = finishedAt - result.elapsedMs;
-    if (!['passed', 'failed'].includes(result.result) || result.timedOut || !files?.length) return;
+    if (!['passed', 'failed'].includes(result.result) || result.timedOut || !traced?.length) return;
+    const files = [...new Set([...traced, ...extraFiles])].sort();
     // Someone edited a file while the check ran, so there is no telling which version it saw.
     if (files.some(path => this.prints.changedSince(path, started))) return;
     const folder = this.folder(job), name = `${new Date(finishedAt).toISOString().replaceAll(':', '-')}-${randomUUID().slice(0, 8)}`;
