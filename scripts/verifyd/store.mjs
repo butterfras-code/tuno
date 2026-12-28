@@ -120,8 +120,8 @@ export function createEmptyState() {
 }
 
 /**
- * Loads persisted daemon state. Any jobs left in `queued` or `running` by a prior
- * process are marked `cancelled` with an explicit restart note.
+ * Loads persisted daemon state. Queued jobs keep their place. A job that was running on this computer goes back to the
+ * queue; one on another computer is still running there, and its lease decides.
  */
 export function loadState(home) {
   const { stateFile } = ensureLayout(home);
@@ -133,15 +133,16 @@ export function loadState(home) {
     return createEmptyState();
   }
   const jobs = Array.isArray(parsed.jobs) ? parsed.jobs : [];
-  const nowIso = new Date().toISOString();
   let recovered = false;
   for (const job of jobs) {
-    if (job && (job.status === 'queued' || job.status === 'running')) {
-      job.status = 'cancelled';
-      job.phase = 'cancelled';
-      job.finishedAt = nowIso;
-      job.leaseExpiresAt = null;
-      job.error = 'Daemon restarted before job completed';
+    if (job?.status === 'running' && (!job.workerId || job.workerId === 'local')) {
+      job.status = 'queued';
+      job.phase = 'requeued';
+      job.workerId = null;
+      job.workerName = null;
+      job.startedAt = null;
+      job.attempts = Math.max(0, (job.attempts || 1) - 1);
+      job.failoverReason = 'Daemon restarted before job completed';
       recovered = true;
     }
   }

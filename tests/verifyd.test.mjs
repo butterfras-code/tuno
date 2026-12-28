@@ -3,14 +3,16 @@ import test from 'node:test';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import http from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { keepFailureLogs, parseValidationProgress } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
+import { inTurn } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
 
@@ -417,7 +419,7 @@ test('SSE events, lastGreenDev stamping, persistence across restart, and watch-d
   writeFileSync(stateFile, JSON.stringify(persisted, null, 2));
 
   const recovered = loadState(home);
-  assert.equal(recovered.jobs.find(j => j.id === 'stale-1')?.status, 'cancelled');
+  assert.equal(recovered.jobs.find(j => j.id === 'stale-1')?.status, 'queued');
   assert.equal(recovered.lastGreenDev?.sha, 'a'.repeat(40));
 
   // Restart restores lastGreenDev and preview snapshot
@@ -1092,6 +1094,9 @@ test('failure logs are kept with the job, outside the worktree that the next job
   writeFileSync(join(validation, 'rehearsals/summary.json'), JSON.stringify({ results: [{ name: 'tug-class.mjs turns', result: 'timed out' }] }));
   const kept = keepFailureLogs(worktree, artifacts, { lines: 2 });
   assert.deepEqual(kept, [{ check: 'firefox: bad.mjs (1 of 2)', file: 'logs/firefox-bad.mjs-1-of-2-.log', tail: 'line 98\nline 99' }]);
+  const seen = new Set();
+  assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 1);
+  assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 0, 'each failure is reported once');
   rmSync(worktree, { recursive: true });
   assert.match(readFileSync(join(artifacts, 'logs/firefox-bad.mjs-1-of-2-.log'), 'utf8'), /^line 0\n/);
   assert.equal(readFileSync(join(artifacts, 'logs/classroom-tug-class.mjs-turns.log'), 'utf8'), 'class failure');
@@ -1126,4 +1131,72 @@ test('verify:bg --wait reports the result, and the address comes from the settin
   assert.match(good.text, /smart passed in 1\.0 minutes/);
   assert.equal(bad.passed, false);
   assert.match(bad.text, /smart-check failed[\s\S]*the staff is missing/);
+});
+
+test('small jobs go first, but a waiting job is only passed by ones queued soon after it', () => {
+  const at = minute => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString();
+  const job = (id, minute, estimateMinutes) => ({ id, status: 'queued', kind: 'smart', queuedAt: at(minute), estimateMinutes });
+  // Newest first, as in the state file.
+  const jobs = [job('late small', 25, 2), job('small', 5, 2), job('same turn', 0, 20), job('big', 0, 20), { ...job('running', 0, 1), status: 'running' }];
+  assert.deepEqual(inTurn(jobs).map(item => item.id), ['small', 'big', 'same turn', 'late small']);
+  assert.deepEqual(inTurn([{ id: 'b', status: 'queued', kind: 'browser', queuedAt: at(0) }, { id: 'p', status: 'queued', kind: 'preview', queuedAt: at(3) }]).map(item => item.id), ['p', 'b']);
+});
+
+test('a restart keeps the queue, runs an interrupted job again and leaves another computer’s job with it', async t => {
+  const home = makeTempDir(t), evidenceStore = makeTempDir(t, 'ev-');
+  const options = { host: '127.0.0.1', port: 0, home, evidenceStore, previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null };
+  const first = createVerifydServer({ ...options, runner: (job, { signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve({ status: 'cancelled' }))) });
+  const srv1 = await first.start();
+  await first.enqueueJob({ kind: 'browser', branch: 'one', sha: '1'.repeat(40) });
+  await waitFor(() => first.getState().activeJob?.branch === 'one');
+  await first.enqueueJob({ kind: 'browser', branch: 'two', sha: '2'.repeat(40) });
+  await first.enqueueJob({ kind: 'browser', branch: 'three', sha: '3'.repeat(40) });
+  const post = (srv, path, body) => fetch(new URL(path, srv.dashboardUrl), { method: 'POST', body: JSON.stringify(body) });
+  const claimed = (await (await post(srv1, '/api/workers/claim', { workerId: 'lap' })).json()).job;
+  assert.equal(claimed.branch, 'two');
+  await srv1.close();
+
+  const order = [];
+  const second = createVerifydServer({ ...options, runner: async job => { order.push(job.branch); return { status: 'passed', sha: job.sha }; } });
+  const srv2 = await second.start();
+  t.after(() => srv2.close());
+  assert.equal((await post(srv2, `/api/workers/jobs/${claimed.id}/complete`, { workerId: 'lap', status: 'passed' })).status, 200);
+  await waitFor(() => second.getState().recentJobs.every(job => job.status === 'passed'));
+  assert.deepEqual(order, ['one', 'three']);
+});
+
+test('--wait returns at the first failed check while the job goes on, and status <job> waits for the end', async t => {
+  let finish;
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, estimateMinutes: async () => null,
+    runner: (job, { onProgress }) => new Promise(resolve => {
+      const progress = { total: 9, passed: 2, reused: 0, failed: 1, pending: 6, running: 0, sources: [], failures: [{ check: 'chromium: tug.mjs', tail: 'the rope is missing' }] };
+      onProgress(progress);
+      finish = () => resolve({ status: 'failed', sha: job.sha, error: 'smart-check failed', progress });
+    }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const lines = [], options = { stdout: line => lines.push(line), pollMs: 10 };
+  const early = await runClient(['enqueue', '--kind', 'smart', '--branch', 'a', '--sha', 'c'.repeat(40), '--url', srv.dashboardUrl, '--wait'], options);
+  assert.equal(early.passed, false);
+  assert.equal(daemon.getState().activeJob?.id, early.jobId, 'the job goes on');
+  assert.match(lines.join('\n'), /failure after 3 of 9 checks[\s\S]*tug\.mjs failed:\nthe rope is missing/);
+  const rest = runClient(['status', early.jobId, '--url', srv.dashboardUrl], options);
+  finish();
+  assert.equal((await rest).passed, false);
+  assert.match(lines.at(-2), /smart failed/);
+});
+
+test('a commit with older check scripts runs as many checks as the computer allows', async t => {
+  const root = realpathSync(makeTempDir(t)), scripts = join(root, 'scripts');
+  mkdirSync(scripts);
+  writeFileSync(join(scripts, 'verification-runner.mjs'), 'export const GLOBAL_RUNNERS = 6;\nexport const TASK_RUNNERS = 3;\n');
+  writeFileSync(join(scripts, 'browser-suite.mjs'), "import { GLOBAL_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';\nconsole.log(TASK_RUNNERS, GLOBAL_RUNNERS, process.env.NODE_OPTIONS);\n");
+  const preload = fileURLToPath(new URL('../scripts/verifyd/more-runners.mjs', import.meta.url));
+  const run = async checkout => (await execFileAsync(process.execPath, [join(scripts, 'browser-suite.mjs')], {
+    env: { ...process.env, NODE_OPTIONS: `--import=${preload}`, TUNO_VERIFYD_RUNNERS: '8', TUNO_VERIFYD_CHECKOUT: root, TUNO_VERIFICATION_CHECKOUT: checkout },
+  })).stdout.trim();
+  assert.equal(await run(root), '8 8 undefined');
+  assert.match(await run('/elsewhere'), /^3 6 /);
 });
