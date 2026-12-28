@@ -10,6 +10,7 @@ These fixtures protect how tUno spells, sounds, stores and sequences notes while
 | `links-v1.json` | Links created once by `dev` `2382cd8` | Never. Links already sent to students cannot be updated |
 | `collections-v1.json` | Saved ranges, their notes and links written once by the Chromatic Tug branch at `8232147`. `opens` was entered by hand | Never. The same source must keep the same notes. An `opens` value may change when a slice starts to support more notes |
 | `saved-ranges-v2.json` | Version 2 saved ranges, their notes and one history entry, entered by hand from [the specification](../../../docs/architecture/range-collections.md#version-2) before any writer existed | Never, once a release reads version 2. Add a row for a new case |
+| `catalog-v1.json` | The definition, notes and Adaptive steps of every built-in range that can grow, written once by `221c50e5` | Never. When a definition changes, copy the old one to `catalog-history.ts`. Add a row for a new range |
 
 `recorded.json` keeps readable notes for every card and key. Longer results are short digests, one per card, so a failure still names the card.
 

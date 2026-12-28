@@ -3,6 +3,7 @@ import { canonical } from '../../../shared/canonical.ts';
 import { commonName, namedInKey } from './answer-layout.ts';
 import { EmptyCollection, collectionPool, collectionRule, refuseLater, type Collection } from './collection.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, storable, theoretical, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
+import { earlierDefinitions } from './catalog-history.ts';
 import type { Accidental, Clef, KeySignature, SpelledPitch, WrittenPitch } from './notation.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
@@ -432,11 +433,20 @@ export function earlierFingerprint(p: Preset, adaptive = false, activity: 'pract
   return earlier && earlier !== p ? fingerprint(earlier, adaptive, activity) : undefined;
 }
 
-// Normalization and link decoding may reconstruct the same preset in a different key order.
+/** A definition without its name, and optionally without its full range. A name is a label, not music.
+ * Normalization and link decoding may reconstruct the same preset in a different key order. */
+const music = ({ name, expansion, ...rest }: Preset, whole = true) => JSON.stringify(canonical(whole ? { ...rest, expansion } : rest));
+/** An earlier definition shows today's name while it still asks for today's notes. With other notes, that name could be wrong. */
+const earlier = earlierDefinitions.map(source => {
+  const preset = normalizePreset(source), today = presets.find(p => p.id === preset.id);
+  return today && music(today, false) === music(preset, false) ? Object.freeze({ ...preset, name: today.name }) : preset;
+});
+/** Every definition that a built-in range has had, today's first. */
+export const catalogDefinitions = (id: string): readonly Preset[] => [...presets, ...earlier].filter(preset => preset.id === id);
+/** The built-in range with exactly this music, from this release or an earlier one. A changed label does not matter. */
 export function matchingCatalogPreset(preset: Preset): Preset | undefined {
-  const builtin = presets.find(item => item.id === preset.id);
-  if (builtin === preset) return builtin;
-  return builtin && JSON.stringify(canonical(builtin)) === JSON.stringify(canonical(preset)) ? builtin : undefined;
+  const known = catalogDefinitions(preset.id);
+  return known.find(item => item === preset) ?? known.find(item => music(item) === music(preset));
 }
 
 export function findPresetSource(id: string | undefined, custom: readonly PresetSource[], first: 'catalog' | 'custom') {

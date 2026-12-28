@@ -161,6 +161,7 @@ Every link, class message and version 1 range holds at most one sharp or flat, a
 | `tests/musical-model-recordings.test.ts` | Notes, history IDs, expansion, eligibility and seeded sequences for every card. All keys and policies. A saved backup and links |
 | `tests/musical-model-rules.test.ts` | R1–R20, impossible ranges, transposition and octaves |
 | `tests/musical-model-boundaries.test.ts` | The one-accidental contract, staff descriptions, exercise names, and known defects labelled as defects |
+| `tests/catalog-history.test.ts` | Links, assignments and progress when a [built-in range changes](range-collections.md#when-a-built-in-range-changes) |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
 | `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
 | `tests/saved-range-v2.test.ts` | Version 2 ranges: hand-written notes, one stored form, refusal, mixed and damaged records, two tabs, failed import, nothing sent |
