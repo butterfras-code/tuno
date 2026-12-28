@@ -1,0 +1,22 @@
+[Unit]
+Description=tUno opportunistic remote verification worker (Tailscale, AC-only)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/repos/tuno
+# Optional overrides (e.g. TUNO_VERIFYD_TOKEN, TUNO_VERIFYD_URL):
+# EnvironmentFile=-%h/.config/tuno-verifyd-worker.env
+# Pin Node 24 when using fnm (systemd does not load shell init files):
+# Environment=PATH=%h/.local/share/fnm/node-versions/v24.22.1/installation/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node %h/repos/tuno/scripts/verifyd.mjs --worker --hub http://100.125.52.13:7777 --ac-only
+Restart=on-failure
+RestartSec=10
+KillMode=control-group
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
