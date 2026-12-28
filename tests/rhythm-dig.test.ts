@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { choiceFrom, customChanged, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, turnTo, undone, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
-import { digExample } from '../src/apps/rhythm-walk/dig/example.ts';
+import { digExample, featuredExample } from '../src/apps/rhythm-walk/dig/example.ts';
 import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
 import { depthToY, pulled, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
 import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
@@ -118,6 +118,30 @@ test('levels with dotted quarters show one in the example', () => {
     const events = digExample(settingsOf(choice)).measures.flatMap(m => m.notes);
     assert.ok(events.some(e => e.kind !== 'rest' && e.type === 'quarter' && e.dots), levelName(choice));
   }
+});
+const written = (source: ReturnType<typeof digExample>) => source.measures.flatMap(bar => bar.notes.map(n => `${n.kind} ${n.type}${n.dots ? '.' : ''}${n.tieNext ? '~' : ''}`));
+test('digging deeper shows what the layer adds, and keeps what the level is known for', () => {
+  for (const choice of every) {
+    const { track, scope } = choice, finds = layersOf(track, scope)[depthOf(choice) - 1]!.lines.flat().map(keyOf);
+    const settings = settingsOf(choice), { source, marks } = featuredExample(settings, finds);
+    assert.ok(marks.length, levelName(choice)); assert.deepEqual(featuredExample(settings, finds).source, source, 'Always the same music');
+    assert.ok(source.measures.length <= settings.measures);
+    for (const mark of marks) assert.ok(source.measures[mark.measure] && mark.from <= mark.to);
+    if (['Uno3', 'UIL III'].includes(levelName(choice))) assert.ok(written(source).includes('note quarter.'), levelName(choice));
+    if (track === 'uno' && depthOf(choice) >= 4) assert.match(written(source).join(), /note eighth\.~,note 16th/, 'The tied dotted eighth stays, to be tapped');
+    assert.deepEqual(featuredExample(settings, []).source, digExample(settings)); assert.equal(featuredExample(settings, []).marks.length, 0);
+  }
+});
+test('anything added is in the example, or cannot fit', () => {
+  for (const start of [uno(2), uno(5), uil(2), turnTo(uno(3), 'custom')]) for (const find of layersOf(start.track, 'general').flatMap(l => l.lines.flat())) {
+    if (isOut(start, keyOf(find))) continue;
+    const { choice, refused } = toggle(start, keyOf(find)); if (refused || problemWith(choice)) continue;
+    const { marks, fits } = featuredExample(settingsOf(choice), [keyOf(find)]);
+    assert.equal(marks.length > 0, fits === true, `${levelName(start)} ${find.name}`);
+  }
+  const fits = (choice: Choice, key: Parameters<typeof toggle>[1]) => featuredExample(settingsOf(toggle(choice, key).choice), [key]).fits;
+  assert.equal(fits(uno(1), 'ingredient:dotted-quarter'), false); assert.equal(fits(uno(2), 'ingredient:dotted-quarter'), true);
+  assert.deepEqual(fits(uno(1), 'ingredient:half-rest'), { measures: 4 }); assert.equal(fits(uno(1, { measures: 4 }), 'ingredient:half-rest'), true);
 });
 test('every counting option can be reached again by tapping', () => {
   for (const part of Object.keys(parts) as Part[]) {

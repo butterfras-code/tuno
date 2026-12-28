@@ -250,16 +250,17 @@ export function exampleChoices(settings: GenerationSettings, meter: CountMeter) 
 }
 
 /** The level symbols that can turn up in an exercise of this length and meter: figure names for UIL, ingredient names
- * otherwise. It walks the generator's own choices, so the rest limit and the four attacks count too. */
-export function reachableSymbols(settings: GenerationSettings, meter: CountMeter): Set<string> {
+ * otherwise. It walks the generator's own choices, so the rest limit and the four attacks count too. `also` can name more
+ * about a choice from where it lies. */
+export function reachableSymbols(settings: GenerationSettings, meter: CountMeter, also?: (choice: { events: readonly RhythmEvent[]; position: Fraction; sync: number }) => readonly string[]): Set<string> {
   const found = new Set<string>();
-  type Step = { ids: readonly string[]; length: Fraction; rest: Fraction; attacks: number; sync: number };
+  type Step = { ids: readonly string[]; events: readonly RhythmEvent[]; length: Fraction; rest: Fraction; attacks: number; sync: number };
   let length: Fraction, budget: Fraction, stepsAt: (position: Fraction, used: number, bar: number, remaining: Fraction, needed: number) => Step[];
   if (settings.figureProfile) {
     const passage = figurePassage(settings.figureProfile, meter, settings.measures, minimumExerciseAttacks, restDensityCap);
     ({ budget } = passage); length = passage.policy.length;
     stepsAt = (position, _used, bar, remaining, needed) => passage.choicesAt(position, bar, remaining, minimumExerciseAttacks - needed)
-      .map(f => ({ ids: [f.id], length: f.duration, rest: passage.restCost(f), attacks: passage.attackCount(f), sync: 0 }));
+      .map(f => ({ ids: [f.id], events: f.events, length: f.duration, rest: passage.restCost(f), attacks: passage.attackCount(f), sync: 0 }));
   } else {
     const passage = plan(settings, meter), named = new Map<Atom, string[]>();
     ({ budget } = passage); length = passage.policy.length;
@@ -268,7 +269,7 @@ export function reachableSymbols(settings: GenerationSettings, meter: CountMeter
       return named.get(atom)!;
     };
     stepsAt = (position, used, bar, remaining, needed) => passage.choicesAt(position, used, bar, remaining, needed)
-      .map(atom => ({ ids: names(atom), length: atomDuration(atom), rest: passage.restCost(atom), attacks: passage.attackCount(atom), sync: Number(passage.syncAt(atom, position)) }));
+      .map(atom => ({ ids: names(atom), events: atom.events, length: atomDuration(atom), rest: passage.restCost(atom), attacks: passage.attackCount(atom), sync: Number(passage.syncAt(atom, position)) }));
   }
   // Of two ways to reach a state, the one with more silence left can do everything the other can.
   type State = { position: Fraction; used: number; needed: number; remaining: Fraction };
@@ -284,6 +285,7 @@ export function reachableSymbols(settings: GenerationSettings, meter: CountMeter
       open.splice(open.indexOf(state), 1);
       for (const step of stepsAt(state.position, state.used, bar, state.remaining, state.needed)) {
         step.ids.forEach(id => found.add(id));
+        also?.({ events: step.events, position: state.position, sync: step.sync }).forEach(id => found.add(id));
         const position = add(state.position, step.length), end = compare(position, length) === 0;
         keep(end ? following : open, { position: end ? fraction(0) : position, used: end ? 0 : state.used + step.sync,
           needed: Math.max(0, state.needed - step.attacks), remaining: subtract(state.remaining, step.rest) });
