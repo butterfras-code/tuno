@@ -224,8 +224,8 @@ test('only designated release suites pair engines and keep the exclusive lock', 
   const jobs = releaseBrowserJobs(undefined, { pairEngines: true });
   assert.deepEqual(jobs.map(({ pair, ...job }) => job), releaseBrowserJobs());
   const paired = jobs.filter(job => job.pair);
-  assert.equal(paired.length, 12);
-  for (const file of ['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs', 'mic-lab-browser-check.mjs', 'rhythm-delay-browser-check.mjs']) {
+  assert.equal(paired.length, 14);
+  for (const file of ['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs', 'mic-lab-browser-check.mjs', 'rhythm-delay-browser-check.mjs', 'rhythm-craft-perform-browser-check.mjs']) {
     const group = paired.filter(job => job.pair === file);
     assert.ok(group.every(job => job.exclusive && job.file === file));
     assert.deepEqual(group.map(job => job.engine).sort(), ['chromium', 'firefox']);

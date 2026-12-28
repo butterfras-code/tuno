@@ -62,7 +62,7 @@ The summary names the kind of difference: pitch with the rhythm right, rhythm wi
 - **Notes snap to the student's own range.** This prevents dead ends and also hides one kind of mistake.
 - **The first pitch is marked** without giving away its length.
 
-The optional [Listen First](rhythm-craft-listen-first.md) setting starts the blueprint rolled up and opens it in layers.
+The optional [Listen First](rhythm-craft-listen-first.md) setting starts the blueprint rolled up and opens it in layers. [Perform](rhythm-craft-perform.md) lets the student play the rhythm at any point.
 
 ## Open decisions
 

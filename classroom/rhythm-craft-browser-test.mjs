@@ -127,6 +127,7 @@ async function enterClassroomBuild(page, pathId, showTutorial = false) {
     await page.locator('.rc-workspace-shell').waitFor();
     assert.equal(await page.locator('.rc-walkthrough-panel').isVisible(), false);
   }
+  assert.equal(await page.locator('.rc-perform-btn').isVisible(), false, 'Performing is solo: a class scores one shared way');
 }
 
 async function clickSlotAt(page, measure, relStart) {

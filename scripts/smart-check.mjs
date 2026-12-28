@@ -43,6 +43,7 @@ const RHYTHM_CRAFT_CHECKS = [
   'rhythm-craft-audio-check.mjs',
   'rhythm-craft-melody-browser-check.mjs',
   'rhythm-craft-listen-browser-check.mjs',
+  'rhythm-craft-perform-browser-check.mjs',
 ];
 const COUNTING_CHECKS = ['counting-plan-browser-check.mjs', 'counting-corrections-browser-check.mjs'];
 const RHYTHM_WALK_CHECKS = [

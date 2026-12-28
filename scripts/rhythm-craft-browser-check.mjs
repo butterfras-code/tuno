@@ -961,7 +961,7 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     assert.ok(overflow, `${profile.id}: workspace must not have horizontal overflow`);
     const footer = page.locator('.rc-workspace-footer');
-    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Undo', 'Reset', 'Next puzzle', 'Submit']);
+    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Undo', 'Reset', 'Next puzzle', 'Perform', 'Submit']);
     if (primaryViewports.some(p => p.id === profile.id)) {
       await reviewScreenshot(page, { path: `${out}/${profile.id}.png` });
     }

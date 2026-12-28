@@ -2,7 +2,7 @@
 
 An optional setting, off by default. The blueprint starts rolled up, the student builds from the sound, and each layer opens when they ask. What they worked out before a layer opened earns extra. Every Submit pays for what is newly right, shows it in gold and says what to try next, finished or not.
 
-Relevant principles in the [Pedagogical Design Canon](../pedagogy.md): P01, P03, P04, P05, P06, P10, P11, P12, P13 and P15. Relevant behaviors: B02, B07 and B08. Related: [#148](https://github.com/butterfras-code/tuno/issues/148), which asks for a blueprint that fades.
+Relevant principles in the [Pedagogical Design Canon](../pedagogy.md): P01, P03, P04, P05, P06, P10, P11, P12, P13 and P15. Relevant behaviors: B02, B07 and B08. Related: [Perform](rhythm-craft-perform.md), where a rhythm known by ear also pays, and [#148](https://github.com/butterfras-code/tuno/issues/148), which asks for a blueprint that fades.
 
 ## Layers
 
