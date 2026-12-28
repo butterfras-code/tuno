@@ -7,6 +7,7 @@ import { RELEASE_RUNNERS } from '../verification-runner.mjs';
 import { atomicWriteJson } from './store.mjs';
 
 const MORE_RUNNERS = fileURLToPath(new URL('./more-runners.mjs', import.meta.url));
+const QUICK = fileURLToPath(new URL('./quick.mjs', import.meta.url));
 const STRIPPED_ENV_PREFIXES = ['TUNO_FINGERING_'];
 const STRIPPED_ENV_KEYS = new Set([
   'TUNO_BROWSER',
@@ -491,7 +492,7 @@ export function createDefaultRunner({
         return outcome;
       };
 
-      if (['smart', 'browser'].includes(job.kind) && existsSync(join(worktreeDir, 'scripts/browser-suite.mjs'))
+      if (['quick', 'smart', 'browser'].includes(job.kind) && existsSync(join(worktreeDir, 'scripts/browser-suite.mjs'))
         && !supportsOption(join(worktreeDir, 'scripts/browser-suite.mjs'), 'wholeMachine')) {
         env.TUNO_VERIFYD_RUNNERS = String(RELEASE_RUNNERS);
         env.TUNO_VERIFYD_CHECKOUT = realpathSync(worktreeDir);
@@ -508,6 +509,11 @@ export function createDefaultRunner({
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = 'Official build failed';
         else if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
+      } else if (job.kind === 'quick') {
+        const res = await step('checking', process.execPath, [QUICK, ...(job.base ? ['--base', job.base] : []), ...(fresh ? ['--fresh'] : [])]);
+        cancelled = res.cancelled;
+        if (!cancelled && res.code !== 0) failed = 'Quick check failed';
+        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
       } else if (job.kind === 'smart') {
         const smartScript = join(worktreeDir, 'scripts/smart-check.mjs');
         if (existsSync(smartScript)) {

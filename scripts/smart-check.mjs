@@ -385,7 +385,8 @@ export function closestChecks(selections, { most = 8 } = {}) {
 
 export function selectBrowserChecks(root, changedFiles, options = {}) {
   const store = options.store ?? process.env.TUNO_EVIDENCE ?? evidenceStore;
-  const activeList = activeBrowserChecks();
+  // Another checkout can have checks that this one does not.
+  const activeList = options.active ?? activeBrowserChecks();
   const activeSet = new Set(activeList);
   const changedSet = new Set(changedFiles);
   const directHits = new Set();
@@ -518,7 +519,7 @@ export function selectClassroomRehearsals(root, changedFiles) {
 }
 
 export function planSmartCheck(root, changedFiles, options = {}) {
-  const { allEngines = false, fresh = false, store } = options;
+  const { allEngines = false, fresh = false, store, active } = options;
   const files = [...new Set(changedFiles.map(normalizeFile).filter(Boolean))].sort();
   if (!files.length) {
     return {
@@ -547,7 +548,7 @@ export function planSmartCheck(root, changedFiles, options = {}) {
 
   const typecheck = files.some(file => /\.(?:tsx?|d\.ts)$/.test(file) || ['tsconfig.json', 'package.json', 'package-lock.json'].includes(file));
   const unit = selectUnitTests(root, files);
-  const browser = selectBrowserChecks(root, files, { store });
+  const browser = selectBrowserChecks(root, files, { store, active });
   const classroomFilters = selectClassroomRehearsals(root, files);
   const buildDeps = new Set(collectDependencies(root, ['scripts/build.mjs']));
   const needsBuildForChanges = files.some(file => file.startsWith('src/') || buildDeps.has(file) || file === 'package.json' || file === 'package-lock.json');
