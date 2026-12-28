@@ -38,7 +38,12 @@ const BOARD_CHECKS = [
   'board-buddy-browser-check.mjs',
   'board-ticket-browser-check.mjs',
 ];
-const RHYTHM_CRAFT_CHECKS = ['rhythm-craft-browser-check.mjs', 'rhythm-craft-audio-check.mjs'];
+const RHYTHM_CRAFT_CHECKS = [
+  'rhythm-craft-browser-check.mjs',
+  'rhythm-craft-audio-check.mjs',
+  'rhythm-craft-melody-browser-check.mjs',
+  'rhythm-craft-listen-browser-check.mjs',
+];
 const COUNTING_CHECKS = ['counting-plan-browser-check.mjs', 'counting-corrections-browser-check.mjs'];
 const RHYTHM_WALK_CHECKS = [
   ...COUNTING_CHECKS,
