@@ -1,4 +1,5 @@
-import { disjointFingeringNeighbors, acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
+import { sequenceProblem, targetChoices } from '../domain/playability.ts';
+import { acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
 import { pitchLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
 import { clefForPitch, type Preset } from '../domain/presets.ts';
 import { observe, weight, type NoteHistory } from './adaptive.ts';
@@ -236,6 +237,8 @@ export class YardGuard {
   readonly queue: SpelledPitch[] = [];
 
   constructor(options: YardGuardOptions) {
+    const problem = sequenceProblem(options.preset.pool, { chart: options.chart });
+    if (problem) throw Error(problem);
     this.preset = options.preset;
     this.chart = options.chart;
     this.timerMode = options.timerMode ?? '2m';
@@ -376,20 +379,9 @@ export class YardGuard {
 
   private drawPitch(previous?: SpelledPitch): SpelledPitch {
     const pool = this.activePool;
-    let candidates: readonly SpelledPitch[] = pool;
-    if (previous && pool.length > 1) {
-      const prevLabel = pitchLabel(previous);
-      const nonRepeat = pool.filter(p => pitchLabel(p) !== prevLabel);
-      if (nonRepeat.length) candidates = nonRepeat;
-    }
-    if (previous && this.chart) {
-      const prevInPool = pool.find(p => pitchLabel(p) === pitchLabel(previous));
-      if (prevInPool) {
-        const disjoint = disjointFingeringNeighbors(pool, this.chart).get(prevInPool) ?? [];
-        const disjointSet = new Set(disjoint.map(pitchLabel));
-        const filtered = candidates.filter(p => disjointSet.has(pitchLabel(p)));
-        if (filtered.length) candidates = filtered;
-      }
+    let candidates = targetChoices(pool, { chart: this.chart }, previous);
+    if (!this.chart && previous && pool.length > 1) {
+      candidates = pool.filter(note => pitchLabel(note) !== pitchLabel(previous));
     }
     if (this.adaptive) {
       const totalWeight = candidates.reduce((sum, pitch) => sum + weight(this.noteHistory[pitchLabel(pitch)]), 0);
@@ -412,14 +404,17 @@ export class YardGuard {
 
   /** Replace preset/chart mid-run, revalidating the queue in place and rescaling multiplier. */
   setRange(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart, movable = false) {
+    const problem = sequenceProblem(preset.pool, { chart });
+    if (problem) throw Error(problem);
     this.preset = preset;
     this.chart = chart;
     this.expansionCount = 0;
     this.sinceExpansion = 0;
     this.plan = !this.adaptive ? [] : movable ? movableYardPlan(preset) : yardExpansionPlan(preset, chart, namesOnly);
-    const allowed = new Set(this.activePool.map(pitchLabel));
+    const pool = this.activePool;
     for (let i = 0; i < this.queue.length; i++) {
-      if (!allowed.has(pitchLabel(this.queue[i]!))) {
+      const allowed = targetChoices(pool, { chart }, this.queue[i - 1]);
+      if (!allowed.some(note => pitchLabel(note) === pitchLabel(this.queue[i]!))) {
         this.queue[i] = this.drawPitch(i > 0 ? this.queue[i - 1] : undefined);
       }
     }

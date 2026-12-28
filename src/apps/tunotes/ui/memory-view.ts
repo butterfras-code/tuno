@@ -1,3 +1,4 @@
+import { sequenceProblem } from '../domain/playability.ts';
 import { reinforcement, type Reinforcement } from '../domain/enharmonic.ts';
 import { reinforcementLine } from './answer-feedback.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
@@ -306,7 +307,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     const own = ++generation;
     try {
       const input = entry.getInputState();
-      const nextGame = new NoteMemory(preset, Math.random, input.mode === 'mic' ? 'mic' : entry.isFingering ? 'fingering' : 'direct', entry.inputFingering);
+      const nextGame = new NoteMemory(preset, Math.random, input.mode === 'mic' ? 'mic' : entry.chosenFingering ? 'fingering' : 'direct', entry.chosenFingering, entry.micOffset);
       audio = new AudioContext();
       const resume = audio.resume();
       notice.textContent = input.mode === 'mic' ? 'Preparing microphone…' : 'Preparing audio…';
@@ -363,7 +364,10 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   }, options);
   function capture(): MemorySettings {
     const state = entry.getInputState();
-    return {range:gameNotes(pool.selected(),encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.system)),
+    const preset = pool.selected();
+    const problem = sequenceProblem(preset?.pool ?? [], { chart: entry.chosenFingering, micOffset: entry.micOffset });
+    if (problem) throw Error(problem);
+    return {range:gameNotes(preset,encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.system)),
       showKeySignature:!!store.data.configuration.showKeySignature, micOffset:state.mic.transpositionOffset};
   }
   showSetup();

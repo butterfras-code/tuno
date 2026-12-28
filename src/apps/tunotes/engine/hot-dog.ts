@@ -1,3 +1,8 @@
+import { inputInstruments, instrumentAvailability } from '../domain/input.ts';
+import { sequenceProblem, targetChoices, type TargetInput } from '../domain/playability.ts';
+import { instruments } from '../domain/presets.ts';
+import { highestRise, soundsHigher } from './microphone.ts';
+import type { SpelledPitch } from '../domain/notation.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { pitchSyllable, movableReady } from '../domain/solfege.ts';
 import { pitchLabel, spelling } from '../domain/notation.ts';
@@ -18,6 +23,16 @@ export function relayPresetRules(name: keyof typeof speedPresets, playerCount: n
   return { start: 60, beats: 4, rounds: Math.max(1, Math.ceil(turns / playerCount)), increase };
 }
 export interface RelaySeat { name: string; preset: Preset; input: string }
+export function relayInput({input, preset, name}: RelaySeat): TargetInput {
+  const item = inputInstruments.find(item => item.value === input);
+  const method = input === 'mic'
+    ? { micOffset: (instruments.find(i => i.id === preset.instrument)?.transpose ?? 0) - (soundsHigher(preset.instrument) ? highestRise : 0) }
+    : { chart: item && instrumentAvailability(item, preset).chart };
+  const problem = sequenceProblem(preset.pool, method);
+  if (problem) throw Error(name + ' · ' + problem);
+  return method;
+}
+
 export function relayRoster(seats: RelaySeat[], count: number, quick: boolean, sharedNames: readonly string[] = []) {
   if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) throw Error('Choose 2–' + MAX_PLAYERS + ' players.');
   const players = Array.from({length: count}, (_, i) => {
@@ -34,6 +49,9 @@ export class HotDog {
   readonly players: readonly RelaySeat[];
   readonly rules: RelayRules;
   readonly eliminated: {seat: number; reason: string; expected: string; entered?: string}[] = [];
+  private readonly inputs: TargetInput[];
+  private readonly lastHand = new Map<number, SpelledPitch>();
+  private lastSound?: { pitch: SpelledPitch; offset: number };
   private rotation: number[];
   private survivors: number[];
   private clock: ReturnType<typeof createTimeline>;
@@ -57,6 +75,7 @@ export class HotDog {
     if (![rules.start, rules.beats, rules.rounds].every(n => Number.isSafeInteger(n) && n > 0)
       || !Number.isSafeInteger(rules.increase) || rules.increase < 0
       || (rules.maximum !== undefined && (!Number.isSafeInteger(rules.maximum) || rules.maximum < rules.start))) throw Error('Check the tempo settings. Maximum BPM must be at least the starting BPM.');
+    this.inputs = players.map(relayInput);
     this.players = players; this.rules = {...rules}; this.random = random;
     this.bpm = rules.start;
     this.survivors = players.map((_, i) => i);
@@ -138,7 +157,15 @@ export class HotDog {
         }
       }
       this.active = this.rotation.shift()!;
-      this.pitchIndex = Math.floor(this.random() * this.player.preset.pool.length);
+      // Each student has their own hand. One microphone listens across all seats, even after a pause.
+      const input = this.inputs[this.active]!, pool = this.player.preset.pool;
+      const choices = input.micOffset === undefined
+        ? targetChoices(pool, input, this.lastHand.get(this.active))
+        : targetChoices(pool, input, this.lastSound?.pitch, this.lastSound?.offset);
+      const pitch = choices[Math.floor(this.random() * choices.length)]!;
+      this.pitchIndex = pool.indexOf(pitch);
+      if (input.chart) this.lastHand.set(this.active, pitch);
+      if (input.micOffset !== undefined) this.lastSound = { pitch, offset: input.micOffset };
       this.prompt++; this.opened = time; this.left = this.rules.beats;
       this.phase = 'playing';
     } else if (this.phase === 'playing') this.left = Math.max(0, this.left - 1);

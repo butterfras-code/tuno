@@ -1,7 +1,7 @@
 import { MIC_HOLD_MS } from './microphone.ts';
-import { handCode, OPEN_FINGERING } from '../../../shared/input/fingering-code.ts';
-import { disjointFingeringNeighbors, acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
-import { chromatic, type SpelledPitch } from '../domain/notation.ts';
+import { sequenceProblem, targetChoices } from '../domain/playability.ts';
+import { acceptsNote, type FingeringConfiguration, type NoteAnswer } from '../domain/fingering.ts';
+import { type SpelledPitch } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 
 const tiers = [
@@ -23,23 +23,6 @@ export function memoryRoundTiming(length: number, input: MemoryInput) {
 }
 export type MemoryPhase = 'setup' | 'watch' | 'gap' | 'prepare' | 'response' | 'complete' | 'over';
 
-function sequenceChoices(pool: Preset['pool'], input: MemoryInput, chart?: FingeringConfiguration) {
-  if (input === 'direct') return () => pool;
-  if (input === 'mic') {
-    if (new Set(pool.map(chromatic)).size < 2) throw Error('Choose at least two different pitches for microphone play.');
-    return (last?: SpelledPitch) => last ? pool.filter(note => chromatic(note) !== chromatic(last)) : pool;
-  }
-  // String selection is optional, so compare the physical hand shapes of every accepted alternate.
-  const following = chart ? disjointFingeringNeighbors(pool, chart) : new Map<SpelledPitch, SpelledPitch[]>();
-  const opening: SpelledPitch[] = [];
-  for (const [note, choices] of following) {
-    const shapes = (chart?.pitches[chromatic(note)] ?? []).map(handCode);
-    if (choices.length && !shapes.includes(OPEN_FINGERING)) opening.push(note);
-  }
-  if (!opening.length) throw Error('Choose two notes with no fingering in common, including one that requires a finger or valve.');
-  return (last?: SpelledPitch) => last ? following.get(last)! : opening;
-}
-
 /** Each timed transition begins when it is shown, so a delayed frame cannot skip a cue. */
 export class NoteMemory {
   readonly preset: Preset;
@@ -53,10 +36,14 @@ export class NoteMemory {
   deadline = 0;
   submitted?: NoteAnswer;
   timing: ReturnType<typeof memoryRoundTiming>;
-  constructor(preset: Preset, random = Math.random, input: MemoryInput = 'direct', chart?: FingeringConfiguration) {
+  constructor(preset: Preset, random = Math.random, input: MemoryInput = 'direct', chart?: FingeringConfiguration, micOffset = 0) {
     this.preset = preset;
     this.input = input;
-    this.choices = sequenceChoices(preset.pool, input, chart);
+    if (input === 'fingering' && !chart) throw Error('Choose an instrument for fingering play.');
+    const method = input === 'mic' ? { micOffset } : input === 'fingering' ? { chart } : {};
+    const problem = sequenceProblem(preset.pool, method);
+    if (problem) throw Error(problem);
+    this.choices = last => targetChoices(preset.pool, method, last);
     this.random = random;
     this.timing = memoryRoundTiming(1, input);
   }

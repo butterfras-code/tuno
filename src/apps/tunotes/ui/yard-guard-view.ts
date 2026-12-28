@@ -1,3 +1,4 @@
+import { sequenceProblem } from '../domain/playability.ts';
 import { reinforcement } from '../domain/enharmonic.ts';
 import { reinforcementLine } from './answer-feedback.ts';
 import { rememberRange } from '../persistence/class-range.ts';
@@ -249,6 +250,8 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   const capture = (): YardSettings => {
     const preset = picker.selected();
     if (!preset) throw new Error('Choose a note range first.');
+    const problem = sequenceProblem(preset.pool, { chart: entry.chosenFingering });
+    if (problem) throw Error(problem);
     const state = entry.getInputState();
     const input = choice(encodeInput(state.mode,state.selectedInstrument.value,entry.solfege.system),nonMicInputs);
     return {timerMode, muted, input, expansionModel: 'yard-v1',
@@ -307,6 +310,8 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     startButton.disabled = !preset;
     picker.present();
     if (!preset) { multiplierPreview.textContent = 'Choose a note range available for this input.'; return; }
+    const problem = sequenceProblem(preset.pool, { chart: entry.chosenFingering });
+    if (problem) { multiplierPreview.textContent = problem; startButton.disabled = true; return; }
     const mult = poolMultiplier(preset.pool.length);
     multiplierPreview.textContent = `${preset.pool.length} notes · ${mult}× Treats (${Math.round(YARD_CONFIG.baseReward * mult)} per note)`;
   }
@@ -635,6 +640,8 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
     const playable = playablePreset(nextPreset, compatible ? entry.getInputState().mode : 'names');
     if (!playable) { setNotice('Choose a range with notes available for this input.', 'warn'); return; }
+    const problem = sequenceProblem(playable.pool, { chart: compatible ? chart : undefined });
+    if (problem) { setNotice(problem, 'warn'); return; }
     currentRunPreset = nextPreset;
     persistSetup(nextPreset);
     if (!assigned && !activeRoom()) rememberRange(store, nextPreset, !!store.data.configuration.showKeySignature);
@@ -914,7 +921,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   function start() {
     const selected = picker.selected();
     const playable = playablePreset(selected, entry.getInputState().mode);
-    if (!selected || !playable) return;
+    if (!selected || !playable || sequenceProblem(playable.pool, { chart: entry.chosenFingering })) return;
     session++;
     prompt = 1;
     stopLoop();
@@ -934,7 +941,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       movable: entry.isSolfege && entry.solfege.system === 'movable',
       timerMode,
       adaptive,
-      chart: entry.inputFingering,
+      chart: entry.chosenFingering,
     });
     scene.resetVisuals();
     scene.setPaused(false);
