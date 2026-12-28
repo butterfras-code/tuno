@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { community } from './built-brand.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -86,7 +87,7 @@ try {
           assert.ok(title.left >= -1 && title.right <= width + 1 && title.top >= -1, `${where}: the message fits`);
           if (name === 'uno' && ms === 250) assert.ok(!now.flight || now.flight.right <= 1, `${where}: the biscuit starts out of sight`);
           if (name === 'daisy' && ms === 1250) assert.ok(!now.runner || now.runner.right <= 1, `${where}: she has left the screen`);
-          if (profile.whole) await page.screenshot({ path: `${out}/${profile.id}-${name}-${ms}.png` });
+          if (profile.whole) await reviewScreenshot(page, { path: `${out}/${profile.id}-${name}-${ms}.png` });
         }
         if (!profile.whole) { await leave(page); continue; }
         if (film.reveal) {
@@ -95,7 +96,7 @@ try {
           assert.equal((await read(page)).message, 'visible', `${profile.id} ${name}: the message comes`);
           await page.clock.runFor(500);
           last += 500;
-          await page.screenshot({ path: `${out}/${profile.id}-${name}-message.png` });
+          await reviewScreenshot(page, { path: `${out}/${profile.id}-${name}-message.png` });
         }
         await page.clock.runFor(film.end + 100 - last);
         await page.locator(stage).waitFor({ state: 'detached' });
@@ -125,7 +126,7 @@ try {
       const before = await picture();
       await still.clock.runFor(1500);
       assert.equal(await picture(), before, `${name} is one picture`);
-      await still.screenshot({ path: `${out}/reduced-${name}.png` });
+      await reviewScreenshot(still, { path: `${out}/reduced-${name}.png` });
       await leave(still);
     }
     await still.context().close();
