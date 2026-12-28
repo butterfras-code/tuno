@@ -103,8 +103,8 @@ export function buildCountingPlan(input: RhythmScore, preferences: CountingPrefe
       for (let p = member.start; compare(p, member.end) < 0; p = add(p, step)) include(p, 'written-dot');
     }
     const taught = taughtTie(members, source.measures[first.measure]!.meter[1] === 8);
-    // Without dotted subdivision each tied note shows its own count. An eighth tied to a quarter is undecided and keeps one.
-    if (taught && !prefs.dotted && prefs.longNotes && !(first.source.type === 'eighth' && members.length === 2)) {
+    // Without dotted subdivision each tied note shows its own count.
+    if (taught && !prefs.dotted && prefs.longNotes) {
       members.forEach(s => include(s.start, 'tied-eighths'));
     }
     if (taught && prefs.dotted) {
