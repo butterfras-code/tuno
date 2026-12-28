@@ -180,9 +180,9 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 }
 /* A dedicated 44px lane keeps the picker outside both the face and
    the incoming reward. Constrain only the small companion, never the staff. */
-#home.is-playing.music-stand:is([data-compact],[data-short]) {
+#home.is-playing.music-stand {
   .practice-companion:has(.change-buddy) { padding-right: 44px; box-sizing: border-box; }
-  .practice-companion .uno:has(.change-buddy) { max-width: 52px; }
+  &:is([data-compact],[data-short]) .practice-companion .uno:has(.change-buddy) { max-width: 52px; }
   .practice-companion .notes-dog .change-buddy { left: 100%; right: auto; top: 0; }
 }
 /* Preserve live connection and save errors when routine utilities are folded. */
@@ -254,7 +254,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     grid-template-areas: 'scene' 'feedback' 'entry';
   }
   > .practice-companion, .practice-play-header, .counts, .practice-help { display: none; }
-  .practice-play > .feedback { min-height: 0; }
   &:not(:has([data-docked])) {
     grid-template: 'scene' minmax(0,1fr) 'feedback' auto 'entry' auto 'actions' auto / minmax(0,1fr);
   }
