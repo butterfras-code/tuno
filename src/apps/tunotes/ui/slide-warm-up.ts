@@ -1,6 +1,7 @@
+import { slideWarmUpNotes } from '../engine/slide.ts';
 import { actionButton, button, el } from '../../../shared/ui/components.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
-import { primarySlide, slideRestriction, tromboneFingering } from '../domain/fingering.ts';
+import { primarySlide, tromboneFingering } from '../domain/fingering.ts';
 import { chromatic } from '../domain/notation.ts';
 import type { Preset } from '../domain/presets.ts';
 import { trombone, type SlideLayouts } from './trombone.ts';
@@ -8,16 +9,11 @@ import { warmUpStaff } from './warm-up-staff.ts';
 
 /** The same continuous slide as Practice. No Practice session, clock or records. */
 export function slideWarmUp(preset: Preset, layouts: SlideLayouts, skip: () => void, play: () => void) {
-  const reason = slideRestriction(preset.pool);
-  if (reason) throw new Error(reason);
+  const notes = slideWarmUpNotes(preset.pool);
   const node = el('dialog','slide-lesson warm-up');
   node.setAttribute('aria-label','Trombone fingering warm-up');
   const paper = el('div','slide-paper'), message = el('strong'), area = el('div','slide-lesson-area');
   message.setAttribute('role','status');
-  const notes = preset.pool.filter((note,i,pool) => !i || primarySlide(note)!==primarySlide(pool[i-1]!)).slice(0,4);
-  // Even a two-position set can alternate for the four-note introduction.
-  if (notes.length === 2) notes.push(...notes);
-  if (notes.length === 3) notes.push(notes[1]!);
   let index = 0;
   const slide = trombone(code => {
     const note = notes[index];

@@ -123,7 +123,8 @@ Use `sequenceProblem` before starting and `targetChoices` before each draw. Pass
 | Local multiplayer and live class note prompts | Names, solfège | Written prompts and seeded replay | Preserve shared prompts, keys, scoring and independent ranges. No physical input selected | musical-model-rules, sent-ranges, multiplayer |
 | Class Hot Dog, Doghouse and waiting practice | Names | Written answers and scheduled reviews | Preserve the live protocol and private reviews. Independent games use the engines above | hot-dog, waiting-practice, class rehearsals |
 | Entry Ticket, preview, worksheets, tuner and reference playback | Names, display, print or free playing | No sequence of measured hand or mic responses | Keep the printed pitches and name rules | contextual-answers, worksheet and board tests |
-| Fingering warm-up | Authored hand cues | Instrument-specific hold, change and lift | Keep the exact actions. Only mapped lessons are offered | fingering-warm-up |
+| Fingering warm-up | Authored hand cues | Instrument-specific hold, change and lift | Keep the exact actions. Only mapped lessons are offered | fingering-warm-up, target-playability |
+| Slide warm-up | Trombone | Compared only primary positions | Walk the selected range using disjoint positions, including alternates | target-playability, tunotes-slide |
 | Yard Sweeper, Mutt Merge, Rhythm Craft and Uno234 | Tiles, notation, counts or rhythm | No pitched response sequence | Preserve authored rests, ties, playback and scoring | Game and rhythm suites |
 
 The release timers and explicit Open control remain independent of generation. Correct Only retries the same question. A fresh game starts a new sequence. During a relay each student's turns form one sequence. In Uno Says the response restarts after a demonstration and a new response window. Only the new tail is drawn. Rewriting the prefix would change the memory task.

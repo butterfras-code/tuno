@@ -111,7 +111,7 @@ Tests: `tests/tunotes-open-lift.test.ts`, `scripts/notes-open-lift-browser-check
 
 After a held fingering submits an answer, releasing all fingers on the immediately next card submits Open after the normal 350 ms settling window, provided that card's primary fingering in the selected chart is the all-zero mask. Primary means the first chart entry; an open alternate alone does not enable this shortcut. Partial releases may roll into the full release within the settling window. Adding a finger cancels the release shortcut.
 
-Outside solo Practice, the first card, repeated open cards, and release before the next card appears still need Open or Space. Both explicit controls remain available. Cancelled pointers, lost focus, rotation, Move/Flip, instrument changes, pauses, and stale prompts cannot submit open. A hold retained through feedback can release once the next card is active; a release during feedback is not queued.
+Outside solo Practice a release before the next card appears still needs Open or Space. The policy also handles explicit Open on first or repeated cards in recognition fixtures. Generated rounds exclude those orders. Both explicit controls remain available. Cancelled pointers, lost focus, rotation, Move/Flip, instrument changes, pauses, and stale prompts cannot submit open. A hold retained through feedback can release once the next card is active; a release during feedback is not queued.
 
 Policy tests cover the settling boundary, synchronous advancement, delayed advancement, interrupted releases, stale sessions/prompts, explicit Open, and repeated open cards. The browser fixture exercises keyboard and pointer releases through the production note-entry and scoring engine, plus pointer cancellation and layout cleanup.
 
@@ -168,7 +168,7 @@ Resize enters an explicit edit mode with a draggable corner handle. The finger p
 
 Validation: Node 24.22.1 and `npm run check` passed (538 tests, typecheck, hosted build). Chromium and Firefox ran the eight-instrument, 12-profile matrix and deterministic held-input/gesture/scoring fixtures. After the final panel-width and navigation correction, both engines repeated the horn/string matrix and input fixtures, including drag, fill/reset, disabled submission while resizing, orientation persistence, storage denial, control containment, and navigation-label overlap. Reviewed primary-profile and narrow/landscape screenshots. The side-panel width is bounded by the attainable hand footprint; navigation retains its label widths and wraps the other header actions when needed. `git diff --check` passed. Physical-device comfort, real browser zoom, and native Safari behavior remain unverified.
 
-## Consecutive primary fingerings
+## Consecutive fingerings
 
 Practice and Challenge use the selected chart, including valve configuration, even when it differs from the preset. [Shared target selection](../architecture/musical-model.md#activity-audit) compares all accepted shapes. A pool with no disjoint pair cannot sustain a round. Alternate answers remain valid.
 

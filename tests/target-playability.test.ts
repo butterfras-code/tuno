@@ -1,3 +1,5 @@
+import { slideWarmUpNotes } from '../src/apps/tunotes/engine/slide.ts';
+import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { practiceInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
@@ -35,7 +37,10 @@ for (const item of practiceInstruments) {
       const options = { inputFingering: () => chart };
       const practice = new Practice(preset, false, () => 0, random(), options);
       check(chart, [practice.pitch], 'Practice ' + seed);
-      if (slide) continue;
+      if (slide) {
+        check(chart, slideWarmUpNotes(preset.pool), 'Slide warm-up');
+        continue;
+      }
       const challenge = new Challenge(preset, defaultTimed, () => 0, random(), options);
       check(chart, [challenge.pitch], 'Challenge ' + seed);
       const yard = new YardGuard({ preset, chart, random: random() });
@@ -166,4 +171,15 @@ test('500 microphone starts and first transitions per instrument and activity', 
       verify(first, relay.pitch);
     }
   }
+});
+
+test('authored hand lessons are compatible as written and slide lessons skip overlapping alternates', () => {
+  for (const item of practiceInstruments) {
+    if (!item.instrument || item.value === 'trombone') continue;
+    const lesson = warmUpLesson(item.value)!;
+    check(lesson.chart, lesson.notes.map(note => note.pitch), item.value);
+  }
+  // C3 is sixth position, also an alternate for F3.
+  assert.throws(() => slideWarmUpNotes(selection('C3 F3').pool), /slide position/);
+  assert.deepEqual(slideWarmUpNotes(selection('C3 F3 G3').pool).map(pitchLabel), ['C3','G3','C3','G3']);
 });
