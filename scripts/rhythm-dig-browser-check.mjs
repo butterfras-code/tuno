@@ -107,13 +107,26 @@ const checks = {
   async 'UIL layers keep official figures and any allowed time signatures'() {
     const v = await visit(); await v.dig.getByRole('button', { name: 'UIL', exact: true }).click();
     await v.find('Dig to UIL III').click(); await soon(v.name, /UIL III/);
-    await v.dig.locator('.dig-find:not([data-key])').first().click(); await soon(v.said, /official figures/);
-    await v.dig.locator('[data-key^="meter:"]').last().click();
+    await v.dig.locator('[data-key^="figure:"][aria-pressed=true]').first().click(); await soon(v.said, /official figures/);
+    await v.dig.locator('[data-key="meter:3/4"]').click();
     assert.doesNotMatch(await v.name(), /custom/i);
     await v.start(); await v.page.locator('.passage').waitFor();
     const { generation } = await v.stored(); assert.equal(generation.teachingPreset.id, 'uil-3'); assert.equal(generation.teachingPreset.customized, false);
     await v.page.reload(); await v.page.locator('.passage').waitFor();
     assert.deepEqual((await v.stored()).generation, generation);
+    await v.close();
+  },
+  async 'a UIL level takes in extra notes, and says it goes beyond the official figures'() {
+    const v = await visit(); await v.dig.getByRole('button', { name: 'UIL', exact: true }).click();
+    await v.hole.press('End'); await soon(v.name, 'UIL IV'); assert.equal(await v.hole.getAttribute('aria-valuemax'), '3');
+    await v.find('Ties').click(); await soon(v.name, 'UIL IV custom'); assert.match(await v.said(), /beyond the official figures/);
+    await v.find('Ties').click(); await soon(v.name, 'UIL IV');
+    await v.hole.press('Home'); await v.find('Dotted quarter and eighth note').click(); await soon(v.name, 'UIL I–II custom');
+    await v.start(); await v.page.locator('.passage').waitFor();
+    const { generation } = await v.stored(); assert.equal(generation.teachingPreset.id, 'uil-1'); assert.equal(generation.teachingPreset.customized, true);
+    assert.ok(generation.ingredients.includes('dotted-quarter')); assert.equal(generation.figureProfile, undefined);
+    await v.page.reload(); await v.chip.click(); await soon(v.name, 'UIL I–II custom');
+    await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); await soon(v.name, 'UIL I–II');
     await v.close();
   },
   async 'tapping a count changes how it is written, and the row brings it back'() {

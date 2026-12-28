@@ -6,7 +6,7 @@ import type { Ground } from './ground.ts';
 import type { FindKey } from './layers.ts';
 
 const ns = 'http://www.w3.org/2000/svg';
-const tones = { uno: ['#8d6240', '#7c5338', '#6b4532', '#5a3a30', '#49302d'], uil: ['#86654a', '#6b4d3b', '#4f3a31'] };
+const tones = { uno: ['#8d6240', '#7c5338', '#6b4532', '#5a3a30', '#49302d'], uil: ['#86654a', '#6b4d3b', '#4f3a31', '#3b2b27'] };
 const chevrons = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const scoopsPerLayer = 3, gravity = 900;
 
@@ -35,7 +35,8 @@ export function createScene(options: SceneOptions) {
   const { rows } = options;
   const node = el('div', 'dig-yard');
   const soil = document.createElementNS(ns, 'svg'); soil.setAttribute('class', 'dig-soil'); soil.setAttribute('aria-hidden', 'true');
-  const [groundArt, holeArt, tunnelArt, pileArt] = Array.from({ length: 4 }, () => soil.appendChild(document.createElementNS(ns, 'g'))) as [SVGGElement, SVGGElement, SVGGElement, SVGGElement];
+  // A tunnel's edge lies behind the hole and its floor in front, so the two open into each other.
+  const [groundArt, backArt, edgeArt, holeArt, tunnelArt, pileArt] = Array.from({ length: 6 }, () => soil.appendChild(document.createElementNS(ns, 'g'))) as [SVGGElement, SVGGElement, SVGGElement, SVGGElement, SVGGElement, SVGGElement];
   const picture = (name: string) => { const image = el('img', name); image.alt = ''; image.draggable = false; return image; };
   const digger = picture('dig-digger'), runner = picture('dig-runner'); runner.hidden = true;
   const dress = () => { digger.src = runner.src = portrait('Uno'); };
@@ -59,7 +60,9 @@ export function createScene(options: SceneOptions) {
   let digging = 0, frame = 0, before = 0;
   /** A scoop reaches a layer only when it breaks through. A pull settles on the nearest one. */
   let scooping = false;
-  const total = () => ground.layers.length;
+  /** The deepest layer Uno's hole can reach. There may be ground below it. */
+  let levels = 1;
+  const total = () => levels;
   const bottom = () => depthToY(ground, depth) - 4;
   const finds = () => rows.querySelectorAll<HTMLElement>('[data-key]');
 
@@ -91,19 +94,20 @@ export function createScene(options: SceneOptions) {
   function paint() {
     if (!ground.width) return;
     const { middle, half, small, height } = ground, floor = bottom(), now = performance.now();
-    const { under, over } = drawHole(ground, depth, deepest);
-    holeArt.innerHTML = under; pileArt.innerHTML = over;
-    let tunnels = '';
+    const drawn = drawHole(ground, depth, deepest);
+    backArt.innerHTML = drawn.back; holeArt.innerHTML = drawn.shaft; pileArt.innerHTML = drawn.pile;
+    let edges = '', tunnels = '';
     for (const find of finds()) {
       const key = find.dataset.key as FindKey, running = run?.key === key;
       const reach = running ? run!.back ? 1 : run!.at : options.override(key) && options.layer(key) > depth + .4 ? 1 : 0;
       if (!reach) continue;
       const path = tunnelPath(ground, depth, options.layer(key), placeOf(find)), wide = small ? 17 : 21;
-      for (const [color, width] of [['#241510', wide], ['#3a251c', wide - 7]]) tunnels += `<path d="${path}" pathLength="1" stroke-dasharray="${reach} 2" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const line = (color: string, width: number) => `<path d="${path}" pathLength="1" stroke-dasharray="${reach} 2" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      edges += line('#241510', wide); tunnels += line('#3a251c', wide - 7);
     }
     const spot = run && run.path.getPointAtLength(run.length * run.at);
     if (spot) tunnels += `<circle cx="${spot.x}" cy="${spot.y}" r="46" fill="#ffd68a" opacity=".2"/><circle cx="${spot.x}" cy="${spot.y}" r="27" fill="#ffe2a6" opacity=".26"/>`;
-    tunnelArt.innerHTML = tunnels;
+    edgeArt.innerHTML = edges; tunnelArt.innerHTML = tunnels;
 
     rim.style.cssText = `left:${middle - half * .86}px;width:${half * 1.72}px;top:${floor - 13}px`;
     const size = half * 1.72;
@@ -258,10 +262,10 @@ export function createScene(options: SceneOptions) {
   return {
     node, hole, goTo, fetch, repaint: paint,
     /** Start over on a track, with the hole already dug to this depth. */
-    open(track: keyof typeof tones, at: number, count: number) {
-      palette = track; hop = run = grab = null; clods = []; scooping = false; digging = 0;
+    open(track: keyof typeof tones, at: number, count: number, reach: number) {
+      palette = track; levels = reach; hop = run = grab = null; clods = []; scooping = false; digging = 0;
       depth = deepest = target = level = at; ground = { ...ground, layers: Array<number>(count).fill(1) };
-      hole.setAttribute('aria-valuemin', '1'); hole.setAttribute('aria-valuemax', String(count)); hole.setAttribute('aria-valuenow', String(at));
+      hole.setAttribute('aria-valuemin', '1'); hole.setAttribute('aria-valuemax', String(reach)); hole.setAttribute('aria-valuenow', String(at));
       measure();
     },
   };

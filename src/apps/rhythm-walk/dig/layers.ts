@@ -9,7 +9,7 @@ import type { RhythmEvent } from '../../../music/measure.ts';
 /** What lies in each layer. Read from the level definitions, so the ground always matches the levels. */
 export type Track = 'uno' | 'uil';
 export type Rule = 'ties' | 'syncopation' | 'allowUnintuitiveNotation';
-/** Something in the ground. UIL figures are fixed. Everything else can be dug out or buried. */
+/** Something in the ground. A UIL level's own figures are fixed. Everything else can be dug out or buried. */
 export type Find =
   | { kind: 'ingredient'; id: IngredientId; name: string }
   | { kind: 'pattern'; id: SixteenthPatternId; name: string }
@@ -58,18 +58,36 @@ export const layerOf = (key: FindKey): number => depths.get(key)!;
 export const uilLayers = [{ label: 'UIL I–II', levels: [1, 2] }, { label: 'UIL III', levels: [3] }, { label: 'UIL IV', levels: [4] }] as const;
 export const uilMeters = (level: number): readonly CountMeter[] => teachingPresets[level - 1]!.recommended.meters!;
 
+/** What a figure needs when it is mixed in. The rhythms come from the pattern when there is one. */
+export function elementsOf(key: FindKey): readonly FindKey[] {
+  if (!key.startsWith('figure:')) return [key];
+  const id = key.slice(7) as FigureId, events = JSON.stringify(figureEvents(id)), pattern = sixteenthPatterns.find(p => JSON.stringify(p.events) === events);
+  if (pattern) return [`pattern:${pattern.id}`];
+  const parts = ingredients.filter(i => figureEvents(id).some(e => JSON.stringify(e) === JSON.stringify(i.event))).map((i): FindKey => `ingredient:${i.id}`);
+  return id === 'EQE' ? [...parts, 'rule:syncopation'] : parts;
+}
+const uilFigures = (level: number, scope: InstrumentScope) => profileFigures({ version: 1, level, scope });
+/** Everything a UIL level uses, in the same terms as Uno's Choice. */
+export const uilElements = (level: number, scope: InstrumentScope): ReadonlySet<FindKey> => new Set([
+  ...uilFigures(level, scope).flatMap(id => elementsOf(`figure:${id}`)), ...uilMeters(level).map((m): FindKey => `meter:${m}`)]);
+/** The layer where a UIL find lies. What UIL never uses lies below its last level. */
+export function uilLayerOf(key: FindKey, scope: InstrumentScope): number {
+  const layer = uilLayers.findIndex(({ levels: [level] }) => key.startsWith('figure:') ? uilFigures(level, scope).some(id => key === `figure:${id}`) : uilElements(level, scope).has(key));
+  return layer < 0 ? uilLayers.length + 1 : layer + 1;
+}
 export function layersOf(track: Track, scope: InstrumentScope): readonly Layer[] {
   if (track === 'uno') return unoPresets.map((preset, i) => {
     const here = unoFinds.filter(find => layerOf(keyOf(find)) === i + 1);
     return { label: preset.label, lines: [here.filter(f => f.kind !== 'pattern'), here.filter(f => f.kind === 'pattern')].filter(line => line.length) };
   });
-  return uilLayers.map(({ label, levels }, i) => {
+  const official = uilLayers.map(({ label, levels }, i): Layer => {
     const above = uilLayers[i - 1]?.levels[0];
-    const figures = (level: number) => profileFigures({ version: 1, level, scope });
-    const known = above ? figures(above) : [], knownMeters = above ? uilMeters(above) : [];
+    const known = above ? uilFigures(above, scope) : [], knownMeters = above ? uilMeters(above) : [];
     return { label, lines: [[
-      ...figures(levels[0]).filter(id => !known.includes(id)).map((id): Find => ({ kind: 'figure', id, name: figureNames[id] })),
+      ...uilFigures(levels[0], scope).filter(id => !known.includes(id)).map((id): Find => ({ kind: 'figure', id, name: figureNames[id] })),
       ...meterOrder.filter(m => uilMeters(levels[0]).includes(m) && !knownMeters.includes(m)).map((id): Find => ({ kind: 'meter', id, name: `${id} time` })),
     ]] };
   });
+  const extras = unoFinds.filter(find => uilLayerOf(keyOf(find), scope) > uilLayers.length);
+  return [...official, { label: 'Extras', lines: [extras.filter(f => f.kind !== 'pattern'), extras.filter(f => f.kind === 'pattern')] }];
 }

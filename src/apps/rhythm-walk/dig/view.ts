@@ -4,17 +4,19 @@ import { defaultCountingPreferences } from '../../../music/counting/preferences.
 import type { RhythmScore } from '../../../music/score.ts';
 import { generateExercise } from '../shared/generation.ts';
 import type { GenerationSettings } from '../shared/generation.ts';
-import { choiceFrom, depthOf, isOut, levelName, openMeters, problemWith, sameChoice, settingsOf, toggle } from './choice.ts';
+import { unoPresets } from '../shared/teaching-presets.ts';
+import { choiceFrom, depthOf, isMixed, isOut, levelName, problemWith, sameChoice, settingsOf, toggle } from './choice.ts';
 import type { Choice } from './choice.ts';
 import { countingTuner } from './counting-view.ts';
 import { digExample } from './example.ts';
 import { drawFind } from './finds.ts';
-import { keyOf, layerOf, layersOf, uilLayers, uilMeters } from './layers.ts';
+import { keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
 import type { Find, FindKey, Track } from './layers.ts';
 import { scatter } from './ground.ts';
 import { createScene } from './scene.ts';
 import './dig.css';
 
+const levelsOf = (track: Track) => track === 'uil' ? uilLayers.length : unoPresets.length;
 export interface DigResult { choice: Choice; settings: GenerationSettings }
 
 /** The way into the music. One draft holds every choice until Start. */
@@ -55,7 +57,7 @@ export function createDig(options: {
   const hint = el('p', 'dig-hint');
   const status = el('p', 'dig-said'); status.setAttribute('role', 'status');
   const trouble = el('p', 'dig-problem'); trouble.setAttribute('role', 'status');
-  const undo = button('Undo my changes', () => { choice = { ...choice, mix: {}, closed: [] }; say('Tunnels filled in.'); update(choice); scene.hole.focus({ preventScroll: true }); });
+  const undo = button('Undo my changes', () => { choice = { ...choice, mix: {}, closed: [], extra: [] }; say('Tunnels filled in.'); update(choice); scene.hole.focus({ preventScroll: true }); });
   undo.className = 'dig-undo';
   const notes = el('div', 'dig-notes'); notes.append(status, trouble, undo);
 
@@ -74,13 +76,16 @@ export function createDig(options: {
   const scene = createScene({
     rows,
     arrange(count) { if (count !== perLine) { perLine = count; drawRows(); } return [...rows.children].map(row => row.querySelectorAll('.dig-finds').length); },
-    override: key => choice.track === 'uno' ? choice.mix[key] : key.startsWith('meter:') && depthOf(choice) > 1 && choice.closed.some(m => key === `meter:${m}`) ? false : undefined,
-    layer: key => choice.track === 'uno' ? layerOf(key) : 1 + uilLayers.findIndex(l => uilMeters(l.levels[0]).some(m => key === `meter:${m}`)),
+    override(key) {
+      if (choice.track === 'uno') return choice.mix[key];
+      const out = isOut(choice, key); return out === uilLayerOf(key, choice.scope) <= depthOf(choice) ? undefined : out;
+    },
+    layer: key => choice.track === 'uno' ? layerOf(key) : uilLayerOf(key, choice.scope),
     reached(depth) { update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }); },
     moved({ kind, left, next }) {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
       if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
-      if (kind === 'bottom') { say(`${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
+      if (kind === 'bottom') { say(choice.track === 'uil' ? `${who} hit bottom. Tap a note below ${labels[at - 1]} to add it.` : `${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
       if (at !== announced) say(at > announced ? `${who} dug down to ${labels[at - 1]}.` : `${who} hopped up to ${labels[at - 1]}.`);
       announced = at;
     },
@@ -91,7 +96,9 @@ export function createDig(options: {
     const layers = layersOf(choice.track, choice.scope);
     rows.replaceChildren(...layers.map((layer, i) => {
       const row = el('div', 'dig-row');
-      const go = button(layer.label, () => { say(''); scene.goTo(i + 1); }); go.className = 'dig-layer'; go.setAttribute('aria-label', `Dig to ${layer.label}`);
+      // Extras are no level of their own. Each one is dug out by itself.
+      const go = i < levelsOf(choice.track) ? button(layer.label, () => { say(''); scene.goTo(i + 1); }) : el('span', '', layer.label);
+      go.className = 'dig-layer'; if (go.tagName === 'BUTTON') go.setAttribute('aria-label', `Dig to ${layer.label}`);
       const lines = el('div', 'dig-lines');
       for (const line of layer.lines) for (let from = 0; from < line.length; from += perLine) {
         const group = el('span', 'dig-finds');
@@ -104,25 +111,25 @@ export function createDig(options: {
   }
   function drawButton(find: Find, layer: number, index: number) {
     const item = button('', () => pick(item, find)); item.className = 'dig-find'; item.title = find.name; item.setAttribute('aria-label', find.name);
-    if (find.kind !== 'figure') item.dataset.key = keyOf(find);
+    item.dataset.key = keyOf(find);
     item.style.setProperty('--tilt', `${(scatter(layer * 9 + index + 2) - .5) * 24}deg`); item.style.setProperty('--sink', `${(scatter(layer * 5 + index) - .3) * 7}px`);
     item.append(drawFind(find)); return item;
   }
   function pick(item: HTMLElement, find: Find) {
     const key = keyOf(find), result = toggle(choice, key), name = find.kind === 'meter' ? find.id : find.name.toLowerCase();
     if (result.refused) {
-      say(result.refused === 'figure' ? `UIL layers keep the official figures. Mix your own in ${who}’s Choice.`
-        : result.refused === 'deeper' ? `${levelName(choice)} stays in 4/4. Dig to ${uilLayers[1].label} for ${name}.` : 'Keep at least one time signature.');
+      say(result.refused === 'figure' ? `This UIL level keeps its official figures. Take notes out in ${who}’s Choice.` : 'Keep at least one time signature.');
       return;
     }
-    const out = choice.track === 'uno' ? !isOut(choice, key) : !openMeters(choice).some(m => m === find.id);
+    const out = !isOut(choice, key);
     say(out ? `${who} dug out ${name}${result.also ? ' and the eighth notes it needs' : ''}.` : `${who} buried ${name}.`);
+    if (choice.track === 'uil' && !isMixed(choice) && isMixed(result.choice)) say(`${status.textContent} ${levelName(result.choice)} goes beyond the official figures.`);
     choice = result.choice; scene.fetch(item, out); update(choice);
   }
   function press() {
     for (const item of rows.querySelectorAll<HTMLElement>('[data-key]')) {
       const key = item.dataset.key as FindKey;
-      item.setAttribute('aria-pressed', String(choice.track === 'uno' ? isOut(choice, key) : openMeters(choice).some(m => key === `meter:${m}`)));
+      item.setAttribute('aria-pressed', String(isOut(choice, key)));
     }
   }
   function say(text: string) { status.textContent = text; }
@@ -138,16 +145,16 @@ export function createDig(options: {
     for (const tab of trackButtons) tab.setAttribute('aria-pressed', String(tab.dataset.track === choice.track));
     answer.value = choice.mode; length.value = String(choice.measures); scope.value = choice.scope; scope.hidden = !uil;
     hint.textContent = `Dig to what you want to include. Drag up/down or tap to change difficulty levels.${
-      !uil ? ' Tap any note to add or bury it.' : depthOf(choice) > 1 ? ' Tap a time signature to add or bury it.' : ''}`;
+      uil ? ' Tap any buried note to add it.' : ' Tap any note to add or bury it.'}`;
     trouble.textContent = problem; start.disabled = Boolean(problem);
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : 'Start Practice';
-    undo.hidden = !(uil ? depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
+    undo.hidden = !(uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
     press(); scene.repaint();
     if (!problem && redrawExample) counting.show(digExample(settings));
     options.changed();
   }
   function reopen() {
-    announced = depthOf(choice); drawRows(); scene.open(choice.track as Track, announced, layersOf(choice.track, choice.scope).length); update(choice);
+    announced = depthOf(choice); drawRows(); scene.open(choice.track as Track, announced, layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
   }
   node.append(header, sentence, paper, counting.ask, counting.row, hint, notes, scene.node, start);
 

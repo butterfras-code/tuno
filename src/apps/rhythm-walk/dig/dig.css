@@ -63,6 +63,7 @@
 .dig-rows { position:absolute; right:6px; z-index:2 }
 .dig-row { --dug:0; position:relative; box-sizing:border-box; display:flex; align-items:center; gap:8px }
 #rhythm-dig .dig-layer { flex:none; align-self:stretch; width:72px; min-height:44px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#ffe9c4; opacity:calc(.72 + .28*var(--dug)); font-size:16px; font-weight:900; text-align:left }
+#rhythm-dig span.dig-layer { display:flex; align-items:center }
 .dig-lines { display:grid; gap:5px; flex:1; min-width:0 }
 .dig-finds { display:flex; align-items:center; gap:3px }
 #rhythm-dig .dig-find {
@@ -80,7 +81,7 @@
 @keyframes dig-glint { 0%,70%,100% { filter:none } 82% { filter:brightness(1.45) drop-shadow(0 0 5px #ffd98a) } }
 .dig-rows.is-small {
   & .dig-row { display:block }
-  & .dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; padding-top:5px; font-size:13px; line-height:1 }
+  & .dig-layer, #rhythm-dig & span.dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; padding-top:5px; font-size:13px; line-height:1 }
   & .dig-lines { position:relative; top:20px; gap:3px; pointer-events:none }
   & .dig-find { flex:0 1 46px; pointer-events:auto; height:45px; padding:1px 2px }
 }

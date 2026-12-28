@@ -6,7 +6,7 @@ import type { InstrumentScope } from '../shared/figures.ts';
 import { meters as allMeters } from '../shared/meter.ts';
 import type { CountMeter } from '../shared/meter.ts';
 import { applyTeachingPreset, customizeTeachingPreset, teachingPresets, unoPresets } from '../shared/teaching-presets.ts';
-import { layerOf, uilLayers, uilMeters, unoKeys } from './layers.ts';
+import { elementsOf, layerOf, uilElements, uilLayers, uilMeters, unoKeys } from './layers.ts';
 import type { FindKey, Rule, Track } from './layers.ts';
 
 /** Everything the student sets before the music. The hole's depth is a level on either track. */
@@ -24,23 +24,34 @@ export interface Choice {
   readonly mix: Readonly<Partial<Record<FindKey, boolean>>>;
   /** UIL time signatures buried by hand. */
   readonly closed: readonly CountMeter[];
+  /** What was dug out beyond the UIL level: notes, rules and time signatures. */
+  readonly extra: readonly FindKey[];
 }
 export const newcomer = (counting: CountingPreferences, mode: Choice['mode'] = 'write'): Choice =>
-  ({ track: 'uno', depth: { uno: 2, uil: 1 }, first: 1, scope: 'general', measures: 2, mode, counting, mix: {}, closed: [] });
+  ({ track: 'uno', depth: { uno: 2, uil: 1 }, first: 1, scope: 'general', measures: 2, mode, counting, mix: {}, closed: [], extra: [] });
 
 export const depthOf = (choice: Choice): number => choice.depth[choice.track];
-export const isOut = (choice: Choice, key: FindKey): boolean => choice.mix[key] ?? layerOf(key) <= choice.depth.uno;
+const uilLevel = (choice: Choice): number => choice.depth.uil === 1 ? choice.first : uilLayers[choice.depth.uil - 1]!.levels[0];
+export function isOut(choice: Choice, key: FindKey): boolean {
+  if (choice.track === 'uno') return choice.mix[key] ?? layerOf(key) <= choice.depth.uno;
+  const own = uilElements(uilLevel(choice), choice.scope);
+  return key.startsWith('meter:') ? openMeters(choice).some(m => key === `meter:${m}`) : elementsOf(key).every(e => own.has(e) || choice.extra.includes(e));
+}
 /** Whether the mix differs from the level as it comes. */
 export const isMixed = (choice: Choice): boolean =>
-  choice.track === 'uno' && Object.entries(choice.mix).some(([key, out]) => out !== layerOf(key as FindKey) <= choice.depth.uno);
-const uilLevel = (choice: Choice): number => choice.depth.uil === 1 ? choice.first : uilLayers[choice.depth.uil - 1]!.levels[0];
-/** The UIL time signatures in use: the level's own, less the buried ones. */
+  choice.track === 'uno' ? Object.entries(choice.mix).some(([key, out]) => out !== layerOf(key as FindKey) <= choice.depth.uno) : beyond(choice).length > 0;
+/** What a UIL mix adds to the level it is at now. */
+function beyond(choice: Choice): readonly FindKey[] {
+  const own = uilElements(uilLevel(choice), choice.scope);
+  return choice.extra.filter(key => !own.has(key));
+}
+/** The UIL time signatures in use: the level's own, less the buried ones, and any that were added. */
 export function openMeters(choice: Choice): readonly CountMeter[] {
-  const own = uilMeters(uilLevel(choice)), open = own.filter(m => !choice.closed.includes(m));
+  const own = uilMeters(uilLevel(choice)), open = allMeters.filter(m => own.includes(m) ? !choice.closed.includes(m) : choice.extra.includes(`meter:${m}`));
   return open.length ? open : own;
 }
 export function levelName(choice: Choice): string {
-  if (choice.track === 'uil') return uilLayers[choice.depth.uil - 1]!.label;
+  if (choice.track === 'uil') return uilLayers[choice.depth.uil - 1]!.label + (isMixed(choice) ? ' custom' : '');
   return unoPresets[choice.depth.uno - 1]!.label + (isMixed(choice) ? ' custom' : '');
 }
 
@@ -48,9 +59,14 @@ export function levelName(choice: Choice): string {
 export function toggle(choice: Choice, key: FindKey): { choice: Choice; refused?: string; also?: FindKey } {
   const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
   if (choice.track === 'uil') {
-    if (kind !== 'meter') return { choice, refused: 'figure' };
     const meter = id as CountMeter, own = uilMeters(uilLevel(choice)), open = openMeters(choice);
-    if (!own.includes(meter)) return { choice, refused: 'deeper' };
+    if (kind !== 'meter' || !own.includes(meter)) {
+      const has = uilElements(uilLevel(choice), choice.scope), parts = elementsOf(key).filter(e => !has.has(e));
+      if (!parts.length) return { choice, refused: 'figure' };
+      if (open.length === 1 && open[0] === meter) return { choice, refused: 'last-meter' };
+      const others = choice.extra.filter(e => !parts.includes(e));
+      return { choice: { ...choice, extra: isOut(choice, key) ? others : [...others, ...parts] } };
+    }
     if (open.length === 1 && open[0] === meter) return { choice, refused: 'last-meter' };
     const next = open.includes(meter) ? open.filter(m => m !== meter) : [...open, meter];
     // Meters of deeper layers keep the state they had.
@@ -78,8 +94,8 @@ export function settingsOf(choice: Choice): GenerationSettings {
   if (!applied.supported) throw new Error(applied.reasons.join(' '));
   const level = { ...applied.settings, measures: choice.measures };
   level.sixteenthPatterns = selectedSixteenthPatterns(level);
-  if (choice.track === 'uil') return { ...level, meters: [...openMeters(choice)] };
-  if (!isMixed(choice)) return level;
+  if (!isMixed(choice)) return choice.track === 'uil' ? { ...level, meters: uilMeters(uilLevel(choice)).filter(m => openMeters(choice).includes(m)) } : level;
+  // A UIL mix leaves the official figure rules behind, as Custom always has.
   const out = (kind: string, id: string) => isOut(choice, `${kind}:${id}` as FindKey);
   const patterns = sixteenthPatterns.filter(p => out('pattern', p.id)).map(p => p.id);
   return customizeTeachingPreset({ ...level,
@@ -99,17 +115,21 @@ export function problemWith(choice: Choice, settings = settingsOf(choice)): stri
 export function choiceFrom(settings: GenerationSettings, counting: CountingPreferences, mode: Choice['mode']): Choice {
   const base: Choice = { ...newcomer(counting, mode), measures: settings.measures };
   const identity = settings.teachingPreset, uil = teachingPresets.findIndex(p => p.id === identity?.id) + 1;
-  if (uil && !identity!.customized) {
-    const depth = uilLayers.findIndex(layer => (layer.levels as readonly number[]).includes(uil)) + 1;
-    return { ...base, track: 'uil', depth: { ...base.depth, uil: depth }, first: uil === 2 ? 2 : 1, scope: identity!.scope ?? 'general',
-      closed: uilMeters(uil).filter(m => !settings.meters?.includes(m)) };
-  }
   const patterns = selectedSixteenthPatterns(settings), meters = settings.meters ?? [settings.meter ?? '4/4'];
   const holds = (key: FindKey) => {
     const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
     return kind === 'ingredient' ? settings.ingredients.some(i => i === id) : kind === 'pattern' ? patterns.some(p => p === id)
       : kind === 'meter' ? meters.some(m => m === id) : Boolean(settings[id as Rule]);
   };
+  if (uil) {
+    const depth = uilLayers.findIndex(layer => (layer.levels as readonly number[]).includes(uil)) + 1;
+    const level: Choice = { ...base, track: 'uil', depth: { ...base.depth, uil: depth }, first: uil === 2 ? 2 : 1, scope: identity!.scope ?? 'general',
+      closed: uilMeters(uil).filter(m => !meters.includes(m)) };
+    if (!identity!.customized) return level;
+    // A level with more in it. One with notes taken out is a mix of its own.
+    const own = uilElements(uil, level.scope), mixed = { ...level, extra: unoKeys.filter(key => holds(key) && !own.has(key)) };
+    if (mixed.extra.length && [...own].every(key => key.startsWith('meter:') || holds(key))) return mixed;
+  }
   const mixAt = (level: number) => Object.fromEntries(unoKeys.filter(key => holds(key) !== layerOf(key) <= level).map(key => [key, holds(key)]));
   const named = unoPresets.findIndex(p => p.id === identity?.id) + 1;
   const level = named || unoPresets.map((_, i) => i + 1).sort((a, b) => Object.keys(mixAt(a)).length - Object.keys(mixAt(b)).length)[0]!;

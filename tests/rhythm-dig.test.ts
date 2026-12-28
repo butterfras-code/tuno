@@ -4,7 +4,7 @@ import { choiceFrom, depthOf, isOut, levelName, newcomer, openMeters, problemWit
 import { digExample } from '../src/apps/rhythm-walk/dig/example.ts';
 import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
 import { depthToY, pulled, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
-import { layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
+import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
 import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
 import { generateExercise, generationIssue } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { defaultCountingPreferences as counting } from '../src/music/counting/preferences.ts';
@@ -26,7 +26,12 @@ test('a newcomer starts at Uno2', () => assert.equal(settingsOf(newcomer(countin
 test('every find belongs to one layer', () => {
   const all = layersOf('uno', 'general').flatMap(l => l.lines.flat()).map(f => `${f.kind}:${f.id}`);
   assert.deepEqual([...all].sort(), [...unoKeys].sort()); assert.equal(new Set(all).size, all.length);
-  assert.equal(layersOf('uil', 'general').length, uilLayers.length);
+  for (const scope of ['general', 'percussion'] as const) {
+    const layers = layersOf('uil', scope); assert.equal(layers.length, uilLayers.length + 1);
+    // Between the figures and the extras, a UIL mix can reach everything Uno's Choice has.
+    const reach = new Set(layers.flatMap(l => l.lines.flat()).flatMap(f => elementsOf(keyOf(f))));
+    assert.deepEqual([...reach].sort(), [...unoKeys].sort());
+  }
 });
 test('digging out and burying one note makes a custom mix that survives saving', () => {
   const ties = toggle(uno(2), 'rule:ties').choice;
@@ -56,7 +61,23 @@ test('UIL time signatures narrow the level without changing its rules', () => {
   assert.ok(sameChoice(choiceFrom(settings, counting, 'write'), narrowed));
   let last = narrowed; for (const m of openMeters(narrowed).slice(1)) last = toggle(last, `meter:${m}`).choice;
   assert.equal(toggle(last, `meter:${openMeters(last)[0]!}`).refused, 'last-meter');
-  assert.equal(toggle(uil(2), 'ingredient:quarter').refused, 'figure');
+  assert.equal(toggle(uil(2), 'figure:Q').refused, 'figure');
+});
+test('anything UIL leaves out can be added to any of its levels, and survives saving', () => {
+  for (const scope of ['general', 'percussion'] as const) for (const depth of [1, 2, 3]) {
+    const level = uil(depth, { scope });
+    for (const find of layersOf('uil', scope).flatMap(l => l.lines.flat())) {
+      const key = keyOf(find); if (isOut(level, key)) continue;
+      const { choice, refused } = toggle(level, key), at = `${key} in ${levelName(level)} ${scope}`;
+      assert.equal(refused, undefined, at); assert.ok(isOut(choice, key), at); assert.equal(levelName(choice), `${levelName(level)} custom`);
+      const settings = settingsOf(choice); assert.equal(settings.figureProfile, undefined); assert.equal(settings.teachingPreset?.customized, true);
+      assert.equal(problemWith(choice, settings), '', at); generateExercise(settings); digExample(settings);
+      const back = choiceFrom(settings, counting, 'write'); assert.equal(levelName(back), levelName(choice), at); assert.ok(sameChoice(back, choice), at);
+      assert.ok(sameChoice(toggle(choice, key).choice, level), `${at}: burying it is the official level again`);
+    }
+  }
+  // Digging down to a level that has the note already leaves the official level.
+  const early = toggle(uil(1), 'figure:Q.E').choice; assert.equal(levelName({ ...early, depth: { ...early.depth, uil: 2 } }), 'UIL III');
 });
 test('levels with dotted quarters show one in the example', () => {
   for (const choice of [uno(3), uil(2), uil(2, { scope: 'percussion' })]) {

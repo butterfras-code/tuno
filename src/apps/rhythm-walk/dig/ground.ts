@@ -64,21 +64,22 @@ function shaft({ sky, middle, half }: Ground, bottom: number, wide = half) {
   return `M${left.join(' L')} Q${middle - wide * .7} ${bottom + 5} ${middle} ${bottom + 5} Q${middle + wide * .7} ${bottom + 5} ${right.join(' L')} Z`;
 }
 /** The hole, the loose dirt pushed back below it, and the pile beside it, which grows with the dig. */
-export function drawHole(ground: Ground, depth: number, deepest: number): { under: string; over: string } {
+export function drawHole(ground: Ground, depth: number, deepest: number): { back: string; shaft: string; pile: string } {
   const { sky, middle, half } = ground, bottom = depthToY(ground, depth) - 4, old = depthToY(ground, deepest) - 4;
-  let under = '';
+  let back = '';
   if (deepest > depth + .02) {
-    under += `<path d="${shaft(ground, old)}" fill="#a77a52"/>`;
+    back += `<path d="${shaft(ground, old)}" fill="#a77a52"/>`;
     for (let i = 0; i < 46; i++) {
       const y = bottom + 8 + scatter(i + 200) * (old - bottom - 14);
-      if (y < old - 8) under += `<circle cx="${middle + (scatter(i + 60) - .5) * half * 1.45}" cy="${y}" r="${3 + scatter(i) * 5}" fill="${scatter(i + 8) > .5 ? '#bd8f64' : '#8b6140'}" opacity=".75"/>`;
+      if (y < old - 8) back += `<circle cx="${middle + (scatter(i + 60) - .5) * half * 1.45}" cy="${y}" r="${3 + scatter(i) * 5}" fill="${scatter(i + 8) > .5 ? '#bd8f64' : '#8b6140'}" opacity=".75"/>`;
     }
   }
-  under += `<path d="${grass(ground)}" fill="#6d9a4c"/><path d="${shaft(ground, bottom)}" fill="#2a1a15"/><path d="${shaft(ground, bottom, half * .82)}" fill="#3a251c"/>`;
-  const pile = Math.min(1, depth / ground.layers.length), x = (n: number, extra = 0) => middle + half * n + extra * pile;
-  const over = `<path d="M${x(.8)} ${sky + 5} Q${x(1.25)} ${sky - 12 - 34 * pile} ${x(1.5, 30)} ${sky - 8 - 22 * pile} T${x(2.1, 34)} ${sky + 5}Z" fill="#94683f"/>` +
-    `<path d="M${x(1)} ${sky + 5} Q${x(1.4)} ${sky - 6 - 22 * pile} ${x(1.8, 16)} ${sky + 5}Z" fill="#ab7e52"/>`;
-  return { under, over };
+  back += `<path d="${grass(ground)}" fill="#6d9a4c"/>`;
+  const front = `<path d="${shaft(ground, bottom)}" fill="#2a1a15"/><path d="${shaft(ground, bottom, half * .82)}" fill="#3a251c"/>`;
+  const grown = Math.min(1, depth / ground.layers.length), x = (n: number, extra = 0) => middle + half * n + extra * grown;
+  const pile = `<path d="M${x(.8)} ${sky + 5} Q${x(1.25)} ${sky - 12 - 34 * grown} ${x(1.5, 30)} ${sky - 8 - 22 * grown} T${x(2.1, 34)} ${sky + 5}Z" fill="#94683f"/>` +
+    `<path d="M${x(1)} ${sky + 5} Q${x(1.4)} ${sky - 6 - 22 * grown} ${x(1.8, 16)} ${sky + 5}Z" fill="#ab7e52"/>`;
+  return { back, shaft: front, pile };
 }
 /** A side tunnel from the bottom of the hole to a note lying in a deeper layer. */
 export function tunnelPath(ground: Ground, depth: number, layer: number, target: { x: number; y: number; height: number }): string {
