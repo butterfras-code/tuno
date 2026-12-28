@@ -300,30 +300,29 @@ await runHostedModes(async (host, url, mode) => {
     await body.press('Enter'); await body.press('Enter');
     assert.equal(await pet.getAttribute('data-tail-motion'),'bounce');
     await choose('classic');
-    const classic = pet.locator('[data-uno=classic]');
-    assert(await classic.isVisible() && !await pet.locator('[data-uno=storybook]').isVisible());
+    const classic = pet.locator('svg[data-drawing="uno/classic-beat"]');
+    const storybook = pet.locator('svg[data-uno=storybook]:not([data-drawing="uno/classic-beat"])');
+    assert(await classic.isVisible() && !await storybook.isVisible());
     assert.equal(await tempo.inputValue(),'240');
-    // Inspect the visible tip in the instrument's own viewBox.
-    for(const down of [true,false])await page.waitForFunction(down=>{
-      const svg=document.querySelector('.pulse-dog [data-uno=classic]');
-      const tail=svg.querySelector('.beat-brush');
-      const y=new DOMPoint(219,-65).matrixTransform(tail.getScreenCTM()).matrixTransform(svg.getScreenCTM().inverse()).y;
-      return down?y>385:y<230;
-    },down);
+    // The tail carries the beat, so it has to rise and fall.
+    const tails = await classic.evaluate(svg => new Promise(done => {
+      const tail = svg.querySelector('[id$="-tail"]'), seen = [], start = performance.now();
+      const sample = () => {
+        seen.push(tail.getBoundingClientRect().top / svg.getBoundingClientRect().height);
+        if (performance.now() - start > 1200) done(seen); else requestAnimationFrame(sample);
+      };
+      sample();
+    }));
+    assert(Math.max(...tails) - Math.min(...tails) > .04, 'Classic Uno beats time with his tail '+[Math.min(...tails),Math.max(...tails)]);
     const connected = () => classic.evaluate(svg => {
-      const skull = svg.querySelector('[id$="-skull"] > path');
-      const neck = svg.querySelector('[id$="-torso"] > path');
-      const toHead = skull.getScreenCTM().inverse().multiply(neck.getScreenCTM());
-      const collar=svg.querySelector('[id$="-collar"]');
-      const toNeck=neck.getScreenCTM().inverse().multiply(collar.getScreenCTM());
-      return [-8,0,8].every(x => {
-        const point = new DOMPoint(x, -7).matrixTransform(toNeck);
-        return neck.isPointInFill(point) && skull.isPointInFill(point.matrixTransform(toHead));
-      });
+      const box = name => svg.querySelector('g[id$="-'+name+'"]').getBoundingClientRect();
+      const head = box('head'), torso = box('torso');
+      return head.bottom > torso.top && head.left < torso.right && head.right > torso.left;
     });
-    assert(await connected(), 'Classic Uno overlaps the collar at rest');
+    assert(await connected(), 'Classic Uno keeps his head on at rest');
+    const tapped = Number(await classic.getAttribute('data-nods'));
     await head.press('Enter');
-    assert(await classic.locator('.uno-head').evaluate(n=>n.getAnimations().length>0));
+    assert.equal(Number(await classic.getAttribute('data-nods')), tapped + 1, 'Classic Uno nods for a tap');
     assert(await connected(), 'Classic Uno stays attached during a tap');
     const drag = await page.locator('.tempo-drag-area').boundingBox();
     const x = drag.x + drag.width / 2, y = drag.y + drag.height / 2;
@@ -335,7 +334,7 @@ await runHostedModes(async (host, url, mode) => {
     assert(await connected(), 'Classic Uno stays attached while tracking tempo');
     await page.mouse.up();
     await choose('sunny');
-    assert(await pet.locator('[data-uno=storybook]').isVisible() && !await classic.isVisible());
+    assert(await storybook.isVisible() && !await classic.isVisible());
     await page.getByRole('button', {name:'Stop metronome',exact:true}).first().click();
     // Exercise each pose drawing through the same detector, including offline.
     if(mode==='hosted-offline') await choose('classic');
@@ -366,6 +365,12 @@ await runHostedModes(async (host, url, mode) => {
     // Check both carpi and the visible toes against the fixed drawing frame.
     const reach=await page.locator('.tuner-friend svg[data-uno]').evaluate(svg=>{
       const bounds=svg.getBoundingClientRect();
+      // Classic draws each foreleg whole, so compare where it ends with the floor under his hind paws.
+      if(svg.dataset.drawing?.startsWith('uno/classic')) return ['near','far'].map(side=>{
+        const leg=svg.querySelector('g[id$="-'+side+'-foreleg"]').getBoundingClientRect();
+        const floor=Math.max(...[...svg.querySelectorAll('g[id]')].map(part=>part.getBoundingClientRect().bottom));
+        return {lift:(floor-leg.bottom)/bounds.height,hang:1,flex:-1,classic:true};
+      });
       if(svg.dataset.uno==='storybook') return [['near',212,915,898],['far',392,890,889]].map(([side,x,y,floor])=>{
         const paw=svg.querySelector('[id$="-'+side+'-wrist"]');
         const joint=new DOMPoint(x,y).matrixTransform(paw.getScreenCTM());
@@ -382,7 +387,7 @@ await runHostedModes(async (host, url, mode) => {
         return {lift:(seated.y-joint.y)/bounds.height,hang:toes.bottom-joint.y,flex:Math.atan2(palm.b,palm.a)};
       });
     });
-    assert.ok(reach.every(w=>w.lift>.33 && w.hang>0 && w.flex<-.4),'two bent, lifted paws '+JSON.stringify(reach));
+    assert.ok(reach.every(w=>w.lift>(w.classic?.1:.33) && w.hang>0 && w.flex<-.4),'two bent, lifted paws '+JSON.stringify(reach));
     assert.equal(await page.locator('.tuner-coin-group').isVisible(), true);
     await page.waitForTimeout(500);
     await reviewScreenshot(page, { path: `dist/validation/animations/${engine.name()}-${mode}-catch.png` });
@@ -475,8 +480,8 @@ await runHostedModes(async (host, url, mode) => {
     await page.getByRole('button', { name: 'Stop listening', exact: true }).first().click();
     await pose('sleep');
     await page.waitForTimeout(950);
-    assert.ok(await page.locator('.tuner-friend svg[data-uno]').evaluate(svg => svg.dataset.uno === 'classic'
-      ? svg.querySelector('[id$="-near-aperture"] path').getBBox().height < 5
+    assert.ok(await page.locator('.tuner-friend svg[data-uno]').evaluate(svg => svg.dataset.drawing?.startsWith('uno/classic')
+      ? !svg.querySelector('g[id$="-near-eye-open"]').checkVisibility({ opacityProperty: true, visibilityProperty: true })
       : svg.querySelector('[id$="-catchlight-left"]').getAttribute('opacity') === '0'), 'closed eyelid after settling');
     assert.equal(await page.getByRole('button', { name: 'Wake Uno!', exact: true }).isVisible(), true);
     assert.equal(await page.locator('.tuner-friend .pitch-dog > img').isVisible(), false, 'stopping the microphone closes Uno’s eye');

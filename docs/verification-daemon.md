@@ -1,0 +1,154 @@
+# Verification Daemon (`tuno-verifyd`)
+
+`tuno-verifyd` is an always-on background verification daemon and multi-port live preview hub for tUno. It runs builds, checks, and classroom rehearsals in a single isolated detached git worktree under `~/.cache/tuno-verifyd/worktree/`, keeps root-relative branch previews live on dedicated ports (`7801–7820`), serves a real-time SSE dashboard at `/`, and shares `Evidence` cache records with laptops over Tailscale.
+
+## Quick start (local)
+
+```sh
+# Start daemon on safe loopback default (127.0.0.1:7777)
+npm run verifyd
+
+# Enqueue a preview build from any worktree (<100ms return)
+npm run verify:bg -- --kind preview
+
+# Queue a check of the current commit and wait for the answer (exit code 1 if it fails)
+npm run verify:bg -- --kind smart --wait
+
+# Check daemon status, last green dev, and active previews
+npm run verify:status
+```
+
+Open `http://127.0.0.1:7777/` for the live dashboard.
+
+## Desktop setup (Primary Hub: `wjbdt2-cachey` / `100.125.52.13`, `systemd --user` + Tailscale)
+
+1. Copy the unit template and adjust `WorkingDirectory` / `ExecStart` if your repo checkout is not at `~/repos/tuno`. If you manage Node 24 with `fnm`, uncomment the `Environment=PATH=%h/.local/share/fnm/node-versions/v24.22.1/installation/bin:/usr/local/bin:/usr/bin:/bin` line because `systemd --user` does not load shell init files:
+
+   ```sh
+   mkdir -p ~/.config/systemd/user
+   cp scripts/verifyd/tuno-verifyd.service ~/.config/systemd/user/tuno-verifyd.service
+   systemctl --user daemon-reload
+   systemctl --user enable --now tuno-verifyd.service
+   ```
+
+2. Keep the user service alive after logout (optional, recommended for an always-on desktop):
+
+   ```sh
+   loginctl enable-linger "$USER"
+   ```
+
+3. Inspect logs and status:
+
+   ```sh
+   systemctl --user status tuno-verifyd.service
+   journalctl --user -u tuno-verifyd.service -f
+   ```
+
+Optional environment overrides can go in `~/.config/tuno-verifyd.env` (uncomment `EnvironmentFile` in the unit file):
+
+- `TUNO_VERIFYD_TOKEN=<secret>` — requires `Authorization: Bearer <secret>` on `POST /api/jobs`, `POST /api/jobs/:id/cancel`, and `PUT /api/evidence/record/:check/:file`.
+- `TUNO_VERIFYD_GH_STATUS=1` — posts optional commit statuses via `gh api` (`context=tuno-verifyd`).
+- `TUNO_VERIFYD_HOST` / `TUNO_VERIFYD_PORT` — explicit bind override (never defaults to `0.0.0.0`).
+- `TUNO_VERIFYD_HOME` — overrides `~/.cache/tuno-verifyd`.
+- `TUNO_EVIDENCE` — overrides `~/.cache/tuno-verification-evidence`.
+
+## Laptop setup over Tailscale (`wjbzb-cachy` / `100.89.149.71`)
+
+Point the CLI client at the desktop hub's Tailscale IPv4 directly (`http://100.125.52.13:7777` is required when MagicDNS is inactive on `wjbzb-cachy`):
+
+```sh
+export TUNO_VERIFYD_URL="http://100.125.52.13:7777"
+# Optional if the desktop daemon sets TUNO_VERIFYD_TOKEN:
+# export TUNO_VERIFYD_TOKEN="<secret>"
+
+npm run verify:bg -- --kind smart
+npm run verify:status
+npm run verify:sync-cache
+```
+
+For maximum `Evidence` cache hit rate between laptop and desktop, keep `TZ` and `LANG` aligned (along with Node 24.22.1 and `package-lock.json`). `verify:sync-cache` supports `--direction both|pull|push` and `--dry-run`.
+
+## Opportunistic multi-machine workers
+
+The desktop hub (`wjbdt2-cachey`, `100.125.52.13`) always runs everything on its own when alone. When the ZBook laptop (`wjbzb-cachy`, `100.89.149.71`) or another secondary Linux machine is awake on Tailscale, it can join as a pull-based `--ac-only` remote worker:
+
+```sh
+# Foreground on wjbzb-cachy (pauses automatically on battery):
+npm run verifyd:worker -- --hub http://100.125.52.13:7777 --ac-only --name wjbzb-cachy
+```
+
+Or enable the `systemd --user` template on the laptop (uncomment the `fnm` Node 24 `Environment=PATH=...` line in the unit file if using `fnm`, and use the IP `100.125.52.13:7777` directly when MagicDNS is off):
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp scripts/verifyd/tuno-verifyd-worker.service ~/.config/systemd/user/tuno-verifyd-worker.service
+systemctl --user daemon-reload
+systemctl --user enable --now tuno-verifyd-worker.service
+```
+
+How opportunistic execution works:
+
+- **Pinned vs remote-eligible jobs**: `preview` stays pinned to the hub so preview ports (`7801–7820`) always serve from the desktop's Tailscale IP. Independent `smart`, `browser`, and `classroom` jobs can be claimed by either machine in parallel.
+- **Opportunistic `full` / `dev-train` splitting**: when at least one online, unpaused remote worker is connected, `full` and `dev-train` split into two linked legs sharing a `groupId`: `verify-only` (desktop local + preview publish) and `classroom-only` (claimed by the laptop in parallel, or run locally if the laptop goes offline/pauses). `lastGreenDev` stamps only after **both** legs pass.
+- **Battery awareness (`--ac-only`)**: reads Linux `/sys/class/power_supply/*` (`type`, `online`, `status`). When on battery, the worker heartbeats `paused (battery)` and skips claiming; when plugged back in, it resumes automatically.
+- **Shared `Evidence` store**: each remote job pulls cached records from the hub before running (into `~/.cache/tuno-verification-evidence`) and pushes new passes back to the hub on completion.
+- **Lease timeout & automatic failover**: remote workers renew their lease (`--lease-ms`, default `30000`) via heartbeats and progress updates. If a worker stops responding past `leaseMs`, the hub marks it `offline`, re-queues its in-flight job pinned to the desktop local worker (up to `maxAttempts = 2`), and executes it automatically.
+
+Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (default `2000`), `--home <path>` (default `~/.cache/tuno-verifyd-worker`), `--token <secret>` (or `TUNO_VERIFYD_TOKEN`).
+
+- **Commits another computer cannot fetch**: a commit that no `origin` branch contains stays on the hub, and a `full` job for it is not split. If a remote worker still cannot find a commit, the hub takes the job back instead of failing it. Push first when you want the laptop's help.
+
+## Speed, turns and failure logs
+
+- **Runners**: every job uses as many runners as a release (`--whole-machine` on `browser-suite.mjs` and `smart-check.mjs`). Without that option, checks run by hand stay at three at a time so that worktrees can share a computer.
+- **Reuse**: a saved pass counts until a file that check used changes. Opening a page saves the whole suite for offline use, which would tie every check to every app. Only the checks in `offlineCopyChecks` (`scripts/test-browsers.mjs`) get an offline copy; in the others, saving never finishes, as on a first visit. Add a check there when it tests offline use or updates. A unit test catches the usual signs of one that is missing.
+- **`dev`**: `--watch-dev` looks for new commits even while other jobs run, and queues one `dev-train` in turn. Merges that land meanwhile are covered by the next one.
+- **Failure logs**: the full log of each failed check is kept in `~/.cache/tuno-verifyd/artifacts/<job>/logs/` on the computer that ran it, and served by the hub for its own jobs. The last 60 lines of each failed browser check also appear in the job's log.
+
+## Everyday use
+
+Commit first, because the daemon tests commits. Then queue `smart` with `--wait` as a background command and keep working. A failed run prints the end of its log. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
+
+## Multi-port live previews
+
+tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhythm/app.js`, `/tune/app.js`, `/suite-sw.js`), so path-prefixing would break assets. Each active branch preview therefore receives its own port in `7801–7820` bound to the same host/Tailscale IP and serves `dist/hosted` directly at `/` with `_redirects` and `_headers` support and LRU eviction (preferring non-`dev` branches before `dev`).
+
+## Job kinds
+
+| Kind | Behavior |
+| --- | --- |
+| `preview` | `npm run build:official` + publish live preview |
+| `smart` | `scripts/smart-check.mjs` when present (fallback: `typecheck` + `build:official` + `release:check`) + publish preview |
+| `browser` | `npm run build:official` + publish preview + `scripts/browser-suite.mjs` |
+| `classroom` | `npm run build:official` + publish preview + `classroom/rehearse.mjs` |
+| `full` | `scripts/verify.mjs` + publish preview + `classroom/rehearse.mjs` |
+| `dev-train` | Same as `full`; stamps `lastGreenDev` when passing |
+
+## HTTP & SSE API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/` | Live zero-dependency web dashboard |
+| `GET` | `/api/health` | Liveness probe |
+| `GET` | `/api/state` | `daemon`, `lastGreenDev`, `activeJob`, `queuedJobs`, `recentJobs`, `previews` |
+| `GET` | `/api/events` | Server-Sent Events stream (`snapshot`, `job:*`, `preview:*`, `green-dev:updated`) |
+| `POST` | `/api/jobs` | Enqueue `{ ref?, sha?, branch?, repoPath?, kind, fresh?, pr? }` (auth if token set) |
+| `GET` | `/api/jobs` | List jobs (`?status=&branch=&limit=`) |
+| `GET` | `/api/jobs/:id` | Single job details |
+| `POST` | `/api/jobs/:id/cancel` | Cancel queued or running job (auth if token set) |
+| `GET` | `/api/jobs/:id/log` | Log tail (`?tail=<bytes>`) |
+| `GET` | `/api/jobs/:id/artifacts/*` | Serve validation JSON & failure screenshots (traversal-guarded) |
+| `GET` | `/api/workers` | List desktop local + remote workers and `leaseMs` |
+| `POST` | `/api/workers/heartbeat` | Register/update worker state & renew active lease (auth if token set) |
+| `POST` | `/api/workers/claim` | Atomically claim next remote-eligible queued job (auth if token set) |
+| `POST` | `/api/workers/jobs/:id/progress` | Report progress + log chunk & renew lease (auth if token set) |
+| `POST` | `/api/workers/jobs/:id/complete` | Finalize remote job & evaluate `lastGreenDev` (auth if token set) |
+| `GET` | `/api/evidence/index` | List cached `Evidence` records (`?setup=&result=`) |
+| `GET` | `/api/evidence/record/:check/:file` | Download `.json` or `.log` record |
+| `PUT` | `/api/evidence/record/:check/:file` | Upload `.json` or `.log` record (auth if token set, 5 MiB limit) |
+
+## Security defaults
+
+- Binds `127.0.0.1:7777` by default; `--tailscale` binds only the `100.64.0.0/10` Tailscale interface. Never binds `0.0.0.0` unless explicitly requested.
+- Mutating endpoints require `Authorization: Bearer <token>` (constant-time check) whenever `TUNO_VERIFYD_TOKEN` is configured.
+- Preview, artifact, and evidence routes block raw/encoded traversal (`..`, `%2e%2e`, `%2f`, `%5c`, `\0`) and enforce `realpath` containment.

@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tuno-verifyd — Live Verification &amp; Preview Hub</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-2: #edf1f6;
+      --border: #d5dde7;
+      --text: #151c24;
+      --muted: #566374;
+      --accent: #1d64d8;
+      --accent-soft: #e6effd;
+      --ok: #137a43;
+      --ok-soft: #e3f5eb;
+      --warn: #9e6200;
+      --warn-soft: #fff2db;
+      --bad: #b42318;
+      --bad-soft: #fdebe9;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0f141b;
+        --surface: #171e28;
+        --surface-2: #202938;
+        --border: #2c384b;
+        --text: #ecf1f7;
+        --muted: #9aa8ba;
+        --accent: #68a4ff;
+        --accent-soft: #1a2d4a;
+        --ok: #46c982;
+        --ok-soft: #122d20;
+        --warn: #f0b14b;
+        --warn-soft: #332612;
+        --bad: #ff7b72;
+        --bad-soft: #371b19;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f141b;
+      --surface: #171e28;
+      --surface-2: #202938;
+      --border: #2c384b;
+      --text: #ecf1f7;
+      --muted: #9aa8ba;
+      --accent: #68a4ff;
+      --accent-soft: #1a2d4a;
+      --ok: #46c982;
+      --ok-soft: #122d20;
+      --warn: #f0b14b;
+      --warn-soft: #332612;
+      --bad: #ff7b72;
+      --bad-soft: #371b19;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 1rem; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; }
+    .dot.live { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+    .dot.offline { background: var(--bad); }
+    .controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    main { max-width: 1120px; margin: 0 auto; padding: 1.25rem; display: grid; gap: 1.15rem; }
+    section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.15rem; }
+    h2 { margin: 0 0 0.75rem; font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .green-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: var(--ok-soft);
+      border: 1px solid var(--ok);
+    }
+    .green-bar.empty { background: var(--surface); border-color: var(--border); }
+    .green-bar .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    code { font-family: var(--mono); font-size: 0.85em; background: var(--surface-2); padding: 0.12rem 0.38rem; border-radius: 5px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .badge.passed { background: var(--ok-soft); color: var(--ok); }
+    .badge.running, .badge.queued { background: var(--accent-soft); color: var(--accent); }
+    .badge.failed { background: var(--bad-soft); color: var(--bad); }
+    .badge.cancelled, .badge.building, .badge.paused { background: var(--warn-soft); color: var(--warn); }
+    .badge.online { background: var(--ok-soft); color: var(--ok); }
+    .badge.offline { background: var(--bad-soft); color: var(--bad); }
+    .workers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.7rem; }
+    .worker-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .worker-card strong { font-size: 0.92rem; }
+    .worker-card span { font-size: 0.78rem; color: var(--muted); }
+    button, .btn, select, input {
+      font: inherit;
+      font-size: 0.84rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.35rem 0.65rem;
+    }
+    button, .btn { cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; }
+    button:hover, .btn:hover { background: var(--surface-2); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.06); background: var(--accent); }
+    .btn-danger { color: var(--bad); border-color: var(--bad); }
+    .enqueue-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .enqueue-form input { min-width: 150px; }
+    .previews-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.7rem; }
+    .preview-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .preview-card:hover { border-color: var(--accent); }
+    .preview-card strong { font-size: 0.92rem; word-break: break-word; }
+    .preview-card span { font-size: 0.78rem; color: var(--muted); }
+    .jobs-list { display: grid; gap: 0.75rem; }
+    .job {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      display: grid;
+      gap: 0.55rem;
+    }
+    .job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .job-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .job-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .job-meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.8rem; color: var(--muted); }
+    .progress-wrap { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; display: flex; }
+    .seg-pass { background: var(--ok); }
+    .seg-fail { background: var(--bad); }
+    .seg-run { background: var(--accent); }
+    .log-box {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 280px;
+      overflow: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+      margin: 0;
+    }
+    .thumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .thumbs a { display: block; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); }
+    .thumbs img { display: block; max-height: 92px; max-width: 160px; object-fit: cover; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="conn-dot" class="dot"></span>
+      <span>tuno-verifyd</span>
+      <span id="conn-label" class="muted">Connecting…</span>
+    </div>
+    <div class="controls">
+      <span id="daemon-info" class="muted"></span>
+      <button id="theme-toggle" type="button" title="Toggle theme">Theme</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="green-dev-bar" class="green-bar empty">
+      <div class="meta">
+        <strong>Last Verified Green <code>dev</code></strong>
+        <span id="green-dev-details" class="muted">No passing dev-train run recorded yet.</span>
+      </div>
+      <div id="green-dev-actions"></div>
+    </section>
+
+    <section>
+      <h2>Workers</h2>
+      <div id="workers-grid" class="workers-grid">
+        <span class="muted">Loading workers…</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Active Previews</h2>
+      <div id="previews-grid" class="previews-grid">
+        <span class="muted">No previews published yet.</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Enqueue Verification</h2>
+      <form id="enqueue-form" class="enqueue-form">
+        <select id="q-kind" aria-label="Job kind">
+          <option value="preview">preview</option>
+          <option value="smart">smart</option>
+          <option value="browser">browser</option>
+          <option value="classroom">classroom</option>
+          <option value="full">full</option>
+          <option value="dev-train">dev-train</option>
+        </select>
+        <input id="q-branch" type="text" placeholder="branch (e.g. dev)" aria-label="Branch">
+        <input id="q-sha" type="text" placeholder="sha or ref (optional)" aria-label="SHA or ref">
+        <label class="muted"><input id="q-fresh" type="checkbox"> fresh</label>
+        <button class="btn-primary" type="submit">Run</button>
+        <span id="enqueue-msg" class="muted"></span>
+      </form>
+    </section>
+
+    <section>
+      <h2>Jobs</h2>
+      <div id="jobs-list" class="jobs-list">
+        <span class="muted">No jobs yet.</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      daemon: null,
+      lastGreenDev: null,
+      workers: [],
+      previews: [],
+      jobs: [],
+      openLogs: new Set(),
+      logCache: new Map(),
+      token: localStorage.getItem('verifyd_token') || '',
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function applyTheme(theme) {
+      if (theme === 'dark' || theme === 'light') {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('verifyd_theme', theme);
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    }
+    applyTheme(localStorage.getItem('verifyd_theme'));
+    $('theme-toggle').addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme');
+      const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const effectiveDark = current ? current === 'dark' : prefersDark;
+      applyTheme(effectiveDark ? 'light' : 'dark');
+    });
+
+    function esc(text) {
+      return String(text ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+    }
+
+    function fmtDuration(ms) {
+      if (ms == null || !Number.isFinite(ms)) return '—';
+      const s = ms / 1000;
+      if (s < 60) return `${s.toFixed(1)}s`;
+      const m = Math.floor(s / 60);
+      return `${m}m ${Math.round(s % 60)}s`;
+    }
+
+    async function authedFetch(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
+      let res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        const entered = prompt('Bearer token required by verifyd:');
+        if (!entered) return res;
+        state.token = entered.trim();
+        localStorage.setItem('verifyd_token', state.token);
+        headers.Authorization = `Bearer ${state.token}`;
+        res = await fetch(url, { ...options, headers });
+      }
+      return res;
+    }
+
+    function upsertJob(job) {
+      if (!job || !job.id) return;
+      const idx = state.jobs.findIndex(item => item.id === job.id);
+      if (idx >= 0) state.jobs[idx] = job;
+      else state.jobs.unshift(job);
+      state.jobs.sort((a, b) => String(b.queuedAt || '').localeCompare(String(a.queuedAt || '')));
+    }
+
+    function upsertPreview(entry) {
+      if (!entry || !entry.slug) return;
+      const idx = state.previews.findIndex(item => item.slug === entry.slug);
+      if (idx >= 0) state.previews[idx] = entry;
+      else state.previews.unshift(entry);
+    }
+
+    function upsertWorker(entry) {
+      if (!entry || !entry.id) return;
+      const idx = state.workers.findIndex(item => item.id === entry.id);
+      if (idx >= 0) state.workers[idx] = entry;
+      else state.workers.push(entry);
+    }
+
+    function renderWorkers() {
+      const grid = $('workers-grid');
+      if (!state.workers.length) {
+        grid.innerHTML = '<span class="muted">No workers registered.</span>';
+        return;
+      }
+      grid.innerHTML = state.workers.map(w => {
+        const statusLabel = w.status === 'paused' ? `paused (${w.pauseReason || 'battery'})` : w.status;
+        const specs = [w.cpus ? `${w.cpus} cores` : '', w.memoryGb ? `${w.memoryGb} GB` : ''].filter(Boolean).join(' · ');
+        return `
+          <div class="worker-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+              <strong>${esc(w.name || w.id)}</strong>
+              <span class="badge ${esc(w.status)}">${esc(statusLabel)}</span>
+            </div>
+            <span>${esc(w.role === 'local' ? 'desktop hub worker' : 'remote worker')}${specs ? ' · ' + esc(specs) : ''}</span>
+            <span>${w.activeJobId ? `Running <code>${esc(w.activeJobId)}</code>` : 'Idle'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderGreenDev() {
+      const bar = $('green-dev-bar');
+      const details = $('green-dev-details');
+      const actions = $('green-dev-actions');
+      const g = state.lastGreenDev;
+      if (!g) {
+        bar.classList.add('empty');
+        details.textContent = 'No passing dev-train run recorded yet.';
+        actions.innerHTML = '';
+        return;
+      }
+      bar.classList.remove('empty');
+      details.innerHTML = `<code>${esc((g.sha || '').slice(0, 10))}</code> · ${esc(fmtTime(g.verifiedAt))} · ${esc(fmtDuration(g.elapsedMs))}${g.reused ? ` · ${g.reused} reused` : ''}`;
+      actions.innerHTML = g.previewUrl
+        ? `<a class="btn btn-primary" href="${esc(g.previewUrl)}" target="_blank" rel="noopener">Open dev preview</a>`
+        : '';
+    }
+
+    function renderPreviews() {
+      const grid = $('previews-grid');
+      if (!state.previews.length) {
+        grid.innerHTML = '<span class="muted">No previews published yet.</span>';
+        return;
+      }
+      grid.innerHTML = state.previews.map(p => `
+        <a class="preview-card" href="${esc(p.url)}" target="_blank" rel="noopener">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+            <strong>${esc(p.branch || p.slug)}</strong>
+            <span class="badge ${esc(p.status === 'ready' ? 'passed' : 'building')}">${esc(p.status)}</span>
+          </div>
+          <code>${esc(p.url)}</code>
+          <span>${p.sha ? esc(p.sha.slice(0, 10)) + ' · ' : ''}port ${esc(p.port)}</span>
+        </a>
+      `).join('');
+    }
+
+    function renderJobs() {
+      const container = $('jobs-list');
+      if (!state.jobs.length) {
+        container.innerHTML = '<span class="muted">No jobs yet.</span>';
+        return;
+      }
+      container.innerHTML = state.jobs.map(job => {
+        const p = job.progress || {};
+        const total = Number(p.total || 0);
+        const passed = Number(p.passed || 0);
+        const reused = Number(p.reused || 0);
+        const failed = Number(p.failed || 0);
+        const running = Number(p.running || 0);
+        const pct = n => total > 0 ? Math.min(100, (n / total) * 100).toFixed(1) : '0';
+        const logOpen = state.openLogs.has(job.id);
+        const canCancel = job.status === 'queued' || job.status === 'running';
+        const screenshots = (job.artifacts && Array.isArray(job.artifacts.screenshots)) ? job.artifacts.screenshots : [];
+
+        return `
+          <article class="job" data-job="${esc(job.id)}">
+            <div class="job-top">
+              <div class="job-title">
+                <span class="badge ${esc(job.status)}">${esc(job.status)}</span>
+                <strong>${esc(job.kind)}</strong>
+                <span>${esc(job.branch || job.slug)}</span>
+                ${job.sha ? `<code>${esc(job.sha.slice(0, 10))}</code>` : ''}
+                ${job.fresh ? '<span class="badge">fresh</span>' : ''}
+                ${job.phase && job.phase !== job.status ? `<span class="muted">(${esc(job.phase)})</span>` : ''}
+              </div>
+              <div class="job-actions">
+                ${job.previewUrl ? `<a class="btn" href="${esc(job.previewUrl)}" target="_blank" rel="noopener">Preview</a>` : ''}
+                <button type="button" data-action="log" data-id="${esc(job.id)}">${logOpen ? 'Hide log' : 'Log'}</button>
+                ${canCancel ? `<button type="button" class="btn-danger" data-action="cancel" data-id="${esc(job.id)}">Cancel</button>` : ''}
+                <button type="button" data-action="rerun" data-id="${esc(job.id)}">Re-run</button>
+                <button type="button" data-action="fresh" data-id="${esc(job.id)}">Fresh</button>
+              </div>
+            </div>
+            <div class="job-meta">
+              <span>${passed} passed${reused ? ` (${reused} reused)` : ''} · ${failed} failed${total ? ` / ${total}` : ''}</span>
+              ${job.workerName ? `<span>Worker: <code>${esc(job.workerName)}</code></span>` : ''}
+              ${job.leg ? `<span>Leg: <code>${esc(job.groupKind || 'split')}/${esc(job.leg)}</code></span>` : ''}
+              ${job.failoverReason ? `<span style="color:var(--warn)">${esc(job.failoverReason)}</span>` : ''}
+              <span>Duration: ${esc(fmtDuration(job.elapsedMs))}</span>
+              <span>Queued: ${esc(fmtTime(job.queuedAt))}</span>
+              ${job.error ? `<span style="color:var(--bad)">${esc(job.error)}</span>` : ''}
+            </div>
+            ${total > 0 ? `
+              <div class="progress-wrap" aria-label="Progress">
+                <div class="seg-pass" style="width:${pct(passed)}%"></div>
+                <div class="seg-fail" style="width:${pct(failed)}%"></div>
+                <div class="seg-run" style="width:${pct(running)}%"></div>
+              </div>
+            ` : ''}
+            ${screenshots.length ? `
+              <div class="thumbs">
+                ${screenshots.slice(0, 8).map(rel => {
+                  const href = `/api/jobs/${encodeURIComponent(job.id)}/artifacts/${rel.split('/').map(encodeURIComponent).join('/')}`;
+                  return `<a href="${esc(href)}" target="_blank" rel="noopener" title="${esc(rel)}"><img src="${esc(href)}" alt="${esc(rel)}" loading="lazy"></a>`;
+                }).join('')}
+              </div>
+            ` : ''}
+            ${logOpen ? `<pre class="log-box">${esc(state.logCache.get(job.id) ?? 'Loading log…')}</pre>` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      if (state.daemon) {
+        $('daemon-info').textContent = `${state.daemon.host}:${state.daemon.port}${state.daemon.watchDev ? ' · watch-dev' : ''}`;
+      }
+      renderGreenDev();
+      renderWorkers();
+      renderPreviews();
+      renderJobs();
+    }
+
+    async function loadLog(id) {
+      try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(id)}/log?tail=16384`);
+        state.logCache.set(id, res.ok ? (await res.text() || '(empty log)') : `Failed to load log (${res.status})`);
+      } catch (err) {
+        state.logCache.set(id, `Log error: ${err.message}`);
+      }
+      renderJobs();
+    }
+
+    $('jobs-list').addEventListener('click', async ev => {
+      const btn = ev.target.closest('button[data-action]');
+      if (!btn) return;
+      const { action, id } = btn.dataset;
+      const job = state.jobs.find(item => item.id === id);
+      if (action === 'log') {
+        if (state.openLogs.has(id)) { state.openLogs.delete(id); renderJobs(); }
+        else { state.openLogs.add(id); renderJobs(); await loadLog(id); }
+      } else if (action === 'cancel') {
+        await authedFetch(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+      } else if ((action === 'rerun' || action === 'fresh') && job) {
+        await authedFetch('/api/jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            kind: job.kind,
+            branch: job.branch || undefined,
+            ref: job.ref || undefined,
+            sha: job.sha || undefined,
+            fresh: action === 'fresh',
+          }),
+        });
+      }
+    });
+
+    $('enqueue-form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const msg = $('enqueue-msg');
+      msg.textContent = 'Enqueuing…';
+      const body = {
+        kind: $('q-kind').value,
+        branch: $('q-branch').value.trim() || undefined,
+        sha: $('q-sha').value.trim() || undefined,
+        fresh: $('q-fresh').checked,
+      };
+      const res = await authedFetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      msg.textContent = res.ok ? `Queued ${data.jobId}` : `Error: ${data.error || res.status}`;
+    });
+
+    function connectSse() {
+      const dot = $('conn-dot');
+      const label = $('conn-label');
+      const es = new EventSource('/api/events');
+      es.addEventListener('open', () => {
+        dot.className = 'dot live';
+        label.textContent = 'Live';
+      });
+      es.addEventListener('error', () => {
+        dot.className = 'dot offline';
+        label.textContent = 'Reconnecting…';
+      });
+      es.addEventListener('snapshot', ev => {
+        const snap = JSON.parse(ev.data);
+        state.daemon = snap.daemon;
+        state.lastGreenDev = snap.lastGreenDev;
+        state.workers = snap.workers || [];
+        state.previews = snap.previews || [];
+        state.jobs = snap.recentJobs || [];
+        renderAll();
+      });
+      es.addEventListener('worker:updated', ev => {
+        upsertWorker(JSON.parse(ev.data));
+        renderWorkers();
+      });
+      for (const name of ['job:queued', 'job:started', 'job:finished', 'job:cancelled']) {
+        es.addEventListener(name, ev => {
+          const job = JSON.parse(ev.data);
+          upsertJob(job);
+          renderJobs();
+          if (state.openLogs.has(job.id)) void loadLog(job.id);
+        });
+      }
+      es.addEventListener('job:progress', ev => {
+        const update = JSON.parse(ev.data);
+        const job = state.jobs.find(item => item.id === update.id);
+        if (job) {
+          job.phase = update.phase;
+          job.progress = update.progress;
+          renderJobs();
+          if (state.openLogs.has(job.id)) void loadLog(job.id);
+        }
+      });
+      es.addEventListener('preview:updated', ev => {
+        upsertPreview(JSON.parse(ev.data));
+        renderPreviews();
+      });
+      es.addEventListener('preview:evicted', ev => {
+        const evicted = JSON.parse(ev.data);
+        state.previews = state.previews.filter(p => p.slug !== evicted.slug);
+        renderPreviews();
+      });
+      es.addEventListener('green-dev:updated', ev => {
+        state.lastGreenDev = JSON.parse(ev.data);
+        renderGreenDev();
+      });
+    }
+
+    connectSse();
+  </script>
+</body>
+</html>

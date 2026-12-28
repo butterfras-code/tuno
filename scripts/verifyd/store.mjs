@@ -1,0 +1,167 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
+
+export const MAX_JOB_HISTORY = 200;
+
+export function resolveVerifydHome(env = process.env) {
+  return env.TUNO_VERIFYD_HOME || join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tuno-verifyd');
+}
+
+export function resolveEvidenceStore(env = process.env) {
+  return env.TUNO_EVIDENCE || join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tuno-verification-evidence');
+}
+
+export function ensureLayout(home) {
+  const dirs = {
+    home,
+    previews: join(home, 'previews'),
+    logs: join(home, 'logs'),
+    artifacts: join(home, 'artifacts'),
+    stateFile: join(home, 'state.json'),
+    worktree: join(home, 'worktree'),
+    depsFile: join(home, 'worktree-deps.json'),
+  };
+  for (const dir of [dirs.home, dirs.previews, dirs.logs, dirs.artifacts]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  return dirs;
+}
+
+const shortHash = value => createHash('sha256').update(String(value)).digest('hex').slice(0, 8);
+
+/**
+ * Converts a branch name, ref, or SHA into a safe filesystem slug (max 48 chars).
+ */
+export function slugifyBranch(input) {
+  const raw = typeof input === 'string' ? input.trim() : '';
+  if (!raw) return 'default';
+  let cleaned = raw;
+  if (cleaned.startsWith('refs/heads/')) cleaned = cleaned.slice('refs/heads/'.length);
+  else if (cleaned.startsWith('refs/remotes/origin/')) cleaned = cleaned.slice('refs/remotes/origin/'.length);
+  else if (cleaned.startsWith('origin/')) cleaned = cleaned.slice('origin/'.length);
+
+  let slug = cleaned.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!slug) return `b-${shortHash(raw)}`;
+  if (slug.length > 48) {
+    slug = `${slug.slice(0, 39).replace(/-+$/g, '')}-${shortHash(raw)}`;
+  }
+  return slug;
+}
+
+/**
+ * Detects raw or encoded path traversal sequences before URL normalization strips them.
+ */
+export function hasTraversalSequence(rawPathname) {
+  if (typeof rawPathname !== 'string') return true;
+  if (rawPathname.includes('\0') || rawPathname.includes('\\')) return true;
+  if (/%00|%5c|%2f/i.test(rawPathname)) return true;
+  if (/%2e%2e/i.test(rawPathname)) return true;
+  if (/(^|\/)\.\.(\/|$)/.test(rawPathname)) return true;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawPathname);
+  } catch {
+    return true;
+  }
+  if (decoded.includes('\0') || decoded.includes('\\')) return true;
+  if (/(^|\/)\.\.(\/|$)/.test(decoded)) return true;
+  return false;
+}
+
+/**
+ * Resolves `segments` inside `rootDir`, returning null if the result escapes `rootDir`.
+ */
+export function safeResolveWithin(rootDir, ...segments) {
+  const root = resolve(rootDir);
+  for (const segment of segments) {
+    if (typeof segment !== 'string' || segment.includes('\0') || segment.includes('\\')) return null;
+  }
+  const target = resolve(root, ...segments);
+  if (target === root || target.startsWith(root + sep)) return target;
+  return null;
+}
+
+/**
+ * Validates a single filename or check directory segment for the Evidence API.
+ */
+export function validateEvidenceSegment(segment) {
+  if (typeof segment !== 'string' || !segment.length) return false;
+  if (segment === '.' || segment === '..' || segment.startsWith('.') || segment.includes('..')) return false;
+  return /^[a-zA-Z0-9_.-]+$/.test(segment);
+}
+
+/**
+ * Writes arbitrary bytes atomically via a temporary sibling file and rename.
+ */
+export function atomicWriteFile(filePath, data) {
+  const parent = resolve(filePath, '..');
+  mkdirSync(parent, { recursive: true });
+  const tmp = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  writeFileSync(tmp, data);
+  renameSync(tmp, filePath);
+}
+
+/**
+ * Writes formatted JSON atomically.
+ */
+export function atomicWriteJson(filePath, value) {
+  atomicWriteFile(filePath, JSON.stringify(value, null, 2) + '\n');
+}
+
+export function createEmptyState() {
+  return {
+    version: 1,
+    lastGreenDev: null,
+    previews: [],
+    jobs: [],
+  };
+}
+
+/**
+ * Loads persisted daemon state. Any jobs left in `queued` or `running` by a prior
+ * process are marked `cancelled` with an explicit restart note.
+ */
+export function loadState(home) {
+  const { stateFile } = ensureLayout(home);
+  if (!existsSync(stateFile)) return createEmptyState();
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(stateFile, 'utf8'));
+  } catch {
+    return createEmptyState();
+  }
+  const jobs = Array.isArray(parsed.jobs) ? parsed.jobs : [];
+  const nowIso = new Date().toISOString();
+  let recovered = false;
+  for (const job of jobs) {
+    if (job && (job.status === 'queued' || job.status === 'running')) {
+      job.status = 'cancelled';
+      job.phase = 'cancelled';
+      job.finishedAt = nowIso;
+      job.leaseExpiresAt = null;
+      job.error = 'Daemon restarted before job completed';
+      recovered = true;
+    }
+  }
+  const state = {
+    version: 1,
+    lastGreenDev: parsed.lastGreenDev ?? null,
+    previews: Array.isArray(parsed.previews) ? parsed.previews : [],
+    jobs: jobs.slice(0, MAX_JOB_HISTORY),
+  };
+  if (recovered) atomicWriteJson(stateFile, state);
+  return state;
+}
+
+export function saveState(home, state) {
+  const { stateFile } = ensureLayout(home);
+  const trimmed = {
+    version: 1,
+    lastGreenDev: state.lastGreenDev ?? null,
+    previews: Array.isArray(state.previews) ? state.previews : [],
+    jobs: Array.isArray(state.jobs) ? state.jobs.slice(0, MAX_JOB_HISTORY) : [],
+  };
+  atomicWriteJson(stateFile, trimmed);
+}

@@ -1,0 +1,22 @@
+[Unit]
+Description=tUno background verification daemon and Tailscale live-preview hub
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/repos/tuno
+# Optional secrets/overrides (e.g. TUNO_VERIFYD_TOKEN, TUNO_VERIFYD_GH_STATUS=1):
+# EnvironmentFile=-%h/.config/tuno-verifyd.env
+# Pin Node 24 when using fnm (systemd does not load shell init files):
+# Environment=PATH=%h/.local/share/fnm/node-versions/v24.22.1/installation/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node %h/repos/tuno/scripts/verifyd.mjs --tailscale --watch-dev
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

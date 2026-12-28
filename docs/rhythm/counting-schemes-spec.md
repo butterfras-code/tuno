@@ -26,7 +26,7 @@ Product decisions below are settled unless explicitly marked as engineering prop
    | Quarter tied to eighth | `1 & 2` | `1 2` |
    | Three tied eighths | `1 & 2` | `1 & 2` |
    | Dotted quarter tied to eighth | `1 & 2 &` | `1 2 &` |
-   | Eighth tied to quarter | `1 & 2` | `1` (not yet decided) |
+   | Eighth tied to quarter | `1 & 2` | `1 &` |
 
    These are teaching choices, not a formula to extend. A half tied to an eighth stays `1 2 3`. An untied dotted quarter stays `1` when dotted subdivision is off. Offbeat ties, 6/8 and sixteenths are unchanged. With both rules off, only the attack is counted.
 7. In simple meters, supported singly dotted notes subdivide one level below their undotted value. A dotted half exposes three quarters; a dotted quarter exposes three eighths; a dotted eighth exposes three sixteenths.
@@ -235,6 +235,7 @@ Duration-toggle expectations below assume a visible line or raised/lowered inter
 | 4/4 dotted-Q~E starting on 1 | Either | On | `1 & 2 &`, one unit |
 | 4/4 Q~E starting on 1 | On | Off | `1 2`, one unit |
 | 4/4 E~E~E starting on 1 | On | Off | `1 & 2`, one unit |
+| 4/4 E~Q starting on 1 | On | Off | `1 &`, one unit |
 | 4/4 dotted-Q~E starting on 1 | On | Off | `1 2 &`, one unit |
 | 4/4 H~E starting on 1 | On | Either | `1 2 3`, one unit |
 | 4/4 E~dotted-Q starting on 1 | Off | On | `1 & 2 &`, one unit |
