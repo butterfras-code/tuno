@@ -4,7 +4,13 @@ const PREFIX = `__APP_ID__:${self.registration.scope}:`;
 const CACHE = PREFIX + VERSION;
 const INTEGRITY = __RESOURCE_INTEGRITY__;
 const NETWORK_TIMEOUT_MS = 4000;
-const requestFor = (url) => new Request(url, { cache: 'reload', integrity: INTEGRITY[new URL(url).href.slice(self.registration.scope.length)] });
+const requestFor = (url, mode = 'reload') => new Request(url, { cache: mode, integrity: INTEGRITY[new URL(url).href.slice(self.registration.scope.length)] });
+async function addVerified(cache, url) {
+  // Always download pages: Chromium holds back a check of a stored page while a visit to that page is still arriving.
+  if (new URL(url).pathname.endsWith('.html')) return cache.add(requestFor(url));
+  // Reuse the copy the page just loaded if the host confirms it, then fall back to a full download.
+  try { await cache.add(requestFor(url, 'no-cache')); } catch { await cache.add(requestFor(url, 'reload')); }
+}
 // The text fonts are one file that every app on this origin shares. Its name changes with its
 // content, so whichever worker comes first stores it and the rest reuse it. No worker removes
 // it: another app, or another version of this one, may still depend on it offline.
@@ -57,7 +63,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     try {
-      await cache.addAll(RESOURCES.map(requestFor));
+      await Promise.all(RESOURCES.map((url) => addVerified(cache, url)));
       await saveFonts();
     } catch (error) {
       await caches.delete(CACHE);
@@ -88,6 +94,11 @@ self.addEventListener('fetch', (event) => {
   }
   const key = url.origin + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '');
   if (!RESOURCES.includes(key)) return;
+  if (url.pathname.includes('/chunks/')) {
+    // Content-hashed chunks never change at a given URL; serve cache-first.
+    event.respondWith(caches.open(CACHE).then(cache => cache.match(key)).then(hit => hit ?? fetch(event.request)));
+    return;
+  }
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(key);
@@ -128,7 +139,7 @@ self.addEventListener('message', (event) => {
       let entries = await Promise.all(RESOURCES.map((url) => cache.match(url)));
       const missing = RESOURCES.filter((_, index) => !entries[index]);
       if (missing.length) {
-        try { await cache.addAll(missing.map(requestFor)); } catch { /* Offline or different deployment: keep readiness false. */ }
+        try { await Promise.all(missing.map((url) => addVerified(cache, url))); } catch { /* Offline or different deployment: keep readiness false. */ }
         entries = await Promise.all(RESOURCES.map((url) => cache.match(url)));
       }
       try { await saveFonts(); } catch { /* Offline: keep readiness false. */ }

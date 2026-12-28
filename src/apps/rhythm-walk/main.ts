@@ -4,7 +4,7 @@ import { practiceDialogs } from './practice-dialogs.ts';
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { initTheme } from '../../shared/theme/state.ts';
 import { activeRoom, namespace } from '../../shared/classroom/connection.ts';
-import { startWithClass, refreshClassLaunch, setClassActivity } from '../../shared/classroom/suite.ts';
+import { startWithClass, refreshClassLaunch, setClassActivity, needsRefresh } from '../../shared/classroom/suite.ts';
 import { captureCountingPreferences } from '../../music/counting/preferences.ts';
 import type { CountingPreferences } from '../../music/counting/preferences.ts';
 import { countingPreferencesUrl } from '../../music/counting/link.ts';
@@ -31,7 +31,6 @@ import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import './appearance.css';
 import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
-import { createRhythmCraftView } from '../rhythm-craft/view.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
 import { correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import { createInvitation, earnedInvitation } from './invitation.ts';
@@ -69,6 +68,21 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
   const draft = !room && preparingLesson ? await readActivityLink(location.href, rhythmCraftAdapter) : undefined;
   if (draft?.kind === 'error') { app.append(sharedActivityNotice(draft, rhythmCraftAdapter)); return; }
+  let unloading = false;
+  const markUnloading = () => { unloading = true; };
+  window.addEventListener('pagehide', markUnloading, { once: true });
+  let createRhythmCraftView: typeof import('../rhythm-craft/view.ts').createRhythmCraftView;
+  try {
+    ({ createRhythmCraftView } = await import('../rhythm-craft/view.ts'));
+  } catch (error) {
+    window.removeEventListener('pagehide', markUnloading);
+    if (!unloading) {
+      console.error(error);
+      needsRefresh(app, 'This activity didn’t open. Refresh to try again.');
+    }
+    return;
+  }
+  window.removeEventListener('pagehide', markUnloading);
   const game = createRhythmCraftView(
     room
       ? {

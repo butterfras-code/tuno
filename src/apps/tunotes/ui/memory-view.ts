@@ -31,7 +31,6 @@ import { startInputControl } from './start-input-control.ts';
 import { button, soloSetup } from './setup.ts';
 import { renderStaff, renderStaffQueue } from './staff.ts';
 import { memoryPool } from './memory-pool.ts';
-import './memory.css';
 
 export function memoryView(store: NotesStore, assigned?: MemorySettings) {
   const classRound = activeRoom()?.state?.round;

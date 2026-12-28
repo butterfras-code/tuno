@@ -31,7 +31,9 @@ if (community) {
 assert.deepEqual(Object.keys(manifestRelease.apps).sort(), ['rhythm', 'tuno', 'tunotes']);
 assert.equal(manifestRelease.build, manifestRelease.apps.tuno.build);
 // The files must agree with what this build says about Chromatic Tug. See scripts/chromatic-tug-switch.mjs.
-assert.equal((await readFile(new URL('hosted/notes/app.js', dist), 'utf8')).includes('tug-outro'), manifestRelease.chromaticTug);
+const notesScripts = Object.keys(manifestRelease.apps.tunotes.checksums).filter(name => name === 'app.js' || /^chunks\/[^/]+\.js$/.test(name));
+const notesHasTug = (await Promise.all(notesScripts.map(name => readFile(new URL('hosted/notes/' + name, dist), 'utf8')))).some(src => src.includes('tug-outro'));
+assert.equal(notesHasTug, manifestRelease.chromaticTug);
 assert.deepEqual(manifestRelease.checksums, manifestRelease.apps.tuno.checksums);
 for (const [id, release] of Object.entries(manifestRelease.apps)) {
   const hosted = `hosted/${release.hostedDirectory ? release.hostedDirectory + '/' : ''}`;
@@ -70,7 +72,7 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
 }
 
 // Watch has no manifest or offline worker. Its artifacts are separate from the installed apps.
-for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css']) {
+for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css', 'notes-app.js', 'rhythm-app.js']) {
   const bytes = await readFile(new URL('hosted/watch/' + file, dist));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), manifestRelease.watch.checksums[file], file);
 }

@@ -1,12 +1,55 @@
-import nunito from '../assets/fonts/nunito.ttf';
+let cachedNunitoDataUrl: Promise<string | null> | undefined;
+
+function extractNunitoFromStylesheets(): string | null {
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (rule.constructor?.name !== 'CSSFontFaceRule' && !('style' in rule && rule.type === 5)) continue;
+        const style = (rule as CSSFontFaceRule).style;
+        const family = style.getPropertyValue('font-family').replace(/['"]/g, '').trim();
+        const range = style.getPropertyValue('unicode-range').trim();
+        const src = style.getPropertyValue('src');
+        if (family === 'Nunito' && !range) {
+          const match = /url\(["']?(data:font\/[^"')]+)["']?\)/.exec(src);
+          if (match?.[1]) return match[1];
+        }
+      }
+    } catch { /* Cross-origin or inaccessible stylesheet. */ }
+  }
+  return null;
+}
+
+function loadNunitoDataUrl(): Promise<string | null> {
+  return cachedNunitoDataUrl ??= (async () => {
+    const inline = extractNunitoFromStylesheets();
+    if (inline) return inline;
+    const link = document.querySelector<HTMLLinkElement>('link[href*="fonts/text-"]');
+    const cssUrl = link?.href;
+    if (!cssUrl) return null;
+    try {
+      const css = await (await fetch(cssUrl)).text();
+      const re = /@font-face\s*\{[^}]*font-family\s*:\s*['"]?Nunito['"]?\s*;[^}]*\}/g;
+      for (const match of css.matchAll(re)) {
+        const block = match[0];
+        if (/unicode-range/i.test(block)) continue;
+        const data = /url\(["']?(data:font\/[^"')]+)["']?\)/.exec(block);
+        if (data?.[1]) return data[1];
+      }
+    } catch { /* Fall back to system font if offline without cached font CSS. */ }
+    return null;
+  })();
+}
 
 // The preview is the source for both vector browser printing and a self-contained
 // 300 dpi grayscale download. Embed Nunito for the isolated SVG image decoder.
 async function rasterPage(svg: SVGSVGElement) {
   const copy = svg.cloneNode(true) as SVGSVGElement;
-  const style = document.createElementNS(svg.namespaceURI,'style');
-  style.textContent = `@font-face{font-family:Nunito;font-weight:200 1000;src:url("${nunito}") format("truetype")}`;
-  copy.prepend(style);
+  const nunito = await loadNunitoDataUrl();
+  if (nunito) {
+    const style = document.createElementNS(svg.namespaceURI,'style');
+    style.textContent = `@font-face{font-family:Nunito;font-weight:200 1000;src:url("${nunito}") format("truetype")}`;
+    copy.prepend(style);
+  }
   const image = new Image();
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));
   const canvas = document.createElement('canvas');

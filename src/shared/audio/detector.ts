@@ -1,5 +1,69 @@
 /** Adapted from pitch-tracker 75214e7 src/domain/pitch.ts; see docs/dependencies.md. */
 export type PitchEvidence = Readonly<{ frequency: number | null; rms: number; quality: number }>;
+
+let lpScratch = new Float32Array(0);
+let diffScratch = new Float32Array(0);
+let prefixScratch = new Float64Array(0);
+let fftARe = new Float64Array(0);
+let fftAIm = new Float64Array(0);
+let fftBRe = new Float64Array(0);
+let fftBIm = new Float64Array(0);
+const fftTables = new Map<number, { rev: Uint32Array; cos: Float64Array; sin: Float64Array }>();
+
+function getFftTable(size: number) {
+  let table = fftTables.get(size);
+  if (table) return table;
+  const bits = Math.log2(size) | 0;
+  const rev = new Uint32Array(size);
+  for (let i = 0; i < size; i++) {
+    let x = i, r = 0;
+    for (let b = 0; b < bits; b++) {
+      r = (r << 1) | (x & 1);
+      x >>>= 1;
+    }
+    rev[i] = r;
+  }
+  const half = size >>> 1;
+  const cos = new Float64Array(half);
+  const sin = new Float64Array(half);
+  for (let k = 0; k < half; k++) {
+    const angle = (-2 * Math.PI * k) / size;
+    cos[k] = Math.cos(angle);
+    sin[k] = Math.sin(angle);
+  }
+  table = { rev, cos, sin };
+  fftTables.set(size, table);
+  return table;
+}
+
+function fftInPlace(re: Float64Array, im: Float64Array, size: number, table: { rev: Uint32Array; cos: Float64Array; sin: Float64Array }) {
+  const { rev, cos, sin } = table;
+  for (let i = 0; i < size; i++) {
+    const j = rev[i]!;
+    if (j > i) {
+      const tr = re[i]!; re[i] = re[j]!; re[j] = tr;
+      const ti = im[i]!; im[i] = im[j]!; im[j] = ti;
+    }
+  }
+  for (let len = 2; len <= size; len <<= 1) {
+    const half = len >>> 1;
+    const step = size / len;
+    for (let i = 0; i < size; i += len) {
+      for (let k = 0; k < half; k++) {
+        const ti = k * step;
+        const wr = cos[ti]!, wi = sin[ti]!;
+        const idx1 = i + k, idx2 = idx1 + half;
+        const tr = wr * re[idx2]! - wi * im[idx2]!;
+        const tt = wr * im[idx2]! + wi * re[idx2]!;
+        re[idx2] = re[idx1]! - tr;
+        im[idx2] = im[idx1]! - tt;
+        re[idx1] = re[idx1]! + tr;
+        im[idx1] = im[idx1]! + tt;
+      }
+    }
+  }
+}
+
 export function detectPitch(
   buf: Float32Array,
   sr: number,
@@ -19,17 +83,63 @@ export function detectPitch(
   const lowHz = Number.isFinite(minFreq) ? Math.max(55, Math.min(880, minFreq)) : 55;
   const min = Math.max(1, Math.floor(sr / 1760) - 1),
     max = Math.min(Math.ceil(sr / lowHz) + 2, Math.floor(samples.length / 2) - 1),
-    count = samples.length - max - 1,
-    diff = new Float32Array(max + 1);
+    count = samples.length - max - 1;
+  if (diffScratch.length < max + 1) diffScratch = new Float32Array(max + 1);
+  const diff = diffScratch;
   let total = 0;
-  for (let t = 1; t <= max; t++) {
-    let sum = 0;
-    for (let j = 0; j < count; j++) {
-      const delta = samples[j]! - samples[j + t]!;
-      sum += delta * delta;
+  if (count <= 256 || max <= 32) {
+    for (let t = 1; t <= max; t++) {
+      let sum = 0;
+      for (let j = 0; j < count; j++) {
+        const delta = samples[j]! - samples[j + t]!;
+        sum += delta * delta;
+      }
+      total += sum;
+      diff[t] = total ? (sum * t) / total : 1;
     }
-    total += sum;
-    diff[t] = total ? (sum * t) / total : 1;
+  } else {
+    const n = samples.length;
+    if (prefixScratch.length < n + 1) prefixScratch = new Float64Array(n + 1);
+    const prefix = prefixScratch;
+    prefix[0] = 0;
+    for (let i = 0; i < n; i++) {
+      const s = samples[i]!;
+      prefix[i + 1] = prefix[i]! + s * s;
+    }
+    let size = 1;
+    const needed = count + max + 1;
+    while (size < needed) size <<= 1;
+    if (fftARe.length < size) {
+      fftARe = new Float64Array(size);
+      fftAIm = new Float64Array(size);
+      fftBRe = new Float64Array(size);
+      fftBIm = new Float64Array(size);
+    }
+    fftARe.fill(0, 0, size);
+    fftAIm.fill(0, 0, size);
+    fftBRe.fill(0, 0, size);
+    fftBIm.fill(0, 0, size);
+    for (let i = 0; i < count; i++) fftARe[i] = samples[i]!;
+    for (let i = 0; i < n; i++) fftBRe[i] = samples[i]!;
+    const table = getFftTable(size);
+    fftInPlace(fftARe, fftAIm, size, table);
+    fftInPlace(fftBRe, fftBIm, size, table);
+    // C[k] = conj(A[k]) * B[k], then IFFT via conj -> FFT -> /size yields cross-correlation at lag t.
+    for (let k = 0; k < size; k++) {
+      const ar = fftARe[k]!, ai = fftAIm[k]!;
+      const br = fftBRe[k]!, bi = fftBIm[k]!;
+      fftARe[k] = ar * br + ai * bi;
+      fftAIm[k] = -(ar * bi - ai * br);
+    }
+    fftInPlace(fftARe, fftAIm, size, table);
+    const inv = 1 / size;
+    const e0 = prefix[count]!;
+    for (let t = 1; t <= max; t++) {
+      const acf = fftARe[t]! * inv;
+      const sum = Math.max(0, e0 + (prefix[t + count]! - prefix[t]!) - 2 * acf);
+      total += sum;
+      diff[t] = total ? (sum * t) / total : 1;
+    }
   }
   // A loud overtone can already satisfy the absolute YIN threshold. Compare
   // all period candidates before choosing the shortest comparably good one;
@@ -102,8 +212,9 @@ function lowPass(buf: Float32Array, sr: number): Float32Array {
     b0 = (1 - cos) / (2 * a0),
     b1 = 2 * b0,
     a1 = (-2 * cos) / a0,
-    a2 = (1 - alpha) / a0,
-    out = new Float32Array(buf.length);
+    a2 = (1 - alpha) / a0;
+  if (lpScratch.length < buf.length) lpScratch = new Float32Array(buf.length);
+  const out = lpScratch.subarray(0, buf.length);
   let x1 = 0,
     x2 = 0,
     y1 = 0,

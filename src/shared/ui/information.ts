@@ -1,16 +1,12 @@
 import { community, names } from '../brand/names.ts';
 import { createFeedbackLink } from './feedback.ts';
 import './app-footer.css';
-import projectLicense from '../../../LICENSE.txt';
 import { createInstallControl } from '../../distribution/release.ts';
 import { button, el } from './components.ts';
 
 import type { AppIdentity } from '../../distribution/identity.ts';
 import { tuno } from '../../distribution/identity.ts';
 import { createUpdateControls } from '../../distribution/updates.ts';
-import nunitoLicense from '../../assets/fonts/nunito-OFL.txt';
-import sansLicense from '../../assets/fonts/nunito-sans-OFL.txt';
-import notationLicense from '../../assets/fonts/notation-OFL.txt';
 
 /** Native dialogs contain focus, handle Escape, and restore focus to the opener. */
 export function createInformationControls(app: AppIdentity = tuno) {
@@ -43,8 +39,9 @@ export function createInformationControls(app: AppIdentity = tuno) {
       return trigger;
     };
   };
+  const fontPre = el('pre', 'license-text', 'Loading font licenses…');
   const licenses = el('details', 'licenses');
-  licenses.append(el('summary', '', 'Font licenses'), el('pre', 'license-text', [nunitoLicense, sansLicense, notationLicense].join('\n\n')));
+  licenses.append(el('summary', '', 'Font licenses'), fontPre);
   const fontSources = el('p', '', 'Font source and license: ');
   for (const [index, [name, path]] of [['Nunito', 'nunito'], ['Nunito Sans', 'nunitosans']].entries()) {
     if (index) fontSources.append(' · ');
@@ -52,8 +49,22 @@ export function createInformationControls(app: AppIdentity = tuno) {
     link.href = `https://github.com/google/fonts/blob/main/ofl/${path}/OFL.txt`;
     fontSources.append(link);
   }
+  const projectPre = el('pre', 'license-text', 'Loading GNU GPLv3 license…');
   const projectTerms = el('details', 'licenses');
-  projectTerms.append(el('summary', '', 'GNU GPLv3 license'), el('pre', 'license-text', projectLicense));
+  projectTerms.append(el('summary', '', 'GNU GPLv3 license'), projectPre);
+  let loadedLicenses: Promise<void> | undefined;
+  const ensureLicenses = () => {
+    loadedLicenses ??= import('./license-texts.ts').then(({ projectLicense, fontLicenses }) => {
+      projectPre.textContent = projectLicense;
+      fontPre.textContent = fontLicenses;
+    }).catch(() => {
+      loadedLicenses = undefined;
+      projectPre.textContent = 'Unable to load license text offline. Reopen online to view it.';
+      fontPre.textContent = 'Unable to load font licenses offline. Reopen online to view them.';
+    });
+  };
+  licenses.addEventListener('toggle', () => { if (licenses.open) ensureLicenses(); });
+  projectTerms.addEventListener('toggle', () => { if (projectTerms.open) ensureLicenses(); });
   const source = el('a', '', 'Source code for this version');
   source.href = document.querySelector<HTMLMetaElement>(`meta[name="${app.id}-source"]`)?.content
     ?? (community ? '/source.zip' : 'https://github.com/butterfras-code/tuno');
