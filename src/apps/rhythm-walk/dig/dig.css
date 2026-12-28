@@ -19,6 +19,9 @@
 #rhythm-dig .dig-sentence select, #rhythm-dig .dig-part {
   width:auto; min-height:44px; margin:0; padding:0 8px; border:0; border-radius:12px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line); color:var(--color-ink); font-weight:800; font-size:inherit
 }
+/* Native menus can inherit the light text but paint transparent options white. */
+#rhythm-dig select option { color:var(--color-ink); background-color:var(--color-surface) }
+#rhythm-dig select option:checked { color:var(--color-on-accent); background-color:var(--color-accent) }
 .dig-sentence strong { padding:7px 11px; border-radius:12px; background:var(--color-accent); color:var(--color-on-accent); font-weight:900; white-space:nowrap }
 .dig-paper { position:relative; overflow:hidden; border-radius:var(--radius-card); background:var(--music-paper); color:var(--music-ink); box-shadow:inset 0 0 0 1px var(--music-paper-edge) }
 .dig-example { position:relative; padding-top:clamp(0px, 150px - 13.8vw, 10px); overflow-x:auto; outline:none }
@@ -59,7 +62,7 @@
   width:min(288px,100% - 8px); padding:2px; border-radius:15px; background:var(--color-surface); color:var(--color-ink);
   box-shadow:0 2px 7px #0004,inset 0 0 0 1px var(--color-line);
 }
-#rhythm-dig .dig-part { min-width:0; width:100%; font-size:16px; background:transparent; box-shadow:none }
+#rhythm-dig .dig-part { min-width:0; width:100%; font-size:16px; background:var(--color-surface); box-shadow:none }
 .dig-options { grid-column:1/-1; display:flex; background:var(--panel); border-radius:13px }
 #rhythm-dig .dig-counting button {
   flex:1 1 auto; min-width:44px; min-height:44px; margin:0; padding:0 4px; border:0; border-radius:12px; background:none; box-shadow:none; color:var(--color-ink); font-weight:800; font-size:15px; white-space:nowrap;
