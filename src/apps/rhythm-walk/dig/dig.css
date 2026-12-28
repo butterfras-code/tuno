@@ -109,6 +109,8 @@
   color:color-mix(in srgb,#231913 calc(100%*var(--dug)),#f0cf9d); background:rgb(246 239 220/var(--dug)); opacity:calc(.42 + .58*var(--dug));
   rotate:calc(var(--tilt)*(1 - var(--dug))); translate:0 calc(var(--sink)*(1 - var(--dug))); transition:opacity .3s,background .25s;
   & svg { display:block; width:auto; max-width:100%; height:100%; color:inherit; background:none; pointer-events:none }
+  /* Leave room for serif digit bounds above and below a tilted meter card. */
+  & .time-signature-preview { height:80% }
   & [data-hollow=true] { stroke-width:4.6 }
   &.is-mine { box-shadow:0 0 0 2.5px var(--dig-gold); opacity:calc(.66 + .34*var(--dug)) }
   /* Buried by hand: the note stands upright in a low mound of fresh dirt. */
