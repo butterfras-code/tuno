@@ -149,12 +149,28 @@ try {
   await page.locator('.rc-submit-btn').click();
   await says.getByText(/Blueprint matched!/).first().waitFor();
 
-  // The suite's own range editor opens here. Leaving it alone keeps the puzzle.
-  await page.locator('.rc-change-notes-btn').click();
-  await page.locator('.rc-melody-range dialog:modal').first().waitFor();
+  // Change notes holds tuNotes' own Chromatic Tug. Escape drops a draft, Apply keeps it.
+  const opener = page.locator('.rc-change-notes-btn'), notesWindow = page.locator('.rc-notes-window');
+  const focusReturns = () => page.waitForFunction(() => document.activeElement?.classList.contains('rc-change-notes-btn'));
+  const chooseBigFive = async () => {
+    await opener.click();
+    await notesWindow.locator('.chromatic-tug .tug-presets').click();
+    await page.locator('dialog.range-picker-dialog:modal button', { hasText: 'Big 5' }).click();
+    await page.waitForFunction(() => !document.querySelector('dialog.range-picker-dialog:modal'));
+  };
+  const savedPool = () => page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')).pool.join(' '));
+  const pool = await savedPool();
+  await chooseBigFive();
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.activeElement?.classList.contains('rc-change-notes-btn'));
+  await focusReturns();
+  assert.equal(await notesWindow.isVisible(), false);
+  assert.equal(await savedPool(), pool, 'Escape keeps the saved notes');
   assert.equal(await geometry(page), before);
+  await chooseBigFive();
+  await notesWindow.getByRole('button', { name: 'Apply', exact: true }).click();
+  await focusReturns();
+  assert.equal((await savedPool()).split(' ').length, 5, 'Apply saves the notes for the suite');
+  assert.notEqual(await geometry(page), before, 'new notes bring a new blueprint');
   assert.deepEqual(page.errors, []);
   await page.context().close();
 

@@ -8,7 +8,7 @@ Relevant principles: P01, P02, P03, P06, P10, P11 and P12. Relevant behaviors: B
 
 - `puzzle.melody` turns the mode on for a puzzle. Without it, the rhythm-only game runs as before, apart from the shared tap behavior below. View code checks the puzzle, never the setting.
 - The setting, pitch labels and note sounds live in `tuno:rhythm-craft:melody`. The mode is not part of `CraftConfig`, so activity links and classes cannot carry it.
-- The note range is not stored by Rhythm Craft. `melody-range.ts` opens tuNotes' own store, presets and [Chromatic Tug](chromatic-tug.md) and reads the result. Changing the range here changes it in tuNotes, and the reverse.
+- The note range is not stored by Rhythm Craft. `melody-range.ts` puts tuNotes' own [Chromatic Tug](chromatic-tug.md), with its presets and store, in a window and reads the result. **Apply** saves the draft, as **Start** does in tuNotes. **Cancel** and Escape drop it. Changing the range here changes it in tuNotes, and the reverse.
 - Rhythm level and note range are separate choices.
 - Solo play only. Classes, class practice and assigned puzzles hide the mode.
 - The picker's styles moved from tuNotes' stylesheet to `tunotes/ui/range-picker.css`, which tuNotes, worksheets and Uno234 load. A page outside tuNotes wraps the picker in `.range-picker-host`.

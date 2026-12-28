@@ -36,21 +36,57 @@
   font-size: 13px;
 }
 
-/* The suite's range editor lives here. Only its open dialogs may show. */
-.rc-melody-range {
-  position: absolute;
-  width: 0;
-  height: 0;
+/* The suite's own range editor, in a window. Its look and layout stay in tuNotes' files. */
+.rc-notes-window {
+  box-sizing: border-box;
+  width: min(910px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  padding: 0;
   overflow: hidden;
-  visibility: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 12px 42px var(--color-shadow);
 }
 
-.rc-melody-range dialog:modal {
-  visibility: visible;
+.rc-notes-window[open] {
+  display: flex;
+  flex-direction: column;
 }
 
-.rc-app .rc-melody-range .tug-inline {
-  display: none;
+.rc-notes-window::backdrop {
+  background: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+}
+
+.rc-notes-window-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 8px 14px;
+}
+
+.rc-notes-window-actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-line);
+}
+
+/* This page loads the shared staff paper before Tug, and tuNotes loads it after. Give the staff the same paper here. */
+.rc-notes-window .tug-score svg.staff {
+  border-radius: var(--radius-control);
+  background: var(--music-paper);
+}
+
+@media (max-height: 500px) {
+  .rc-notes-window-actions {
+    padding-block: 4px;
+  }
 }
 
 /* --- Pitch blueprint --- */
