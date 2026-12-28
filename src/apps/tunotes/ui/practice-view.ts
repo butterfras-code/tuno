@@ -175,7 +175,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     },
     beforeFit() {
       const current = session;
-      const resume = current?.state === 'running';
+      const resume = current?.state === 'running' || current?.state === 'feedback';
       if (resume) pause.click();
       return () => {
         if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') { pause.click(); if (!(session instanceof Challenge)) answers.focus(); }
@@ -560,7 +560,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const movable = soloPractice() && answers.solfege.movableAvailable;
     hear.hidden = paused || !movable || !(answers.isMic || answers.isSolfege);
     ear.hidden = sounds.hidden && hear.hidden;
-    if (focused && context.textContent !== answers.inputLabel) context.textContent = answers.inputLabel;
+    if (focused && inputLabel.textContent !== answers.inputLabel) inputLabel.textContent = answers.inputLabel;
     answers.setVoiceFeedback(soloPractice() && !!session.preset.instrument?.startsWith('vocal-'));
     answers.hint(solfege && !countingInLocked ? answers.solfege.context + ' · ' + answers.solfege.shortcut : countingInLocked ? 'Count in — get ready…' : undefined);
     const slide = answers.inputFingering?.instrument === 'trombone';
@@ -876,10 +876,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const ear = el('div','staff-audio ui-controls');
   ear.append(sounds, hear);
   playHeader.append(ear);
-  const roundBar = el('div','round-bar'), context = el('span');
+  const roundBar = el('div','round-bar'), inputLabel = el('span');
   roundBar.hidden = true;
   const identity = el('div','round-identity');
-  identity.append(el('strong','','Challenge'),context);
+  identity.append(el('strong','','Challenge'),inputLabel);
   roundBar.append(identity);
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');

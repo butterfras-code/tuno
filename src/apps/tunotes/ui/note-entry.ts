@@ -398,10 +398,12 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     }, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
     placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
-    fitHand() {
-      if (method !== 'fingering') return;
-      if (sliding()) return slide?.fit();
-      hand.configure(fingeringFor(selectedInstrument.instrument,selectedInstrument.valves));
+    fitHand(value: string = selectedInstrument.value) {
+      // A relay can preview the shared chart without changing any player's choice.
+      const item = instruments.find(option => option.value === value);
+      if (!item?.instrument) return;
+      if (item.instrument === 'trombone') return slide?.fit();
+      hand.configure(fingeringFor(item.instrument,item.valves));
       hand.fit();
     },
     get inputLabel() {

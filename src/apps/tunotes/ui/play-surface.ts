@@ -122,10 +122,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     const turnWide = stage.classList.contains('multiplayer-round--turns') && width >= 540 && height < 470 && width >= 1.5 * height;
     stage.classList.toggle('play-stage--turn-wide',turnWide);
     const compact = turnWide || !pairs && width < 700;
-    // Challenge reserves a scene and feedback above the shared input panel.
-    // Switch to the side-by-side layout before that stack runs out of height.
-    const shortHeight = challenge ? 680 : 500;
-    const short = !multiplayer && width >= 700 && height < shortHeight;
+    const short = !multiplayer && width >= 700 && height < 500;
     stage.classList.toggle('play-stage--short',short);
     stage.classList.toggle('play-stage--compact',compact);
     // The staff flexes above the reserved answer rows. Below these sizes the
@@ -134,7 +131,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     const physicalInput = Boolean(stage.querySelector('.note-entry[data-input-method="fingering"], .note-entry[data-input-method="keyboard"]'));
     // Thumb controls need a second row without shrinking their fixed touch targets.
     const inputMinHeight = stage.querySelector('.note-entry .fingering-trigger') ? 800 : 710;
-    const minHeight = turnWide ? 282 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : challenge ? 600 : 560;
+    const minHeight = turnWide ? 282 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : 560;
     const preferredWidth = classroom ? 1000 : 1280;
     const preferredHeight = classroom ? 650 : 800;
     const grow = Math.max(1,Math.min(width/preferredWidth,height/preferredHeight));

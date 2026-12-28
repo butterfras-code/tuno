@@ -383,6 +383,7 @@ const scenes = {
   async elsewhere() { // In Challenge, today's results stay. chromatic-tug-gate.mjs checks a build without this screen.
     const other = await open(preset('trumpet-bb-starter')); await notesMode(other, 'Challenge');
     await other.getByRole('button', { name: 'Start Challenge', exact: true }).click(); await other.getByRole('button', { name: 'Ready', exact: true }).click();
+    await other.getByRole('button', { name: 'Pause', exact: true }).click();
     await other.getByRole('button', { name: 'Finish', exact: true }).click(); await other.locator('.practice-view[data-screen="results"]').waitFor();
     assert.equal(await other.locator('.tug-outro[open]').count(), 0); await other.context().close();
   },

@@ -247,13 +247,13 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 #home.is-playing.music-stand .play-stage.practice-view.challenge-active.challenge-active {
   display: grid; padding: 4px; gap: 4px 6px; min-height: 0;
   grid-template: 'scene scene' minmax(0,1fr) 'feedback feedback' auto 'entry actions' auto / minmax(0,1fr) auto;
-  &:has(.challenge-scene:is([data-phase=playing],[data-phase=countdown])) {
+  &:has(.practice-play > .control-row[hidden]) {
     grid-template-columns: minmax(0,1fr);
     grid-template-areas: 'scene' 'feedback' 'entry';
   }
   > .practice-companion, .practice-play-header, .counts, .practice-help { display: none; }
   .practice-play > .feedback { min-height: 0; }
-  &:not(:has([data-phase=playing],[data-phase=countdown])):not(:has([data-docked])) {
+  &:not(:has([data-docked])) {
     grid-template: 'scene' minmax(0,1fr) 'feedback' auto 'entry' auto 'actions' auto / minmax(0,1fr);
   }
   .note-entry { align-self: center; }

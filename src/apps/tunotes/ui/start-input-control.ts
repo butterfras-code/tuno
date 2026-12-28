@@ -141,7 +141,7 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
   const fit = el('button','control setup-hand','Fit my hand');
   fit.type = 'button';
   fit.prepend(handIcon());
-  fit.addEventListener('click', () => { popover.hidePopover(); entry.fitHand?.(); });
+  fit.addEventListener('click', () => { popover.hidePopover(); toggle.focus({preventScroll:true}); entry.fitHand?.(); });
   instPanel.append(fit);
   const instGrid = el('div', 'input-inst-grid');
   const instHint = el('p', 'muted input-inst-hint', 'Choose an instrument preset in Choose Notes to unlock its chart.');
