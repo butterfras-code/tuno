@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, releaseRunners, requireLocks } from '../scripts/verification-runner.mjs';
+import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, releaseRunners, requireLocks, defaultPool } from '../scripts/verification-runner.mjs';
+import { shard } from '../scripts/shard.mjs';
 import { browserChecks } from '../scripts/browser-checks.mjs';
-import { selectedBrowserPlan, browserJobs, releaseBrowserJobs } from '../scripts/verification-browser.mjs';
+import { selectedBrowserPlan, browserJobs, releaseBrowserJobs, releaseShards } from '../scripts/verification-browser.mjs';
 
 requireLocks();
 const fixture = fileURLToPath(new URL('./fixtures/verification-task.mjs', import.meta.url));
@@ -173,12 +174,19 @@ test('release schedules every browser check and each split section exactly once'
   const plan = selectedBrowserPlan([], {}).plan;
   const jobs = releaseBrowserJobs(plan);
   const splitSections = {
-    'notes-fingering-browser-check.mjs': ['shared', 'horn-f', 'trumpet-bb', 'tuba', 'euphonium', 'violin', 'viola', 'cello', 'double-bass'],
+    'notes-fingering-browser-check.mjs': ['shared', 'horn-f', 'trumpet-bb', 'euphonium', 'violin'],
     'notes-viewport-browser-check.mjs': ['Practice', 'Challenge', 'Pass and Play', 'Side by Side', 'Head to Head', 'display'],
   };
   assert.equal(new Set(jobs.map(job => job.check)).size, jobs.length);
   for (const { engine, file } of plan) {
     const scheduled = jobs.filter(job => job.engine === engine && job.file === file);
+    const parts = releaseShards[file];
+    if (parts) {
+      assert.deepEqual(scheduled.map(job => job.env.TUNO_SHARD).sort(), Array.from({ length: parts }, (_, i) => `${i + 1}/${parts}`));
+      // A check that ignored its part would only do the same work several times over.
+      assert.match(readFileSync(new URL(`../scripts/${file}`, import.meta.url), 'utf8'), /mine/);
+      continue;
+    }
     const expected = splitSections[file] ?? [undefined];
     assert.deepEqual(scheduled.map(job => job.args[1]), expected, `${engine}: ${file}`);
   }
@@ -207,8 +215,8 @@ test('only designated release suites pair engines and keep the exclusive lock', 
   const jobs = releaseBrowserJobs(undefined, { pairEngines: true });
   assert.deepEqual(jobs.map(({ pair, ...job }) => job), releaseBrowserJobs());
   const paired = jobs.filter(job => job.pair);
-  assert.equal(paired.length, 8);
-  for (const file of ['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs']) {
+  assert.equal(paired.length, 12);
+  for (const file of ['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs', 'mic-lab-browser-check.mjs', 'rhythm-delay-browser-check.mjs']) {
     const group = paired.filter(job => job.pair === file);
     assert.ok(group.every(job => job.exclusive && job.file === file));
     assert.deepEqual(group.map(job => job.engine).sort(), ['chromium', 'firefox']);
@@ -254,6 +262,21 @@ test('paired checks honour cancellation and still report the pending queue', asy
   const results = await running;
   assert.deepEqual(results.map(r => r.result), ['cancelled', 'cancelled', 'cancelled']);
   assert.deepEqual(events(env.events).map(e => e.task), ['pair', 'pair']);
+});
+
+test('the parts of a split check hold every scene exactly once', () => {
+  const scenes = Array.from({ length: 11 }, (_, i) => i);
+  const parts = [1, 2, 3].map(part => { const { mine } = shard(`${part}/3`); return scenes.filter(mine); });
+  assert.deepEqual(parts.flat().sort((a, b) => a - b), scenes);
+  assert.deepEqual(scenes.filter(shard('1/1').mine), scenes);
+  for (const wrong of ['0/3', '4/3', 'x', '1']) assert.throws(() => shard(wrong), /TUNO_SHARD/);
+});
+
+test('a task with its own temporary folder still shares the same queue', { skip: !existsSync('/tmp') }, async () => {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `import { defaultPool } from ${JSON.stringify(new URL('../scripts/verification-runner.mjs', import.meta.url).href)}; console.log(defaultPool)`], { env: { ...process.env, TMPDIR: '/var/tmp' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  let output = ''; child.stdout.on('data', data => output += data);
+  await new Promise(resolve => child.on('close', resolve));
+  assert.equal(output.trim(), defaultPool);
 });
 
 test('all independent timing cases run even if one fails', async () => {

@@ -157,8 +157,9 @@ const send = (page, action, extra = {}) => page.evaluate(([action, extra]) => so
 async function launch(teacher, message) {
   const round = await teacher.evaluate(() => { window.told = undefined; return view.round; });
   await send(teacher, 'launch', { closeCurrent: !!await teacher.evaluate(() => view.open), ...message });
-  await teacher.waitForFunction(round => window.view?.round !== round || window.told, round);
-  return teacher.evaluate(() => window.told);
+  // An old page can still be receiving a refresh notice about the round before. That is no answer to this launch.
+  await teacher.waitForFunction(round => window.view?.round !== round || window.told && !/to show the class activity/.test(window.told), round);
+  return teacher.evaluate(round => view.round === round || view.classMode?.held ? window.told : undefined, round);
 }
 /** Reads the printed note and answers it, the way a student would. */
 async function plays(page, notes = 3) {

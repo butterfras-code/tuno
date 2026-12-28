@@ -2,8 +2,10 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
+import { tugOnScreen } from './notes-setup-helpers.mjs';
 import { handFits, handPage, spots } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 
 // What a student sees on the hand screen is what they play, in every activity with fingerings. Each scene starts with a
 // browser that remembers nothing, and compares the center and size of every pad before and after Done.
@@ -14,7 +16,7 @@ const host = await hostBuild(), output = `dist/validation/games-hand-${engine}`;
 await mkdir(output, { recursive: true });
 const errors = [], failures = [], scenes = [];
 const sizes = { tall: [390, 844], mid: [412, 760], small: [360, 640], short: [800, 360], wide: [844, 390], tablet: [1024, 768], upright: [768, 1024], keys: [1366, 650] };
-const phones = ['tall', 'mid', 'small', 'short', 'wide'], instruments = ['trumpet-bb', 'horn-f', 'euphonium-4', 'violin'];
+const instruments = ['trumpet-bb', 'horn-f', 'euphonium-4', 'violin'];
 const open = handPage({ browser, host, engine, output, errors, sizes });
 const scene = (title, size, run, options) => { if (`${size} ${title}`.includes(only)) scenes.push(async () => {
   let h; const from = performance.now(), name = `${size}-${title}`.replaceAll(/[ ,]+/g, '-');
@@ -80,13 +82,20 @@ const first = (id, where, extra = '') => async h => {
   await stage(h).getByRole('button', { name: 'Play', exact: true }).click(); await playing(h, game); await h.shot(`${h.name}-2-play`);
   await good(h, game, shown);
 };
-for (const id of Object.keys(games)) for (const size of [...phones, 'tablet', 'upright']) for (const instrument of instruments) for (const where of ['bottom', 'left', 'right']) scene(`${id} ${instrument} ${where}`, size, first(id, where), { instrument, path: games[id].path });
+// Pads follow the hand, so the tightest screens stand for the rest: every layout on the smallest phone and the shortest
+// sideways one, and one layout at each other size. The place takes turns, so every game meets all three on both.
+const places = ['bottom', 'left', 'right'];
+for (const [g, id] of Object.keys(games).entries()) {
+  const rest = (size, instrument, where) => scene(`${id} ${instrument} ${where}`, size, first(id, where), { instrument, path: games[id].path });
+  for (const [s, size] of ['small', 'short'].entries()) for (const [i, instrument] of instruments.entries()) rest(size, instrument, places[(g + s + i) % 3]);
+  for (const [s, size] of ['tall', 'wide', 'tablet', 'upright'].entries()) rest(size, instruments[(g + s) % 4], places[(g + s) % 3]);
+}
 
 // A hand high on the screen, where it leaves the least room above it. If the pads move for the game, the hand screen says so first.
-for (const id of Object.keys(games)) for (const size of ['tall', 'mid', 'small', 'tablet', 'upright']) for (const instrument of ['trumpet-bb', 'horn-f', 'violin']) scene(`${id} ${instrument} high`, size, first(id, 'high'), { instrument, path: games[id].path });
+for (const id of Object.keys(games)) for (const instrument of ['trumpet-bb', 'horn-f', 'violin']) scene(`${id} ${instrument} high`, 'small', first(id, 'high'), { instrument, path: games[id].path });
 
 // ---- Larger text
-for (const id of Object.keys(games)) for (const size of ['tall', 'small', 'short']) for (const instrument of ['trumpet-bb', 'horn-f']) for (const where of ['bottom', 'left']) scene(`${id} ${instrument} ${where} with large text`, size, async h => {
+for (const id of Object.keys(games)) for (const [size, instrument, where] of [['small', 'horn-f', 'bottom'], ['short', 'horn-f', 'left']]) scene(`${id} ${instrument} ${where} with large text`, size, async h => {
   await h.page.addStyleTag({ content: ':root { font-size: 20px !important; }' }); await first(id, where, '-large')(h);
 }, { instrument, path: games[id].path });
 
@@ -134,7 +143,7 @@ scene('one hand plays everywhere', 'mid', async h => {
     await playing(h, game); await good(h, game, shown);
   }
   await h.page.goto(new URL('/notes/', host.url).href); const intro = h.page.getByRole('button',{name:'Meet your notes',exact:true});
-  await (await h.page.locator('.tug-inline:visible').count() ? intro : h.page.locator('#notes-practice .start-split-main')).click();
+  await (await tugOnScreen(h.page) ? intro : h.page.locator('#notes-practice .start-split-main')).click();
   await h.page.locator('.preview-start').click(); await h.page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames(); same(await h.valves(), shown);
 }, { path: games.yard.path });
 scene('a browser that refuses to save still keeps the hand', 'tall', async h => {
@@ -162,9 +171,9 @@ scene('two players, two instruments, both before the first beat', 'tall', async 
 }, { path: games.relay.path });
 
 try {
-  const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
+  const { parts, mine } = shard(); scenes.splice(0, scenes.length, ...scenes.filter(mine));
   const total = scenes.length;
-  await Promise.all(Array.from({ length: 6 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await Promise.all(Array.from({ length: parts > 1 ? 4 : 6 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];

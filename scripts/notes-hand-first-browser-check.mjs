@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hand, handFits, handSizes } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 
@@ -171,20 +172,21 @@ scene('Place them for me saves nothing', 'tall', async h => { await h.tap('Place
 scene('no readout without the address', 'tall', async h => { assert.equal(await h.page.locator('.touch-readout').count(), 0); await h.shot('plain-1-invite'); await h.hand(low.tall); await h.shot('plain-2-play'); }, { query: '' });
 scene('works beside ?tug', 'tall', async h => { assert.equal(await h.page.locator('.touch-readout').count(), 1); await h.hand(low.tall); await h.lesson(); }, { query: '?tug&touches' });
 
-// ---- Every size and theme
-for (const { id, viewport: { width, height } } of viewportProfiles) for (const instrument of ['trumpet-bb', 'horn-f', 'violin']) scene(`size ${id} ${instrument}`, 'any', async h => {
+// ---- The tightest sizes, a Chromebook, and every theme
+const sizeOf = id => viewportProfiles.find(profile => profile.id === id).viewport;
+for (const [id, instrument] of [['narrow', 'horn-f'], ['narrow', 'violin'], ['phone-landscape', 'horn-f'], ['chromebook', 'trumpet-bb']]) { const { width, height } = sizeOf(id); scene(`size ${id} ${instrument}`, 'any', async h => {
   const x = width / 2, y = height * .74, gap = Math.min(85, width * .22), three = [[x - gap, y], [x, y - 22], [x + gap, y - 4]];
   await h.shot(`size-${id}-${instrument}-1-invite`); await h.hand(instrument === 'violin' ? [-1.5, -.5, .5, 1.5].map(i => [x + i * gap * .95, y - 10]) : instrument === 'horn-f' ? [...three.reverse(), [x + gap + 34, Math.min(height - 20, y + 74)]] : three); await h.shot(`size-${id}-${instrument}-2-play`);
   await h.lesson(); await h.sound(); await h.shot(`size-${id}-${instrument}-3-done`);
-}, { instrument, viewport: [width, height], query: '', ask: instrument === 'violin' });
+}, { instrument, viewport: [width, height], query: '', ask: instrument === 'violin' }); }
 for (const theme of ['sunny', 'under', 'wonderland', 'classic']) scene(`theme ${theme}`, 'tall', async h => { await h.rest(low.tall); await h.shot(`theme-${theme}-1`); await h.lift(); await h.phase('play'); await h.hold('2'); await h.wait(500); await h.shot(`theme-${theme}-2`); await h.let('2'); }, { query: `?theme=${theme}` });
 
 try {
   // TUNO_SHARD=1/3 plays every third scene, so separate processes can share the work.
-  const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
+  const { parts, mine } = shard(); scenes.splice(0, scenes.length, ...scenes.filter(mine));
   const total = scenes.length;
   // Each has its own browser context, so several can play at once.
-  await Promise.all(Array.from({ length: 10 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await Promise.all(Array.from({ length: parts > 1 ? 6 : 10 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];

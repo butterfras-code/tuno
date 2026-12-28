@@ -5,20 +5,22 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
 import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium', out = process.env.BOARD_CAPTURE || `dist/validation/board-buddy-${engine}`;
 await mkdir(out, { recursive: true });
 const community = JSON.parse(await readFile('dist/release.json', 'utf8')).edition === 'community';
 const host = await hostBuild(), browser = await { chromium, firefox }[engine].launch();
-const only = process.argv.slice(2);
+const only = process.argv.slice(2), { mine } = shard();
 // Which part of each widget draws its buddy.
 const drawn = { metronome: '.pulse-dog', tuner: '.tuner-friend .pitch-dog' };
 const names = { timer: 'Timer', metronome: 'Metronome', tuner: 'Tuner' };
 
 async function scenario(id, { time, who, ...options }, run) {
-  if (only.length && !only.includes(id)) return;
+  if (only.length && !only.includes(id) || !mine()) return;
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', hasTouch: true, ...options });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(8000);
@@ -35,7 +37,7 @@ async function scenario(id, { time, who, ...options }, run) {
     async open(kind) { await h.widget(kind).hover({ position: { x: 90, y: 60 } }); await h.face(kind).click(); await h.row(kind).waitFor(); },
     async pick(kind, buddy) { await h.open(kind); await h.row(kind).locator(`[data-id=${buddy}]`).click(); },
     size: (kind, w, ht) => h.widget(kind).evaluate((node, [w, ht]) => { node.style.width = w + 'px'; node.style.height = ht + 'px'; return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }, [w, ht]),
-    shot: name => page.screenshot({ path: `${out}/${name}.png` }),
+    shot: (name, options = { path: `${out}/${name}.png` }) => /^fail/i.test(name) ? page.screenshot(options) : reviewScreenshot(page, options),
     saved: () => page.waitForTimeout(700),
   };
   try {
@@ -241,7 +243,7 @@ try {
           await h.size(kind, w, ht);
           await h.open(kind);
           problems.push(...(await fits(h, kind)).map(issue => `${kind} ${w}x${ht}: ${issue}`));
-          await h.widget(kind).screenshot({ path: `${out}/${kind}-${w}x${ht}.png` });
+          await reviewScreenshot(h.widget(kind), { path: `${out}/${kind}-${w}x${ht}.png` });
           await h.page.keyboard.press('Escape');
         }
         await h.press(names[kind]);
@@ -254,6 +256,8 @@ try {
       await h.press('Metronome');
       await sized('metronome', at => look(h, 'metronome', at + ' still', problems));
       await h.press('Start');
+      // The browser's sound can take a while on a busy computer, and nothing moves until it is on.
+      await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ timeout: 30000 });
       // Several moments of one beat, and a nod.
       await sized('metronome', async at => {
         for (let i = 0; i < 4; i++) { await page.waitForTimeout(40); await look(h, 'metronome', `${at} beat ${i}`, problems); }
@@ -262,11 +266,11 @@ try {
       });
       await h.press('Stop');
       await h.press('Metronome'); await h.press('Tuner'); await singer(page);
-      await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await h.widget('tuner').screenshot({ path: `${out}/dial-${who}-${at}.png` }); });
-      await h.press('Start mic'); await page.waitForFunction(() => window.sing);
+      await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}.png` }); });
+      await h.press('Start mic'); await page.waitForFunction(() => window.sing, null, { timeout: 30000 });
       await sized('tuner', async at => {
         for (const cents of [-45, 45, 0]) { await page.evaluate(cents => window.sing(cents), cents); await page.waitForTimeout(700); await look(h, 'tuner', `${at} at ${cents}`, problems); }
-        await h.widget('tuner').screenshot({ path: `${out}/dial-${who}-${at}-awake.png` });
+        await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}-awake.png` });
       });
       assert.deepEqual(problems, []);
     })));

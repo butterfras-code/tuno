@@ -1,4 +1,4 @@
-import { captureFailure } from './verification-screenshots.mjs';
+import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -232,7 +232,7 @@ try {
             short: controls.filter(({ node, box }) => node.matches('.result-invitation button') && box.height < 47.5).map(({ node }) => node.textContent),
           };
         });
-        await page.screenshot({ path: `${output}/${state}-${id}.png` });
+        await reviewScreenshot(page, { path: `${output}/${state}-${id}.png` });
         if (process.env.MEASURE) { console.log(state, id, JSON.stringify(layout)); continue; }
         assert.ok(layout.wide <= 0, `${state} ${id}: no sideways scrolling`);
         for (const key of ['outside', 'overlap', 'clipped', 'short']) assert.deepEqual(layout[key], [], `${state} ${id}: ${key}`);

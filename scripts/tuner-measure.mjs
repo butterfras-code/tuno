@@ -29,6 +29,8 @@ export const measure = page => page.evaluate(() => {
   const visible = node => node && node.getBoundingClientRect().width > 0;
   const mark = stage.querySelector(dial ? '.tuner-coin-group .tuner-coin' : '.tuner-nose');
   return {
+    // With no pitch the stage hides its marker, so the other numbers mean nothing until it is drawn again.
+    drawn: Boolean(visible(mark)), shown: document.querySelector('.pitch-cents').textContent, tuned: stage.dataset.tuned,
     pitch: read(middle(mark)),
     needle: dial ? read(point(stage.querySelector('.tuner-needle'), .5)) : null,
     enter: band(dial ? '.tuner-enter' : '.tuner-walk'), stay: band(dial ? '.tuner-stay' : '.tuner-walk-edge'),
@@ -36,6 +38,21 @@ export const measure = page => page.evaluate(() => {
     check: visible(stage.querySelector('.tuner-coin-check')), words: document.querySelector('.pitch-unit').textContent,
   };
 });
+/**
+ * One reading taken while a pitch is on screen and has stopped moving. A busy computer can starve a check's
+ * microphone for a moment. A marker that stays away or shows other cents still fails, and so does one drawn in the wrong place.
+ */
+export async function steady(page, cents, label, timeout = 8000) {
+  const end = Date.now() + timeout;
+  for (let last; ;) {
+    const seen = await measure(page), number = Number(seen.shown.replace(/[+−]/, ''));
+    const reads = seen.drawn && seen.shown !== '' && Math.abs(number - Math.abs(cents)) <= 1;
+    if (reads && last && Math.abs(seen.pitch - last.pitch) <= .3) return seen;
+    assert.ok(Date.now() < end, `${label}: no steady pitch, marker ${seen.drawn ? 'drawn' : 'hidden'}, reads "${seen.shown}", not ${Math.abs(cents)}`);
+    last = reads ? seen : undefined;
+    await page.waitForTimeout(30);
+  }
+}
 export const near = (actual, expected, by, message) => assert.ok(Math.abs(actual - expected) <= by, `${message}: ${actual.toFixed(2)}, not ${expected}`);
 
 /** Words, scale and controls stay on the stage, apart from each other and within reach. */

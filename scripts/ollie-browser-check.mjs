@@ -3,6 +3,7 @@ import { chromium, firefox } from './test-browsers.mjs';
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 const dir = process.env.TUNO_EVIDENCE_DIR || 'dist/validation/ollie';
 await mkdir(dir, { recursive: true });
 const bundle = await build({
@@ -55,7 +56,7 @@ try {
             (theme === 'classic' ? 'Classic' : 'Storybook') + '   /   ' + name),
         [theme, name],
       );
-      await p.screenshot({ path: dir + '/' + theme + '-' + name + '.png' });
+      await reviewScreenshot(p, { path: dir + '/' + theme + '-' + name + '.png' });
     };
     async function run(ms, name, bpm, offset = 0) {
       await p.evaluate(
@@ -205,7 +206,7 @@ try {
       }
       document.querySelector('footer').remove();
     }, theme);
-    await p.screenshot({ path: dir + '/' + theme + '-sizes.png' });
+    await reviewScreenshot(p, { path: dir + '/' + theme + '-sizes.png' });
     await p.close();
   }
   assert.deepEqual(errors, []);

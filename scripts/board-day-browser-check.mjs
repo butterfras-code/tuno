@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
+import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { holdCelebrations, verifySurface } from './board-geometry.mjs';
 import jsQR from 'jsqr';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
+import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 
 const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
@@ -13,6 +15,7 @@ const out = process.env.BOARD_CAPTURE || 'dist/validation/day-' + engine,
   video = !!process.env.BOARD_VIDEO;
 await mkdir(out, { recursive: true });
 const size = { width: 1366, height: 768 };
+const { mine } = shard();
 let p;
 const button = (name, scope = p) => scope.getByRole('button', { name, exact: true });
 const label = (name) =>
@@ -25,8 +28,9 @@ async function click(name, scope) {
 }
 const shot = async (id) => {
   await p.evaluate(() => document.fonts.ready);
-  await p.waitForTimeout(220);
-  await p.screenshot({ path: out + '/' + id + '.png' });
+  if (savesPictures()) await p.waitForTimeout(220);
+  const options = { path: out + '/' + id + '.png' };
+  await (/^fail/i.test(id) ? p.screenshot(options) : reviewScreenshot(p, options));
 };
 const menu = () => click('Board menu');
 async function ready() {
@@ -36,6 +40,7 @@ async function ready() {
 }
 async function scenario(id, run, theme = 'sunny', dpr = 1) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
+  if (!mine()) return;
   const ctx = await browser.newContext({
     viewport: size,
     deviceScaleFactor: dpr,
@@ -621,6 +626,12 @@ try {
       hour = 60 * minute;
     const now = () => p.evaluate(() => Date.now());
     const until = async (time) => p.clock.fastForward(time - (await now()));
+    // Long enough for a sound to start or repeat. It repeats on the page's clock; a first one waits on the real one.
+    const silence = async () => {
+      await p.waitForTimeout(150);
+      await p.clock.runFor(1600);
+      await p.waitForTimeout(100);
+    };
     // Returning after the board's own class gap also offers the next class underneath.
     const close = async (control) => {
       await control.click();
@@ -629,12 +640,12 @@ try {
       if (await offer.count()) await offer.click();
       await ready();
       const before = await notes();
-      await p.waitForTimeout(1600);
+      await silence();
       assert.equal(await notes(), before, 'Closing the pop-up ends the sound');
     };
     const quiet = async (before) => {
       await dismissal.waitFor();
-      await p.waitForTimeout(1600);
+      await silence();
       assert.equal(await stop.count(), 0);
       assert.equal(await notes(), before, 'A long-missed finish makes no sound');
     };
