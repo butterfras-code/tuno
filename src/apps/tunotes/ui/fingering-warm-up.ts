@@ -21,11 +21,12 @@ export function fingeringWarmUp(lesson: WarmUpLesson, options: {
   other?: { message: string; label: string; go: () => void };
 }) {
   const { chart } = lesson, dog = animatedUno(), paper = el('div', 'warm-up-paper'), actions = el('div');
-  const showMe = button('Show me', () => { if (!stage.busy) warm.showMe(); });
   const other = el('p', 'warm-up-other', options.other?.message), keep = button(options.other?.label ?? '', () => leave(() => options.other?.go()));
   other.hidden = keep.hidden = !options.other;
-  const alone = actionButton('cta', 'Try it without the lights', () => begin(false)), next = actionButton('cta', options.next.label, () => leave(options.next.go));
-  actions.append(other, alone, next, keep, button('Again', () => begin(true)));
+  // One main way on. Everything else is quieter and comes after it.
+  const next = actionButton('cta', options.next.label, () => leave(options.next.go));
+  next.classList.add('warm-up-next');
+  actions.append(other, next, keep, button('Play again', begin));
   let wrongEnd = false, choices = false, drawn = '', landing: ReturnType<typeof setTimeout> | undefined;
   const later = (act: () => void, ms: number) => { clearTimeout(landing); landing = setTimeout(act, ms); };
   const warm = new FingeringWarmUp(lesson, event => {
@@ -41,15 +42,14 @@ export function fingeringWarmUp(lesson: WarmUpLesson, options: {
   });
   const stage = handStage(chart, {
     label: `${lesson.label} fingering warm-up`, heading: `${lesson.label}. Four notes to try. No score. No clock.`,
-    leave: { label: 'Skip', go: () => leave(options.skip) }, companion: dog, tools: [showMe], actions,
+    leave: { label: 'Skip', go: () => leave(options.skip) }, companion: dog, actions,
     paper: { node: paper, aspect: () => { const [, , width, height] = paper.firstElementChild!.getAttribute('viewBox')!.split(' ').map(Number); return width! / height!; } },
     visible: on => warm.setVisible(on), change: (code, intentional) => warm.change(code, intentional),
-    placed(first) { wrongEnd = false; if (first) begin(true); },
+    placed(first) { wrongEnd = false; if (first) begin(); },
     view() {
-      const first = warm.index === 0 && warm.lights;
+      const first = warm.index === 0;
       const id = [warm.index, warm.missed].join();
       if (id !== drawn) { drawn = id; paper.replaceChildren(warmUpStaff(lesson.notes.map(item => item.pitch), lesson.starter.clef, warm.index, warm.missed)); }
-      showMe.hidden = warm.finished || warm.showing; alone.hidden = !warm.lights; next.classList.toggle('control--alternative', warm.lights);
       const byKeys = stage.placed?.how === 'auto' && !device().touch;
       return {
         text: warm.prompt.text, tone: warm.prompt.tone, keys: warm.prompt.pads, cues: warm.cues, held: warm.held, finished: warm.finished, choices, swap: first, ask: wrongEnd, oneFinger: !first,
@@ -58,14 +58,14 @@ export function fingeringWarmUp(lesson: WarmUpLesson, options: {
     },
   });
   stage.node.classList.add('warm-up');
-  function begin(lights: boolean) {
-    wrongEnd = choices = false; dog.pose('beg'); warm.start(lights); stage.again(); stage.draw();
+  function begin() {
+    wrongEnd = choices = false; dog.pose('beg'); warm.start(); stage.again(); stage.draw();
   }
   function finish() {
     if (!warm.finished) return;
     // Fingers may still be down. Choices wait until they lift.
     if (stage.busy) return later(finish, 150);
-    stage.release(); choices = true; stage.draw(); (alone.hidden ? next : alone).focus({ preventScroll: true });
+    stage.release(); choices = true; stage.draw(); next.focus({ preventScroll: true });
   }
   function leave(go: () => void) {
     // The hand a student placed is the one they play with from now on. This was their hand step, even if they skipped it.

@@ -29,7 +29,7 @@ function hand(lesson: WarmUpLesson) {
     /** Reach the exact shape, then hold it for Practice's own recognition time. */
     hold: (labels: readonly string[]) => { h.up(...warmUp.held.filter(label => !labels.includes(label))); h.down(...labels.filter(label => !warmUp.held.includes(label))); wait(FINGERING_SETTLE_MS); },
     /** Play up to the open note, with the last held note still down. */
-    toOpen: (lights: boolean) => { warmUp.start(lights); while (warmUp.note!.hold.length) h.hold(warmUp.note!.hold); },
+    toOpen: () => { warmUp.start(); while (warmUp.note!.hold.length) h.hold(warmUp.note!.hold); },
   };
   return h;
 }
@@ -56,11 +56,11 @@ test('an open note always follows a held one, and every shape is in the app’s 
   }
 });
 
-for (const lesson of lessons) for (const lights of [true, false]) {
-  const name = `${lesson.value}, ${lights ? 'with' : 'without'} lights`;
+for (const lesson of lessons) {
+  const name = lesson.value;
   test(`${name}: all four notes land with nothing but holding and lifting`, () => {
     const h = hand(lesson);
-    h.warmUp.start(lights);
+    h.warmUp.start();
     for (const note of lesson.notes) { if (note.hold.length) h.hold(note.hold); else { h.up(); wait(OPEN_SEEN_MS); } }
     assert.equal(h.warmUp.finished, true);
     assert.deepEqual(h.events, ['landed', 'landed', 'landed', 'finished']);
@@ -71,14 +71,12 @@ for (const lesson of lessons) for (const lights of [true, false]) {
     'an early lift, before the note was up long': h => { wait(20); h.up(); },
     'a wrong finger, then a lift': h => { h.down(lesson.chart.fingers.map(f => f.label).find(label => !h.warmUp.held.includes(label)) ?? '1'); wait(800); h.up(); },
     'a lift, a new wrong finger, then a lift': h => { h.up(); wait(100); h.down('2'); wait(900); h.up(); },
-    'Show me, then a lift': h => { h.warmUp.showMe(); wait(900); h.up(); },
-    'Show me with the fingers already up': h => { h.up(); h.warmUp.showMe(); },
     'the window losing focus': h => { wait(300); h.blur(); },
     'a hidden tab that comes back': h => { h.blur(); h.warmUp.setVisible(false); wait(5000); h.warmUp.setVisible(true); },
   };
   for (const [route, lift] of Object.entries(routes)) test(`${name}: Open lands by ${route}`, () => {
     const h = hand(lesson);
-    h.toOpen(lights); const open = h.warmUp.index;
+    h.toOpen(); const open = h.warmUp.index;
     lift(h); wait(OPEN_SEEN_MS + OPEN_LIFTED_MS);
     assert.equal(h.warmUp.index, open + 1);
     assert.equal(h.warmUp.held.length, 0);
@@ -88,20 +86,20 @@ for (const lesson of lessons) for (const lights of [true, false]) {
 
 test('resting fingers never skip a note: Open waits until it has been seen, and a held note always needs fingers', () => {
   const h = hand(lessons.find(lesson => lesson.value === 'trumpet-bb')!);
-  h.warmUp.start(true); wait(60_000);
+  h.warmUp.start(); wait(60_000);
   assert.equal(h.warmUp.index, 0, 'no clock');
-  h.toOpen(true); h.up(); wait(OPEN_SEEN_MS - 1);
+  h.toOpen(); h.up(); wait(OPEN_SEEN_MS - 1);
   assert.equal(h.warmUp.index, 2, 'the open note is still being shown');
   wait(1); assert.equal(h.warmUp.index, 3);
   wait(60_000); assert.equal(h.warmUp.index, 3, 'fingers left up do not answer the next note');
-  h.toOpen(true); wait(5000); assert.equal(h.warmUp.index, 2, 'held fingers do not answer an open note');
+  h.toOpen(); wait(5000); assert.equal(h.warmUp.index, 2, 'held fingers do not answer an open note');
   h.blur(); h.warmUp.setVisible(false); wait(60_000);
   assert.equal(h.warmUp.index, 2, 'a hidden note waits');
 });
 
 test('mistakes keep the same note, and a quick tap gets an answer', () => {
   const h = hand(lessons.find(lesson => lesson.value === 'trumpet-bb')!);
-  h.warmUp.start(true);
+  h.warmUp.start();
   assert.equal(h.warmUp.prompt.text, 'Hold 1.');
   h.down('1'); wait(80); h.up();
   assert.equal(h.warmUp.prompt.text, 'Hold it a little longer.');
@@ -111,19 +109,18 @@ test('mistakes keep the same note, and a quick tap gets an answer', () => {
   h.hold(['1']); assert.equal(h.warmUp.prompt.text, 'Keep 1 down. Add 2.');
   h.hold(['1', '2']); assert.equal(h.warmUp.prompt.text, 'Lift both.');
 
-  h.up(); h.warmUp.start(false);
+  h.up(); h.warmUp.start();
   h.down('2'); wait(FINGERING_SETTLE_MS);
-  assert.equal(h.warmUp.prompt.text, 'Not yet. Try again.'); assert.equal(h.warmUp.cues.size, 0);
-  h.up(); h.warmUp.showMe(); assert.equal(h.warmUp.prompt.text, 'Hold 1.'); assert.equal(h.warmUp.cues.get('1'), 'hold');
-  h.hold(['1']); assert.equal(h.warmUp.cues.size, 0, 'help is for one note');
+  assert.equal(h.warmUp.prompt.text, 'Not yet. Lift 2. Hold 1.'); assert.equal(h.warmUp.cues.get('1'), 'hold'); assert.equal(h.warmUp.cues.get('2'), 'lift');
+  h.up(); h.hold(['1']); assert.equal(h.warmUp.index, 1);
   wait(FINGERING_SETTLE_MS); assert.equal(h.warmUp.index, 1, 'the kept finger is not a wrong answer');
   h.hold(['1', '2']); h.up('2'); wait(FINGERING_SETTLE_MS);
-  assert.deepEqual([h.warmUp.prompt.text, h.warmUp.missed], ['Keep going…', false], 'lifting one finger at a time is not a miss');
+  assert.deepEqual([h.warmUp.prompt.text, h.warmUp.missed], ['Lift 1.', false], 'lifting one finger at a time is not a miss');
 });
 
 test('nothing happens after it is closed', () => {
   const h = hand(lessons[0]!);
-  h.toOpen(true); h.up(); h.warmUp.dispose(); const count = h.events.length;
+  h.toOpen(); h.up(); h.warmUp.dispose(); const count = h.events.length;
   wait(5000); assert.equal(h.events.length, count);
 });
 

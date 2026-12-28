@@ -20,3 +20,5 @@
 .warm-up-note.is-done { color: #245f5d; }
 .warm-up-name { fill: currentColor; font: 800 17px var(--font-heading); text-anchor: middle; }
 .warm-up-other { flex-basis: 100%; margin: 0; text-align: center; }
+/* On an upright phone the way on has its own row, and the quieter choices sit under it. */
+@media (orientation: portrait) and (max-width: 600px) { #home .warm-up .warm-up-next { flex: 0 1 340px; } }
