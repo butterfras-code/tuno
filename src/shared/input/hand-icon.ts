@@ -20,5 +20,5 @@ export function markHandControl(button: HTMLButtonElement) {
   button.setAttribute('aria-label',button.title);
   button.setAttribute('aria-haspopup','dialog');
   button.replaceChildren(handIcon());
-  button.classList.add('move-hand');
+  button.classList.add('hand-control');
 }

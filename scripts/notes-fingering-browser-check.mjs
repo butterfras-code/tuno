@@ -369,7 +369,7 @@ async function checkInstrumentLayouts(instruments) {
         const scene = await screen.locator('.challenge-scene').boundingBox();
         const pause = await screen.getByRole('button',{name:'Pause',exact:true}).boundingBox();
         assert.ok(scene.width >= 100 && scene.height >= 80,`Challenge notation needs room: ${profile.id} ${position} ${JSON.stringify(scene)}`);
-        assert.ok(pause.y + pause.height <= profile.viewport.height + 1, `Challenge Pause offscreen: ${profile.id} ${position} ${JSON.stringify(finish)}`);
+        assert.ok(pause.y + pause.height <= profile.viewport.height + 1, `Challenge Pause offscreen: ${profile.id} ${position} ${JSON.stringify(pause)}`);
         const prompt = await screen.locator('.challenge-notation .notehead').getAttribute('transform');
         await screen.getByRole('button',{name:'Pause',exact:true}).click();
         assert.equal(await screen.locator('.challenge-cue').evaluate(cue=>cue===document.activeElement),true);

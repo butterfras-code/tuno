@@ -23,6 +23,19 @@ const scene = (title, size, run, options) => { if (`${size} ${title}`.includes(o
 const close = (a, b, within = 1.5) => assert.ok(a.length === b.length && a.every(([x, y], i) => Math.hypot(x - b[i][0], y - b[i][1]) <= within), JSON.stringify({ a, b }));
 const order = (pads, axis) => pads.slice(0, 3).map(p => p[axis]).every((v, i, all) => !i || v > all[i - 1]) ? 'up' : 'down';
 
+scene('Setup fits the selected instrument before starting', 'tablet', async h => {
+  const { page } = h;
+  await page.locator('.start-split-toggle:visible').click();
+  await page.locator('.input-config-popover').getByRole('button',{name:'Fit my hand',exact:true}).click();
+  await h.phase('rest'); await h.hand(spots(h.instrument,h.size));
+  const preview = await h.pads('.hand-valve');
+  await h.done();
+  assert.equal(await page.locator('.practice-view').getAttribute('data-screen'),'setup');
+  await practice(h);
+  close(await h.valves(),preview);
+  assert.match(await counts(h),/0 attempts/);
+});
+
 // ---- Practice
 const practice = async h => {
   const { page } = h; await h.choose(); await page.locator('#notes-practice .start-split-main').click();

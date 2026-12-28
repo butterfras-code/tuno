@@ -54,7 +54,6 @@ async function run(page,url,label) {
   const countIn=await tail();
   await page.clock.runFor(60);
   assert.notEqual(await tail(),countIn,'tail moves during count-in');
-  await page.clock.resume();
   const dog=await page.locator('.challenge-dog').boundingBox();assert.ok(Math.abs(dog.x+dog.width/2-frame.x-frame.width/2)<1);
   await stableFrame();await save('countdown');
   await page.keyboard.press('a');assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
@@ -67,6 +66,7 @@ async function run(page,url,label) {
   await page.clock.runFor(5100);
   assert.match(await page.locator('#challenge-status').innerText(), /^\d\.\d s$/);
   assert.ok((await bar.boundingBox()).width < width);
+  await page.clock.resume();
   // Read the rendered staff position, never a production answer/debug attribute.
   const answer=async()=>{
     const transform=await page.locator('.staff-panel .notehead').getAttribute('transform');

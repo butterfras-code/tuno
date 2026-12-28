@@ -105,7 +105,18 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       fit = next; track.draw(fit);
       track.node.setAttribute('aria-orientation',fit.edge === 'bottom' ? 'horizontal' : 'vertical');
     }
-    return { edge:next.edge, depth:next.depth };
+    // Continue past first position where there is room. Otherwise stay beside
+    // that end of the rail, clear of both the swipe and the edge gesture area.
+    const bottom = next.edge === 'bottom';
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo,Math.min(hi,v));
+    const x = clamp(next.startX - next.vx*72,b.safe.left+32,b.width-b.safe.right-32);
+    const y = clamp(next.startY - next.vy*72,b.top+30,b.height-b.safe.bottom-32);
+    const beside = Math.hypot(x-next.startX,y-next.startY) < 64;
+    const depth = next.depth + (beside ? 60 : 0);
+    const cx = !bottom && beside ? next.edge === 'left' ? depth-30 : b.width-depth+30 : x;
+    const cy = bottom && beside ? b.height-depth+30 : y;
+    move.style.left = cx-24+'px'; move.style.top = cy-24+'px';
+    return { edge:next.edge, depth };
   }
   function stopPlacing() {
     stopResize?.(); stopResize = undefined;
@@ -133,8 +144,9 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     }
     const play = button('Play',()=>done(swipe),true);
     box.append(el('strong','',"Swipe where you'd like your slide to go."),hint,
-      button('Use default',()=>done()),play);
-    sheet.append(preview.node,box); node.append(sheet);
+      button('Use default',()=>done()),button('Cancel',()=>{ stopPlacing(); resume(); }),play);
+    sheet.append(preview.node,box);
+    (node.closest('#home') ?? document.body).append(sheet);
     sheet.oncancel = e => {e.preventDefault(); done(layouts.get(orientation()));};
     sheet.onpointerdown = e => {
       if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;

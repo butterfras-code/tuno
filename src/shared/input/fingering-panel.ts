@@ -53,6 +53,7 @@ export function createFingeringPanel(node: HTMLElement, options: {
   // ---- Resting a hand. One way in, for every activity.
   let placing: ReturnType<typeof moveHand> | undefined;
   const moveButton = button('Fit my hand', () => startPlacing(options.beforeFit?.() ?? (() => {})));
+  moveButton.classList.add('move-hand');
   markHandControl(moveButton);
   // Reaching for the button must not let a held fingering settle into an answer.
   moveButton.addEventListener('pointerdown', reset);

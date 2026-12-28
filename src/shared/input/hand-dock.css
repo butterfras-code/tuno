@@ -32,7 +32,7 @@
   }
   &:active { box-shadow: none; background: var(--color-tint); }
 }
-#home .move-hand { min-width: 48px; min-height: 48px; touch-action: manipulation; }
+#home .hand-control { min-width: 48px; min-height: 48px; touch-action: manipulation; }
 .fingering-open small { display: block; font-size: 11px; }
 @media (pointer: coarse) {
   #home .fingering-valve kbd, .fingering-open small { display: none; }

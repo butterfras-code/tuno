@@ -19,6 +19,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   const group = el('section','display-settings'); group.append(label,description); options.insertBefore(group,options.children[1] ?? null);
   let stage: HTMLElement | undefined, viewport: HTMLElement | undefined;
   let frame = 0, disposed = false;
+  let readyBounds: {width:number; height:number; top:number} | undefined;
   const header = home.querySelector<HTMLElement>('.notes-workspace-header')!;
   const footer = home.querySelector<HTMLElement>('footer')!;
   const tools = button('Tools', () => {
@@ -53,7 +54,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     home.addEventListener('click',selected);
   }
   const clear = () => {
-    closeTools(); dock?.();
+    closeTools(); dock?.(); readyBounds = undefined;
     home.classList.remove('music-stand');
     for (const name of ['short','hand','compact','display','fold','slim','tight']) home.removeAttribute('data-'+name);
     stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--turn-wide');
@@ -87,7 +88,11 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       const style = getComputedStyle(insets);
       const top = header.getBoundingClientRect().bottom;
       const safe = {left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),bottom:parseFloat(style.paddingBottom)};
-      const hand = dock({...device(),height:home.offsetTop+home.clientHeight,safe,top,
+      // Collapsing navigation at Go must not stretch a calibrated grip, even on a side edge.
+      const screen = device();
+      if (!readyBounds || readyBounds.width !== screen.width || readyBounds.height !== screen.height ||
+          !header.querySelector('.round-bar:not([hidden])')) readyBounds = {...screen,top};
+      const hand = dock({...screen,height:home.offsetTop+home.clientHeight,safe,top:readyBounds.top,
         sideNavigation:innerWidth >= 560 ? {top:home.offsetTop+parseFloat(getComputedStyle(home).paddingTop),width:370} : undefined,
         reading:{width:196,height:118}},schedule,challenge);
       home.toggleAttribute('data-hand',!!hand);

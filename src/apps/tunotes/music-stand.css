@@ -293,6 +293,20 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .challenge-dog p { margin: 2px 0; font-size: clamp(12px,1.5cqw,18px); line-height: 1.2; font-weight: 700; }
     .challenge-dog .treat-progress { font-weight: 400; font-size: clamp(11px,1.35cqw,16px); }
   }
+  /* A narrow page has room below the music instead of beside it. */
+  @container round (width < 450px) and (height >= 275px) {
+    .challenge-scene[data-phase=playing] {
+      .challenge-hud, .challenge-notation, .challenge-dog { grid-column: 1 / -1; }
+      .challenge-time-bar { width: 100%; }
+      .challenge-dog {
+        grid-row: 3; display: grid; grid-template: 1fr 1fr / auto auto;
+        justify-content: center; align-items: end; column-gap: 6px;
+      }
+      .challenge-dog .uno { grid-row: 1 / -1; width: clamp(48px,20cqh,140px); }
+      .challenge-dog p { text-align: left; }
+      .challenge-dog .treat-progress { align-self: start; }
+    }
+  }
   @container round (height < 190px) {
     .challenge-dog .treat-progress { display: none; }
     .challenge-dog p { font-size: 11px; }
@@ -307,11 +321,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 }
 #home.music-stand[data-slim] .play-stage.practice-view.challenge-active.challenge-active {
   grid-template: 'scene' minmax(0,1fr) 'feedback' auto 'entry' auto 'actions' auto / minmax(0,1fr);
-  .challenge-scene[data-phase=playing] {
-    grid-template-columns: minmax(0,1fr) 58px;
-    .challenge-time-bar { width: calc(100% - 58px); }
-  }
-  .challenge-hud:has(.challenge-goal:not([hidden])) { grid-column: 1 / -1; }
+
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #home.is-playing.music-stand:has(.challenge-active [data-docked='bottom']) > .app-header { display: none; }
@@ -321,4 +331,9 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .challenge-interlude { display: flex; flex-flow: row wrap; place-content: center; align-items: center; gap: 4px 16px; height: auto; padding: 4px 8px; }
     .challenge-interlude .muted { margin: 0; text-align: left; }
   }
+}
+
+/* Keep the workspace controls on short phones. The site header returns on Pause. */
+@media (max-height: 700px) and (max-width: 560px) {
+  #home.is-playing.music-stand:has(.practice-view:not(.challenge-active,.class-practice) .practice-play > .staff-panel:not([hidden])) > .app-header:not(:has([role=alert]:not(:empty))) { display: none; }
 }
