@@ -87,6 +87,7 @@ const scenarios = {
     assert.equal(await page.locator('.rc-workspace-shell').isVisible(), false, 'the workshop is put away');
     assert.equal(await page.evaluate(() => document.activeElement.className), 'rc-pad');
     await perform(page, music, tapped(music), { start: 'space' });
+    assert.equal(await page.evaluate(() => window.sounds.filter(s => s.frequency < 200).length), music.sounds.length, 'one audible attack per tap');
     assert.match(await results(page), /You can play it! In time 4 of 4 Quiet rests 1 of 1 .*Finish building to collect them\. Can you write it\?/);
     const saved = await earned(page);
     assert.ok(saved >= 3);
@@ -245,7 +246,15 @@ const scenarios = {
     await btn(page, 'Metronome').click();
     const played = held(music).map(([down, up], i) => i === 1 ? [down + 0.2, up + 0.15] : [down, up]);
     await perform(page, music, played);
-    assert.equal(await page.evaluate(() => window.sounds.length), music.countIn + 2 * music.beats);
+    const live = await page.evaluate(() => window.sounds.map(({ frequency, start, stop }) => ({ frequency, start, stop })));
+    assert.equal(live.filter(s => s.frequency > 900).length, music.countIn + 2 * music.beats);
+    assert.equal(live.length, music.countIn + 2 * music.beats + 2 * played.length);
+    const attacks = live.filter(s => s.frequency < 200);
+    assert.equal(attacks.length, played.length);
+    attacks.forEach(({ start, stop }, i) => {
+      assert.ok(Math.abs(start - live[0].start - (music.countIn + played[i][0]) * beat) < 0.06);
+      assert.ok(Math.abs(stop - start - 0.09) < 0.001);
+    });
     // Listening back: every press where it fell, and nothing pulled onto the beat.
     await page.evaluate(() => { window.sounds = []; });
     await btn(page, 'Hear you, your last take').click();

@@ -96,6 +96,28 @@ export interface TakePlayback {
 export type Scheduled = { readonly duration: number; stop(): void };
 /** The shortest press that can still be heard as a note. */
 const shortestSound = 0.09;
+/** Live taps and replay use the same pitch, independent of the target and the student's timing. */
+function schedulePress(context: BaseAudioContext, sound: ToneSound, onset: number, until: number) {
+  const gain = context.createGain(), release = Math.min(0.012, (until - onset) / 5), level = levels.mf / 2;
+  gain.connect(mixedOutput(context));
+  gain.gain.setValueAtTime(0, onset);
+  gain.gain.linearRampToValueAtTime(level, onset + 0.004);
+  gain.gain.setValueAtTime(level, until - release);
+  gain.gain.linearRampToValueAtTime(0, until);
+  const sources = [53, 65].map(note => createToneSource(context, noteFrequency(note), sound, gain, { startTime: onset, bloom: false }));
+  let remaining = sources.length;
+  for (const source of sources) {
+    source.oscillator.onended = () => { source.dispose(); if (--remaining === 0) gain.disconnect(); };
+    source.oscillator.start(onset); source.oscillator.stop(until);
+  }
+  return sources.map(source => source.oscillator);
+}
+
+export function soundPadPress(context: BaseAudioContext, sound: ToneSound) {
+  const now = context.currentTime;
+  schedulePress(context, sound, now, now + shortestSound);
+}
+
 /** Play a take back in one neutral tone, over the beat it was played to. Nothing is moved onto the beat. */
 export function scheduleTakePlayback(context: BaseAudioContext, take: TakePlayback, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound, start: number): Scheduled {
   const voices: OscillatorNode[] = [], output = mixedOutput(context), clicks = activityClickSettings();
@@ -110,19 +132,7 @@ export function scheduleTakePlayback(context: BaseAudioContext, take: TakePlayba
     const until = Math.min(origin + Math.max(press.up, press.down + shortestSound), next ? origin + next.down : Infinity);
     if (until <= onset) return;
     end = Math.max(end, until);
-    const gain = context.createGain(), release = Math.min(0.012, (until - onset) / 5), level = levels.mf / 2;
-    gain.connect(output);
-    gain.gain.setValueAtTime(0, onset);
-    gain.gain.linearRampToValueAtTime(level, onset + 0.004);
-    gain.gain.setValueAtTime(level, until - release);
-    gain.gain.linearRampToValueAtTime(0, until);
-    const sources = [53, 65].map(note => createToneSource(context, noteFrequency(note), sound, gain, { startTime: onset, bloom: false }));
-    let remaining = sources.length;
-    for (const source of sources) {
-      source.oscillator.onended = () => { source.dispose(); if (--remaining === 0) gain.disconnect(); };
-      source.oscillator.start(onset); source.oscillator.stop(until);
-      voices.push(source.oscillator);
-    }
+    voices.push(...schedulePress(context, sound, onset, until));
   });
   return { duration: end - start, stop() { for (const voice of voices) { try { voice.stop(); } catch { /* Already ended. */ } } } };
 }

@@ -8,7 +8,7 @@ import {
   takeFacts, takeHeadline, targetWorkspace, type PerformFact, type PerformScope, type TakeReading,
 } from '../src/apps/rhythm-craft/perform.ts';
 import { loadPerformSettings } from '../src/apps/rhythm-craft/perform-settings.ts';
-import { craftPlaybackPlan, measurePlan, scheduleTakePlayback } from '../src/apps/rhythm-craft/playback.ts';
+import { craftPlaybackPlan, measurePlan, scheduleTakePlayback, soundPadPress } from '../src/apps/rhythm-craft/playback.ts';
 import { totalMaterialCount } from '../src/apps/rhythm-craft/sharing.ts';
 import { validatePuzzle } from '../src/apps/rhythm-craft/validator.ts';
 import { assessAttempt } from '../src/apps/rhythm-walk/assessment.ts';
@@ -251,12 +251,14 @@ test('playback keeps every press where it fell', () => {
   /** Enough of an audio graph to be connected and scheduled. */
   const box = () => ({ gain: param(), connect() {}, disconnect() {} });
   const audio = {
-    sampleRate: 48000, currentTime: 0, destination: box(), createGain: box, createWaveShaper: box, createPeriodicWave: () => ({}),
+    sampleRate: 48000, currentTime: 3, destination: box(), createGain: box, createWaveShaper: box, createPeriodicWave: () => ({}),
     createOscillator() {
       const entry: { at: number; until?: number } = { at: 0 };
       return { ...box(), frequency: param(), detune: param(), setPeriodicWave() {}, start(at: number) { entry.at = at; started.push(entry); }, stop(until: number) { entry.until = until; } };
     },
   } as unknown as BaseAudioContext;
+  soundPadPress(audio, 'triangle');
+  assert.deepEqual(started.splice(0), [{ at: 3, until: 3.09 }, { at: 3, until: 3.09 }], 'one short octave sounds immediately, without a click');
   const result = scheduleTakePlayback(audio, reading.heard, '4/4', 80, 'triangle', 10);
   // Eight clicks, then two octaves for each press. The early first press moves the beat later instead of being cut.
   const tones = started.slice(8).filter((_, i) => i % 2 === 0), origin = 10 + 0.1 * beat, near = (value: number) => Math.round(value * 1000) / 1000;

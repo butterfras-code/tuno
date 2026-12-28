@@ -74,6 +74,8 @@ The 400 ms limit is Uno234's. A sound shorter than that is checked for its start
 
 ### Listening back
 
+During Tap and Tap + Hold, each recorded press sounds for 90 ms in the same neutral tone as **You**, even with the metronome off. The sound confirms the press without revealing the target or grading it. The starting gesture and count-in taps stay silent.
+
 **Target** plays the puzzle. **You** plays the last take, with every press where it fell and every hold as long as it was. Nothing is moved to the beat. A measured sound delay is taken out, because the student did not cause it. Tap has no lengths, so each tap is a short sound. The take uses one plain pitch and volume, so it cannot be mistaken for the target. **Both** plays one after the other over the same music, with a moving line.
 
 ## What a take proves

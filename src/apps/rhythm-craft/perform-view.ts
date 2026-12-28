@@ -17,7 +17,7 @@ import {
 } from './perform.ts';
 import { createPerformScore } from './perform-score.ts';
 import { loadPerformSettings, savePerformSettings } from './perform-settings.ts';
-import { craftPlaybackPlan, createCraftPlayer, measurePlan, scheduleCraftPlayback, scheduleTakePlayback, type Scheduled } from './playback.ts';
+import { craftPlaybackPlan, createCraftPlayer, measurePlan, scheduleCraftPlayback, scheduleTakePlayback, soundPadPress, type Scheduled } from './playback.ts';
 import { materialCatalog, renderMaterialIcon } from './rewards.ts';
 import { totalMaterialCount } from './sharing.ts';
 import { svgEl } from './staff.ts';
@@ -190,6 +190,7 @@ export function createPerformView(options: PerformViewOptions) {
     },
     opening: () => {},
     started: () => {},
+    strike: () => { if (audio) soundPadPress(audio, options.sound()); },
     tick: (transport, time) => follow(transport.capture.plan, time),
     finish,
   });
