@@ -32,18 +32,26 @@ async function exercise(theme) {
   const state = () => dog.evaluate(node => {
     const attr = selector => node.querySelector(selector).getAttribute('transform');
     const classic = document.documentElement.dataset.theme === 'classic';
+    if (classic) {
+      // One live figure. Blinks come at random and are drawn in the eyes, so gaze is read from the head's other parts.
+      const part=name=>node.querySelector('g[id$="-'+name+'"]'), bone=node.querySelector('.treat');
+      return {pose:node.dataset.pose,head:part('head').getAttribute('transform'),
+        paw:['near-foreleg','far-foreleg'].map(name=>part(name).outerHTML).join().replace(/[a-z]+\d+-/g,''),
+        jaw:part('jaw').innerHTML.replace(/[a-z]+\d+-/g,''),gaze:'',tongue:'',open:part('jaw').getBoundingClientRect().height>12,
+        treat:getComputedStyle(bone).display==='none'?null:bone.getAttribute('transform')};
+    }
     const jaw=node.querySelector('[id$="-mouth"] > path');
     return {pose:node.dataset.pose,head:attr('[id$="-head"]'),
-      paw:classic ? attr('[id$="-near-wrist"]')
-        : [...node.querySelectorAll('[id$="-leg-left"] g[transform]')].map(g=>g.getAttribute('transform')).join(),jaw:jaw.getAttribute('d'),
-      gaze:attr(classic?'[id$="-near-pupil"]':'[id$="-gaze-left"]'),tongue:attr('[id$="-tongue"]'),
-      open:jaw.getBBox().height>(classic?26:70),
+      paw:[...node.querySelectorAll('[id$="-leg-left"] g[transform]')].map(g=>g.getAttribute('transform')).join(),jaw:jaw.getAttribute('d'),
+      gaze:attr('[id$="-gaze-left"]'),tongue:attr('[id$="-tongue"]'),
+      open:jaw.getBBox().height>70,
       treat:getComputedStyle(node.querySelector('.treat')).display === 'none' ? null : attr('.treat')};
   });
   // The page starts a few milliseconds into the paused clock, and that offset decides which
   // animation frames the steps below land on. Begin on a whole frame so every run sees the same ones.
   await tick(16 - await page.evaluate(() => performance.now() % 16));
-  await tick(700);
+  // Classic gets up at the pace of a real dog.
+  await tick(theme === 'classic' ? 1900 : 700);
   assert.ok(await dog.locator('svg').isVisible());
   const seated = await state();
   for (let i=0;i<8;i++) { await answer(); await tick(90); }
@@ -64,16 +72,12 @@ async function exercise(theme) {
   const flight = await state();
   assert.ok(flight.open && flight.treat && flight.treat !== start.treat);
   await answer();
-  if (theme === 'classic') {
-    assert.notEqual(flight.gaze,seated.gaze);
-    assert.notEqual(flight.tongue,seated.tongue);
-  }
   const interrupted = await state();
   assert.equal(interrupted.pose,'happy');
   assert.equal(interrupted.treat,null);
   for (const key of ['head','paw','jaw','gaze','tongue']) assert.equal(interrupted[key],flight[key],key);
   await press('Pause');
-  await tick(650);
+  await tick(theme === 'classic' ? 900 : 650);
   assert.equal((await state()).pose,'rest','old recovery cannot override pause');
   assert.equal((await state()).paw,seated.paw);
   assert.equal((await state()).gaze,seated.gaze);
@@ -95,7 +99,7 @@ async function exercise(theme) {
   const change = async id => {
     await peer.evaluate(value => localStorage.setItem('tuno.theme.v1',value),id);
     await page.locator('html[data-theme='+id+']').waitFor({state:'attached'});
-    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'-12 -10 500 500':'-305 -215 1310 1310');
+    assert.equal(await dog.locator('svg').getAttribute('viewBox'),id==='classic'?'0 0 320 320':'-305 -215 1310 1310');
   };
   const bone = () => dog.locator('.treat > g').first().evaluate(n => {
     const {x,y} = new DOMPoint(0,0).matrixTransform(n.getScreenCTM());
@@ -124,7 +128,7 @@ async function exercise(theme) {
   await tick(90); await change(theme);
   assert.equal((await state()).pose,'happy');
   assert.notEqual((await state()).paw,seated.paw,'preserve partial lift during recovery');
-  await tick(500);
+  await tick(theme === 'classic' ? 900 : 500);
   assert.equal((await state()).paw,seated.paw);
   const smile = await state();
   assert.ok(await dog.evaluate((node,original) => node === original,mounted));
@@ -133,7 +137,7 @@ async function exercise(theme) {
   const contact = await state();
   assert.ok(contact.open);
   const contactOrigin = 'translate(0 0)';
-  const mouth = await dog.locator('[id$="-bite-point"]').evaluate(gesture => {
+  const mouth = await dog.locator(other === 'classic' ? 'g[id$="-treat"]' : '[id$="-bite-point"]').evaluate(gesture => {
     const {x,y} = new DOMPoint().matrixTransform(gesture.getScreenCTM());
     return {x,y};
   });
@@ -145,7 +149,7 @@ async function exercise(theme) {
       // much smaller than the treat, in the drawing's own units.
       const held = (path,x,y,slack) => [0,slack,-slack].some(dy => path.isPointInFill(new DOMPoint(x,y+dy)));
       const classic = document.documentElement.dataset.theme === 'classic';
-      if (['Trooper','Percy','Daisy'].includes(node.dataset.buddy) && !classic) {
+      if (classic || ['Trooper','Percy','Daisy'].includes(node.dataset.buddy)) {
         const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
         return {dog:node.dataset.buddy,inside:[...node.querySelectorAll('[id$="-jaw"] path')].some(path => {
           if (!path.checkVisibility()) return false;
@@ -156,11 +160,10 @@ async function exercise(theme) {
       const uno = node.dataset.buddy === 'Uno';
       const jaw = node.querySelector(uno
         ? '[id$="-mouth"] > path'
-        : node.dataset.buddy==='Ollie' ? '[id$="-Muzzle-and-jaw-Mouth"]'
-        : classic ? '.buddy-jaw > path' : '.buddy-bite > path');
+        : '[id$="-Muzzle-and-jaw-Mouth"]');
       const center = new DOMPoint().matrixTransform(node.querySelector('.treat > g').getScreenCTM());
       const p = center.matrixTransform(jaw.getScreenCTM().inverse());
-      return {inside:jaw.checkVisibility() && held(jaw,p.x,p.y,node.dataset.buddy==='Uno' && !classic ? 14 : 0), dog:node.dataset.buddy,classic,x:p.x,y:p.y};
+      return {inside:jaw.checkVisibility() && held(jaw,p.x,p.y,node.dataset.buddy==='Uno' ? 14 : 0), dog:node.dataset.buddy,x:p.x,y:p.y};
     });
     assert.ok(result.inside,JSON.stringify(result));
   }
@@ -206,16 +209,17 @@ async function exercise(theme) {
     await peer.evaluate(id => localStorage.setItem('tuno.buddy.v1',id),buddy);
     await page.locator('.practice-companion [data-buddy='+buddy+']').waitFor({state:'attached'});
   };
-  const expression = () => dog.evaluate(node => node.dataset.buddy==='Ollie' ? {
+  const flat = async () => await page.locator('html').getAttribute('data-theme') === 'classic';
+  const expression = () => dog.evaluate(node => document.documentElement.dataset.theme==='classic' ? {
+    jaw:[...node.querySelectorAll('g[id$="-jaw"],g[id$="-muzzle"],[id$="-open"]')].map(part=>part.outerHTML).join(),
+    gaze:[...node.querySelectorAll('g[id$="-near-eye"],g[id$="-far-eye"]')].map(eye=>eye.outerHTML),
+  } : node.dataset.buddy==='Ollie' ? {
     jaw:node.querySelector('[id$="-Muzzle-and-jaw-Mouth"]').getAttribute('d'),
     gaze:[...node.querySelectorAll('[id$="-pupil"]')].map(eye=>eye.getAttribute('d')),
-  } : ['Trooper','Percy','Daisy'].includes(node.dataset.buddy) && document.documentElement.dataset.theme!=='classic' ? {
+  } : {
     jaw:[...node.querySelectorAll('[id$="-jaw"] path')].map(path=>path.getAttribute('d')).join(),
     gaze:[...node.querySelectorAll('[id$="-gaze-near"],[id$="-gaze-far"],[id*="-gaze-eye-"]')].map(eye=>eye.getAttribute('transform')),
-  } : ({
-    jaw:node.querySelector('.buddy-jaw').getAttribute('transform'),
-    gaze:[...node.querySelectorAll('.buddy-gaze')].map(eye=>eye.getAttribute('transform')),
-  }));
+  });
   const checkOllieMouth = async open => {
     const mouths=dog.locator('.buddy-face [id$="-Muzzle-and-jaw-Mouth"]');
     assert.equal(await mouths.count(),1);
@@ -223,16 +227,8 @@ async function exercise(theme) {
   };
   const percyArm = () => dog.evaluate(node => {
     // Storybook Percy's foreleg hangs from his ribcage. tests/percy-story.test.mjs follows its joints.
-    const drawn = node.querySelector('[id$="-far-back-place"]');
-    if (drawn) return { attached:true, shoulder:[], toes:drawn.getBoundingClientRect().bottom };
-    const arm = node.querySelector('.buddy-body').querySelector('[id$="-raised-far-foreleg"]');
-    const collar = node.querySelector('.buddy-body').querySelector('[id$="-equipment"]');
-    const upper = arm.querySelector('path');
-    // The far arm overlaps the chest at its shoulder.
-    const attached = upper.getBoundingClientRect().left < collar.getBoundingClientRect().left;
-    const shoulder = upper.getScreenCTM();
-    const toes = arm.querySelector('.offered-paw path:last-child').getBoundingClientRect();
-    return { attached, shoulder:[shoulder.a,shoulder.b,shoulder.c,shoulder.d,shoulder.e,shoulder.f], toes:toes.bottom };
+    const drawn = node.querySelector('[id$="-far-back-place"], g[id$="-far-foreleg"]');
+    return { attached:true, shoulder:[], toes:drawn.getBoundingClientRect().bottom };
   });
   for (const buddy of ['Percy','Trooper','Daisy','Ollie']) {
     await nextTreat(16); await tick(130);
@@ -242,20 +238,10 @@ async function exercise(theme) {
     assert.ok(Math.hypot(switched.x-point.x,switched.y-point.y)<1,buddy+' switch moved the treat');
     const tracking = await expression();
     assert.equal(tracking.gaze.length,2);
-    if (buddy !== 'Ollie' && await page.locator('html').getAttribute('data-theme') === 'classic') {
-      const clipped = await dog.locator('.buddy-gaze').evaluateAll(eyes => eyes.every(eye => {
-        const opening = eye.parentElement;
-        const clip = opening.previousElementSibling;
-        return clip.localName === 'clipPath' && document.getElementById(clip.id) === clip
-          && opening.getAttribute('clip-path') === `url(#${clip.id})`
-          && clip.firstElementChild.getAttribute('d') === clip.previousElementSibling.getAttribute('d');
-      }));
-      assert.ok(clipped, buddy+' must track the treat inside its own stationary eyelids');
-    }
     await tick(230);
     await atMouth();
     const catching = await expression();
-    if (buddy==='Ollie') await checkOllieMouth(true);
+    if (buddy==='Ollie' && !await flat()) await checkOllieMouth(true);
     const raised = buddy==='Percy' && await percyArm();
     assert.notEqual(catching.jaw,tracking.jaw);
     for (const [index,eye] of catching.gaze.entries()) assert.notEqual(eye,tracking.gaze[index]);
@@ -263,7 +249,7 @@ async function exercise(theme) {
     assert.equal(await dog.getAttribute('data-pose'),'happy');
     await tick(500);
     const recovered = await expression();
-    if (buddy==='Ollie') {
+    if (buddy==='Ollie' && !await flat()) {
       await checkOllieMouth(true); // Happy between treats
       await press('Pause');
       await tick(650);
@@ -279,11 +265,9 @@ async function exercise(theme) {
       assert.ok(raised.toes < lowered.toes,'Percy lowers his paw after the catch');
     }
     assert.notEqual(recovered.jaw,catching.jaw);
-    const drawn = ['Trooper','Percy','Daisy'].includes(buddy) && await page.locator('html').getAttribute('data-theme')!=='classic';
-    if (buddy==='Ollie' || drawn) assert.notDeepEqual(recovered.gaze,catching.gaze);
-    else assert.deepEqual(recovered.gaze,['translate(0 0)','translate(0 0)']);
+    assert.notDeepEqual(recovered.gaze,catching.gaze);
     // Storybook Trooper crunches his ice cube before it is gone, and Percy and Daisy their biscuits.
-    if (drawn) await tick(3200);
+    if (buddy!=='Ollie' && !await flat()) await tick(3200);
     assert.equal(await dog.locator('.treat').isVisible(),false);
     await choose('Uno');
   }

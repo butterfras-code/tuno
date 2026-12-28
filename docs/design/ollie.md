@@ -16,6 +16,10 @@
 | Super celebration on Show & Tail | [His daydream](#his-daydream): a tiger twice his size, and then himself again. |
 | Launcher, logos, arcade badges, Yard Guard, fixed game casts and coloring sheets | No selectable seated Ollie at those sites. Yard Guard's pack has Uno, Percy, Daisy and Trooper. The old Yard Pack Ollie illustration no longer supplies a live buddy. |
 
+## His collar
+
+He wears a teal collar with a cream tag and an O on it. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
+
 ## His daydream
 
 He sits up with an idea, puffs himself into a tiger in three breaths, roars, and shrinks back in the middle of it. He goes on roaring with his eyes shut. Then he looks at us, and at his paws, and only then does the message come. The pause before his eyes open is the joke, so shorten anything else first.

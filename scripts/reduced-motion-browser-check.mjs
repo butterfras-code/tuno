@@ -34,8 +34,8 @@ function install() {
       const svg = drawing(), skull = head(svg);
       const solid = node => {
         if (node.closest('defs, clipPath, mask, [id$="tail" i], .buddy-tail, .uno-tail') || !node.checkVisibility({ opacityProperty: true })) return false;
-        // Shading may run past its clip, and a shadow on the floor is not part of him.
-        if (node.parentElement.closest('[clip-path]') || (node.localName === 'ellipse' && !skull.contains(node))) return false;
+        // Shading may run past its clip, except on Classic Ollie, whose chest is shaded right up to his neck, and a shadow on the floor is not part of him.
+        if ((node.parentElement.closest('[clip-path]') && !node.closest('[data-drawing="ollie/classic-beat"] [id$="-torso"]')) || (node.localName === 'ellipse' && !skull.contains(node))) return false;
         const style = getComputedStyle(node);
         return style.fill !== 'none' && Number(style.fillOpacity) > .9;
       };

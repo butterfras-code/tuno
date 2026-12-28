@@ -1,0 +1,19 @@
+// The Classic super toasts: one longer performance for each practice buddy, played by ../../signature.ts.
+import type { Buddy } from '../../../../../shared/theme/buddy.ts';
+import * as Uno from './uno.js';
+import * as Percy from './percy.js';
+import * as Trooper from './trooper.js';
+import * as Daisy from './daisy.js';
+import * as Ollie from './ollie.js';
+
+export interface Toast {
+  /** Length of the performance in ms. */
+  LENGTH: number;
+  /** The moment that stands for all of it with reduced motion. */
+  HELD: number;
+  /** When the message may come, for a toast with an ending to wait for. */
+  REVEAL?: number;
+  /** The whole drawing at a time in ms. `half` is how much floor shows each side of the middle, in its own units. */
+  draw(ms: number, half?: number): string;
+}
+export const toasts: Record<Buddy, Toast> = { Uno, Percy, Trooper, Daisy, Ollie };

@@ -4,7 +4,7 @@
 
 ## Who he is
 
-He is as big as Uno and very athletic: lean, with ribs that show when he barks, a white chest and underbelly, and four white feet. His muzzle is short and dark, his blaze stops between his eyes, and his ears fold down and out. Keep the collar right behind his ears. He is affectionate, a little anxious and a nuzzler. He loves ice cubes, so his treat is one.
+He is as big as Uno and very athletic: lean, with ribs that show when he barks, a white chest and underbelly, and four white feet. His muzzle is short and dark, his blaze stops between his eyes, and his ears fold down and out. Keep the collar right behind his ears. Its blue tag has a T on it. He is affectionate, a little anxious and a nuzzler. He loves ice cubes, so his treat is one.
 
 - Do not draw hands or arms with him. He responds to the student's own press instead.
 - Folded legs show the knee, hide the shin and put one foot out under the haunch. Never outline a limb as its own closed shape.

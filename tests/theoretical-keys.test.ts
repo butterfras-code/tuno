@@ -11,6 +11,7 @@ import { printedSignature } from '../src/apps/tunotes/ui/staff.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
 import { printedAccidentals } from '../src/music/accidentals.ts';
 import { label, parseSpelling, signatureOrder } from '../src/music/spelling.ts';
+import { requireSendable } from '../src/shared/sharing/sending.ts';
 
 const clefs: readonly Clef[] = ['treble', 'bass', 'alto', 'tenor', 'treble-8'];
 /** Every note with at most one sharp or flat has a major key inside the spelling model. */
@@ -123,12 +124,14 @@ test('individual note choices follow a respelling, including F𝄪 and G', () =>
   assert.ok(fitsStorage(natural));
   assert.deepEqual(natural.collection!.exclude, []);
 });
-test('a theoretical range is played and never stored or sent, even when it has no double', () => {
+test('a theoretical range is played, and has no version 1 form, even when it has no double', () => {
   for (const span of [from('G#3'), from('G#3', 3), from('D#4', 5), from('A#3', 15)]) {
     const source = rangeSource(soprano, span), p = runningPreset(source);
     assert.equal(fitsStorage(p), false);
     assert.throws(() => normalizePreset(source), /Invalid/);
-    assert.throws(() => captureRange(p, false, true));
+    const sent = captureRange(p, false, true);
+    assert.deepEqual([sent.source.collection!.version, sent.pool], [2, p.pool.map(pitchLabel)], 'a class or link would get its version 2 form, never other notes');
+    assert.throws(() => requireSendable(sent), /can’t be shared yet/);
     assert.deepEqual(expansionPlan(p), []);
     const stored = normalizePreset(storedSource(source));
     assert.deepEqual(stored.key, conventionalKey(p.key));

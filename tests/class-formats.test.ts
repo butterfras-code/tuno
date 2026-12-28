@@ -6,7 +6,8 @@ import { range, reference, selection } from './musical-model-support.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
 import { normalizePreset, presets, type Preset, type PresetSource } from '../src/apps/tunotes/domain/presets.ts';
-import { captureRange, classNotes, notesAdapter, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
+import { captureRange, notesAdapter, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
+import { openSaved, storedForm } from '../src/apps/tunotes/domain/saved-range.ts';
 import { captureYardRange, yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { classActivities, type ClassActivity } from '../src/shared/classroom/activities.ts';
 import { classFormats, declaredFormats, readDeclaration } from '../src/shared/classroom/formats.ts';
@@ -69,7 +70,7 @@ test('a payload needs exactly the formats that a baseline page would refuse or g
   assert.equal(needs(null, undefined, 'collection', 5, []), '');
 });
 test('a format newer than the list is needed by nobody’s declaration', () => {
-  for (const later of [{ version: 2 }, {}, null, 'one']) {
+  for (const later of [{ version: 3 }, { version: '2' }, {}, null, 'one']) {
     const needs = requiredFormats({ source: { collection: later } });
     assert.deepEqual(needs, ['unregistered']);
     assert.equal(canRead(classFormats, needs), false);
@@ -79,8 +80,20 @@ test('a format newer than the list is needed by nobody’s declaration', () => {
   assert.equal(canRead(undefined, ['range-collection-1']), false);
   assert.equal(canRead(['uncommon-names-1'], ['range-collection-1', 'uncommon-names-1']), false);
 });
-test('class launches of notes still leave the uncommon names out, so they need nothing', () => {
-  for (const name of ['F#', 'C#', 'Gb']) assert.deepEqual(requiredFormats(classNotes(activity(key(name)))), []);
+test('movable Do in Practice needs the uncommon names, because baseline pages check the range first', () => {
+  for (const name of ['F#', 'C#', 'Gb', 'Cb']) {
+    const value = notesAdapter.validate({ ...activity(key(name)), solfege: 'movable' });
+    assert.deepEqual(requiredFormats(value), ['uncommon-names-1'], name);
+    // Games look the notes up without the names' buttons.
+    assert.deepEqual(requiredFormats({ range: gameNotes(key(name), 'movable-do') }), [], name);
+  }
+  assert.deepEqual(requiredFormats(notesAdapter.validate({ ...activity(key('D')), solfege: 'movable' })), []);
+});
+test('a range with double sharps or flats has its own format, which says nothing about version 1', () => {
+  const source: PresetSource = { ...range('F#'), id: 'custom-shared', range: ['F#4', 'F#5'], collection: { version: 1, linked: true, include: ['F𝄪'], exclude: [] } };
+  const value = activity(openSaved(storedForm(source)));
+  assert.deepEqual(requiredFormats(value).sort(), ['range-collection-2', 'uncommon-names-1']);
+  assert.equal(canRead(['range-collection-1', 'uncommon-names-1'], requiredFormats(value)), false);
 });
 
 /** New since the baseline, with the format that `requiredFormats` reports for it. */

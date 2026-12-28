@@ -10,12 +10,10 @@ const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    import {rig} from './src/official/shared/ui/uno/index.js';
-    import {floorPose, catchPose} from './src/official/shared/ui/uno/motion.js';
     import {picture, state, asleep, FRAME} from './src/official/shared/ui/uno/story/acting.js';
     import {animatedUno} from './src/official/shared/ui/expectant-uno.ts';
     import {setTheme} from './src/shared/theme/state.ts';
-    Object.assign(window,{rig,floorPose,catchPose,picture,state,asleep,FRAME,animatedUno,setTheme});
+    Object.assign(window,{picture,state,asleep,FRAME,animatedUno,setTheme});
   `,
   },
   bundle: true,
@@ -59,27 +57,6 @@ try {
       for (const part of ['collar', 'tag', 'blaze', 'skull', 'nose', 'near-wrist', 'haunch-left', 'haunch-right'])
         audit[name][part] = await visible(pose, part);
     }
-    {
-      const actor = rig(true);
-      document.body.append(actor.root);
-      const root = actor.part('torso'),
-        paw = actor.part('near-wrist');
-      for (let i = 0; i <= 90; i++) {
-        const t = i / 90;
-        for (const pose of [floorPose(t, true), floorPose(t, false), catchPose(t, 0, 0)]) {
-          actor.draw(pose);
-          if (
-            root !== actor.part('torso') ||
-            paw !== actor.part('near-wrist') ||
-            /NaN|Infinity|undefined/.test(actor.root.outerHTML)
-          )
-            throw Error('Unstable topology');
-          const silhouette = actor.part('ribcage').firstElementChild.getAttribute('d');
-          if (silhouette !== root.firstElementChild.getAttribute('d')) throw Error('Chest clip diverged');
-        }
-      }
-      actor.root.remove();
-    }
     return audit;
   });
   for (const name of ['seated', 'facing', 'begging']) {
@@ -95,7 +72,8 @@ try {
   // Each transition uses the same bed and camera, including an interrupted rise.
   await page.clock.install({ time: 100000 });
   await page.clock.pauseAt(101000);
-  for (const theme of ['classic', 'sunny']) {
+  // Only Storybook lies on a bed. Classic naps on the floor.
+  for (const theme of ['sunny']) {
     await page.evaluate((theme) => {
       setTheme(theme, false);
       window.nap = animatedUno('', false, 'Uno', 'tuner');
@@ -132,6 +110,7 @@ try {
     );
     document.body.append(...dogs.map((d) => d.node));
     dogs[0].pose('rest', true);
+    dogs[1].pose('rest', true);
     dogs[1].pose('catch');
     dogs[2].pose('wag');
   });
@@ -183,7 +162,7 @@ try {
   assert.ok(await page.evaluate(() => disposed === document.body.innerHTML));
   assert.deepEqual(errors, []);
   console.log(
-    'Both families, face sweep, limb topology, local paints, switching, visibility and disposal passed',
+    'Both families, painted parts, local paints, switching, visibility and disposal passed',
   );
 } finally {
   await browser.close();

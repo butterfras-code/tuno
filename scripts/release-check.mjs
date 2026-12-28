@@ -100,7 +100,8 @@ if (community) {
     'src/official/ui/beat-dog.ts', 'src/official/shared/ui/drummer.ts',
     ...['contract', 'companions', 'beats', 'drummers', 'foremen', 'guards'].map(
       name => `src/official/shared/ui/storybook/${name}.ts`),
-    'src/official/shared/ui/uno/classic.js', 'src/official/shared/ui/uno/neck.js', 'src/official/shared/ui/uno/sternum.js',
+    ...['host', 'uno', 'percy', 'trooper', 'daisy', 'ollie'].map(name => `src/official/shared/ui/classic-pack/${name}.js`),
+    ...['uno', 'percy', 'trooper', 'daisy', 'ollie'].map(name => `src/official/shared/ui/classic-pack/toasts/${name}.js`),
     ...['figure', 'actor', 'acting', 'minute', 'metronome', 'watch', 'drumming', 'on-site', 'stills'].map(
       name => `src/official/shared/ui/uno/story/${name}.js`),
     ...['figure', 'acting', 'minute', 'nap', 'beat', 'guard', 'drum', 'foreman', 'wiggle', 'pet', 'stills'].map(

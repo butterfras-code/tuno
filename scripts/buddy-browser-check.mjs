@@ -64,7 +64,27 @@ try {
     const shapes = new Set();
     for (const id of ids.slice(1)) {
       await pick(peer,id);
-      if (['Trooper','Daisy'].includes(id) && theme!=='classic') {
+      if (theme==='classic') {
+        // One live drawing each. Only the tail keeps the beat, from the same place on the body.
+        shapes.add(await peer.locator('.pulse-dog > svg').evaluate(async svg => {
+          const part = name => svg.querySelector('g[id$="-'+name+'"]');
+          const tail = part('tail'), body = part('torso'), feet = ['near-hind-leg','near-foreleg'].map(part);
+          const planted = () => feet.map(foot => Math.round(foot.getBoundingClientRect().bottom)).join();
+          const reference = planted(), boxes = [];
+          for (const start = performance.now(); performance.now()-start < 850;) {
+            await new Promise(requestAnimationFrame);
+            if (planted()!==reference) throw Error('Moved off the seat');
+            const t = tail.getBoundingClientRect(), b = body.getBoundingClientRect();
+            if (t.left > b.right+2) throw Error('Tail came away from the body');
+            boxes.push([t.top,t.right]);
+          }
+          const range = Math.max(...[0,1].map(i => Math.max(...boxes.map(b=>b[i]))-Math.min(...boxes.map(b=>b[i]))));
+          if (range < svg.getBoundingClientRect().height*.08) throw Error('No visible beat excursion '+range);
+          return svg.dataset.drawing;
+        }));
+        continue;
+      }
+      if (['Trooper','Daisy'].includes(id)) {
         // Storybook Trooper and Daisy are live drawings. The tail swings while the seat stays put.
         shapes.add(await peer.locator('.pulse-dog > svg').evaluate(async svg => {
           const part = (...names) => names.map(name => svg.querySelector('g[id$="-'+name+'"]')).find(Boolean);
@@ -117,6 +137,7 @@ try {
     }
     assert.equal(shapes.size,ids.length-1,'Each buddy has its own tail silhouette');
 
+    if (theme==='classic') continue;
     // Alternate the curl on the seated side. Mirroring would cross the paws.
     const bodyButton = peer.locator('.pet-body');
     await bodyButton.press('Enter');
@@ -173,7 +194,7 @@ try {
       for(const id of ids){
         await pick(page,id,shortcut);
         assert.equal(await dog.getAttribute('data-buddy'),id);
-        assert.equal(await dog.locator('.buddy-face').count(),id==='Uno'||(['Trooper','Percy','Daisy'].includes(id)&&theme!=='classic')?0:1);
+        assert.equal(await dog.locator('.buddy-face').count(),id==='Ollie'&&theme!=='classic'?1:0);
         assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
         assert.deepEqual(await state(),before);
         assert(await original.evaluate(node=>node.isConnected));
@@ -217,6 +238,12 @@ try {
   // Exercise the visible sleeper, not the seated SVG hidden behind it.
   const nap = page.locator('.pitch-dog[data-buddy=Ollie][data-pose=sleep] > img');
   const checkNap = async family => {
+    if (family==='Classic') {
+      // One live drawing, asleep or awake.
+      const cat = page.locator('.pitch-dog[data-buddy=Ollie][data-pose=sleep] > svg[data-drawing="ollie/classic"]');
+      await cat.waitFor();
+      return;
+    }
     await nap.waitFor();
     await nap.evaluate(async (img,family)=>{
       await img.decode();
@@ -246,7 +273,7 @@ try {
     await checkNap(family);
     await reviewScreenshot(page,{path:out+'/ollie-sleep-'+theme+'.png'});
     await page.getByRole('button',{name:'Wake Ollie!'}).click();
-    await page.locator('.pitch-dog[data-pose=rest] .buddy-face [id$="-'+family+'-Head"]').waitFor();
+    await page.locator(theme==='classic'?'.pitch-dog[data-pose=rest] svg[data-drawing="ollie/classic"]':'.pitch-dog[data-pose=rest] .buddy-face [id$="-Storybook-Head"]').waitFor();
     await page.getByRole('button',{name:'Stop listening',exact:true}).first().click();
     await checkNap(family);
   }

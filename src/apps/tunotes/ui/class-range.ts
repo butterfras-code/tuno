@@ -1,11 +1,12 @@
 import { button, el } from '../../../shared/ui/components.ts';
-import { defaultPreset, catalogInstrumentId, instruments, findPresetSource, normalizePreset, type Preset } from '../domain/presets.ts';
+import { defaultPreset, catalogInstrumentId, instruments, findPresetSource, type Preset } from '../domain/presets.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { unreadMessages } from '../persistence/unread.ts';
 import { captureRange, type RangeSelection } from '../sharing.ts';
 import { rangePicker } from './range-picker.ts';
 
+import { openSaved } from '../domain/saved-range.ts';
 import { personalChoice, personalRange, rememberRange, restoredPreset, staysHere } from '../persistence/class-range.ts';
 export { personalRange };
 
@@ -20,6 +21,7 @@ export function personalRangePicker(
   store: NotesStore,
   current: () => RangeSelection | undefined,
   choose: (range: RangeSelection) => void,
+  written = false,
 ) {
   function use(preset: Preset, signature: boolean) {
     const range = captureRange(preset, false, signature);
@@ -30,13 +32,13 @@ export function personalRangePicker(
     'class-',
     (id, _adaptive, signature) => {
       const preset = findPresetSource(id, store.data.customPresets, 'catalog');
-      if (preset) use(normalizePreset(preset), signature);
+      if (preset) use(openSaved(preset), signature);
     },
     {
       current: () => current()?.source ?? defaultPreset,
-      apply: (s, signature) => use(normalizePreset(s), signature),
+      apply: (s, signature) => use(openSaved(s), signature),
       saved: () => store.myRanges(),
-      refuses: source => staysHere(store, source),
+      refuses: source => staysHere(source, written),
       unread: () => unreadMessages(store.data, brandNames.tunotes),
       showKeySignature: () => !!current()?.showKeySignature,
     },
@@ -52,20 +54,20 @@ export function personalRangePicker(
   };
 }
 
-/** The student's own choice when no class can read it. */
-function waiting(store: NotesStore) {
+/** The student's own choice when this activity cannot use it. */
+function waiting(store: NotesStore, written: boolean) {
   const profile = store.profile(), id = profile?.defaultPresetId ?? store.data.configuration.presetId;
   const choice = personalChoice(store);
   // With Chromatic Tug open, a saved range goes by the name that its owner gave it.
   const source = (choice && store.tugRanges ? restoredPreset(store, choice) : choice?.range.source) ?? findPresetSource(id, store.data.customPresets, 'catalog');
-  return source && staysHere(store, source) ? source.name : undefined;
+  return source && staysHere(source, written) ? source.name : undefined;
 }
-export function chooseClassRange(store: NotesStore, label: string, proceed: (range: RangeSelection) => void, direct = false) {
+export function chooseClassRange(store: NotesStore, label: string, proceed: (range: RangeSelection) => void, direct = false, written = false) {
   const node = el('section', 'card class-range'),
     summary = el('p');
-  let selected = personalRange(store);
+  let selected = personalRange(store, written);
   const instrument = savedInstrument();
-  const kept = selected ? undefined : waiting(store);
+  const kept = selected ? undefined : waiting(store, written);
   const refresh = () => {
     summary.textContent = selected
       ? [!selected.source.instrument && instrument?.name, selected.source.name].filter(Boolean).join(' · ')
@@ -81,6 +83,7 @@ export function chooseClassRange(store: NotesStore, label: string, proceed: (ran
       if (direct) proceed(range);
       else refresh();
     },
+    written,
   );
   const change = button('Change', picker.open);
   const start = button(

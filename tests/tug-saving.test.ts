@@ -150,7 +150,7 @@ test('a full list refuses another range, still plays the working one, and change
   store.update(value => { value.configuration.selfPaced = value.configuration.selfPaced; }); await store.flush();
   assert.equal(store.durable, true); assert.equal(store.export(), before); await store.close();
 });
-test('the last range comes back exactly for a guest, and never as a class range', async () => {
+test('the last range comes back exactly for a guest, and reaches a class whole when it can be sent', async () => {
   const values = new Map<string, string>(); (globalThis as any).localStorage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
   try {
     const { store } = await connected();
@@ -161,7 +161,8 @@ test('the last range comes back exactly for a guest, and never as a class range'
       assert.equal(back.id, workingRange, 'not the student’s other custom range'); assert.equal(labels(back), labels(working)); assert.equal(back.collection!.version, version);
       const saved = openSaved(store.savePreset(storedForm(source), 'Mine')); rememberRange(store, saved, true);
       back = restoredPreset(store, personalChoice(store)!); assert.deepEqual([back.id, back.name, labels(back)], [saved.id, 'Mine', labels(saved)]);
-      if (version === 2) assert.equal(personalRange(store), undefined);
+      if (version === 2) assert.equal(personalRange(store, true), undefined);
+      else assert.deepEqual([personalRange(store, true)!.pool, personalRange(store, false)!.pool], [working.pool.map(pitchLabel), working.pool.map(pitchLabel)], 'a class gets the student’s own notes');
       store.removePreset(saved.id); assert.equal(restoredPreset(store, personalChoice(store)!).id, workingRange);
     }
     rememberRange(store, openSaved(storedForm({ ...fMajor(), instrument: 'trumpet-bb' })), true);

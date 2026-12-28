@@ -128,14 +128,14 @@ test('a saved round answered with partners reads back', () => {
   const notes = saved.profiles[0]!.contexts[0]!.notes['E♯5']!;
   assert.ok(notes.length && notes.every(row => row.correct && spelling(row.answer as Spelling) === 'E♯'));
 });
-test('a range with a double accidental is played, and never stored or sent', () => {
+test('a range with a double accidental is played, and never stored or sent as version 1', () => {
   const preset = exercise('F##4 G#4'), store = new NotesStore({ getItem: () => JSON.stringify({ ...emptySnapshot(), profiles: [{ id: 'p1', name: 'Seat 1', results: [], contexts: [], defaultPresetId: 'treble-staff' }] }), setItem: () => {}, removeItem: () => {} });
   const round = new Practice(preset, true, () => 0, seeded()); round.answer(round.token, round.pitch);
   const before = serialize(store.data);
   store.observe('p1', preset, round.last!);
   assert.equal(serialize(store.data), before);
   assert.ok(!fitsStorage(preset) && fitsStorage(exercise('E#4')));
-  assert.throws(() => captureRange(preset, false, true), /F𝄪 needs a double accidental/);
+  assert.throws(() => captureRange(preset, false, true), /same notes/);
   assert.throws(() => storable(parsePitch('Bbb4')), /B𝄫 needs a double accidental/);
 });
 

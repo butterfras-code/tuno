@@ -4,12 +4,15 @@
 
 /* The enlarged instrument extends above the tap box on tall layouts.
    Keep the head/body boundary at 48% and the neighboring tempo dial clear. */
-.pet-tempo > .pulse-dog[data-buddy="Uno"] + .pet-head {
-  top: -3%; height: 51%; left: 16%; width: 66%;
-}
+/* Classic heads are big and each sits a little differently. The tap area follows the ears and muzzle. */
+html[data-theme="classic"] .pet-tempo > .pulse-dog + .pet-head { top: -3%; height: 60%; left: 14%; width: 74%; }
+html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Percy"] + .pet-head { left: 2%; width: 86%; }
+html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Daisy"] + .pet-head { left: 16%; width: 78%; }
+html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Ollie"] + .pet-head { left: 9%; width: 71%; }
+html[data-theme="classic"] .pet-tempo > .pulse-dog ~ .pet-body { top: 57%; height: 43%; }
 /* Storybook Uno carries his head lower and a little to the left, so the boundary moves with it. */
 html:not([data-theme="classic"]) .pet-tempo > .pulse-dog[data-buddy="Uno"] + .pet-head {
-  height: 59%; left: 14%; width: 66%;
+  top: -3%; height: 59%; left: 14%; width: 66%;
 }
 html:not([data-theme="classic"]) .pet-tempo > .pulse-dog[data-buddy="Uno"] ~ .pet-body {
   top: 56%; height: 44%;

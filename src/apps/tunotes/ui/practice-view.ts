@@ -31,7 +31,7 @@ import { markWarmUpSeen, warmUpUnneeded } from '../persistence/fingering-warm-up
 import { notePreview } from './note-preview.ts';
 import { beginnerPreview } from '../engine/preview.ts';
 import type { PreviewExposure } from './note-preview.ts';
-import { fingerprint, fitsStorage } from '../domain/presets.ts';
+import { fingerprint } from '../domain/presets.ts';
 import { storedForm } from '../domain/saved-range.ts';
 import { savedContext } from '../persistence/operations.ts';
 import type { Context } from '../persistence/store.ts';
@@ -40,7 +40,7 @@ import { animatedUno } from './notes-uno.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { soloSetup, localData } from './setup.ts';
-import { clefForPitch, instruments, type Preset } from '../domain/presets.ts';
+import { receivedRange, clefForPitch, instruments, type Preset } from '../domain/presets.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import type { Letter } from '../domain/notation.ts';
 import { typedAccidental } from '../domain/keyboard-guidance.ts';
@@ -964,7 +964,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   function currentRange() {
     if (!setup.hidden && tug && !tug.valid()) throw new Error('Fix your notes before sharing.');
     const preset = setup.hidden && session ? session.preset : editing();
-    if (preset && !fitsStorage(preset)) throw new Error('These notes can’t be shared yet. Choose a range without double sharps or flats.');
     if (preset) return captureRange(preset, session && setup.hidden ? session.adaptive : tug?.adaptive() ?? useAdaptation,
       (!setup.hidden && tug ? tug.signature() : store.data.configuration.showKeySignature) ?? false);
   }
@@ -1002,7 +1001,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         answers.solfege.setSystem(value.solfege);
       }
       const range = value.ranges[0]!;
-      const id = range.source.id === 'custom-shared' ? 'custom-shared-solo' : range.source.id;
+      const id = range.source.id === 'custom-shared' ? receivedRange : range.source.id;
       if (id.startsWith('custom-shared')) store.transientPreset(id);
       store.data.configuration.showKeySignature = range.showKeySignature;
       guestAdaptive = range.adaptive; linkedIntro = value.intro; pace = value.pace; auto = value.auto ?? auto;

@@ -1,6 +1,7 @@
 import type { Act } from '../../../shared/ui/celebration.ts';
 import { buddies, type Buddy } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
+import { toasts } from './classic-pack/toasts/index.ts';
 import { animatedUno } from './expectant-uno.ts';
 import { HELD, LENGTH as ZOOMIES, zoomies } from './daisy/zoomies.js';
 import { BOX, cast, dream, HELD as ROAR, LENGTH as DREAM, REVEAL } from './ollie/dream.js';
@@ -146,7 +147,39 @@ function bigTreat(): Act {
   };
 }
 
-// The stock celebration: three treats. Classic uses it too, because it has none of the scenes above.
+// Classic has a performance of its own for every buddy, each a drawing that depends only on its time.
+function toast(id: Buddy): Act {
+  const { LENGTH: length, HELD: held, REVEAL: reveal = 0, draw } = toasts[id];
+  const art = actor(draw(reduced.matches ? held : 0));
+  delete art.root.dataset.uno;
+  // Biscuits, dust and Daisy come and go past the edge of the drawing. The stage does the cropping.
+  art.root.style.overflow = 'visible';
+  const box = (art.root as unknown as SVGSVGElement).viewBox.baseVal;
+  const node = document.createElement('div');
+  node.className = 'wide-act';
+  node.style.setProperty('--tall', String(box.height / box.width));
+  node.append(art.root);
+  let began = 0;
+  const film = ticker(node, (now) => {
+    const t = Math.min(length, now - began);
+    // Uno's biscuit and Daisy come from beyond the edge of whatever screen they are on.
+    const scale = Math.min(node.clientWidth / box.width, node.clientHeight / box.height);
+    art.draw(draw(reduced.matches ? held : t, scale ? innerWidth / 2 / scale : undefined));
+    return !reduced.matches && t < length;
+  });
+  return {
+    node,
+    duration: reduced.matches ? 5000 : length + 300,
+    reveal: reduced.matches ? 0 : reveal,
+    start() {
+      began = performance.now();
+      film.request();
+    },
+    dispose: film.dispose,
+  };
+}
+
+// The stock celebration: three treats, for a Storybook buddy without a scene above.
 function encore(id: Buddy): Act {
   const dog = animatedUno('signature-', false, id);
   let cues: number[] = [];
@@ -182,6 +215,7 @@ const own = (id: Buddy) => specials[id].map((act) => performances[act]).find(Boo
 export const signatures: readonly Buddy[] = buddies.filter(own);
 
 export function signature(id: Buddy): Act {
-  const act = getTheme() === 'classic' ? undefined : own(id);
+  if (getTheme() === 'classic') return toast(id);
+  const act = own(id);
   return act ? act() : encore(id);
 }
