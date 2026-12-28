@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { createDefaultRunner } from './runner.mjs';
+import { estimateSmartMinutes, inTurn, usualMinutes } from './turns.mjs';
 import {
   atomicWriteFile,
   atomicWriteJson,
@@ -226,6 +227,7 @@ export function createVerifydServer({
   runner,
   gitPollDev = defaultGitPollDev,
   isPublished = commitIsPublished,
+  estimateMinutes = estimateSmartMinutes,
   now = () => Date.now(),
 } = {}) {
   const dirs = ensureLayout(home);
@@ -343,7 +345,7 @@ export function createVerifydServer({
       lastGreenDev: state.lastGreenDev,
       activeJob: activeJob ?? remoteRunning[0] ?? null,
       activeJobs: runningJobs,
-      queuedJobs: state.jobs.filter(job => job.status === 'queued').slice().reverse(),
+      queuedJobs: inTurn(state.jobs),
       recentJobs: state.jobs.slice(0, 50),
       previews: hub.list(),
       workers: getWorkersList(),
@@ -402,6 +404,7 @@ export function createVerifydServer({
       dashboardUrl,
       previewUrl,
       queuedAt: tsIso,
+      estimateMinutes: usualMinutes(kind),
       startedAt: null,
       finishedAt: null,
       elapsedMs: null,
@@ -630,6 +633,7 @@ export function createVerifydServer({
     persist();
     broadcast('job:queued', job);
     setImmediate(() => { void processQueue(); });
+    void improveEstimate(job);
 
     return {
       jobId: job.id,
@@ -642,6 +646,15 @@ export function createVerifydServer({
       previewUrl: job.previewUrl,
       supersededJobIds,
     };
+  }
+
+  /** Runs beside the queue, so that queueing stays instant. The usual time for the kind of job counts until then. */
+  async function improveEstimate(job) {
+    const minutes = await estimateMinutes(job, repoPath);
+    if (closing || minutes === null || job.status !== 'queued') return;
+    job.estimateMinutes = minutes;
+    persist();
+    broadcast('job:queued', job);
   }
 
   function scheduleGraceWake(delayMs) {
@@ -658,8 +671,7 @@ export function createVerifydServer({
     const idleRemote = hasAvailableRemoteWorker({ idleOnly: true });
     let shortestWait = null;
 
-    for (const job of state.jobs.slice().reverse()) {
-      if (job.status !== 'queued') continue;
+    for (const job of inTurn(state.jobs)) {
       if (job.preferRemote && (job.attempts || 0) === 0 && idleRemote) {
         const ageMs = ts - Date.parse(job.queuedAt || '');
         const remaining = Number.isFinite(ageMs) ? remoteClaimGraceMs - ageMs : remoteClaimGraceMs;
@@ -719,6 +731,11 @@ export function createVerifydServer({
         }
 
         const wasAborted = activeController.signal.aborted;
+        if (closing && wasAborted && !next.supersededBy && outcome?.status !== 'passed') {
+          // Stopping the service interrupts the job; it does not answer it. It runs again after the restart.
+          persist();
+          break;
+        }
         const finalStatus = wasAborted && outcome?.status !== 'passed'
           ? 'cancelled'
           : (outcome?.status || 'failed');
@@ -856,10 +873,7 @@ export function createVerifydServer({
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
     }
 
-    const candidates = state.jobs
-      .slice()
-      .reverse()
-      .filter(job => job.status === 'queued' && job.remoteEligible && !job.pinnedToHub);
+    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub);
     // Prioritize split legs marked preferRemote before general PR jobs.
     const next = candidates.find(job => job.preferRemote) ?? candidates[0] ?? null;
     if (!next) {
@@ -1419,6 +1433,10 @@ export function createVerifydServer({
     const leaseCheckInterval = Math.max(50, Math.min(2000, Math.floor(effectiveLeaseMs / 4)));
     leaseTimer = setInterval(() => { checkLeases(); }, leaseCheckInterval);
     leaseTimer.unref?.();
+
+    // Another computer keeps working through a restart here. Give it time to report before taking its job back.
+    for (const job of state.jobs) if (job.status === 'running') job.leaseExpiresAt = now() + effectiveLeaseMs;
+    if (state.jobs.some(job => job.status === 'queued')) setImmediate(() => { void processQueue(); });
 
     if (watchDev) {
       watchTimer = setInterval(() => { void pollDevOnce(); }, watchIntervalMs);

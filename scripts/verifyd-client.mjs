@@ -146,30 +146,46 @@ export async function syncEvidenceCache({
   return summary;
 }
 
-/** Waits for every job to end, then says how each went. A failed job shows the end of its log. */
-async function waitForJobs(ids, { baseUrl, token, fetchImpl, stdout, pollMs }) {
+/**
+ * Waits for jobs and says how each went. A failed check ends the wait at once, with the end of its log, while the job
+ * goes on; `toEnd` waits for the whole job instead.
+ */
+async function waitForJobs(ids, { baseUrl, token, fetchImpl, stdout, pollMs, toEnd = false }) {
+  const waiting = new Set(ids);
+  const showLog = async id => {
+    const log = await fetchImpl(`${baseUrl}/api/jobs/${id}/log?tail=12000`, { headers: authHeaders(token) });
+    if (log.ok) stdout(await log.text());
+  };
   let passed = true, misses = 0;
-  for (const id of ids) {
-    let job;
-    for (;;) {
+  while (waiting.size) {
+    for (const id of [...waiting]) {
       let res;
       try { res = await fetchImpl(`${baseUrl}/api/jobs/${id}`, { headers: authHeaders(token) }); } catch { /* Restarting, perhaps. */ }
       if (res?.status === 404) throw new Error(`The daemon no longer has job ${id}.`);
-      if (res?.ok) {
-        misses = 0;
-        job = await res.json();
-        if (['passed', 'failed', 'cancelled'].includes(job.status)) break;
-      } else if (++misses > 40) throw new Error(`The daemon at ${baseUrl} stopped answering while job ${id} was waiting.`);
-      await delay(pollMs);
+      if (!res?.ok) {
+        if (++misses > 40) throw new Error(`The daemon at ${baseUrl} stopped answering while job ${id} was waiting.`);
+        continue;
+      }
+      misses = 0;
+      const job = await res.json();
+      const progress = job.progress ?? {};
+      if (!['passed', 'failed', 'cancelled'].includes(job.status)) {
+        if (toEnd || job.status !== 'running' || !progress.failed) continue;
+        const done = progress.passed + progress.failed;
+        stdout(`${job.kind} has a failure after ${done} of ${progress.total} checks, and is still running on ${job.workerName}.`);
+        for (const { check, tail } of progress.failures ?? []) stdout(`\n${check} failed${tail ? `:\n${tail}` : ''}`);
+        if (!progress.failures?.length) await showLog(id);
+        stdout(`\nStart on this now. Queueing a commit with the fix replaces this job. To wait for the rest instead: npm run verify:status -- ${id}`);
+        return false;
+      }
+      waiting.delete(id);
+      const minutes = job.elapsedMs ? ` in ${(job.elapsedMs / 60_000).toFixed(1)} minutes` : '';
+      stdout(`${job.kind} ${job.status}${minutes} on ${job.workerName || 'no computer'}: ${progress.passed ?? 0} passed, ${progress.reused ?? 0} of them reused, ${progress.failed ?? 0} failed${job.error ? `. ${job.error}` : ''}`);
+      if (job.status === 'passed') continue;
+      passed = false;
+      if (job.status === 'failed') await showLog(id);
     }
-    const minutes = job.elapsedMs ? ` in ${(job.elapsedMs / 60_000).toFixed(1)} minutes` : '';
-    stdout(`${job.kind} ${job.status}${minutes} on ${job.workerName || 'no computer'}: ${job.progress?.passed ?? 0} passed, ${job.progress?.reused ?? 0} of them reused, ${job.progress?.failed ?? 0} failed${job.error ? `. ${job.error}` : ''}`);
-    if (job.status === 'passed') continue;
-    passed = false;
-    if (job.status === 'failed') {
-      const log = await fetchImpl(`${baseUrl}/api/jobs/${id}/log?tail=12000`, { headers: authHeaders(token) });
-      if (log.ok) stdout(await log.text());
-    }
+    if (waiting.size) await delay(pollMs);
   }
   return passed;
 }
@@ -241,6 +257,10 @@ export async function runClient(argv = [], {
     }
     if (values.wait) data.passed = await waitForJobs(data.jobIds ?? [data.jobId], { baseUrl, token, fetchImpl, stdout, pollMs });
     return data;
+  }
+
+  if (command === 'status' && positionals[0]) {
+    return { passed: await waitForJobs([positionals[0]], { baseUrl, token, fetchImpl, stdout, pollMs, toEnd: true }) };
   }
 
   if (command === 'status') {
