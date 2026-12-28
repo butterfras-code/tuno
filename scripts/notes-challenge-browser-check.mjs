@@ -61,6 +61,15 @@ async function run(page,url,label) {
   assert.match(await page.locator('#challenge-status').innerText(), /^\d+ s$/);
   assert.equal(await button(page,'Finish').isVisible(),false);
   assert.equal(await page.locator('.interaction-selector').isVisible(),false);
+  const original = page.viewportSize();
+  await page.setViewportSize({width:844,height:390});
+  await page.clock.runFor(150);
+  const paper = await page.locator('.challenge-scene').boundingBox();
+  const keys = await page.locator('.note-entry:visible').boundingBox();
+  assert.ok(paper.x + paper.width <= keys.x + 1, 'Landscape answers stay beside the music');
+  await stableFrame();
+  await page.setViewportSize(original);
+  await page.clock.runFor(150);
   const bar = page.locator('.challenge-time-bar');
   const width = (await bar.boundingBox()).width;
   await page.clock.runFor(5100);

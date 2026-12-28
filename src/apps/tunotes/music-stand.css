@@ -114,9 +114,11 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     }
   }
   &[data-fold]:not([data-short]) {
-    .play-stage > .practice-companion { height: 60px; }
-    .practice-companion .uno { width: 52px; }
-    .practice-companion .treat-progress { display: none; }
+    &[data-compact] {
+      .play-stage > .practice-companion { height: 60px; }
+      .practice-companion .uno { width: 52px; }
+      .practice-companion .treat-progress { display: none; }
+    }
     .practice-play-header { margin: 0; }
     .practice-help summary { font-size: 13px; }
     .horn-side { margin: 0; font-size: 12px; }
@@ -178,7 +180,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 }
 /* A dedicated 44px lane keeps the picker outside both the face and
    the incoming reward. Constrain only the small companion, never the staff. */
-#home.is-playing.music-stand:is([data-compact],[data-short],[data-fold]) {
+#home.is-playing.music-stand:is([data-compact],[data-short]) {
   .practice-companion:has(.change-buddy) { padding-right: 44px; box-sizing: border-box; }
   .practice-companion .uno:has(.change-buddy) { max-width: 52px; }
   .practice-companion .notes-dog .change-buddy { left: 100%; right: auto; top: 0; }
@@ -247,7 +249,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 #home.is-playing.music-stand .play-stage.practice-view.challenge-active.challenge-active {
   display: grid; padding: 4px; gap: 4px 6px; min-height: 0;
   grid-template: 'scene scene' minmax(0,1fr) 'feedback feedback' auto 'entry actions' auto / minmax(0,1fr) auto;
-  &:has(.practice-play > .control-row[hidden]) {
+  &:where(:has(.practice-play > .control-row[hidden])) {
     grid-template-columns: minmax(0,1fr);
     grid-template-areas: 'scene' 'feedback' 'entry';
   }
