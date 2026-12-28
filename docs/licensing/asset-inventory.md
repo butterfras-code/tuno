@@ -394,3 +394,14 @@ The maintainer settled a new Tuner look over four rounds of private prototypes a
 ## Trombone position indicator · December 26, 2026
 
 Justin requested a small moving slide for keyboard and touch. Codex wrote the schematic SVG paths in [trombone.ts](../../src/apps/tunotes/ui/trombone.ts) and [CSS movement](../../src/apps/tunotes/ui/trombone.css) for both editions. The bell stays fixed while the outer slide travels. The existing instrument picker icon was inspected for context. No path data was taken from it, a photograph or the educational charts. The graphic uses simple tubing, a bell flare and a brace. It is a functional input indicator under the existing project terms. No separate licensing or independent rights clearance is claimed.
+
+## The dig's yard · December 28, 2026 · awaiting approval
+
+The maintainer asked for cinder block borders, a plywood roof and other dogs giving Uno dirt to climb out on.
+
+- **Source.** [ground.ts](../../src/apps/rhythm-walk/dig/ground.ts) draws the plywood, cinder blocks, soil, paw-dug tunnels and heaped dirt from new SVG path code. The mound on a buried note is a small drawing in [dig.css](../../src/apps/rhythm-walk/dig/dig.css). It is application code shared by both editions.
+- **Characters.** No new character drawing. Uno, Daisy and Trooper are the existing approved portraits, tilted a little while they kick. They stand in until a digging pose is drawn and approved. The community edition shows its own neutral portraits and names.
+- **Human decisions.** The maintainer chose the roof, the blocks and the friends' help. A planning draft picked Daisy and Trooper. **The maintainer has not reviewed the look.**
+- **AI assistance.** Claude wrote the path code and motion.
+- **References.** A private draft made by the project's planning session. No photograph, tracing, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant. Not proposed for separate licensing.
