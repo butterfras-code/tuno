@@ -46,6 +46,12 @@ export function nextAlarm(time: string, now: number) {
   return target;
 }
 
+/** A time of day as saved in an alarm, such as 08:05. */
+export const timeOfDay = (time: Date) =>
+  [time.getHours(), time.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+/** A timer with an alarm time is a clock. The alarm itself is set only while `since` is. */
+export const isClock = ({ data }: Pick<Item, 'data'>) => data.kind === 'timer' && data.alarm !== undefined;
+
 export type Content =
   | {
       kind: 'timer';
@@ -125,7 +131,8 @@ export const tools: { [K in Kind]: Tool<K> } = {
   timer: {
     ratio: 1.42,
     grow: 1,
-    name: 'Timer',
+    name: 'Clock & timer',
+    short: 'Timer',
     width: 0.26,
     height: 0.45,
     minW: 265,

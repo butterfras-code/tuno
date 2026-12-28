@@ -1,4 +1,7 @@
 import './styles.css';
+import './dock.css';
+import './menu.css';
+import './clock.css';
 import { displayArt } from '../shared/ui/display-link.ts';
 import { names } from '../shared/brand/names.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
@@ -6,7 +9,9 @@ import { shellBar } from '../shared/ui/shell.ts';
 import { initTheme } from '../shared/theme/state.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
-import { cast, celebrate } from './cast.ts';
+import { cast, celebrate, celebrationSound } from './cast.ts';
+import { above, toolDock } from './dock.ts';
+import { fadeWhenIdle, keepAwake } from './idle.ts';
 import { nextClass, tools, type Board } from './model.ts';
 import { music } from './music.ts';
 import { workspaces } from './workspaces.ts';
@@ -18,9 +23,14 @@ async function start() {
   const main = document.querySelector('main')!;
   main.className = 'board ui-controls';
   const audio = music();
+  // The dock needs the board, which opens below.
+  let tray: ReturnType<typeof toolDock> | undefined;
   const mic = btn('Mic on · stop', audio.stopMic);
   mic.classList.add('mic-active');
-  audio.watchMic((on) => (mic.hidden = !on));
+  audio.watchMic((on) => {
+    mic.hidden = !on;
+    tray?.fit();
+  });
   const classActions = el('div');
   const startClass = btn('Class', async () => {
     audio.stop();
@@ -53,15 +63,18 @@ async function start() {
   warning.role = 'alert';
   const dock = el('nav', 'dock');
   dock.ariaLabel = 'Board controls';
-  const menu = el('dialog', 'board-dialog ui-controls');
+  const menu = el('dialog', 'board-dialog board-menu ui-controls');
   menu.ariaLabel = 'Board menu';
+  const settings = el('dialog', 'board-dialog ui-controls');
+  settings.ariaLabel = 'Board options';
   const footer = createAppFooter({ status });
   const opener = sym(
     'Board menu',
     'menu',
     () => {
       workspace.list();
-      listTools();
+      characters.replaceChildren(el('h3', '', names.yardCast), friends.choices());
+      above(dock, menu, opener);
       menu.showModal();
       menu.scrollTop = 0;
     },
@@ -71,57 +84,39 @@ async function start() {
     board.locked = !board.locked;
     changed();
     updateLock();
-  });
+  }, 'Lock layout');
   const full = sym('Full screen', 'expand', async () => {
+    tray?.tray.hidePopover();
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch {
       notice('Full screen is unavailable here. Try the full screen command in your browser menu.');
     }
-  });
+  }, 'Full screen');
   document.addEventListener('fullscreenchange', () => {
     const active = !!document.fullscreenElement;
     full.ariaLabel = active ? 'Exit full screen' : 'Full screen';
-    full.replaceChildren(icon(active ? 'shrink' : 'expand'));
-    if (active) full.append('Exit');
+    full.replaceChildren(icon(active ? 'shrink' : 'expand'), el('span', '', full.ariaLabel));
   });
   const cheer = sym('Celebrate', 'celebrate', () => celebrate(), 'Celebrate');
   cheer.classList.add('cheer');
   const superCheer = sym('Super celebration', 'super', () => celebrate('super'), 'Super');
   superCheer.classList.add('cheer', 'super');
-  const group = el('div', 'tools');
-  group.id = 'board-tools';
-  const fold = sym(
-    'Collapse tools',
-    'down',
-    () => {
-      group.hidden = !group.hidden;
-      dock.classList.toggle('collapsed', group.hidden);
-      fold.ariaExpanded = String(!group.hidden);
-      fold.ariaLabel = group.hidden ? 'Show tools' : 'Collapse tools';
-      fold.replaceChildren(icon(group.hidden ? 'up' : 'down'), el('span', '', 'Tools'));
-      hint.querySelector('p')!.textContent = group.hidden
-        ? 'Open Tools to get started.'
-        : 'Choose a tool below to get started.';
-    },
-    'Tools',
-  );
-  fold.ariaExpanded = 'true';
-  fold.setAttribute('aria-controls', group.id);
-  fold.classList.add('fold-tools');
-  const tidy = sym(
-    'Arrange widgets',
-    'arrange',
-    () => (space.canUndo() ? space.undo() : space.arrangeNow()),
-    'Arrange',
-  );
-  tidy.classList.add('tidy');
-  const left = row(opener, tidy, lock, fold),
-    right = row(full, cheer, superCheer);
-  dock.append(left, group, right);
-  right.prepend(mic);
-  main.append(header, warning, area, dock, menu);
+  const arrange = sym('Arrange', 'arrange', () => {
+    tray!.tray.hidePopover();
+    space.arrangeNow();
+  }, 'Arrange');
+  const undo = sym('Undo Arrange', 'undo', () => {
+    tray!.tray.hidePopover();
+    space.undo();
+  }, 'Undo Arrange');
+  const yard = sym(names.yardView, 'clock', () => {
+    tray!.tray.hidePopover();
+    space.yard();
+  }, names.yardView);
+  yard.ariaDescription = 'A large clock with the buddies. The controls fade until you move.';
+  main.append(header, warning, area, dock, menu, settings);
   hints(main);
   mountLandscape(header);
   main.inert = true;
@@ -153,9 +148,7 @@ async function start() {
     area,
     menu,
     opener,
-    group,
-    add: (k) => space.add(k),
-    toggleTool: (k) => space.toggleTool(k),
+    redock: () => tray?.rebuild(),
     replace,
     offer: (time) => {
       if (Date.now() - time > gap) offer();
@@ -165,31 +158,66 @@ async function start() {
     warning,
   });
   const { flush, changed } = workspace;
+  tray = toolDock({
+    dock,
+    board,
+    toggle: (k) => space.toggleTool(k),
+    add: (k) => space.add(k),
+    pinned: workspace.pinned,
+    pin: workspace.pin,
+    actions: row(yard, arrange, undo, lock, full),
+    opening: () => {
+      const any = board.items.some((item) => !item.hidden);
+      arrange.disabled = board.locked || !any;
+      undo.disabled = board.locked;
+      undo.hidden = !space.canUndo();
+      arrange.ariaDescription = undo.ariaDescription = board.locked
+        ? 'Unlock the layout first'
+        : any
+          ? ''
+          : 'Add a tool first';
+    },
+  });
+  const { reflect } = tray;
+  dock.append(row(opener), tray.group, row(mic, cheer, superCheer), tray.tray);
   const starter = btn('Choose a starter', workspace.create);
   starter.style.pointerEvents = 'auto';
   hint.append(starter);
   let friends = cast(layer, board, changed);
-  const space = windows(area, board, audio, changed, (rects, hidden, canUndo, enlarged) => {
-    const visible = board.items.filter((item) => !item.hidden);
-    workspace.reflectTools((enlarged ? [enlarged] : visible).map((item) => item.data.kind));
+  const awake = keepAwake(() => !!document.fullscreenElement || main.classList.contains('in-yard'));
+  let inYard = false;
+  const space = windows(area, board, audio, changed, (rects, hidden, enlarged) => {
+    reflect((enlarged ? [enlarged] : board.items.filter((item) => !item.hidden)).map((item) => item.data.kind));
     if (!board.items.length) {
       // Leave the starter and its illustration clear of resting visitors.
       const w = hint.offsetWidth, h = hint.offsetHeight;
       rects.push({ x: hint.offsetLeft - w / 2, y: hint.offsetTop - h / 2, w, h });
     }
-    friends.settle(rects, hidden);
-    tidy.hidden = visible.length < 2 && !canUndo;
-    tidy.ariaLabel = canUndo ? 'Undo widget arrangement' : 'Arrange widgets';
-    tidy.replaceChildren(icon(canUndo ? 'undo' : 'arrange'), el('span', '', canUndo ? 'Undo' : 'Arrange'));
+    const yardNow = main.classList.contains('in-yard');
+    friends.settle(rects, hidden, yardNow ? 1.5 : 1);
+    if (yardNow === inYard) return;
+    inYard = yardNow;
+    stir();
+    void awake();
   });
+  // Nothing fades while it is needed: an empty board, an open dialog or tray, a live microphone, a warning to read,
+  // or a keyboard resting on the controls.
+  const stir = fadeWhenIdle(
+    main,
+    () =>
+      !mic.hidden ||
+      !board.items.length ||
+      !!warning.textContent ||
+      !!document.querySelector('dialog[open],[popover=auto]:popover-open') ||
+      (!inYard && !!document.querySelector('.app-header :focus-visible,.dock :focus-visible')),
+  );
   function updateLock() {
-    tidy.disabled = board.locked;
-    tidy.ariaDescription = board.locked ? 'Unlock to change the arrangement' : '';
     lock.ariaLabel = board.locked ? 'Unlock layout' : 'Lock layout';
-    lock.replaceChildren(icon(board.locked ? 'lock' : 'unlock'));
+    lock.replaceChildren(icon(board.locked ? 'lock' : 'unlock'), el('span', '', lock.ariaLabel));
     lock.ariaPressed = String(board.locked);
     space.sync();
-    workspace.reflectTools();
+    reflect();
+    if (tray!.tray.matches(':popover-open')) tray!.refresh();
   }
   function replace(next: Board) {
     audio.stop();
@@ -214,61 +242,57 @@ async function start() {
       },
     );
   }
-  const stack = el('div', 'stack');
-  const arrange = actionButton('primary', 'Arrange', () => {
-    menu.close();
-    space.arrangeNow();
-  });
-  const undo = btn('Undo Arrange', () => {
-    menu.close();
-    space.undo();
-  });
-  function listTools() {
-    const anyVisible = board.items.some((item) => !item.hidden);
-    arrange.disabled = board.locked || !anyVisible;
-    undo.disabled = board.locked || !space.canUndo();
-    undo.hidden = !space.canUndo();
-    arrange.ariaDescription = undo.ariaDescription = board.locked
-      ? 'Unlock the layout first'
-      : !anyVisible
-        ? 'Add a tool first'
-        : '';
-
-    stack.replaceChildren();
-    layers.hidden = !board.items.length;
-    layers.open = settings.open = false;
+  const characters = el('section', 'yard-cast');
+  const stack = el('div', 'stack'),
+    layers = el('section', 'layers');
+  layers.append(el('h3', '', 'Bring forward'), stack);
+  function options() {
     const counts = new Map<string, number>();
-    for (const item of board.items) {
-      const name = tools[item.data.kind].name,
-        n = (counts.get(name) ?? 0) + 1;
-      counts.set(name, n);
-      stack.append(
-        btn(name + (n > 1 ? ' ' + n : '') + (item.hidden ? ' · hidden' : ''), () => {
+    stack.replaceChildren(
+      ...board.items.map((item) => {
+        const name = tools[item.data.kind].name,
+          n = (counts.get(name) ?? 0) + 1;
+        counts.set(name, n);
+        return btn(name + (n > 1 ? ' ' + n : '') + (item.hidden ? ' · hidden' : ''), () => {
+          settings.close();
           menu.close();
           space.reveal(item);
-        }),
-      );
-    }
+        });
+      }),
+    );
+    layers.hidden = !board.items.length;
+    settings.showModal();
   }
-  const layers = el('details'),
-    settings = el('details');
-  layers.append(el('summary', '', 'Bring forward'), stack);
+  const forget = btn('Delete this board', () => {
+    settings.close();
+    workspace.remove();
+  });
+  forget.classList.add('control--destructive');
   settings.append(
-    el('summary', '', 'Board options'),
-    toggle('Snap to edges and centers', true, space.setSnap),
-    footer,
-  );
-  menu.append(
-    workspace.panel,
     row(
-      arrange,
-      undo,
-      btn('Characters', () => friends.choose()),
+      el('h2', '', 'Options'),
+      sym('Close', 'close', () => settings.close()),
     ),
+    toggle('Snap to edges and centers', true, space.setSnap),
+    celebrationSound(),
     layers,
-    settings,
-    workspace.files,
+    footer,
+    forget,
   );
+  // A press outside either panel puts it away.
+  for (const panel of [menu, settings])
+    panel.addEventListener('pointerdown', (e) => {
+      const { left, right, top, bottom } = panel.getBoundingClientRect();
+      if (e.target === panel && (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom))
+        panel.close();
+    });
+  const more = row(btn('Duplicate', workspace.copy), btn('Files & backup', workspace.files), btn('Options', options));
+  more.classList.add('menu-foot');
+  menu.append(workspace.panel, characters, more);
+  workspace.reflect();
+  // The board fills the page and never depends on the dock, so watching it cannot start a loop.
+  new ResizeObserver(tray.fit).observe(main);
+  void document.fonts.ready.then(tray.fit);
   updateLock();
   main.inert = false;
   let hiddenAt = 0;

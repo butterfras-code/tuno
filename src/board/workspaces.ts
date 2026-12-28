@@ -6,7 +6,6 @@ import {
   duplicate,
   entry,
   imported,
-  kinds,
   starter,
   templates,
   titleLimit,
@@ -14,7 +13,7 @@ import {
   type Entry,
   type Named,
 } from './library.ts';
-import { maxBytes, portable, tools, type Board, type Kind } from './model.ts';
+import { maxBytes, portable, tools, type Board, type Item, type Kind } from './model.ts';
 import type { Storage } from './storage.ts';
 import {
   actionButton,
@@ -26,7 +25,6 @@ import {
   input,
   labeled,
   notice,
-  row,
   sym,
   toggle,
 } from './ui.ts';
@@ -35,9 +33,8 @@ type Host = {
   area: HTMLElement;
   menu: HTMLDialogElement;
   opener: HTMLButtonElement;
-  group: HTMLElement;
-  toggleTool: (k: Kind) => void;
-  add: (k: Kind) => void;
+  /** Draw the dock again after its tools or the board's name change. */
+  redock: () => void;
   replace: (board: Board) => void;
   offer: (time: number) => void;
   failure: (e: unknown) => string;
@@ -47,7 +44,7 @@ type Host = {
 export function workspaces(
   store: Storage,
   board: Board,
-  { area, menu, opener, group, add, toggleTool, replace, offer, failure, reset, warning }: Host,
+  { area, menu, opener, redock, replace, offer, failure, reset, warning }: Host,
 ) {
   let library = store.library,
     busy = false,
@@ -128,6 +125,7 @@ export function workspaces(
         additions.push(metadata);
         writes.set(metadata.id, item.board);
       }
+      seen.delete(current().id);
       const saved = target ? await store.read(target.id) : { board: create[0]!.board, time: Date.now() };
       if (target) writes.set(target.id, saved.board);
       const entries = target ? [target, ...others] : [...additions, ...others];
@@ -253,30 +251,67 @@ export function workspaces(
     );
   }
   const panel = el('div', 'workspaces');
+  /** The board in miniature: where each tool stands. */
+  function preview(items: Item[]) {
+    const small = el('span', 'mini-layout');
+    for (const { data, box, hidden } of items) {
+      if (hidden) continue;
+      const cell = el('i');
+      Object.assign(cell.style, {
+        left: box.x * 100 + '%',
+        top: box.y * 100 + '%',
+        width: box.w * 100 + '%',
+        height: box.h * 100 + '%',
+      });
+      cell.append(icon(data.kind));
+      small.append(cell);
+    }
+    return small;
+  }
+  function lastUsed(time: number) {
+    const day = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+    const days = Math.round((day(Date.now()) - day(time)) / 86400000);
+    return days <= 0
+      ? 'Used today'
+      : days === 1
+        ? 'Used yesterday'
+        : 'Used ' + new Date(time).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+  // Saved boards can be large, so read them one at a time, only while the menu is open, and once per visit.
+  // A board that cannot be read keeps its plain card. Opening it explains the problem.
+  const seen = new Map<string, { picture: HTMLElement; used: string }>();
+  let reading = 0;
+  async function illustrate(cards: Map<string, { picture: HTMLElement; note: HTMLElement }>) {
+    const turn = ++reading;
+    for (const [id, card] of cards) {
+      if (!seen.has(id)) {
+        const saved = await store.read(id).catch(() => undefined);
+        if (turn !== reading || !menu.open) return;
+        if (!saved) continue;
+        seen.set(id, { picture: preview(saved.board.items), used: lastUsed(saved.time) });
+      }
+      const { picture, used } = seen.get(id)!;
+      card.picture.replaceChildren(...picture.cloneNode(true).childNodes);
+      card.note.textContent = used;
+    }
+  }
   function list() {
     const heading = el('h2', '', current().name);
     heading.ariaDescription = 'Current board';
     heading.classList.toggle('long-title', current().name.length > 32);
-    const titleRow = row(
-      heading,
-      sym('Board actions', 'more', () => {
-        const actions = dialog(current().name);
-        for (const [label, fn] of [
-          ['Rename board', rename],
-          ['Duplicate', copy],
-          ['Download board', () => download()],
-          ['Delete current board', remove],
-        ] as const) {
-          const b = btn(label, () => {
-            actions.close();
-            fn();
-          });
-          if (fn === remove) b.classList.add('control--destructive');
-          actions.append(b);
-        }
-      }),
+    const named = el('div', 'board-name');
+    named.append(heading, status);
+    const titleRow = el('div', 'menu-head');
+    titleRow.append(
+      named,
+      sym('Rename board', 'edit', rename),
       sym('Close', 'close', () => menu.close()),
     );
+    const here = el('div', 'board-card');
+    here.ariaCurrent = 'true';
+    const hereText = el('span', 'card-text', current().name);
+    hereText.append(el('small', '', 'Open now'));
+    here.append(preview(board.items), hereText);
     const recent = el('div', 'recent');
     recent.role = 'group';
     recent.ariaLabel = 'Recent boards';
@@ -284,88 +319,45 @@ export function workspaces(
     search.placeholder = 'Find a board';
     search.hidden = library.entries.length < 6;
     const filter = () => {
-      recent.replaceChildren();
+      recent.replaceChildren(here);
+      const cards = new Map<string, { picture: HTMLElement; note: HTMLElement }>();
+      const query = search.value.toLowerCase().trim();
+      here.hidden = !!query;
       for (const item of library.entries.slice(1)) {
-        if (!item.name.toLowerCase().includes(search.value.toLowerCase().trim())) continue;
-        const b = btn(item.name, () => switchTo(item));
+        if (!item.name.toLowerCase().includes(query)) continue;
+        const b = el('button', 'board-card'),
+          picture = el('span', 'mini-layout'),
+          text = el('span', 'card-text', item.name),
+          note = el('small');
+        b.type = 'button';
+        b.onclick = () => switchTo(item);
         b.ariaLabel = 'Switch to ' + item.name;
-        b.prepend(icon('boards'));
+        text.append(note);
+        b.append(picture, text);
         recent.append(b);
+        cards.set(item.id, { picture, note });
       }
-      if (!recent.childElementCount && search.value) recent.append(el('p', '', 'No matching boards'));
+      if (query && !cards.size) recent.append(el('p', '', 'No matching boards'));
+      void illustrate(cards);
     };
     search.oninput = filter;
-    filter();
-    const actions = row(actionButton('primary', 'New board', create), btn('Next class', reset));
-    panel.replaceChildren(titleRow, actions, search, recent);
+    const fresh = el('button', 'board-card new-card');
+    fresh.type = 'button';
+    fresh.append(icon('plus'), el('span', '', 'New board'));
+    fresh.onclick = create;
+    panel.replaceChildren(titleRow, actionButton('primary', 'Next class', reset), search, recent, fresh);
     report();
-    menu.scrollTop = 0;
-  }
-  function libraryTools() {
-    const d = dialog('More tools', el('p', '', 'Add another copy or choose which tools stay in the dock on this device.'));
-    const visible = new Set(docked(library));
-    for (const k of kinds) {
-      const addTool = sym(
-        'Add ' + tools[k].name,
-        k,
-        () => {
-          d.close();
-          add(k);
-        },
-        tools[k].name,
-      );
-      const check = toggle('In dock', visible.has(k), (on) => {
-        if (on) visible.add(k);
-        else visible.delete(k);
-      });
-      check.querySelector('input')!.ariaLabel = 'Show ' + tools[k].name + ' in dock';
-      d.append(row(addTool, check));
-    }
-    d.append(actionButton('primary', 'Done', () => d.close()));
-    d.addEventListener('close', () => {
-      const selected = kinds.filter((k) => visible.has(k));
-      if (selected.join() !== docked(library).join())
-        void run(() => commit(library.entries, new Map(), undefined, selected));
-    });
-  }
-  const buttons = new Map<Kind, HTMLButtonElement>();
-  // A dock customization can rebuild the buttons while one widget is enlarged.
-  let displayed: Kind[] = [];
-  function reflectTools(visible: Kind[] = displayed) {
-    displayed = visible;
-    for (const [kind, button] of buttons) {
-      if (kind === 'qr' && !board.locked) {
-        button.removeAttribute('aria-pressed');
-        button.dataset.hint = button.ariaDescription = 'Add a new Resources widget';
-        continue;
-      }
-      const on = visible.includes(kind);
-      const count = board.items.filter((item) => item.data.kind === kind).length;
-      button.ariaPressed = String(on);
-      const verb = on ? 'Hide' : count ? 'Show' : 'Add';
-      button.dataset.hint = button.ariaDescription =
-        verb + ' ' + tools[kind].name + (count > 1 ? ' (' + count + ')' : '');
-    }
+    // The menu is still closed when it is drawn. Read the other boards once it is up.
+    requestAnimationFrame(filter);
+    filter();
   }
   function reflect() {
     opener.querySelector('span')!.textContent = current().name;
     opener.ariaDescription = opener.dataset.hint = 'Board menu · ' + current().name;
-    group.replaceChildren();
-    buttons.clear();
-    for (const k of docked(library)) {
-      const tool = tools[k];
-      const button = sym(tool.name, k, () => {
-        if (k === 'qr' && !board.locked) add(k);
-        else toggleTool(k);
-      }, tool.name);
-      buttons.set(k, button);
-      if (tool.short) button.dataset.short = tool.short;
-      group.append(button);
-    }
-    reflectTools(displayed);
-    group.append(sym('More tools', 'plus', libraryTools, 'More'));
+    redock();
   }
-  reflect();
+  const pinned = () => docked(library);
+  const pin = (kinds: Kind[]) => void run(() => commit(library.entries, new Map(), undefined, kinds));
 
   function download(all = false) {
     let include = false;
@@ -495,16 +487,20 @@ export function workspaces(
   try {
     history.textContent = localStorage.getItem('tuno.board.backup') ?? '';
   } catch {}
-  const files = el('div', 'file-actions');
-  files.append(
-    status,
-    row(
-      btn('Back up all boards', () => download(true)),
-      btn('Open file', () => file.click()),
-      file,
-    ),
-    history,
-  );
+  menu.append(file);
+  function files() {
+    const d = dialog('Files & backup', el('p', '', 'Your boards stay in this browser on this device. Keep a copy to move or restore them.'));
+    const close = (fn: () => void) => () => {
+      d.close();
+      fn();
+    };
+    d.append(
+      btn('Download board', close(() => download())),
+      btn('Back up all boards', close(() => download(true))),
+      btn('Open file', close(() => file.click())),
+      history,
+    );
+  }
   function depart() {
     clearTimeout(pending);
     if (dirty && store.recover)
@@ -514,5 +510,5 @@ export function workspaces(
         failure(error);
       }
   }
-  return { depart, reflectTools, create, panel, files, list, changed, flush };
+  return { depart, reflect, pinned, pin, create, copy, remove, panel, files, list, changed, flush };
 }

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
+import { fillAlarmTime, pressInTray } from './board-press.mjs';
 import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
@@ -17,7 +18,7 @@ const host = await hostBuild(), browser = await { chromium, firefox }[engine].la
 const only = process.argv.slice(2), { mine } = shard();
 // Which part of each widget draws its buddy.
 const drawn = { metronome: '.pulse-dog', tuner: '.tuner-friend .pitch-dog' };
-const names = { timer: 'Timer', metronome: 'Metronome', tuner: 'Tuner' };
+const names = { timer: 'Clock & timer', metronome: 'Metronome', tuner: 'Tuner' };
 
 async function scenario(id, { time, who, ...options }, run) {
   if (only.length && !only.includes(id) || !mine()) return;
@@ -167,8 +168,8 @@ try {
         await timer(n).locator(`[data-id=${buddy}]`).click();
       };
       const mode = async (n, value) => { await timer(n).hover({ position: { x: 90, y: 60 } }); await timer(n).getByLabel('Timer mode').selectOption(value); await timer(n).getByLabel('Alarm sound').selectOption('Chime'); };
-      await h.press('Timer');
-      for (let i = 0; i < 3; i++) { await h.press('More tools'); await h.press('Add Timer'); }
+      await h.press('Clock & timer');
+      for (let i = 0; i < 3; i++) { await h.press('All tools'); await h.press('Add another Clock & timer'); }
       await h.ready();
       await own(0, 'Percy'); await own(1, 'Ollie'); await own(3, 'Trooper');
       // The third timer never chose, so it brings the practice buddy.
@@ -178,7 +179,7 @@ try {
         await timer(n).getByRole('button', { name: 'Start', exact: true }).click();
       }
       await mode(3, 'alarm');
-      await timer(3).getByLabel('Alarm time').fill('12:00');
+      await fillAlarmTime(timer(3), '12:00');
       await timer(3).getByRole('button', { name: 'Set alarm', exact: true }).click();
       await page.clock.fastForward(1.5 * hour);
       const missed = /^Time’s up! · 10:01/;
@@ -231,7 +232,7 @@ try {
       await h.pick('metronome', 'Ollie');
       await h.press('Stop');
       // The row works on a locked board.
-      await h.press('Lock layout');
+      await pressInTray(h.page, 'Lock layout');
       await h.pick('metronome', 'Daisy');
       assert.equal(await h.page.locator(drawn.metronome).getAttribute('data-buddy'), 'Daisy');
     });

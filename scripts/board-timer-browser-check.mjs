@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
+import { fillAlarmTime, openTray } from './board-press.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { reviewScreenshot } from './verification-screenshots.mjs';
 
@@ -80,7 +81,7 @@ async function perform(browser, [id, run, theme, viewport, options]) {
     await p.goto(new URL('/board/?theme=' + theme, host.url).href);
     await h.ready();
     await p.clock.pauseAt(new Date(2026, 8, 8, 10, 1, 0));
-    await button('Timer').click();
+    await button('Clock & timer').click();
     await timer.waitFor();
     await run(h);
     assert.deepEqual(errors, []);
@@ -407,7 +408,7 @@ scenario('silent', async ({ p, click, reads, screen, gone, notes, timer, button,
   // Hiding the timer takes its screen along.
   await p.clock.fastForward(2 * minute + 200);
   await screen.waitFor();
-  await p.evaluate(() => document.querySelector('.dock [aria-label="Timer"]').click());
+  await p.evaluate(() => document.querySelector('.dock [aria-label="Clock & timer"]').click());
   await gone();
 });
 
@@ -439,13 +440,13 @@ scenario('together', async ({ p, click, screen, gone, notes, shot }) => {
   // A silent countdown and a clock alarm share one screen that then waits as the alarm does.
   await click('1 min');
   await click('Start');
-  await click('More tools');
-  await click('Add Timer');
+  await click('All tools');
+  await click('Add another Clock & timer');
   await p.locator('dialog[open]').waitFor({ state: 'detached' });
   const second = p.locator('[data-kind=timer]').nth(1);
   await second.hover();
   await second.getByLabel('Timer mode').selectOption('alarm');
-  await second.getByLabel('Alarm time').fill('10:03');
+  await fillAlarmTime(second, '10:03');
   await second.getByLabel('Alarm sound').selectOption('Bells');
   await click('Set alarm', second);
   // A celebration on screen gives way to it.
@@ -553,6 +554,7 @@ scenario('restored', async ({ p, click, screen, timer, gone, ready }) => {
 });
 
 scenario('full-screen', async ({ p, click, screen, gone }) => {
+  await openTray(p);
   await click('Full screen');
   let full = false;
   for (let i = 0; i < 30 && !full; i++) {

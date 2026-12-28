@@ -1,0 +1,411 @@
+/* One line of tools at any width. dock.ts sets data-labels: full, then short, then none, before it moves tools to the tray. */
+.dock {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  align-self: center;
+  gap: clamp(6px, 1vw, 18px);
+  width: calc(100% - 16px);
+}
+.dock > .b-row,
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 5px;
+  border: var(--rim);
+  border-radius: 22px;
+  background: var(--color-surface);
+  box-shadow: var(--lift);
+}
+.dock > .b-row {
+  flex: none;
+}
+/* Clipped only while dock.ts measures it. Nothing here scrolls. */
+.tools {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  justify-content: start;
+}
+.dock > :is(.b-row, .tools) > .symbol {
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 60px;
+  min-height: 58px;
+  padding: 4px clamp(8px, 0.8vw, 20px);
+  border-radius: 16px;
+  font-size: clamp(13px, 1.04vw, 18px);
+  white-space: nowrap;
+}
+.dock > * > .symbol svg {
+  width: clamp(24px, 2vw, 36px);
+  height: auto;
+  color: var(--color-accent);
+}
+.dock .symbol:focus-visible {
+  outline-offset: -3px;
+}
+.dock .symbol[aria-label='Board menu'] span {
+  max-width: clamp(78px, 12vw, 260px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock[data-labels='short'] .tools > .symbol {
+  padding-inline: 6px;
+  font-size: clamp(13px, 0.95vw, 18px);
+}
+.dock[data-labels='short'] .tools > [data-short] span {
+  display: none;
+}
+.dock[data-labels='short'] .tools > [data-short]::after {
+  content: attr(data-short);
+}
+.dock[data-labels='none'] > .tools > .symbol {
+  min-width: 48px;
+  padding-inline: 6px;
+}
+.dock[data-labels='none'] :is(.tools > .symbol, [aria-label='Board menu']) span {
+  display: none;
+}
+.dock[data-labels='none'] > .b-row > [aria-label='Board menu'] {
+  min-width: 48px;
+}
+.dock .tools > .symbol[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+  color: var(--color-accent);
+  box-shadow: inset 0 -3px color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+.dock:has(:popover-open) .symbol[aria-label='All tools'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.dock:has(:popover-open) .symbol[aria-label='All tools'] svg {
+  color: inherit;
+}
+/* The picker's pair uses the matching alternative and cta controls. Both keep their names at every width. */
+.dock > .b-row > .cheer {
+  border: 1px solid var(--color-alternative-line);
+  background: var(--color-alternative);
+  color: var(--color-on-alternative);
+}
+.dock > .b-row > .cheer + .cheer {
+  margin-inline-start: 3px;
+}
+.dock > .b-row > .cheer.super {
+  border-color: var(--color-cta-line);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+}
+.dock .cheer svg {
+  color: inherit;
+}
+.dock .cheer:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dock .cheer:active {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+@container board (width < 1000px) {
+  .dock > .b-row > .cheer {
+    min-width: 48px;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+/* A narrow page gives the tools a line of their own. */
+@container board ((width < 700px) and (height > 500px)) or (width < 480px) {
+  .dock {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  .tools {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .dock > .tools > .symbol {
+    flex: 1 0 auto;
+    min-height: 50px;
+  }
+  .dock > .b-row {
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px;
+  }
+  /* There is room beside the icon for the board's name. */
+  .dock[data-labels] > .b-row > [aria-label='Board menu'] {
+    flex: 0 1 auto;
+    flex-direction: row;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .dock[data-labels] > .b-row > [aria-label='Board menu'] span {
+    display: block;
+    max-width: none;
+  }
+  .dock > .b-row > .symbol {
+    min-height: 46px;
+  }
+}
+/* Even without the labels, room for the microphone button on the smallest phones comes from the gaps. */
+@container board (width < 420px) {
+  .dock > .b-row {
+    gap: 2px;
+  }
+  .dock > .b-row > .mic-active {
+    max-width: 60px;
+    min-height: 42px;
+    padding: 2px;
+    font-size: 12px;
+  }
+}
+/* On a short screen the tools give their height to the board. */
+@container board (width >= 700px) and (height <= 620px) {
+  .dock > :is(.b-row, .tools) {
+    padding: 3px;
+  }
+  .dock > :is(.b-row, .tools) > .symbol {
+    min-height: 50px;
+    gap: 2px;
+  }
+}
+@container board (height <= 500px) {
+  .board > .dock > * > .symbol {
+    min-height: 46px;
+    gap: 1px;
+  }
+  .dock > :is(.b-row, .tools) {
+    padding: 3px;
+  }
+}
+@container board (width > 2200px) {
+  .dock > * > .symbol {
+    min-width: 84px;
+    min-height: 88px;
+    font-size: 26px;
+  }
+}
+
+/* Panels that grow out of the dock. */
+.tray,
+.board-dialog.board-menu {
+  position: fixed;
+  inset: auto;
+  bottom: var(--above);
+  margin: 0;
+  max-height: var(--room);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.tray {
+  left: 50%;
+  translate: -50% 0;
+  width: min(760px, 100vw - 16px);
+  padding: clamp(12px, 2.4vmin, 22px);
+  border: var(--rim);
+  border-radius: 28px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--lift), 0 18px 50px #0b231844;
+}
+.tray:popover-open {
+  display: grid;
+  gap: 14px;
+}
+.tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tray h2 {
+  font: 900 clamp(20px, 3vmin, 28px)/1.1 var(--font-heading);
+}
+.tray-head .ui-control {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 15px;
+}
+.tool-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(118px, 29%), 1fr));
+  gap: 10px;
+}
+.tool-card {
+  position: relative;
+  display: grid;
+  min-height: clamp(72px, 13vmin, 104px);
+  border: 1.5px solid var(--color-line);
+  border-radius: 18px;
+  font: 800 15px/1.15 var(--font-heading);
+  text-align: center;
+}
+.tool-card > button:first-child,
+label.tool-card {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+.tool-card > button:first-child {
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  font: inherit;
+}
+.tool-card svg {
+  width: clamp(26px, 4.4vmin, 36px);
+  height: auto;
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tool-card:hover {
+  border-color: var(--color-accent);
+}
+.tool-card:is(.on, :has(:checked)) {
+  border-color: var(--color-accent);
+  background: var(--color-tint);
+}
+.tool-card > input {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+.tool-card > .another {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.tool-card > .another svg {
+  width: 25px;
+  height: 25px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  stroke: var(--color-on-accent);
+  stroke-width: 3.4;
+}
+@container board (width < 640px) {
+  .tool-cards {
+    gap: 7px;
+  }
+  .tool-card {
+    font-size: 13px;
+  }
+  /* The icon makes room for the plus beside it. */
+  .tool-card:has(.another) > button:first-child > svg {
+    translate: -7px 0;
+  }
+  .tool-card > .another {
+    justify-items: end;
+    align-items: start;
+    padding: 4px;
+  }
+}
+@container board (width < 360px) {
+  .tool-card {
+    font-size: 11px;
+  }
+  .tool-card > button:first-child {
+    padding-inline: 0;
+  }
+}
+.tray > .b-row {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-line);
+}
+.tray > .b-row .symbol {
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: 15px;
+  background: var(--color-tint);
+  white-space: nowrap;
+}
+.tray > .b-row .symbol:enabled:hover,
+.tray > .b-row .symbol[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+@container board (height <= 500px) {
+  .tray {
+    width: min(900px, 100vw - 16px);
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .tool-cards {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 6px;
+  }
+  .tool-card {
+    min-height: 64px;
+    font-size: 13px;
+  }
+  .tray > .b-row {
+    padding-top: 8px;
+  }
+}
+@container board (width > 2200px) {
+  .tray {
+    width: 1240px;
+  }
+  .tool-card,
+  .tray :is(.symbol, .ui-control) {
+    font-size: 24px;
+  }
+  .tool-card {
+    min-height: 150px;
+  }
+  .tool-card svg {
+    width: 54px;
+  }
+  .tray > .b-row .symbol {
+    min-height: 72px;
+  }
+}
+
+/* idle.ts: controls nobody is using step back, and the first touch only brings them back. */
+.board > :is(.app-header, .dock) {
+  transition: opacity 0.25s;
+}
+.board.idle {
+  cursor: none;
+}
+.board.idle > :is(.app-header, .dock) {
+  opacity: 0;
+  transition-duration: 1.2s;
+}
+.board:is(.idle, .waking) > :is(.app-header, .dock),
+.board:is(.idle, .waking).in-yard .widget-head {
+  pointer-events: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board > :is(.app-header, .dock) {
+    transition: none;
+  }
+}
