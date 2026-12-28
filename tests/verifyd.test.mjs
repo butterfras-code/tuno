@@ -1572,6 +1572,37 @@ test('T3 gets the prompt on stdin, and its own reason when it refuses', async t 
   await assert.rejects(launchT3Thread(options), /No server is running/);
 });
 
+test('a thread gets a model when the T3 project has no default one', async t => {
+  const dir = makeTempDir(t), t3 = join(dir, 't3'), args = () => readFileSync(join(dir, 'args'), 'utf8').trim().split('\n');
+  await execFileAsync('git', ['init', '-q'], { cwd: dir });
+  const threads = [['codex', 'astra'], ['claudeAgent', 'opus'], ['codex', 'astra'], ['hub', 'maker/model'], [null, null]].map(([providerInstanceId, model], i) => ({ threadId: `t${i}`, providerInstanceId, model, link: `https://example.com/t${i}` }));
+  const install = list => {
+    writeFileSync(join(dir, 'threads.json'), JSON.stringify(list));
+    writeFileSync(t3, `#!/bin/sh
+if [ "$2" = list ]; then cat '${dir}/threads.json'; exit; fi
+printf '%s ' "$@" >> args; echo >> args; cat > stdin
+case "$*" in *--model*) echo '{"threadId":"t1"}';; *) echo "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models." >&2; exit 1;; esac
+`);
+    chmodSync(t3, 0o755);
+    rmSync(join(dir, 'args'), { force: true });
+  };
+  const options = { title: 'Fix', branch: 'fix/x', prompt: 'the prompt', repoPath: dir, env: { TUNO_VERIFYD_T3: t3 } };
+  install(threads);
+  assert.equal((await launchT3Thread(options)).link, 'https://example.com/t1');
+  assert.equal(args().length, 2);
+  assert.match(args()[1], /--provider codex --model astra --worktree origin\/dev/);
+  assert.equal(readFileSync(join(dir, 'stdin'), 'utf8'), 'the prompt');
+
+  install(threads);
+  await launchT3Thread({ ...options, env: { ...options.env, TUNO_VERIFYD_T3_MODEL: 'hub/maker/model' } });
+  assert.equal(args().length, 1);
+  assert.match(args()[0], /--provider hub --model maker\/model /);
+  await assert.rejects(launchT3Thread({ ...options, env: { ...options.env, TUNO_VERIFYD_T3_MODEL: 'astra' } }), /must be provider\/model/);
+
+  install([]);
+  await assert.rejects(launchT3Thread(options), /no default model/, 'nothing to go by');
+});
+
 test('a quick check passes a longer job on the hub, one at a time, once no other computer is free', async t => {
   const gates = new Map(), signals = new Map();
   const daemon = createVerifydServer({
