@@ -59,6 +59,14 @@ async function run(page,url,label) {
   await stableFrame();await save('countdown');
   await page.keyboard.press('a');assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
   await page.clock.runFor(2100);assert.equal(await page.locator('.staff-panel').isVisible(),true);
+  assert.match(await page.locator('#challenge-status').innerText(), /^\d+ s$/);
+  assert.equal(await button(page,'Finish').isVisible(),false);
+  assert.equal(await page.locator('.interaction-selector').isVisible(),false);
+  const bar = page.locator('.challenge-time-bar');
+  const width = (await bar.boundingBox()).width;
+  await page.clock.runFor(5100);
+  assert.match(await page.locator('#challenge-status').innerText(), /^\d\.\d s$/);
+  assert.ok((await bar.boundingBox()).width < width);
   // Read the rendered staff position, never a production answer/debug attribute.
   const answer=async()=>{
     const transform=await page.locator('.staff-panel .notehead').getAttribute('transform');
@@ -127,7 +135,10 @@ async function run(page,url,label) {
   await save('paused');await reachDeadline(page, 20000);
   await button(page,'Resume').click();await page.keyboard.press(await answer());assert.match(await page.locator('#challenge-result').textContent(),/pause[\s\S]*Unranked.*Interrupted/);
   await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 18050);assert.equal(await page.locator('#challenge-result').isVisible(),false);await page.clock.fastForward(105000);assert.match(await page.locator('#challenge-result').textContent(),/No notes attempted[\s\S]*Unranked/);
-  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);await button(page,'Finish').click();assert.match(await page.locator('#challenge-result').textContent(),/Round ended early[\s\S]*Unranked/);
+  await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);
+  assert.equal(await page.locator('.challenge-goal').innerText(),'0 / 1');
+  assert.match(await page.locator('.challenge-elapsed').innerText(),/elapsed/);
+  await page.keyboard.press('Escape');await button(page,'Finish').click();assert.match(await page.locator('#challenge-result').textContent(),/Round ended early[\s\S]*Unranked/);
   await button(page,'Change setup').click();await button(page,'Timed').click();await page.getByLabel('Duration (seconds)').fill('60');
   await button(page,'Start Challenge').click();await button(page,'Ready').click();await reachDeadline(page, 3050);
   await page.evaluate(()=>{
@@ -175,7 +186,7 @@ async function run(page,url,label) {
   assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 2 attempts/);
   assert.notEqual(await page.locator('.staff-panel .notehead').getAttribute('transform'),retryTransform,'Correct Only advances immediately on correct answer in Challenge');
   await page.clock.resume();
-  await button(page,'Finish').click();
+  await button(page,'Pause').click();await button(page,'Finish').click();
   await page.locator('.round-details summary').click();
   assert.match(await page.locator('.round-details').textContent(),/Correct Only/);
   await button(page,'Change setup').click();
@@ -185,7 +196,7 @@ async function run(page,url,label) {
   const still=await tail();
   await page.clock.runFor(60);
   assert.equal(await tail(),still,'no wag under reduced motion');
-  await reachDeadline(page, 3100);await button(page,'Finish').click();await button(page,'Change setup').click();
+  await reachDeadline(page, 3100);await button(page,'Pause').click();await button(page,'Finish').click();await button(page,'Change setup').click();
   await page.emulateMedia({reducedMotion:'no-preference'});
   await notesMode(page,'Practice');assert.equal(await button(page,'Start Practice').isVisible(),true);assert.equal(await page.locator('.challenge-settings').isVisible(),false);
   assert.deepEqual(errors,[]);evidence.push(`${label}: rules validation, Ready/countdown gating, timed score, zero attempts, Target completion/timeout, visibility pause, partial run, retry, navigation, stable note area, centered wagging count-in, compact scoreboard/details, eight treats in a 61-correct run, mistake relief, reduced motion and responsive layout passed`);

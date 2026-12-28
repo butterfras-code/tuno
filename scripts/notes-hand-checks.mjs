@@ -69,8 +69,8 @@ export async function checkPersonalFit(browser, host, engine) {
     }
     await launch();
     const initial = await checkDock(page,'bottom');
-    const fit = page.getByRole('button',{name:'Move my hand',exact:true});
-    const editor = page.getByRole('dialog',{name:'Move my hand',exact:true});
+    const fit = page.getByRole('button',{name:'Fit my hand',exact:true});
+    const editor = page.getByRole('dialog',{name:'Fit my hand',exact:true});
     const click = name => editor.getByRole('button',{name,exact:true}).filter({visible:true}).click();
     const centers = (selector='.fingering-valve') => page.locator(selector).evaluateAll(items=>items.map(el=>{
       const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];

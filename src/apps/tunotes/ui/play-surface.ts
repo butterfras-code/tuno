@@ -77,8 +77,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     }
     if (!stage || !viewport) return;
     const challenge = stage.matches('.practice-view.challenge-active');
-    // Challenge stands around a hand as Practice does. Its other inputs keep the scaled stage below.
-    const stands = !!dock && stage.matches('.practice-view') && (!challenge || !!stage.querySelector('.note-entry:not([hidden])[data-input-method="fingering"]'));
+    const stands = !!dock && stage.matches('.practice-view');
     if (!stands && home.classList.contains('music-stand')) { const kept = [stage, viewport] as const; clear(); kept[0].classList.add('play-stage'); kept[1].classList.add('play-viewport'); }
     if (stands) {
       stage.style.width = stage.style.height = stage.style.transform = ''; stage.classList.remove('play-stage--compact','play-stage--short');

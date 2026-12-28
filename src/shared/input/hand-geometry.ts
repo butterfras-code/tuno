@@ -225,6 +225,6 @@ export function markHandStep(chart: HandChart, ways: readonly string[] = ['portr
 export function handStepDone(chart: HandChart, b: Device) {
   const id = step(chart,b.width > b.height ? 'landscape' : 'portrait');
   if (steps.has(id) || readFit(chart,b)) return true;
-  // Someone who dismissed the earlier tip already knows where Move my hand is.
+  // Someone who dismissed the earlier tip already knows where Fit my hand is.
   try { return !!localStorage.getItem(id) || localStorage.getItem('tunotes:fingering-tip-dismissed') === 'true'; } catch { return false; }
 }

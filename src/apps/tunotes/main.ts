@@ -328,7 +328,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     });
     navigation.append(control); return control;
   });
-  workspaceHeader.append(navigation);
+  workspaceHeader.append(navigation,practice.roundBar);
   addActivityShare(header, shareControl(notesAdapter,() => activityIndex === 2 && multiplayer ? multiplayer.captureActivity() : practice.captureActivity()));
   const fullscreen = el('button','control notes-fullscreen','Enter fullscreen'); fullscreen.type = 'button';
   fullscreen.hidden = true;

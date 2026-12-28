@@ -1,3 +1,4 @@
+import { markHandControl } from './hand-icon.ts';
 import { handDock } from './hand-dock.ts';
 import { automatic, handStepDone, readFit, type Bounds, type Fit } from './hand-geometry.ts';
 import { moveHand, type Way } from './hand-mover.ts';
@@ -32,6 +33,8 @@ export function createFingeringPanel(node: HTMLElement, options: {
   let fingers = fingeringInput([], (code, intentional) => policy.change(code, intentional));
   const fingeringPanel = el('div', 'fingering-panel'); fingeringPanel.hidden = true;
   const open = el('button', 'control fingering-open', 'Open (Space)'); open.type = 'button'; open.setAttribute('aria-keyshortcuts','Space');
+  open.setAttribute('aria-label','Open (Space)');
+  open.replaceChildren('Open',el('small','','Space'));
   open.addEventListener('click', () => policy.open());
   open.addEventListener('keydown', e => { if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); });
   const side = el('p','muted horn-side','F side'); side.hidden = true;
@@ -49,8 +52,8 @@ export function createFingeringPanel(node: HTMLElement, options: {
 
   // ---- Resting a hand. One way in, for every activity.
   let placing: ReturnType<typeof moveHand> | undefined;
-  const moveButton = button('Move my hand', () => startPlacing(options.beforeFit?.() ?? (() => {})));
-  moveButton.classList.add('move-hand');
+  const moveButton = button('Fit my hand', () => startPlacing(options.beforeFit?.() ?? (() => {})));
+  markHandControl(moveButton);
   // Reaching for the button must not let a held fingering settle into an answer.
   moveButton.addEventListener('pointerdown', reset);
   function startPlacing(resume: () => void, first = false) {
@@ -233,6 +236,7 @@ export function createFingeringPanel(node: HTMLElement, options: {
     },
     node: fingeringPanel, configure, reset,
     placeFirst,
+    fit() { startPlacing(() => {}); },
     /** The round behind the hand screen is gone. */
     stopPlacing() { stopPlacing(true); },
     update: policy.update.bind(policy),

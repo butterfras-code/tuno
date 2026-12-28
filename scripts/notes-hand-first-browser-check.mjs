@@ -124,9 +124,9 @@ scene('turning while playing', 'tall', async h => {
   await h.page.setViewportSize({ width: 390, height: 844 }); await h.wait(300); await h.sound(); await h.phase('play');
 });
 scene('turning while resting', 'tall', async h => { await h.rest(low.tall); await h.page.setViewportSize({ width: 844, height: 390 }); await h.wait(300); await h.says(/turned/); });
-scene('Move my hand', 'tall', async h => {
-  await h.hand(low.tall); await h.hold('2'); await h.wait(60); const box = await h.page.getByRole('button', { name: 'Move my hand' }).boundingBox();
-  await h.down(5, box.x + 20, box.y + 20); await h.up(5); await h.wait(80); await h.phase('play'); await h.let('2'); await h.wait(300); await h.tap('Move my hand'); await h.phase('rest');
+scene('Fit my hand', 'tall', async h => {
+  await h.hand(low.tall); await h.hold('2'); await h.wait(60); const box = await h.page.getByRole('button', { name: 'Fit my hand' }).boundingBox();
+  await h.down(5, box.x + 20, box.y + 20); await h.up(5); await h.wait(80); await h.phase('play'); await h.let('2'); await h.wait(300); await h.tap('Fit my hand'); await h.phase('rest');
   await h.hand([[60, 560], [130, 540], [200, 560]]); await h.says(/^Hold 1/);
 });
 scene('resting somewhere else', 'tall', async h => { await h.hand([[60, 780], [140, 760], [220, 780]]); await h.rest([[110, 560], [195, 540], [280, 560]], 850); await h.says(/lift your hand/); await h.lift(); await h.phase('play'); assert.ok((await h.at('1'))[1] < 600); });

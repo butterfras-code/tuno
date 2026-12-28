@@ -3,6 +3,7 @@ import type { Bounds, Point } from '../../../shared/input/hand-geometry.ts';
 import type { PromptToken } from '../../../shared/input/fingering-policy.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
 import { Slide } from '../engine/slide.ts';
+import { markHandControl } from '../../../shared/input/hand-icon.ts';
 import { fitSlide, positionAt, type Swipe } from '../engine/slide-fit.ts';
 import { slideCodes } from '../domain/fingering.ts';
 
@@ -46,7 +47,8 @@ function horn() {
 export type SlideLayouts = Map<string, Swipe | undefined>;
 export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void) {
   const node = el('div','slide-input'), track = rail(), picture = horn(), label = el('b','','1–7');
-  const move = button('Move slide', () => place(beforeFit?.() ?? (() => {})));
+  const move = button('Fit my hand', () => place(beforeFit?.() ?? (() => {})));
+  markHandControl(move);
   label.setAttribute('aria-live','polite');
   const cue = el('div','slide-cue');
   cue.append(label,el('small','','Hold'));
@@ -161,6 +163,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     sheet.showModal(); draw();
   }
   return {
+    fit() { place(() => {}); },
     node, dock, reset, stopPlacing, update:input.update.bind(input),
     focus: () => track.node.focus({ preventScroll:true }),
     placeFirst(resume: () => void) {

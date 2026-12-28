@@ -138,7 +138,7 @@ try {
       await reviewScreenshot(page,{path:folder+'/continuous.png'});
       assert.equal(await page.locator('.practice-play .slide-bow').evaluate(b=>getComputedStyle(b).transitionDuration),'0s');
       await send('touchEnd');
-      await button(page,'Move slide').click();
+      await button(page,'Fit my hand').click();
       await send('touchStart',{x:50,y:300}); await send('touchMove',{x:50,y:660}); await send('touchEnd');
       await button(sheet,'Play').click(); await check(page,'vertical');
       assert.equal((await centers(page))[0].x,50);

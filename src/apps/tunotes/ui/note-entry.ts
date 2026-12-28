@@ -398,6 +398,15 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     }, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
     placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
+    fitHand() {
+      if (method !== 'fingering') return;
+      if (sliding()) return slide?.fit();
+      hand.configure(fingeringFor(selectedInstrument.instrument,selectedInstrument.valves));
+      hand.fit();
+    },
+    get inputLabel() {
+      return method === 'names' ? 'Note Names' : method === 'solfege' ? 'Solfège' : method === 'mic' ? 'Mic' : selectedInstrument.label;
+    },
     closeHandScreen() { slide?.stopPlacing(); hand.stopPlacing(); },
     referencePlaying: microphone.referencePlaying,
     setVoiceFeedback(value: boolean) { voiceFeedback = value; }, showMiss,

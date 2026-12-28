@@ -6,7 +6,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   gap: 4px;
 }
 #home.is-playing.music-stand {
-  .notes-workspace { background: color-mix(in srgb,var(--color-surface) 89%,transparent); border-radius: 22px; }
+  .notes-workspace { grid-row: 2; background: color-mix(in srgb,var(--color-surface) 89%,transparent); border-radius: 22px; }
   .notes-workspace-header { flex-wrap: nowrap; padding: 4px 6px; }
   .stand-tools { min-height: 44px; padding: 5px 9px; }
   .notes-workspace > .play-viewport {
@@ -20,7 +20,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     grid-template-areas: 'title friend' 'counts friend' 'paper friend' 'feedback actions' 'entry entry';
   }
   .practice-stage, .practice-play { display: contents; }
-  .practice-play-header { grid-area: title; min-width: 0; padding: 0; }
+  .practice-play-header { flex-wrap: nowrap; grid-area: title; min-width: 0; padding: 0; }
   .practice-play-header h2 { margin: 0; font-size: clamp(16px,1.6vw,24px); white-space: normal; }
   .counts { grid-area: counts; min-height: 0; padding: 0; }
   .practice-play > .staff-panel {
@@ -163,7 +163,9 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .stand-tools { padding: 4px; font-size: 13px; }
   }
 }
-#home.music-stand[data-short] {
+#home.music-stand:is([data-short],[data-compact]) {
+  .answer-rows { display: block; }
+  .answer-key-hints { display: none; }
   .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px 2px; }
   .answer { min-width: min(44px,100%); padding-inline: 0; grid-column: var(--answer-compact-column) !important; }
   .answer[data-repeat=true] { display: none; }
@@ -196,72 +198,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   width: 100%;
   margin-inline: 0;
 }
-/* Challenge around a hand. Its scene holds the clock, the score and the notes, and takes all the room there is. */
-#home.is-playing.music-stand .play-stage.practice-view.challenge-active.challenge-active.challenge-active {
-  display: grid; padding: 4px; gap: 4px 6px; min-height: 0;
-  grid-template: 'scene scene' minmax(0,1fr) 'feedback feedback' auto 'entry actions' auto / minmax(0,1fr) auto;
-  > .practice-companion, .practice-play-header, .counts, .practice-help { display: none; }
-  .challenge-scene { grid-area: scene; min-width: 0; min-height: 0; margin: 0; }
-  .challenge-scene[data-phase='playing'] { display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr) auto; }
-  .practice-play > .feedback { min-height: 0; }
-  .note-entry { align-self: center; }
-  .fingering-actions .control { flex: 1 1 64px; justify-content: center; min-height: 48px; text-align: center; white-space: normal; }
-  .practice-play > .control-row { flex-wrap: nowrap; }
-  .practice-play > .control-row .control { min-height: 48px; }
-  .challenge-hud { grid-area: 1 / 1 / 2 / -1; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 4px 8px; font-size: 14px; text-align: left; }
-  .challenge-hud:has(.change-buddy) { min-height: 44px; align-items: center; padding-right: 52px; }
-  .challenge-notation { grid-area: 2 / 1; position: static; min-width: 0; min-height: 0; height: auto; }
-  .challenge-notation .staff-panel { height: 100%; min-height: 0; padding: 0; border: 0; box-shadow: none; }
-  .challenge-scene[data-phase='playing'] .challenge-dog { grid-area: 2 / 2; position: static; align-self: center; width: clamp(44px,14cqw,120px); }
-  .challenge-scene .treat-progress { margin: 0; font-size: 11px; }
-}
-#home.is-playing.music-stand:is([data-compact],[data-short]) .challenge-active .challenge-dog .treat-progress { display: none; }
-#home.is-playing.music-stand[data-short] .challenge-active.challenge-active .fingering-actions { flex-wrap: nowrap; }
-#home.is-playing.music-stand[data-short] .challenge-active.challenge-active .fingering-actions .control { min-width: 72px; }
-/* Beside a hand on an upright phone the music takes the whole width. */
-#home.is-playing.music-stand[data-slim] .play-stage .challenge-scene.challenge-scene[data-phase='playing'] {
-  .challenge-notation { grid-column: 1 / -1; }
-  .challenge-dog { display: none; }
-}
-#home.is-playing.music-stand[data-slim] .play-stage.practice-view.challenge-active.challenge-active.challenge-active {
-  grid-template: 'scene' minmax(0,1fr) 'feedback' auto 'entry' auto 'actions' auto / minmax(0,1fr);
-  .note-entry { justify-self: stretch; }
-  .practice-play > .control-row .control { flex: 1 1 0; justify-content: center; }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  /* Pads along the bottom of a sideways phone leave little height. The clock and notes take the suite header's row. */
-  #home.is-playing.music-stand:has(.challenge-active [data-docked='bottom']) > .app-header { display: none; }
-  /* Ready and Resume in one row, always in reach. */
-  #home.is-playing.music-stand .challenge-active.challenge-active:has([data-docked]) .challenge-scene.challenge-scene:not([data-phase='playing']) {
-    .challenge-dog { display: none; }
-    &[data-phase='paused'] .challenge-hud { display: none; }
-    .challenge-interlude { display: flex; flex-flow: row wrap; place-content: center; align-items: center; gap: 4px 16px; height: auto; padding: 4px 8px; }
-    .challenge-interlude .muted { margin: 0; text-align: left; }
-  }
-}
-
-/* A dedicated column keeps the buttons outside both notation viewports.
-   On a shallow staff the pair sits side by side instead of taking a second row. */
-#home .practice-play > .staff-panel:has(> .staff-audio:not([hidden])) {
-  container: practice-paper / size;
-  grid-template-columns: minmax(0,1fr) auto;
-  background: var(--color-surface);
-  &:has(> .upcoming-note) { grid-template-columns: repeat(2,minmax(0,1fr)) auto; }
-  .staff-audio {
-    display: flex; flex-direction: column; align-self: start; gap: 4px; padding: 5px;
-  }
-  .staff-audio .ui-control {
-    min-width: 72px; min-height: 48px; padding: 3px 6px; font-size: 14px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    border: 1px solid var(--color-teal);
-  }
-  .staff-audio svg { width: 19px; height: 19px; }
-  .staff-audio [aria-pressed=false] svg path:last-child { display: none; }
-  @container practice-paper (height < 112px) {
-    .staff-audio { flex-direction: row; }
-    .staff-audio .ui-control { min-width: 60px; padding-inline: 3px; font-size: 13px; }
-  }
-}
 #home .reference-do {
   grid-column: 1; justify-self: center; min-height: 48px; border-color: var(--color-teal);
 }
@@ -274,5 +210,115 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   #home.is-playing.music-stand[data-compact] .practice-play:has(.staff-audio:not([hidden])) {
     .practice-help summary { font-size: 0; min-width: 32px; text-align: center; }
     .practice-help summary::after { content: '?'; font-size: 16px; }
+  }
+}
+
+/* One utility row during the clock. The setup navigation returns on Pause. */
+#home.is-playing.music-stand:has(.round-bar:not([hidden])) {
+  > .app-header:not(:has([role=alert]:not(:empty))), .focus-navigation, .stand-tools,
+  .interaction-selector, .solfege-systems { display: none; }
+  .notes-workspace-header { padding-inline: 10px; }
+  .notes-fullscreen { font-size: 0; width: 48px; min-width: 48px; height: 48px; padding: 0; justify-content: center; }
+  .notes-fullscreen::before { content: '⛶'; font-size: 22px; }
+}
+.round-bar, .round-identity, .staff-audio { display: flex; gap: 8px; align-items: center; }
+.round-bar, .round-identity { min-width: 0; flex: 1; }
+.round-identity { padding-left: 6px; gap: 14px; }
+.round-identity strong { font-size: clamp(17px,2vw,24px); }
+.round-identity span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#home .round-bar .control, #home .staff-audio .ui-control { min-width: 48px; min-height: 48px; padding: 4px 12px; }
+#home .staff-audio .ui-control { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14px; border: 1px solid var(--color-teal); }
+.staff-audio svg { width: 20px; height: 20px; }
+.staff-audio [aria-pressed=false] svg path:last-child { display: none; }
+#home.music-stand .practice-play-header { display: flex; align-items: center; gap: 5px; }
+#home.music-stand .practice-play-header h2 { min-width: 0; white-space: nowrap; }
+#home.music-stand:is([data-compact],[data-short],[data-hand]) .staff-audio {
+  gap: 3px;
+  .ui-control { padding-inline: 5px; }
+  .ui-control:has(svg) { font-size: 0; gap: 0; }
+}
+@media (max-width: 560px) {
+  .round-identity { display: grid; gap: 0; line-height: 1.2; font-size: 13px; padding: 0; }
+  #home .round-bar { gap: 4px; }
+  #home .round-bar .control { padding-inline: 8px; }
+}
+
+/* One paper. The first row is reserved for time, separate from every SVG mark. */
+#home.is-playing.music-stand .play-stage.practice-view.challenge-active.challenge-active {
+  display: grid; padding: 4px; gap: 4px 6px; min-height: 0;
+  grid-template: 'scene scene' minmax(0,1fr) 'feedback feedback' auto 'entry actions' auto / minmax(0,1fr) auto;
+  &:has(.challenge-scene:is([data-phase=playing],[data-phase=countdown])) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: 'scene' 'feedback' 'entry';
+  }
+  > .practice-companion, .practice-play-header, .counts, .practice-help { display: none; }
+  .practice-play > .feedback { min-height: 0; }
+  &:not(:has([data-phase=playing],[data-phase=countdown])):not(:has([data-docked])) {
+    grid-template: 'scene' minmax(0,1fr) 'feedback' auto 'entry' auto 'actions' auto / minmax(0,1fr);
+  }
+  .note-entry { align-self: center; }
+  .practice-play > .control-row { flex-wrap: nowrap; }
+  .practice-play > .control-row .control { min-height: 48px; }
+  .challenge-scene { grid-area: scene; min-width: 0; min-height: 0; margin: 0; container: round / size; }
+  .challenge-hud { gap: 0 12px; padding: 4px 8px; font-size: 14px; }
+  .challenge-scene[data-phase=playing] {
+    display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr) clamp(80px,23%,340px);
+    .challenge-hud {
+      background: var(--music-paper); color: var(--music-ink);
+      grid-area: 1 / 1; min-height: 48px; padding: 8px 0 2px;
+      align-items: center; justify-content: center; gap: 0 12px;
+      font-size: clamp(24px,10cqh,56px); line-height: 1.1;
+    }
+    .challenge-time-bar {
+      position: absolute; inset: 0 auto auto 0; width: calc(100% - clamp(80px,23%,340px)); height: 5px; background: var(--music-correct);
+      transform-origin: left; transition: background-color 1s;
+    }
+    #challenge-status { text-align: center; transition: color 1s; }
+    .last-seconds {
+      .challenge-time-bar { background: var(--music-incorrect); }
+      #challenge-status { color: var(--music-incorrect); }
+    }
+    .challenge-hud:has(.challenge-goal:not([hidden])) {
+      display: grid; grid-template: auto auto / 1fr 1fr; align-content: center;
+      .challenge-goal { grid-column: 1/-1; text-align: center; }
+      #challenge-status, .challenge-elapsed { font-size: clamp(12px,3.6cqh,18px); }
+      #challenge-status { text-align: right; }
+      #challenge-status::after { content: ' left'; }
+    }
+    .challenge-notation { grid-area: 2 / 1; position: static; min-width: 0; min-height: 0; height: auto; grid-template-rows: minmax(0,1fr); }
+    .staff-panel { height: 100%; min-height: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+    .staff-panel > .staff { border-radius: 0; box-shadow: none; }
+    .challenge-dog { grid-area: 2 / 2; position: static; align-self: center; width: 100%; padding: 0 4px; }
+    .challenge-dog .uno { width: min(100%,max(42px,100cqh - 140px)); margin-inline: auto; }
+    .challenge-dog p { margin: 2px 0; font-size: clamp(12px,1.5cqw,18px); line-height: 1.2; font-weight: 700; }
+    .challenge-dog .treat-progress { font-weight: 400; font-size: clamp(11px,1.35cqw,16px); }
+  }
+  @container round (height < 190px) {
+    .challenge-dog .treat-progress { display: none; }
+    .challenge-dog p { font-size: 11px; }
+    .challenge-cue { font-size: 20px; }
+    .challenge-interlude .muted { font-size: 12px; margin: 2px; }
+  }
+}
+#home.is-playing.music-stand[data-short]:not([data-hand]) .play-stage.practice-view.challenge-active.challenge-active {
+  grid-template: 'scene entry' minmax(0,1fr) 'feedback actions' auto / 46% minmax(0,1fr);
+  .note-entry { grid-row: 1 / -1; }
+  &:has(.control-row:not([hidden])) .note-entry { grid-row: 1; }
+}
+#home.music-stand[data-slim] .play-stage.practice-view.challenge-active.challenge-active {
+  grid-template: 'scene' minmax(0,1fr) 'feedback' auto 'entry' auto 'actions' auto / minmax(0,1fr);
+  .challenge-scene[data-phase=playing] {
+    grid-template-columns: minmax(0,1fr) 58px;
+    .challenge-time-bar { width: calc(100% - 58px); }
+  }
+  .challenge-hud:has(.challenge-goal:not([hidden])) { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #home.is-playing.music-stand:has(.challenge-active [data-docked='bottom']) > .app-header { display: none; }
+  #home.is-playing.music-stand .challenge-active.challenge-active:has([data-docked]) .challenge-scene.challenge-scene:not([data-phase='playing']) {
+    .challenge-dog { display: none; }
+    &[data-phase='paused'] .challenge-hud { display: none; }
+    .challenge-interlude { display: flex; flex-flow: row wrap; place-content: center; align-items: center; gap: 4px 16px; height: auto; padding: 4px 8px; }
+    .challenge-interlude .muted { margin: 0; text-align: left; }
   }
 }

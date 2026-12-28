@@ -115,7 +115,7 @@ async function checkHand(page, context) {
   }
   return {distance, target:fingers[0].w};
 }
-/** The sizes behind "Move my hand": they change the pads and nothing else, and nothing done there is an answer. */
+/** The sizes behind "Fit my hand": they change the pads and nothing else, and nothing done there is an answer. */
 async function checkSizes(page, context, side) {
   await page.clock.runFor(100);
   const root = page.locator('.fingering-input'), first = root.locator('.fingering-valve').first();
@@ -359,15 +359,17 @@ async function checkInstrumentLayouts(instruments) {
       await screen.getByRole('button',{name:'Ready',exact:true}).click();
       await screen.clock.fastForward(3000);
       await screen.clock.runFor(100);
+      await screen.getByRole('button',{name:'Pause',exact:true}).click();
       await chooseMethod(screen,'fingering');
+      await screen.getByRole('button',{name:'Resume',exact:true}).click();
       for (const position of ['right','left','bottom']) {
         await adjustHand(screen,{side:position}); await screen.clock.runFor(100);
         assert.equal(await screen.locator('.note-entry').getAttribute('data-grip-position'),position,'The game takes the side');
         await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-${name}.png`});
         const scene = await screen.locator('.challenge-scene').boundingBox();
-        const finish = await screen.getByRole('button',{name:'Finish',exact:true}).boundingBox();
+        const pause = await screen.getByRole('button',{name:'Pause',exact:true}).boundingBox();
         assert.ok(scene.width >= 100 && scene.height >= 80,`Challenge notation needs room: ${profile.id} ${position} ${JSON.stringify(scene)}`);
-        assert.ok(finish.y + finish.height <= profile.viewport.height + 1, `Challenge Finish offscreen: ${profile.id} ${position} ${JSON.stringify(finish)}`);
+        assert.ok(pause.y + pause.height <= profile.viewport.height + 1, `Challenge Pause offscreen: ${profile.id} ${position} ${JSON.stringify(finish)}`);
         const prompt = await screen.locator('.challenge-notation .notehead').getAttribute('transform');
         await screen.getByRole('button',{name:'Pause',exact:true}).click();
         assert.equal(await screen.locator('.challenge-cue').evaluate(cue=>cue===document.activeElement),true);
@@ -405,7 +407,7 @@ async function checkInstrumentLayouts(instruments) {
           await resizePausedStage(profile.viewport);
         }
         // Escape leaves the sizes, then the hand screen. Both leave the round paused.
-        const placing = screen.getByRole('dialog',{name:'Move my hand',exact:true});
+        const placing = screen.getByRole('dialog',{name:'Fit my hand',exact:true});
         await adjustHand(screen,{leave:'Back'});
         await screen.keyboard.press('Escape');
         await placing.waitFor({state:'detached'});
@@ -414,6 +416,7 @@ async function checkInstrumentLayouts(instruments) {
         assert.equal(await screen.locator('.fingering-valve:enabled').count(),4);
         assert.equal(await screen.locator('.challenge-notation .notehead').getAttribute('transform'),prompt);
       }
+      await screen.getByRole('button',{name:'Pause',exact:true}).click();
       await screen.getByRole('button',{name:'Finish',exact:true}).click();
     }
     await context.close();
@@ -616,14 +619,14 @@ async function checkShared() {
     await valve.evaluate(el=>el.addEventListener('pointerdown',event=>{ window.fixture.pointerId=event.pointerId; },{once:true}));
     await valve.hover(); await page.mouse.down(); await settle(); assert.equal(await correct(),1);
     if (action==='cancel') await valve.dispatchEvent('pointercancel',{pointerId:await page.evaluate(()=>window.fixture.pointerId)});
-    if (action==='move') await page.getByRole('button',{name:'Move my hand',exact:true}).dispatchEvent('pointerdown');
+    if (action==='move') await page.getByRole('button',{name:'Fit my hand',exact:true}).dispatchEvent('pointerdown');
     await page.mouse.up(); await settle();
     assert.equal(await attempts(),action==='release' ? 2 : 1,action);
   }
   await start();
   // Layout actions during the settling window cancel held state and grading.
   await page.keyboard.down('j');
-  await page.getByRole('button',{name:'Move my hand',exact:true}).dispatchEvent('pointerdown');
+  await page.getByRole('button',{name:'Fit my hand',exact:true}).dispatchEvent('pointerdown');
   await settle(); assert.equal(await attempts(),0); assert.equal(await code(),'00000|00000');
   await page.keyboard.up('j');
   // The same while the hand screen is open: keys and clicks there try the pads, and never answer.

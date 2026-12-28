@@ -254,8 +254,8 @@ try {
   const overlay = play.locator('.yard-pause-overlay');
   const valves = play.locator('.fingering-valve');
   const open = play.getByRole('button', { name: 'Open (Space)' });
-  const move = play.getByRole('button', { name: 'Move my hand', exact: true });
-  const placing = page.getByRole('dialog', { name: 'Move my hand', exact: true });
+  const move = play.getByRole('button', { name: 'Fit my hand', exact: true });
+  const placing = page.getByRole('dialog', { name: 'Fit my hand', exact: true });
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
     await play.getByRole('button', { name: 'Pause' }).click();
