@@ -8,11 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
-import { parseValidationProgress } from '../scripts/verifyd/runner.mjs';
-import { createVerifydServer } from '../scripts/verifyd/server.mjs';
+import { keepFailureLogs, parseValidationProgress } from '../scripts/verifyd/runner.mjs';
+import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
-import { runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
+import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -1001,4 +1001,129 @@ test('verifyd CLI --worker stays alive, sends heartbeat, and exits cleanly on SI
   ]).finally(() => clearTimeout(timeoutId));
   assert.equal(exitResult.code, 0, `expected exit code 0\nstdout:\n${stdout}\nstderr:\n${stderr}`);
   assert.equal(exitResult.signal, null);
+});
+
+test('dev is queued while other jobs run, waits its turn, and keeps one run at a time', async t => {
+  const gates = new Map(), order = [];
+  let head = 'a'.repeat(40);
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0,
+    gitPollDev: async () => head,
+    runner: job => new Promise(resolve => { order.push(job.sha); gates.set(job.sha, () => resolve({ status: 'passed', sha: job.sha })); }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  await daemon.enqueueJob({ kind: 'browser', branch: 'one', sha: '1'.repeat(40) });
+  await waitFor(() => gates.has('1'.repeat(40)));
+  assert.deepEqual(await Promise.all([daemon.pollDevOnce(), daemon.pollDevOnce()]), [true, false], 'dev queues once behind a running job');
+  await daemon.enqueueJob({ kind: 'browser', branch: 'two', sha: '2'.repeat(40) });
+  head = 'b'.repeat(40);
+  assert.equal(await daemon.pollDevOnce(), false, 'a newer dev does not push the waiting one back');
+  gates.get('1'.repeat(40))();
+  await waitFor(() => gates.has('a'.repeat(40)));
+  assert.equal(await daemon.pollDevOnce(), false);
+  gates.get('a'.repeat(40))();
+  await waitFor(() => gates.has('2'.repeat(40)));
+  assert.equal(await daemon.pollDevOnce(), true, 'the newer dev is next');
+  gates.get('2'.repeat(40))();
+  await waitFor(() => gates.has('b'.repeat(40)));
+  gates.get('b'.repeat(40))();
+  await waitFor(() => daemon.getState().lastGreenDev?.sha === 'b'.repeat(40));
+  assert.deepEqual(order, ['1', 'a', '2', 'b'].map(letter => letter.repeat(40)));
+});
+
+test('only commits that origin has go to another computer', async t => {
+  const repo = makeTempDir(t);
+  const git = async (...args) => (await execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo })).stdout.trim();
+  await git('init', '-q');
+  await git('commit', '-q', '--allow-empty', '-m', 'pushed');
+  const pushed = await git('rev-parse', 'HEAD');
+  await git('update-ref', 'refs/remotes/origin/feature', pushed);
+  await git('commit', '-q', '--allow-empty', '-m', 'local');
+  const local = await git('rev-parse', 'HEAD');
+  assert.equal(commitIsPublished(repo, pushed), true);
+  assert.equal(commitIsPublished(repo, local), false);
+  assert.equal(commitIsPublished(repo, 'f'.repeat(40)), true, 'an unknown commit may belong to the other computer');
+
+  const ran = [];
+  let finish;
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, repoPath: repo,
+    runner: job => { ran.push(job.id); return new Promise(resolve => { finish = () => resolve({ status: 'passed', sha: job.sha }); }); },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const post = async (path, body) => (await fetch(srv.dashboardUrl + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workerId: 'laptop', ...body }) })).json();
+  const claim = async () => (await post('api/workers/claim', {})).job;
+  await post('api/workers/heartbeat', { id: 'laptop', onAc: true });
+
+  const busy = await daemon.enqueueJob({ kind: 'preview', branch: 'busy', sha: pushed });
+  await waitFor(() => ran.includes(busy.jobId));
+  const kept = await daemon.enqueueJob({ kind: 'browser', branch: 'local', sha: local });
+  assert.equal(await claim(), null, 'the laptop is not offered a commit it cannot fetch');
+  assert.equal((await daemon.enqueueJob({ kind: 'full', branch: 'whole', sha: local })).split, undefined);
+  const lost = await daemon.enqueueJob({ kind: 'browser', branch: 'unknown', sha: 'f'.repeat(40) });
+  assert.equal((await claim()).id, lost.jobId);
+  await post(`api/workers/jobs/${lost.jobId}/complete`, { status: 'failed', error: 'Unable to resolve git commit for ffff' });
+  const record = () => daemon.getState().recentJobs.find(job => job.id === lost.jobId);
+  assert.equal(record().status, 'queued', 'the hub takes back a job whose commit the laptop could not fetch');
+  assert.match(record().failoverReason, /could not fetch the commit/);
+  assert.equal(await claim(), null);
+  finish();
+  await waitFor(() => ran.includes(kept.jobId));
+  while (daemon.getState().activeJob) { finish(); await new Promise(resolve => setTimeout(resolve, 10)); }
+  assert.equal(record().status, 'passed');
+});
+
+test('failure logs are kept with the job, outside the worktree that the next job clears', t => {
+  const worktree = makeTempDir(t), artifacts = makeTempDir(t), outside = makeTempDir(t);
+  const run = join(worktree, '.verification-runs/run/browser'), validation = join(worktree, 'dist/validation');
+  for (const dir of [run, join(validation, 'rehearsals')]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(run, 'bad.log'), Array.from({ length: 100 }, (_, i) => `line ${i}`).join('\n') + '\n');
+  writeFileSync(join(run, 'good.log'), 'fine');
+  writeFileSync(join(outside, 'secret.log'), 'no');
+  writeFileSync(join(validation, 'rehearsals/tug-class.mjs-turns.log'), 'class failure');
+  writeFileSync(join(validation, 'summary.json'), JSON.stringify({ results: [
+    { check: 'firefox: bad.mjs (1 of 2)', result: 'failed', log: join(run, 'bad.log') },
+    { check: 'firefox: good.mjs', result: 'passed', log: join(run, 'good.log') },
+    { check: 'firefox: elsewhere.mjs', result: 'failed', log: join(outside, 'secret.log') },
+    { check: 'firefox: stopped.mjs', result: 'cancelled', log: join(run, 'good.log') },
+  ] }));
+  writeFileSync(join(validation, 'rehearsals/summary.json'), JSON.stringify({ results: [{ name: 'tug-class.mjs turns', result: 'timed out' }] }));
+  const kept = keepFailureLogs(worktree, artifacts, { lines: 2 });
+  assert.deepEqual(kept, [{ check: 'firefox: bad.mjs (1 of 2)', file: 'logs/firefox-bad.mjs-1-of-2-.log', tail: 'line 98\nline 99' }]);
+  rmSync(worktree, { recursive: true });
+  assert.match(readFileSync(join(artifacts, 'logs/firefox-bad.mjs-1-of-2-.log'), 'utf8'), /^line 0\n/);
+  assert.equal(readFileSync(join(artifacts, 'logs/classroom-tug-class.mjs-turns.log'), 'utf8'), 'class failure');
+  assert.deepEqual(existsSync(join(artifacts, 'logs/firefox-elsewhere.mjs.log')), false);
+});
+
+test('verify:bg --wait reports the result, and the address comes from the settings file', async t => {
+  const dir = makeTempDir(t);
+  writeFileSync(join(dir, 'on.env'), '# hub\nTUNO_VERIFYD_URL=http://100.64.0.9:7777\n');
+  assert.equal(configuredUrl(join(dir, 'on.env')), 'http://100.64.0.9:7777');
+  assert.equal(configuredUrl(join(dir, 'missing.env')), undefined);
+
+  const home = makeTempDir(t);
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0,
+    runner: async job => {
+      if (job.branch === 'good') return { status: 'passed', sha: job.sha, elapsedMs: 60_000 };
+      mkdirSync(join(home, 'logs'), { recursive: true });
+      writeFileSync(join(home, 'logs', job.id + '.log'), 'the staff is missing');
+      return { status: 'failed', sha: job.sha, error: 'smart-check failed' };
+    },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const run = async branch => {
+    const lines = [];
+    const result = await runClient(['enqueue', '--kind', 'smart', '--branch', branch, '--sha', 'c'.repeat(40), '--url', srv.dashboardUrl, '--wait'], { stdout: line => lines.push(line), pollMs: 10 });
+    return { passed: result.passed, text: lines.join('\n') };
+  };
+  const good = await run('good'), bad = await run('bad');
+  assert.equal(good.passed, true);
+  assert.match(good.text, /smart passed in 1\.0 minutes/);
+  assert.equal(bad.passed, false);
+  assert.match(bad.text, /smart-check failed[\s\S]*the staff is missing/);
 });
