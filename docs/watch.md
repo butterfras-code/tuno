@@ -10,7 +10,7 @@ The [rotation](../src/watch/clips.ts) runs for about 95 seconds.
 
 1. Treble Lines + Spaces with note names in Practice.
 2. The [trumpet warm-up](../src/watch/trumpet.ts) reads the current staff position and holds the real valve shortcuts. Three fingertips follow the pads. Both fingers lift for Open (B03). This is the app’s fixed, unscored four-note exercise.
-3. [Uno234](../src/watch/rhythm.ts) reads two generated bars of quarter notes, quarter rests and half notes from the rendered notation. It enters counts, marks rests and connections, checks them, then taps that same passage in Perform. The pad receives Space after the visible count-in. A silent clock supplies elapsed time and discards scheduled clicks. The app handles capture and feedback.
+3. [Uno234](../src/watch/rhythm.ts) digs to the first layer and starts. It reads two generated bars of quarter notes, quarter rests and half notes from the rendered notation. It enters counts, marks rests and connections, checks them, then taps that same passage in Perform. The pad receives Space after the visible count-in. A silent clock supplies elapsed time and discards scheduled clicks. The app handles capture and feedback.
 4. Bass Lines with Fixed Do in Practice.
 5. Treble Spaces with piano keys in a ten-correct Challenge. Its countdown runs behind the rope results and its scorecard closes the loop.
 

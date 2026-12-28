@@ -10,14 +10,16 @@ Simple-meter sixteenth notes, sixteenth rests, dotted-eighth notes and complete 
 
 ## What works now
 
-**Choose rhythms** starts a two-step draft for Uno, UIL and Custom. **Use these rhythms** opens the example. **Back** keeps rhythm and counting edits. **Start practice** applies both, generates a fresh exercise and clears the previous responses, even if the choices match. Shared exercises and classroom assignments open directly. Preparing teachers can still use the picker.
+[The dig](README.md) holds one draft of the level, custom mix, time signatures, length, answer and counting style. **Start Practice** applies it all, generates a fresh exercise and clears the previous responses. `#dig` opens it, and the browser’s Back button leaves it without a change. The saved preferences keep `dug: true` after the first Start, so it opens by itself only once. Shared exercises and classroom assignments open directly.
+
+Teachers preparing a class, and testing access, keep the **Choose rhythms** dialog, a two-step draft for Uno, UIL and Custom. **Use these rhythms** opens the example. **Back** keeps rhythm and counting edits. **Start practice** applies both, generates a fresh exercise and clears the previous responses, even if the choices match. Shared exercises and classroom assignments open directly.
 
 **Counting style** uses the same example and controls. **Cancel**, × and Escape discard pending changes. **Save changes** applies them to the existing score and restores focus. Compatible counts, applicable unit markings and the performance survive. A change to assessment requirements clears counting feedback. The preview does not receive the student’s answers.
 
 Generation and performance preferences save automatically in this browser. A counting link overrides counting for the session. Only **Save as my defaults** adopts the linked choices for later use. Unrelated saves preserve the recipient’s counting defaults. Responses and results stay in memory until the exercise is replaced or the page reloads.
 
 - **Time signatures:** check any of 2/4, 3/4, 4/4 and 6/8. Next Exercise draws one selected meter for the entire passage; chooser drafts preserve music and answers until Start practice. Checking a simple meter enables quarter notes; checking 6/8 enables eighth notes. Other ingredients stay checked and are skipped when incompatible with the chosen meter. See [meter rules and examples](meters.md).
-- **Time signature of a level:** the selected level's card in **Choose rhythms** has a Time signature row. **Any** is the starting choice and gives the level's usual mix, one meter per exercise. The other choices keep every exercise in one meter. The level's notes, figures and rest rules stay as they are ([stored form](uil-presets.md#one-time-signature)).
+- **Time signature of a level:** in the dig, UIL III and IV show their time signatures as stones, and any of them can be buried while one stays. In the teacher’s dialog the selected level's card has a Time signature row. **Any** is the starting choice and gives the level's usual mix, one meter per exercise. The other choices keep every exercise in one meter. The level's notes, figures and rest rules stay as they are ([stored form](uil-presets.md#one-time-signature)).
   - Uno1 offers 2/4, 3/4 and 4/4. Uno2–Uno5 also offer 6/8. UIL III and IV offer 2/4, 3/4 and 4/4. UIL I and II stay in 4/4 and have no row.
   - Uno1 and Uno2 use only 4/4, so they have no Any and start on 4/4.
   - A meter is offered only when the level's own notes can fill it. If the chosen length is too short, the choice is off and the card says how many measures it needs.
@@ -34,7 +36,7 @@ Generation and performance preferences save automatically in this browser. A cou
 - **Testing fixtures:** fixed rhythms live behind explicit `?testing=1` or valid `?fixture=` access. The developer/testing selector replaces the exercise for reproducible debugging. Next Exercise always returns to generated practice. Saved fixture selections never reopen ordinary learner visits in testing mode.
 - Keyboard users can Tab through the dialogs, choose radio options with arrow keys and press Escape to return to the trigger. The selected count remains outlined. Back and Forward preserve the current response.
 
-**Choose rhythms** owns the preset and Custom editor. **Counting style** owns the preview, counting options, Share settings, Cancel, Save changes and the linked-session action Save as my defaults. The header holds Share activity and Help. Counts, Perform and Feedback remain beneath the score. See [shared ownership and persistence](unified-activity.md).
+The dig, or the teacher’s **Choose rhythms** dialog, owns the level and custom mix. **Counting style** owns the preview, counting options, Share settings, Cancel, Save changes and the linked-session action Save as my defaults. The header holds Share activity and Help. Counts, Perform and Feedback remain beneath the score. See [shared ownership and persistence](unified-activity.md).
 
 Tap Rhythms supports 40–180 pulse BPM (default 80), an exercise-metronome toggle, a one-bar audible count-in and Calibrate opening a timing dialog. Tempo appears above the pad, with quarter-note pulses in simple meters and dotted-quarter pulses in 6/8. The metronome and Show counts toggles also live above the pad. The session offset, automatic estimation and manual fallback follow [timing calibration](timing-calibration.md). Broader inactive inventory controls do not disable these implemented behaviors.
 
