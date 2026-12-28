@@ -35,14 +35,18 @@ const back = page => btn(page, 'Back to building').click();
 const submit = page => page.locator('.rc-submit-btn').click();
 const says = page => page.locator('.rc-foreman-speech').textContent();
 const results = page => page.locator('.rc-results').innerText().then(text => text.replace(/\s+/g, ' '));
+/** Materials to spend. Deposits are saved in turn under this lock, so waiting for it lets every earlier one land. */
 const bank = page => page.evaluate(() => {
-  const saved = JSON.parse(localStorage.getItem('tuno:rhythm-craft:materials') ?? '{}');
-  return ['structure', 'detail', 'connectors', 'decor'].reduce((sum, id) => sum + (saved[id] ?? 0), 0);
+  const key = 'tuno:rhythm-craft:materials';
+  return navigator.locks.request(key, () => {
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return ['structure', 'detail', 'connectors', 'decor'].reduce((sum, id) => sum + (saved[id] ?? 0), 0);
+  });
 });
-async function banked(page, amount) {
-  for (let tries = 0; tries < 30 && await bank(page) !== amount; tries++) await page.waitForTimeout(50);
-  assert.equal(await bank(page), amount);
-}
+const banked = async (page, amount) => assert.equal(await bank(page), amount);
+/** What the finished blueprint says the building itself paid. */
+const buildingPay = page => page.evaluate(() => [...document.querySelectorAll('.rc-blueprint-material:not([hidden]) strong')]
+  .reduce((sum, node) => sum + Number(node.textContent), 0));
 const waiting = async page => Number((await page.locator('.rc-waiting').textContent()).match(/\d+/)?.[0] ?? 0);
 /** Materials named in the results, all together. */
 const earned = page => page.locator('.rc-earned-material strong').allTextContents().then(list => list.reduce((sum, text) => sum + Number(text), 0));
@@ -100,7 +104,7 @@ const scenarios = {
     await build(page, music);
     await submit(page);
     assert.match(await says(page), new RegExp(`${saved + more} from performing are here too`));
-    const paid = await page.evaluate(() => [...document.querySelectorAll('.rc-blueprint-material:not([hidden]) strong')].reduce((sum, node) => sum + Number(node.textContent), 0));
+    const paid = await buildingPay(page);
     await banked(page, paid + saved + more);
     assert.equal(await waiting(page), 0);
     await submit(page);
@@ -115,7 +119,9 @@ const scenarios = {
     assert.match(await says(page), /Blueprint matched!.*Can you play it\?/);
     assert.equal(await page.locator('.rc-perform-btn.is-invited').count(), 1);
     assert.equal(await page.locator('.rc-next-btn').isEnabled(), true);
-    const paid = await bank(page);
+    const paid = await buildingPay(page);
+    assert.ok(paid > 0);
+    await banked(page, paid);
     await enter(page);
     assert.equal(await btn(page, 'Notation').getAttribute('aria-pressed'), 'true', 'a finished piece is read as music');
     await btn(page, 'Tap + Hold').click();
