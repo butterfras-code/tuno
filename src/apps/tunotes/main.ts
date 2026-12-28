@@ -38,7 +38,7 @@ import './ui/yard-sweeper.css';
 import './music-stand.css';
 import { el } from '../../shared/ui/components.ts';
 import { practiceView } from './ui/practice-view.ts';
-import type { multiplayerView } from './ui/multiplayer-view.ts';
+import { multiplayerView } from './ui/multiplayer-view.ts';
 import { playSurface } from './ui/play-surface.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
@@ -280,13 +280,14 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     setClassActivity(current === 0 ? 'practice' : current === 1 ? 'challenge' : null, practice.captureActivity, { host: workspace, demo: practice.startDemo, endDemo: practice.endDemo, commit: practice.rememberClassSetup });
   }
   updateClassAction();
-  let multiplayerPromise: Promise<ReturnType<typeof multiplayerView>> | undefined;
-  const ensureMultiplayer = () => multiplayerPromise ??= import('./ui/multiplayer-view.ts').then(({ multiplayerView }) => {
-    const seed = CHROMATIC_TUG_OPEN && linked.kind === 'none' && !room ? practice.multiplayerSeed() : undefined;
-    multiplayer = multiplayerView(practice.store, seed);
-    multiplayerPanel.append(multiplayer.node);
+  const ensureMultiplayer = () => {
+    if (!multiplayer) {
+      const seed = CHROMATIC_TUG_OPEN && linked.kind === 'none' && !room ? practice.multiplayerSeed() : undefined;
+      multiplayer = multiplayerView(practice.store, seed);
+      multiplayerPanel.append(multiplayer.node);
+    }
     return multiplayer;
-  });
+  };
   const links = ['Practice','Challenge','Multi Player','Options'].map((label,index) => {
     const control = el('button','control',label); control.type = 'button';
     views[index]!.id = `notes-${label.toLowerCase().replaceAll(' ','-')}`;
@@ -299,7 +300,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       if (index < 2 || index === 3) practice.enter();
       practice.node.hidden = index >= 2;
       views.forEach((view,i) => { view.hidden = i !== index; links[i]!.setAttribute('aria-pressed',String(i === index)); });
-      if (index === 2) multiplayer?.enter();
+      if (index === 2) ensureMultiplayer().enter();
       current = index;
       updateClassAction();
       if (index !== 3) activityIndex = index;
@@ -307,13 +308,12 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     control.addEventListener('click', () => {
       const own = ++selection;
       if (index === 3) void session.store.refresh().then(() => { if (selection === own) activate(); });
-      else if (index === 2 && !multiplayer) void ensureMultiplayer().then(() => { if (selection === own) activate(); });
       else activate();
     });
     navigation.append(control); return control;
   });
   workspaceHeader.append(navigation);
-  addActivityShare(header, shareControl(notesAdapter,() => activityIndex === 2 ? multiplayer!.captureActivity() : practice.captureActivity()));
+  addActivityShare(header, shareControl(notesAdapter,() => activityIndex === 2 && multiplayer ? multiplayer.captureActivity() : practice.captureActivity()));
   const fullscreen = el('button','control notes-fullscreen','Enter fullscreen'); fullscreen.type = 'button';
   fullscreen.hidden = true;
   const fullscreenStatus = el('p','fullscreen-status'); fullscreenStatus.setAttribute('role','status');
@@ -333,10 +333,8 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   if (linked.kind === 'loaded') {
     const value = linked.value;
     if (value.mode === 'multiplayer') {
-      const mp = await ensureMultiplayer();
-      if (cancelled()) return () => {};
       links[2]!.click();
-      mp.loadActivity(value);
+      ensureMultiplayer().loadActivity(value);
     } else {
       if (value.mode === 'challenge') links[1]!.click();
       practice.loadActivity(value);

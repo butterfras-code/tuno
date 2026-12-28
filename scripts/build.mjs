@@ -40,6 +40,10 @@ const repository = 'https://github.com/butterfras-code/tuno';
 const sourceUrl = community && !dev
   ? (dirty ? '/source.zip' : `/source-${revision}.zip`)
   : (/^[a-f0-9]{40}$/.test(revision) ? `${repository}/tree/${revision}` : repository);
+const fontLicenses = (await Promise.all([
+  readFile(path.join(root, 'src/assets/fonts/nunito-OFL.txt'), 'utf8'),
+  readFile(path.join(root, 'src/assets/fonts/nunito-sans-OFL.txt'), 'utf8'),
+])).join('\n\n');
 const releases = {};
 const metadata = {};
 async function buildApp(app) {
@@ -51,10 +55,7 @@ async function buildApp(app) {
     entryPoints: { app: app.entry },
     bundle: true,
     loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' },
-    define: { ...brandDefines, CHROMATIC_TUG_OPEN: String(tugOpen), HOSTED_OFFLINE_ENABLED: String(!dev), FONT_LICENSES: JSON.stringify((await Promise.all([
-      readFile(path.join(root, 'src/assets/fonts/nunito-OFL.txt'), 'utf8'),
-      readFile(path.join(root, 'src/assets/fonts/nunito-sans-OFL.txt'), 'utf8'),
-    ])).join('\n\n')) },
+    define: { ...brandDefines, CHROMATIC_TUG_OPEN: String(tugOpen), HOSTED_OFFLINE_ENABLED: String(!dev), FONT_LICENSES: JSON.stringify(fontLicenses) },
     format: 'esm',
     splitting: true,
     chunkNames: 'chunks/[name]-[hash]',
@@ -213,14 +214,34 @@ const watch = {
     });
   } }],
 };
+const watchApps = {
+  absWorkingDir: root,
+  entryPoints: { 'notes-app': 'src/apps/tunotes/main.ts', 'rhythm-app': 'src/apps/rhythm-walk/main.ts' },
+  outdir: path.join(hostedRoot, 'watch'),
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2022',
+  loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text', '.css': 'empty' },
+  define: { ...brandDefines, CHROMATIC_TUG_OPEN: String(tugOpen), HOSTED_OFFLINE_ENABLED: 'false', FONT_LICENSES: JSON.stringify(fontLicenses) },
+  banner: browserBanner,
+  legalComments: 'inline',
+  minify: !dev,
+  metafile: true,
+  plugins: [...brandPlugins],
+};
 if (dev) {
   const context = await esbuild.context(watch);
   await context.rebuild();
   await context.watch();
+  const appsContext = await esbuild.context(watchApps);
+  await appsContext.rebuild();
+  await appsContext.watch();
 } else {
   const result = await esbuild.build(watch);
+  const appsResult = await esbuild.build(watchApps);
   const checksums = {};
-  for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css']) {
+  for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css', 'notes-app.js', 'rhythm-app.js']) {
     checksums[file] = createHash('sha256').update(await readFile(path.join(watch.outdir, file))).digest('hex');
   }
   const releaseFile = path.join(root, 'dist/release.json');
@@ -228,6 +249,7 @@ if (dev) {
   await writeFile(releaseFile, JSON.stringify({ ...release, watch: { checksums } }, null, 2));
   sourceInputs.add('src/watch/index.html');
   for (const file of Object.keys(result.metafile.inputs)) sourceInputs.add(file);
+  for (const file of Object.keys(appsResult.metafile.inputs)) sourceInputs.add(file);
 }
 // Direct-only diagnostics, outside installed apps, navigation and offline lists.
 const lab = {
