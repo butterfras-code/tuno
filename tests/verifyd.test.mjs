@@ -19,8 +19,11 @@ import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mj
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
+import { countSecondTries, keepStumbling } from '../scripts/verifyd/fixes.mjs';
 
 const execFileAsync = promisify(execFile);
+// The daemon runs these tests too. Its own password must not reach the ones started here.
+delete process.env.TUNO_VERIFYD_TOKEN;
 
 function makeTempDir(t, prefix = 'tuno-verifyd-test-') {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -1408,6 +1411,68 @@ test('failed dev checks run once more, and what fails twice can be handed to one
   assert.equal((await press(branch.jobId)).status, 409);
 });
 
+test('a later failure withdraws the pass of the same commit, and checks that keep stumbling are named', async t => {
+  const outcomes = [];
+  const home = makeTempDir(t), options = { host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), repoPath: makeTempDir(t), previewPortStart: 0, estimateMinutes: async () => null };
+  const daemon = createVerifydServer({
+    ...options, runner: async job => { const names = outcomes.shift() ?? []; return { status: names.length ? 'failed' : 'passed', sha: job.sha, progress: { failures: names.map(check => ({ check })) } }; },
+  });
+  const srv = await daemon.start();
+  const green = () => daemon.getState().lastGreenDev?.sha[0];
+  const finish = async (sha, results, kind = 'dev-train') => {
+    outcomes.push(...results);
+    const { jobId } = await daemon.enqueueJob({ kind, branch: 'dev', sha: sha.repeat(40), fresh: true });
+    await waitFor(() => daemon.getState().recentJobs.some(item => item.id === jobId && item.finishedAt));
+    return daemon.getState().recentJobs.find(item => item.id === jobId);
+  };
+  await finish('a', [[]]);
+  await finish('b', [[]]);
+  assert.equal(green(), 'b');
+  await finish('b', [['x.mjs']], 'quick');
+  assert.equal(green(), 'b', 'a quick check says nothing about a release');
+  await finish('c', [['x.mjs'], ['x.mjs']]);
+  assert.equal(green(), 'b', 'another commit failed');
+  await finish('b', [['x.mjs'], ['x.mjs']]);
+  assert.equal(green(), 'a', 'back to the pass before it');
+  await finish('b', [['firefox: hand.mjs (1 of 2)'], []]);
+  assert.equal(green(), 'b', 'a full pass counts again');
+  assert.deepEqual(daemon.getState().stumbling, [], 'once can happen');
+  const again = await finish('d', [['firefox: hand.mjs (2 of 2)', 'y.mjs'], ['y.mjs']]);
+  assert.deepEqual(daemon.getState().stumbling, [{ check: 'firefox: hand.mjs', times: 2 }]);
+  const { prompt } = await (await fetch(`${srv.dashboardUrl}api/jobs/${again.id}/fix-prompt`)).json();
+  assert.match(prompt, /keep needing one: firefox: hand\.mjs \(2 of 2\)/);
+  assert.doesNotMatch(prompt, /Leave these alone/);
+  await srv.close();
+  const later = loadState(home);
+  assert.deepEqual([Object.keys(later.secondTries), later.lastGreenDev.sha[0], later.lastGreenDev.previous.previous], [['firefox: hand.mjs'], 'b', undefined], 'both survive a restart, and old passes do not pile up');
+
+  const tally = {};
+  countSecondTries(tally, ['one.mjs'], Date.UTC(2026, 0, 1));
+  countSecondTries(tally, ['two.mjs'], Date.UTC(2026, 0, 20));
+  assert.deepEqual([Object.keys(tally), keepStumbling(tally, Date.UTC(2026, 0, 20))], [['two.mjs'], []]);
+});
+
+test('a job that keeps taking the daemon down is given up, and a planned restart does not count', async t => {
+  const home = makeTempDir(t), file = join(home, 'state.json');
+  loadState(home);
+  const job = more => ({ id: 'j', kind: 'quick', status: 'running', workerId: 'local', attempts: 1, ...more });
+  const restart = item => { writeFileSync(file, JSON.stringify({ jobs: [item] })); return loadState(home).jobs[0]; };
+  let item = job();
+  for (const status of ['queued', 'queued', 'failed']) { item = restart({ ...item, status: 'running', workerId: 'local' }); assert.equal(item.status, status); }
+  assert.match(item.error, /stopped unexpectedly 3 times/);
+  item = job();
+  for (let i = 0; i < 5; i++) { item = restart({ ...item, status: 'running', workerId: 'local', interrupted: true }); assert.equal(item.status, 'queued'); }
+  assert.equal(restart({ id: 'f', kind: 'dev-train', status: 'failed', fix: { status: 'starting' } }).fix, null, 'the button works again');
+
+  const daemon = createVerifydServer({ host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, estimateMinutes: async () => null, isPublished: () => true, runner: (_, { signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve({ status: 'cancelled' }))) });
+  const srv = await daemon.start();
+  await daemon.enqueueJob({ kind: 'quick', branch: 'x', sha: '1'.repeat(40) });
+  await waitFor(() => daemon.getState().activeJob);
+  await srv.close();
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).jobs[0].interrupted, true);
+  assert.equal(loadState(home).jobs[0].crashes, 0);
+});
+
 test('another computer’s failed dev checks also run once more', async t => {
   const daemon = createVerifydServer({
     host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true,
@@ -1569,11 +1634,12 @@ test('work beside a longer job waits for a check that must run alone', async t =
   const say = (word, seconds) => ['-c', `echo ${word}-start >> ${order}; sleep ${seconds}; echo ${word}-end >> ${order}`];
   const alone = new VerificationPool({ directory }).run({ command: 'sh', args: say('alone', 0.6), exclusive: true }, join(directory, 'log'), join(directory, 'marker'));
   await waitFor(() => existsSync(order));
-  assert.equal(await takeTurn('sh', say('quick', 0), { pool: { directory } }), true);
+  assert.equal(await takeTurn('sh', say('quick', 0), { pool: { directory } }), 'passed');
   await alone;
   assert.deepEqual(readFileSync(order, 'utf8').trim().split('\n'), ['alone-start', 'alone-end', 'quick-start', 'quick-end']);
-  assert.equal(await takeTurn('false', [], { pool: { directory } }), false);
-  assert.equal(await takeTurn('sh', ['-c', `test "$TUNO_VERIFYD_POOL" != '${directory}' && test -n "$TUNO_VERIFYD_POOL"`], { pool: { directory } }), true);
+  assert.equal(await takeTurn('false', [], { pool: { directory } }), 'failed');
+  assert.equal(await takeTurn('sleep', ['20'], { pool: { directory, timeoutMs: 200 } }), 'out of time');
+  assert.equal(await takeTurn('sh', ['-c', `test "$TUNO_VERIFYD_POOL" != '${directory}' && test -n "$TUNO_VERIFYD_POOL"`], { pool: { directory } }), 'passed');
   const source = readFileSync(new URL('../scripts/verification-runner.mjs', import.meta.url), 'utf8');
   assert.ok(canMovePool(source), 'a passing quick check must find the line that names the shared folder');
   assert.match(movePool(source, '/own'), /\nexport const defaultPool = "\/own";\n/);

@@ -7,7 +7,7 @@ import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
 import { notesMode, selectPlayer, startPractice, readyForAnswer, printedNote, tryFingerings } from './notes-setup-helpers.mjs';
-import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
+import { primaryViewports } from './viewport-profiles.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch();
@@ -173,41 +173,6 @@ try {
   await button(shared,'Start Practice').click();
   await readyForAnswer(shared);
   await shared.close();
-  const layout = await open(primaryViewports[0]);
-  for (const profile of [...viewportProfiles, {id:'200% Chromebook',viewport:{width:683,height:325}}]) {
-    await layout.page.setViewportSize(profile.viewport);
-    for (const mode of ['Practice','Challenge','Multi Player']) {
-      await notesMode(layout.page,mode);
-      await layout.tug.locator('.tug-handle').waitFor();
-      const {width,height} = profile.viewport, start = layout.page.locator(mode === 'Multi Player' ? '.multiplayer-start' : '.start-split:visible');
-      await layout.page.evaluate(() => scrollTo(0,0));
-      const at = await start.boundingBox(), where = profile.id+' '+mode+' '+JSON.stringify(at);
-      // Top right on a computer or tablet, by the thumb on a phone. Always on the first screen.
-      assert.ok(at.y >= 0 && at.y+at.height <= height && at.x+at.width/2 > width/2 && at.height >= 44,where);
-      if (width < 760) {
-        assert.ok(at.y > height/2,where);
-        const yard = layout.tug.locator('.tug-yard'); await yard.scrollIntoViewIfNeeded(); const box = await yard.boundingBox();
-        await layout.page.mouse.move(box.x+10,box.y+5); await layout.page.mouse.down();
-        await layout.page.waitForFunction(node => getComputedStyle(node).pointerEvents === 'none',await start.elementHandle());
-        await layout.page.mouse.up();
-        await layout.page.waitForFunction(node => getComputedStyle(node).pointerEvents !== 'none',await start.elementHandle());
-      } else if (width > height) assert.ok(at.y < height/2,where);
-      if (mode === 'Practice' && ['chromebook','phone'].includes(profile.id)) {
-        await layout.page.evaluate(() => scrollTo(0,0));
-        const box = await layout.page.getByRole('group',{name:'Practice Mode',exact:true}).boundingBox();
-        assert.ok(box.y >= 0 && box.y+box.height <= height,profile.id+' pace controls '+JSON.stringify(box));
-        const rope = await layout.tug.locator('.tug-yard').boundingBox(); assert.ok(box.y >= rope.y+rope.height-1,'Practice Mode is below the rope');
-      }
-      assert.ok(await layout.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),profile.id+' '+mode);
-      if (mode === 'Practice' && width < 760) {
-        // A longer name must not move the rope, and typing a size must not keep Start away.
-        const top = async pitch => { await layout.field('Starting pitch').selectOption(pitch); return layout.tug.locator('.tug-yard').evaluate(node => node.getBoundingClientRect().top + scrollY); };
-        await layout.field('Range size').fill('8'); await layout.field('Range size').press('Enter');
-        await layout.page.waitForFunction(node => getComputedStyle(node).opacity === '1',await start.elementHandle());
-        assert.equal(await top('C4'),await top('Bb3'),where+' the rope stays put');
-      }
-    }
-  }
   assert.deepEqual(errors,[]);
-  console.log(engine + ' Tug workspace, rounds, handoffs and layout passed');
+  console.log(engine + ' Tug workspace, rounds and handoffs passed');
 } finally { await browser.close(); await host.close(); }

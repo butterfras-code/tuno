@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { rehearsals } from '../classroom/rehearse.mjs';
 import { browserChecks } from '../scripts/browser-checks.mjs';
-import { closestChecks, parseSmartCheckArgs, planSmartCheck, selectBrowserChecks, selectClassroomRehearsals } from '../scripts/smart-check.mjs';
+import { firefoxChecks, closestChecks, parseSmartCheckArgs, planSmartCheck, selectBrowserChecks, selectClassroomRehearsals } from '../scripts/smart-check.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -75,6 +75,17 @@ test('unit test selection uses import graph and falls back to full npm test for 
 
   assert.equal(planSmartCheck(repoRoot, ['package.json']).unit.mode, 'full');
   assert.equal(planSmartCheck(repoRoot, ['tests/tiny-dom.ts']).unit.mode, 'full');
+});
+
+test('a layout change also runs its closest checks in Firefox', () => {
+  const many = Array.from({ length: 20 }, (_, i) => `c${i}.mjs`).concat('viewport-browser-check.mjs');
+  assert.deepEqual(firefoxChecks(['src/shared/music/pitch.ts'], { checks: many, closest: ['c1.mjs'] }), []);
+  assert.deepEqual(firefoxChecks(['src/board/dock.ts'], { checks: many, closest: ['c1.mjs'] }), ['c1.mjs']);
+  assert.deepEqual(firefoxChecks(['src/board/styles.css'], { checks: ['a.mjs', 'b.mjs'], closest: [] }), ['a.mjs', 'b.mjs']);
+  assert.deepEqual(firefoxChecks(['src/apps/tunotes/styles.css'], { checks: many, closest: [] }), ['viewport-browser-check.mjs']);
+  const board = planSmartCheck(repoRoot, ['src/board/styles.css']);
+  assert.ok(firefoxChecks(board.files, board.browser).includes('board-timer-browser-check.mjs'), 'the check that caught the timer bar on dev');
+  assert.ok(firefoxChecks(['src/apps/tunotes/styles.css'], planSmartCheck(repoRoot, ['src/apps/tunotes/styles.css']).browser).length >= 3);
 });
 
 test('cold-cache fallback rules cover every major application area', () => {

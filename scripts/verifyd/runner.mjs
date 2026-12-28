@@ -5,6 +5,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { RELEASE_RUNNERS } from '../verification-runner.mjs';
+import { OUT_OF_TIME, PASSING_MINUTES } from './quick.mjs';
 import { atomicWriteJson } from './store.mjs';
 
 const MORE_RUNNERS = fileURLToPath(new URL('./more-runners.mjs', import.meta.url));
@@ -20,6 +21,7 @@ const STRIPPED_ENV_KEYS = new Set([
   'COUNT_WRITING_URL',
   'CLASSROOM_URL',
   'CLOUDFLARE_API_TOKEN',
+  'TUNO_VERIFYD_TOKEN',
   'EXPECTED_REVISION',
 ]);
 
@@ -535,7 +537,7 @@ export function createDefaultRunner({
       } else if (job.kind === 'quick') {
         const res = await step('checking', process.execPath, [QUICK, ...(job.base ? ['--base', job.base] : []), ...(fresh ? ['--fresh'] : []), ...(passing ? ['--passing'] : [])]);
         cancelled = res.cancelled;
-        if (!cancelled && res.code !== 0) failed = 'Quick check failed';
+        if (!cancelled && res.code !== 0) failed = res.code === OUT_OF_TIME ? `Quick check ran out of time after ${PASSING_MINUTES} minutes beside a longer job` : 'Quick check failed';
         if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
       } else if (job.kind === 'smart') {
         const smartScript = join(worktreeDir, 'scripts/smart-check.mjs');

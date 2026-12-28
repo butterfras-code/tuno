@@ -574,6 +574,19 @@ export function planSmartCheck(root, changedFiles, options = {}) {
   };
 }
 
+const LAYOUT = /^src\/(?:board\/|.*\.css$)/;
+const LAYOUT_CHECKS = ['viewport-browser-check.mjs', 'layout-browser-check.mjs', 'notes-viewport-browser-check.mjs', 'workspace-fit-browser-check.mjs', 'shared-shell-browser-check.mjs'];
+
+/**
+ * Checks to run in Firefox too, because it lays pages out a little differently. Everything else waits for the full run
+ * on dev. Takes the checks closest to the change, or all of a small selection, or the general layout ones.
+ */
+export function firefoxChecks(files, { checks, closest }) {
+  if (!files.some(file => LAYOUT.test(file))) return [];
+  if (closest.length) return closest;
+  return checks.length <= 12 ? checks : checks.filter(name => LAYOUT_CHECKS.includes(name));
+}
+
 function runCommand(command, args, cwd) {
   const result = spawnSync(command, args, { cwd, stdio: 'inherit' });
   if (result.error) throw result.error;
@@ -599,6 +612,8 @@ function printPlan(plan, base) {
   if (plan.browser.checks.length) {
     console.log(`      ${plan.browser.checks.join(', ')}`);
     if (plan.browser.closest.length) console.log(`      first: ${plan.browser.closest.join(', ')}`);
+    const firefox = plan.browser.engines.includes('firefox') ? [] : firefoxChecks(plan.files, plan.browser);
+    if (firefox.length) console.log(`      also in Firefox: ${firefox.join(', ')}`);
     console.log(`      sources: direct=${plan.browser.sources.direct.length}, graph=${plan.browser.sources.graph.length}, evidence=${plan.browser.sources.evidence.length}, fallback=${plan.browser.sources.fallback.length}`);
   }
   console.log(`  - classroom rehearsals (${plan.classroom.fresh ? 'fresh' : 'cached'}): ${plan.classroom.filters.length ? `${plan.classroom.filters.length} filter(s)` : 'skip'}`);
@@ -656,6 +671,7 @@ export async function runSmartCheck(args = [], root = process.cwd()) {
     if (parsed.wholeMachine) suiteArgs.push('--whole-machine');
     for (const check of browserChecksToRun) suiteArgs.push('--check', check);
     for (const check of plan.browser.closest) suiteArgs.push('--first', check);
+    if (!plan.browser.engines.includes('firefox')) for (const check of firefoxChecks(plan.files, { ...plan.browser, checks: browserChecksToRun })) suiteArgs.push('--also-firefox', check);
     const code = runCommand(process.execPath, suiteArgs, root);
     try {
       const report = JSON.parse(readFileSync(join(root, 'dist/validation/browser-summary.json'), 'utf8'));
