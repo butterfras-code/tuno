@@ -47,7 +47,8 @@ try {
     await dialog.waitFor();
     if (name === 'About') {
       await dialog.getByText('Font licenses', { exact: true }).click();
-      assert.match(await dialog.locator('details').filter({ hasText: 'Font licenses' }).locator('.license-text').textContent(), /SIL OPEN FONT LICENSE/);
+      // The texts load when a notice is first opened.
+      await dialog.locator('.license-text').filter({ hasText: 'SIL OPEN FONT LICENSE' }).waitFor();
       await dialog.getByText('GNU GPLv3 license', { exact: true }).click();
       assert.equal(await dialog.locator('details').filter({ hasText: 'GNU GPLv3 license' }).locator('.license-text').textContent(), await readFile(new URL('../LICENSE.txt', import.meta.url), 'utf8'));
       const release = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));

@@ -6,6 +6,8 @@ const INTEGRITY = __RESOURCE_INTEGRITY__;
 const NETWORK_TIMEOUT_MS = 4000;
 const requestFor = (url, mode = 'reload') => new Request(url, { cache: mode, integrity: INTEGRITY[new URL(url).href.slice(self.registration.scope.length)] });
 async function addVerified(cache, url) {
+  // Always download pages: Chromium holds back a check of a stored page while a visit to that page is still arriving.
+  if (new URL(url).pathname.endsWith('.html')) return cache.add(requestFor(url));
   // Reuse the copy the page just loaded if the host confirms it, then fall back to a full download.
   try { await cache.add(requestFor(url, 'no-cache')); } catch { await cache.add(requestFor(url, 'reload')); }
 }
