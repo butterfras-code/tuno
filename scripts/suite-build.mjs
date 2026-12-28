@@ -22,6 +22,7 @@ async function writeLauncher(dev, sourceUrl) {
   }
   const board = launcher.replaceAll('/launcher.', '/board/app.')
     .replace(/<title>.*?<\/title>/, `<title>${labels.board.replaceAll('&', '&amp;')} — Classroom Display</title>`);
+  await mkdir(new URL('board/', out), { recursive: true });
   await writeFile(new URL('board/index.html', out), board);
   await mkdir(new URL('arcade/', out), { recursive: true });
   const arcade = launcher.replace('<main>', '<main data-page="arcade">')
