@@ -126,6 +126,12 @@ A quick pass can miss a break in a distant part of the app. It is not enough for
 
 Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
 
+## The dashboard
+
+The panel at the top says whether `dev` needs a fix. Below it is what each computer is doing, then every branch with its runs in order, newest on the right: a circle passed, a diamond failed, a small dot was replaced, and the large ones are `smart` and full checks. Press one for its failures, logs and actions. Each branch also says whether `smart` has passed on its newest version that the daemon has seen, which a merge into `dev` needs.
+
+Search takes a branch, commit or check name. Filters, sorting and **Every run** are remembered in that browser. Branches without a run in the last day are folded away until a filter finds them.
+
 ## When a check fails
 
 - **On a branch**: the agent that queued the job fixes it. `--wait` gives it the end of the failed check's log.
