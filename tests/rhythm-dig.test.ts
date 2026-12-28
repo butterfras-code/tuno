@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { choiceFrom, customChanged, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, turnTo, undone, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
 import { digExample, featuredExample } from '../src/apps/rhythm-walk/dig/example.ts';
-import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
+import { parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
 import { depthToY, drawTunnel, pulled, trunkOf, tunnelWay, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
 import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
 import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
@@ -143,14 +143,15 @@ test('anything added is in the example, or cannot fit', () => {
   assert.equal(fits(uno(1), 'ingredient:dotted-quarter'), false); assert.equal(fits(uno(2), 'ingredient:dotted-quarter'), true);
   assert.deepEqual(fits(uno(1), 'ingredient:half-rest'), { measures: 4 }); assert.equal(fits(uno(1, { measures: 4 }), 'ingredient:half-rest'), true);
 });
-test('every counting option can be reached again by tapping', () => {
-  for (const part of Object.keys(parts) as Part[]) {
-    let at = { ...counting }; const seen = new Set<string>(), read = () => parts[part].options.find(o => o.is(at))?.label ?? '';
-    for (let i = 0; i <= parts[part].options.length; i++) { at = nextOption(part, at); seen.add(read()); }
-    assert.equal(seen.size, parts[part].options.length, part);
-  }
+test('each choice selects exactly its own option, and switching off the connector keeps it available', () => {
   const score = digExample(settingsOf(uno(3)));
-  let at = { ...counting }; for (let i = 0; i < parts.line.options.length; i++) { at = nextOption('line', at); assert.ok(spotsIn(score, at).available.has('line')); }
+  for (const part of Object.keys(parts) as Part[]) {
+    for (const option of parts[part].options) {
+      const at = { ...counting, ...option.set };
+      assert.deepEqual(parts[part].options.filter(o => o.is(at)), [option]);
+      if (part === 'line') assert.ok(spotsIn(score, at).available.has('line'));
+    }
+  }
 });
 test('a dotted eighth tied to a sixteenth switches between its counts, and its connector can be tapped', () => {
   const pair = score([{ meter: [4, 4], notes: [note('eighth', { dots: 1, tieNext: true }), note('16th'), note('quarter'), note('half')] }]);

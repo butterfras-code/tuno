@@ -60,7 +60,7 @@ export function createDig(options: {
     counting.example.focus({ preventScroll: true });
   } });
   const counting = countingTuner(value => update({ ...choice, counting: value }, false), drawn => strip.draw(drawn));
-  paper.append(counting.example);
+  paper.append(counting.example, counting.panel);
   /** What was dug out last. The example includes it, and lights it once. */
   let fresh: readonly FindKey[] = [];
   const hint = el('p', 'dig-hint');
@@ -194,7 +194,7 @@ export function createDig(options: {
     announced = depthOf(choice); drawRows(); scene.open(choice.track, announced, layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
   }
   scene.node.prepend(tracks);
-  node.append(header, paper, counting.ask, counting.row, hint, notes, scene.node, start, strip.node);
+  node.append(header, paper, counting.ask, hint, notes, scene.node, start, strip.node);
 
   return {
     node,

@@ -172,18 +172,39 @@ const checks = {
     await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); await soon(v.name, 'UIL I–II');
     await v.close();
   },
-  async 'tapping a count changes how it is written, and the row brings it back'() {
-    const v = await visit(), first = () => v.dig.locator('.dig-options [aria-pressed=true]').textContent();
-    const was = await first();
-    await v.dig.locator('.dig-zone[data-part=syllable]').first().click(); assert.equal(await v.dig.locator('.dig-part').inputValue(), 'syllable');
-    await v.dig.locator('.dig-zone[data-part=line]').first().click(); assert.equal(await v.dig.locator('.dig-part').inputValue(), 'line');
-    const options = await v.dig.locator('.dig-options button').count();
-    const seen = new Set([await first()]);
-    for (let i = 1; i < options; i++) { await v.dig.locator('.dig-zone[data-part=line]').first().click(); seen.add(await first()); }
-    assert.equal(seen.size, options, 'Every connector is reachable by tapping, also after it is off');
-    await v.dig.locator('.dig-part').selectOption('style'); await v.dig.locator('.dig-options button', { hasText: was }).first().click();
-    await v.start(); await v.page.locator('.passage').waitFor();
-    await v.close();
+  async 'counting choices open inside the paper without moving the yard or changing counts on dismissal'() {
+    for (const viewport of [...primaryViewports.map(p => p.viewport), { width: 360, height: 640 }, { width: 320, height: 568 }]) {
+      const v = await visit({ viewport });
+      const panel = v.dig.locator('.dig-counting'), pick = panel.locator('.dig-part');
+      const zone = part => v.dig.locator(`.dig-zone[data-part="${part}"]`).first();
+      const top = () => v.dig.locator('.dig-yard').evaluate(node => node.getBoundingClientRect().top + scrollY);
+      const before = await top(), counts = () => v.dig.locator('.counting-preview-strip').getAttribute('aria-label');
+      const original = await counts();
+      await zone('syllable').press('Enter'); await soon(() => pick.inputValue(), 'syllable');
+      await v.page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' });
+      assert.ok(await zone('syllable').evaluate(node => node === document.activeElement));
+      await zone('rest').click(); await soon(() => pick.inputValue(), 'rest');
+      await v.dig.locator('.dig-ask').click(); await panel.waitFor({ state: 'hidden' });
+      assert.equal(await counts(), original);
+      for (const name of ['Off', 'Above', 'Below', 'Beside']) {
+        await zone('line').click(); await panel.waitFor();
+        assert.equal(await pick.inputValue(), 'line');
+        assert.equal(await top(), before);
+        assert.ok(await panel.evaluate(node => {
+          const paper = node.parentElement.getBoundingClientRect(), box = node.getBoundingClientRect();
+          return box.left >= paper.left && box.right <= paper.right && box.bottom <= paper.bottom &&
+            [...node.querySelectorAll('button,select')].every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth);
+        }), JSON.stringify(viewport));
+        await panel.getByRole('button', { name, exact: true }).click();
+        await panel.waitFor({ state: 'hidden' });
+        assert.equal(await v.dig.locator('.dig-example').evaluate(node => node.querySelector('[data-connection]')?.getAttribute('data-connection') ?? null), name === 'Off' ? null : name.toLowerCase());
+      }
+      await v.find('Counting options').click(); await soon(() => pick.inputValue(), 'style');
+      await panel.getByRole('button', { name: 'Numbers and ampersand' }).click();
+      await panel.waitFor({ state: 'hidden' }); assert.notEqual(await counts(), original);
+      await v.start(); await v.page.locator('.passage').waitFor();
+      await v.close();
+    }
   },
   async 'a shared link opens its exercise with a way to change it'() {
     const v = await visit(); await v.find(`Dig to ${who}3`).click();
@@ -266,9 +287,13 @@ const checks = {
       await soon(v.name, `${who}3`); await soon(lit, '3,3'); assert.equal(await v.page.evaluate(() => scrollY), at, 'The page holds still during a pull');
       if (motion === 'reduce') assert.equal(await v.dig.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
       await soon(inSight, true); await v.page.mouse.up(); await soon(v.name, `${who}3`);
-      const notes = () => v.page.locator('.dig-example').getAttribute('aria-label').then(async label => label ?? await v.page.locator('.dig-example svg').count());
+      const notes = () => v.page.locator('.counting-preview-notation').evaluateAll(bars => bars.map(bar => {
+        const copy = bar.cloneNode(true);
+        copy.querySelectorAll('[data-example-unit],.dig-zone,.dig-ghost,.dig-fresh').forEach(n => n.remove());
+        return copy.innerHTML;
+      }).join(''));
       const was = await notes();
-      await v.page.locator('.dig-options button').nth(1).click(); assert.equal(await notes(), was);
+      await v.find('Counting options').click(); await v.page.locator('.dig-options button').nth(1).click(); assert.equal(await notes(), was);
       await v.page.waitForTimeout(3100); assert.equal(await lit(), '0,0', 'It goes out by itself');
       await v.page.locator('.dig-up').click(); await soon(v.name, `${who}2`); assert.equal(await lit(), '0,0', 'Going up adds nothing');
       await v.find('Ties').click(); await soon(lit, '1,1'); await soon(inSight, true);

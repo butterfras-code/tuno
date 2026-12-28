@@ -32,6 +32,7 @@ export function createHelpPage() {
     'Open Feedback to review your counts or your tapping. Mistakes are clues about what to practice next. Try the same rhythm again and see what improves!',
     'Switching between Counts and Perform keeps your work. Next Exercise starts a new rhythm and clears both answers. Reloading the page also clears your answers.');
   section('Choose a counting style',
+    'In the dig, tap a count in the example and choose how to write it. The sliders above the time signature open Quick styles. Use the menu there to change other parts of the counting.',
     'Open Counting style to choose how to write counts. The example shows what your choices look like. Use the counting sounds your teacher has taught you.',
     'Subdivide means adding counts inside a long note or rest to help you keep your place. Dotted subdivision does this for dotted notes and for a quarter note tied to an eighth note. Other choices change how rests and connected counts look.',
     'Choose Save changes to use your counting choices in Practice. Answers that still fit are kept; some boxes may need to be filled in again.',

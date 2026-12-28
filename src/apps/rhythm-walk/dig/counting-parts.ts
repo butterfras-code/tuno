@@ -46,12 +46,6 @@ export const parts: Record<Part, { title: string; options: readonly Option[] }> 
     { label: 'Every part', set: { dotted: true }, is: p => p.dotted },
   ] },
 };
-/** Tapping a count moves its part to the next choice, around and around. */
-export function nextOption(part: Part, preferences: CountingPreferences): CountingPreferences {
-  const { options } = parts[part];
-  return { ...preferences, ...options[(options.findIndex(o => o.is(preferences)) + 1) % options.length]!.set };
-}
-
 /** A place in the example that can be tapped. Positions are within the measure, in whole notes. */
 export interface Spot {
   part: Part;

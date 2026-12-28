@@ -4,7 +4,7 @@ import type { RhythmScore } from '../../../music/score.ts';
 import { button, el, select } from '../../../shared/ui/components.ts';
 import { countGrid, slotX } from '../../count-writing/grid.ts';
 import { renderCountingPreview } from '../shared/counting-preview.ts';
-import { nextOption, parts, spotsIn } from './counting-parts.ts';
+import { parts, spotsIn } from './counting-parts.ts';
 import type { Part, Spot } from './counting-parts.ts';
 import type { Mark } from './example.ts';
 
@@ -17,18 +17,71 @@ const shape = (tag: string, attributes: Record<string, string | number>) => {
 // The shared preview draws counts at y 171 in a 220 unit bar, and a triplet's 3 at its very top. Only the empty bottom edge is cropped.
 const height = 215;
 
-/** The answered example, and one row that changes how it is counted. Tapping a count does the same as the row. */
+/** The answered example and its in-place counting choices. */
 export function countingTuner(changed: (value: CountingPreferences) => void, drawn: (strip: Element) => void) {
-  let counting = defaultCountingPreferences, source: RhythmScore | undefined, part: Part = 'style';
+  let counting = defaultCountingPreferences, source: RhythmScore | undefined;
   let marks: readonly Mark[] = [], fading: number | undefined;
   const example = el('div', 'dig-example'); example.tabIndex = -1;
   const ask = el('p', 'dig-ask', 'Not how you count? Tap what doesn’t look right.');
-  const pick = select([], value => { part = value as Part; render(); });
+  const settings = button('', () => open(settings, 'style'));
+  settings.className = 'dig-settings';
+  settings.setAttribute('aria-haspopup', 'dialog');
+  settings.title = 'Counting options';
+  settings.setAttribute('aria-label', settings.title);
+  settings.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>';
+  const panel = el('div', 'dig-counting');
+  panel.hidden = true;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Counting options');
+  const pick = select([], () => choices(pick.value as Part));
   pick.classList.add('dig-part'); pick.setAttribute('aria-label', 'Part of the counting to change');
-  const options = el('div', 'dig-options'); options.setAttribute('role', 'group'); options.setAttribute('aria-label', 'Choices');
-  const row = el('div', 'dig-counting'); row.append(pick, options);
-
-  function change(value: CountingPreferences) { counting = value; render(); changed(counting); }
+  const dismiss = button('×', () => close(true));
+  dismiss.setAttribute('aria-label', 'Close counting options');
+  const options = el('div', 'dig-options');
+  panel.append(pick, dismiss, options);
+  let anchor: SVGElement | HTMLButtonElement | undefined;
+  function outside(event: Event) {
+    if (!panel.contains(event.target as Node)) close(false);
+  }
+  function close(restore: boolean) {
+    document.removeEventListener('pointerdown', outside, true);
+    document.removeEventListener('focusin', outside);
+    panel.hidden = true;
+    anchor?.classList.remove('is-lit');
+    if (restore) anchor?.focus({ preventScroll: true });
+    anchor = undefined;
+  }
+  panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); close(true); }
+  });
+  function open(trigger: SVGElement | HTMLButtonElement, part: Part) {
+    anchor = trigger;
+    trigger.classList.add('is-lit');
+    choices(part);
+    panel.hidden = false;
+    const box = example.getBoundingClientRect(), at = trigger.getBoundingClientRect();
+    panel.style.setProperty('--anchor', at.left + at.width / 2 - box.left + 'px');
+    if (box.top < 0) example.scrollIntoView({ block: 'start' });
+    (options.querySelector<HTMLButtonElement>('[aria-pressed=true]') ?? options.querySelector('button'))?.focus({ preventScroll: true });
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+  }
+  function choices(part: Part) {
+    pick.value = part;
+    options.replaceChildren(...parts[part].options.map(option => {
+      const node = button(option.label, () => {
+        const order = anchor?.dataset.order;
+        counting = { ...counting, ...option.set };
+        render(); changed(counting);
+        // Drawing the counts replaces the SVG, including the original trigger.
+        const target = order && example.querySelector<SVGElement>(`.dig-zone[data-order="${order}"][data-part="${part}"]`);
+        (target || settings).focus({ preventScroll: true });
+      });
+      node.setAttribute('aria-pressed', String(option.is(counting)));
+      if (option.name) node.setAttribute('aria-label', option.name);
+      return node;
+    }));
+  }
   function target(svg: SVGElement, spot: Spot, x: (position: number) => number, fine: boolean, order: number) {
     const reach = fine ? 17 : 23, gap = spot.to !== undefined;
     const box = gap ? { x: x(spot.from) + reach, width: x(spot.to!) - x(spot.from) - 2 * reach } : { x: x(spot.from) - reach, width: 2 * reach };
@@ -39,12 +92,8 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
     const zone = shape('rect', { ...box, y, height: height - 5 - y, rx: 9, class: 'dig-zone', tabindex: 0, role: 'button', 'data-part': spot.part, 'data-order': order });
     const now = parts[spot.part].options.find(o => o.is(counting));
     zone.setAttribute('aria-label', `Measure ${spot.measure + 1}, ${parts[spot.part].title.toLowerCase()}: ${now ? now.name ?? now.label : 'mixed'}. Change`);
-    zone.classList.toggle('is-lit', spot.part === part || spot.shows === part);
-    const go = () => {
-      part = spot.part; change(nextOption(part, counting));
-      const spots = [...example.querySelectorAll<SVGElement>(`.dig-zone[data-part="${part}"]`)];
-      (spots.find(s => s.dataset.order === String(order)) ?? spots[0])?.focus({ preventScroll: true });
-    };
+    zone.setAttribute('aria-haspopup', 'dialog');
+    const go = () => open(zone, spot.part);
     zone.addEventListener('click', go);
     zone.addEventListener('keydown', event => {
       const { key } = event as KeyboardEvent;
@@ -55,7 +104,7 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
   function render() {
     if (!source) return;
     const { strip } = renderCountingPreview(source, counting), { spots, available } = spotsIn(source, counting);
-    if (!available.has(part)) part = 'style';
+    close(false);
     // Its label still reads the counts out. The places to tap are inside it.
     strip.setAttribute('role', 'group');
     [...strip.children].forEach((child, measure) => {
@@ -70,18 +119,11 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
       }
     });
     const { scrollLeft } = example;
-    example.replaceChildren(strip); example.scrollLeft = scrollLeft; drawn(strip);
+    example.replaceChildren(settings, strip); example.scrollLeft = scrollLeft; drawn(strip);
     pick.replaceChildren(...(Object.keys(parts) as Part[]).filter(p => available.has(p)).map(p => new Option(parts[p].title, p)));
-    pick.value = part;
-    options.replaceChildren(...parts[part].options.map((option, index) => {
-      const node = button(option.label, () => { change({ ...counting, ...option.set }); (options.children[index] as HTMLElement).focus({ preventScroll: true }); });
-      node.setAttribute('aria-pressed', String(option.is(counting)));
-      if (option.name) node.setAttribute('aria-label', option.name);
-      return node;
-    }));
   }
   return {
-    example, ask, row,
+    example, ask, panel,
     /** Draw this rhythm. What was just added is lit for three seconds, here and in every copy. */
     show(next: RhythmScore, fresh: readonly Mark[], copies: readonly HTMLElement[]) {
       source = next; marks = fresh; render();
@@ -93,6 +135,6 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
       }
       fading = window.setTimeout(() => { marks = []; for (const box of [example, ...copies]) box.querySelectorAll('.dig-fresh').forEach(node => node.remove()); }, 3000);
     },
-    set(value: CountingPreferences) { counting = value; part = 'style'; render(); },
+    set(value: CountingPreferences) { counting = value; render(); },
   };
 }
