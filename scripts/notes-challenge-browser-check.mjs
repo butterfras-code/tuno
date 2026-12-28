@@ -1,3 +1,4 @@
+import { chromaticTug } from './built-brand.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -89,13 +90,23 @@ async function run(page,url,label) {
   const hit=await shortcut.boundingBox(), face=await page.locator('.challenge-dog .uno').boundingBox();
   assert.ok(hit.width>=44 && hit.height>=44 && hit.y+hit.height<=face.y,'Picker stays above the live face');
   await reachDeadline(page, 15000);
-  assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'1.00');
-  assert.equal(await page.locator('#challenge-correct').textContent(),'1');assert.equal(await page.locator('#challenge-accuracy').textContent(),'100%');
-  assert.equal(await page.locator('.round-details').evaluate(n=>n.open),false);
-  assert.equal(await page.getByText('Qualified',{exact:true}).isVisible(),false);
-  assert.doesNotMatch(await page.locator('#challenge-result').innerText(),/Rank 1|Player 1|Qualified|Active time/);
-  assert.equal(await page.locator('#challenge-result .result-uno').getAttribute('alt'),'Uno sitting with a treat');
-  assert.match(await page.locator('#challenge-result .result-treats').textContent(),/^0 treats earned this session$/);
+  const outro = page.locator('.challenge-outro[open]');
+  const summary = () => outro.locator('.outro-said').innerText();
+  const facts = () => outro.locator('.outro-details').textContent();
+  const details = () => chromaticTug ? button(page,'Round details') : page.locator('.round-details summary');
+  if (chromaticTug) {
+    assert.match(await summary(), /1.00 points · 1 correct · 100% accuracy/);
+    assert.equal(await outro.locator('.outro-details').isVisible(),false);
+    assert.match(await facts(),/Treats0ResultQualified/);
+  } else {
+    assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'1.00');
+    assert.equal(await page.locator('#challenge-correct').textContent(),'1');assert.equal(await page.locator('#challenge-accuracy').textContent(),'100%');
+    assert.equal(await page.locator('.round-details').evaluate(n=>n.open),false);
+    assert.equal(await page.getByText('Qualified',{exact:true}).isVisible(),false);
+    assert.doesNotMatch(await page.locator('#challenge-result').innerText(),/Rank 1|Player 1|Qualified|Active time/);
+    assert.equal(await page.locator('#challenge-result .result-uno').getAttribute('alt'),'Uno sitting with a treat');
+    assert.match(await page.locator('#challenge-result .result-treats').textContent(),/^0 treats earned this session$/);
+  }
   await save('scoreboard');await stableFrame();
   await button(page,'Play again').click();await page.locator('#challenge-status').filter({hasText:/Ready/}).waitFor();assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
   await button(page,'Ready').click();await reachDeadline(page, 18050);assert.match(await page.locator('#challenge-result').innerText(),/No notes attempted/);
@@ -107,10 +118,15 @@ async function run(page,url,label) {
   await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page,3050);
   await page.keyboard.press(await answer() === 'a' ? 'b' : 'a');
   await reachDeadline(page,15050);
-  assert.equal(await page.locator('#challenge-result .scoreboard-value strong').innerText(),'0.00');
-  assert.equal(await page.locator('#challenge-accuracy').innerText(),'0%');
-  assert.match(await page.locator('.round-details').textContent(),/Qualified/);
-  assert.equal(await page.locator('#challenge-result .result-empty').isVisible(),false);
+  if (chromaticTug) {
+    assert.match(await summary(),/0.00 points · 0 correct · 0% accuracy/);
+    assert.match(await facts(),/Qualified/);
+  } else {
+    assert.equal(await page.locator('#challenge-result .scoreboard-value strong').innerText(),'0.00');
+    assert.equal(await page.locator('#challenge-accuracy').innerText(),'0%');
+    assert.match(await page.locator('.round-details').textContent(),/Qualified/);
+    assert.equal(await page.locator('#challenge-result .result-empty').isVisible(),false);
+  }
   await button(page,'Change setup').click();
   await selectPracticeBuddy(page,'Daisy');
   await button(page,'Start Challenge').click();
@@ -124,8 +140,13 @@ async function run(page,url,label) {
   await selectPracticeBuddy(page,'Uno');
   await button(page,'Goal').click();await page.getByLabel('Correct notes',{exact:true}).fill('1');assert.equal(await page.getByLabel('Timeout (seconds)').count(),0);
   await button(page,'Start Challenge').click();await button(page,'Ready').click();await reachDeadline(page, 3050);await page.keyboard.press(await answer());
-  assert.equal(await page.locator('#challenge-result .scoreboard-value span').textContent(),'seconds');assert.match(await page.locator('.round-details').textContent(),/Qualified/);
-  assert.equal(await page.locator('#challenge-correct').textContent(),'1');
+  if (chromaticTug) {
+    assert.match(await summary(),/1 of 1 in .* s/);
+    assert.match(await facts(),/Qualified/);
+  } else {
+    assert.equal(await page.locator('#challenge-result .scoreboard-value span').textContent(),'seconds');assert.match(await page.locator('.round-details').textContent(),/Qualified/);
+    assert.equal(await page.locator('#challenge-correct').textContent(),'1');
+  }
   await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);
   // Visibility loss pauses with explicit Resume, and completion stays unranked.
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
@@ -142,7 +163,8 @@ async function run(page,url,label) {
   await page.keyboard.press(await answer());
   assert.match(await page.locator('#practice-counts').textContent(),/0 attempts/);
   await save('paused');await reachDeadline(page, 20000);
-  await button(page,'Resume').click();await page.keyboard.press(await answer());assert.match(await page.locator('#challenge-result').textContent(),/pause[\s\S]*Unranked.*Interrupted/);
+  await button(page,'Resume').click();await page.keyboard.press(await answer());if (chromaticTug) assert.match(await facts(),/Paused during play · Unranked/);
+  else assert.match(await page.locator('#challenge-result').textContent(),/pause[\s\S]*Unranked.*Interrupted/);
   await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 18050);assert.equal(await page.locator('#challenge-result').isVisible(),false);await page.clock.fastForward(105000);assert.match(await page.locator('#challenge-result').textContent(),/No notes attempted[\s\S]*Unranked/);
   await button(page,'Play again').click();await button(page,'Ready').click();await reachDeadline(page, 3050);
   assert.equal(await page.locator('.challenge-goal').innerText(),'0 / 1');
@@ -164,11 +186,17 @@ async function run(page,url,label) {
   assert.equal(await page.evaluate(()=>window.treatCatches),8);
   await page.evaluate(()=>window.treatObserver.disconnect());
   await page.clock.fastForward(60000);
-  assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'60.02');
-  assert.match(await page.locator('#challenge-result .result-treats').textContent(),/^8 treats earned this session$/);
-  assert.equal(await page.locator('#challenge-correct').textContent(),'61');assert.equal(await page.locator('#challenge-accuracy').textContent(),'98%');
+  if (chromaticTug) {
+    assert.match(await summary(),/60.02 points · 61 correct · 98% accuracy/);
+    assert.match(await facts(),/Treats8ResultQualified/);
+    assert.ok(await outro.locator('.outro-goal-main:visible').count());
+  } else {
+    assert.equal(await page.locator('#challenge-result .scoreboard-value strong').textContent(),'60.02');
+    assert.match(await page.locator('#challenge-result .result-treats').textContent(),/^8 treats earned this session$/);
+    assert.equal(await page.locator('#challenge-correct').textContent(),'61');assert.equal(await page.locator('#challenge-accuracy').textContent(),'98%');
+  }
   for(const width of [360,768,1280]) {await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await reviewScreenshot(page, {path:`dist/validation/notes-challenge-${name}-${label}-${width}.png`,fullPage:true});
-    await page.locator('.round-details summary').click();assert.equal(await page.getByText('Qualified',{exact:true}).isVisible(),true);await page.locator('.round-details summary').click();}
+    await details().click();assert.equal(await page.getByText('Qualified',{exact:true}).isVisible(),true);await details().click();}
   await button(page,'Change setup').click();
   await modes.getByRole('button',{name:'Correct Only',exact:true}).click();
   assert.equal(await modes.getByRole('button',{name:'Correct Only',exact:true}).getAttribute('aria-pressed'),'true');
@@ -196,9 +224,17 @@ async function run(page,url,label) {
   assert.notEqual(await page.locator('.staff-panel .notehead').getAttribute('transform'),retryTransform,'Correct Only advances immediately on correct answer in Challenge');
   await page.clock.resume();
   await button(page,'Pause').click();await button(page,'Finish').click();
-  await page.locator('.round-details summary').click();
-  assert.match(await page.locator('.round-details').textContent(),/Correct Only/);
-  await button(page,'Change setup').click();
+  await details().click();
+  assert.match(await (chromaticTug ? outro.locator('.outro-details') : page.locator('.round-details')).textContent(),/Correct Only/);
+  if (chromaticTug) {
+    await details().click();
+    await outro.locator('.outro-goal-main:visible').first().click();
+    await button(page,'Practice →').click();
+    await page.locator('.practice-view[data-activity="practice"][data-screen="playing"]').waitFor();
+    await button(page,'Finish').click();
+    await button(page,'Done').click();
+    await notesMode(page,'Challenge');
+  } else await button(page,'Change setup').click();
   await modes.getByRole('button',{name:'Correct Only',exact:true}).click();
   await page.emulateMedia({reducedMotion:'reduce'});
   await button(page,'Start Challenge').click();await button(page,'Ready').click();

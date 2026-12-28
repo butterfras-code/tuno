@@ -84,4 +84,4 @@ The [asset inventory](../licensing/asset-inventory.md#chromatic-tug-local-study)
 
 ## Result screen
 
-The same switch opens [a matching result screen](round-outro.md) after personal Practice. It reuses the scene with fixed goals in place of the ruler.
+The same switch opens [a matching result screen](round-outro.md) after personal Practice and answered solo Challenges. It reuses the scene with fixed goals in place of the ruler.

@@ -54,7 +54,7 @@ import { renderStaff } from './staff.ts';
 function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
-export function practiceView(store: NotesStore, shared = false, namesOnly = false) {
+export function practiceView(store: NotesStore, shared = false, namesOnly = false, openPractice?: () => void) {
   const classroom = shared ? activeRoom() : undefined;
   const classRound = classroom?.state?.round;
   const mode = classroom?.state?.classMode;
@@ -363,6 +363,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   let backToInput: (() => void) | undefined;
   async function playNext({ notes, way }: NextRound) {
     if (choosing) return;
+    const source = session;
+    if (source instanceof Challenge) openPractice?.();
     choosing = true;
     const finished = session, { mode } = answers.getInputState();
     if (way ? way.kind === 'instrument' : mode === 'mic') {
@@ -371,12 +373,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       outro?.wait('Allow microphone access to begin.');
       await answers.startMic();
       // Done may have been chosen while the browser was asking. The notes change only after its answer.
-      if (disposed || session !== finished) return;
+      if (disposed || session !== finished || !backToInput || activity !== 'practice') return;
       backToInput = undefined;
     }
-    if (notes?.kind === 'tricky') shortRun = { preset: notes.preset, home: shortRun?.home ?? finished!.preset, whole: shortRun?.whole ?? finished!.activePreset };
+    if (notes?.kind === 'tricky') shortRun = { preset: notes.preset, home: shortRun?.home ?? source!.preset, whole: shortRun?.whole ?? source!.activePreset };
     else if (notes?.kind === 'home') shortRun = undefined;
-    else if (notes) {
+    else if (notes && notes.kind !== 'same') {
       const { pool, version, ...source } = notes.preset;
       shortRun = undefined;
       presetsUI.applyRange(storedForm(source),presetsUI.showKeySignature(),false);
@@ -455,18 +457,19 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     resultTiming.textContent = `${(session.activeMs / 1000).toFixed(1)} s active practice. ${session.attempts ? timing + '.' : 'No answers recorded.'}${session.interrupted ? ' Pauses excluded.' : ''}`;
     resultHeading.textContent = 'Practice results';
     rewardSummary.update(progress.treats,session.attempts ? 'treat' : 'rest');
+    const celebrate = outro?.ready && personal && !activeRoom() &&
+      (!(session instanceof Challenge) || soloChallenge() && openPractice && session.attempts > 0);
     if (session instanceof Challenge) {
       answers.paused(false);
-      play.hidden = false; result.hidden = true;
-      scene.finish(session,progress.treats,profileId ? store.data.profiles.find(p => p.id === profileId)?.name : undefined);
+      play.hidden = !!celebrate; result.hidden = true;
+      if (!celebrate) scene.finish(session,progress.treats,profileId ? store.data.profiles.find(p => p.id === profileId)?.name : undefined);
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
     }
     coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready to try again?';
-    const celebrate = outro?.ready && personal && !activeRoom() && !(session instanceof Challenge);
-    if (celebrate) { result.hidden = true; choosing = false; } else invite(session);
+    if (celebrate) { play.hidden = result.hidden = true; choosing = false; } else invite(session);
     dog.pose(progress.treats ? 'happy' : 'rest'); dog.look(false);
     if (celebrate) outro!.show({ session, steps: nextSteps(session), whole: shortRun?.whole, micHere: answers.allowMic && 'mediaDevices' in navigator, input: answers.getInputState(), signature: store.data.configuration.showKeySignature ?? false,
-      points: resultScore.textContent, accuracy: accuracy(session), treats: progress.treats });
+      player: store.data.profiles.find(p => p.id === profileId)?.name, points: resultScore.textContent, accuracy: accuracy(session), treats: progress.treats });
     else if (!(session instanceof Challenge)) resultHeading.focus();
   };
   const pausedTask = pauseSurface(() => pause.click());
@@ -763,7 +766,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     }, () => {});
     void tugParts().then(({roundOutro}) => {
       if (disposed) return;
-      outro = roundOutro({ practice: next => void playNext(next), done: showSetup, change: () => { showSetup(); tug?.focus(); } });
+      outro = roundOutro({ retry: () => void start(), practice: next => void playNext(next), done: showSetup, change: () => { showSetup(); tug?.focus(); } });
       node.append(outro.node);
     }, () => {});
   }

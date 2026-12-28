@@ -280,7 +280,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const header = createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
   const workspace = el('div', 'notes-workspace');
   const workspaceHeader = el('div', 'notes-workspace-header');
-  const practice = practiceView(session.store, linked.kind === 'loaded');
+  const practice = practiceView(session.store, linked.kind === 'loaded', false, () => links[0]!.click());
   const saving = savingNotice(session.store);
   header.append(saving.node);
   const practicePanel = el('section'); practicePanel.append(practice.node);
