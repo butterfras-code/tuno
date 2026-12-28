@@ -8,7 +8,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { rehearsals } from '../classroom/rehearse.mjs';
+import { rehearsals, workerRuntimeFiles } from '../classroom/rehearse.mjs';
 import { browserChecks } from './browser-checks.mjs';
 import { buildReverseGraph, collectDependencies } from './import-graph.mjs';
 import { evidenceStore, normalizeChunkPath } from './verification-evidence.mjs';
@@ -442,7 +442,9 @@ const isClassroomRelevant = file =>
   ].includes(file);
 
 export function selectClassroomRehearsals(root, changedFiles) {
-  const relevant = changedFiles.filter(isClassroomRelevant);
+  // The class server scores with shared music code, so a change there reaches classes too.
+  const workerFiles = new Set(workerRuntimeFiles(root));
+  const relevant = changedFiles.filter(file => isClassroomRelevant(file) || workerFiles.has(file));
   if (!relevant.length) return [];
   const selected = new Set();
   const add = filter => {
@@ -452,6 +454,10 @@ export function selectClassroomRehearsals(root, changedFiles) {
   const { reverse } = buildReverseGraph(root, rehearsalScripts);
 
   for (const file of relevant) {
+    if (!isClassroomRelevant(file)) {
+      for (const name of ['submission-smoke.mjs', 'refinement-test.mjs', 'lesson-matrix-test.mjs', 'class-actions-test.mjs']) add(name);
+      continue;
+    }
     if (file.startsWith('classroom/')) {
       const base = file.slice('classroom/'.length);
       if (rehearsals.some(name => name.split(' ')[0] === base)) {

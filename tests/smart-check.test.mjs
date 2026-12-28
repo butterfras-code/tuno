@@ -147,3 +147,9 @@ test('classroom rehearsals only trigger for classroom files and avoid unrelated 
   assert.equal(worker.includes('survival-bell-test.mjs'), false);
   assert.equal(worker.includes('mixed-version-rehearsal.mjs'), false);
 });
+
+test('shared music code used by the class server selects class rehearsals', () => {
+  const selected = selectClassroomRehearsals(process.cwd(), ['src/music/counting/plan.ts']);
+  for (const name of ['submission-smoke.mjs', 'refinement-test.mjs', 'class-actions-test.mjs']) assert.ok(selected.includes(name), name);
+  assert.deepEqual(selectClassroomRehearsals(process.cwd(), ['src/worksheets/pdf.ts']), []);
+});
