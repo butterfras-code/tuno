@@ -1,0 +1,202 @@
+/* The clock wears the countdown's digits. The time fills what the date and the alarm leave. */
+.clock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  align-content: center;
+  gap: clamp(2px, 1.6cqh, 14px);
+  padding-bottom: clamp(8px, 4cqh, 28px);
+}
+.widget-body:not(.clock) > :is(.clock-now, .clock-day, .quick-alarms) {
+  display: none;
+}
+.clock-now {
+  display: flex;
+  align-items: baseline;
+  gap: 0.09em;
+  font: 950 min(25cqw, 40cqh)/0.94 var(--font-heading);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clock-now small {
+  font-size: 0.31em;
+  letter-spacing: 0;
+}
+.clock-day {
+  font: 800 clamp(15px, min(5.4cqw, 9cqh), 44px)/1.15 var(--font-heading);
+  color: var(--color-muted);
+}
+.clock .timer-status {
+  font-size: clamp(14px, min(4.2cqw, 7.5cqh), 32px);
+  line-height: 1.2;
+}
+.quick-alarms {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqw, 12px);
+  max-width: 100%;
+}
+.quick-label {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font: 800 clamp(13px, 3.7cqw, 24px)/1 var(--font-heading);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+.quick-label svg {
+  width: 1.3em;
+  height: 1.3em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.widget-body .quick-alarms .ui-control {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px clamp(5px, 2cqw, 20px);
+  font-size: clamp(13px, 3.7cqw, 24px);
+  white-space: nowrap;
+}
+.clock .alarm-clock {
+  font-size: clamp(18px, min(8cqw, 12cqh), 64px);
+  border: 1px solid var(--color-line);
+}
+.clock .timer-actions {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.clock .timer-actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.clock .timer-actions .ui-control {
+  min-height: 44px;
+}
+.clock .timer-actions .symbol {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* Naming a time or waiting for one uses a second row, so the time gives some back. */
+.clock:has(> .alarm-clock:not([hidden])) .clock-now {
+  font-size: min(22cqw, 24cqh);
+}
+.clock:has(> .timer-status:not(:empty)):not(:has(> .alarm-clock:not([hidden]))) .clock-now {
+  font-size: min(25cqw, 34cqh);
+}
+@container (width < 330px) {
+  .quick-label {
+    font-size: 0;
+  }
+  .quick-label svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+/* A short clock keeps the time and the alarm. The date is the first to go. */
+@container (height < 235px) {
+  .clock:has(> .alarm-clock:not([hidden])) .clock-day {
+    display: none;
+  }
+}
+
+/* Yard view: the clock is a card in the yard with the buddies around it, worth leaving up all day. */
+.at-door.in-yard .cast {
+  display: block;
+}
+.at-door.in-yard .widget:not([hidden]) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.in-yard .widget-head {
+  position: absolute;
+  z-index: 1;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  pointer-events: auto;
+}
+.in-yard .widget-head > :not(.maximize) {
+  display: none;
+}
+.in-yard .widget-head .maximize {
+  min-height: 48px;
+  padding: 6px 16px;
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  color: var(--color-ink);
+}
+.in-yard .widget-body {
+  position: absolute;
+  top: 9cqh;
+  left: 50%;
+  translate: -50% 0;
+  flex: none;
+  width: min(1100px, 92cqw, 125cqh);
+  height: clamp(212px, 50cqh, max(212px, 62cqw));
+  gap: clamp(2px, 1.4cqh, 16px);
+  padding: clamp(6px, 2.4cqh, 30px) 3cqw;
+  border-radius: clamp(26px, 5cqh, 56px);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  box-shadow: 0 6px 22px #191b121c;
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+.in-yard .clock .clock-now,
+.in-yard .clock:has(> .timer-status:not(:empty)):not(:has(> .alarm-clock:not([hidden]))) .clock-now {
+  font-size: min(26cqw, 25cqh, 300px);
+}
+.in-yard .clock:has(> .alarm-clock:not([hidden])) .clock-now {
+  font-size: min(18cqw, 15cqh);
+}
+.in-yard .clock-day {
+  font-size: clamp(16px, min(5cqw, 4.6cqh), 52px);
+}
+.in-yard .clock .timer-status {
+  font-size: clamp(14px, min(3.6cqw, 3.4cqh), 34px);
+}
+.in-yard .widget-body.clock :is(.quick-alarms, .timer-actions) .ui-control,
+.in-yard .quick-label {
+  font-size: clamp(14px, min(2.8cqh, 4.4cqw), 26px);
+}
+.in-yard .widget-body.clock :is(.quick-alarms, .timer-actions) .ui-control {
+  min-height: clamp(44px, 6cqh, 64px);
+}
+@container (width < 560px) {
+  .in-yard .widget-body .quick-label {
+    font-size: 0;
+  }
+  .quick-label svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+.in-yard .widget-body :is(.quick-alarms, .timer-actions, .alarm-clock),
+.in-yard .widget-head {
+  transition: opacity 0.25s;
+}
+.idle.in-yard .widget-body :is(.quick-alarms, .timer-actions, .alarm-clock),
+.idle.in-yard .widget-head {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 1.2s;
+}
+.waking.in-yard .widget-body :is(.quick-alarms, .timer-actions, .alarm-clock) {
+  pointer-events: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .in-yard .widget-body {
+    background: var(--color-surface);
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .in-yard :is(.widget-head, .quick-alarms, .timer-actions, .alarm-clock) {
+    transition: none;
+  }
+}

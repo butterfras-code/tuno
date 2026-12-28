@@ -1,9 +1,21 @@
 import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
+import { names } from '../shared/brand/names.ts';
 import { arrange, layout, place } from './geometry.ts';
 import { magnets } from './snap.ts';
-import { clamp, maxItems, relative, tools, type Board, type Item, type Kind, type Rect } from './model.ts';
+import {
+  clamp,
+  isClock,
+  maxItems,
+  relative,
+  timeOfDay,
+  tools,
+  type Board,
+  type Item,
+  type Kind,
+  type Rect,
+} from './model.ts';
 import { confirmAction, el, notice, sym, type View } from './ui.ts';
 import { picker } from './picker.ts';
 import { ticket } from './ticket.ts';
@@ -16,7 +28,8 @@ export function windows(
   board: Board,
   audio: ReturnType<typeof music>,
   changed: () => void,
-  scene: (rects: Rect[], hidden: boolean, canUndo: boolean, enlarged?: Item) => void,
+  /** What the buddies must keep clear of, whether they are out of sight, and the enlarged tool if there is one. */
+  scene: (rects: Rect[], hidden: boolean, enlarged?: Item) => void,
 ) {
   // A first touch on a quiet frame reveals its tools without activating an
   // invisible button. Leave the teaching controls and drawing surface live.
@@ -73,7 +86,19 @@ export function windows(
     });
   }
   function environment() {
-    scene([...shown.values()], !!big || stacked, !!previous, big);
+    if (big && isClock(big)) {
+      // The clock is a card in the yard, with the buddies around it.
+      const base = area.getBoundingClientRect(),
+        card = views.get(big)!.frame.querySelector('.widget-body')!.getBoundingClientRect(),
+        scale = base.width / area.offsetWidth || 1;
+      const rect = {
+        x: (card.x - base.x) / scale,
+        y: (card.y - base.y) / scale,
+        w: card.width / scale,
+        h: card.height / scale,
+      };
+      scene([rect], false, big);
+    } else scene([...shown.values()], !!big || stacked, big);
   }
   function reflow() {
     cancelDrag?.();
@@ -127,12 +152,17 @@ export function windows(
     sync();
     changed();
   }
-  // An Entry Ticket stands at the door on its own, so it takes the whole screen. Other tools fill the board.
-  const fills = (item: Item) => item.data.kind === 'ticket';
+  // An Entry Ticket stands at the door on its own, and a clock is worth leaving up, so each takes the whole screen.
+  // Other tools fill the board.
+  const fills = (item: Item) => item.data.kind === 'ticket' || isClock(item);
   function sizer(item: Item, on: boolean) {
     const full = fills(item);
     const b = sym(
-      full ? (on ? 'Exit full screen ticket' : 'Full screen ticket') : on ? 'Restore size' : 'Enlarge',
+      full
+        ? (on ? 'Exit ' : '') + (isClock(item) ? names.yardView : on ? 'full screen ticket' : 'Full screen ticket')
+        : on
+          ? 'Restore size'
+          : 'Enlarge',
       on ? 'shrink' : 'expand',
       () => expand(on ? undefined : item),
       on ? (full ? 'Exit' : 'Restore') : '',
@@ -181,12 +211,49 @@ export function windows(
     const frame = views.get(target)!.frame;
     const b = frame.querySelector<HTMLButtonElement>('.maximize')!;
     const next = sizer(target, !!big);
+    page().toggle('in-yard', !!big && isClock(big));
     if (big && fills(big)) enterDoor();
     else leaveDoor();
     b.replaceWith(next);
     reflow();
     if (!big) area.scrollTop = scroll;
     next.focus({ preventScroll: true });
+    if (!big && target === visiting) {
+      visiting = undefined;
+      // A clock that only came for the view leaves with it, unless it now has an alarm to keep.
+      if (target.data.kind === 'timer' && !target.data.since) discard(target);
+      returnTo?.focus({ preventScroll: true });
+    }
+  }
+  let visiting: Item | undefined, returnTo: HTMLElement | undefined;
+  /** Show the board's clock large among the buddies. A board without one borrows it for the visit. */
+  function yard() {
+    const from = document.activeElement;
+    if (big) expand();
+    let clock = board.items.find((item) => isClock(item) && !item.hidden) ?? board.items.find(isClock);
+    if (!clock) {
+      if (board.items.length >= maxItems) {
+        notice('Remove a tool to make room for the clock.');
+        return;
+      }
+      clock = place(board.items, 'timer', area.offsetWidth, area.clientHeight);
+      if (clock.data.kind === 'timer') clock.data.alarm = timeOfDay(new Date(Date.now() + 5 * 60000));
+      board.items.push(clock);
+      mount(clock);
+      visiting = clock;
+    }
+    delete clock.hidden;
+    expand(clock);
+    returnTo = from instanceof HTMLElement ? from : undefined;
+  }
+  function discard(item: Item) {
+    cancelDrag?.();
+    views.get(item)!.dispose();
+    views.delete(item);
+    shown.delete(item);
+    board.items.splice(board.items.indexOf(item), 1);
+    reflow();
+    changed();
   }
   document.addEventListener('keydown', (e) => {
     if (big && e.key === 'Escape' && !document.querySelector('dialog[open],:popover-open')) expand();
@@ -311,14 +378,8 @@ export function windows(
     const max = sizer(item, false);
     const close = sym('Remove ' + t.name, 'close', () => {
       function remove() {
-        cancelDrag?.();
         previous = undefined;
-        views.get(item)!.dispose();
-        views.delete(item);
-        shown.delete(item);
-        board.items.splice(board.items.indexOf(item), 1);
-        reflow();
-        changed();
+        discard(item);
       }
       if (
         (d.kind === 'picker' && d.names.length) ||
@@ -415,6 +476,11 @@ export function windows(
           }
         };
         return { append: (...nodes) => editor.append(...nodes), close: closeEditor };
+      },
+      reshaped() {
+        const was = frame.querySelector('.maximize')!;
+        const label = sizer(item, big === item);
+        if (was.ariaLabel !== label.ariaLabel) was.replaceWith(label);
       },
       dispose: (fn) => cleanups.push(fn),
     };
@@ -531,7 +597,8 @@ export function windows(
   function clear() {
     cancelDrag?.();
     previous = undefined;
-    big = undefined;
+    big = visiting = undefined;
+    page().remove('in-yard');
     leaveDoor();
     for (const view of views.values()) view.dispose();
     views.clear();
@@ -545,6 +612,7 @@ export function windows(
   return {
     add,
     toggleTool,
+    yard,
     clear,
     sync,
     reveal,

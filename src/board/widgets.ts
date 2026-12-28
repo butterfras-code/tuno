@@ -4,7 +4,7 @@ import { community } from '../shared/brand/names.ts';
 import { getBuddy } from '../shared/theme/buddy.ts';
 import { timeDigits } from './digits.ts';
 import { select } from '../shared/ui/components.ts';
-import { alarmSounds, elapsed, missedQuietly, nextAlarm, type Of } from './model.ts';
+import { alarmSounds, elapsed, missedQuietly, nextAlarm, timeOfDay, type Of } from './model.ts';
 import { actionButton, btn, icon, el, quick, row, sym, type View } from './ui.ts';
 
 export function timer(t: Of<'timer'>, view: View) {
@@ -28,6 +28,68 @@ export function timer(t: Of<'timer'>, view: View) {
     if (clock.validity.valid && clock.value) t.alarm = clock.value;
     update();
   };
+  // The time now, worded the way this device writes it.
+  const timeNow = el('div', 'clock-now'),
+    hours = el('span'),
+    half = el('small'),
+    today = el('div', 'clock-day'),
+    until = el('span', 'until');
+  timeNow.append(hours, half);
+  // The minutes left change on their own. Only the alarm itself is worth announcing.
+  until.ariaLive = 'off';
+  const wording = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+  function showClock(time: number) {
+    const parts = wording.formatToParts(time);
+    const period = parts.find((part) => part.type === 'dayPeriod')?.value ?? '';
+    const text = parts
+      .filter((part) => part.type !== 'dayPeriod')
+      .map((part) => part.value)
+      .join('')
+      .trim();
+    if (hours.textContent !== text) hours.textContent = text;
+    if (half.textContent !== period) half.textContent = period;
+    const day = new Date(time).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    if (today.textContent !== day) today.textContent = day;
+    const minutes = target ? Math.ceil((target.getTime() - time) / 60000) : 0;
+    const left =
+      t.since && minutes > 0
+        ? ' · in ' + (minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min')
+        : '';
+    if (until.textContent !== left) until.textContent = left;
+  }
+  // The clock and its alarm are one tool. The quick times count from now. A teacher can also name a time.
+  let naming = false;
+  const quickAlarms = el('div', 'quick-alarms');
+  quickAlarms.role = 'group';
+  quickAlarms.ariaLabel = 'Set an alarm';
+  const bell = el('span', 'quick-label', 'Alarm in');
+  bell.prepend(icon('bell'));
+  quickAlarms.append(
+    bell,
+    ...[5, 10, 20].map((minutes) => {
+      const chip = btn(minutes + ' min', () => {
+        t.alarm = clock.value = timeOfDay(new Date(Date.now() + minutes * 60000));
+        begin();
+        start.focus({ preventScroll: true });
+      });
+      chip.ariaLabel = 'Alarm in ' + minutes + ' min';
+      return chip;
+    }),
+  );
+  const name = btn('At…', () => {
+    naming = true;
+    fired = false;
+    update(false);
+    clock.focus();
+  });
+  name.ariaLabel = 'Alarm at…';
+  quickAlarms.append(name);
+  const unname = sym('Back to quick alarms', 'close', () => {
+    naming = false;
+    fired = false;
+    update(false);
+    name.focus({ preventScroll: true });
+  });
   let audible = false,
     interval = 0;
   // Saved and restored countdowns that ended before the board opened are old news.
@@ -65,18 +127,21 @@ export function timer(t: Of<'timer'>, view: View) {
     digits.commit();
     if (empty) return;
     if (t.alarm && !t.since && !clock.reportValidity()) return;
-    fired = false;
     if (t.since) {
+      fired = false;
       t.elapsed = t.alarm ? 0 : elapsed(t);
       t.since = 0;
-    } else {
-      if (!t.up && t.elapsed >= t.duration) t.elapsed = 0;
-      t.since = Date.now();
-      audible = !t.up && t.bell;
-      if (audible) arm();
-    }
-    update();
+      update();
+    } else begin();
   });
+  function begin() {
+    fired = false;
+    if (!t.up && t.elapsed >= t.duration) t.elapsed = 0;
+    t.since = Date.now();
+    audible = !t.up && t.bell;
+    if (audible) arm();
+    update();
+  }
   const reset = () => {
     restore();
     t.elapsed = t.since = 0;
@@ -94,28 +159,25 @@ export function timer(t: Of<'timer'>, view: View) {
   presets.classList.add('presets');
   const resetButton = btn('Reset', reset);
   resetButton.classList.add('reset');
-  const actions = row(start, resetButton);
+  const actions = row(start, resetButton, unname);
   actions.classList.add('timer-actions');
-  body.append(presets, clock, face, note, actions);
+  body.append(presets, timeNow, today, face, note, quickAlarms, clock, actions);
   const mode = quick(
     'Timer mode',
     select([
       { label: 'Count down', value: 'down' },
       { label: 'Count up', value: 'up' },
-      { label: 'Alarm', value: 'alarm' },
+      { label: 'Clock & alarm', value: 'alarm' },
     ]),
-    'Timer mode · countdown, stopwatch or alarm',
+    'Timer mode · countdown, stopwatch or clock with alarm',
   );
   mode.onchange = () => {
     fired = false;
     t.up = mode.value === 'up';
-    if (mode.value === 'alarm') {
-      const later = new Date(Date.now() + 5 * 60000);
-      clock.value ||= [later.getHours(), later.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
-      t.alarm = clock.value;
-    } else delete t.alarm;
+    if (mode.value === 'alarm') t.alarm = clock.value ||= timeOfDay(new Date(Date.now() + 5 * 60000));
+    else delete t.alarm;
     reset();
-    if (t.alarm) clock.focus();
+    view.reshaped?.();
   };
   const sound = quick(
     'Alarm sound',
@@ -188,6 +250,7 @@ export function timer(t: Of<'timer'>, view: View) {
       update();
       return;
     }
+    if (t.alarm) showClock(now);
     digits.show(empty ? 0 : t.up ? Math.floor(passed / 1000) : Math.ceil(Math.max(0, remaining) / 1000));
     body.classList.toggle('done', done);
   }
@@ -199,6 +262,7 @@ export function timer(t: Of<'timer'>, view: View) {
     const alarm = !!t.alarm;
     const countdown = !alarm && !t.up;
     const done = countdown && t.elapsed >= t.duration;
+    const setting = alarm && naming && !t.since;
     if (alarm) start.textContent = t.since ? 'Cancel alarm' : 'Set alarm';
     else start.textContent = t.since ? 'Pause' : done ? 'Restart' : t.elapsed ? 'Resume' : 'Start';
     start.ariaPressed = String(!!t.since);
@@ -209,23 +273,29 @@ export function timer(t: Of<'timer'>, view: View) {
         : (t.sound ?? 'Chime') + ' if on screen';
     if (target) {
       const day = target.toDateString() === new Date(now).toDateString() ? 'Today' : 'Tomorrow';
-      // Refresh the day label if the teacher leaves an unset alarm on screen.
-      if (!t.since && !fired) {
-        const midnight = new Date(now).setHours(24, 0, 0, 0);
-        refreshDay = window.setTimeout(() => update(false), Math.min(midnight, target.getTime()) - now + 10);
-      }
+      // Without an alarm running, the clock turns over with each minute.
+      if (!t.since) refreshDay = window.setTimeout(() => update(false), 60000 - (now % 60000) + 10);
       const time = target.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       note.textContent = fired
         ? 'Alarm!'
         : !t.since && !clock.validity.valid
           ? 'Choose a time'
-          : (t.since ? 'Alarm at ' + time : day) + ' · ' + cue;
+          : t.since
+            ? 'Alarm at ' + time + ' · ' + cue
+            : setting
+              ? day + ' · ' + cue
+              : '';
+      if (t.since) note.append(until);
     } else {
       note.textContent = done ? 'Time’s up!' : empty ? 'Set a time' : t.up ? 'Counting up' : t.bell ? cue : '';
     }
-    clock.hidden = !alarm || !!t.since;
-    face.hidden = !clock.hidden;
+    timeNow.hidden = today.hidden = !alarm;
+    face.hidden = alarm;
+    clock.hidden = unname.hidden = !setting;
+    quickAlarms.hidden = !alarm || naming || !!t.since;
+    start.hidden = alarm && !naming && !t.since;
     body.classList.toggle('countdown', countdown);
+    body.classList.toggle('clock', alarm);
     digits.lock(!countdown || !!t.since);
     start.disabled = empty;
     mode.value = alarm ? 'alarm' : t.up ? 'up' : 'down';
@@ -243,6 +313,7 @@ export function timer(t: Of<'timer'>, view: View) {
   // on return, a frame later so that it lands above the next-class offer and after any full-screen exit.
   const visibility = () => {
     if (document.hidden) alert?.leave();
+    else if (t.alarm && !t.since) update(false);
     else if (t.since) requestAnimationFrame(tick);
   };
   const silence = () => {
