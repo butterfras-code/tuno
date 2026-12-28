@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runJobs, VerificationPool } from '../scripts/verification-runner.mjs';
-import { Evidence, MAX_AGE_DAYS } from '../scripts/verification-evidence.mjs';
+import { Evidence, MAX_AGE_DAYS, normalizeChunkPath } from '../scripts/verification-evidence.mjs';
 
 const old = new Date(Date.now() - 3_600_000);
 /** A small project with a build, and one check that serves a page and imports a helper. */
@@ -90,4 +90,57 @@ test('nothing is saved when a file changed during the check or a process never f
   await run({ script: 'scripts/c-check.mjs' }); assert.equal((await run({ script: 'scripts/c-check.mjs' })).reused, undefined);
   write('scripts/d-check.mjs', `import { spawn } from 'node:child_process'; const child = spawn(process.execPath, ['-e', 'console.log(1);setInterval(()=>{},1000)'], { stdio: ['ignore', 'pipe', 'inherit'] }); child.stdout.once('data', () => child.kill('SIGKILL'));`);
   await run({ script: 'scripts/d-check.mjs' }); assert.equal((await run({ script: 'scripts/d-check.mjs' })).reused, undefined);
+});
+
+test('unvisited ESM chunk hash changes keep cache valid while visited chunks and extraFiles invalidate', async t => {
+  const { base, root, write, build } = project(t);
+  const store = join(base, 'chunk-store');
+  assert.equal(normalizeChunkPath('./chunks/lazy-AB12CD34.js'), './chunks/lazy-<chunk>.js');
+  assert.equal(normalizeChunkPath('dist/hosted/notes/chunks/range-picker-99ZZAA11.js'), 'dist/hosted/notes/chunks/range-picker-<chunk>.js');
+
+  const writeApp = (visitedHash, visitedBody, lazyHash, lazyBody) => {
+    build('a');
+    write('dist/hosted/notes/app.js', `import('./chunks/visited-${visitedHash}.js'); const lazy = './chunks/lazy-${lazyHash}.js'; export const ok = true;`);
+    write(`dist/hosted/notes/chunks/visited-${visitedHash}.js`, visitedBody);
+    write(`dist/hosted/notes/chunks/lazy-${lazyHash}.js`, lazyBody);
+    write('dist/hosted/notes/sw.js', `const INTEGRITY = {"chunks/visited-${visitedHash}.js":"sha256-${'A'.repeat(43)}=","chunks/lazy-${lazyHash}.js":"sha256-${'B'.repeat(43)}="};`);
+  };
+  write('scripts/chunk-check.mjs', `import { readFileSync } from 'node:fs';
+    readFileSync('dist/hosted/notes/app.js');
+    readFileSync('dist/hosted/notes/sw.js');
+    const visited = readFileSync('dist/hosted/notes/app.js', 'utf8').match(/chunks\\/visited-[A-Za-z0-9]+\\.js/)[0];
+    readFileSync('dist/hosted/notes/' + visited);`);
+
+  writeApp('AAA11111', 'export const v = 1;', 'BBB22222', 'export const l = 1;');
+  const job = { check: 'chromium: scripts/chunk-check.mjs', engine: 'chromium', file: 'scripts/chunk-check.mjs', command: process.execPath, args: ['scripts/chunk-check.mjs'] };
+  const runOnce = async () => {
+    const evidence = new Evidence({ root, store, reuse: true, env: {} });
+    const [result] = await runJobs([job], { directory: join(base, `chunk-run-${Math.random().toString(16).slice(2)}`), pool: new VerificationPool({ directory: join(base, 'pool'), cwd: root }), evidence, progress: () => {} });
+    return result;
+  };
+  assert.equal((await runOnce()).reused, undefined);
+  assert.ok((await runOnce()).reused);
+
+  // Editing an unvisited lazy chunk changes its hash in app.js and sw.js, but the check never loaded it.
+  rmSync(join(root, 'dist/hosted/notes/chunks/lazy-BBB22222.js'));
+  writeApp('AAA11111', 'export const v = 1;', 'CCC33333', 'export const l = 2;');
+  assert.ok((await runOnce()).reused, 'unvisited lazy chunk hash change must not invalidate cache');
+
+  // Editing the chunk the check did load invalidates the cache.
+  rmSync(join(root, 'dist/hosted/notes/chunks/visited-AAA11111.js'));
+  writeApp('DDD44444', 'export const v = 2;', 'CCC33333', 'export const l = 2;');
+  assert.equal((await runOnce()).reused, undefined, 'visited chunk edit must invalidate cache');
+
+  // extraFiles passed to save() are fingerprinted and invalidate when changed.
+  write('extra/runtime.js', 'export const r = 1;');
+  const traceDir = join(base, 'trace-extra');
+  mkdirSync(traceDir, { recursive: true });
+  writeFileSync(join(traceDir, '1-1.started'), '');
+  writeFileSync(join(traceDir, '1-1.json'), JSON.stringify({ files: ['scripts/chunk-check.mjs'], unseen: [] }));
+  const extraJob = { check: 'extra-check' };
+  const saver = new Evidence({ root, store, reuse: true, env: {} });
+  saver.save(extraJob, { result: 'passed', elapsedMs: 10 }, traceDir, ['extra/runtime.js']);
+  assert.ok(new Evidence({ root, store, reuse: true, env: {} }).find(extraJob).pass);
+  write('extra/runtime.js', 'export const r = 2;');
+  assert.equal(new Evidence({ root, store, reuse: true, env: {} }).find(extraJob).pass, undefined, 'extraFiles edit must invalidate cache');
 });

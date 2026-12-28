@@ -17,10 +17,10 @@ test('new, missing and duplicate check files fail classification', () => {
 });
 
 test('new check families require classification, including nested audio checks', () => {
-  for (const file of ['nested/new-audio-check.mjs', 'new-editor-check.mjs', 'nested/release-check.mjs']) {
+  for (const file of ['nested/new-audio-check.mjs', 'new-editor-check.mjs', 'nested/release-check.mjs', 'nested/smart-check.mjs']) {
     assert.throws(() => validateBrowserChecks([], [file]), /Unclassified/);
   }
-  validateBrowserChecks([], ['release-check.mjs', 'notes-hand-checks.mjs', 'feedback-review.mjs', 'notes-auto-timing-scenarios.mjs']);
+  validateBrowserChecks([], ['release-check.mjs', 'smart-check.mjs', 'notes-hand-checks.mjs', 'feedback-review.mjs', 'notes-auto-timing-scenarios.mjs']);
 });
 
 test('retirement and engine limitations require explanations', () => {
