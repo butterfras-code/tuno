@@ -3,8 +3,10 @@ import { copyFile, mkdir } from 'node:fs/promises';
 
 // Only opt in at call sites that produce human review artifacts. Assertions
 // that need image data must always use Playwright's screenshot API directly.
+// `savesPictures` is also for a pause that only lets a picture settle.
+export const savesPictures = () => !process.env.TUNO_FAILURE_DIR || process.env.TUNO_SCREENSHOTS === '1';
 export async function reviewScreenshot(target, options) {
-  if (!process.env.TUNO_FAILURE_DIR || process.env.TUNO_SCREENSHOTS === '1') {
+  if (savesPictures()) {
     await target.screenshot(options);
   } else if (target.waitFor) {
     // A locator screenshot also checked that the element became visible.

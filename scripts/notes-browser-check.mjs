@@ -1,4 +1,4 @@
-import { practiceResult, startPractice, readyForAnswer, notesMode, openData, setToggle, setPacing, choosePreset } from './notes-setup-helpers.mjs';
+import { tugOnScreen, practiceResult, startPractice, readyForAnswer, notesMode, openData, setToggle, setPacing, choosePreset } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { community } from './built-brand.mjs';
 import assert from 'node:assert/strict';
@@ -48,7 +48,7 @@ async function loop(page, mode) {
   page.setDefaultTimeout(10000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   assert.match(await page.locator('#preset-summary').textContent(),/E4–F5/);
-  const inline = await page.locator('.tug-inline:visible').isVisible();
+  const inline = await tugOnScreen(page);
   assert.equal(await page.getByRole('button',{name:inline ? 'Expand notes' : 'Choose Notes',exact:true}).getAttribute('aria-haspopup'),'dialog');
   await setPacing(page,'Normal');
   await startPractice(page);

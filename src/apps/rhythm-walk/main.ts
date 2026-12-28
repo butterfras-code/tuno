@@ -21,7 +21,6 @@ import type { CountId } from '../../music/counting/plan.ts';
 import type { RhythmScore } from '../../music/score.ts';
 // Copyright (C) 2026 tUno contributors. SPDX-License-Identifier: GPL-3.0-only
 import '../../tokens.css';
-import '../../shared/ui/fonts.css';
 import '../count-writing/styles.css';
 import '../../shared/ui/controls.css';
 import './styles.css';

@@ -43,6 +43,15 @@ async function startPlaying(page) {
 async function readyAndExpire(page) { await page.getByRole('button',{name:/^(Ready|I’m ready!)$/}).click(); await page.clock.fastForward(18100); }
 async function run(page,url,label) {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // If a press ever goes unanswered, the failure report says what the page received.
+  await page.addInitScript(() => {
+    window.pressed = [];
+    for (const type of ['pointerdown','pointerup','pointercancel','click','blur','resize','fullscreenchange','visibilitychange']) window.addEventListener(type, event => {
+      const target = event.target instanceof Element ? event.target.closest('button') ?? event.target : undefined;
+      window.pressed.push(`${type} ${target ? `${target.tagName} ${target.textContent.trim().slice(0,30)}` : 'page'} ${event.clientX ?? ''},${event.clientY ?? ''}`);
+      if (window.pressed.length > 30) window.pressed.shift();
+    }, true);
+  });
   await page.clock.install();await page.setViewportSize({width:1280,height:900});
   await open(page,url);await addPlayers(page,3);
   const chooseAll = button(page,'Start round');
@@ -489,5 +498,11 @@ try {
   await writeFile(`dist/validation/notes-multiplayer-${name}.json`,JSON.stringify({browser:name,evidence},null,2));console.log(evidence.join('\n'));
 } catch (error) {
   await captureFailure(browser, error);
+  for (const page of browser.contexts().flatMap(context => context.pages())) {
+    console.error('Last presses:', await Promise.race([
+      page.evaluate(() => ({ pressed: window.pressed, focus: document.activeElement?.textContent?.trim().slice(0,30), round: !document.querySelector('.multiplayer-round')?.hidden, title: document.querySelector('.multiplayer-round h2')?.textContent })),
+      new Promise(done => setTimeout(done, 4000, 'the page did not answer')),
+    ]).catch(cause => cause.message));
+  }
   throw error;
 } finally {await browser.close();await host.close();}

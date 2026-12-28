@@ -1,4 +1,4 @@
-import { practiceResult, startPractice, readyForAnswer, notesMode, setToggle, setPacing, openData, choosePreset } from './notes-setup-helpers.mjs';
+import { tugOnScreen, practiceResult, startPractice, readyForAnswer, notesMode, setToggle, setPacing, openData, choosePreset } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ const host = await hostBuild();
 try {
   const page = await browser.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.goto(new URL('/notes/', host.url).href);
-  const inline = await page.locator('.tug-inline:visible').count();
+  const inline = await tugOnScreen(page);
   await page.locator(inline ? '.tug-score .notehead' : '.preset-preview .notehead').first().waitFor();
   assert.equal(await page.locator(inline ? '.tug-score .notehead' : '.preset-preview .notehead').count(),inline ? 9 : 2);
   assert.match(await page.locator('#preset-summary').textContent(),/No key signature · E4–F5/);

@@ -3,6 +3,7 @@ import { writeCommunitySource } from './community-source.mjs';
 import { installResources } from './install-resources.ts';
 import { browserBanner } from './browser-notices.mjs';
 import { buildSuite } from './suite-build.mjs';
+import { addSharedFonts, fontPreload, sharedFonts, sharedFontsPlugin, writeSharedFonts } from './shared-fonts.mjs';
 import { deployment, tugIsOpen } from './chromatic-tug-switch.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -19,6 +20,8 @@ console.log(`Chromatic Tug is ${tugOpen ? 'open' : 'closed'} (${deployment(proce
 const hostedRoot = path.join(root, 'dist/hosted');
 await rm(path.join(root, 'dist'), { recursive: true, force: true });
 await mkdir(hostedRoot, { recursive: true });
+const fonts = await sharedFonts();
+await writeSharedFonts(new URL('../dist/hosted/', import.meta.url));
 
 const packageInfo = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const apps = [
@@ -32,7 +35,7 @@ try {
   revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   dirty = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
 } catch { /* Source archives may not have Git metadata. */ }
-const sourceInputs = new Set();
+const sourceInputs = new Set(fonts.inputs);
 const repository = 'https://github.com/butterfras-code/tuno';
 const sourceUrl = community && !dev
   ? (dirty ? '/source.zip' : `/source-${revision}.zip`)
@@ -60,7 +63,7 @@ async function buildApp(app) {
     banner: browserBanner,
     legalComments: 'inline',
     metafile: true,
-    plugins: [...brandPlugins, {
+    plugins: [sharedFontsPlugin('../'), ...brandPlugins, {
       name: 'distribution-html',
       setup(build) {
         build.onLoad({ filter: /[/\\]main\.ts$/ }, async (args) => ({
@@ -75,7 +78,7 @@ async function buildApp(app) {
         build.onEnd(async (result) => {
           if (result.errors.length) return;
           for (const [name, output] of Object.entries(result.metafile.outputs)) {
-            if (output.imports.some((resource) => !resource.path.startsWith('data:'))) {
+            if (output.imports.some((resource) => !resource.path.startsWith('data:') && resource.path !== '../' + fonts.path)) {
               throw new Error(`Unbundled resource in ${name}`);
             }
             if (!['app.js', 'app.css'].includes(path.basename(name))) {
@@ -88,7 +91,7 @@ async function buildApp(app) {
             readFile(path.join(hosted, 'app.css'), 'utf8'),
           ]);
           const workerTemplate = await readFile(path.join(root, 'src/distribution/service-worker.js'), 'utf8');
-          const worker = workerTemplate.replaceAll('__APP_ID__', app.id).replace('__EXCLUDED_PATHS__', JSON.stringify(app.excluded));
+          const worker = (await addSharedFonts(workerTemplate, '../')).replaceAll('__APP_ID__', app.id).replace('__EXCLUDED_PATHS__', JSON.stringify(app.excluded));
           const audioResources = {};
           if (app.id === 'tuno' || app.id === 'rhythm') {
             const entry = app.id === 'tuno' ? 'src/audio/metronome-worklet.ts' : 'src/shared/audio/attacks/worklet.ts';
@@ -104,7 +107,7 @@ async function buildApp(app) {
             .replace('<!-- version -->', `<meta name="${app.id}-version" content="${version}"><meta name="${app.id}-release" content="${packageInfo.version}"><meta name="${app.id}-source" content="${sourceUrl}">`)
             .replace('<!-- styles -->', () => styles)
             .replace('<!-- scripts -->', () => scripts);
-          const hostedHtml = render('<link rel="stylesheet" href="./app.css">' + (!dev
+          const hostedHtml = render(await fontPreload('../') + '<link rel="stylesheet" href="./app.css">' + (!dev
             ? `<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">` : ''), '<script defer src="./app.js"></script>');
           const resources = { 'index.html': hostedHtml, 'app.js': js, 'app.css': css, ...audioResources,
             ...(!dev ? { 'manifest.webmanifest': manifest, ...icons } : {}),
@@ -120,7 +123,7 @@ async function buildApp(app) {
           if (app.id === 'tunotes' || app.id === 'rhythm') {
             const folder = path.join(hostedRoot, 'watch', app.directory);
             await mkdir(folder, { recursive: true });
-            const frame = render(
+            const frame = render(await fontPreload('/') +
               '<meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; media-src \'none\'; worker-src \'none\'">' +
               `<link rel="stylesheet" href="/${app.directory}/app.css"><link rel="stylesheet" href="../notes.css">`,
               '<script defer src="../notes.js"></script>');
@@ -130,7 +133,7 @@ async function buildApp(app) {
             for (const route of ['rhythm-walk', 'count-writing']) {
               const legacy = path.join(hostedRoot, 'prototypes', route);
               await mkdir(legacy, { recursive: true });
-              await writeFile(path.join(legacy, 'index.html'), hostedHtml.replaceAll('./app.', '/rhythm/app.').replaceAll('href="./', 'href="/rhythm/'));
+              await writeFile(path.join(legacy, 'index.html'), hostedHtml.replaceAll('./app.', '/rhythm/app.').replaceAll('href="./', 'href="/rhythm/').replaceAll('href="../', 'href="/'));
             }
           }
           if (app.id === 'tuno') {
@@ -143,7 +146,7 @@ async function buildApp(app) {
           }
           releases[app.id] = { edition: community ? 'community' : 'official', version: packageInfo.version, build: version, revision, dirty, checksums, hostedDirectory: app.directory };
           metadata[app.id] = result.metafile;
-          await writeFile(path.join(root, 'dist/release.json'), JSON.stringify({ ...releases.tuno, chromaticTug: tugOpen, apps: releases }, null, 2));
+          await writeFile(path.join(root, 'dist/release.json'), JSON.stringify({ ...releases.tuno, chromaticTug: tugOpen, apps: releases, fonts: { path: fonts.path, sha256: fonts.sha256 } }, null, 2));
           if (dev) await buildSuite(true, sourceUrl, tugOpen);
           if (dev) await writeFile(path.join(root, 'dist/build-meta.json'), JSON.stringify({ ...metadata.tuno, apps: metadata }, null, 2));
         });
@@ -169,12 +172,13 @@ async function buildApp(app) {
 for (const app of apps) await buildApp(app);
 const watch = {
   entryPoints: ['src/watch/watch.ts', 'src/watch/watch.css', 'src/watch/notes.ts', 'src/watch/notes.css'],
-  outdir: path.join(hostedRoot, 'watch'), bundle: true, loader: { '.ttf': 'dataurl' },
+  outdir: path.join(hostedRoot, 'watch'), bundle: true,
   define: brandDefines, metafile: true, minify: !dev,
-  plugins: [{ name: 'watch-page', setup(build) {
+  plugins: [sharedFontsPlugin('../'), { name: 'watch-page', setup(build) {
     build.onEnd(async () => {
       const template = await readFile('src/watch/index.html', 'utf8');
       await writeFile(path.join(watch.outdir, 'index.html'), template
+        .replace('<!-- fonts -->', await fontPreload('../'))
         .replaceAll('{{name}}', names.tunotes).replaceAll('{{rhythm}}', names.rhythm));
     });
   } }],

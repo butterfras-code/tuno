@@ -30,7 +30,8 @@ export const RELEASE_RUNNERS = releaseRunners({ threads: availableParallelism(),
 export const PAIR_ENGINES = availableParallelism() >= 14 && totalmem() >= 24 * 1024 ** 3;
 const commandRunner = fileURLToPath(new URL('./verification-command.mjs', import.meta.url));
 const pairRunner = fileURLToPath(new URL('./verification-pair.mjs', import.meta.url));
-const defaultPool = join(tmpdir(), `tuno-verification-v1-${process.getuid?.() ?? 'user'}`);
+// Always the same folder. A task with its own TMPDIR must still take turns with every other one.
+export const defaultPool = join(existsSync('/tmp') ? '/tmp' : tmpdir(), `tuno-verification-v1-${process.getuid?.() ?? 'user'}`);
 const contention = 200;
 
 export function requireLocks() {
@@ -104,10 +105,17 @@ export class VerificationPool {
   }
 }
 
-export async function runJobs(jobs, { directory, pool = new VerificationPool(), workers = TASK_RUNNERS, onUpdate = () => {}, progress = console.log } = {}) {
+export async function runJobs(jobs, { directory, pool = new VerificationPool(), workers = TASK_RUNNERS, evidence, onUpdate = () => {}, progress = console.log } = {}) {
   if (!Number.isInteger(workers) || workers < 1 || workers > pool.slots) throw Error(`Workers must be 1–${pool.slots}`);
   mkdirSync(directory, { recursive: true });
   const results = jobs.map(job => ({ check: job.check, ...(job.engine ? { engine: job.engine, file: job.file } : {}), exclusive: Boolean(job.exclusive), result: 'pending' }));
+  jobs.forEach((job, index) => {
+    const { pass, failures } = evidence?.find(job) ?? {};
+    if (failures) results[index].earlierFailures = failures;
+    if (pass) Object.assign(results[index], { result: 'passed', elapsedMs: 0, waitMs: 0, log: pass.log,
+      reused: { passedAt: new Date(pass.finishedAt).toISOString(), revision: pass.revision, elapsedMs: pass.elapsedMs } });
+  });
+  const waiting = index => !results[index].reused;
   onUpdate(results);
   function prefix(index) {
     const name = jobs[index].check.replace(/[^a-zA-Z0-9_.-]/g, '-');
@@ -120,11 +128,12 @@ export async function runJobs(jobs, { directory, pool = new VerificationPool(), 
     for (const index of indices) results[index].result = 'queued';
     onUpdate(results);
     let outcomes;
+    const traced = index => ({ ...jobs[index], env: { ...jobs[index].env, ...evidence?.env(prefix(index) + '.trace') } });
     try {
       const job = paired ? {
         exclusive: true, command: process.execPath,
-        args: [pairRunner, report, ...indices.map(i => JSON.stringify({ ...jobs[i], log: prefix(i) + '.log' }))],
-      } : jobs[indices[0]];
+        args: [pairRunner, report, ...indices.map(i => JSON.stringify({ ...traced(i), log: prefix(i) + '.log' }))],
+      } : traced(indices[0]);
       const log = base + (paired ? '.pair.log' : '.log');
       const outcome = await pool.run(job, log, base + '.started.json', preferredSlot);
       if (paired && outcome.result === 'passed') {
@@ -138,19 +147,20 @@ export async function runJobs(jobs, { directory, pool = new VerificationPool(), 
     indices.forEach((index, i) => {
       const result = outcomes[i];
       Object.assign(results[index], result); onUpdate(results);
+      evidence?.save(jobs[index], result, prefix(index) + '.trace');
       progress(`${results.filter(r => !['pending', 'queued'].includes(r.result)).length}/${jobs.length} ${jobs[index].check}: ${result.result} (${(result.elapsedMs / 1000).toFixed(1)}s; waited ${(result.waitMs / 1000).toFixed(1)}s)`);
     });
   }
   // Both engines of a designated suite can share one exclusive lease. No
   // other suite or worktree can start until both have exited.
-  const isolated = jobs.flatMap((job, i) => job.exclusive ? [i] : []);
+  const isolated = jobs.flatMap((job, i) => job.exclusive && waiting(i) ? [i] : []);
   while (isolated.length) {
     const first = isolated.shift();
     const group = jobs[first].pair;
     const peer = group && workers >= 2 ? isolated.findIndex(i => jobs[i].pair === group) : -1;
     await run(peer < 0 ? [first] : [first, isolated.splice(peer, 1)[0]]);
   }
-  const pending = jobs.flatMap((job, i) => job.exclusive ? [] : [i]);
+  const pending = jobs.flatMap((job, i) => job.exclusive || !waiting(i) ? [] : [i]);
   await Promise.all(Array.from({ length: Math.min(workers, pending.length) }, async (_, slot) => {
     while (pending.length) await run([pending.shift()], slot);
   }));

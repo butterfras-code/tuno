@@ -4,7 +4,7 @@ import { THEMES } from '../src/shared/theme/registry.ts';
 import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { hostBuild } from './test-host.mjs';
-import { notesMode, choosePreset, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
+import { tugOnScreen, notesMode, choosePreset, configureMultiplayerNotes } from './notes-setup-helpers.mjs';
 import { checkPairs } from './controls/measure.mjs';
 import { checkControlDeployment } from './controls/deployment.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
@@ -90,7 +90,7 @@ async function exercise(page, theme, touch) {
     assert.equal(await play.getAttribute('aria-pressed'), 'false');
   }
   await open('notes');
-  const inline = await page.locator('.tug-inline:visible').isVisible();
+  const inline = await tugOnScreen(page);
   const choose = await inspect('#activity-notes-tab', inline ? 'alternative' : 'cta');
   await activate(choose);
   await page.locator(inline ? '.chromatic-tug:modal' : '.range-picker-dialog[open]').waitFor();

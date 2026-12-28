@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { names, chromaticTug } from './built-brand.mjs';
@@ -12,6 +13,8 @@ const host = await hostBuild();
 const origin = new URL(host.url).origin;
 const watch = origin + '/watch/';
 const notes = origin + '/notes/';
+const { fonts } = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));
+const sharedFonts = `${origin}/${fonts.path}`;
 const errors = [];
 
 // Compare every row and key, including profile history and any unrelated databases.
@@ -135,7 +138,7 @@ try {
   console.log('Second loop answering at', Date.now()-began, 'ms');
   assert.deepEqual(errors, []);
   assert.deepEqual(await snapshot(page), before);
-  assert.deepEqual(requests.filter(url => !url.startsWith(watch) && ![notes+'app.js',notes+'app.css',rhythm+'app.js',rhythm+'app.css'].includes(url)), []);
+  assert.deepEqual(requests.filter(url => !url.startsWith(watch) && ![notes+'app.js',notes+'app.css',rhythm+'app.js',rhythm+'app.css',sharedFonts].includes(url)), []);
   assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY');
 
   await page.emulateMedia({ reducedMotion:'reduce' });

@@ -5,6 +5,7 @@ import { chromium, firefox } from './test-browsers.mjs';
 import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
 import { TUNER_ACCURACIES } from '../src/music/tool-options.ts';
 import { fit, measure, near } from './tuner-measure.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 
 // Both Tuner views must show the pitch, the target and the accuracy preset truthfully at every size,
 // and the target must move only when someone means to move it.
@@ -74,7 +75,7 @@ async function atEverySize({ id, viewport, hasTouch }) {
       }
     }
     await sample(page, -48); problems.push(...await fit(page, `${id} ${view} flat`));
-    await page.locator('.tuner-body').screenshot({ path: `${out}/${id}-${view.toLowerCase()}.png` });
+    await reviewScreenshot(page.locator('.tuner-body'), { path: `${out}/${id}-${view.toLowerCase()}.png` });
     await page.evaluate(() => [...document.querySelectorAll('.sample-form button')].at(-1).click());
   }
   assert.deepEqual(problems, []);
