@@ -1804,6 +1804,10 @@ button:disabled {
   }
 }
 @container (width < 300px) {
+  /* "Clock & alarm" is a long name for the smallest timer. Its menus need the room the face left them. */
+  [data-kind='timer'] .inline-controls:has(.choose-buddy) .quick {
+    padding-inline: 1px;
+  }
   [data-kind='tuner'] .reference input {
     width: 32px;
     padding: 0;
