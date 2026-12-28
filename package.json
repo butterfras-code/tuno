@@ -27,7 +27,12 @@
     "dev:walk": "node scripts/build.mjs --dev --walk",
     "test:responsive": "npm run build:official && node scripts/viewport-browser-check.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
-    "screenshots:replace": "node scripts/capture-screenshots.mjs --replace"
+    "screenshots:replace": "node scripts/capture-screenshots.mjs --replace",
+    "verifyd": "node scripts/verifyd.mjs",
+    "verifyd:worker": "node scripts/verifyd.mjs --worker",
+    "verify:bg": "node scripts/verifyd-client.mjs enqueue",
+    "verify:status": "node scripts/verifyd-client.mjs status",
+    "verify:sync-cache": "node scripts/verifyd-client.mjs sync-cache"
   },
   "devDependencies": {
     "@types/node": "24.13.6",
