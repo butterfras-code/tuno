@@ -232,13 +232,17 @@ async function joined(theme) {
     await page.evaluate(cents => window.play(cents), cents);
     await page.waitForTimeout(1600);
     const bare = await page.evaluate(() => {
-      const svg = document.querySelector('.tuner-friend .pitch-dog > svg'), find = end => [...svg.querySelectorAll('[id]')].find(node => node.id.endsWith(end));
-      const torso = find('-Torso'), path = torso.matches('path') ? torso : torso.querySelector('path'), head = [...find('-Head').querySelectorAll('path')];
+      const svg = document.querySelector('.tuner-friend .pitch-dog > svg'), find = end => [...svg.querySelectorAll('[id]')].find(node => node.id.toLowerCase().endsWith(end));
+      // Classic Ollie's outlines are drawn once and used for both his coat and its shading.
+      const outlines = root => (root.matches('path') ? [root] : [...root.querySelectorAll('path, use')]).filter(node => node.checkVisibility() && !node.closest('defs, clipPath'))
+        .map(node => ({ shape: node.matches('use') ? svg.querySelector(node.getAttribute('href')) : node, place: node.getScreenCTM() }))
+        .filter(({ place }) => Math.abs(place.a * place.d - place.b * place.c) > 1e-6);
+      const [{ shape: path, place }] = outlines(find('-torso')), head = outlines(find('-head'));
       const length = path.getTotalLength(), points = Array.from({ length: 400 }, (_, i) => path.getPointAtLength(length * i / 400));
       const top = Math.min(...points.map(p => p.y));
       return points.filter(p => p.y < top + 6).filter(p => {
-        const at = new DOMPoint(p.x, p.y).matrixTransform(path.getScreenCTM());
-        return !head.some(shape => shape.isPointInFill(at.matrixTransform(shape.getScreenCTM().inverse())));
+        const at = new DOMPoint(p.x, p.y).matrixTransform(place);
+        return !head.some(({ shape, place }) => shape.isPointInFill(at.matrixTransform(place.inverse())));
       }).length;
     });
     assert.equal(bare, 0, `Ollie's head covers the top of his neck at ${cents} cents in ${theme}`);

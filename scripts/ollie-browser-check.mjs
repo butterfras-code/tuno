@@ -29,7 +29,8 @@ const browser = await { chromium, firefox }[
 ].launch();
 const errors = [];
 try {
-  for (const theme of ['classic', 'sunny']) {
+  // Classic Ollie is a live drawing with his own tests in tests/classic-pack.test.mjs.
+  for (const theme of ['sunny']) {
     const p = await browser.newPage({ viewport: { width: 500, height: 540 } });
     p.on('pageerror', (e) => errors.push(e.message));
     const now = Date.now();

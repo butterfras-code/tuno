@@ -2,7 +2,6 @@ import type { Buddy } from '../../theme/buddy.ts';
 import resting from './pip.svg';
 import type { NoteReward, UnoPose } from '../../ui/uno-pose.ts';
 
-export const standsWatch = (_id: Buddy) => false;
 export const hasFigure = (_id: Buddy) => false;
 export function restPortrait(_id: Buddy) { return resting; }
 

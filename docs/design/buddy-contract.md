@@ -39,7 +39,7 @@ A screen asks what a buddy can do and is ready for a no. It never checks for a n
 - `dog.performs(act)` answers for the drawing showing now, so it is always no in Classic and in the community edition.
 - `dog.specials` lists the acts that belong to this buddy.
 - `dog.lasts` says how long the act under way has left.
-- `signature(id)` plays the buddy's special celebration, or the stock one of three treats.
+- `signature(id)` plays the buddy's special celebration, or the stock one of three treats. Classic has [its own five](classic.md#super-toasts).
 
 Shared code reaches these through the dog object or a registered [artwork role](../architecture/branding.md). It must not import the contract itself, because that would pull official code into the community build.
 

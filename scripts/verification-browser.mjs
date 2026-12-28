@@ -57,7 +57,7 @@ export const releaseShards = {
 // Firefox instances together can stall navigation on an otherwise idle host.
 const priority = [
   'notes-games-hand', 'board-day', 'notes-multiplayer', 'rhythm-uil', 'hot-dog', 'counting-plan', 'notes-memory', 'board-ticket', 'notes-hand-first', 'board-buddy',
-  'board-timer', 'notes-move-hand', 'notes-invitation', 'ollie-daydream',
+  'board-timer', 'notes-move-hand', 'notes-invitation', 'classic-toasts', 'ollie-daydream',
   'responsive-workspace', 'notes-range-picker', 'activity-sharing', 'notes-challenge',
   'theme', 'notes-mobile-layout', 'updates', 'yard-guard', 'suite', 'rhythm-source',
   'layout', 'notes-viewport', 'viewport', 'notes-microphone', 'notes-solfege',

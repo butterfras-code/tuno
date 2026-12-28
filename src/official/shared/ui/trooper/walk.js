@@ -111,7 +111,7 @@ export function body({phase=0,run=1,neck=30,pitch=0,shove=0,sink=0,reach=0,wag=0
     leg(nh,'nh')+ink(curveOpen([[nh.hip[0]-94,nh.hip[1]+40],nh.R[2],nh.R[3]]),[1,7,9])+
     clip('nl0',nf.d,'')+leg(nf,'nf')+ink(curveOpen([nf.L[2],nf.L[3],nf.L[4]]),[1,9,1])+ink(curveOpen([lerp(nf.R[1],nf.R[2],.6),nf.R[3],nf.R[4]]),[1,8,1])+
     `<g id="${uid}-collar">`+P(band(-17,17),'#4a2d23',`stroke="${INK}" stroke-width="8"`)+P(band(-11,-3),'#6b4636')+
-      `<g transform="translate(${f1(ring[0])} ${f1(ring[1])}) rotate(${f1(8*nod)})"><circle r="11" fill="none" stroke="${INK}" stroke-width="9"/><circle r="11" fill="none" stroke="#d8d0c8" stroke-width="4"/>`+P('M0 9C18 9 28 22 27 38C25 56 10 65-4 61C-18 58-26 44-23 29C-20 15-12 9 0 9Z','#3f6aa8',`stroke="${INK}" stroke-width="6"`)+P('M-13 31C-10 22-1 17 8 20C-1 26-7 33-8 45C-13 43-15 38-13 31Z','#9bbce2')+'</g></g>'+
+      `<g transform="translate(${f1(ring[0])} ${f1(ring[1])}) rotate(${f1(8*nod)})"><circle r="11" fill="none" stroke="${INK}" stroke-width="9"/><circle r="11" fill="none" stroke="#d8d0c8" stroke-width="4"/>`+P('M0 9C18 9 28 22 27 38C25 56 10 65-4 61C-18 58-26 44-23 29C-20 15-12 9 0 9Z','#3f6aa8',`stroke="${INK}" stroke-width="6"`)+P('M-12 25H16M2 25V52','none','stroke="#fff3dc" stroke-linecap="butt" stroke-width="7"')+'</g></g>'+
 `<g transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(pr/rad)})">${prohead({...look,uid:uid+'h'})}</g>`};
 }
 const curveOpen=p=>curve(p);
