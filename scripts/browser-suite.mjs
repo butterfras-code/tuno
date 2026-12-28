@@ -2,16 +2,17 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { activeBrowserOverrides, selectedBrowserPlan, browserJobs, releaseBrowserJobs } from './verification-browser.mjs';
 import { Evidence } from './verification-evidence.mjs';
-import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';
+import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, PAIR_ENGINES, RELEASE_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';
 
 await withCheckoutLock(async signal => {
-  const { plan, build, fresh, focused } = selectedBrowserPlan(process.argv.slice(2));
+  const { plan, build, fresh, wholeMachine, focused } = selectedBrowserPlan(process.argv.slice(2));
   // The same parts as a release, so that these results count there. Local overrides choose their own parts.
-  const jobs = activeBrowserOverrides(process.env).length ? browserJobs(plan) : releaseBrowserJobs(plan);
+  const jobs = activeBrowserOverrides(process.env).length ? browserJobs(plan) : releaseBrowserJobs(plan, { pairEngines: wholeMachine && PAIR_ENGINES });
+  const workers = wholeMachine ? RELEASE_RUNNERS : TASK_RUNNERS;
   const directory = createRun('browser');
   const screenshots = process.env.TUNO_SCREENSHOTS === '1' ? 'all' : 'failures';
   const started = Date.now();
-  const pool = new VerificationPool({ signal });
+  const pool = new VerificationPool({ signal, slots: Math.max(GLOBAL_RUNNERS, workers) });
   let results = [], passed = false, failure;
   const save = () => {
     let release = {};
@@ -22,14 +23,14 @@ await withCheckoutLock(async signal => {
       reused: results.filter(item => item.reused).length,
       unsteady: results.filter(item => item.earlierFailures).map(item => item.check),
       results,
-      runners: { global: GLOBAL_RUNNERS, perTask: TASK_RUNNERS }, runDirectory: directory,
+      runners: { global: pool.slots, perTask: workers }, runDirectory: directory,
       pending: jobs.filter(job => !results.some(r => r.check === job.check && !['pending', 'queued'].includes(r.result))).map(({ check, engine, file }) => ({ check, engine, file })),
     };
     writeReport(join(directory, 'browser-summary.json'), report);
     mkdirSync('dist/validation', { recursive: true });
     writeReport('dist/validation/browser-summary.json', report);
   };
-  console.log(`Browser verification (${focused ? 'focused' : 'full'}): reports ${directory}`);
+  console.log(`Browser verification (${focused ? 'focused' : 'full'}): ${workers} at a time. Reports: ${directory}`);
   try {
     if (build) {
       const built = await runJobs([{ check: 'build', command: 'npm', args: ['run', 'build:official'], exclusive: true }], { directory: join(directory, 'build'), pool });
@@ -38,7 +39,7 @@ await withCheckoutLock(async signal => {
     // Fail before scheduling browser checks when there is no build to serve.
     JSON.parse(readFileSync('dist/release.json', 'utf8'));
     const evidence = new Evidence({ reuse: !fresh && screenshots !== 'all' });
-    await runJobs(jobs, { directory: join(directory, 'browser'), pool, evidence, onUpdate: current => { results = current.map(item => ({ ...item })); save(); } });
+    await runJobs(jobs, { directory: join(directory, 'browser'), pool, workers, evidence, onUpdate: current => { results = current.map(item => ({ ...item })); save(); } });
     const kept = results.filter(item => item.reused), unsteady = results.filter(item => item.earlierFailures);
     if (kept.length) console.log(`${kept.length} of ${jobs.length} browser checks were reused: each passed on exactly this code, the oldest on ${kept.map(item => item.reused.passedAt).sort()[0]}. --fresh runs them all.`);
     for (const item of unsteady) console.log(`Unsteady: ${item.check} also failed ${item.earlierFailures} time${item.earlierFailures === 1 ? '' : 's'} on exactly this code.`);
