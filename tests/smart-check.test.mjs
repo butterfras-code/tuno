@@ -36,11 +36,12 @@ test('smart-check fallback references only active browser checks and real classr
 });
 
 test('parseSmartCheckArgs handles flags and comma-separated files', () => {
-  assert.deepEqual(parseSmartCheckArgs(['--base', 'dev', '--dry-run', '--fresh', '--all-engines', '--files', 'src/board/main.ts, docs/a.md']), {
+  assert.deepEqual(parseSmartCheckArgs(['--base', 'dev', '--dry-run', '--fresh', '--all-engines', '--whole-machine', '--files', 'src/board/main.ts, docs/a.md']), {
     base: 'dev',
     dryRun: true,
     fresh: true,
     allEngines: true,
+    wholeMachine: true,
     files: ['docs/a.md', 'src/board/main.ts'],
   });
   assert.throws(() => parseSmartCheckArgs(['--base']), /Missing value/);

@@ -11,6 +11,9 @@ npm run verifyd
 # Enqueue a preview build from any worktree (<100ms return)
 npm run verify:bg -- --kind preview
 
+# Queue a check of the current commit and wait for the answer (exit code 1 if it fails)
+npm run verify:bg -- --kind smart --wait
+
 # Check daemon status, last green dev, and active previews
 npm run verify:status
 ```
@@ -92,6 +95,19 @@ How opportunistic execution works:
 - **Lease timeout & automatic failover**: remote workers renew their lease (`--lease-ms`, default `30000`) via heartbeats and progress updates. If a worker stops responding past `leaseMs`, the hub marks it `offline`, re-queues its in-flight job pinned to the desktop local worker (up to `maxAttempts = 2`), and executes it automatically.
 
 Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (default `2000`), `--home <path>` (default `~/.cache/tuno-verifyd-worker`), `--token <secret>` (or `TUNO_VERIFYD_TOKEN`).
+
+- **Commits another computer cannot fetch**: a commit that no `origin` branch contains stays on the hub, and a `full` job for it is not split. If a remote worker still cannot find a commit, the hub takes the job back instead of failing it. Push first when you want the laptop's help.
+
+## Speed, turns and failure logs
+
+- **Runners**: every job uses as many runners as a release (`--whole-machine` on `browser-suite.mjs` and `smart-check.mjs`). Without that option, checks run by hand stay at three at a time so that worktrees can share a computer.
+- **Reuse**: a saved pass counts until a file that check used changes. Opening a page saves the whole suite for offline use, which would tie every check to every app. Only the checks in `offlineCopyChecks` (`scripts/test-browsers.mjs`) get an offline copy; in the others, saving never finishes, as on a first visit. Add a check there when it tests offline use or updates. A unit test catches the usual signs of one that is missing.
+- **`dev`**: `--watch-dev` looks for new commits even while other jobs run, and queues one `dev-train` in turn. Merges that land meanwhile are covered by the next one.
+- **Failure logs**: the full log of each failed check is kept in `~/.cache/tuno-verifyd/artifacts/<job>/logs/` on the computer that ran it, and served by the hub for its own jobs. The last 60 lines of each failed browser check also appear in the job's log.
+
+## Everyday use
+
+Commit first, because the daemon tests commits. Then queue `smart` with `--wait` as a background command and keep working. A failed run prints the end of its log. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
 
 ## Multi-port live previews
 

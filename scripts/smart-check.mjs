@@ -125,13 +125,14 @@ export function isDocFile(file) {
 }
 
 export function parseSmartCheckArgs(args = []) {
-  let base, dryRun = false, fresh = false, allEngines = false;
+  let base, dryRun = false, fresh = false, allEngines = false, wholeMachine = false;
   const files = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--dry-run') dryRun = true;
     else if (arg === '--fresh') fresh = true;
     else if (arg === '--all-engines') allEngines = true;
+    else if (arg === '--whole-machine') wholeMachine = true;
     else if (arg === '--base') {
       const value = args[++i];
       if (!value || value.startsWith('--')) throw Error('Missing value for --base');
@@ -144,10 +145,10 @@ export function parseSmartCheckArgs(args = []) {
         if (clean) files.push(clean);
       }
     } else {
-      throw Error(`Unknown argument: ${arg}. Use --base <ref>, --dry-run, --fresh, --all-engines, --files <csv>.`);
+      throw Error(`Unknown argument: ${arg}. Use --base <ref>, --dry-run, --fresh, --all-engines, --whole-machine, --files <csv>.`);
     }
   }
-  return { base, dryRun, fresh, allEngines, files: files.length ? [...new Set(files)].sort() : undefined };
+  return { base, dryRun, fresh, allEngines, wholeMachine, files: files.length ? [...new Set(files)].sort() : undefined };
 }
 
 function gitLines(root, args) {
@@ -628,6 +629,7 @@ export async function runSmartCheck(args = [], root = process.cwd()) {
     const suiteArgs = ['scripts/browser-suite.mjs'];
     for (const engine of plan.browser.engines) suiteArgs.push('--engine', engine);
     if (plan.browser.fresh) suiteArgs.push('--fresh');
+    if (parsed.wholeMachine) suiteArgs.push('--whole-machine');
     for (const check of browserChecksToRun) suiteArgs.push('--check', check);
     const code = runCommand(process.execPath, suiteArgs, root);
     try {

@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { atomicWriteJson } from './store.mjs';
 
 const STRIPPED_ENV_PREFIXES = ['TUNO_FINGERING_'];
@@ -159,6 +159,36 @@ export function collectArtifacts(worktreeDir, artifactDir) {
   return { files, screenshots };
 }
 
+const failureName = name => name.replace(/[^a-zA-Z0-9_.-]+/g, '-');
+
+/**
+ * Copies the full log of every failed check into the job's artifacts. The next job clears the worktree, and the
+ * originals with it. Returns the end of each browser check's log; rehearsals already print theirs.
+ */
+export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60 } = {}) {
+  const validation = join(worktreeDir, 'dist/validation');
+  const failed = item => item && ['failed', 'timed out'].includes(String(item.result));
+  const checks = new Map();
+  for (const name of ['summary.json', 'browser-summary.json']) {
+    for (const item of readJsonSafe(join(validation, name))?.results ?? []) {
+      if (failed(item) && typeof item.log === 'string') checks.set(item.check, { log: resolve(worktreeDir, item.log), print: true });
+    }
+  }
+  const rehearsals = readJsonSafe(join(validation, 'rehearsals/summary.json'));
+  for (const item of Array.isArray(rehearsals) ? rehearsals : rehearsals?.results ?? []) {
+    if (failed(item)) checks.set(`classroom: ${item.name}`, { log: join(validation, 'rehearsals', item.name.replace(/[^a-z0-9.-]+/gi, '-') + '.log') });
+  }
+  const tails = [];
+  for (const [check, { log, print }] of checks) {
+    if (!log.startsWith(resolve(worktreeDir) + sep) || !existsSync(log)) continue;
+    const file = `logs/${failureName(check)}.log`;
+    mkdirSync(join(artifactDir, 'logs'), { recursive: true });
+    cpSync(log, join(artifactDir, file));
+    if (print) tails.push({ check, file, tail: readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n') });
+  }
+  return tails;
+}
+
 function buildChildEnv(evidenceStore) {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -231,9 +261,10 @@ function runCommand(command, args, { cwd, env, logFile, signal, onLogChunk }) {
   });
 }
 
-function fileSupportsFreshFlag(filePath) {
+/** Jobs can test commits from before an option existed. */
+function supportsOption(filePath, option) {
   if (!existsSync(filePath)) return false;
-  try { return readFileSync(filePath, 'utf8').includes('--fresh'); } catch { return false; }
+  try { return readFileSync(filePath, 'utf8').includes(option); } catch { return false; }
 }
 
 function reportGithubStatus({ repoSlug, sha, state, description, targetUrl }) {
@@ -452,6 +483,7 @@ export function createDefaultRunner({
         if (existsSync(smartScript)) {
           const args = ['scripts/smart-check.mjs'];
           if (fresh) args.push('--fresh');
+          if (supportsOption(smartScript, '--whole-machine')) args.push('--whole-machine');
           if (job.branch && job.branch !== 'dev') {
             try {
               runGit(['rev-parse', '--verify', 'origin/dev'], worktreeDir);
@@ -490,7 +522,8 @@ export function createDefaultRunner({
         if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, logFile);
         if (!cancelled && !failed) {
           const suiteArgs = ['scripts/browser-suite.mjs'];
-          if (fresh && fileSupportsFreshFlag(join(worktreeDir, 'scripts/browser-suite.mjs'))) suiteArgs.push('--fresh');
+          if (fresh && supportsOption(join(worktreeDir, 'scripts/browser-suite.mjs'), '--fresh')) suiteArgs.push('--fresh');
+          if (supportsOption(join(worktreeDir, 'scripts/browser-suite.mjs'), '--whole-machine')) suiteArgs.push('--whole-machine');
           const res = await step('browser', process.execPath, suiteArgs);
           cancelled = res.cancelled;
           if (!cancelled && res.code !== 0) failed = 'Browser suite failed';
@@ -502,7 +535,7 @@ export function createDefaultRunner({
         if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, logFile);
         if (!cancelled && !failed) {
           const rehearseArgs = ['classroom/rehearse.mjs'];
-          if (fresh && fileSupportsFreshFlag(join(worktreeDir, 'classroom/rehearse.mjs'))) rehearseArgs.push('--fresh');
+          if (fresh && supportsOption(join(worktreeDir, 'classroom/rehearse.mjs'), '--fresh')) rehearseArgs.push('--fresh');
           const res = await step('classroom', process.execPath, rehearseArgs);
           cancelled = res.cancelled;
           if (!cancelled && res.code !== 0) failed = 'Classroom rehearsals failed';
@@ -523,7 +556,7 @@ export function createDefaultRunner({
         if (!cancelled && verifyRes.code !== 0) failed = 'Release verification failed';
         if (!cancelled && !failed && existsSync(join(worktreeDir, 'classroom/rehearse.mjs'))) {
           const rehearseArgs = ['classroom/rehearse.mjs'];
-          if (fresh && fileSupportsFreshFlag(join(worktreeDir, 'classroom/rehearse.mjs'))) rehearseArgs.push('--fresh');
+          if (fresh && supportsOption(join(worktreeDir, 'classroom/rehearse.mjs'), '--fresh')) rehearseArgs.push('--fresh');
           const clsRes = await step('classroom', process.execPath, rehearseArgs);
           cancelled = clsRes.cancelled;
           if (!cancelled && clsRes.code !== 0) failed = 'Classroom rehearsals failed';
@@ -533,7 +566,10 @@ export function createDefaultRunner({
       }
 
       const progress = pollProgress();
+      const failures = keepFailureLogs(worktreeDir, artifactDir);
       const artifacts = collectArtifacts(worktreeDir, artifactDir);
+      // The job's own log also reaches the hub from another computer, whose copied files do not.
+      for (const { check, file, tail } of failures) emitLog(`${check} failed. Full log: ${join(artifactDir, file)}\n${tail.replace(/^/gm, '    ')}`);
       const elapsedMs = Date.now() - startedAt;
 
       if (cancelled) {
