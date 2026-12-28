@@ -56,7 +56,7 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
   });
   function open(trigger: SVGElement | HTMLButtonElement, part: Part) {
     anchor = trigger;
-    panel.classList.toggle('for-symbol', trigger.classList.contains('dig-symbol'));
+    panel.classList.toggle('is-compact', trigger.classList.contains('dig-symbol') || part === 'line');
     trigger.classList.add('is-lit');
     choices(part);
     panel.hidden = false;

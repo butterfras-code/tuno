@@ -16,7 +16,7 @@ export interface Actor {
 }
 const rock = (now: number, late: number) => Math.sin(now / 62 + late);
 const helper = (name: Buddy, side: -1 | 1, late: number) => ({
-  name, side, flip: side < 0, picture: () => portrait(name),
+  name, side, picture: () => portrait(name),
   work: (now: number): Motion => ({ y: -Math.abs(rock(now, late)) * 3, turn: rock(now, late) * 3.2 }), throws: (now: number) => rock(now, late) > -.2,
 });
 /** Who digs. `at` is where in the hole, from one wall (-1) to the other (1), and `share` is how much of its width the
@@ -26,7 +26,7 @@ export const diggers: readonly (Actor & { at: number; share: number })[] = [{
   work: now => { const beat = Math.sin(now / 52); return { y: 4 + Math.abs(beat) * 6, turn: beat * 7, squash: .95 }; }, throws: () => true,
 }];
 /** Who kicks dirt in when Uno wants up, one on each side of the hole. These sitting portraits stand in for a digging pose. */
-export const helpers: readonly (Actor & { side: -1 | 1 })[] = [helper('Daisy', 1, 0), helper('Trooper', -1, 1.9)];
+export const helpers: readonly (Actor & { side: -1 | 1 })[] = [helper('Daisy', -1, 0), helper('Trooper', 1, 1.9)];
 
 /** The part of a square that a drawing really fills. */
 export interface Ink { left: number; top: number; right: number; bottom: number }

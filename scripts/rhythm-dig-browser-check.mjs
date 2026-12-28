@@ -215,7 +215,8 @@ const checks = {
         assert.equal(await top(), before);
         assert.ok(await panel.evaluate(node => {
           const paper = node.parentElement.getBoundingClientRect(), box = node.getBoundingClientRect();
-          return box.left >= paper.left && box.right <= paper.right && box.bottom <= paper.bottom &&
+          const note = node.parentElement.querySelector('[data-hollow=true]').getBoundingClientRect();
+          return box.bottom < note.top && box.left >= paper.left && box.right <= paper.right && box.bottom <= paper.bottom &&
             [...node.querySelectorAll('button,select')].every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth);
         }), JSON.stringify(viewport));
         await panel.getByRole('button', { name, exact: true }).click();
@@ -330,13 +331,28 @@ const checks = {
       const words = () => v.page.locator('.dig-strip-words').textContent(), was = await top();
       await v.hole.press('Home'); await soon(v.name, `${who}1`);
       await v.find('Dotted quarter notes').click();
-      await soon(v.said, 'That can’t fit with these notes yet.'); assert.equal(await words(), `${who} dug out dotted quarter notes. That can’t fit with these notes yet.`);
+      await soon(v.said, 'That can’t fit yet. Add eighth notes to use it.'); assert.equal(await words(), `${who} dug out dotted quarter notes. That can’t fit yet. Add eighth notes to use it.`);
       assert.equal(await v.dig.getByRole('status').filter({ hasText: 'can’t fit' }).count(), 1); assert.equal(await v.page.locator('.dig-strip-words').getAttribute('aria-hidden'), 'true');
       assert.equal(await top(), was, JSON.stringify(viewport)); await soon(words, ''); assert.equal(await top(), was);
       await v.find('Half rests').click(); await soon(v.said, 'That needs at least 4 measures.'); assert.equal(await top(), was);
       // With too few notes left, the strip gives the reason and keeps it.
       for (const key of await v.dig.locator('[data-key^="ingredient:"][aria-pressed=true]').evaluateAll(all => all.map(n => n.dataset.key))) await v.dig.locator(`[data-key="${key}"]`).click();
       const reason = await v.dig.locator('.dig-problem').textContent(); assert.ok(reason); assert.equal(await words(), reason); assert.equal(await top(), was);
+      await v.close();
+    }
+  },
+  async 'rest glyphs fit their cards in both single and mixed figures'() {
+    for (const viewport of [{ width: 360, height: 640 }, { width: 1366, height: 650 }]) {
+      const v = await visit({ viewport });
+      for (const tab of ['Custom', 'UIL']) {
+        await v.find(tab).click();
+        const cards = await v.dig.locator('.dig-find').evaluateAll(all => all.filter(n => /rest/i.test(n.title)).map(n => {
+          const svg = n.querySelector('svg'), box = svg.viewBox.baseVal, ink = svg.getBBox();
+          return { name: n.title, inside: ink.y >= box.y && ink.y + ink.height <= box.y + box.height };
+        }));
+        assert.ok(cards.length > 0);
+        assert.deepEqual(cards.filter(c => !c.inside), []);
+      }
       await v.close();
     }
   },
@@ -380,6 +396,8 @@ const checks = {
       await v.hole.press('End'); await v.page.waitForTimeout(200); { const now = await look(); assert.ok(now.faces, 'Dirt from digging down passes behind the friends'); assert.equal(now.sides, '-1,1', 'One friend on each side'); }
       await soon(v.name, `${who}5`); await v.page.waitForTimeout(400); await settled();
       await v.hole.press('Home'); await sprinkled();
+      await v.page.waitForFunction(() => document.querySelector('.dig-said').textContent.includes('helped'));
+      assert.ok(await v.dig.evaluate(n => n.querySelector('.dig-said').textContent.endsWith(n.querySelector('.dig-sentence strong').textContent + '.')));
       for (let i = 0; i < 6; i++) { const now = await look(); if (now.all) assert.deepEqual({ uno: now.uno, behind: now.behind, faces: now.faces }, { uno: 0, behind: true, faces: true }); await v.page.waitForTimeout(110); }
       await soon(v.name, `${who}1`); await settled();
       // A finger on the hole ends the help, and a second tap goes one further.

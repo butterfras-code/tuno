@@ -24,8 +24,8 @@ export interface SceneOptions {
   layer: (key: FindKey) => number;
   /** The hole reached another layer. */
   reached: (depth: number) => void;
-  /** Uno finished moving, or ran into the bottom. */
-  moved: (event: { kind: 'arrived' | 'scoop' | 'bottom'; left?: number; next?: number }) => void;
+  /** A partial scoop, or a tap at the bottom. */
+  moved: (event: { kind: 'scoop' | 'bottom'; left?: number; next?: number }) => void;
   /** A finger is on the hole. */
   touched: (on: boolean) => void;
 }
@@ -105,7 +105,10 @@ export function createScene(options: SceneOptions) {
     if (!width) return;
     const small = width < 620;
     // On a phone the hole is narrow enough to leave a friend some ground on its left, and a full line of notes on its right.
-    const half = small ? Math.min(48, width * .098) : 84, middle = small ? half + Math.max(26, width * .074) : Math.max(118, width * .2), left = middle + half + (small ? 6 : 26), roof = small ? 57 : 60, sky = roof + (small ? 58 : 72);
+    // Give Daisy more grass without taking a card out of a full row at 360px.
+    const half = small ? Math.min(48, width * .098 - 5) : 84;
+    const middle = small ? half + Math.max(36, width * .074 + 10) : Math.max(118, width * .2);
+    const left = middle + half + (small ? 6 : 26), roof = small ? 57 : 60, sky = roof + (small ? 58 : 72);
     lane = small ? 15 : 18;
     const { lines, others } = options.arrange(width - left - 6, small), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
     // Custom can tunnel to the very first line. Only the first preset layer is always above the tunnels.
@@ -229,7 +232,7 @@ export function createScene(options: SceneOptions) {
     const now = Math.max(1, scooping ? Math.floor(depth + .02) : Math.round(depth));
     if (now !== level) { level = now; hole.setAttribute('aria-valuenow', String(level)); options.reached(level); }
   }
-  function arrive() { depth = target; paint(); if (!scooping || Number.isInteger(target)) options.moved({ kind: 'arrived' }); }
+  function arrive() { depth = target; paint(); }
   function tick(now: number) {
     const dt = Math.min(.04, (now - before) / 1000 || .016); before = now;
     if (hop) {

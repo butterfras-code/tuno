@@ -125,6 +125,9 @@ function plan(settings: GenerationSettings, meter: CountMeter, example = false) 
     !(bar === 0 && compare(position, fraction(0)) === 0 && ingredient.event.kind === 'rest') &&
     (ingredient.events.length === 1 || divide(position, fraction(1, 4))[1] === 1) &&
     (ingredient.id !== 'triplet-eighth' || divide(position, fraction(1, 4))[1] === 1) &&
+    // In 4/4 an offbeat half would hide beat 3. A half on beat 2 remains legal.
+    !(meter === '4/4' && ingredient.id === 'half' && divide(position, policy.pulse)[1] !== 1 &&
+      compare(position, fraction(1, 2)) < 0 && compare(add(position, atomDuration(ingredient)), fraction(1, 2)) > 0) &&
     // Eighths form complete beat-aligned pairs: an offbeat can only finish the pair.
     (!settings.restrictions?.pairedEighths || divide(position, fraction(1, 4))[1] === 1 || ingredient.id === 'eighth') &&
     (!settings.restrictions?.noQuarterRestBeatOne || ingredient.id !== 'quarter-rest' || compare(position, fraction(0)) !== 0) &&

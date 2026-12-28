@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { choiceFrom, customChanged, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, turnTo, undone, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
-import { digExample, featuredExample } from '../src/apps/rhythm-walk/dig/example.ts';
+import { digExample, featuredExample, helpfulAddition } from '../src/apps/rhythm-walk/dig/example.ts';
 import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
 import { depthToY, drawTunnel, pulled, trunkOf, tunnelWay, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
 import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
 import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
 import { defaultGeneration, generateExercise, generationIssue } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { defaultCountingPreferences as counting } from '../src/music/counting/preferences.ts';
-import { note, score } from '../src/music/measure.ts';
+import { deriveMeasure, note, score } from '../src/music/measure.ts';
+import { sourcePolicy, syncopated } from '../src/apps/rhythm-walk/shared/meter.ts';
 
 const uno = (depth: number, more: Partial<Choice> = {}): Choice => { const c = newcomer(counting); return { ...c, depth: { ...c.depth, uno: depth }, ...more }; };
 const uil = (depth: number, more: Partial<Choice> = {}): Choice => { const c = newcomer(counting); return { ...c, track: 'uil', depth: { ...c.depth, uil: depth }, ...more }; };
@@ -197,4 +198,42 @@ test('the dig is shown once', () => {
   first.finishDig(); const next = createPreferenceSession(first.serialize(), '');
   assert.equal(next.dug(), true); assert.equal(next.rhythmsChosen(), true);
   const shared = createPreferenceSession(null, '', { counting }); shared.finishDig(); assert.equal(shared.dug(), false, 'a shared exercise leaves this alone');
+});
+
+test('syncopation lights a sounding attack, never the second half of a tie', () => {
+  for (const level of [1, 2, 3, 4, 5]) for (const custom of [false, true]) for (const ties of [false, true]) {
+    const start = custom ? turnTo(uno(level), 'custom') : uno(level);
+    const settings = { ...settingsOf(start), syncopation: true, ties };
+    const { source, marks, fits } = featuredExample(settings, ['rule:syncopation']);
+    assert.equal(fits, level !== 1);
+    assert.equal(marks.length, Number(fits));
+    for (const mark of marks) {
+      const bar = source.measures[mark.measure]!;
+      const attack = deriveMeasure(bar).events.find(e => e.start[0] / e.start[1] === mark.from)!;
+      assert.equal(attack.kind, 'note');
+      assert.ok(!bar.notes[attack.index - 1]?.tieNext);
+      assert.ok(syncopated(attack.start, attack.duration, sourcePolicy(bar).pulse));
+    }
+  }
+});
+
+test('a suggested addition makes the requested find reachable, or no addition is offered', () => {
+  const key = 'ingredient:dotted-quarter';
+  for (const start of [uno(1), turnTo(uno(1), 'custom')]) {
+    const mix = toggle(start, key).choice;
+    assert.equal(helpfulAddition(mix, key), 'eighth notes');
+    assert.equal(featuredExample(settingsOf(toggle(mix, 'ingredient:eighth').choice), [key]).fits, true);
+  }
+  const rest = 'ingredient:dotted-quarter-rest';
+  assert.equal(helpfulAddition(toggle(uno(2), rest).choice, rest), undefined);
+});
+
+test('the Custom dotted quarter example keeps beat 3 visible in 4/4', () => {
+  const mix = toggle(toggle(turnTo(uno(2), 'custom'), 'rule:syncopation').choice, 'ingredient:dotted-quarter').choice;
+  const { source, marks } = featuredExample(settingsOf(mix), ['ingredient:dotted-quarter']);
+  assert.equal(marks.length, 1);
+  for (const bar of source.measures) {
+    assert.deepEqual(bar.meter, [4, 4]);
+    for (const e of deriveMeasure(bar).events) if (e.written.type === 'half' && e.kind === 'note') assert.ok(e.start[1] <= 4);
+  }
 });

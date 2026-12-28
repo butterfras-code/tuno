@@ -11,7 +11,9 @@ import type { GenerationSettings } from '../shared/generation.ts';
 import { meterPolicy, syncopated } from '../shared/meter.ts';
 import type { CountMeter } from '../shared/meter.ts';
 import { readableRestPlacement } from '../shared/notation-policy.ts';
-import { elementsOf } from './layers.ts';
+import { elementsOf, keyOf, layersOf } from './layers.ts';
+import { isOut, settingsOf, toggle } from './choice.ts';
+import type { Choice } from './choice.ts';
 import type { FindKey } from './layers.ts';
 
 const same = (a: RhythmEvent, b: RhythmEvent) => a.kind === b.kind && a.type === b.type && (a.dots ?? 0) === (b.dots ?? 0) && Boolean(a.timeModification) === Boolean(b.timeModification);
@@ -74,6 +76,8 @@ function markIn(key: FindKey, bar: RhythmMeasure, measure: number): Mark | null 
   if (key.startsWith('meter:')) return idOf(key) === meter ? { measure: 0, from: 0, to: 0, meter: true } : null;
   const starts = deriveMeasure(bar).events.map(e => e.start), at = (i: number) => starts[i]![0] / starts[i]![1];
   for (let i = 0; i < bar.notes.length; i++) {
+    // A written continuation cannot demonstrate an offbeat attack.
+    if (key === 'rule:syncopation' && bar.notes[i - 1]?.tieNext) continue;
     const count = key === 'rule:ties' ? bar.notes[i]!.tieNext && bar.notes[i + 1] ? 2 : 0 : holds(key, bar.notes.slice(i), starts[i]!, meter);
     if (count) return { measure, from: at(i), to: at(i + count - 1) };
   }
@@ -96,11 +100,26 @@ function reachable(settings: GenerationSettings, asked: readonly FindKey[]): Rea
   }
   return found;
 }
+/** Try only changes a student can actually make, including any automatic meter dependencies. */
+export function helpfulAddition(choice: Choice, key: FindKey): string | undefined {
+  const asked = elementsOf(key);
+  for (const find of layersOf(choice.track, choice.scope).flatMap(layer => layer.lines.flat())) {
+    const candidate = keyOf(find);
+    if (isOut(choice, candidate)) continue;
+    const next = toggle(choice, candidate);
+    if (next.refused) continue;
+    const settings = settingsOf(next.choice);
+    if (generationIssue(settings)) continue;
+    const possible = reachable(settings, asked);
+    if (asked.every(part => possible.has(part))) return find.name.toLowerCase();
+  }
+}
+
 /** One bar the level could write, showing as much of what is wanted as possible. It walks every place a note can go and
  * keeps the plainest way to show each combination. The extra one gives way only to the last thing wanted. */
 function barWith(settings: GenerationSettings, meter: CountMeter, wanted: readonly FindKey[], extra: FindKey | undefined): { meter: RhythmMeasure['meter']; notes: readonly WrittenNote[] } | null {
   const policy = meterPolicy(meter), choices = exampleChoices(settings, meter), keys = extra ? [...wanted, extra] : wanted;
-  const tie = keys.indexOf('rule:ties');
+  const tie = keys.indexOf('rule:ties'), needAttack = keys.includes('rule:syncopation');
   interface Way { at: Fraction; used: number; mask: number; cost: number; notes: readonly RhythmEvent[]; last: Fraction | null }
   const open: Map<string, Way>[] = [], order: Fraction[] = [], done: Way[] = [];
   const put = (way: Way) => {
@@ -118,6 +137,7 @@ function barWith(settings: GenerationSettings, meter: CountMeter, wanted: readon
       for (const [i, event] of events.entries()) {
         keys.forEach((key, k) => { if (holds(key, events.slice(i), at, meter)) mask |= 1 << k; });
         const before = notes.at(-1), tied = tie >= 0 && !(mask >> tie & 1) && before && last && before.kind !== 'rest' && event.kind !== 'rest' && !before.timeModification && !event.timeModification
+          && !(needAttack && syncopated(at, duration(event), policy.pulse))
           && !syncopated(last, add(duration(before), duration(event)), policy.pulse);
         if (tied) { mask |= 1 << tie; notes = [...notes.slice(0, -1), { ...before, tieNext: true }]; }
         notes.push(event); last = at; at = add(at, duration(event));
@@ -150,6 +170,19 @@ export function featuredExample(settings: GenerationSettings, finds: readonly Fi
   const home = meterOf(base.measures[0]!), only = wanted.length === 1 && wanted[0]!.startsWith('meter:') ? idOf(wanted[0]!) as CountMeter : undefined;
   const notes = wanted.filter(key => !key.startsWith('meter:')), count = (source: RhythmScore) => notes.filter(key => source.measures.some(bar => shows(key, bar))).length;
   let source = base, most = only && only !== home ? -1 : count(base);
+  // When the worked example already has the right rhythm under a tie, expose
+  // that attack in place. Keep both bars in order and leave other ties alone.
+  if (!most && notes.length === 1 && notes[0] === 'rule:syncopation') {
+    const bars = base.measures.map(bar => {
+      const events = deriveMeasure(bar).events;
+      return { ...bar, notes: bar.notes.map((n, i) => {
+        const next = events[i + 1];
+        return n.tieNext && next && holds('rule:syncopation', [next.written], next.start, meterOf(bar))
+          ? { ...n, tieNext: false } : n;
+      }) };
+    });
+    source = score(bars); most = count(source);
+  }
   for (const meter of only ? [only] : [home, ...selectedMeters(usable).filter(m => m !== home)]) {
     if (most === notes.length) break;
     try {

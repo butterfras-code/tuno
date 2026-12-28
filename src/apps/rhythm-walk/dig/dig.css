@@ -188,8 +188,8 @@
 @media(max-width:700px) { #editor .level-configuration .dig-chip.dig-chip { gap:5px; padding:4px; & svg { width:27px; height:auto } } }
 @media(prefers-reduced-motion:reduce) { #rhythm-dig, #rhythm-dig * { animation:none!important; transition:none!important } }
 
-/* Keep the head of a tapped note and its counts exposed for repeated taps. */
-#rhythm-dig .dig-counting.for-symbol {
+/* Keep the notehead, connector and counts exposed for repeated taps. */
+#rhythm-dig .dig-counting.is-compact {
   width:min(530px,100% - 8px); left:clamp(4px,var(--anchor) - 265px,100% - 534px);
   grid-template-columns:minmax(44px, 36%) 1fr 44px;
   & .dig-options { grid-column:2; grid-row:1 }

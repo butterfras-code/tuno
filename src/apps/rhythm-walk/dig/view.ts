@@ -8,7 +8,7 @@ import { unoPresets } from '../shared/teaching-presets.ts';
 import { choiceFrom, customChanged, depthOf, isMixed, isOut, levelName, problemWith, sameChoice, settingsOf, toggle, turnTo, undone } from './choice.ts';
 import type { Choice } from './choice.ts';
 import { countingTuner } from './counting-view.ts';
-import { featuredExample } from './example.ts';
+import { featuredExample, helpfulAddition } from './example.ts';
 import { createStrip } from './strip.ts';
 import { helpers } from './cast.ts';
 import { drawFind } from './finds.ts';
@@ -31,7 +31,7 @@ export function createDig(options: {
 }) {
   const who = names.character;
   let choice!: Choice, opened!: Choice, saved: GenerationSettings | undefined, resumable = false;
-  let settings!: GenerationSettings, problem = '', announced = 0;
+  let settings!: GenerationSettings, problem = '';
   let sample: { key: string; score: RhythmScore } | undefined;
 
   const node = el('section', 'dig ui-controls'); node.id = 'rhythm-dig'; node.setAttribute('aria-label', 'Choose rhythms'); node.tabIndex = -1;
@@ -100,15 +100,15 @@ export function createDig(options: {
     layer: key => choice.track === 'uil' ? uilLayerOf(key, choice.scope) : layerOf(key),
     reached(depth) {
       const deeper = depth > depthOf(choice);
-      fresh = deeper ? layersOf(choice.track, choice.scope)[depth - 1]!.lines.flat().map(keyOf) : [];
+      const { label, lines } = layersOf(choice.track, choice.scope)[depth - 1]!;
+      say(deeper ? `${who} dug down to ${label}.` : `${helpers.map(({ name }) => companionNames[name]).join(' and ')} helped ${who} up to ${label}.`);
+      fresh = deeper ? lines.flat().map(keyOf) : [];
       update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }, true, deeper);
     },
     moved({ kind, left, next }) {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
       if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
       if (kind === 'bottom') { say(choice.track === 'uil' ? `${who} hit bottom. Tap a note below ${labels[at - 1]} to add it.` : `${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
-      if (at !== announced) say(at > announced ? `${who} dug down to ${labels[at - 1]}.` : `${helpers.map(({ name }) => companionNames[name]).join(' and ')} helped ${who} up to ${labels[at - 1]}.`);
-      announced = at;
     },
     touched: stepAside,
   });
@@ -150,8 +150,10 @@ export function createDig(options: {
     fresh = out ? [key, ...result.also ? [result.also] : []] : fresh.filter(other => other !== key);
     const { fits } = update(choice, true, out);
     if (!out || problem || fits === true) return;
+    const help = !fits && helpfulAddition(choice, key);
     const why = fits ? `needs at least ${fits.measures} measures.` : 'can’t fit with these notes yet.';
-    say(`That ${why}`); strip.tell(`${who} dug out ${name}. That ${why}`);
+    const message = help ? `That can’t fit yet. Add ${help} to use it.` : `That ${why}`;
+    say(message); strip.tell(`${who} dug out ${name}. ${message}`);
   }
   function press() {
     for (const item of rows.querySelectorAll<HTMLElement>('[data-key]')) {
@@ -191,7 +193,7 @@ export function createDig(options: {
   }
   function reopen() {
     fresh = [];
-    announced = depthOf(choice); drawRows(); scene.open(choice.track, announced, layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
+    drawRows(); scene.open(choice.track, depthOf(choice), layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
   }
   scene.node.prepend(tracks);
   node.append(header, paper, counting.ask, hint, notes, scene.node, start, strip.node);
