@@ -38,6 +38,7 @@ import './ui/yard-sweeper.css';
 import './music-stand.css';
 import { el } from '../../shared/ui/components.ts';
 import { practiceView } from './ui/practice-view.ts';
+import { tugParts } from './ui/tug-parts.ts';
 import { multiplayerView } from './ui/multiplayer-view.ts';
 import { playSurface } from './ui/play-surface.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
@@ -51,6 +52,8 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const mountingRoom = activeRoom(), mountingRound = mountingRoom?.state?.round;
   if (linked.kind === 'error') { root.append(sharedActivityNotice(linked,notesAdapter)); return () => {}; }
   let session: NotesSession | undefined;
+  // The setup is drawn once, with Tug in it. Fetch it now, so the older setup never shows first and then jumps.
+  const tugSetup = CHROMATIC_TUG_OPEN && !new URLSearchParams(location.search).has('game') ? tugParts().catch(console.error) : undefined;
   const suspend = () => { void session?.store.flush(); };
   window.addEventListener('pagehide', suspend);
   document.addEventListener('freeze', suspend);
@@ -261,6 +264,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     mountLandscape(header);
     return cleanup(game.dispose);
   }
+  if (tugSetup) { await tugSetup; if (cancelled()) return () => {}; }
   const header = createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
   const workspace = el('div', 'notes-workspace');
   const workspaceHeader = el('div', 'notes-workspace-header');

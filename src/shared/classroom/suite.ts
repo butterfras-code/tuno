@@ -94,6 +94,15 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   if (room?.role === 'teacher') pendingActivity = { id, capture, options };
 }
 
+/** A page left open during an update can ask for a file the new version no longer has. Say so; never leave the page empty. */
+export function needsRefresh(place: Element | null, text: string) {
+  const message = el('p', '', text);
+  message.setAttribute('role', 'alert');
+  const notice = el('section', 'class-held');
+  notice.append(message, button('Refresh', () => location.reload(), true));
+  place?.replaceChildren(notice);
+}
+
 export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: () => HTMLImageElement) {
   const room = activeRoom();
   if (!room) {
@@ -119,5 +128,8 @@ export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: 
       pendingActivity = undefined;
       mod.setActiveClassActivity(id, capture, options);
     }
+  }, error => {
+    console.error(error);
+    needsRefresh(document.querySelector('#app, main'), 'This page didn’t open. Refresh to try again. Your place in class is saved.');
   });
 }

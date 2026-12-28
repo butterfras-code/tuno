@@ -70,7 +70,7 @@ export function createThemeControl(shortcut = false): HTMLButtonElement {
       void buddiesModule.then(({ portrait }) => {
         if (!dialog.open) return;
         for (const {id,image} of choices) image.src = portrait(id,true);
-      });
+      }).catch(() => { buddiesModule = undefined; }); // The names still work. Try the pictures again next time.
     }
     automatic.checked = followsDevice();
     options.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.choice === theme)));

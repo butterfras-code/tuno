@@ -1,3 +1,4 @@
+import { tugParts } from './tug-parts.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { movableReady, type DoSystem } from '../domain/solfege.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
@@ -732,7 +733,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     // Seed once. After that, this roster owns its selections, even across tab switches.
     const initial = solo.preset;
     start.disabled = true;
-    void import('./chromatic-tug.ts').then(({ chromaticTug }) => {
+    void tugParts().then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetUI, {
         adapt: () => adaptive,

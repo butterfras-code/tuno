@@ -1,4 +1,4 @@
-import { classEntry, classEndedToast, endedNoticeKey, type TeacherActivityOptions } from './suite.ts';
+import { classEntry, classEndedToast, endedNoticeKey, needsRefresh, type TeacherActivityOptions } from './suite.ts';
 import { canCollect } from './lessons.ts';
 import { lessonEditor, preparingLesson } from './lesson-editor.ts';
 import { names as brandNames } from '../brand/names.ts';
@@ -426,6 +426,11 @@ function teacherToolbar(
         if (room.state?.classMode?.mode !== 'rhythm') { style?.remove(); return; }
         const cleanup = openClassroom(rhythmHost, code, true);
         if (typeof cleanup === 'function') disposeRhythm = () => { cleanup(); style?.remove(); rhythmStyle = undefined; };
+      }, error => {
+        console.error(error);
+        mountingRhythm = false;
+        style?.remove();
+        needsRefresh(rhythmHost, 'This page needs a refresh to show the live activity. Your class keeps going.');
       });
     }
   }

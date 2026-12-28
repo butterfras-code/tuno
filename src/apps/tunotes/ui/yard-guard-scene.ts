@@ -177,11 +177,15 @@ export function yardGuardScene() {
   const backdropCanvas = document.createElement('canvas');
   const backdropCtx = backdropCanvas.getContext('2d');
   let backdropDirty = true;
+  // The game on screen. Nothing redraws a paused yard, so a new size or theme has to.
+  let drawn: YardGuard | undefined;
+  const repaint = () => { if (drawn) render(drawn, [], 0); };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let palette = readPalette(node);
   const stopTheme = subscribeTheme(() => {
     palette = readPalette(node);
     backdropDirty = true;
+    repaint();
   });
 
   let widthCss = 600;
@@ -210,6 +214,7 @@ export function yardGuardScene() {
     backdropCanvas.width = canvas.width;
     backdropCanvas.height = canvas.height;
     backdropDirty = true;
+    repaint();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(node);
@@ -636,6 +641,7 @@ export function yardGuardScene() {
   }
 
   function render(game: YardGuard, events: readonly YardEvent[], dtMs: number) {
+    drawn = game;
     for (const dog of game.dogs) {
       const s = slots[dog.slot]!;
       if (!dog.active || s.dog.member === dog.member) continue;
@@ -800,6 +806,7 @@ export function yardGuardScene() {
       for (const s of slots) s.dog.setPaused(paused);
     },
     resetVisuals() {
+      drawn = undefined;
       effects.length = 0;
       nextBarkLabelMs = 0;
       barkLabelCount = 0;
