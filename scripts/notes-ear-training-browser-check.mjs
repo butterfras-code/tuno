@@ -19,15 +19,21 @@ page.on('pageerror', error => { errors.push(error.message); console.error(error.
 const button = name => page.getByRole('button', { name, exact: true });
 const counts = page.locator('#practice-counts');
 const tones = () => page.evaluate(() => window.tones);
-const single = (pitch, instrument) => normalizePreset({ ...vocalStarters[0], id: 'custom-shared', range: [pitch, pitch], instrument });
+const range = (low, high, instrument) => normalizePreset({ ...vocalStarters[0], id: 'custom-shared', range: [low, high], instrument });
 async function start(preset, pace = 'instant', prepare) {
   const auto = { value: { type: 'half', dots: 0 }, bpm: 120, lookahead: true, sound: true };
   await page.goto(await activityUrl(host.url, notesAdapter, { mode: 'practice', ranges: [captureRange(preset, false, true)], pace,
     ...(pace === 'auto' ? { auto } : {}), intro: false, rules: { goal: 'timed', seconds: 60, scoring: 'adjusted' }, format: 'turns' }));
   if (prepare) await prepare();
+  // Ask the low note first so the echo and syllable assertions have a known target.
+  if (preset.id === 'custom-shared' && preset.pool.length === 2) await page.evaluate(() => {
+    const draw = Math.random;
+    Math.random = () => window.restoreDraw ? .01 : draw();
+    window.restoreDraw = draw;
+  });
   await button('Start Practice').click();
   await page.locator('.practice-play:visible').waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => { if (window.restoreDraw) Math.random = window.restoreDraw; delete window.restoreDraw; return document.fonts.ready; });
 }
 // Sample at the end of the echo guard, before the next microphone frame or beat.
 async function listenThroughTail(hear) {
@@ -107,7 +113,7 @@ try {
     await tug.getByLabel('Activity', { exact: true }).selectOption('play');
     assert.equal(await button('Hear Do').count(), 0);
   }
-  await start(single('C4', 'trumpet-bb'));
+  await start(range('C4', 'C4', 'trumpet-bb'));
   const sounds = button('Sound after answers');
   assert.equal(await sounds.getAttribute('aria-pressed'), 'false');
   await page.keyboard.press('c');
@@ -124,13 +130,19 @@ try {
   };
   await instrument('piano');
   await button('Answer C 4').click();
-  assert.equal((await tones()).length, 5);
+  assert.deepEqual((await tones()).map(Math.round), Array(5).fill(233));
+  await instrument('trumpet-bb');
+  await page.getByText(/Choose two notes with no fingering in common/).waitFor();
+  await start(range('C4', 'D4', 'trumpet-bb'));
   await instrument('trumpet-bb');
   const step = page.getByRole('dialog', { name: 'Rest your hand' });
   if (await step.isVisible()) await step.getByRole('button', { name: /^(Skip|Play)$/ }).first().click();
+  await page.keyboard.down('j'); await page.keyboard.down('l');
+  await page.waitForFunction(() => window.tones.length === 1);
   await button('Open (Space)').click();
-  await page.waitForFunction(() => window.tones.length === 6);
-  assert.deepEqual((await tones()).map(Math.round), Array(6).fill(233));
+  await page.keyboard.up('j'); await page.keyboard.up('l');
+  await page.waitForFunction(() => window.tones.length === 2);
+  assert.deepEqual((await tones()).map(Math.round), [262,233], 'written D4 then explicit Open C4');
   const miss = async () => {
     const transform = await page.locator('.practice-play .staff .notehead').first().getAttribute('transform');
     const y = Number(/translate\(\S+ ([-\d.]+)\)/.exec(transform)[1]);
@@ -144,7 +156,7 @@ try {
   assert.equal(await sounds.getAttribute('aria-pressed'), 'true');
   await miss();
   assert.deepEqual(await tones(), []);
-  await start(single('F4', 'vocal-soprano'), 'instant', async () => {
+  await start(range('F4', 'G4', 'vocal-soprano'), 'instant', async () => {
     await button('Hear Do').click();
     await page.locator('.activity-setup-toolbar:visible .start-split-toggle').click();
     await page.locator('[data-input-tile="mic"]:visible').click();
@@ -168,7 +180,7 @@ try {
   await button('Finish').click();
   const result = await page.getByText(/Average response/).first().textContent();
   assert.ok(Number(/Average response ([\d.]+)/.exec(result)[1]) < 1.5, result);
-  await start(single('A4', 'vocal-soprano'));
+  await start(range('A4', 'B4', 'vocal-soprano'));
   await button('Mic').click();
   await button('Start mic').click();
   assert.doesNotMatch(await page.locator('.answer-feedback').first().textContent(), /Mi/);
@@ -177,7 +189,7 @@ try {
   assert.deepEqual(await tones(), []);
   await page.evaluate(() => { window.hz = 0; });
   // In F major, B natural is a raised fourth. Letter-only feedback would say Fa.
-  await start(normalizePreset({ ...vocalStarters[0], id: 'custom-shared', range: ['B4', 'B4'], accidentals: 'both' }));
+  await start(normalizePreset({ ...vocalStarters[0], id: 'custom-shared', range: ['B4', 'C5'], accidentals: 'both' }));
   await button('Mic').click();
   await button('Start mic').click();
   await hear.waitFor();
@@ -205,11 +217,11 @@ try {
   await start(vocalStarters[0], 'instant', async () => {
     await button('Hear Do').waitFor();
   });
-  await start(single('C6', 'vocal-soprano'));
+  await start(range('C6', 'C6', 'vocal-soprano'));
   await page.keyboard.press('c');
   await screens('ledger');
   await page.setViewportSize({width: 1366, height: 650});
-  await start(single('A4', 'flute'));
+  await start(range('A4', 'B4', 'flute'));
   await button('Mic').click();
   await button('Start mic').click();
   await page.evaluate(() => { window.hz = 349.228; });
