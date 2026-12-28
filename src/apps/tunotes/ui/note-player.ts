@@ -1,5 +1,6 @@
 import { noteFrequency, writtenToConcert } from '../../../music/pitch.ts';
 import { mixedOutput } from '../../../shared/audio/mix.ts';
+import type { ToneSound } from '../../../music/tone-sounds.ts';
 import { createReferenceTone, type ReferenceTone } from '../../../shared/audio/tone.ts';
 import { chromatic, type SpelledPitch } from '../domain/notation.ts';
 
@@ -20,12 +21,12 @@ export function notePlayer() {
     voice.oscillator.stop(now + .04);
     voice = undefined;
   }
-  function play(pitch: SpelledPitch, offset: number, sustain = .5) {
+  function play(pitch: SpelledPitch, offset: number, sustain = .5, sound: ToneSound = 'sweet') {
     enable();
     if (!audio) return;
     stop();
     const now = audio.currentTime;
-    const tone = createReferenceTone(audio, noteFrequency(writtenToConcert(chromatic(pitch), offset)), 'sweet', mixedOutput(audio));
+    const tone = createReferenceTone(audio, noteFrequency(writtenToConcert(chromatic(pitch), offset)), sound, mixedOutput(audio));
     voice = tone;
     const volume = tone.gain.gain;
     volume.setTargetAtTime(.2, now, .005);

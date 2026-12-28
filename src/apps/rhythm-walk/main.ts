@@ -29,6 +29,8 @@ import { mountLandscape } from '../../official/site/landscape.ts';
 import { createDrummer } from '../../official/shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
+import '../tunotes/ui/range-picker.css';
+import '../rhythm-craft/melody.css';
 import './appearance.css';
 import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';

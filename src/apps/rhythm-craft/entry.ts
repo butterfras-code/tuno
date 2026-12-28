@@ -258,6 +258,8 @@ export interface EntryConfiguratorState {
   readonly assignedByTeacher: boolean;
   readonly synchronizedRound: boolean;
   readonly canReturnToPuzzle: boolean;
+  /** Solo play only. Without it, setup has no melodic choice. */
+  readonly melody?: { readonly enabled: boolean; readonly summary: string; readonly ready: boolean };
 }
 
 export interface EntryConfiguratorCallbacks {
@@ -266,6 +268,8 @@ export interface EntryConfiguratorCallbacks {
   readonly onStartBuilding: () => void;
   readonly onStartTutorial: () => void;
   readonly onBackToPuzzle: () => void;
+  readonly onToggleMelody?: () => void;
+  readonly onChangeNotes?: () => void;
 }
 
 export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
@@ -473,6 +477,17 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
       el('h3', 'rc-section-title', state.assignedByTeacher ? 'Assigned rhythm level' : 'Choose your rhythm level'),
     );
 
+    const melody = state.melody;
+    if (melody) {
+      const toggle = button('Melodic mode', callbacks.onToggleMelody);
+      toggle.classList.replace('control', 'ui-control');
+      toggle.classList.add('rc-melody-toggle');
+      toggle.setAttribute('aria-pressed', String(melody.enabled));
+      toggle.title = 'Optional: place each note at its pitch, too';
+      levelHead.classList.add('ui-controls');
+      levelHead.append(toggle);
+    }
+
     const levelLabel = craftConfigLabel(state.config);
     const metersLabel = craftConfigMetersLabel(state.config);
     const showRecommendedBadge = state.config.presetId === 'uno-1' && !state.config.generation;
@@ -522,6 +537,18 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
 
     levelSection.append(levelHead, previewEl);
 
+    if (melody?.enabled) {
+      const notesRow = el('div', 'rc-melody-notes ui-controls');
+      const copy = el('p', 'rc-melody-notes-copy');
+      copy.append(el('strong', '', 'Your notes'), el('span', '', melody.summary));
+      const change = button('Change notes', callbacks.onChangeNotes);
+      change.classList.replace('control', 'ui-control');
+      change.classList.add('rc-melody-change');
+      change.disabled = !melody.ready;
+      notesRow.append(copy, change);
+      levelSection.append(notesRow);
+    }
+
     if (!state.synchronizedRound && activeNext) {
       const adaptation = effectiveConfigForBuildGoal(state.config, state.progress, state.activeGoalPath);
       const boostText = formatBuildGoalBoostNotice(activeNext.name, adaptation);
@@ -546,7 +573,7 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
 
     // --- 4. Bottom Action Bar: Tutorial or Start Building ---
     const actionBar = el('section', 'card rc-entry-actions');
-    const summary = el('p', 'rc-entry-summary', `Ready: ${activeGoalLabel} · ${levelLabel} (${metersLabel})`);
+    const summary = el('p', 'rc-entry-summary', `Ready: ${activeGoalLabel} · ${levelLabel} (${metersLabel})${melody?.enabled ? ' · Melodic' : ''}`);
     const ctaGroup = el('div', 'rc-entry-cta-group');
     const tutorialBtn = button('Tutorial', callbacks.onStartTutorial);
     tutorialBtn.classList.add('rc-tutorial-btn');

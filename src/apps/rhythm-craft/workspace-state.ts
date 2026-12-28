@@ -2,7 +2,9 @@ import { names as brandNames } from '../../shared/brand/names.ts';
 import { add, compare, divide, fraction, subtract } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import type { WrittenType } from '../../music/written.ts';
+import type { SpelledPitch } from '../tunotes/domain/notation.ts';
 import { meterPolicy } from '../rhythm-walk/shared/meter.ts';
+import { samePitch } from './melody.ts';
 import {
   eventPieceKey,
   measureOffset,
@@ -17,7 +19,7 @@ import {
   type WorkspaceState,
 } from './model.ts';
 
-export type MutationMode = 'place' | 'move' | 'swap' | 'replace' | 'attach' | 'remove';
+export type MutationMode = 'place' | 'move' | 'pitch' | 'swap' | 'replace' | 'attach' | 'remove';
 
 export interface ConflictDetail {
   readonly removedEventIds: readonly string[];
@@ -61,6 +63,8 @@ const typeLabelMap: Record<WrittenType, string> = {
   eighth: 'Eighth',
   '16th': '16th',
 };
+
+const tiePitchReason = 'A tie joins two notes on the same pitch.';
 
 function isDotAllowedOnType(type: WrittenType): boolean {
   return type !== 'whole' && type !== '16th';
@@ -132,6 +136,7 @@ function pruneInvalidTies(
     const to = byId.get(tie.toId);
     if (!from || !to) return false;
     if (from.kind !== 'note' || to.kind !== 'note') return false;
+    if (!samePitch(from.pitch, to.pitch)) return false;
     if (nextById.get(from.id)?.id !== to.id) return false;
     const fromEnd = add(measureOffset(puzzle.score, from.measure), add(from.start, placedEventDuration(from)));
     const toStart = add(measureOffset(puzzle.score, to.measure), to.start);
@@ -508,6 +513,7 @@ export function attachTie(
   );
   if (!pair) return { ok: false, reason: 'Ties connect two adjacent notes with no gap.' };
   if (pair.alreadyTied) return { ok: false, reason: 'Those notes are already tied.' };
+  if (!samePitch(pair.from.pitch, pair.to.pitch)) return { ok: false, reason: tiePitchReason };
   const tie: PlacedTie = { id: `t${state.nextId}`, fromId, toId };
   return {
     ok: true,
@@ -539,6 +545,53 @@ export function removeTie(
   };
 }
 
+/** Every note joined to this one by ties, itself included. They are one sound, so they share one pitch. */
+export function tiedChain(state: WorkspaceState, eventId: string): ReadonlySet<string> {
+  const chain = new Set([eventId]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const tie of state.ties) {
+      if (chain.has(tie.fromId) === chain.has(tie.toId)) continue;
+      chain.add(tie.fromId).add(tie.toId);
+      grew = true;
+    }
+  }
+  return chain;
+}
+
+/** Change a placed note's written pitch. Notes tied to it move with it. */
+export function setPitch(state: WorkspaceState, eventId: string, pitch: SpelledPitch): WorkspaceMutationResult {
+  const target = state.events.find(e => e.id === eventId);
+  if (!target) return { ok: false, reason: 'Placed piece was not found.' };
+  if (target.kind !== 'note') return { ok: false, reason: 'Rests are silent, so they have no pitch.' };
+  if (samePitch(target.pitch, pitch)) return { ok: true, state, changed: false, mode: 'pitch' };
+  const chain = tiedChain(state, eventId);
+  return {
+    ok: true,
+    state: { ...state, events: state.events.map(e => (chain.has(e.id) ? { ...e, pitch } : e)) },
+    changed: true,
+    mode: 'pitch',
+  };
+}
+
+/** Move a placed piece in time, in pitch, or both, as one edit. */
+export function movePlaced(
+  state: WorkspaceState,
+  puzzle: CraftPuzzle,
+  eventId: string,
+  measure: number,
+  start: Fraction,
+  pitch?: SpelledPitch,
+  hoveredEventId?: string,
+): WorkspaceMutationResult {
+  const moved = moveOrSwapEvent(state, puzzle, eventId, measure, start, hoveredEventId);
+  if (!moved.ok || !pitch) return moved;
+  const pitched = setPitch(moved.state, eventId, pitch);
+  if (!pitched.ok || !pitched.changed) return moved;
+  return moved.changed ? { ...moved, state: pitched.state } : { ...pitched, ...(moved.detail ? { detail: moved.detail } : {}) };
+}
+
+/** Pass `pitch` for a note in melodic mode. Without it, a replaced note keeps its pitch. */
 export function placeOrReplaceEvent(
   state: WorkspaceState,
   puzzle: CraftPuzzle,
@@ -546,7 +599,13 @@ export function placeOrReplaceEvent(
   type: WrittenType,
   measure: number,
   start: Fraction,
+  pitch?: SpelledPitch,
 ): WorkspaceMutationResult {
+  const pitchField = kind === 'note' && pitch ? { pitch } : {};
+  // Putting the same piece back on its note only changes the pitch, so it needs no spare piece.
+  const same = state.events.find(e => e.measure === measure && compare(e.start, start) === 0 &&
+    e.kind === 'note' && e.type === type && e.dots === 0);
+  if (kind === 'note' && pitch && same && !samePitch(same.pitch, pitch)) return setPitch(state, same.id, pitch);
   if (measure < 0 || measure >= puzzle.score.measures.length) {
     return { ok: false, reason: 'Choose Measure 1 or Measure 2.' };
   }
@@ -578,6 +637,7 @@ export function placeOrReplaceEvent(
       kind,
       type,
       dots: 0,
+      ...pitchField,
     };
     const events = [...state.events, created];
     const pruned = pruneWithDiff(events, state.ties, puzzle);
@@ -662,6 +722,7 @@ export function placeOrReplaceEvent(
       kind: 'note',
       type,
       dots: 0,
+      ...(pitch ?? exactSameStart.pitch ? { pitch: pitch ?? exactSameStart.pitch! } : {}),
       ...(exactSameStart.dynamic ? { dynamic: exactSameStart.dynamic } : {}),
       ...(keptArticulation ? { articulation: keptArticulation } : {}),
     };
@@ -687,6 +748,7 @@ export function placeOrReplaceEvent(
       kind,
       type,
       dots: 0,
+      ...pitchField,
     };
     nextId = state.nextId + 1;
     events = [...state.events.filter(e => !collidingIds.has(e.id)), created];
@@ -1172,6 +1234,7 @@ export function moveTie(
   );
   if (!pair) return { ok: false, reason: 'Ties connect two adjacent notes with no gap.' };
   if (pair.alreadyTied) return { ok: false, reason: 'Those notes are already tied.' };
+  if (!samePitch(pair.from.pitch, pair.to.pitch)) return { ok: false, reason: tiePitchReason };
   return {
     ok: true,
     state: {
@@ -1337,6 +1400,7 @@ export function isPlacedEqual(a: PlacedEvent, b: PlacedEvent): boolean {
     a.dots === b.dots &&
     a.articulation === b.articulation &&
     a.dynamic === b.dynamic &&
+    samePitch(a.pitch, b.pitch) &&
     compare(subtract(a.start, b.start), fraction(0)) === 0
   );
 }
