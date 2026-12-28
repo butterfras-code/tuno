@@ -9,12 +9,22 @@ const host = await hostBuild();
 const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
 const key = 'tuno.rhythm-walk.preferences.v1';
 
+/** Input reaches Firefox pages a moment after the click call returns. */
+async function soon(read, expected) {
+  for (let i = 0; i < 40; i++) {
+    const now = await read(); if (expected instanceof RegExp ? expected.test(now) : now === expected) return;
+    await new Promise(done => setTimeout(done, 50));
+  }
+  const now = await read(); if (expected instanceof RegExp) assert.match(now, expected); else assert.equal(now, expected);
+}
 async function visit({ viewport = { width: 1366, height: 650 }, saved, motion = 'reduce', path = '/rhythm/' } = {}) {
   const context = await browser.newContext({ viewport, reducedMotion: motion, serviceWorkers: 'block' });
   if (saved) await context.addInitScript(([k, v]) => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem(k, v); } }, [key, JSON.stringify(saved)]);
   const page = await context.newPage(); page.setDefaultTimeout(8000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto(new URL(path, host.url).href);
+  // Late letters and pictures move the page under a tap.
+  await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].filter(i => i.offsetParent).map(i => i.decode().catch(() => {}))); await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); });
   const dig = page.locator('#rhythm-dig'), hole = page.getByRole('slider', { name: 'Rhythm level' });
   return {
     page, dig, hole, errors,
@@ -32,7 +42,7 @@ async function visit({ viewport = { width: 1366, height: 650 }, saved, motion = 
 const checks = {
   async 'a newcomer lands on the dig at the second layer, then goes straight to music'() {
     const v = await visit();
-    assert.equal(await v.name(), 'Uno2'); assert.equal(await v.hole.getAttribute('aria-valuenow'), '2');
+    await soon(v.name, 'Uno2'); assert.equal(await v.hole.getAttribute('aria-valuenow'), '2');
     assert.equal(await v.page.locator('.passage').isVisible(), false);
     assert.equal(await v.dig.getByRole('button', { name: 'Back to your rhythm' }).isVisible(), false);
     await v.start();
@@ -46,12 +56,12 @@ const checks = {
     const v = await visit(), box = await v.hole.boundingBox();
     const tapUno = async () => { const b = await v.page.locator('.dig-digger').boundingBox(); await v.page.mouse.click(b.x + b.width / 2, b.y + b.height * .75); };
     await v.page.evaluate(() => document.querySelector('.dig-yard').scrollIntoView({ block: 'end' }));
-    await tapUno(); assert.equal(await v.said(), '2 more scoops to Uno3.');
-    await tapUno(); await tapUno(); assert.equal(await v.name(), 'Uno3'); assert.match(await v.said(), /dug down to Uno3/);
-    await v.page.locator('.dig-up').click(); assert.equal(await v.name(), 'Uno2'); assert.match(await v.said(), /hopped up to Uno2/);
-    await v.page.locator('.dig-down').click(); assert.equal(await v.name(), 'Uno3');
-    await v.find('Dig to Uno5').click(); assert.equal(await v.name(), 'Uno5');
-    await v.hole.focus(); await v.page.keyboard.press('Home'); assert.equal(await v.name(), 'Uno1');
+    await tapUno(); await soon(v.said, '2 more scoops to Uno3.');
+    await tapUno(); await tapUno(); await soon(v.name, 'Uno3'); await soon(v.said, /dug down to Uno3/);
+    await v.page.locator('.dig-up').click(); await soon(v.name, 'Uno2'); await soon(v.said, /hopped up to Uno2/);
+    await v.page.locator('.dig-down').click(); await soon(v.name, 'Uno3');
+    await v.find('Dig to Uno5').click(); await soon(v.name, 'Uno5');
+    await v.hole.focus(); await v.page.keyboard.press('Home'); await soon(v.name, 'Uno1');
     await v.page.keyboard.press('ArrowDown'); assert.equal(await v.hole.getAttribute('aria-valuetext'), 'Uno2');
     assert.ok(box.width > 60);
     await v.close();
@@ -62,7 +72,7 @@ const checks = {
     await v.page.evaluate(() => scrollTo(0, 9999));
     const b = await v.page.locator('.dig-digger').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height * .75;
     await v.page.mouse.move(x, y); await v.page.mouse.down(); await v.page.mouse.move(x, y + 60, { steps: 5 }); await v.page.mouse.move(x, y + 110, { steps: 5 });
-    assert.equal(await start.evaluate(n => n.classList.contains('is-aside')), true);
+    await soon(() => start.evaluate(n => n.classList.contains('is-aside')), true);
     await v.page.mouse.up();
     await v.page.waitForFunction(() => !document.querySelector('.dig-start').classList.contains('is-aside'));
     await v.page.waitForFunction(() => /Uno[34]/.test(document.querySelector('.dig-sentence strong').textContent) && /dug down/.test(document.querySelector('.dig-said').textContent));
@@ -70,14 +80,14 @@ const checks = {
   },
   async 'tunnels make a custom mix, Undo clears it, and one time signature stays'() {
     const v = await visit({ motion: 'no-preference' });
-    await v.find('Ties').click(); assert.equal(await v.name(), 'Uno2 custom'); assert.equal(await v.find('Ties').getAttribute('aria-pressed'), 'true');
+    await v.find('Ties').click(); await soon(v.name, 'Uno2 custom'); assert.equal(await v.find('Ties').getAttribute('aria-pressed'), 'true');
     await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden);
     await v.start(); await v.page.locator('.passage').waitFor();
     assert.equal((await v.stored()).generation.ties, true);
     assert.equal(await v.chip.locator('.dig-chip-name').textContent(), 'Uno2 custom');
-    await v.chip.click(); assert.equal(await v.name(), 'Uno2 custom');
-    await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); assert.equal(await v.name(), 'Uno2');
-    await v.dig.locator('[data-key="meter:4/4"]').click(); assert.match(await v.said(), /Keep at least one time signature/);
+    await v.chip.click(); await soon(v.name, 'Uno2 custom');
+    await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); await soon(v.name, 'Uno2');
+    await v.dig.locator('[data-key="meter:4/4"]').click(); await soon(v.said, /Keep at least one time signature/);
     await v.close();
   },
   async 'going back and changing nothing keeps the exercise and its answers'() {
@@ -94,8 +104,8 @@ const checks = {
   },
   async 'UIL layers keep official figures and any allowed time signatures'() {
     const v = await visit(); await v.dig.getByRole('button', { name: 'UIL', exact: true }).click();
-    await v.find('Dig to UIL III').click(); assert.match(await v.name(), /UIL III/);
-    await v.dig.locator('.dig-find:not([data-key])').first().click(); assert.match(await v.said(), /official figures/);
+    await v.find('Dig to UIL III').click(); await soon(v.name, /UIL III/);
+    await v.dig.locator('.dig-find:not([data-key])').first().click(); await soon(v.said, /official figures/);
     await v.dig.locator('[data-key^="meter:"]').last().click();
     assert.doesNotMatch(await v.name(), /custom/i);
     await v.start(); await v.page.locator('.passage').waitFor();
@@ -139,8 +149,11 @@ const checks = {
 };
 
 const wanted = process.argv[2];
-const results = await Promise.all(Object.entries(checks).filter(([name]) => !wanted || name.includes(wanted)).map(async ([name, run]) => {
+const queue = Object.entries(checks).filter(([name]) => !wanted || name.includes(wanted)), results = [];
+// Firefox slows animation in pages behind the front one, so it takes them in turn.
+await Promise.all((process.env.TUNO_BROWSER === 'firefox' ? [1] : [1, 2, 3]).map(async () => { for (let next; (next = queue.shift());) results.push(await attempt(next)); }));
+async function attempt([name, run]) {
   try { await run(); console.log(`✓ ${name}`); return true; } catch (error) { await captureFailure(browser, error); console.error(`✗ ${name}\n${error.stack}`); return false; }
-}));
+}
 await browser.close(); await host.close();
 if (results.includes(false)) process.exitCode = 1;
