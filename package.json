@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts tests/*.test.mjs",
     "check": "npm run typecheck && npm test && npm run build:official",
+    "check:smart": "node scripts/smart-check.mjs",
     "test:browser": "node scripts/browser-suite.mjs --build",
     "verify": "node scripts/verify.mjs",
     "release:check": "node scripts/release-check.mjs",

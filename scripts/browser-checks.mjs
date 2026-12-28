@@ -127,8 +127,9 @@ export const browserChecks = [
 ];
 
 export function validateBrowserChecks(entries = browserChecks, files = readdirSync(new URL('./', import.meta.url), { recursive: true }).map(file => file.replaceAll('\\', '/'))) {
-  // The root release integrity check runs once in verify.mjs before browsers.
-  const checks = files.filter(file => file.endsWith('-check.mjs') && file !== 'release-check.mjs');
+  // Root CLI checks are not browser suites; smart-check dispatches browser checks itself.
+  const nonBrowserChecks = new Set(['release-check.mjs', 'smart-check.mjs']);
+  const checks = files.filter(file => file.endsWith('-check.mjs') && !nonBrowserChecks.has(file));
   const seen = new Set();
   for (const entry of entries) {
     if (seen.has(entry.file)) throw Error(`Duplicate browser check: ${entry.file}`);

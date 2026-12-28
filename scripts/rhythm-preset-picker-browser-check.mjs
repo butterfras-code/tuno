@@ -222,6 +222,7 @@ async function checkWorkedAnswers(page) {
     {ingredients:['quarter','sixteenth']},
     {ingredients:['quarter','eighth','dotted-quarter']},
     {ingredients:['quarter'],ties:true},
+    {ingredients:['quarter','eighth'],ties:true},
     {ingredients:['quarter','triplet-eighth']},
     {ingredients:['eighth','dotted-quarter','eighth-rest'],meters:['6/8']},
   ]) {
@@ -247,7 +248,7 @@ async function checkWorkedAnswers(page) {
     assert.equal(await page.locator('.connection-position-field').isVisible(),options.long || options.dotted);
     if (options.sixteenths) {
       assert.deepEqual(await page.locator('.counting-style-field input').evaluateAll(inputs => inputs.map(i => i.getAttribute('aria-label'))),
-        ['1 e & a','1 e + a','1 ta te ta']);
+        ['1 e & a','1 e + a','1 ti te ta']);
     }
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await page.waitForURL(url => !url.hash);

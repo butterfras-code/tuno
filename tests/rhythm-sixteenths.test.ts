@@ -10,15 +10,15 @@ import { sixteenthFixtures } from '../src/apps/rhythm-walk/shared/fixtures.ts';
 import { generateExercise as generateScore, generationIssue, defaultGeneration, ingredients } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { meters, meterPolicy, syncopated } from '../src/apps/rhythm-walk/shared/meter.ts';
 import { derivePassage, duration } from './score-test-support.ts';
-import { compare, fraction } from '../src/music/fraction.ts';
+import { compare } from '../src/music/fraction.ts';
 import { readPreferences } from '../src/apps/rhythm-walk/activity.ts';
 import { planPassage } from './score-test-support.ts';
 
 // Hand-derived onset expectations, independent of the generated expected symbols.
 const expected: Record<string, [number[], CountSymbol[], CountSymbol[]]> = {
-  'four-sixteenths': [[0,1,2,3,4,8,12], ['1','e','&','a','2','3','4'], ['1','ta','te','ta','2','3','4']],
+  'four-sixteenths': [[0,1,2,3,4,8,12], ['1','e','&','a','2','3','4'], ['1','ti','te','ta','2','3','4']],
   'eighth-two-sixteenths': [[0,2,3,4], ['1','&','a','2'], ['1','te','ta','2']],
-  'two-sixteenths-eighth': [[0,1,2,4], ['1','e','&','2'], ['1','ta','te','2']],
+  'two-sixteenths-eighth': [[0,1,2,4], ['1','e','&','2'], ['1','ti','te','2']],
   'dotted-eighth-sixteenth': [[0,3,4,8], ['1','a','2','3'], ['1','ta','2','3']],
 };
 for (const [id, [positions, numbers, syllables]] of Object.entries(expected)) test(`independent onset answer: ${id}`, () => {
@@ -56,19 +56,17 @@ test('optional subdivisions, hidden endpoints and written rest geometry use the 
   ra.rests[1]!.end = 6;
   assert.equal(evaluatePassage(rests,[ra])[0]!.rests.verdict,'revise');
 });
-test('switching never turns a wrong token correct; duplicate ta is resolved only at e/a coordinates', () => {
+test('switching never turns a wrong token correct; each sixteenth has its own syllable', () => {
   const grid = countGrid(sixteenthFixtures[0]!.score.measures[0]!);
   for (const slot of grid.slots) for (const token of ['1','2','e','&','a',''] as const) {
-    const translated = translateCount(token, slot.position, 'numbers', 'syllables');
+    const translated = translateCount(token, 'numbers', 'syllables');
     const syllable = countGrid(sixteenthFixtures[0]!.score.measures[0]!, 'syllables').slots[grid.slots.indexOf(slot)]!.symbol;
     if (token !== slot.symbol && translated) assert.notEqual(translated, syllable);
   }
-  assert.equal(translateCount('e',fraction(3,16),'numbers','syllables'),'');
-  assert.equal(translateCount('a',fraction(1,16),'numbers','syllables'),'');
-  assert.equal(translateCount('ta',fraction(1,16),'syllables','numbers'),'e');
-  assert.equal(translateCount('ta',fraction(3,16),'syllables','numbers'),'a');
-  assert.equal(translateCount('ta',fraction(1,8),'syllables','numbers'),'');
-  assert.equal(translateCount('te',fraction(3,16),'syllables','numbers'),'&');
+  for (const [number, syllable] of [['e','ti'],['&','te'],['a','ta']] as const) {
+    assert.equal(translateCount(number,'numbers','syllables'),syllable);
+    assert.equal(translateCount(syllable,'syllables','numbers'),number);
+  }
   assert.equal(countKey('+'),'&'); assert.equal(displayCount('&','+'),'+');
 });
 test('syllable entry buffers t without advancing and cancellation never stores fragments', () => {
@@ -76,6 +74,7 @@ test('syllable entry buffers t without advancing and cancellation never stores f
   assert.equal(buffer.key('t'),null); assert.equal(buffer.active(),true);
   assert.equal(buffer.key('a'),'ta'); assert.equal(buffer.active(),false);
   buffer.key('t'); assert.equal(buffer.key('e'),'te');
+  buffer.key('t'); assert.equal(buffer.key('i'),'ti'); assert.equal(buffer.key('i'),'li');
   for (const key of ['Backspace','ArrowRight','Tab','Escape']) { buffer.key('t'); assert.equal(buffer.key(key),null); assert.equal(buffer.active(),false); }
   buffer.key('t'); buffer.clear(); assert.equal(buffer.active(),false);
 });

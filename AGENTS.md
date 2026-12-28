@@ -20,18 +20,18 @@ See [hosting setup](docs/hosting.md) for deployment settings and preview behavio
 
 ## Shared backlog and agent handoffs
 
-Use [GitHub Issues](https://github.com/butterfras-code/tuno/issues) as the shared backlog across threads and environments.
+Use the tUno Development project in Plane (`TUNODEVELO`) as the shared backlog across threads and environments. GitHub holds pull requests, implementation details and the [existing issues](https://github.com/butterfras-code/tuno/issues). Do not file new GitHub issues unless the maintainer asks. When work affects an existing GitHub issue, keep its status current too. See [the issue tracker guide](docs/agents/issue-tracker.md) for the Plane workflow.
 
-- **Before substantial work**, read the assigned issue and search related issues (including closed ones) and open or merged PRs. Check current `dev` and local changes for existing fixes or work in progress. Flag overlap and stay within the requested scope.
-- **When you find follow-ups**, group them by area in short numbered batches. Give each a one-line student or teacher outcome and a suggested priority (P1–P3). Recommend what to file or defer. Identify ideas and unverified reports separately from confirmed bugs.
-- **Before filing**, get the maintainer’s approval for the proposed items. A direct request to file a specific issue counts. Respect exclusions and deferrals. Recheck for duplicates, reuse matching issues and return verified links. Approval to file only authorizes backlog work. Follow the branching and release rules above for implementation and publication.
-- **In each issue**, preserve the instructional reason, scope, acceptance criteria and validation plan. Include reproduction steps for bugs or a test question for experiments. Apply relevant area, type and priority labels. Omit student identifiers and private classroom data, including in screenshots.
-- **At handoff**, reference related issues by number in the PR. Report progress, blockers, checks run and outstanding musician, classroom or device testing. When authorized to update GitHub, keep issue status current and use `needs-playtesting` for pending playtests. Keep issues open while acceptance criteria remain unmet.
-- **Without GitHub access**, continue independent work and give the maintainer a concise draft or status update. Say which checks or writes remain pending. Keep durable design and architecture decisions in the relevant repo docs.
+- **Before substantial work**, read the assigned Plane item and search related items (including completed ones), GitHub issues (including closed ones) and open or merged PRs. Check current `dev` and local changes for existing fixes or work in progress. Flag overlap and stay within the requested scope.
+- **When you find follow-ups**, group them by area in short numbered batches. Give each a one-line student or teacher outcome and a suggested Plane priority. Recommend what to file or defer. Identify ideas and unverified reports separately from confirmed bugs.
+- **Before filing**, get the maintainer’s approval for the proposed items. A direct request to file a specific item counts. Respect exclusions and deferrals. Recheck for duplicates, reuse matching items and return verified links. Approval to file only authorizes backlog work. Follow the branching and release rules above for implementation and publication.
+- **In each item**, preserve the instructional reason, scope, acceptance criteria and validation plan. Include reproduction steps for bugs or a test question for experiments. Set the relevant module, labels and priority. Omit student identifiers and private classroom data, including in screenshots.
+- **At handoff**, reference the Plane item by identifier, and related GitHub issues by number, in the PR. Report progress, blockers, checks run and outstanding musician, classroom or device testing. When authorized to update Plane, keep item status current and use `Classroom test` for pending classroom trials. Keep items open while acceptance criteria remain unmet.
+- **Without Plane access**, continue independent work and give the maintainer a concise draft or status update. Do not file on GitHub instead. Say which checks or writes remain pending. Keep durable design and architecture decisions in the relevant repo docs.
 
 ## Validation
 
-Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For application changes, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
+Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For fast local iteration on a diff, use `npm run check:smart` (supports `--base <ref>`, `--dry-run`, `--fresh`, and `--all-engines`; defaults to Chromium and reuses `Evidence` caches). For full application checks, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
 
 ## Teaching and learning
 
@@ -62,3 +62,17 @@ Follow [the responsive design standard](docs/responsive-design.md) for UI change
 ## Rhythm activities
 
 Before changing rhythm notation, generation, counting or performance logic, read [the canonical rhythm model](docs/rhythm/music-model.md) and [current rhythm direction](docs/rhythm/README.md). Use the shared written-event model and derived time; keep counting conventions and UI support limits separate from the music domain.
+
+## Agent skills
+
+### Issue tracker
+
+Work items live in Plane, in tUno Development (`TUNODEVELO`), under the approval rules in “Shared backlog and agent handoffs” above. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Four triage labels, used alongside existing Plane labels, modules and priorities; `wontfix` is the Cancelled state. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context, plus the existing canonical docs. See `docs/agents/domain.md`.

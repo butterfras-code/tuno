@@ -30,7 +30,7 @@ try {
     document.querySelector('[data-save-counting]').click();
     choose('[data-preset]','uil-percussion');
    },vocabulary);
-   const tokens=vocabulary==='numbers'?['1','&','a','2','e','&','a','3','4']:['1','te','ta','2','ta','te','ta','3','4'];
+   const tokens=vocabulary==='numbers'?['1','&','a','2','e','&','a','3','4']:['1','te','ta','2','ti','te','ta','3','4'];
    assert.equal(await page.locator('.count-slot').count(),tokens.length);
    for(let i=0;i<tokens.length;i++){await page.locator('.count-slot').nth(i).focus();await page.keyboard.type(tokens[i]);}
    assert.deepEqual(await page.locator('.count-slot').allTextContents(),tokens);

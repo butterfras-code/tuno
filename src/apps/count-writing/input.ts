@@ -1,9 +1,7 @@
-import { countAt } from '../../music/counting/vocabulary.ts';
 import type { CountingSystem } from '../../music/counting/vocabulary.ts';
 export { countAt } from '../../music/counting/vocabulary.ts';
 export type { CountingSystem } from '../../music/counting/vocabulary.ts';
 import { alphabet } from '../../music/counting/vocabulary.ts';
-import type { Fraction } from '../../music/fraction.ts';
 import type { CountToken as CountSymbol } from '../../music/counting/vocabulary.ts';
 
 // Input aliases and displayed syllables belong to the counting system, not musical time.
@@ -18,17 +16,12 @@ export function displayCount(symbol: CountSymbol, offbeat: OffbeatSymbol): strin
   return symbol === '&' ? offbeat : symbol;
 }
 
+const syllables: Partial<Record<CountSymbol, CountSymbol>> = { e: 'ti', '&': 'te', a: 'ta' };
+const numbers: Partial<Record<CountSymbol, CountSymbol>> = { ti: 'e', te: '&', ta: 'a' };
 /** Translate meaning, never substitute the expected answer for an incorrect token. */
-export function translateCount(token: CountSymbol, position: Fraction, from: CountingSystem, to: CountingSystem, triplet = false): CountSymbol {
+export function translateCount(token: CountSymbol, from: CountingSystem, to: CountingSystem): CountSymbol {
   if (from === to || !token || token === 'la' || token === 'li' || /^\d$/.test(token)) return token;
-  if (to === 'syllables' && (token === 'e' || token === 'a') && countAt(position, false, 'numbers', triplet) !== token && countAt(position, false, 'syllables', triplet) === 'ta') return '';
-  if (to === 'syllables') return ({ e: 'ta', '&': 'te', a: 'ta' } as Partial<Record<CountSymbol, CountSymbol>>)[token] ?? '';
-  if (token === 'te') return '&';
-  if (token === 'ta') {
-    const expected = countAt(position, false, 'numbers', triplet);
-    return expected === 'e' || expected === 'a' ? expected : '';
-  }
-  return '';
+  return (to === 'syllables' ? syllables : numbers)[token] ?? '';
 }
 /** Incomplete syllables are transient editor state, never saved answer tokens. */
 export function syllableBuffer() {
@@ -38,7 +31,7 @@ export function syllableBuffer() {
     active: () => pending !== null,
     key: (key: string): CountSymbol | null => {
       if (key === 't') { pending = key; return null; }
-      if (pending === 't' && (key === 'a' || key === 'e')) { pending = null; return key === 'a' ? 'ta' : 'te'; }
+      if (pending === 't' && (key === 'i' || key === 'e' || key === 'a')) { pending = null; return `t${key}`; }
       pending = null; return countKey(key);
     },
   };
