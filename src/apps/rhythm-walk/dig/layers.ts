@@ -8,6 +8,8 @@ import type { RhythmEvent } from '../../../music/measure.ts';
 
 /** What lies in each layer. Read from the level definitions, so the ground always matches the levels. */
 export type Track = 'uno' | 'uil';
+/** The three ways to choose: two families of levels, and a mix with no level. */
+export type Way = Track | 'custom';
 export type Rule = 'ties' | 'syncopation' | 'allowUnintuitiveNotation';
 /** Something in the ground. A UIL level's own figures are fixed. Everything else can be dug out or buried. */
 export type Find =
@@ -43,6 +45,19 @@ const unoFinds: readonly Find[] = [
   ...sixteenthPatterns.map((p): Find => ({ kind: 'pattern', id: p.id, name: p.label })),
 ];
 export const unoKeys = unoFinds.map(keyOf);
+/** What the finds are, for choosing without levels. The order says nothing about difficulty. */
+const groups: readonly { label: string; has: (find: Find) => boolean }[] = [
+  { label: 'Notes', has: f => f.kind === 'ingredient' && !/dotted|rest/.test(f.id) },
+  { label: 'Dotted notes', has: f => f.kind === 'ingredient' && /dotted/.test(f.id) && !/rest/.test(f.id) },
+  { label: 'Rests', has: f => f.kind === 'ingredient' && /rest/.test(f.id) },
+  { label: 'Sixteenths', has: f => f.kind === 'pattern' },
+  { label: 'Ties and syncopation', has: f => f.kind === 'rule' },
+  { label: 'Time signatures', has: f => f.kind === 'meter' },
+];
+const byLength = ['whole', 'dotted-half', 'half', 'dotted-quarter', 'quarter', 'eighth', 'triplet-eighth', 'sixteenth'];
+const lengthOf = (find: Find) => byLength.indexOf(find.id.replace('-rest', ''));
+const customGroups: readonly Layer[] = groups.map(({ label, has }) => ({ label, lines: [unoFinds.filter(has).sort((a, b) => lengthOf(a) - lengthOf(b))] }));
+export const groupOf = (key: FindKey): number => 1 + customGroups.findIndex(({ lines }) => lines[0]!.some(find => keyOf(find) === key));
 function firstLevel(find: Find): number {
   return 1 + unoPresets.findIndex(({ recommended: r }) =>
     find.kind === 'ingredient' ? r.ingredients.includes(find.id)
@@ -75,7 +90,8 @@ export function uilLayerOf(key: FindKey, scope: InstrumentScope): number {
   const layer = uilLayers.findIndex(({ levels: [level] }) => key.startsWith('figure:') ? uilFigures(level, scope).some(id => key === `figure:${id}`) : uilElements(level, scope).has(key));
   return layer < 0 ? uilLayers.length + 1 : layer + 1;
 }
-export function layersOf(track: Track, scope: InstrumentScope): readonly Layer[] {
+export function layersOf(track: Way, scope: InstrumentScope): readonly Layer[] {
+  if (track === 'custom') return customGroups;
   if (track === 'uno') return unoPresets.map((preset, i) => {
     const here = unoFinds.filter(find => layerOf(keyOf(find)) === i + 1);
     return { label: preset.label, lines: [here.filter(f => f.kind !== 'pattern'), here.filter(f => f.kind === 'pattern')].filter(line => line.length) };

@@ -13,7 +13,7 @@ export function createHelpPage() {
   const start = section('Start here');
   const steps = el('ol');
   for (const text of [
-    `Dig down to the rhythms you want to practice. Pull ${names.character} up or down, tap the arrows, or press the arrow keys. Then choose Start Practice. The button with the hole on it brings you back. If your teacher sent you a link, start with the rhythm it opens.`,
+    `Dig down to the rhythms you want to practice. Pull ${names.character} up or down, tap the arrows, or press the arrow keys. Or choose Custom and tap what you want to include. Then choose Start Practice. The button with the hole on it brings you back. If your teacher sent you a link, start with the rhythm it opens.`,
     'Choose Counts to write the counts under the music, or Perform to tap the rhythm.',
     'Look at Feedback to see how you did. Try again, or choose Next Exercise for a new rhythm.',
   ]) steps.append(el('li', '', text));

@@ -6,15 +6,16 @@
   & :where(button,select,[tabindex]):focus-visible { outline:3px solid var(--color-focus); outline-offset:2px }
   & [hidden] { display:none }
 }
-.dig-top { display:flex; align-items:center; gap:10px; min-height:54px }
-#rhythm-dig .dig-back { display:grid; place-items:center; width:46px; height:46px; padding:0; border:0; border-radius:14px; background:var(--panel); color:var(--color-ink) }
-.dig-pill { display:inline-flex; padding:4px; border-radius:17px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line) }
+.dig-top { display:flex; align-items:center; gap:12px; min-height:54px }
+#rhythm-dig .dig-back { display:grid; place-items:center; flex:none; width:46px; height:46px; padding:0; border:0; border-radius:14px; background:var(--panel); color:var(--color-ink) }
+/* What the pill changes lies below it, so it stands in the sky, beside Uno. */
+.dig-pill { position:absolute; top:7px; right:8px; z-index:5; display:flex; padding:3px; border-radius:17px; background:var(--color-surface); box-shadow:inset 0 0 0 1px var(--color-line) }
 #rhythm-dig .dig-pill button {
-  min-height:44px; margin:0; padding:0 15px; border:0; border-radius:13px; background:none; box-shadow:none; color:var(--color-ink); font-weight:800; font-size:15px; white-space:nowrap;
+  min-width:44px; min-height:44px; margin:0; padding:0 15px; border:0; border-radius:13px; background:none; box-shadow:none; color:var(--color-ink); font-weight:800; font-size:15px; white-space:nowrap;
   &::before { content:none }
   &[aria-pressed=true] { background:var(--color-accent); color:var(--color-on-accent) }
 }
-.dig-sentence { margin:8px 0 10px; font-size:20px; font-weight:700; line-height:2.45 }
+.dig-sentence { margin:0; font-size:20px; font-weight:700; line-height:2.45 }
 #rhythm-dig .dig-sentence select, #rhythm-dig .dig-part {
   width:auto; min-height:44px; margin:0; padding:0 8px; border:0; border-radius:12px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line); color:var(--color-ink); font-weight:800; font-size:inherit
 }
@@ -79,27 +80,38 @@
 }
 #rhythm-dig .dig-row.is-next .dig-find { opacity:calc(.66 + .34*var(--dug)); animation:dig-glint 3.6s ease-in-out infinite }
 @keyframes dig-glint { 0%,70%,100% { filter:none } 82% { filter:brightness(1.45) drop-shadow(0 0 5px #ffd98a) } }
+/* Without levels every option reads equally well. A chosen one is a clean card with a check. */
+.dig-rows.is-flat {
+  & .dig-layer, #rhythm-dig & span.dig-layer { width:116px; font-size:15px; line-height:1.15; text-wrap:balance }
+  #rhythm-dig & .dig-find {
+    opacity:1; rotate:none; translate:none; box-shadow:inset 0 0 0 2px rgb(255 225 180/calc(.5*(1 - var(--dug))));
+    &::after { content:''; position:absolute; top:-5px; right:-4px; width:17px; height:17px; border-radius:50%; opacity:var(--dug); transition:opacity .3s;
+      background:#2c6a3f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.7 2.7L12 5.4' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain }
+    &:hover { background-color:rgb(246 239 220/calc(.14 + .86*var(--dug))) }
+  }
+}
 .dig-rows.is-small {
   & .dig-row { display:block }
   & .dig-layer, #rhythm-dig & span.dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; padding-top:5px; font-size:13px; line-height:1 }
   & .dig-lines { position:relative; top:20px; gap:3px; pointer-events:none }
   & .dig-find { flex:0 1 46px; pointer-events:auto; height:45px; padding:1px 2px }
 }
-#rhythm-dig .dig-start { position:absolute; right:0; top:0; width:212px; min-height:54px; font-size:18px; font-weight:900 }
+#rhythm-dig .dig-start { width:212px; min-height:54px; font-size:18px; font-weight:900 }
 
-/* Wide screens fit the whole sentence between the pill and Start. */
-@media(min-width:1120px) {
-  #rhythm-dig { display:grid; grid-template-columns:auto minmax(0,1fr) 212px; column-gap:16px; align-items:center }
+/* Wide screens put Start beside the sentence. */
+@media(min-width:701px) {
+  #rhythm-dig { display:grid; grid-template-columns:minmax(0,1fr) 212px; column-gap:16px; align-items:center }
   #rhythm-dig > * { grid-column:1/-1 }
   #rhythm-dig > .dig-top { grid-column:1 }
-  #rhythm-dig > .dig-sentence { grid-column:2; grid-row:1; margin:0; font-size:18px; white-space:nowrap }
-  #rhythm-dig > .dig-start { position:static; grid-column:3; grid-row:1 }
+  #rhythm-dig > .dig-start { position:static; grid-column:2; grid-row:1 }
   .dig-paper { margin-top:12px }
+  .dig-sentence br { display:none }
 }
 /* On a phone Start waits at the bottom right and steps aside for the hole. */
 @media(max-width:700px) {
   #rhythm-dig { display:flex; flex-direction:column }
-  .dig-sentence { margin:4px 0 8px; font-size:17px; line-height:2.8 }
+  .dig-top { margin-bottom:8px; gap:8px }
+  .dig-sentence { font-size:17px; line-height:2.8 }
   #rhythm-dig .dig-sentence select { padding:0 4px }
   .dig-ask { margin:7px 2px 4px; font-size:14px }
   .dig-counting { gap:5px }
@@ -108,7 +120,9 @@
   #rhythm-dig .dig-options button { padding:0 3px; font-size:14px }
   /* Focus must not land under Start. */
   #rhythm-dig :is(.dig-find,.dig-layer,.dig-hole,.dig-undo) { scroll-margin-block:76px }
-  .dig-hint { font-size:14px }
+  .dig-pill { right:6px }
+  #rhythm-dig .dig-pill button { padding:0 10px; font-size:14px }
+  .dig-hint { font-size:14px; min-height:2.7em }
   .dig-notes { font-size:14px }
   .dig-yard { height:476px; margin-inline:-4px }
   #rhythm-dig .dig-start {
@@ -125,6 +139,7 @@
   & svg { flex:none; border-radius:7px }
 }
 .dig-chip-name { min-width:0; overflow-wrap:anywhere }
+@media(max-width:380px) { .dig-hint { min-height:4.05em } }
 @media(max-width:359px) {
   #rhythm-dig .dig-part { flex-basis:108px; font-size:14px }
   #rhythm-dig .dig-options button { font-size:13px; padding:0 1px }

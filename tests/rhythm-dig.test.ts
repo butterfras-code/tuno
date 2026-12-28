@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceFrom, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
+import { choiceFrom, customChanged, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, turnTo, undone, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
 import { digExample } from '../src/apps/rhythm-walk/dig/example.ts';
 import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
 import { depthToY, pulled, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
 import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
 import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
-import { generateExercise, generationIssue } from '../src/apps/rhythm-walk/shared/generation.ts';
+import { defaultGeneration, generateExercise, generationIssue } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { defaultCountingPreferences as counting } from '../src/music/counting/preferences.ts';
 import { note, score } from '../src/music/measure.ts';
 
@@ -45,6 +45,39 @@ test('digging out and burying one note makes a custom mix that survives saving',
     assert.notEqual(isOut(choice, key), isOut(uno(depth), key), key);
     assert.ok(sameChoice(choiceFrom(settingsOf(choice), counting, 'write'), choice), `${key} at Uno${depth}`);
   }
+});
+test('Custom groups hold every find once', () => {
+  const groups = layersOf('custom', 'general'), all = groups.flatMap(g => g.lines.flat()).map(keyOf);
+  assert.deepEqual(groups.map(g => [g.label, g.lines.flat().length]), [['Notes', 5], ['Dotted notes', 2], ['Rests', 6], ['Sixteenths', 5], ['Ties and syncopation', 3], ['Time signatures', 4]]);
+  assert.deepEqual([...all].sort(), [...unoKeys].sort());
+});
+test('Custom starts with what is dug out, keeps its own mix, and is saved without a level', () => {
+  for (const level of every) {
+    const custom = turnTo(level, 'custom'), settings = settingsOf(custom), at = levelName(level);
+    assert.deepEqual(unoKeys.filter(k => isOut(custom, k)), unoKeys.filter(k => isOut(level, k)), at);
+    assert.equal(levelName(custom), 'Custom'); assert.equal(settings.teachingPreset, undefined); assert.equal(settings.figureProfile, undefined);
+    assert.equal(problemWith(custom), '', at); generateExercise(settings);
+    const back = choiceFrom(settings, counting, 'write'); assert.equal(back.track, 'custom'); assert.ok(sameChoice(back, custom), at);
+    assert.deepEqual(settingsOf(turnTo(custom, level.track)), settingsOf(level), 'the level is as it was');
+  }
+  // Nothing changed in Custom yet, so it follows the level. A change makes the mix its own.
+  const first = turnTo(uno(1), 'custom');
+  assert.ok(isOut(turnTo({ ...turnTo(first, 'uno'), depth: { uno: 5, uil: 1 } }, 'custom'), 'rule:syncopation'));
+  const mixed = toggle(first, 'rule:ties').choice; assert.ok(customChanged(mixed)); assert.equal(isOut(turnTo(mixed, 'uno'), 'rule:ties'), false);
+  const kept = turnTo({ ...turnTo(mixed, 'uno'), depth: { uno: 5, uil: 1 } }, 'custom'); assert.ok(sameChoice(kept, mixed)); assert.equal(isOut(kept, 'rule:syncopation'), false);
+  assert.ok(sameChoice(undone(mixed), first));
+  // A saved mix stays when the student looks at a level.
+  const saved = choiceFrom(settingsOf(mixed), counting, 'write'); assert.ok(sameChoice(turnTo(turnTo(saved, 'uil'), 'custom'), saved));
+});
+test('Custom keeps the rules, and older mixes open in it unchanged', () => {
+  const custom = turnTo(uno(1), 'custom');
+  assert.equal(toggle(custom, 'meter:4/4').refused, 'last-meter');
+  const compound = toggle(custom, 'meter:6/8'); assert.equal(compound.also, 'ingredient:eighth'); assert.ok(isOut(compound.choice, 'ingredient:eighth'));
+  let empty = custom; for (const key of unoKeys) if (key.startsWith('ingredient:') && isOut(empty, key)) empty = toggle(empty, key).choice;
+  assert.match(problemWith(empty), /Not enough notes|needs at least/);
+  const old = defaultGeneration(), opened = choiceFrom(old, counting, 'write'), { sixteenthPatterns, ...now } = settingsOf(opened);
+  assert.equal(levelName(opened), 'Custom'); assert.deepEqual(sixteenthPatterns, []);
+  assert.deepEqual({ ...now, ingredients: [...now.ingredients].sort() }, { ...old, ingredients: [...old.ingredients].sort() });
 });
 test('one time signature always stays, and 6/8 brings its eighths', () => {
   assert.equal(toggle(uno(1), 'meter:4/4').refused, 'last-meter');

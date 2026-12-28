@@ -105,6 +105,48 @@ const checks = {
     assert.notEqual(await v.exercise(), id);
     await v.close();
   },
+  async 'Custom has groups instead of levels, and one tap digs or buries'() {
+    const v = await visit({ motion: 'no-preference' }), pill = name => v.dig.locator('.dig-pill').getByRole('button', { name, exact: true });
+    assert.ok(await v.dig.locator('.dig-yard .dig-pill').isVisible(), 'The pill stands in the yard');
+    await pill('Custom').click(); await soon(v.name, 'Custom');
+    assert.deepEqual(await v.dig.locator('.dig-rows [role=group]').evaluateAll(all => all.map(n => n.getAttribute('aria-label'))), ['Notes', 'Dotted notes', 'Rests', 'Sixteenths', 'Ties and syncopation', 'Time signatures']);
+    assert.equal(await v.hole.count(), 0); assert.equal(await v.dig.locator('button.dig-layer, .dig-grip:visible').count(), 0, 'No depth to change');
+    assert.equal(await v.dig.locator('[data-key]').count(), 25);
+    assert.equal(await v.find('Eighth notes').getAttribute('aria-pressed'), 'true', 'It starts with what was dug out');
+    await v.find('Syncopation').press('Enter'); await soon(v.said, `${who} dug out syncopation.`);
+    await v.find('Half notes').click(); await soon(v.said, `${who} buried half notes.`);
+    await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden);
+    await v.page.waitForFunction(() => ['rule:syncopation', 'ingredient:half', 'rule:ties'].map(k => getComputedStyle(document.querySelector(`[data-key="${k}"]`)).opacity).join() === '1,1,1'
+      && getComputedStyle(document.querySelector('[data-key="rule:syncopation"]'), '::after').opacity === '1' && getComputedStyle(document.querySelector('[data-key="ingredient:half"]'), '::after').opacity === '0');
+    await v.find('4/4 time').click();
+    while (await v.dig.locator('[data-key^="meter:"][aria-pressed=true]').count() > 1) await v.dig.locator('[data-key^="meter:"][aria-pressed=true]').last().click();
+    await v.dig.locator('[data-key^="meter:"][aria-pressed=true]').click(); await soon(v.said, /Keep at least one time signature/);
+    await pill(`${who}’s Choice`).click(); await soon(v.name, `${who}2`); assert.equal(await v.find('Syncopation').getAttribute('aria-pressed'), 'false');
+    await pill('Custom').click(); assert.equal(await v.find('Syncopation').getAttribute('aria-pressed'), 'true', 'Custom kept its own choices');
+    await v.start(); await v.page.locator('.passage').waitFor();
+    const { generation } = await v.stored(); assert.equal(generation.teachingPreset, undefined); assert.equal(generation.syncopation, true); assert.ok(!generation.ingredients.includes('half'));
+    await v.page.reload(); await v.page.locator('.passage').waitFor(); assert.equal(await v.chip.locator('.dig-chip-name').textContent(), 'Custom');
+    await v.chip.click(); await soon(v.name, 'Custom'); assert.equal(await v.find('Syncopation').getAttribute('aria-pressed'), 'true');
+    for (const key of await v.dig.locator('[data-key^="ingredient:"][aria-pressed=true]').evaluateAll(all => all.map(n => n.dataset.key))) await v.dig.locator(`[data-key="${key}"]`).click();
+    await soon(() => v.dig.locator('.dig-problem').textContent(), /Not enough|needs at least/); assert.ok(await v.dig.locator('.dig-start').isDisabled());
+    await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); await v.dig.getByRole('button', { name: 'Keep Practicing' }).waitFor();
+    await v.close();
+  },
+  async 'the yard keeps its place and size on every pill'() {
+    await Promise.all([...primaryViewports.map(p => p.viewport), { width: 360, height: 640 }].map(async viewport => {
+      const v = await visit({ viewport }), seen = [];
+      for (const name of [`${who}’s Choice`, 'UIL', 'Custom', 'UIL', `${who}’s Choice`]) {
+        await v.dig.locator('.dig-pill').getByRole('button', { name, exact: true }).click();
+        await v.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        seen.push(await v.dig.evaluate(node => { const box = q => node.querySelector(q).getBoundingClientRect(), yard = box('.dig-yard'), pill = box('.dig-pill'), hole = box('.dig-digger');
+          return { top: Math.round(yard.top), height: Math.round(yard.height), pill: Math.round(pill.left), clear: pill.left > hole.right || pill.bottom < hole.top, inside: pill.left >= yard.left && pill.right <= yard.right,
+            over: document.documentElement.scrollWidth - innerWidth, spill: Math.max(...[...node.querySelectorAll('.dig-find')].map(n => Math.max(n.getBoundingClientRect().right - yard.right, n.getBoundingClientRect().bottom - yard.bottom))) > 0,
+            small: [...node.querySelectorAll('.dig-find, .dig-pill button')].filter(n => n.offsetHeight < 44 || n.offsetWidth < 44).length }; }));
+      }
+      for (const now of seen) assert.deepEqual(now, { ...seen[0], clear: true, inside: true, over: 0, spill: false, small: 0 }, JSON.stringify(viewport));
+      await v.close();
+    }));
+  },
   async 'UIL layers keep official figures and any allowed time signatures'() {
     const v = await visit(); await v.dig.getByRole('button', { name: 'UIL', exact: true }).click();
     await v.find('Dig to UIL III').click(); await soon(v.name, /UIL III/);

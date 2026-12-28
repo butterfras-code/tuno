@@ -5,18 +5,18 @@ import type { RhythmScore } from '../../../music/score.ts';
 import { generateExercise } from '../shared/generation.ts';
 import type { GenerationSettings } from '../shared/generation.ts';
 import { unoPresets } from '../shared/teaching-presets.ts';
-import { choiceFrom, depthOf, isMixed, isOut, levelName, problemWith, sameChoice, settingsOf, toggle } from './choice.ts';
+import { choiceFrom, customChanged, depthOf, isMixed, isOut, levelName, problemWith, sameChoice, settingsOf, toggle, turnTo, undone } from './choice.ts';
 import type { Choice } from './choice.ts';
 import { countingTuner } from './counting-view.ts';
 import { digExample } from './example.ts';
 import { drawFind } from './finds.ts';
-import { keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
-import type { Find, FindKey, Track } from './layers.ts';
+import { groupOf, keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
+import type { Find, FindKey, Way } from './layers.ts';
 import { scatter } from './ground.ts';
 import { createScene } from './scene.ts';
 import './dig.css';
 
-const levelsOf = (track: Track) => track === 'uil' ? uilLayers.length : unoPresets.length;
+const levelsOf = (track: Way) => track === 'custom' ? 1 : track === 'uil' ? uilLayers.length : unoPresets.length;
 export interface DigResult { choice: Choice; settings: GenerationSettings }
 
 /** The way into the music. One draft holds every choice until Start. */
@@ -35,12 +35,11 @@ export function createDig(options: {
   const node = el('section', 'dig ui-controls'); node.id = 'rhythm-dig'; node.setAttribute('aria-label', 'Choose rhythms'); node.tabIndex = -1;
   const back = button('', options.resume); back.className = 'dig-back'; back.setAttribute('aria-label', 'Back to your rhythm'); back.title = 'Back to your rhythm';
   back.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const tracks = el('div', 'dig-pill'); tracks.setAttribute('role', 'group'); tracks.setAttribute('aria-label', 'Rhythm family');
-  const trackButtons = ([['uno', `${who}’s Choice`], ['uil', 'UIL']] as const).map(([track, label]) => {
-    const tab = button(label, () => { if (choice.track !== track) { say(''); choice = { ...choice, track }; reopen(); } });
+  const tracks = el('div', 'dig-pill'); tracks.setAttribute('role', 'group'); tracks.setAttribute('aria-label', 'Ways to choose');
+  const trackButtons = ([['uno', `${who}’s Choice`], ['uil', 'UIL'], ['custom', 'Custom']] as const).map(([track, label]) => {
+    const tab = button(label, () => { if (choice.track !== track) { say(''); turn(track); } });
     tab.dataset.track = track; tracks.append(tab); return tab;
   });
-  const header = el('div', 'dig-top'); header.append(back, tracks);
 
   const answer = select([{ value: 'write', label: 'count' }, { value: 'tap', label: 'tap' }], value => update({ ...choice, mode: value as Choice['mode'] }));
   answer.setAttribute('aria-label', 'How to answer');
@@ -50,14 +49,16 @@ export function createDig(options: {
   const length = select([1, 2, 3, 4].map(value => ({ value, label: value === 1 ? '1 measure' : `${value} measures` })), value => update({ ...choice, measures: Number(value) }));
   length.setAttribute('aria-label', 'Length');
   const sentence = el('p', 'dig-sentence');
-  sentence.append('I’ll ', answer, ' ', preset, ' ', scope, ' for ', length);
+  sentence.append('I’ll ', answer, ' ', preset, ' ', scope, el('br'), ' for ', length);
+  const header = el('div', 'dig-top'); header.append(back, sentence);
 
   const counting = countingTuner(value => update({ ...choice, counting: value }, false));
   const paper = el('div', 'dig-paper'); paper.append(counting.example);
   const hint = el('p', 'dig-hint');
   const status = el('p', 'dig-said'); status.setAttribute('role', 'status');
   const trouble = el('p', 'dig-problem'); trouble.setAttribute('role', 'status');
-  const undo = button('Undo my changes', () => { choice = { ...choice, mix: {}, closed: [], extra: [] }; say('Tunnels filled in.'); update(choice); scene.hole.focus({ preventScroll: true }); });
+  const undo = button('Undo my changes', () => { choice = undone(choice); say(choice.track === 'custom' ? 'Your changes are undone.' : 'Tunnels filled in.'); update(choice);
+    (choice.track === 'custom' ? trackButtons[2]! : scene.hole).focus({ preventScroll: true }); });
   undo.className = 'dig-undo';
   const notes = el('div', 'dig-notes'); notes.append(status, trouble, undo);
 
@@ -73,14 +74,21 @@ export function createDig(options: {
 
   const rows = el('div', 'dig-rows');
   let perLine = 6;
+  /** How many finds fit on a line, beside the layer's name on wide screens. */
+  const fitting = (track: Way, room: (flat: boolean) => number, small: boolean) => Math.max(3, Math.floor((room(track === 'custom') - (small ? 0 : track === 'custom' ? 124 : 80) + 3) / 47));
   const scene = createScene({
     rows,
-    arrange(count) { if (count !== perLine) { perLine = count; drawRows(); } return [...rows.children].map(row => row.querySelectorAll('.dig-finds').length); },
+    arrange(room, small) {
+      const lines = (track: Way, scope: Choice['scope']) => layersOf(track, scope).map(layer => layer.lines.reduce((sum, line) => sum + Math.ceil(line.length / fitting(track, room, small)), 0));
+      const count = fitting(choice.track, room, small); if (count !== perLine) { perLine = count; drawRows(); }
+      return { lines: lines(choice.track, choice.scope), others: [lines('uno', 'general'), lines('uil', 'general'), lines('uil', 'percussion'), lines('custom', 'general')] };
+    },
     override(key) {
+      if (choice.track === 'custom') return isOut(choice, key);
       if (choice.track === 'uno') return choice.mix[key];
       const out = isOut(choice, key); return out === uilLayerOf(key, choice.scope) <= depthOf(choice) ? undefined : out;
     },
-    layer: key => choice.track === 'uno' ? layerOf(key) : uilLayerOf(key, choice.scope),
+    layer: key => choice.track === 'custom' ? groupOf(key) : choice.track === 'uno' ? layerOf(key) : uilLayerOf(key, choice.scope),
     reached(depth) { update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }); },
     moved({ kind, left, next }) {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
@@ -93,11 +101,11 @@ export function createDig(options: {
   });
 
   function drawRows() {
-    const layers = layersOf(choice.track, choice.scope);
+    const layers = layersOf(choice.track, choice.scope), flat = choice.track === 'custom';
     rows.replaceChildren(...layers.map((layer, i) => {
       const row = el('div', 'dig-row');
       // Extras are no level of their own. Each one is dug out by itself.
-      const go = i < levelsOf(choice.track) ? button(layer.label, () => { say(''); scene.goTo(i + 1); }) : el('span', '', layer.label);
+      const go = !flat && i < levelsOf(choice.track) ? button(layer.label, () => { say(''); scene.goTo(i + 1); }) : el('span', '', layer.label);
       go.className = 'dig-layer'; if (go.tagName === 'BUTTON') go.setAttribute('aria-label', `Dig to ${layer.label}`);
       const lines = el('div', 'dig-lines');
       for (const line of layer.lines) for (let from = 0; from < line.length; from += perLine) {
@@ -105,6 +113,7 @@ export function createDig(options: {
         group.append(...line.slice(from, from + perLine).map((find, j) => drawButton(find, i, from + j)));
         lines.append(group);
       }
+      if (flat) { row.setAttribute('role', 'group'); row.setAttribute('aria-label', layer.label); }
       row.append(go, lines); return row;
     }));
     press();
@@ -144,19 +153,26 @@ export function createDig(options: {
     preset.textContent = name; scene.hole.setAttribute('aria-valuetext', name);
     for (const tab of trackButtons) tab.setAttribute('aria-pressed', String(tab.dataset.track === choice.track));
     answer.value = choice.mode; length.value = String(choice.measures); scope.value = choice.scope; scope.hidden = !uil;
-    hint.textContent = `Dig to what you want to include. Drag up/down or tap to change difficulty levels.${
+    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Dig to what you want to include. Drag up/down or tap to change difficulty levels.${
       uil ? ' Tap any buried note to add it.' : ' Tap any note to add or bury it.'}`;
     trouble.textContent = problem; start.disabled = Boolean(problem);
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : 'Start Practice';
-    undo.hidden = !(uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
+    undo.hidden = !(choice.track === 'custom' ? customChanged(choice) : uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
     press(); scene.repaint();
     if (!problem && redrawExample) counting.show(digExample(settings));
     options.changed();
   }
-  function reopen() {
-    announced = depthOf(choice); drawRows(); scene.open(choice.track as Track, announced, layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
+  function turn(track: Way) {
+    const { top } = scene.node.getBoundingClientRect();
+    choice = turnTo(choice, track); reopen();
+    // A longer sentence above must not move the yard under the finger.
+    scrollBy({ top: scene.node.getBoundingClientRect().top - top, behavior: 'instant' });
   }
-  node.append(header, sentence, paper, counting.ask, counting.row, hint, notes, scene.node, start);
+  function reopen() {
+    announced = depthOf(choice); drawRows(); scene.open(choice.track, announced, layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
+  }
+  scene.node.prepend(tracks);
+  node.append(header, paper, counting.ask, counting.row, hint, notes, scene.node, start);
 
   return {
     node,

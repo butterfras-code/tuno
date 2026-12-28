@@ -10,7 +10,7 @@ Simple-meter sixteenth notes, sixteenth rests, dotted-eighth notes and complete 
 
 ## What works now
 
-[The dig](README.md) holds one draft of the level, custom mix, time signatures, length, answer and counting style. **Start Practice** applies it all, generates a fresh exercise and clears the previous responses. `#dig` opens it, and the browser’s Back button leaves it without a change. The saved preferences keep `dug: true` after the first Start, so it opens by itself only once. Shared exercises and classroom assignments open directly.
+[The dig](README.md) holds one draft of the level or custom mix, time signatures, length, answer and counting style. **Start Practice** applies it all, generates a fresh exercise and clears the previous responses. `#dig` opens it, and the browser’s Back button leaves it without a change. The saved preferences keep `dug: true` after the first Start, so it opens by itself only once. Shared exercises and classroom assignments open directly.
 
 Teachers preparing a class, and testing access, keep the **Choose rhythms** dialog, a two-step draft for Uno, UIL and Custom. **Use these rhythms** opens the example. **Back** keeps rhythm and counting edits. **Start practice** applies both, generates a fresh exercise and clears the previous responses, even if the choices match. Shared exercises and classroom assignments open directly.
 

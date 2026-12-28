@@ -124,6 +124,11 @@ export const screenshotScenarios = [
     await button(page, 'Ties').press('Enter');
     await page.locator('.dig-undo').waitFor();
   }),
+  scenario('uno234-dig-groups', 'Uno234 — Custom, grouped by kind', '/rhythm/', async page => {
+    await button(page, 'Custom').click();
+    await button(page, 'Syncopation').press('Enter');
+    await page.locator('.dig-undo').waitFor();
+  }),
   scenario('uno234-dig-uil', 'Uno234 — UIL layers', '/rhythm/', async page => {
     await button(page, 'UIL').click();
     await button(page, 'Dig to UIL III').press('Enter');

@@ -6,15 +6,18 @@ import type { Ground } from './ground.ts';
 import type { FindKey } from './layers.ts';
 
 const ns = 'http://www.w3.org/2000/svg';
-const tones = { uno: ['#8d6240', '#7c5338', '#6b4532', '#5a3a30', '#49302d'], uil: ['#86654a', '#6b4d3b', '#4f3a31', '#3b2b27'] };
+const tones = { uno: ['#8d6240', '#7c5338', '#6b4532', '#5a3a30', '#49302d'], uil: ['#86654a', '#6b4d3b', '#4f3a31', '#3b2b27'],
+  // Groups are not levels, so the ground does not darken from one to the next.
+  custom: ['#6b4836', '#5f3f30', '#6b4836', '#5f3f30', '#6b4836', '#5f3f30'] };
 const chevrons = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const scoopsPerLayer = 3, gravity = 900;
 
 export interface SceneOptions {
   /** The rows of finds lie over the ground. The scene sizes them and shows how clean each one is. */
   rows: HTMLElement;
-  /** Lay the finds out for this many per line. Returns the number of lines in each layer. */
-  arrange: (perLine: number) => readonly number[];
+  /** Lay the finds out in this much width, with or without a label beside them. Returns the lines in each layer, for
+   * what is shown and for every other way of choosing, so the yard keeps its height. */
+  arrange: (room: (flat: boolean) => number, small: boolean) => { lines: readonly number[]; others: readonly (readonly number[])[] };
   /** A find that does not follow the depth: dug out (true) or buried (false) by hand. */
   override: (key: FindKey) => boolean | undefined;
   layer: (key: FindKey) => number;
@@ -62,6 +65,8 @@ export function createScene(options: SceneOptions) {
   let scooping = false;
   /** The deepest layer Uno's hole can reach. There may be ground below it. */
   let levels = 1;
+  /** No levels: the hole stays as it is, and each find is simply dug out or buried. */
+  let flat = false;
   const total = () => levels;
   const bottom = () => depthToY(ground, depth) - 4;
   const finds = () => rows.querySelectorAll<HTMLElement>('[data-key]');
@@ -69,18 +74,20 @@ export function createScene(options: SceneOptions) {
   function measure() {
     const { width } = node.getBoundingClientRect();
     if (!width) return;
-    const small = width < 620, half = small ? Math.min(57, width * .144) : 92, middle = small ? half + 5 : Math.max(118, width * .2);
-    const left = middle + half + (small ? 6 : 26), sky = small ? 64 : 84;
-    const lines = options.arrange(Math.max(3, Math.floor((width - left - 6 - (small ? 0 : 80) + 3) / 47)));
-    const needs = lines.map(n => small ? 24 + n * 48 : 12 + n * 50), need = needs.reduce((sum, n) => sum + n, 0);
-    node.style.minHeight = `${sky + need + 10}px`;
+    const small = width < 620;
+    // With no levels the hole needs no room to dig in.
+    const holeOf = (level: boolean) => { const half = !small ? 92 : level ? 36 : Math.min(57, width * .144), middle = small ? half + 5 : Math.max(118, width * .2); return { half, middle, left: middle + half + (small ? 6 : 26) }; };
+    const { half, middle, left } = holeOf(flat), sky = small ? 68 : 88;
+    const { lines, others } = options.arrange(level => width - holeOf(level).left - 6, small), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
+    const needsOf = (list: readonly number[]) => list.map(n => small ? 24 + n * 48 : 12 + n * 50), needs = needsOf(lines), need = sum(needs);
+    node.style.minHeight = `${sky + Math.max(need, ...others.map(list => sum(needsOf(list)))) + 10}px`;
     const { height } = node.getBoundingClientRect(), room = (height - sky - 10) / need;
     ground = { width, height, sky, layers: needs.map(n => n * room), middle, half, small };
     soil.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const ratio = Math.min(devicePixelRatio, 2);
     canvas.width = width * ratio; canvas.height = height * ratio; pen.setTransform(ratio, 0, 0, ratio, 0, 0);
     hole.style.left = `${middle - half - 5}px`; hole.style.width = `${half * 2 + 10}px`;
-    rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
+    rows.style.left = `${left}px`; rows.style.top = `${sky + (small ? 4 : 0)}px`; rows.classList.toggle('is-small', small);
     [...rows.children].forEach((row, i) => { (row as HTMLElement).style.height = `${ground.layers[i]}px`; });
     groundArt.innerHTML = drawGround(ground, tones[palette]);
     paint();
@@ -99,7 +106,8 @@ export function createScene(options: SceneOptions) {
     let edges = '', tunnels = '';
     for (const find of finds()) {
       const key = find.dataset.key as FindKey, running = run?.key === key;
-      const reach = running ? run!.back ? 1 : run!.at : options.override(key) && options.layer(key) > depth + .4 ? 1 : 0;
+      // With no levels, a tunnel closes behind Uno.
+      const reach = running ? run!.back && !flat ? 1 : run!.at : !flat && options.override(key) && options.layer(key) > depth + .4 ? 1 : 0;
       if (!reach) continue;
       const path = tunnelPath(ground, depth, options.layer(key), placeOf(find)), wide = small ? 17 : 21;
       const line = (color: string, width: number) => `<path d="${path}" pathLength="1" stroke-dasharray="${reach} 2" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -121,13 +129,13 @@ export function createScene(options: SceneOptions) {
     up.style.top = `${Math.max(2, floor - size - 38)}px`; up.hidden = depth < 1.02;
 
     [...rows.children].forEach((row, i) => {
-      const clean = Math.max(0, Math.min(1, depth - i));
-      (row as HTMLElement).style.setProperty('--dug', String(clean)); row.classList.toggle('is-next', i === Math.ceil(depth - .02));
+      const clean = flat ? 1 : Math.max(0, Math.min(1, depth - i));
+      (row as HTMLElement).style.setProperty('--dug', String(clean)); row.classList.toggle('is-next', !flat && i === Math.ceil(depth - .02));
       for (const find of row.querySelectorAll<HTMLElement>('.dig-find')) {
         const key = find.dataset.key as FindKey | undefined, own = key ? options.override(key) : undefined;
         // While Uno is on the way, the note is still in the ground.
         find.style.setProperty('--dug', String(run && !run.back && run.key === key ? 0 : own === undefined ? clean : Number(own)));
-        find.classList.toggle('is-mine', own !== undefined && own !== i < level);
+        find.classList.toggle('is-mine', !flat && own !== undefined && own !== i < level);
       }
     });
   }
@@ -263,6 +271,7 @@ export function createScene(options: SceneOptions) {
     node, hole, goTo, fetch, repaint: paint,
     /** Start over on a track, with the hole already dug to this depth. */
     open(track: keyof typeof tones, at: number, count: number, reach: number) {
+      flat = track === 'custom'; hole.hidden = flat; rows.classList.toggle('is-flat', flat);
       palette = track; levels = reach; hop = run = grab = null; clods = []; scooping = false; digging = 0;
       depth = deepest = target = level = at; ground = { ...ground, layers: Array<number>(count).fill(1) };
       hole.setAttribute('aria-valuemin', '1'); hole.setAttribute('aria-valuemax', String(reach)); hole.setAttribute('aria-valuenow', String(at));
