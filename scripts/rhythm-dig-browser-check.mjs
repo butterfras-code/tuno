@@ -61,7 +61,7 @@ const checks = {
     await v.page.evaluate(() => document.querySelector('.dig-yard').scrollIntoView({ block: 'end' }));
     await tapUno(); await soon(v.said, `2 more scoops to ${who}3.`);
     await tapUno(); await tapUno(); await soon(v.name, `${who}3`); await soon(v.said, /dug down to .*3/);
-    await v.page.locator('.dig-up').click(); await soon(v.name, `${who}2`); await soon(v.said, /hopped up to .*2/);
+    await v.page.locator('.dig-up').click(); await soon(v.name, `${who}2`); await soon(v.said, /^\S+ and \S+ helped .* up to .*2\.$/);
     await v.page.locator('.dig-down').click(); await soon(v.name, `${who}3`);
     await v.find(`Dig to ${who}5`).click(); await soon(v.name, `${who}5`);
     await v.hole.focus(); await v.page.keyboard.press('Home'); await soon(v.name, `${who}1`);
@@ -291,6 +291,60 @@ const checks = {
       const reason = await v.dig.locator('.dig-problem').textContent(); assert.ok(reason); assert.equal(await words(), reason); assert.equal(await top(), was);
       await v.close();
     }
+  },
+  async 'tunnels stay clear of every name and note, whatever is dug out'() {
+    await Promise.all([...primaryViewports.map(p => p.viewport), { width: 360, height: 640 }].map(async viewport => {
+      const v = await visit({ viewport }), touching = [];
+      for (const set of [`${who}’s Choice`, 'UIL']) for (const half of [0, 1]) {
+        await v.dig.locator('.dig-pill').getByRole('button', { name: set, exact: true }).click(); await v.hole.press('Home'); await soon(() => v.hole.getAttribute('aria-valuenow'), '1');
+        const undo = v.dig.getByRole('button', { name: 'Undo my changes' }); if (await undo.isVisible()) await undo.click();
+        // Every other buried note, then the rest, so that each one is seen beside its neighbors' tunnels.
+        await v.dig.evaluate((node, half) => [...node.querySelectorAll('.dig-find[aria-pressed=false]')].filter((_, i) => i % 2 === half).map(n => n.dataset.key).forEach(key => node.querySelector(`[data-key="${key}"][aria-pressed=false]`)?.click()), half);
+        const seen = await v.dig.evaluate(node => {
+          const soil = node.querySelector('.dig-soil'), at = soil.getBoundingClientRect(), walls = [...node.querySelector('.dig-tunnels').querySelectorAll('path')], hit = [];
+          const boxes = [...node.querySelectorAll('.dig-layer')].map(n => { const range = document.createRange(); range.selectNodeContents(n); return [n.textContent, range.getBoundingClientRect()]; });
+          for (const find of node.querySelectorAll('.dig-find:not(.is-mine)')) for (const ink of find.querySelectorAll('path, text, line, ellipse')) boxes.push([find.title, ink.getBoundingClientRect()]);
+          for (const [name, r] of boxes) scan: for (let x = r.left; x <= r.right; x += 3) for (let y = r.top; y <= r.bottom; y += 3) {
+            const point = soil.createSVGPoint(); point.x = x - at.left; point.y = y - at.top;
+            if (walls.some(wall => wall.isPointInFill(point))) { hit.push(name); break scan; }
+          }
+          return { tunnels: walls.length, hit };
+        });
+        assert.ok(seen.tunnels > 4); touching.push(...seen.hit.map(name => `${set}: ${name}`));
+      }
+      assert.deepEqual(touching, [], JSON.stringify(viewport)); await v.close();
+    }));
+  },
+  async 'friends help Uno up without a crumb on Uno, and stop at once'() {
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) {
+      const v = await visit({ viewport, motion: 'no-preference' });
+      const look = () => v.dig.evaluate(node => {
+        const canvas = node.querySelector('.dig-clods'), uno = node.querySelector('.dig-digger').getBoundingClientRect(), at = canvas.getBoundingClientRect(), k = canvas.width / at.width, layer = n => Number(getComputedStyle(n).zIndex), friends = [...node.querySelectorAll('.dig-friend')];
+        const dirt = (x, y, w, h) => { const { data } = canvas.getContext('2d').getImageData(x * k, y * k, w * k, h * k); let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i]) n++; return n; };
+        return { all: dirt(0, 0, at.width, at.height), uno: dirt(uno.left - at.left + uno.width * .22, uno.top - at.top, uno.width * .5, uno.height * .9), behind: layer(node.querySelector('.dig-digger')) > layer(canvas), faces: friends.every(n => layer(n) > layer(canvas)), moving: friends.some(n => n.style.transform) };
+      });
+      const settled = () => v.page.waitForFunction(() => { const c = document.querySelector('.dig-clods'); return !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); });
+      const sprinkled = () => v.page.waitForFunction(() => { const c = document.querySelector('.dig-clods'); return document.querySelector('.dig-friend').style.transform && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); });
+      await v.hole.press('End'); await v.page.waitForTimeout(200); assert.ok((await look()).faces, 'Dirt from digging down passes behind the friends');
+      await soon(v.name, `${who}5`); await v.page.waitForTimeout(400); await settled();
+      await v.hole.press('Home'); await sprinkled();
+      for (let i = 0; i < 6; i++) { const now = await look(); if (now.all) assert.deepEqual({ uno: now.uno, behind: now.behind, faces: now.faces }, { uno: 0, behind: true, faces: true }); await v.page.waitForTimeout(110); }
+      await soon(v.name, `${who}1`); await settled();
+      // A finger on the hole ends the help, and a second tap goes one further.
+      await v.hole.press('End'); await soon(v.name, `${who}5`); await v.page.waitForTimeout(400); await settled();
+      const b = await v.page.locator('.dig-hole').boundingBox(); await v.page.locator('.dig-up').click(); await sprinkled();
+      await v.page.mouse.move(b.x + b.width / 2, b.y + 100); await v.page.mouse.down(); await v.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const held = await look(); assert.deepEqual([held.all, held.moving], [0, false]); await v.page.mouse.up();
+      await v.close();
+    }
+    const v = await visit(); await v.hole.press('End'); await v.hole.press('Home'); await soon(v.name, `${who}1`);
+    assert.equal(await v.dig.locator('.dig-friend').evaluateAll(all => all.some(n => n.style.transform)), false, 'Still with reduced motion'); await v.close();
+  },
+  async 'notes buried by hand look unlike the ones dug out by hand'() {
+    const v = await visit(), of = name => v.find(name).evaluate(n => [n.classList.contains('is-mine'), n.classList.contains('is-covered'), getComputedStyle(n, '::after').content !== 'none'].join());
+    await v.find('Half notes').click(); await v.find('Ties').click();
+    await soon(() => of('Half notes'), 'false,true,true'); await soon(() => of('Ties'), 'true,false,false'); assert.equal(await of('Dotted quarter notes'), 'false,false,false');
+    await v.close();
   },
   async 'every primary size fits, with 44 px targets around the hole'() {
     await Promise.all(primaryViewports.map(async ({ viewport }) => {

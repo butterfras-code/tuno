@@ -1,4 +1,4 @@
-import { names } from '../../../shared/brand/names.ts';
+import { companionNames, names } from '../../../shared/brand/names.ts';
 import { actionButton, button, el, select } from '../../../shared/ui/components.ts';
 import { defaultCountingPreferences } from '../../../music/counting/preferences.ts';
 import type { RhythmScore } from '../../../music/score.ts';
@@ -14,7 +14,7 @@ import { drawFind } from './finds.ts';
 import { groupOf, keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
 import type { Find, FindKey, Way } from './layers.ts';
 import { scatter } from './ground.ts';
-import { createScene } from './scene.ts';
+import { createScene, helpers } from './scene.ts';
 import './dig.css';
 
 const levelsOf = (track: Way) => track === 'custom' ? 1 : track === 'uil' ? uilLayers.length : unoPresets.length;
@@ -106,7 +106,7 @@ export function createDig(options: {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
       if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
       if (kind === 'bottom') { say(choice.track === 'uil' ? `${who} hit bottom. Tap a note below ${labels[at - 1]} to add it.` : `${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
-      if (at !== announced) say(at > announced ? `${who} dug down to ${labels[at - 1]}.` : `${who} hopped up to ${labels[at - 1]}.`);
+      if (at !== announced) say(at > announced ? `${who} dug down to ${labels[at - 1]}.` : `${helpers.map(name => companionNames[name]).join(' and ')} helped ${who} up to ${labels[at - 1]}.`);
       announced = at;
     },
     touched: stepAside,
@@ -133,7 +133,7 @@ export function createDig(options: {
   function drawButton(find: Find, layer: number, index: number) {
     const item = button('', () => pick(item, find)); item.className = 'dig-find'; item.title = find.name; item.setAttribute('aria-label', find.name);
     item.dataset.key = keyOf(find);
-    item.style.setProperty('--tilt', `${(scatter(layer * 9 + index + 2) - .5) * 24}deg`); item.style.setProperty('--sink', `${(scatter(layer * 5 + index) - .3) * 7}px`);
+    item.style.setProperty('--tilt', `${(scatter(layer * 9 + index + 2) - .5) * 15}deg`); item.style.setProperty('--sink', `${(scatter(layer * 5 + index) - .7) * 5}px`);
     item.append(drawFind(find)); return item;
   }
   function pick(item: HTMLElement, find: Find) {

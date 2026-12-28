@@ -8,8 +8,8 @@
 }
 .dig-top { display:flex; align-items:center; gap:12px; min-height:54px }
 #rhythm-dig .dig-back { display:grid; place-items:center; flex:none; width:46px; height:46px; padding:0; border:0; border-radius:14px; background:var(--panel); color:var(--color-ink) }
-/* What the pill changes lies below it, so it stands in the sky, beside Uno. */
-.dig-pill { position:absolute; top:7px; right:8px; z-index:5; display:flex; padding:3px; border-radius:17px; background:var(--color-surface); box-shadow:inset 0 0 0 1px var(--color-line) }
+/* What the pill changes lies below it, so it hangs on the plywood over the yard, like a sign. */
+.dig-pill { position:absolute; top:1px; left:50%; translate:-50%; z-index:5; display:flex; padding:3px; border-radius:17px; background:var(--color-surface); box-shadow:inset 0 0 0 1px var(--color-line),0 2px 4px #0005 }
 #rhythm-dig .dig-pill button {
   min-width:44px; min-height:44px; margin:0; padding:0 15px; border:0; border-radius:13px; background:none; box-shadow:none; color:var(--color-ink); font-weight:800; font-size:15px; white-space:nowrap;
   &::before { content:none }
@@ -63,9 +63,11 @@
 .dig-problem:empty, .dig-notes:has(.dig-problem:not(:empty)) .dig-said { display:none }
 #rhythm-dig .dig-undo { flex:none; min-height:44px; margin:0 0 0 auto; padding:0 8px; border:0; background:none; color:var(--color-ink); font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:3px }
 
-.dig-yard { position:relative; height:clamp(430px,54vh,500px); overflow:hidden; border-radius:18px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+.dig-yard { position:relative; height:clamp(500px,54vh,580px); overflow:hidden; border-radius:18px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
 .dig-soil, .dig-clods { position:absolute; inset:0; width:100%; height:100% }
-.dig-clods { z-index:3; pointer-events:none }
+.dig-clods { z-index:3; pointer-events:none; &.is-behind { z-index:0 } }
+/* No dirt crosses a friend's face, whoever throws it. */
+.dig-friend { position:absolute; z-index:4; object-fit:contain; object-position:50% 100%; transform-origin:50% 92%; pointer-events:none }
 .dig-digger { position:absolute; top:0; z-index:1; object-fit:contain; transform-origin:50% 80%; pointer-events:none }
 .dig-runner { position:absolute; z-index:3; object-fit:contain; pointer-events:none }
 .dig-rim { position:absolute; z-index:2; height:22px; border-radius:50% 50% 42% 42%/70% 70% 40% 40%; background:#5b3b29; box-shadow:inset 0 5px 0 #7a5238; pointer-events:none }
@@ -79,10 +81,12 @@
 @keyframes dig-nudge { 50% { margin-top:4px } }
 
 .dig-rows { position:absolute; right:6px; z-index:2 }
-.dig-row { --dug:0; position:relative; box-sizing:border-box; display:flex; align-items:center; gap:8px }
-#rhythm-dig .dig-layer { flex:none; align-self:stretch; width:72px; min-height:44px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#ffe9c4; opacity:calc(.72 + .28*var(--dug)); font-size:16px; font-weight:900; text-align:left }
+.dig-row { --dug:0; position:relative; box-sizing:border-box; display:flex; align-items:flex-start; gap:8px; padding-top:6px }
+/* Beside the first line, so the lane under it stays bare. */
+#rhythm-dig .dig-layer { flex:none; width:72px; height:46px; min-height:44px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#ffe9c4; opacity:calc(.72 + .28*var(--dug)); font-size:16px; font-weight:900; text-align:left }
 #rhythm-dig span.dig-layer { display:flex; align-items:center }
-.dig-lines { display:grid; gap:5px; flex:1; min-width:0 }
+.dig-row:first-child { padding-top:12px }
+.dig-lines { display:grid; gap:var(--lane); flex:1; min-width:0 }
 .dig-finds { display:flex; align-items:center; gap:3px }
 #rhythm-dig .dig-find {
   --dug:0; --music-paper:color-mix(in srgb,#f6efdc calc(100%*var(--dug)),var(--dig-earth)); --music-staff:currentColor;
@@ -92,6 +96,13 @@
   & svg { display:block; width:auto; max-width:100%; height:100%; color:inherit; background:none; pointer-events:none }
   & [data-hollow=true] { stroke-width:4.6 }
   &.is-mine { box-shadow:0 0 0 2.5px var(--dig-gold); opacity:calc(.66 + .34*var(--dug)) }
+  /* Buried by hand: the note stands upright in a low mound of fresh dirt. */
+  &.is-covered {
+    opacity:1; rotate:none; translate:none; color:#f0cf9dc4;
+    & svg { translate:0 -5px }
+    &::after { content:''; position:absolute; inset:auto -1px -1px; height:14px; pointer-events:none;
+      background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M0 14Q3 7 11 7Q16 2 25 4Q32 0 40 4Q48 3 51 8Q58 8 60 14Z' fill='%23b98a5c'/%3E%3Cpath d='M0 14Q6 10 14 11Q24 7 34 10Q46 7 60 14Z' fill='%239a6d44'/%3E%3Cg fill='%23d3a678'%3E%3Cellipse cx='18' cy='6.6' rx='2.6' ry='1.4'/%3E%3Cellipse cx='38' cy='5.6' rx='2.2' ry='1.3'/%3E%3Cellipse cx='48' cy='9' rx='2' ry='1.2'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% }
+  }
   &:is(:hover,:focus-visible) { opacity:1 }
   &:focus-visible { outline-color:var(--dig-gold) }
 }
@@ -108,9 +119,10 @@
   }
 }
 .dig-rows.is-small {
-  & .dig-row { display:block }
-  & .dig-layer, #rhythm-dig & span.dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; padding-top:5px; font-size:13px; line-height:1 }
-  & .dig-lines { position:relative; top:20px; gap:3px; pointer-events:none }
+  & .dig-row { display:block; padding-top:0 }
+  & .dig-row:first-child { padding-top:9px; & .dig-layer { top:9px } }
+  & .dig-layer, #rhythm-dig & span.dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; height:auto; padding-top:5px; font-size:13px; line-height:1 }
+  & .dig-lines { position:relative; top:20px; pointer-events:none }
   #rhythm-dig &.is-flat .dig-find::after { top:0; right:-3px }
   & .dig-find { flex:0 1 46px; pointer-events:auto; height:45px; padding:1px 2px }
 }
@@ -137,14 +149,13 @@
   .dig-options { flex:1 0 0 }
   #rhythm-dig .dig-options button { padding:0 3px; font-size:14px }
   /* Focus must not land under Start. */
-  #rhythm-dig :is(.dig-find,.dig-layer,.dig-hole,.dig-undo) { scroll-margin-block:100px 76px }
-  .dig-pill { right:6px }
+  #rhythm-dig :is(.dig-find,.dig-layer,.dig-hole,.dig-undo,.dig-pill button) { scroll-margin-block:100px 76px }
   #rhythm-dig .dig-pill button { padding:0 10px; font-size:14px }
   .dig-hint { font-size:14px; min-height:2.7em }
   /* Room for a long message, so that none of them moves the yard. */
   .dig-notes { font-size:14px; min-height:54px }
   #rhythm-dig .dig-undo { max-width:86px; line-height:1.2 }
-  .dig-yard { height:476px; margin-inline:-4px }
+  .dig-yard { height:560px; margin-inline:-4px }
   #rhythm-dig .dig-start {
     position:sticky; right:auto; top:auto; bottom:calc(8px + env(safe-area-inset-bottom,0px)); z-index:9; align-self:flex-end; margin-top:10px;
     outline:4px solid var(--color-surface); outline-offset:0; transition:translate .18s ease-out,opacity .18s ease-out;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { choiceFrom, customChanged, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, turnTo, undone, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
 import { digExample, featuredExample } from '../src/apps/rhythm-walk/dig/example.ts';
 import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
-import { depthToY, pulled, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
+import { depthToY, drawTunnel, pulled, trunkOf, tunnelWay, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
 import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
 import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
 import { defaultGeneration, generateExercise, generationIssue } from '../src/apps/rhythm-walk/shared/generation.ts';
@@ -162,9 +162,20 @@ test('a dotted eighth tied to a sixteenth switches between its counts, and its c
   assert.deepEqual(spots({ dotted: false, longNotes: false }).map(s => s.part), ['dotted']);
 });
 test('a pull moves through layers of any thickness and stays in the ground', () => {
-  const ground: Ground = { width: 400, height: 500, sky: 60, layers: [70, 70, 70, 120, 70], middle: 60, half: 50, small: true };
+  const ground: Ground = { width: 400, height: 500, roof: 0, sky: 60, layers: [70, 70, 70, 120, 70], middle: 60, half: 50, small: true };
   assert.equal(depthToY(ground, 5), 460); assert.equal(pulled(ground, 1, 140), 3); assert.equal(pulled(ground, 3, -140), 1);
   assert.equal(pulled(ground, 2, 9999), 5); assert.equal(pulled(ground, 2, -9999), 1);
+});
+test('tunnels share their common stretch and stay inside the lane', () => {
+  const ground: Ground = { width: 366, height: 660, roof: 57, sky: 115, layers: [80, 80, 80, 140, 80], middle: 52, half: 47, small: true }, lane = 15, wide = 12.5;
+  const place = (x: number, y: number) => ({ x, y, height: 45 }), near = tunnelWay(ground, place(150, 300), lane), far = tunnelWay(ground, place(330, 300), lane);
+  const along = (way: typeof near) => way.filter(p => p.x > trunkOf(ground) + 11 && p.x < 140).map(p => Math.round(p.y));
+  assert.deepEqual(new Set(along(near)), new Set(along(far)));
+  assert.equal(drawTunnel(far, wide, undefined).wall, drawTunnel(far, wide, undefined).wall);
+  // Straight along the lane the walls never leave it, whatever the ground is like there.
+  const middle = 300 + 45 / 2 + lane / 2, walls = [...drawTunnel(far, wide, undefined).wall.matchAll(/([\d.]+) ([\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const).filter(([x]) => x > trunkOf(ground) + 14 && x < 318);
+  assert.ok(walls.length > 60); assert.ok(walls.every(([, y]) => Math.abs(y - middle) <= lane / 2));
+  assert.ok(new Set(walls.map(([, y]) => y)).size > 20, 'The walls are uneven');
 });
 test('the dig is shown once', () => {
   const first = createPreferenceSession(null, ''); assert.equal(first.dug(), false);
