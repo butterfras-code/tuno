@@ -37,7 +37,7 @@ export function createHelpPage() {
     'Share settings shares your counting choices, including changes you have not saved yet. It does not share your current rhythm. If you opened shared settings, choose Save as my defaults only if you want to keep those choices for next time.');
   section('Keyboard tips',
     'Select a count box, then type your answer. Use the arrow keys to move between boxes and Enter to check. After a perfect score, press Enter again for the next exercise. R marks a rest and C connects counts when those choices are available. Backspace or Delete clears the selected count.',
-    'For counting sounds, type t then a for ta, or t then e for te. Type l for la and i for li.',
+    'For counting sounds, type t then i for ti, t then e for te, or t then a for ta. Type l for la and i for li.',
     'To play with a keyboard, open Perform and press the Space bar to start and play.');
   return { page, performanceInstructions };
 }

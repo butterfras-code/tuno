@@ -14,7 +14,7 @@ The shared capability API is `rhythmCapabilities(meter: CountMeter)` in [generat
 
 ## Counting and entry
 
-Both counting systems use `1 la li`, `2 la li`, etc. These are atomic stored tokens at the beat onset, one third and two thirds respectively. Ordinary beats retain `e & a` (or displayed `+`) or `ta te ta`. There is no triplet-counting preference. Switching systems preserves `la` and `li`, including wrong tokens/positions, and invalidates stale count feedback. Binary translation retains its existing ambiguity rules.
+Both counting systems use `1 la li`, `2 la li`, etc. These are atomic stored tokens at the beat onset, one third and two thirds respectively. Ordinary beats retain `e & a` (or displayed `+`) or `ti te ta`. There is no triplet-counting preference. Switching systems preserves `la` and `li`, including wrong tokens/positions, and invalidates stale count feedback.
 
 Measures containing triplets derive a 1/48-whole-note presentation lattice: twelve positions per quarter, accommodating exact thirds, eighths and sixteenths. This is answer storage/layout, never authored time. Each triplet beat exposes only its three positions; neighboring beats derive their own available positions from written values. Other measures retain their previous eighth/sixteenth grids. Passage offsets, rest ranges, tied sounding spans, duration endpoints, navigation and timeline mapping use these derived sizes. Hidden fractional positions have no count token and are never required. Duration lines elsewhere retain trailing hidden positions through release.
 

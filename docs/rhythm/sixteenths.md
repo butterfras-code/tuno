@@ -16,18 +16,18 @@ Primary beams group short notes within a quarter beat in simple meters and withi
 
 ## Counting and switching
 
-| Quarter-beat position | `1 e & a` | `1 e + a` display/input | `1 ta-te-ta` |
+| Quarter-beat position | `1 e & a` | `1 e + a` display/input | `1 ti-te-ta` |
 | --- | --- | --- | --- |
 | Beat onset | number | number | number |
-| 1/16 after beat | e | e | ta |
+| 1/16 after beat | e | e | ti |
 | 1/8 after beat | & | + | te |
 | 3/16 after beat | a | a | ta |
 
-Hyphens only separate syllables in the system name. `ta` and `te` are atomic stored answers. Their positions, not token uniqueness, determine correctness. `&` and `+` inputs normalize to the same stored `&` token; the independent saved display preference survives selecting syllables and switching back. Missing legacy `countingSystem` preferences default to `numbers` without resetting any other valid preferences or selected ingredients. The existing version-1 storage key stays compatible.
+Hyphens only separate syllables in the system name. `ti`, `te` and `ta` are atomic stored answers. Justin changed the second sixteenth from `ta` to `ti` on 2026-12-27. `&` and `+` inputs normalize to the same stored `&` token; the independent saved display preference survives selecting syllables and switching back. Missing legacy `countingSystem` preferences default to `numbers` without resetting any other valid preferences or selected ingredients. The existing version-1 storage key stays compatible.
 
-Written note/rest attacks and internal quarter beats of sustained sounds require counts. Tied offbeat continuations alone require no new count; each written rest has its own parentheses. Existing dotted-quarter conventions still apply only to their internal **eighth** positions, including when another event makes the measure's grid finer. Optional local subdivisions remain teacher-review answers, not automatically required counts. A dotted eighth plus sixteenth on beat 1 therefore requires only `1 a` or `1 ta`; optional `e/&` or `ta/te` are not filled automatically.
+Written note/rest attacks and internal quarter beats of sustained sounds require counts. Tied offbeat continuations alone require no new count; each written rest has its own parentheses. Existing dotted-quarter conventions still apply only to their internal **eighth** positions, including when another event makes the measure's grid finer. Optional local subdivisions remain teacher-review answers, not automatically required counts. A dotted eighth plus sixteenth on beat 1 therefore requires only `1 a` or `1 ta`; optional `e/&` or `ti/te` are not filled automatically.
 
-Switching preserves exercise identity, score nodes, answer coordinates, saved duration/rest ranges, performance evidence and completed results. Recognized `e`, `&`, `a` normally map to `ta`, `te`, `ta`. However an incorrect `e` at the fourth subdivision, or incorrect `a` at the second, is cleared: collapsing the two meanings would silently correct the mistake. On return, `ta` resolves to `e` or `a` only at those coordinates; elsewhere it is cleared rather than guessed. `te` maps back to `&` even at an incorrect coordinate, retaining the error. Numbers stay unchanged. Unsupported tokens clear individually. A visible status explains clearing, and all stale count feedback is removed until Check. 6/8 disables simple-meter controls and retains their preferences.
+Switching preserves exercise identity, score nodes, answer coordinates, saved duration/rest ranges, performance evidence and completed results. `e`, `&`, `a` map to `ti`, `te`, `ta` and back at every position, so an incorrect answer stays incorrect. Numbers stay unchanged. Unsupported tokens clear individually. A visible status explains clearing, and all stale count feedback is removed until Check. 6/8 disables simple-meter controls and retains their preferences.
 
 ## Editor and layout coordinates
 
@@ -35,7 +35,7 @@ The count adapter derives an exact 1/16 lattice only for simple-meter measures c
 
 Notation, counts, duration controls and performance timelines use the same derived horizontal mapping. Dense bars take a full-width system. At compact widths, count and duration controls occupy separate subdivision lanes with 44px targets; musical horizontal positions remain shared with the notation/timelines. This adds vertical space instead of shrinking or overlapping count targets. Notation entry targets stop at neighboring onset midpoints; beams do not intercept another note's entry. Fine-grid rest pairs have compact bracket edges and full-size Start/Close/Remove rest actions in the count popup, avoiding ghost targets across neighboring lanes. Count centers remain tappable after adjacent rest pairs are completed. Keyboard parentheses and bracket editing remain available. Duration endpoints still include trailing hidden subdivisions; ties and logical duration spans cross visual systems without changing their musical meaning.
 
-Type `t`, then `a` or `e`, to commit `ta` or `te` once and advance once. The first `t` only starts a transient buffer and announces the next keys. Backspace/Delete cancel an incomplete syllable without removing the saved token. Navigation, Escape, focus loss, pointer entry, system/mode changes and editor suspension clear incomplete input. Arrow/Tab navigation and ordinary saved-token deletion remain unchanged. Touch choices offer every token in the selected system at every available slot; there is no answer filtering or automatic filling.
+Type `t`, then `i`, `e` or `a`, to commit `ti`, `te` or `ta` once and advance once. The first `t` only starts a transient buffer and announces the next keys. Backspace/Delete cancel an incomplete syllable without removing the saved token. Navigation, Escape, focus loss, pointer entry, system/mode changes and editor suspension clear incomplete input. Arrow/Tab navigation and ordinary saved-token deletion remain unchanged. Touch choices offer every token in the selected system at every available slot; there is no answer filtering or automatic filling.
 
 ## Independent fixture expectations
 
@@ -43,15 +43,15 @@ The written fixtures and hand-derived onset tables in [tests](../../tests/rhythm
 
 | Fixture | Independent first-beat required counts | Notes |
 | --- | --- | --- |
-| `four-sixteenths` | 1 e & a / 1 ta te ta | Followed by Q H; half line ends at final hidden fine slot. |
+| `four-sixteenths` | 1 e & a / 1 ti te ta | Followed by Q H; half line ends at final hidden fine slot. |
 | `eighth-two-sixteenths` | 1 & a / 1 te ta | E S S, mixed beam levels. |
-| `two-sixteenths-eighth` | 1 e & / 1 ta te | S S E, mixed beam levels. |
+| `two-sixteenths-eighth` | 1 e & / 1 ti te | S S E, mixed beam levels. |
 | `dotted-eighth-sixteenth` | 1 a / 1 ta | Final ta is subdivision four; earlier local subdivisions optional. |
 | `sixteenth-rests` | All four subdivisions on each beat | One rest at phase 0, 1, 2 and 3 in successive beats; separate pairs. |
 | `sixteenth-all-rests` | All four subdivisions on each beat | Sixteen adjacent written rests and independent pairs. |
 | `sixteenth-tie` | 1 & 2 / 1 te 2 | S~S E Q; one line through the two tied sixteenths. |
 | `sixteenth-bar-tie` | 1 2 & a / 1 e & 2 (numbers) | Final S ties into next bar's first S; no new attack/count at the offbeat continuation solely because it is written. Two visual duration pieces, one answer. |
-| `dense-sixteenths` | 1 e & a … / 1 ta te ta … | Four 4/4 bars, 64 sounding attacks; desktop and 320px target checks. |
+| `dense-sixteenths` | 1 e & a … / 1 ti te ta … | Four 4/4 bars, 64 sounding attacks; desktop and 320px target checks. |
 
 ## Validation evidence and limits
 

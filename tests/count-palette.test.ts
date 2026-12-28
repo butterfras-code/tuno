@@ -11,7 +11,7 @@ test('sixteenth and triplet vocabulary are independently enabled', () => {
   assert.deepEqual(paletteSymbols(4, false, 'numbers', { sixteenths: true, triplets: false }), ['1', '2', '3', '4', 'e', '&', 'a']);
   assert.deepEqual(paletteSymbols(4, false, 'numbers', { sixteenths: false, triplets: true }), ['1', '2', '3', '4', '&', 'la', 'li']);
   assert.deepEqual(paletteSymbols(2, false, 'syllables', basic), ['1', '2', 'te']);
-  assert.deepEqual(paletteSymbols(2, false, 'syllables', { sixteenths: true, triplets: true }), ['1', '2', 'ta', 'te', 'la', 'li']);
+  assert.deepEqual(paletteSymbols(2, false, 'syllables', { sixteenths: true, triplets: true }), ['1', '2', 'ti', 'te', 'ta', 'la', 'li']);
 });
 test('compound meter exposes its six numbers without unsupported subdivisions', () => {
   assert.deepEqual(paletteSymbols(6, true, 'syllables', { sixteenths: true, triplets: true }), ['1', '2', '3', '4', '5', '6']);

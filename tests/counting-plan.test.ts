@@ -178,7 +178,7 @@ test('vocabularies, atomic triplets, alias input, and independent wrong token fe
   a = enterToken(p, a, p.counts[0]!.id, '2');
   assert.equal(evaluateAnswer(p, a).tokens.items[0]!.verdict, 'incorrect');
   assert.equal(evaluateAnswer(p, a).rests.verdict, 'correct');
-  assert.equal(plan(music, { vocabulary: 'syllables' }).counts.slice(0, 4).map(c => c.expectedToken).join(' '), '1 ta te ta');
+  assert.equal(plan(music, { vocabulary: 'syllables' }).counts.slice(0, 4).map(c => c.expectedToken).join(' '), '1 ti te ta');
   const triplets = plan([bar([note('eighth', { timeModification: [3, 2] }), note('eighth', { timeModification: [3, 2] }), note('eighth', { timeModification: [3, 2] }), q], [2, 4])], { longNotes: false });
   assert.deepEqual(triplets.counts.slice(0, 3).map(c => c.position), [[0, 1], [1, 12], [1, 6]]);
   assert.equal(triplets.counts.map(c => c.expectedToken).join(' '), '1 la li 2');

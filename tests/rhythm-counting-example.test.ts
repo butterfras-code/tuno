@@ -51,7 +51,7 @@ for (const [name, selection] of Object.entries(examples)) test('worked answers a
       const plan = buildCountingPlan(source, { ...defaultCountingPreferences, vocabulary,dotted,longNotes,includeRests });
       const answer = modelAnswer(plan);
       for (const result of Object.values(evaluateAnswer(plan, answer))) assert.notEqual(result.verdict, 'incorrect');
-      if (name === 'sixteenths') assert.match(countingSummary(plan), vocabulary === 'numbers' ? /1 e \+ a/ : /1 ta te ta/);
+      if (name === 'sixteenths') assert.match(countingSummary(plan), vocabulary === 'numbers' ? /1 e \+ a/ : /1 ti te ta/);
     }
 });
 

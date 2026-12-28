@@ -28,7 +28,7 @@ export const settingsGroups: readonly SettingsGroup[] = [
     id: 'counting', title: 'Write Counts', source: '12',
     description: 'Counting conventions and how students enter and mark their answers.',
     settings: [
-      choice('count-system', 'Counting system', ['1 e & a', '1 ta-te-ta'], '1 e & a', 'Simple-meter syllables and the independent &/+ display preference are available above. 6/8 retains six numbered counts.'),
+      choice('count-system', 'Counting system', ['1 e & a', '1 ti-te-ta'], '1 e & a', 'Simple-meter syllables and the independent &/+ display preference are available above. 6/8 retains six numbered counts.'),
       undecided('count-assistance', 'Guided symbol entry', 'Open entry with keyboard and touch already works. Guided entry would filter symbols, including keyboard input, without changing inferred groups.'),
       undecided('count-hints', 'Hints and answer reveal', 'Both already offers Show written counts during performance. Hint timing, answer reveal, and recording corrections remain open.'),
     ],
