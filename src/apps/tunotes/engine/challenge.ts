@@ -7,6 +7,14 @@ export type ChallengeRules = Readonly<
   | { goal: 'timed'; seconds: number; scoring: 'adjusted' | 'correct'; correctOnly?: true }
   | { goal: 'target'; target: number; timeout: number; accuracyFloor: number; correctOnly?: true }
 >;
+// Only personal rounds with a known, consistent setup can inform other timed games.
+export interface Comparison {
+  input: string;
+  instrument: string | null;
+  offset: number | null;
+  signature: boolean;
+  expansion: number;
+}
 export type ChallengeEnd = 'completed' | 'timeout' | 'partial';
 export const defaultTimed = Object.freeze({ goal: 'timed', seconds: 60, scoring: 'adjusted' } satisfies ChallengeRules);
 export const defaultTarget = Object.freeze({ goal: 'target', target: 10, timeout: 120, accuracyFloor: 80 } satisfies ChallengeRules);
@@ -34,6 +42,7 @@ export function describeRules(rules: ChallengeRules) {
 /** Practice owns answers and feedback; this clock also excludes Ready and count-in. */
 export class Challenge extends Practice {
   readonly rules: ChallengeRules;
+  comparison?: Comparison;
   phase: 'ready' | 'countdown' | 'playing' = 'ready';
   end: ChallengeEnd | undefined;
   private readonly now: () => number;

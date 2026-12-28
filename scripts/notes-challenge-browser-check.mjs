@@ -261,15 +261,34 @@ async function race(page) {
   await reachDeadline(page,500);
   assert.equal(await lanes.last().locator('b').textContent(),'1.0');
   assert.ok((await lanes.last().boundingBox()).y < (await page.locator(staff).boundingBox()).y);
-  await reachDeadline(page,60000);
+  const progress = () => lanes.locator('.race-trail').evaluateAll(nodes => nodes.map(n => parseFloat(n.style.width)));
+  const before = await progress();
+  const next = (await printedNote(page,staff))[0].toLowerCase();
+  await page.keyboard.press(next === 'a' ? 'b' : 'a');
+  await reachDeadline(page,500);
+  assert.equal(await lanes.last().locator('b').textContent(),'0.5');
+  const after = await progress();
+  assert.ok(after.every((x,i) => x >= before[i]));
+  await button(page,'Pause').click();
+  const frozen = await progress();
+  await reachDeadline(page,12000);
+  assert.deepEqual(await progress(),frozen);
+  await button(page,'Resume').click();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await reachDeadline(page,51000);
+  assert.ok(await page.locator('.race-track.last-stretch').isVisible());
+  assert.ok((await progress()).every(x => x < 100));
+  assert.equal(await page.locator('.race-track').evaluate(n => n.getAnimations({subtree:true}).length),0);
+  await reachDeadline(page,9000);
   await page.locator('.race-finish[open]').waitFor();
+  assert.equal(Math.max(...await progress()),100);
   assert.equal(await page.locator('.race-step').count(),4);
-  assert.equal(await page.locator('.race-step.is-player span').textContent(),'1.00');
+  assert.equal(await page.locator('.race-step.is-player span').textContent(),'0.50');
   assert.equal(await page.evaluate(() => localStorage.getItem('tuno.buddy.v1')),null);
   await button(page,'See results').click();
   await button(page,'Race Again').click();
   await button(page,'Ready').waitFor();
-  evidence.push('Zoomies: race-only buddy, four lanes, correct note, podium and retry passed');
+  evidence.push('Zoomies: race-only buddy, four lanes, miss, pause, reduced motion, finish timing, podium and retry passed');
 }
 try {
   await mkdir('dist/validation',{recursive:true});

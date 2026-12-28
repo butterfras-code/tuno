@@ -14,7 +14,7 @@ import { acceptsFingering, acceptsKeyboard, fingeringFor, validFingering } from 
 import { Zoomies } from '../engine/zoomies.ts';
 import { arcadeInputs } from '../domain/input.ts';
 import { Challenge, validateRules } from '../engine/challenge.ts';
-import type { ChallengeRules, ChallengeEnd } from '../engine/challenge.ts';
+import type { ChallengeRules, ChallengeEnd, Comparison } from '../engine/challenge.ts';
 import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive.ts';
 import type { Learning } from '../engine/adaptive.ts';
 import { fitsStorage, catalogDefinitions, catalogInstrumentId, normalizePreset, presets, isWorking, unnamed, earlierFingerprint, fingerprint } from '../domain/presets.ts';
@@ -24,7 +24,7 @@ import { chromatic, keySignature, keyName, parsePitch, parseSpelledPitch, pitchC
 import type { ContinueAfter, Observation, Practice } from '../engine/practice.ts';
 export const STORAGE_KEY = 'tunotes:data:v1';
 export const MAX_BYTES = 5 * 1024 * 1024;
-export interface Result { version: 1; context: string; attempts: number; correct: number; first20: number; interrupted: boolean; at: number; activeMs: number; challenge?: { rules: ChallengeRules; end: ChallengeEnd; bestStreak: number; raceInput?: string }; preview?: { shown: boolean; skipped: boolean; completed: boolean } }
+export interface Result { version: 1; context: string; attempts: number; correct: number; first20: number; interrupted: boolean; at: number; activeMs: number; challenge?: { rules: ChallengeRules; end: ChallengeEnd; bestStreak: number; raceInput?: string; comparison?: Comparison }; preview?: { shown: boolean; skipped: boolean; completed: boolean } }
 export interface Context { fingerprint: string; version: 1; updated: number; notes: Record<string, Observation[]>; learning?: Learning }
 export interface Profile { id: string; name: string; results: Result[]; contexts: Context[]; adaptive?: boolean; preview?: boolean; defaultPresetId: string; unread?: { results: Unread[]; contexts: Unread[] } }
 export interface Snapshot { appId: 'tunotes'; schemaVersion: 7; profiles: Profile[]; customPresets: PresetSource[]; configuration: { remember: boolean; profileId: string | null; presetId: string; selfPaced: boolean; auto?: AutoSettings; continueAfter?: ContinueAfter; showKeySignature?: boolean }; unread?: Unread[] }
@@ -124,7 +124,7 @@ function result(value: unknown, validPresets: Set<string>): Result {
   const attempts = integer(r.attempts), correct = integer(r.correct,0,attempts);
   let challenge: Result['challenge'];
   if (r.challenge !== undefined) {
-    const c = object(r.challenge,['rules','end','bestStreak','raceInput']);
+    const c = object(r.challenge,['rules','end','bestStreak','raceInput','comparison']);
     const rules = validateRules(c.rules);
     if (!['completed','timeout','partial'].includes(String(c.end))) fail('Invalid Challenge outcome.');
     const end = c.end as ChallengeEnd, activeMs = integer(r.activeMs);
@@ -133,6 +133,15 @@ function result(value: unknown, validPresets: Set<string>): Result {
     if (c.raceInput !== undefined && (![...arcadeInputs,'trombone'].includes(string(c.raceInput,40)) ||
       rules.goal !== 'timed' || rules.seconds !== 60 || rules.scoring !== 'adjusted' || rules.correctOnly)) fail('Invalid race result.');
     challenge = { ...(typeof c.raceInput === 'string' ? {raceInput:c.raceInput} : {}), rules, end, bestStreak: integer(c.bestStreak,0,correct) };
+    if (c.comparison !== undefined) {
+      const s = object(c.comparison,['input','instrument','offset','signature','expansion']);
+      const input = string(s.input,40);
+      if (![...arcadeInputs,'trombone'].includes(input) || (input === 'mic') !== (s.offset !== null) ||
+          c.raceInput !== undefined && c.raceInput !== input) fail('Invalid comparison input.');
+      challenge.comparison = { input, instrument: s.instrument === null ? null : id(s.instrument),
+        offset: s.offset === null ? null : integer(s.offset,-128,128),
+        signature: boolean(s.signature), expansion: integer(s.expansion) };
+    }
   }
   const context = validateContext(string(r.context,10000),validPresets);
   if ((JSON.parse(context)[6] === 'challenge') !== Boolean(challenge)) fail('Challenge result needs rules and outcome.');
@@ -556,6 +565,7 @@ export class NotesStore {
     };
     if (session instanceof Challenge) {
       result.challenge = { rules: session.rules, end: session.end ?? 'partial', bestStreak: session.bestStreak };
+      if (session.comparison) result.challenge.comparison = session.comparison;
       if (session instanceof Zoomies) result.challenge.raceInput = session.raceInput;
     }
     const previous = this.roundResults.get(session);

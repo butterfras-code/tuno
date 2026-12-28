@@ -196,6 +196,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       resetGestures();
       queueMicrotask(() => {
         if (session && !play.hidden) {
+          if (session instanceof Challenge) checkComparison(session);
           if (incompatible(session.preset)) return;
           session.keepAnswerable();
           render(answers.chosenFingering?.instrument === 'trombone');
@@ -597,8 +598,18 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       presentedState = session.state;
     }
   };
+  function comparisonInput() {
+    const input = answers.getInputState();
+    return encodeInput(input.mode,input.selectedInstrument.value,answers.solfege.system);
+  }
+  function checkComparison(round: Challenge) {
+    const saved = round.comparison;
+    if (saved && (saved.input !== comparisonInput() || saved.offset !== (answers.micOffset ?? null) ||
+        saved.signature !== !!store.data.configuration.showKeySignature)) delete round.comparison;
+  }
   const persistOutcome = () => {
     if (!session) return;
+    if (session instanceof Challenge) checkComparison(session);
     const { answer, correct, pitch } = session.last!;
     const mic = 'kind' in answer && answer.kind === 'keyboard' && answer.matchOctave;
     const skipped = 'kind' in answer && answer.kind === 'unanswered';
@@ -745,10 +756,15 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const clock = pace === 'auto' ? autoClock.now : () => (listeningSince ?? performance.now()) - listeningMs;
       const solo = !activeRoom();
       const options = { inputFingering, microphone, canAnswer: answers.canAnswer, adaptive: useAdaptive, notes: context?.notes, learning: context?.learning };
-      const input = answers.getInputState();
-      session = rules && race ? new Zoomies(preset,encodeInput(input.mode,input.selectedInstrument.value,answers.solfege.system),options)
+      session = rules && race ? new Zoomies(preset,comparisonInput(),options)
         : rules ? new Challenge(preset, rules, () => performance.now(), Math.random, options)
         : new Practice(preset, pace === 'click', clock, Math.random, { ...options, liftForOpen: solo, continueAfter: pace, auto });
+      if (session instanceof Challenge && personal && soloChallenge() && rules?.goal === 'timed' &&
+          rules.seconds === 60 && rules.scoring === 'adjusted' && !session.rules.correctOnly) {
+        session.comparison = { input: comparisonInput(), instrument: preset.instrument ?? null,
+          signature: !!store.data.configuration.showKeySignature, offset: answers.micOffset ?? null,
+          expansion: session.savedLearning.expansionCount };
+      }
       field?.node.remove();
       field = race && session instanceof Zoomies ? race.begin(session,store.profile()?.results) : undefined;
       if (field) {

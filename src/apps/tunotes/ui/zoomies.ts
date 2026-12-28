@@ -1,9 +1,9 @@
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { raceTrack } from '../../../shared/ui/race-track.ts';
 import { buddies, chooseBuddy, getBuddy, resolveBuddy } from '../../../shared/theme/buddy.ts';
-import { community, companionNames } from '../../../shared/brand/names.ts';
+import { community, companionNames, names } from '../../../shared/brand/names.ts';
 import { portrait } from '../../../official/shared/ui/buddies.ts';
-import { entrants, performancePlan, racePace, type RaceResult, type Zoomies } from '../engine/zoomies.ts';
+import { entrants, opponents, racePace, type RaceResult, type Zoomies } from '../engine/zoomies.ts';
 import { fingerprint } from '../domain/presets.ts';
 
 export function raceSetup() {
@@ -27,11 +27,11 @@ export function raceSetup() {
     const buddy = el('img','race-buddy');
     buddy.src = portrait(player); buddy.alt = companionNames[player];
     const context = fingerprint(session.preset,session.adaptive,'challenge');
-    const pace = racePace(history ?? guest,context,session.raceInput);
+    const plans = opponents(racePace(history ?? guest,context,session.comparison));
     // A student can choose the cat, but opponents are always dogs.
-    const racers = entrants(player,buddies.filter(id => id !== 'Ollie')).map(id => ({
-      name: companionNames[id], image: portrait(id,true), player: id === player,
-      score: id === player ? () => session.score : performancePlan(pace),
+    const racers = entrants(player,buddies.filter(id => id !== 'Ollie')).map((id,i) => ({
+      name: companionNames[id], image: portrait(id,true), celebration: portrait(id), player: id === player,
+      score: id === player ? () => session.score : plans[i]!,
     }));
     const track = raceTrack(racers);
     let last = -1;
@@ -40,27 +40,30 @@ export function raceSetup() {
       const frame = Math.floor(elapsed / 250);
       if (last === frame) return;
       last = frame;
-      track.update(racers.map(r => r.score(elapsed)),pace * (1 - elapsed / session.limitMs));
+      track.update(racers.map(r => r.score(elapsed)),elapsed / session.limitMs);
     };
     return {node:track.node,buddy,update, finish(host: HTMLElement, results: () => void) {
       if (!history && session.qualified) {
         const {correct,attempts,interrupted,rules,raceInput,bestStreak} = session;
-        guest.push({context,correct,attempts,interrupted,challenge:{rules,raceInput,bestStreak,end:'completed'}});
+        guest.push({context,correct,attempts,interrupted,activeMs:session.activeMs,at:Date.now(),
+          challenge:{rules,raceInput,bestStreak,end:'completed',comparison:session.comparison}});
         if (guest.length > 100) guest.shift();
       }
       update();
       const dialog = el('dialog','race-finish ui-controls');
       dialog.setAttribute('aria-labelledby','race-title');
-      const title = el('h2','','Finish line'); title.id = 'race-title';
+      const title = el('h2','',names.zoomies + ' finish'); title.id = 'race-title';
       const podium = el('div','race-podium');
       const ranked = racers.map(r => ({...r,points:r.score(session.limitMs)})).sort((a,b) => b.points-a.points);
       for (const racer of ranked) {
         const place = ranked.findIndex(r => r.points === racer.points) + 1;
         const step = el('div','race-step'), image = el('img');
-        image.src = racer.image; image.alt = '';
+        image.src = racer.celebration; image.alt = '';
+        const rosette = el('b','',String(place));
+        rosette.setAttribute('aria-label','Place ' + place);
         step.classList.toggle('is-player',racer.player);
         step.style.setProperty('--place',String(place));
-        step.append(image,el('strong','',racer.player ? 'You' : racer.name),el('span','',racer.points.toFixed(2)),el('b','',String(place)));
+        step.append(image,el('strong','',racer.player ? 'You' : racer.name),el('span','',racer.points.toFixed(2)),rosette);
         podium.append(step);
       }
       const next = actionButton('primary','See results',() => dialog.close());
