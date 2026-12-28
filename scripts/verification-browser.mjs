@@ -12,22 +12,24 @@ export function activeBrowserOverrides(env) {
 
 export function selectedBrowserPlan(args = [], env = process.env) {
   validateBrowserChecks();
-  const engines = [], checks = [];
-  let build = false, fresh = false;
+  const engines = [], checks = [], first = [];
+  let build = false, fresh = false, wholeMachine = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--build') build = true;
     else if (arg === '--fresh') fresh = true;
-    else if (arg === '--engine' || arg === '--check') {
+    // For a computer that is only checking, such as the background service: as many checks at once as a release.
+    else if (arg === '--whole-machine') wholeMachine = true;
+    else if (arg === '--engine' || arg === '--check' || arg === '--first') {
       const value = args[++i];
       if (!value || value.startsWith('--')) throw Error(`Missing value for ${arg}`);
-      (arg === '--engine' ? engines : checks).push(value);
-    } else throw Error(`Unknown argument: ${arg}. Use --build, --fresh, --engine chromium|firefox, --check <registered filename>.`);
+      ({ '--engine': engines, '--check': checks, '--first': first })[arg].push(value);
+    } else throw Error(`Unknown argument: ${arg}. Use --build, --fresh, --whole-machine, --engine chromium|firefox, --check or --first <registered filename>.`);
   }
   const chosenEngines = engines.length ? [...new Set(engines)] : env.TUNO_BROWSER ? [env.TUNO_BROWSER] : undefined;
   const all = browserPlan(chosenEngines);
-  for (const file of checks) if (!all.some(item => item.file === file)) throw Error(`Unknown or unsupported check: ${file}`);
-  return { build, fresh, focused: Boolean(chosenEngines || checks.length || activeBrowserOverrides(env).length), plan: checks.length ? all.filter(item => checks.includes(item.file)) : all };
+  for (const file of [...checks, ...first]) if (!all.some(item => item.file === file)) throw Error(`Unknown or unsupported check: ${file}`);
+  return { build, fresh, wholeMachine, first, focused: Boolean(chosenEngines || checks.length || activeBrowserOverrides(env).length), plan: checks.length ? all.filter(item => checks.includes(item.file)) : all };
 }
 
 export function browserJobs(plan = browserPlan()) {

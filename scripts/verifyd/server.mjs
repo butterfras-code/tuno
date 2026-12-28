@@ -1,13 +1,15 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs';
 import { createServer as httpServer } from 'node:http';
 import { availableParallelism, hostname, totalmem } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { createDefaultRunner } from './runner.mjs';
+import { estimateSmartMinutes, inTurn, lastPassedSha, mayStart, usualMinutes, VALID_KINDS } from './turns.mjs';
 import {
   atomicWriteFile,
   atomicWriteJson,
@@ -23,18 +25,8 @@ import {
   validateEvidenceSegment,
 } from './store.mjs';
 
-export const VALID_KINDS = new Set([
-  'preview',
-  'smart',
-  'browser',
-  'classroom',
-  'full',
-  'dev-train',
-  'verify-only',
-  'classroom-only',
-]);
 
-const REMOTE_ELIGIBLE_KINDS = new Set(['smart', 'browser', 'classroom', 'verify-only', 'classroom-only']);
+const REMOTE_ELIGIBLE_KINDS = new Set(['quick', 'smart', 'browser', 'classroom', 'verify-only', 'classroom-only']);
 const MAX_JSON_BODY = 1024 * 1024;
 const MAX_EVIDENCE_BODY = 5 * 1024 * 1024;
 const DEFAULT_TAIL_BYTES = 16 * 1024;
@@ -102,14 +94,22 @@ function safeDecode(segment) {
   try { return decodeURIComponent(segment); } catch { return null; }
 }
 
-function defaultGitPollDev(repoPath) {
-  execFileSync('git', ['fetch', 'origin', 'dev'], { cwd: repoPath, stdio: 'ignore', timeout: 30_000 });
+// The fetch must not block: it now also runs during jobs, when other computers renew their leases here.
+async function defaultGitPollDev(repoPath) {
+  await promisify(execFile)('git', ['fetch', 'origin', 'dev'], { cwd: repoPath, timeout: 30_000 });
   const sha = execFileSync('git', ['rev-parse', '--verify', 'origin/dev^{commit}'], {
     cwd: repoPath,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   }).trim();
   return /^[a-f0-9]{40}$/i.test(sha) ? sha : null;
+}
+
+/** Whether another computer can fetch this commit. One this repository has never seen may be that computer's own. */
+export function commitIsPublished(repoPath, sha) {
+  const git = args => execFileSync('git', args, { cwd: repoPath, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 });
+  try { git(['cat-file', '-e', `${sha}^{commit}`]); } catch { return true; }
+  try { return git(['branch', '--remotes', '--contains', sha]).trim() !== ''; } catch { return true; }
 }
 
 function tokenMatches(expected, authHeader) {
@@ -216,6 +216,8 @@ export function createVerifydServer({
   previewHub,
   runner,
   gitPollDev = defaultGitPollDev,
+  isPublished = commitIsPublished,
+  estimateMinutes = estimateSmartMinutes,
   now = () => Date.now(),
 } = {}) {
   const dirs = ensureLayout(home);
@@ -235,6 +237,7 @@ export function createVerifydServer({
   let activeController = null;
   let pumping = false;
   let closing = false;
+  let pollingDev = false;
   let watchTimer = null;
   let keepaliveTimer = null;
   let leaseTimer = null;
@@ -311,6 +314,11 @@ export function createVerifydServer({
     return false;
   }
 
+  const computers = () => {
+    const ts = now();
+    return 1 + [...remoteWorkers.values()].filter(worker => worker.status === 'online' && !worker.paused && ts - worker.lastSeenMs <= effectiveLeaseMs).length;
+  };
+
   const snapshot = () => {
     const runningJobs = state.jobs.filter(job => job.status === 'running');
     const remoteRunning = runningJobs.filter(job => job.workerId && job.workerId !== 'local');
@@ -332,7 +340,7 @@ export function createVerifydServer({
       lastGreenDev: state.lastGreenDev,
       activeJob: activeJob ?? remoteRunning[0] ?? null,
       activeJobs: runningJobs,
-      queuedJobs: state.jobs.filter(job => job.status === 'queued').slice().reverse(),
+      queuedJobs: inTurn(state.jobs),
       recentJobs: state.jobs.slice(0, 50),
       previews: hub.list(),
       workers: getWorkersList(),
@@ -391,6 +399,7 @@ export function createVerifydServer({
       dashboardUrl,
       previewUrl,
       queuedAt: tsIso,
+      estimateMinutes: usualMinutes(kind),
       startedAt: null,
       finishedAt: null,
       elapsedMs: null,
@@ -492,7 +501,7 @@ export function createVerifydServer({
   }
 
   async function enqueueJob(input = {}) {
-    const kind = String(input.kind || 'preview');
+    const kind = String(input.kind || 'quick');
     if (!VALID_KINDS.has(kind)) {
       const err = new Error(`Invalid job kind "${kind}". Expected one of: ${[...VALID_KINDS].join(', ')}`);
       err.statusCode = 400;
@@ -521,7 +530,8 @@ export function createVerifydServer({
       supersedeRunning,
     });
 
-    const canSplit = (kind === 'full' || kind === 'dev-train') && hasAvailableRemoteWorker();
+    const fetchable = !sha || isPublished(repoPath, sha);
+    const canSplit = (kind === 'full' || kind === 'dev-train') && fetchable && hasAvailableRemoteWorker();
     if (canSplit) {
       const groupId = `grp-${primaryId}`;
       const classroomId = makeJobId();
@@ -594,7 +604,7 @@ export function createVerifydServer({
       };
     }
 
-    const pinnedToHub = kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only';
+    const pinnedToHub = !fetchable || kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only';
     const remoteEligible = REMOTE_ELIGIBLE_KINDS.has(kind) && !pinnedToHub;
     const job = makeJobRecord({
       id: primaryId,
@@ -618,6 +628,7 @@ export function createVerifydServer({
     persist();
     broadcast('job:queued', job);
     setImmediate(() => { void processQueue(); });
+    void improveEstimate(job);
 
     return {
       jobId: job.id,
@@ -630,6 +641,15 @@ export function createVerifydServer({
       previewUrl: job.previewUrl,
       supersededJobIds,
     };
+  }
+
+  /** Runs beside the queue, so that queueing stays instant. The usual time for the kind of job counts until then. */
+  async function improveEstimate(job) {
+    const minutes = await estimateMinutes(job, repoPath);
+    if (closing || minutes === null || job.status !== 'queued') return;
+    job.estimateMinutes = minutes;
+    persist();
+    broadcast('job:queued', job);
   }
 
   function scheduleGraceWake(delayMs) {
@@ -646,8 +666,8 @@ export function createVerifydServer({
     const idleRemote = hasAvailableRemoteWorker({ idleOnly: true });
     let shortestWait = null;
 
-    for (const job of state.jobs.slice().reverse()) {
-      if (job.status !== 'queued') continue;
+    for (const job of inTurn(state.jobs)) {
+      if (!mayStart(job, state.jobs, computers())) continue;
       if (job.preferRemote && (job.attempts || 0) === 0 && idleRemote) {
         const ageMs = ts - Date.parse(job.queuedAt || '');
         const remaining = Number.isFinite(ageMs) ? remoteClaimGraceMs - ageMs : remoteClaimGraceMs;
@@ -673,6 +693,7 @@ export function createVerifydServer({
         }
         activeJob = next;
         activeController = new AbortController();
+        next.base = lastPassedSha(next, state.jobs);
         next.status = 'running';
         next.phase = 'starting';
         next.workerId = 'local';
@@ -707,6 +728,11 @@ export function createVerifydServer({
         }
 
         const wasAborted = activeController.signal.aborted;
+        if (closing && wasAborted && !next.supersededBy && outcome?.status !== 'passed') {
+          // Stopping the service interrupts the job; it does not answer it. It runs again after the restart.
+          persist();
+          break;
+        }
         const finalStatus = wasAborted && outcome?.status !== 'passed'
           ? 'cancelled'
           : (outcome?.status || 'failed');
@@ -739,6 +765,20 @@ export function createVerifydServer({
     }
   }
 
+  function returnToHub(job, reason) {
+    job.status = 'queued';
+    job.phase = 'requeued';
+    job.workerId = null;
+    job.workerName = null;
+    job.leaseExpiresAt = null;
+    job.pinnedToHub = true;
+    job.preferRemote = false;
+    job.remoteEligible = false;
+    job.failoverReason = reason;
+    appendJobLog(job.id, `[verifyd] Re-queuing job onto hub local worker (attempt ${job.attempts}/${job.maxAttempts ?? maxJobAttempts}).\n`);
+    broadcast('job:queued', job);
+  }
+
   function checkLeases() {
     const ts = now();
     let changed = false;
@@ -768,17 +808,7 @@ export function createVerifydServer({
       }
 
       if ((job.attempts || 1) < (job.maxAttempts ?? maxJobAttempts)) {
-        job.status = 'queued';
-        job.phase = 'requeued';
-        job.workerId = null;
-        job.workerName = null;
-        job.leaseExpiresAt = null;
-        job.pinnedToHub = true;
-        job.preferRemote = false;
-        job.remoteEligible = false;
-        job.failoverReason = `Remote worker lease expired (${expiredWorker})`;
-        appendJobLog(job.id, `[verifyd] Re-queuing job onto hub local worker (attempt ${job.attempts}/${job.maxAttempts ?? maxJobAttempts}).\n`);
-        broadcast('job:queued', job);
+        returnToHub(job, `Remote worker lease expired (${expiredWorker})`);
       } else {
         job.status = 'failed';
         job.phase = 'failed';
@@ -840,10 +870,9 @@ export function createVerifydServer({
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
     }
 
-    const candidates = state.jobs
-      .slice()
-      .reverse()
-      .filter(job => job.status === 'queued' && job.remoteEligible && !job.pinnedToHub);
+    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub && mayStart(job, state.jobs, computers())
+      // A computer that has not been updated yet would fail a kind it does not know.
+      && (job.kind !== 'quick' || body.kinds?.includes?.('quick')));
     // Prioritize split legs marked preferRemote before general PR jobs.
     const next = candidates.find(job => job.preferRemote) ?? candidates[0] ?? null;
     if (!next) {
@@ -851,6 +880,7 @@ export function createVerifydServer({
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
     }
 
+    next.base = lastPassedSha(next, state.jobs);
     next.status = 'running';
     next.phase = 'claimed';
     next.workerId = worker.id;
@@ -867,13 +897,18 @@ export function createVerifydServer({
   }
 
   async function pollDevOnce() {
-    if (closing || activeJob || state.jobs.some(job => job.status === 'queued' || job.status === 'running')) return false;
+    // Queue dev beside other work so it gets its turn. One dev run at a time keeps its place in the queue;
+    // whatever merged meanwhile is picked up when it ends.
+    const devWaiting = state.jobs.some(job => ['queued', 'running'].includes(job.status) && [job.kind, job.groupKind].includes('dev-train'));
+    if (closing || pollingDev || devWaiting) return false;
     let polledSha;
+    pollingDev = true;
     try {
       polledSha = await gitPollDev(repoPath);
     } catch {
       return false;
-    }
+    } finally { pollingDev = false; }
+    if (closing) return false;
     if (!polledSha) return false;
     if (polledSha === state.lastGreenDev?.sha || polledSha === lastPolledDevSha) return false;
     lastPolledDevSha = polledSha;
@@ -1058,6 +1093,18 @@ export function createVerifydServer({
         }
 
         const finalStatus = ['passed', 'failed', 'cancelled'].includes(body.status) ? body.status : 'failed';
+        if (finalStatus === 'failed' && /^Unable to resolve git commit/.test(body.error || '') && job.attempts < (job.maxAttempts ?? maxJobAttempts)) {
+          const remote = remoteWorkers.get(workerId);
+          if (remote) {
+            remote.activeJobId = null;
+            broadcast('worker:updated', publicWorker(remote));
+          }
+          returnToHub(job, `${job.workerName || workerId} could not fetch the commit`);
+          persist();
+          setImmediate(() => { void processQueue(); });
+          sendJson(res, 200, { ok: true, job });
+          return;
+        }
         job.status = finalStatus;
         job.phase = finalStatus;
         job.finishedAt = new Date(now()).toISOString();
@@ -1386,6 +1433,10 @@ export function createVerifydServer({
     const leaseCheckInterval = Math.max(50, Math.min(2000, Math.floor(effectiveLeaseMs / 4)));
     leaseTimer = setInterval(() => { checkLeases(); }, leaseCheckInterval);
     leaseTimer.unref?.();
+
+    // Another computer keeps working through a restart here. Give it time to report before taking its job back.
+    for (const job of state.jobs) if (job.status === 'running') job.leaseExpiresAt = now() + effectiveLeaseMs;
+    if (state.jobs.some(job => job.status === 'queued')) setImmediate(() => { void processQueue(); });
 
     if (watchDev) {
       watchTimer = setInterval(() => { void pollDevOnce(); }, watchIntervalMs);

@@ -1,10 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { resolveEvidenceStore, validateEvidenceSegment } from './verifyd/store.mjs';
 
 const DEFAULT_URL = 'http://127.0.0.1:7777';
+
+/** The address in the service's own settings file, for shells that do not export it. */
+export function configuredUrl(file = join(homedir(), '.config/tuno-verifyd.env')) {
+  try { return /^\s*TUNO_VERIFYD_URL=["']?([^"'\s]+)/m.exec(readFileSync(file, 'utf8'))?.[1]; } catch { return undefined; }
+}
 
 function normalizeBaseUrl(raw) {
   return String(raw || DEFAULT_URL).replace(/\/+$/, '');
@@ -140,6 +147,50 @@ export async function syncEvidenceCache({
 }
 
 /**
+ * Waits for jobs and says how each went. A failed check ends the wait at once, with the end of its log, while the job
+ * goes on; `toEnd` waits for the whole job instead.
+ */
+async function waitForJobs(ids, { baseUrl, token, fetchImpl, stdout, pollMs, toEnd = false }) {
+  const waiting = new Set(ids);
+  const showLog = async id => {
+    const log = await fetchImpl(`${baseUrl}/api/jobs/${id}/log?tail=12000`, { headers: authHeaders(token) });
+    if (log.ok) stdout(await log.text());
+  };
+  let passed = true, misses = 0;
+  while (waiting.size) {
+    for (const id of [...waiting]) {
+      let res;
+      try { res = await fetchImpl(`${baseUrl}/api/jobs/${id}`, { headers: authHeaders(token) }); } catch { /* Restarting, perhaps. */ }
+      if (res?.status === 404) throw new Error(`The daemon no longer has job ${id}.`);
+      if (!res?.ok) {
+        if (++misses > 40) throw new Error(`The daemon at ${baseUrl} stopped answering while job ${id} was waiting.`);
+        continue;
+      }
+      misses = 0;
+      const job = await res.json();
+      const progress = job.progress ?? {};
+      if (!['passed', 'failed', 'cancelled'].includes(job.status)) {
+        if (toEnd || job.status !== 'running' || !progress.failed) continue;
+        const done = progress.passed + progress.failed;
+        stdout(`${job.kind} has a failure after ${done} of ${progress.total} checks, and is still running on ${job.workerName}.`);
+        for (const { check, tail } of progress.failures ?? []) stdout(`\n${check} failed${tail ? `:\n${tail}` : ''}`);
+        if (!progress.failures?.length) await showLog(id);
+        stdout(`\nStart on this now. Queueing a commit with the fix replaces this job. To wait for the rest instead: npm run verify:status -- ${id}`);
+        return false;
+      }
+      waiting.delete(id);
+      const minutes = job.elapsedMs ? ` in ${(job.elapsedMs / 60_000).toFixed(1)} minutes` : '';
+      stdout(`${job.kind} ${job.status}${minutes} on ${job.workerName || 'no computer'}: ${progress.passed ?? 0} passed, ${progress.reused ?? 0} of them reused, ${progress.failed ?? 0} failed${job.error ? `. ${job.error}` : ''}`);
+      if (job.status === 'passed') continue;
+      passed = false;
+      if (job.status === 'failed') await showLog(id);
+    }
+    if (waiting.size) await delay(pollMs);
+  }
+  return passed;
+}
+
+/**
  * Executes a `verifyd-client` command (`enqueue`, `status`, `cancel`, `sync-cache`).
  */
 export async function runClient(argv = [], {
@@ -147,6 +198,7 @@ export async function runClient(argv = [], {
   cwd = process.cwd(),
   fetchImpl = fetch,
   stdout = line => console.log(line),
+  pollMs = 3000,
 } = {}) {
   const [command = 'status', ...rest] = argv;
   const { values, positionals } = parseArgs({
@@ -166,17 +218,18 @@ export async function runClient(argv = [], {
       store: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
+      wait: { type: 'boolean', default: false },
     },
     strict: true,
   });
 
-  const baseUrl = normalizeBaseUrl(values.url || env.TUNO_VERIFYD_URL || DEFAULT_URL);
+  const baseUrl = normalizeBaseUrl(values.url || env.TUNO_VERIFYD_URL || configuredUrl() || DEFAULT_URL);
   const token = values.token ?? env.TUNO_VERIFYD_TOKEN ?? '';
 
   if (command === 'enqueue') {
     const git = detectGitContext(cwd);
     const payload = {
-      kind: values.kind || 'preview',
+      kind: values.kind || 'quick',
       branch: values.branch ?? git.branch ?? undefined,
       sha: values.sha ?? git.sha ?? undefined,
       ref: values.ref || undefined,
@@ -202,7 +255,12 @@ export async function runClient(argv = [], {
       stdout(`  Preview:   ${data.previewUrl}`);
       if (data.supersededJobIds?.length) stdout(`  Superseded: ${data.supersededJobIds.join(', ')}`);
     }
+    if (values.wait) data.passed = await waitForJobs(data.jobIds ?? [data.jobId], { baseUrl, token, fetchImpl, stdout, pollMs });
     return data;
+  }
+
+  if (command === 'status' && positionals[0]) {
+    return { passed: await waitForJobs([positionals[0]], { baseUrl, token, fetchImpl, stdout, pollMs, toEnd: true }) };
   }
 
   if (command === 'status') {
@@ -266,7 +324,8 @@ export async function runClient(argv = [], {
 
 if (import.meta.main) {
   try {
-    await runClient(process.argv.slice(2));
+    const result = await runClient(process.argv.slice(2));
+    if (result?.passed === false) process.exitCode = 1;
   } catch (err) {
     console.error(err.message || err);
     process.exitCode = 1;

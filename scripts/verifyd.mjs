@@ -10,7 +10,7 @@ Hub mode (default):
   --host <ip>                  Bind address (default: 127.0.0.1)
   --port <num>                 Daemon HTTP port (default: 7777)
   --tailscale                  Auto-detect local Tailscale IPv4 (100.64.0.0/10)
-  --watch-dev                  Poll origin/dev while idle and run dev-train
+  --watch-dev                  Poll origin/dev and queue dev-train for new commits
   --watch-interval <seconds>   Poll interval for --watch-dev (default: 60)
   --lease-ms <ms>              Remote worker lease timeout (default: 30000)
   --preview-port-start <num>   First preview port (default: 7801)
@@ -153,7 +153,7 @@ if (values.worker) {
   console.log(`  evidence: ${evidenceStore}`);
   console.log(`  previews: ports ${previewPortStart}-${previewPortEnd} on ${started.host}`);
   console.log(`  lease timeout: ${leaseMs}ms`);
-  if (values['watch-dev']) console.log(`  watch-dev: polling origin/dev every ${Math.max(5, watchIntervalSeconds)}s when idle`);
+  if (values['watch-dev']) console.log(`  watch-dev: polling origin/dev every ${Math.max(5, watchIntervalSeconds)}s`);
   if (token) console.log('  auth: bearer token required on mutating/worker endpoints');
   if (ghStatus) console.log('  github: reporting commit statuses via gh api');
 

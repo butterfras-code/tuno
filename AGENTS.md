@@ -33,6 +33,14 @@ Use the tUno Development project in Plane (`TUNODEVELO`) as the shared backlog a
 
 Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For fast local iteration on a diff, use `npm run check:smart` (supports `--base <ref>`, `--dry-run`, `--fresh`, and `--all-engines`; defaults to Chromium and reuses `Evidence` caches). For full application checks, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
 
+On the maintainer's computers, let [the verification daemon](docs/verification-daemon.md) run browser checks and class rehearsals instead of running suites by hand, which competes with it for the same computer.
+
+- **While working:** commit, push if you may, then run `npm run verify:bg -- --wait` as a background command and carry on with the next step. This quick check takes a few minutes and covers only what is closest to your latest changes. It returns as soon as a check fails, with the end of its log.
+- **Once, when the branch is ready to merge into `dev`:** run `npm run verify:bg -- --kind smart --wait`, which covers everything the branch affects. Merge only after it passes. Do not run it after every commit.
+- **Everything** runs by itself after merges into `dev`, and before a release.
+
+Use `npm run verify:status` to see the queue. If the daemon does not answer, use `npm run check:smart`. Never restart it or cancel another branch's job without the maintainer's OK.
+
 ## Teaching and learning
 
 Before changing student input, exercise generation, feedback, rewards or buddy behavior, read the [Pedagogical Design Canon](docs/pedagogy.md). Check the behavior catalog before simplifying an unusual interaction. Preserve productive struggle and cite relevant decision IDs in the PR. If a change would alter documented teaching intent, get explicit maintainer approval and update the canon with the change.

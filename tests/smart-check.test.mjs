@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { rehearsals } from '../classroom/rehearse.mjs';
 import { browserChecks } from '../scripts/browser-checks.mjs';
-import { parseSmartCheckArgs, planSmartCheck, selectBrowserChecks, selectClassroomRehearsals } from '../scripts/smart-check.mjs';
+import { closestChecks, parseSmartCheckArgs, planSmartCheck, selectBrowserChecks, selectClassroomRehearsals } from '../scripts/smart-check.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -36,11 +36,12 @@ test('smart-check fallback references only active browser checks and real classr
 });
 
 test('parseSmartCheckArgs handles flags and comma-separated files', () => {
-  assert.deepEqual(parseSmartCheckArgs(['--base', 'dev', '--dry-run', '--fresh', '--all-engines', '--files', 'src/board/main.ts, docs/a.md']), {
+  assert.deepEqual(parseSmartCheckArgs(['--base', 'dev', '--dry-run', '--fresh', '--all-engines', '--whole-machine', '--files', 'src/board/main.ts, docs/a.md']), {
     base: 'dev',
     dryRun: true,
     fresh: true,
     allEngines: true,
+    wholeMachine: true,
     files: ['docs/a.md', 'src/board/main.ts'],
   });
   assert.throws(() => parseSmartCheckArgs(['--base']), /Missing value/);
@@ -152,4 +153,14 @@ test('shared music code used by the class server selects class rehearsals', () =
   const selected = selectClassroomRehearsals(process.cwd(), ['src/music/counting/plan.ts']);
   for (const name of ['submission-smoke.mjs', 'refinement-test.mjs', 'class-actions-test.mjs']) assert.ok(selected.includes(name), name);
   assert.deepEqual(selectClassroomRehearsals(process.cwd(), ['src/worksheets/pdf.ts']), []);
+});
+
+test('the checks most specific to a change come first', () => {
+  const broad = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(closestChecks([{ checks: broad }, { checks: ['c'] }, { checks: ['b'], weight: 2 }]), ['b', 'c']);
+  assert.deepEqual(closestChecks([{ checks: broad }]), [], 'nothing stands out');
+  assert.deepEqual(closestChecks([]), []);
+  const { checks, closest } = selectBrowserChecks(repoRoot, ['scripts/drummer-browser-check.mjs', 'src/apps/rhythm-walk/main.ts'], { store: '/none' });
+  assert.equal(closest[0], 'drummer-browser-check.mjs');
+  assert.ok(closest.length <= 8 && closest.every(name => checks.includes(name)));
 });
