@@ -86,6 +86,14 @@ try {
         move('beg',65);
         move('rest',460);
         check(shape()===resting,'interrupted return drift');
+        // At 450 ms the near hind paw bears weight. The ground directly
+        // under the hock should be clear, with only the toes touching down.
+        press('attention');
+        for(let i=0;i<90;i++)window.advanceFrame();
+        const hind=document.querySelector('#scene #near-haunch > path');
+        check(hind?.isPointInFill(new DOMPoint(360,620)),'missing hock');
+        check(hind.isPointInFill(new DOMPoint(315,706)),'missing hind paw');
+        check(!hind.isPointInFill(new DOMPoint(367,706)),'flat heel under hock');
         return {samples,maximum};
       });
       console.log(engine.name(),stats);

@@ -1,3 +1,4 @@
+import { departure } from '../storybook/departure.js';
 // Yard Guard. She watches the tree with both ears, barks, runs out of puff, sees stars, and is very pleased when the yard is safe.
 import { bump, clamp, ease, full, span } from '../storybook/napper.js';
 import { INK, f1 } from './ink.js';
@@ -63,7 +64,8 @@ export const GONE = 3300;
 export function leaves(t, clock = 0) {
   const swap = clamp((t - UP - 160) / 70),
     go = Math.max(0, t - AWAY),
-    x = go < 420 ? (SPEED * go * go) / 840 : SPEED * (go - 210),
+    { phase, plant, x: travel } = departure(go, SPEED / BODY, GAITS.trot.length, GAITS.trot.down, 0.44),
+    x = BODY * travel,
     run = span(go, 0, 300);
   const seated = guard({
     dizzy: span(t, 120, 380) * (1 - span(t, UP - 260, UP - 60)),
@@ -73,7 +75,7 @@ export function leaves(t, clock = 0) {
   });
   const walker = runner({
     gait: 'trot',
-    phase: x / (GAITS.trot.length * BODY),
+    phase, plant: go > 0 ? plant : null,
     rest: 1 - run,
     sit: 0.62 * (1 - span(t, UP + 150, UP + 400)),
     tailSwing: 5 * run * Math.sin(clock / 130),

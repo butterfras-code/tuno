@@ -101,18 +101,18 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     root.append(home);
     return cleanup(mountClassWarmup(home, session.store, () => !!room?.state?.classMode?.paused));
   }
-  async function studentRange(name: string) {
-    let range = personalRange(session!.store);
+  async function studentRange(name: string, written = false) {
+    let range = personalRange(session!.store, written);
     if (!range) {
       reportStudentStatus('choosing-range', mountingRound);
       root.append(home);
-      range = await new Promise<RangeSelection>(resolve => home.append(chooseClassRange(session!.store,'Open '+name,resolve,!!mode?.collective)));
+      range = await new Promise<RangeSelection>(resolve => home.append(chooseClassRange(session!.store,'Open '+name,resolve,!!mode?.collective,written)));
     }
     return range;
   }
   async function launchRange(assigned: RangeSelection, name: string) {
-    if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') return validateRange(assigned);
-    const range = await studentRange(name);
+    if (room?.role === 'projector' || mode?.rangePolicy !== 'personal') return validateRange(assigned,false,undefined,true);
+    const range = await studentRange(name,true);
     return {...range,adaptive:assigned.adaptive,showKeySignature:assigned.showKeySignature};
   }
   if (mode?.relay && room) {

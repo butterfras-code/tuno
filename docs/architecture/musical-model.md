@@ -34,7 +34,7 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 
 `notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental is refused everywhere except in [version 2 saved ranges](range-collections.md#version-2), which have their own reader.
 
-Not included yet: saving or sending double accidentals, minor scales, and spelled instrument intervals in the catalog.
+Not included yet: sending double accidentals, minor scales, and spelled instrument intervals in the catalog.
 
 ## Printed signs
 
@@ -68,7 +68,7 @@ G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ 
 - **`printedSignature()` places them** for every staff and for worksheets. Each letter keeps its usual line or space in each clef. A double flat gets 14 more units, because it reaches further left. The 15 ordinary signatures print exactly as before.
 - **Moving prefers ordinary keys** (R21) and **a chosen spelling stays** (R22).
 - **Note choices follow a respelling.** Removing G from A♭ major removes F𝄪 from G♯ major. The note editor shows a row for double signs only when the key or a choice uses one.
-- **It is saved, not sent.** Saved work, history and backups hold one as a [version 2 range](range-collections.md#version-2). `fitsStorage()` is false for these keys, even for three notes without a double sign: version 1 cannot hold them. `normalizePreset()` still refuses them, so links and class messages cannot contain one.
+- **It is saved, and not sent yet.** Saved work, history and backups hold one as a [version 2 range](range-collections.md#version-2). `fitsStorage()` is false for these keys, even for three notes without a double sign: version 1 cannot hold them. `normalizePreset()` still refuses them, so games cannot contain one. Practice and Challenge [read one from a link or class](range-collections.md#sending).
 - **Custom edits version 1 ranges**, so `storedSource()` opens it with the ordinary key and the same sounds. It does the same for a saved version 2 range, says so, and leaves the saved range alone.
 
 ## Names on screen and in speech
@@ -130,7 +130,7 @@ What was made earlier keeps working:
 | A link or QR code | Opens with exactly the notes it was sent with |
 | A Yard Guard link | Same format and growth steps. The game adds the key’s own notes when it plays |
 
-**Class Mode still sends the everyday names only.** An open page from before this change refuses a range with E♯. `classNotes()` in `sharing.ts` leaves the four notes out, the teacher sees “Class Mode leaves out E♯ for now.”, and the class server applies the same rule. C♭ major is refused with a reason, as before. Joined pages now [say which notes they read](class-formats.md). The function stays until the maintainer approves sending complete keys. A student’s own range stays on the student’s device and is complete.
+**Class Mode sends the whole key**, including C♭ major. A page that cannot read these notes is [held and updated](class-formats.md). It never gets a shorter range. Before December 2026 a class got the everyday names only, and the teacher read which notes were left out. [Sending can be turned off](range-collections.md#sending). Then these keys are refused with a reason.
 
 ## Contextual answers
 
@@ -148,11 +148,11 @@ What was made earlier keeps working:
 
 ## One accidental at a time
 
-Every link, class message and version 1 range holds at most one sharp or flat, and so does every history record that tUno writes. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing and running exercises have had theirs: a `Preset` pool, a question and an answer use the wider `Spelling`. Storage has not. `storable()` and `fitsStorage()` stand between them: a range with 𝄪 or 𝄫, or in a key past seven signs, can be played, and is never saved, recorded or sent. `openSaved()` is the one reader for such a range, and only for the student’s own storage.
+Every game message and version 1 range holds at most one sharp or flat. **Do not widen the `Accidental` type to add double accidentals.** When we tried, the compiler reported one line, every test passed, and F𝄪 was labelled, stored and drawn as F. Each consumer needs its own reviewed change. Drawing and running exercises have had theirs: a `Preset` pool, a question and an answer use the wider `Spelling`. Storage has not. `storable()` and `fitsStorage()` stand between them: a range with 𝄪 or 𝄫, or in a key past seven signs, can be played, and only a [version 2 range](range-collections.md#version-2) can hold it. `openSaved()` is the one reader for that, from saved work, a link or a class.
 
-`tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages do not. They refuse it.
+`tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages refuse what they do not know.
 
-[Ranges with individual note choices](range-collections.md) are the first new format, in two versions. Version 2 adds 𝄪, 𝄫 and keys past seven signs. This release reads both. Nothing writes or sends either.
+[Ranges with individual note choices](range-collections.md) are the first new format, in two versions. Version 2 adds 𝄪, 𝄫 and keys past seven signs. This release reads both. Chromatic Tug writes both. [Links and classes](range-collections.md#sending) carry version 1, and read version 2 before anything sends it.
 
 ## Safety net
 
@@ -161,9 +161,11 @@ Every link, class message and version 1 range holds at most one sharp or flat, a
 | `tests/musical-model-recordings.test.ts` | Notes, history IDs, expansion, eligibility and seeded sequences for every card. All keys and policies. A saved backup and links |
 | `tests/musical-model-rules.test.ts` | R1–R20, impossible ranges, transposition and octaves |
 | `tests/musical-model-boundaries.test.ts` | The one-accidental contract, staff descriptions, exercise names, and known defects labelled as defects |
+| `tests/catalog-history.test.ts` | Links, assignments and progress when a [built-in range changes](range-collections.md#when-a-built-in-range-changes) |
 | `tests/tunotes-unread.test.ts` | Saved work this version cannot read survives play, save, reload, export, import and a second tab |
-| `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, nothing sent |
-| `tests/saved-range-v2.test.ts` | Version 2 ranges: hand-written notes, one stored form, refusal, mixed and damaged records, two tabs, failed import, nothing sent |
+| `tests/tunotes-collections.test.ts` | Ranges with individual note choices: exact notes, safe refusal, no growth, sent whole |
+| `tests/sent-ranges.test.ts` | A received range: no Open at the start of Practice or Uno Says, no fingering or mic pitch twice in a row |
+| `tests/saved-range-v2.test.ts` | Version 2 ranges: hand-written notes, one stored form, refusal, mixed and damaged records, two tabs, failed import, read from links and classes, sent only with the switch on |
 | `scripts/notes-written-ranges-browser-check.mjs` | Version 2 ranges on screen: Practice, Custom, My Presets, games, backup |
 | `scripts/tug-releases-rehearsal.mjs` | What earlier releases do with ranges saved from Chromatic Tug. Run by hand; not in the suite |
 | `scripts/saved-range-releases-rehearsal.mjs` | What an older release does with a version 2 range. Run by hand; not in the suite |

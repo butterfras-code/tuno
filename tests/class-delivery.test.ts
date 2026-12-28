@@ -7,9 +7,12 @@ import { readFileSync } from 'node:fs';
 import { classRoom, ordinaryClass, type Examples, type Frame, type Page } from './class-room.ts';
 import { range } from './musical-model-support.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
-import { spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { pitchLabel, spelling } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
+import { openSaved, storedForm } from '../src/apps/tunotes/domain/saved-range.ts';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
+import { captureYardRange } from '../src/apps/tunotes/yard-sharing.ts';
+import { sending } from '../src/shared/sharing/sending.ts';
 import { classFormats } from '../src/shared/classroom/formats.ts';
 import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.ts';
 // @ts-expect-error classroom/worker.js is plain JS without a declaration file.
@@ -19,7 +22,8 @@ import { newRelay, relayCommand, relayTimeout, relayView } from '../classroom/ho
 
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/classroom/baseline-82e9a5a.json', import.meta.url), 'utf8')) as
   { activities: Examples; messages: Record<string, string[]> };
-const collected = normalizePreset(range('C', { collection: { version: 1, linked: true, include: ['F♯'], exclude: ['B'] } })), sharp = normalizePreset(range('F#'));
+const collected = normalizePreset(range('C', { collection: { version: 1, linked: true, include: ['F♯'], exclude: ['B'] } })), sharp = normalizePreset(range('F#')), flat = normalizePreset(range('Cb'));
+const doubles = openSaved(storedForm(range('F#', { id: 'custom-shared', range: ['F#4', 'F#5'], collection: { version: 1, linked: true, include: ['F𝄪'], exclude: ['B'] } })));
 const notes = (preset: typeof collected, mode = 'practice') => ({ mode, ranges: [captureRange(preset, false, true)], pace: 'instant', intro: false, rules: { goal: 'timed', seconds: 60, scoring: 'adjusted' }, format: 'turns' });
 const relay = (preset: typeof collected) => ({ players: 2, seats: [{ ...gameNotes(preset, 'names'), instrument: '' }], showKeySignature: false, speed: 'Steady' });
 const memory = (preset: typeof collected) => ({ range: gameNotes(preset, 'names'), showKeySignature: false, micOffset: '0' });
@@ -33,10 +37,10 @@ test('ordinary classes send baseline pages exactly the messages that they alread
     assert.equal(page.errors.some(text => text.includes('Refresh')), false);
   });
   // A field that is new, renamed or gone is a change in format, even if no setting changed.
-  for (const [role, fields] of Object.entries(messages)) assert.deepEqual(fields, [...baseline.messages[role]!, '.classMode.reads'].sort(), role);
+  for (const [role, fields] of Object.entries(messages)) assert.deepEqual(fields, [...baseline.messages[role]!, '.classMode.reads', ...(role === 'teacher' ? ['.classMode.sends'] : [])].sort(), role);
 });
 
-/** Puts a round in the room as if class sending were allowed. The safeguards still refuse to launch these. */
+/** Puts a round in the room without a launch, as if another release had started it. */
 async function plant(room: any, round: object) {
   const state = { ...room.load(), mode: 'practice', collective: false, prompt: null, relay: null, settings: null, yard: null, exercise: null, rangePolicy: 'assigned', open: false, round: crypto.randomUUID(), ...round };
   room.save(state);
@@ -46,6 +50,7 @@ async function plant(room: any, round: object) {
 const rounds: Record<string, object> = {
   'range with note choices': { settings: notes(collected) },
   'live practice with note choices': { settings: notes(collected), collective: true, prompt: { id: 1, pitch: collected.pool[0], clef: 'treble', key: collected.key, keyless: false, signature: true, answer: 'C' } },
+  'range with double sharps': { settings: notes(doubles) },
   'live challenge in F♯ major': { mode: 'challenge', settings: notes(sharp, 'challenge'), collective: true },
   'Uno Says in F♯ major': { mode: 'memory', settings: memory(sharp) },
   'Uno Says with note choices': { mode: 'memory', settings: memory(collected) },
@@ -144,13 +149,76 @@ test('an older teacher page cannot start what it could not run, and keeps its cl
   assert.equal(student.view.classMode.mode, 'practice'); assert.equal(old.view.classMode.held, undefined);
   await old.send('end'); assert.equal(student.closed, 4001);
 });
-test('the safeguards still refuse to launch or show ranges with individual note choices', async () => {
-  const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), round = teacher.view.round;
+const yard = (preset: typeof collected) => ({ timerMode: '2m', input: 'names', expansionModel: 'yard-v1', muted: false, range: captureYardRange(preset, 'names', false, true) });
+const launches: [string, string, object, boolean][] = [
+  ['practice', 'notes', notes(collected), false], ['practice', 'notes', notes(collected), true], ['practice', 'notes', notes(sharp), true], ['practice', 'notes', notes(flat), false],
+  ['challenge', 'notes', notes(collected, 'challenge'), true], ['challenge', 'notes', notes(flat, 'challenge'), true],
+  ['memory', 'arcade', memory(collected), false], ['memory', 'arcade', memory(flat), false], ['yard-guard', 'yard', yard(collected), false], ['yard-guard', 'yard', yard(sharp), false],
+  ['hot-dog', 'arcade', relay(collected), false], ['hot-dog', 'arcade', relay(sharp), true],
+];
+const has = (view: Frame, field: string) => view.classMode[field];
+test('launches and demos deliver complete keys and note choices to every page that reads them, now, after a reconnect and to a late joiner', async () => {
+  for (const [activity, field, settings, collective] of launches) {
+    const about = `${activity} ${JSON.stringify(settings).slice(0, 120)}`;
+    const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), wall = await c.projector(), projector = await c.connect('projector', wall, classFormats);
+    const student = await c.connect('student', undefined, classFormats), stale = await c.connect('student');
+    await teacher.send('projectorDemo', { activity, settings });
+    assert.deepEqual(projector.view.classMode.projectorDemo.settings, settings, about);
+    await teacher.send('clearProjectorDemo');
+    await teacher.send('launch', { activity, rangePolicy: 'assigned', collective, settings });
+    assert.deepEqual(teacher.errors, [], about);
+    student.close(); const back = await c.connect('student', student.token, classFormats), late = await c.connect('student', undefined, classFormats), tab = await c.connect('teacher', c.token, classFormats);
+    for (const page of [teacher, tab, student, back, late]) assert.deepEqual(has(page.view, field), settings, about);
+    // In live rounds the projector shows the question or the scoreboard.
+    if (!collective || activity === 'challenge') assert.deepEqual(has(projector.view, field), settings, about);
+    else if (activity === 'practice') assert.deepEqual(projector.view.classMode.prompt.pitch, c.room.load().prompt.pitch);
+    assert.equal(back.view.name, student.view.name);
+    if (collective && activity === 'practice') assert.ok((settings as ReturnType<typeof notes>).ranges[0]!.pool.includes(pitchLabel(c.room.load().prompt.pitch)));
+    // The stale page keeps its seat, gets no music, and nobody calls it absent.
+    const seat = teacher.view.roster.find((item: Frame) => item.name === stale.view.name);
+    if (requiredFormats(settings).length) { assert.ok(seat.held, about); assert.equal(has(stale.view, field), undefined); assert.equal(seat.connected, true); }
+    const updated = await c.connect('student', stale.token, classFormats);
+    assert.deepEqual(has(updated.view, field), settings); assert.equal(updated.view.name, stale.view.name);
+    await teacher.send('end');
+  }
+});
+test('the teacher’s page learns what this class server sends, and nobody else is told', async () => {
+  const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), old = await c.connect('teacher', c.token), student = await c.connect('student', undefined, classFormats);
+  assert.deepEqual(teacher.view.classMode.sends, ['uncommon-names-1', 'range-collection-1']);
   await teacher.send('launch', { activity: 'practice', rangePolicy: 'assigned', settings: notes(collected) });
-  await teacher.send('projectorDemo', { activity: 'practice', settings: notes(collected) });
-  assert.equal(teacher.errors.length, 2); assert.equal(c.room.load().round, round); assert.equal(c.room.load().projectorDemo, null);
-  await teacher.send('launch', { activity: 'practice', rangePolicy: 'assigned', settings: notes(sharp) });
-  assert.equal(JSON.stringify(teacher.view.classMode.notes.ranges[0].pool).includes('E♯'), false);
+  assert.ok(old.view.classMode.held); assert.deepEqual(old.view.classMode.sends, teacher.view.classMode.sends, 'a held tab too');
+  assert.equal(student.view.classMode.sends, undefined);
+});
+test('turning sending off stops new launches with a reason, and an open room goes on', async t => {
+  t.after(() => { sending.completeKeys = sending.noteChoices = true; });
+  for (const [activity, field, settings, collective] of launches) {
+    sending.completeKeys = sending.noteChoices = true;
+    const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), student = await c.connect('student', undefined, classFormats), stale = await c.connect('student');
+    await teacher.send('launch', { activity, rangePolicy: 'assigned', collective, settings });
+    sending.completeKeys = sending.noteChoices = false; // The next release starts while this room is open.
+    const back = await c.connect('student', student.token, classFormats), late = await c.connect('student', undefined, classFormats), old = await c.connect('student', stale.token);
+    await teacher.send('pause'); await teacher.send('resume');
+    for (const page of [teacher, student, back, late]) assert.deepEqual(has(page.view, field), settings, activity);
+    assert.equal(!!old.view.classMode.held, requiredFormats(settings).length > 0 || activity === 'hot-dog' && collective, 'the gate stays');
+    if (collective && activity === 'practice') { const { id } = c.room.load().prompt; await teacher.send('nextNote', { prompt: id }); assert.equal(student.view.classMode.prompt.id, id + 1); }
+    const round = c.room.load().round, refused = field === 'notes' || requiredFormats(settings).includes('range-collection-1');
+    for (const action of ['launch', 'projectorDemo']) {
+      const before = teacher.errors.length;
+      await teacher.send(action, { activity, rangePolicy: 'assigned', collective, closeCurrent: true, settings });
+      if (refused) assert.match(teacher.errors.slice(before).join(), /right now\. Choose another range\./, activity);
+      else assert.equal(teacher.errors.length, before, 'games always sent these keys');
+      if (refused) assert.equal(c.room.load().round, round, 'the class keeps its activity');
+    }
+    await teacher.send('launch', { activity: 'practice', rangePolicy: 'assigned', closeCurrent: true, settings: notes(defaultPreset) });
+    assert.equal(old.view.classMode.mode, 'practice'); assert.equal(old.view.classMode.held, undefined);
+    await teacher.send('end');
+  }
+});
+test('double sharps and flats are refused until their switch is on', async () => {
+  const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), round = teacher.view.round;
+  for (const action of ['launch', 'projectorDemo']) await teacher.send(action, { activity: 'practice', rangePolicy: 'assigned', settings: notes(doubles) });
+  assert.deepEqual(teacher.errors, Array(2).fill('These notes can’t be shared yet. Choose a range without double sharps or flats.'));
+  assert.equal(c.room.load().round, round); assert.equal(c.room.load().projectorDemo, null);
 });
 test('checking formats writes nothing to the room', async () => {
   const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), old = await c.connect('student');

@@ -1,7 +1,8 @@
 import { community } from '../brand/names.ts';
 import { activeRoom } from '../classroom/connection.ts';
 import { el } from '../ui/components.ts';
-import { activityUrl, ordinaryUrl, requireSendable } from './activity-link.ts';
+import { activityUrl, ordinaryUrl } from './activity-link.ts';
+import { requireSendable } from './sending.ts';
 import type { ActivityAdapter, ActivityLink } from './activity-link.ts';
 import './sharing.css';
 

@@ -27,7 +27,7 @@
   <ellipse cx="197" cy="298" rx="24" ry="25" fill="url(#daisy-expectant-light)"/>
   <ellipse cx="208" cy="349" rx="24" ry="13" fill="url(#daisy-expectant-shadow)"/>
   <path fill="#ffcc7c" d="M179 301Q192 258 226 281Q197 268 179 301"/>
-  <g id="daisy-expectant-hind-paw-left" transform="translate(111 368) rotate(-4) scale(0.86)" data-pivot="0 -10">
+  <g id="daisy-expectant-hind-paw-left" transform="translate(116 365) rotate(-4) scale(0.86)" data-pivot="0 -10">
    <path fill="url(#daisy-expectant-fold)" d="M-19 1Q-19-11-10-15Q0-19 12-14Q20-8 19 3Q18 12 10 12Q3 16-5 13Q-21 15-19 1Z"/>
    <path fill="#45281b" d="M-9-16C-27-8-23 18-6 14Q2 18 11 13C26 13 22-9 10-15C20-7 21 11 10 11Q1 15-5 12C-21 14-21-6-9-16"/>
    <path fill="#9c5029" d="M-18 0Q-12 10-6 7Q3 12 9 7Q14 8 18 1Q18 12 10 11Q3 15-5 12Q-18 14-18 0"/>

@@ -167,7 +167,7 @@ export async function buildSuite(dev, sourceUrl, tugOpen = false) {
   const names = [...new Set([...boardFiles, ...suiteChunks, ...Object.keys(release.apps.rhythm.checksums).filter(name => name !== 'sw.js').map(name => 'rhythm/' + name), 'manifest.webmanifest', 'index.html', 'launcher.js', 'launcher.css', 'arcade/index.html', 'tone/index.html', 'tempo/index.html', ...Object.keys(release.apps.tuno.checksums).filter(name => name !== 'sw.js').map(name => 'tune/' + name)])];
   const integrity = Object.fromEntries(await Promise.all(names.map(async name => [name, 'sha256-' + createHash('sha256').update(await readFile(new URL(name, out))).digest('base64')])));
   const worker = (await addSharedFonts(await readFile(new URL('../src/distribution/service-worker.js', import.meta.url), 'utf8'), ''))
-    .replaceAll('__APP_ID__', 'suite').replace('__BUILD_VERSION__', version).replace('__EXCLUDED_PATHS__', JSON.stringify(['notes/', 'prototypes/'])).replace('__RESOURCE_INTEGRITY__', JSON.stringify(integrity));
+    .replaceAll('__APP_ID__', 'suite').replace('__BUILD_VERSION__', version).replace('__EXCLUDED_PATHS__', JSON.stringify(['notes/', 'prototypes/', 'watch/'])).replace('__RESOURCE_INTEGRITY__', JSON.stringify(integrity));
   // A new root registration can replace the retirement worker before it activates.
   // Retire only the old root tUno cache after all of its existing clients close.
   const retirement = `self.addEventListener('activate', event => event.waitUntil((async () => {

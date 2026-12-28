@@ -4,9 +4,10 @@ import type { ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { commonNotes, restoreInstrument, matchingCatalogPreset, normalizePreset, generatedPresetName, presets, selectedPitches } from './domain/presets.ts';
 import type { Preset, PresetSource } from './domain/presets.ts';
 import { refuseLater } from './domain/collection.ts';
+import { isVersion2, openSaved, storedForm } from './domain/saved-range.ts';
 import { movableReady } from './domain/solfege.ts';
 import { expansionPlan } from './engine/adaptive.ts';
-import { pitchLabel, parsePitch, spelling, storable } from './domain/notation.ts';
+import { pitchLabel, parsePitch } from './domain/notation.ts';
 import { defaultTimed, validateRules } from './engine/challenge.ts';
 import type { ChallengeRules } from './engine/challenge.ts';
 import type { Format } from './engine/multiplayer.ts';
@@ -25,20 +26,30 @@ export interface NotesActivity {
 const sourceKeys = ['drill','id','name','clef','range','content','key','keyless','exactRange','accidentals','ledgerBelow','ledgerAbove','editorVersion','modifiers','availableClefs','endpointClefs','collection','instrument','expansion'];
 /** One resolved value for built-ins, custom selections, and incoming links. */
 export function resolveSharedPreset(source: PresetSource, legacySpellings = false): Preset {
+  if (isVersion2(source)) return openSaved(source);
   const normalized = normalizePreset(source,{legacySpellings});
   return matchingCatalogPreset(normalized) ?? normalized;
 }
 export function portableSource(preset: Preset): PresetSource {
   const source = Object.fromEntries(sourceKeys.filter(k => preset[k as keyof Preset] !== undefined).map(k => [k,structuredClone(preset[k as keyof Preset])])) as unknown as PresetSource;
   const builtin = presets.find(p => p.id === preset.id);
-  return builtin ? source : {...source,id:'custom-shared',name:generatedPresetName(source,preset.pool.map(storable))};
+  if (builtin) return source;
+  // Note choices have one stored form, whoever wrote them.
+  return source.collection ? storedForm({...source,id:'custom-shared'}) : {...source,id:'custom-shared',name:generatedPresetName(source,preset.pool)};
 }
 type RangePlan = (preset: Preset, adaptive: boolean) => ReturnType<typeof expansionPlan>;
 export function captureRange(preset: Preset, adaptive: boolean, showKeySignature: boolean, legacySpellings = false, plan: RangePlan = expansionPlan): RangeSelection {
-  return validateRange({source:portableSource(preset),pool:preset.pool.map(p => pitchLabel(storable(p))),expansionPools:plan(preset, adaptive).map(pool => pool.map(pitchLabel)),adaptive,showKeySignature},legacySpellings,plan);
+  return validateRange({source:portableSource(preset),pool:preset.pool.map(pitchLabel),expansionPools:plan(preset, adaptive).map(pool => pool.map(pitchLabel)),adaptive,showKeySignature},legacySpellings,plan,true);
 }
-export function validateRangeSource(source: unknown, legacySpellings = false): Preset {
-  const s = record(source,sourceKeys); refuseLater(s,1); text(s.id,80); text(s.name,80);
+/** Practice and Challenge are `written`: they also open keys past seven signs, 𝄪 and 𝄫. Games and multiplayer never offered them. */
+export function validateRangeSource(source: unknown, legacySpellings = false, written = false): Preset {
+  const s = record(source,sourceKeys); refuseLater(s,2);
+  if (isVersion2(s)) {
+    if (!written) throw new Error('Double sharps and flats can be played in Practice and Challenge, not here yet.');
+    if (s.id !== 'custom-shared') throw new Error('Invalid range identity.');
+    return openSaved(s as unknown as PresetSource);
+  }
+  text(s.id,80); text(s.name,80);
   if (!/^[a-zA-Z0-9_-]+$/.test(s.id as string)) throw new Error('Invalid range identity.');
   if (list(s.range,2).length !== 2) throw new Error('A range needs two boundaries.');
   list(s.range,2).forEach(v => text(v,3));
@@ -47,19 +58,21 @@ export function validateRangeSource(source: unknown, legacySpellings = false): P
   const key = record(s.key,['tonic','fifths','mode']); record(key.tonic,['letter','accidental','octave']);
   return resolveSharedPreset(s as unknown as PresetSource,legacySpellings);
 }
-export function validateRange(input: unknown, legacySpellings = false, plan: RangePlan = expansionPlan): RangeSelection {
+export function validateRange(input: unknown, legacySpellings = false, plan: RangePlan = expansionPlan, written = false): RangeSelection {
   const raw = record(input,['source','pool','expansionPools','adaptive','showKeySignature']);
   const adaptive = bool(raw.adaptive);
-  const complete = validateRangeSource(raw.source,legacySpellings);
-  const pool = list(raw.pool,189).map(v => text(v,5));
+  const complete = validateRangeSource(raw.source,legacySpellings,written);
+  // Every staff step of nine octaves with three signs, or with five.
+  const pool = list(raw.pool,written ? 315 : 189).map(v => text(v,5));
   // Links made before E♯, B♯, C♭ and F♭ were readable keep the notes they were sent with.
+  // A built-in range that changed since then is found in its earlier definition: see catalog-history.ts.
   const preset = [complete,commonNotes(complete)].find(p => p && JSON.stringify(pool) === JSON.stringify(p.pool.map(pitchLabel)));
   if (!preset) throw new Error('This range definition is no longer supported with the same notes.');
   const expansionPools = list(raw.expansionPools,64).map(pool => list(pool,189).map(v => text(v,5)));
   if (JSON.stringify(expansionPools) !== JSON.stringify(plan(preset, adaptive).map(pool => pool.map(pitchLabel)))) throw new Error('This adaptive range is no longer supported with the same expansion.');
   const source = restoreInstrument(structuredClone(raw.source) as PresetSource);
   // A label in a link is only text. Show the notes the range really has.
-  if (preset.collection && source.id === 'custom-shared') Object.assign(source,{name:preset.name});
+  if (preset.collection && source.id === 'custom-shared' || matchingCatalogPreset(complete)) Object.assign(source,{name:complete.name});
   return {expansionPools,source,pool,adaptive,showKeySignature:bool(raw.showKeySignature)};
 }
 /** The exercise with exactly the notes of a validated range. Its source alone can name more: see `validateRange`. */
@@ -71,32 +84,18 @@ export function rangePreset(range: RangeSelection, id = range.source.id, legacyS
 export function completeRange(range: RangeSelection): RangeSelection {
   return {...range,pool:resolveSharedPreset(range.source).pool.map(pitchLabel)};
 }
-/** What a page without E♯, B♯, C♭ and F♭ can read, and the names it leaves out. */
-export function commonRange(range: RangeSelection) {
+/** The choice as pages without E♯, B♯, C♭ and F♭ can open it, for a range that this device keeps. Nothing is sent this way:
+ * a class and a link get the whole range. */
+export function commonRange(range: RangeSelection): RangeSelection | undefined {
   const preset = rangePreset(range), common = commonNotes(preset);
-  return {range:common && preset.key.fifths !== -7 ? {...range,pool:common.pool.map(pitchLabel)} : undefined,
-    left:common === preset ? [] : [...new Set(preset.pool.filter(p => !common?.pool.includes(p)).map(spelling))]};
-}
-/** Class Mode sends the notes that every open page can read, as before. Pages do not yet tell the class which
- * notes they know. Remove this when they do. The teacher's page and the server both call it. */
-export function classNotes(value: NotesActivity): NotesActivity {
-  return {...value,ranges:value.ranges.map(selected => {
-    const {range} = commonRange(selected);
-    if (!range) throw new Error(`${spelling(selected.source.key!.tonic)} major can’t be sent to a class yet. Choose another key.`);
-    return range;
-  })};
-}
-/** Says what a class will not get, for the teacher to see before sending. */
-export function classNotesLeftOut(value: NotesActivity) {
-  const names = [...new Set(value.ranges.flatMap(range => commonRange(range).left))];
-  return names.length ? `Class Mode leaves out ${names.join(' and ')} for now.` : '';
+  return common && preset.key.fifths !== -7 ? {...range,pool:common.pool.map(pitchLabel)} : undefined;
 }
 export const notesAdapter: ActivityAdapter<NotesActivity> = {
   app:'tunotes',version:1,path:() => '/notes/',
   validate(input) {
     const raw = record(input,['mode','ranges','pace','intro','rules','format','auto','solfege']);
     const mode = choice(raw.mode,['practice','challenge','multiplayer']);
-    const ranges = list(raw.ranges,8).map(range => validateRange(range));
+    const ranges = list(raw.ranges,8).map(range => validateRange(range,false,expansionPlan,mode !== 'multiplayer'));
     if (!ranges.length || mode !== 'multiplayer' && ranges.length !== 1) throw new Error('Invalid number of player ranges.');
     // Current multiplayer uses one adaptation and notation choice for the round.
     if (mode === 'multiplayer' && ranges.some(r => r.adaptive !== ranges[0]!.adaptive || r.showKeySignature !== ranges[0]!.showKeySignature)) throw new Error('Unsupported per-player round settings.');

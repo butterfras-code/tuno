@@ -21,9 +21,9 @@ export const neutral=(k,run)=>({nf:418+16*run,ff:338+100*run,nh:1100-38*run,fh:9
 const OFF={nf:0,ff:.5,nh:LEAD,fh:LEAD+.5};
 // Given where his body is at any time, find where each paw comes down. A paw lands where his shoulder or hip
 // will be halfway through that step, so when he stops the last steps are short ones that bring his feet under him.
-export function walkIn(t,{at,run,cadence,phase0=0}){
+export function walkIn(t,{at,run,cadence,phase0=0,fromRest=false}){
   const phi=t/cadence+phase0,out={};
-  for(const k in OFF){const p=phi+OFF[k],n=Math.floor(p),f=p-n,W=j=>{const m=(j+STAND/2-OFF[k]-phase0)*cadence;return at(m)+neutral(k,run(m));},a=W(n),b=W(n+1),step=Math.abs(b-a),s=f<STAND?f/STAND:1+(f-STAND)/(1-STAND),u=Math.max(0,s-1),e=u*u*(3-2*u),lift=clamp(step/420);
+  for(const k in OFF){const p=phi+OFF[k],n=Math.floor(p),f=p-n,W=j=>{const m=(j+STAND/2-OFF[k]-phase0)*cadence;if(fromRest && m<cadence*.4)return neutral(k,0);return at(m)+neutral(k,run(m));},a=W(n),b=W(n+1),step=Math.abs(b-a),s=f<STAND?f/STAND:1+(f-STAND)/(1-STAND),u=Math.max(0,s-1),e=u*u*(3-2*u),lift=clamp(step/420);
     const before=clamp(Math.abs(a-W(n-1))/500),after=clamp(step/500);
     out[k]={x:a+(b-a)*e-at(t),s,lift,k:s<1?before+(after-before)*ease(s):after,world:a+(b-a)*e,down:f<STAND||step<2};}
   return {feet:out,phase:phi};}
@@ -111,7 +111,7 @@ export function body({phase=0,run=1,neck=30,pitch=0,shove=0,sink=0,reach=0,wag=0
     leg(nh,'nh')+ink(curveOpen([[nh.hip[0]-94,nh.hip[1]+40],nh.R[2],nh.R[3]]),[1,7,9])+
     clip('nl0',nf.d,'')+leg(nf,'nf')+ink(curveOpen([nf.L[2],nf.L[3],nf.L[4]]),[1,9,1])+ink(curveOpen([lerp(nf.R[1],nf.R[2],.6),nf.R[3],nf.R[4]]),[1,8,1])+
     `<g id="${uid}-collar">`+P(band(-17,17),'#4a2d23',`stroke="${INK}" stroke-width="8"`)+P(band(-11,-3),'#6b4636')+
-      `<g transform="translate(${f1(ring[0])} ${f1(ring[1])}) rotate(${f1(8*nod)})"><circle r="11" fill="none" stroke="${INK}" stroke-width="9"/><circle r="11" fill="none" stroke="#d8d0c8" stroke-width="4"/>`+P('M0 9C18 9 28 22 27 38C25 56 10 65-4 61C-18 58-26 44-23 29C-20 15-12 9 0 9Z','#3f6aa8',`stroke="${INK}" stroke-width="6"`)+P('M-13 31C-10 22-1 17 8 20C-1 26-7 33-8 45C-13 43-15 38-13 31Z','#9bbce2')+'</g></g>'+
+      `<g transform="translate(${f1(ring[0])} ${f1(ring[1])}) rotate(${f1(8*nod)})"><circle r="11" fill="none" stroke="${INK}" stroke-width="9"/><circle r="11" fill="none" stroke="#d8d0c8" stroke-width="4"/>`+P('M0 9C18 9 28 22 27 38C25 56 10 65-4 61C-18 58-26 44-23 29C-20 15-12 9 0 9Z','#3f6aa8',`stroke="${INK}" stroke-width="6"`)+P('M-12 25H16M2 25V52','none','stroke="#fff3dc" stroke-linecap="butt" stroke-width="7"')+'</g></g>'+
 `<g transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(pr/rad)})">${prohead({...look,uid:uid+'h'})}</g>`};
 }
 const curveOpen=p=>curve(p);

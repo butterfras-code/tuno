@@ -6,7 +6,7 @@ import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { notesMode, selectPlayer, startPractice, readyForAnswer, printedNote } from './notes-setup-helpers.mjs';
+import { notesMode, selectPlayer, startPractice, readyForAnswer, printedNote, tryFingerings } from './notes-setup-helpers.mjs';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -57,10 +57,7 @@ try {
   await notesMode(page,'Practice');
   assert.equal(await page.getByLabel('Note duration').inputValue(),'2');
   await button(page,'Normal').click();
-  await button(page,'Expand notes').click();
-  await button(page.locator('.chromatic-tug:modal'),'12').click();
-  await page.keyboard.press('Escape');
-  assert.equal(await size.inputValue(), '3');
+  for (const gone of ['Expand notes','Choose Notes','Meet your notes','Try fingerings']) assert.equal(await button(page,gone).isVisible(),false,gone);
   await page.getByRole('button',{name:/^Input method: Solfège, Movable Do/}).click();
   await page.locator('[data-input-tile="names"]:visible').click();
   await button(page,'Close input options').click();
@@ -143,7 +140,7 @@ try {
   assert.equal(await phone.field('Starting pitch').inputValue(),'G#4');
   await phone.field('Activity').selectOption('play');
   await phone.field('Part').selectOption('trumpet-bb');
-  await button(phone.page,'Try fingerings').tap();
+  await tryFingerings(phone.page);
   await phone.page.locator('.warm-up').waitFor();
   await button(phone.page,'Skip').tap();
   assert.equal(await phone.field('Part').inputValue(),'trumpet-bb');
@@ -153,8 +150,6 @@ try {
   await phone.page.close();
 
   const auto = await open(primaryViewports[1]);
-  await button(auto.page,'Meet your notes').click();
-  await button(auto.page,'Back to setup').click();
   await button(auto.page,'Auto Every').click();
   await auto.page.getByLabel('Tempo in BPM').fill('120');
   await auto.page.getByLabel('Tempo in BPM').press('Tab');
@@ -184,13 +179,33 @@ try {
     for (const mode of ['Practice','Challenge','Multi Player']) {
       await notesMode(layout.page,mode);
       await layout.tug.locator('.tug-handle').waitFor();
-      if (mode === 'Practice' && ['chromebook','classroom-small','phone','phone-landscape'].includes(profile.id)) {
-        const row = layout.page.getByRole('group',{name:'Practice Mode',exact:true});
-        const box = await row.boundingBox();
-        assert.ok(box.y >= 0 && box.y+box.height <= profile.viewport.height,profile.id+' pace controls '+JSON.stringify(box));
-        console.log(profile.id,'Practice pacing bottom',Math.ceil(box.y+box.height));
+      const {width,height} = profile.viewport, start = layout.page.locator(mode === 'Multi Player' ? '.multiplayer-start' : '.start-split:visible');
+      await layout.page.evaluate(() => scrollTo(0,0));
+      const at = await start.boundingBox(), where = profile.id+' '+mode+' '+JSON.stringify(at);
+      // Top right on a computer or tablet, by the thumb on a phone. Always on the first screen.
+      assert.ok(at.y >= 0 && at.y+at.height <= height && at.x+at.width/2 > width/2 && at.height >= 44,where);
+      if (width < 760) {
+        assert.ok(at.y > height/2,where);
+        const yard = layout.tug.locator('.tug-yard'); await yard.scrollIntoViewIfNeeded(); const box = await yard.boundingBox();
+        await layout.page.mouse.move(box.x+10,box.y+5); await layout.page.mouse.down();
+        await layout.page.waitForFunction(node => getComputedStyle(node).pointerEvents === 'none',await start.elementHandle());
+        await layout.page.mouse.up();
+        await layout.page.waitForFunction(node => getComputedStyle(node).pointerEvents !== 'none',await start.elementHandle());
+      } else if (width > height) assert.ok(at.y < height/2,where);
+      if (mode === 'Practice' && ['chromebook','phone'].includes(profile.id)) {
+        await layout.page.evaluate(() => scrollTo(0,0));
+        const box = await layout.page.getByRole('group',{name:'Practice Mode',exact:true}).boundingBox();
+        assert.ok(box.y >= 0 && box.y+box.height <= height,profile.id+' pace controls '+JSON.stringify(box));
+        const rope = await layout.tug.locator('.tug-yard').boundingBox(); assert.ok(box.y >= rope.y+rope.height-1,'Practice Mode is below the rope');
       }
       assert.ok(await layout.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),profile.id+' '+mode);
+      if (mode === 'Practice' && width < 760) {
+        // A longer name must not move the rope, and typing a size must not keep Start away.
+        const top = async pitch => { await layout.field('Starting pitch').selectOption(pitch); return layout.tug.locator('.tug-yard').evaluate(node => node.getBoundingClientRect().top + scrollY); };
+        await layout.field('Range size').fill('8'); await layout.field('Range size').press('Enter');
+        await layout.page.waitForFunction(node => getComputedStyle(node).opacity === '1',await start.elementHandle());
+        assert.equal(await top('C4'),await top('Bb3'),where+' the rope stays put');
+      }
     }
   }
   assert.deepEqual(errors,[]);

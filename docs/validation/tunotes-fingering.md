@@ -298,7 +298,7 @@ unverified.
 
 ## Fingering warm-up and Move my hand
 
-Automated coverage: `tests/fingering-warm-up.test.ts` plays every instrument with and without lights and never sends an explicit Open. It reaches Open by a normal lift, one finger at a time, a wrong finger, an early lift, Show me and lost focus. `scripts/notes-warm-up-browser-check.mjs` covers first use by each route, Skip, replay, the places it must stay closed, unchanged saved choices and layout at every viewport profile in Chromium and Firefox.
+Automated coverage: `tests/fingering-warm-up.test.ts` plays every instrument and never sends an explicit Open. It reaches Open by a normal lift, one finger at a time, a wrong finger, an early lift and lost focus. `scripts/notes-warm-up-browser-check.mjs` covers first use by each route, Skip, replay, the places it must stay closed, unchanged saved choices and layout at every viewport profile in Chromium and Firefox.
 
 Every instrument starts from a resting hand. `tests/hand-reading.test.ts`, `tests/hand-sensor.test.ts` and `tests/hand-geometry.test.ts` cover order, layout, touches, saved fits, exact places and when the hand step is asked.
 

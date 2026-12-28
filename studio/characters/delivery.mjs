@@ -90,7 +90,19 @@ function frameBody(s,b,left=0,right=0,rise=0){
  const sy=b*-5
  const L=(x,y)=>[x+s,y+sy]
  const H=(x,y)=>[x-25*rise,y-rise*max(0,y-396)*.42]
- let rear=tag('far-haunch',coat('M153 540 Q115 674 181 708Q147 709 140 733Q136 768 203 751L253 711L269 559Z','@warm')+toes(181,734,.76),pin(194,722,0,1,1+.42*rise))
+ // Same seated curves, split at the knee and hock. In the approach the
+ // hocks sit well above the toes. Only the lower joints swing with each step.
+ const joint=(x,y,u,v,lift=0)=>[x+(u-x)*rise,y+(v-y)*rise+lift]
+ const farLift=.68*right,nearLift=.74*left
+ const F=(x,y,u,v,k=1)=>joint(x,y,u,v,k*farLift)
+ const farContour=`M${F(153,540,156,439,0)}
+   Q${F(134,607,121,517,.15)} ${F(141,649,170,567,.35)}
+   Q${F(145.3,675,205,598,.55)} ${F(159.7,691.5,200,630,.7)}
+   Q${F(168.5,701.5,199,673)} ${F(181,708,173,698)}
+   Q${F(147,709,143,703)} ${F(140,733,145,726)}
+   Q${F(136,768,147,751)} ${F(203,751,209,739)}
+   Q${F(228,731,236,686)} ${F(253,711,246,625,.65)} L${F(269,559,249,455,0)}Z`
+ const rear=tag('far-haunch',coat(farContour,'@warm')+toes(181,734-15*rise+farLift,.76))
  const farLeg=tag('leg-left',coat(`M${L(81,381)} Q${L(53,430)} ${73+s} 493 C${79+s} 574${' '}${115+left*.24} 649 ${82+left*.28} ${721+left} Q${46+left*.28} ${735+left} ${55+left*.28} ${762+left} Q${66+left*.28} ${778+left} ${119+left*.28} ${779+left} Q${155+left*.28} ${777+left} ${148+left*.28} ${731+left} C${147+left*.28} 646 ${151+s} 600 ${168+s} 508Z`,'@fur')+
  shine(`M${81+s} 499Q${129+left*.18} 619 ${104+left*.26} ${708+left} Q${129+left*.18} 659 ${118+s} 559Z`,.34)+toes(101+left*.28,749+left))
  const torso=coat(`M${L(116,248)} C${L(54,358)} ${L(30,414)} ${L(112,536)} Q${L(167,617)} ${H(222,667)} L${H(231,745)} Q${H(360,781)} ${H(392,624)} C${H(431,496)} ${H(385,410)} ${L(355,370)} Q${L(350,252)} ${L(239,211)}Z`,'@satin')+
@@ -99,10 +111,21 @@ function frameBody(s,b,left=0,right=0,rise=0){
  shine('M170 485 Q127 397 232 377 Q323 363 333 308 C345 436 199 383 170 485Z',.33)+
  deep('M94 286 Q147 392 298 335C244 391 186 342 153 411Q154 378 164 364Q108 350 94 286Z',.52))+
  shine(`M${L(355,389)} Q${H(364,436)} ${H(345,478)} L${H(373,441)}L${H(397,495)}Q${H(388,426)} ${L(355,389)}Z`,.32)
- const thigh=tag('near-haunch',coat(`M327 718 C${272+68*rise} ${678-72*rise} ${260-30*rise} ${554-117*rise} ${337-30*rise} ${520-111*rise} C${438-58*rise} ${471-78*rise} ${491-96*rise} ${651-123*rise} 398 726 Q416 765 371 763 Q282 800 276 751 Q279 720 327 718Z`,'@velvet')+
- g(T(-24*rise,-105*rise)+pin(318,540,0,1-.25*rise,1),shine('M306 681C252 550 359 472 416 549Q312 527 306 681Z',.55))+
- deep('M364 626 Q406 666 396 740L388 733Q391 666 364 626Z',.8)+
- deep('M329 717 Q350 715 365 732 Q338 721 312 727Z',.82)+toes(320,748,.91),T(-22*rise,-42*rise),'350 720')
+ const N=(x,y,u,v,k=1)=>joint(x,y,u,v,k*nearLift)
+ const nearContour=`M${N(327,718,316,682)}
+   C${N(316,710,333,659)} ${N(306.7,698.6,334,642)} ${N(299.5,685.3,332,628,.8)}
+   C${N(286.6,661.3,329,604,.65)} ${N(280.4,631,286,573,.4)} ${N(283.1,602.3,277,537,.3)}
+   C${N(286.5,567.3,264,480,.1)} ${N(303.1,535,274,433,0)} ${N(337,520,310,414,0)}
+   C${N(396.6,491.1,374,389,0)} ${N(439.5,541.9,398,495,.1)} ${N(445.5,603.8,373,541,.3)}
+   C${N(447.6,624.8,356,575,.4)} ${N(445.4,647.1,392,596,.65)} ${N(438.2,668,381,628,.8)}
+   C${N(430.6,689.9,372,655)} ${N(417.5,710.3,349,667)} ${N(398,726,348,695)}
+   Q${N(416,765,347,720)} ${N(371,763,337,723)}
+   Q${N(282,800,289,736)} ${N(276,751,278,711)}
+   Q${N(279,720,275,686)} ${N(327,718,316,682)}Z`
+ const thigh=tag('near-haunch',coat(nearContour,'@velvet')+
+ g(T(-19*rise,-117*rise+.22*nearLift)+pin(318,540,0,1-.25*rise,1),shine('M306 681C252 550 359 472 416 549Q312 527 306 681Z',.55))+
+ deep(`M${N(364,626,314,526,.25)}Q${N(406,666,362,579,.4)} ${N(396,740,370,618,.8)}L${N(388,733,359,614,.8)}Q${N(391,666,348,578,.4)} ${N(364,626,314,526,.25)}Z`,.8)+
+ g(T(-9*rise,nearLift-42*rise),deep(`M329 717 Q350 715 ${365-9*rise} 732 Q338 721 312 727Z`,.82)+toes(320,748,.91-.09*rise)),'','350 720')
  const fore=tag('leg-right',q(`M${L(179,455)} Q${L(213,496)} ${191-right*.41} ${734+right} Q${151-right*.41} ${780+right} ${188-right*.41} ${784+right} Q${276-right*.41} ${805+right} ${258-right*.41} ${748+right} Q${252+s} 570 ${L(335,450)} L${L(326,409)}Z`,'@limb')+
  line(`M${196+s} 502Q${209+s} 622 ${191-right*.41} ${734+right} Q${160-right*.41} ${749+right} ${175-right*.41} ${780+right} Q${191-right*.41} ${798+right} ${237-right*.41} ${790+right} Q${264-right*.41} ${787+right} ${258-right*.41} ${746+right} C${251+s} 615 ${281+s} 548 ${331+s} 461`,7)+
  shine(`M${201+s} 491 C${232+s} 524 ${224-right*.41} 675 ${206-right*.41} ${732+right} Q${214+s} 544 ${201+s} 491`,.61)+toes(216-right*.41,760+right))
@@ -113,11 +136,13 @@ const ruff=coat('M114 180 Q94 252 91 290 Q85 310 115 334 Q233 418 317 308 Q334 2
  shine('M112 245Q108 315 181 338 Q91 321 112 245Z',.35)+
  tag('collar',p('M98 278 C108 368 301 361 317 267 C332 368 116 414 98 292Z','@orange',black,6)+
  q('M116 318 Q147 348 195 345 Q136 345 116 318Z','#ffd374',.7))
-function sweep(beat,power){
+function sweep(beat,power,rise){
  const pts=percySpine(beat,power,0), end=pts.at(-1)
  function point(i,k,l=0){
    const {x,y,r,dx,dy}=pts[i]
-   return [x+r*(-dy*k+dx*l),y+r*(dx*k+dy*l)].map(x=>x.toFixed(2)).join(',')
+   // Tuck the root behind the raised hip. Keep the visible wag on its original arc.
+   const lift=39*rise*(1-ramp(i,0,15))
+   return [x+r*(-dy*k+dx*l),y-lift+r*(dx*k+dy*l)].map(x=>x.toFixed(2)).join(',')
  }
  const band=(f,end=32,from=0)=>Array.from({length:end-from+1},(_,i)=>point(i+from,f((i+from)/32)))
  const edge='M'+band(()=>-1).join('L')+'C'+point(32,-1,1.45)+' '+point(32,1,1.45)+' '+point(32,1)+'L'+band(()=>1,31).reverse().join('L')+'Z'
@@ -165,8 +190,8 @@ function delivery(t,gripOnly=false){
    const y=spot[1]+(708-spot[1])*f*f-38*v-9*span(u,.25,.32,.32,.42)
    loose=shadow(fx+129,783,181,27,.43*f)+toy(x,y,angle,cos(land*25)*Math.exp(-u*5),1-ramp(abs(land),0,.064))
  }
- const dog=g(T(-49*rise,-139*rise),sweep(beat,power))+body+tag('neck',ruff,T(s*.8+dip*6,by*.32))+head
- const floor=shadow(238,749,276,58,.43)+shadow(216,779,97,23,.51-.4*max(0,-gait)*stride)+shadow(102,763,83,20,.46-.39*max(0,gait)*stride)+shadow(346-22*rise,756-42*rise,124,32,.44)
+ const dog=g(T(-49*rise,-139*rise),sweep(beat,power,rise))+body+tag('neck',ruff,T(s*.8+dip*6,by*.32))+head
+ const floor=shadow(238,749,276,58,.43)+shadow(216,779,97,23,.51-.4*max(0,-gait)*stride)+shadow(102,763,83,20,.46-.39*max(0,gait)*stride)+shadow(346-35*rise,756-28*rise,124-53*rise,32-15*rise,.44-.29*max(0,gait)*stride)
  const art=tag('delivery-percy',floor+dog,pin(232,780,0,1-.14*carry)+T(-84*carry,-92*carry))+loose
  return {dog:art,grip}
 }

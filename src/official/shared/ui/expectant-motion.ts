@@ -1,5 +1,4 @@
 import { buddyPose } from './buddy-pose.ts';
-import { classicPose } from './classic-pose.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
 import type { NoteReward, UnoPose } from '../../../shared/ui/uno-pose.ts';
 
@@ -78,7 +77,6 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
  const bite=head.querySelector<SVGElement>('.bite')!,chin=bite.querySelector<SVGElement>('.chin')!,inside=bite.querySelector<SVGElement>('.inside')!;
 
  let friend: ReturnType<typeof buddyPose> | undefined;
- let rig: ReturnType<typeof classicPose> | undefined;
  let treatPhase=-1;
  const eyes=[...part('near-eye').querySelectorAll('ellipse'), ...part('far-eye').querySelectorAll('ellipse')];
  let paintedGaze=0;
@@ -94,16 +92,10 @@ export function expectantMotion(part:(name:string)=>SVGElement,stage:HTMLElement
      previewContact=undefined;
      friend=undefined;
    }
-   if (id==='Percy'||id==='Trooper'||id==='Daisy'||id==='Ollie') {
-     rig?.select(false);
-     friend ??= buddyPose(id,classic,head,treat,mouth(),reduced);
+   if (id==='Ollie') {
+     friend ??= buddyPose(classic,head,treat,mouth(),reduced);
      friend.draw(t,angle,opening,smile,gaze,flight);
-   } else if (classic) {
-     rig ??= classicPose(head,treat);
-     rig.select(true);
-     rig.draw(t,angle,opening,smile,gaze);
    } else {
-     rig?.select(false);
      if(t!==previous){
        paths.forEach((paint,i)=>paint(i<4?smooth((t-.04)/.89):i>=11?smooth((t-.11)/.89):t));
        far.setAttribute('transform','rotate('+6*t+' 693 685)');

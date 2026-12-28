@@ -106,7 +106,8 @@ export function watchdog(stage, reduced, { guard, leaves, GONE } = uno, redrawn 
     },
     // Shakes it off and goes home. Returns how long the yard should keep his place.
     leave() {
-      if (reduced.matches) return 0;
+      // Without a walk of his own he slides away with his place, as the page does it.
+      if (reduced.matches || !leaves) return 0;
       left0 = now();
       walk = actor(leaves(LEAVE).moving);
       walk.root.style.overflow = 'visible';

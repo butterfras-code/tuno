@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { tugOnScreen, practiceResult, notesMode, choosePreset, printedNote, startPractice } from './notes-setup-helpers.mjs';
+import { tugOnScreen, practiceResult, notesMode, choosePreset, printedNote, startPractice, tryFingerings } from './notes-setup-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -48,12 +48,11 @@ try {
         const staff = page.locator('.tug-inline .staff');
         const before = await staff.getAttribute('aria-label');
         assert.equal(await saved(),null);
-        await button(page,'Try slide positions').click();
+        await tryFingerings(page,'Try slide positions');
         await button(lesson,'Skip').click();
         assert.equal(await saved(),null);
         assert.equal(await staff.getAttribute('aria-label'),before);
-        assert.equal(await method.inputValue(),'names');
-        await method.selectOption({label:'Slide positions'});
+        assert.equal(await method.inputValue(),'trombone');
         await notesMode(page,'Challenge');
         assert.equal(await method.inputValue(),'names');
         await notesMode(page,'Practice');
@@ -71,12 +70,15 @@ try {
         await method.selectOption('trombone');
         assert.equal(await saved(),null);
       }
-      await button(page,'Try slide positions').click();
+      await tryFingerings(page,'Try slide positions');
       await reviewScreenshot(page,{path:folder+'/warm-up.png'});
       for(const n of ['1','6','4','3']){
         await page.keyboard.down(n); await page.waitForTimeout(410); await page.keyboard.up(n);
       }
       await lesson.getByText('You got all four!').waitFor();
+      assert.deepEqual(await lesson.locator('button:visible').filter({hasText:/^(Skip|Start Practice|Play again)$/}).allInnerTexts(),['Start Practice','Play again']);
+      assert.equal(await lesson.locator('.control--cta:visible').innerText(),'Start Practice');
+      await reviewScreenshot(page,{path:folder+'/warm-up-done.png'});
       await button(lesson,'Start Practice').click();
     } else {
       await page.locator('.start-split-toggle:visible').click();
@@ -148,7 +150,10 @@ try {
       await button(page,'Finish').click();
       await practiceResult(page, 'Edit setup').click();
       await choosePreset(page,'trombone-two-octaves',false,{commit:false});
+      await page.getByRole('button',{name:/^Input method: /}).click();
+      await page.locator('[data-input-tile=instrument]:visible').click();
       assert.ok(await button(page,'Try slide positions').isDisabled());
+      await page.keyboard.press('Escape');
       await page.getByText(/Use notes from the B♭ scale/).first().waitFor({state:'attached'});
     }
     await page.close();

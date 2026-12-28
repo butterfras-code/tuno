@@ -1,3 +1,4 @@
+import { tryFingerings } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -28,10 +29,13 @@ async function open(size, { instrument = 'trumpet-bb', touch = size !== 'keys', 
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(stored => { if (!sessionStorage.ready) { sessionStorage.ready = '1'; for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value); } }, { ...saved(instrument), ...stored });
   await page.goto(new URL(`/notes/${query}`, host.url).href);
-  if (ask) { // Chosen from setup, for an instrument these notes do not fit.
-    await page.getByRole('button', { name: 'Try fingerings', exact: true }).click();
-    await page.getByRole('dialog', { name: 'What do you play?' }).locator(`[data-instrument="${instrument}"]`).click();
-  } else await page.locator('#notes-practice .start-split-main').click();
+  if (ask) { // Opened from Input. It asks only when these notes do not fit the instrument chosen before.
+    await tryFingerings(page);
+    const choice = page.getByRole('dialog', { name: 'What do you play?' }).locator(`[data-instrument="${instrument}"]`);
+    await choice.or(page.locator('.hand-first')).first().waitFor();
+    if (await choice.isVisible()) await choice.click();
+  }
+  else await page.locator('#notes-practice .start-split-main').click();
   await page.locator('.hand-first').waitFor(); await page.evaluate(() => document.fonts.ready);
   return hand(page, warmUpLesson(instrument), touch, engine, output);
 }
@@ -54,7 +58,7 @@ for (const size of ['tall', 'wide', 'small', 'fold']) {
     await h.lift(); await h.phase('play'); await h.order('1 2 3'); await h.says(/^Hold 1\./); await h.shot(`${size}-3-play`);
     assert.match(await h.readout(), /Most touches: 3 · Phone cancelled: never · Widest: \d+ px · Guess: bottom edge/);
     await h.lesson(); await h.sound(); await h.shot(`${size}-4-done`);
-    await h.tap('Try it without the lights'); await h.says(/Your turn/); await h.lesson(); assert.match(await h.text(), /ready/);
+    await h.tap('Play again'); await h.says(/^Hold 1\./); await h.lesson(); await h.says(/You played all four/);
     await h.tap('Start Practice'); await h.page.locator('.hand-first').waitFor({ state: 'detached' });
   });
   scene('horn', size, async h => { await h.rest(horn[size]); await h.shot(`${size}-horn-1-resting`); await h.lift(); await h.phase('play'); await h.sound(); await h.shot(`${size}-horn-2-play`); await h.order('3 2 1 T'); await h.lesson(); }, { instrument: 'horn-f' });

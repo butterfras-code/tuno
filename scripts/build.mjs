@@ -150,6 +150,15 @@ async function buildApp(app) {
               await writeFile(target, contents);
             }),
           ]);
+          if (app.id === 'tunotes' || app.id === 'rhythm') {
+            const folder = path.join(hostedRoot, 'watch', app.directory);
+            await mkdir(folder, { recursive: true });
+            const frame = render(await fontPreload('/') +
+              '<meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; media-src \'none\'; worker-src \'none\'">' +
+              `<link rel="stylesheet" href="/${app.directory}/app.css"><link rel="stylesheet" href="../notes.css">`,
+              '<script defer src="../notes.js"></script>');
+            await writeFile(path.join(folder, 'index.html'), frame);
+          }
           if (app.id === 'rhythm') {
             for (const route of ['rhythm-walk', 'count-writing']) {
               const legacy = path.join(hostedRoot, 'prototypes', route);
@@ -180,7 +189,7 @@ async function buildApp(app) {
     await context.rebuild();
     await context.watch();
     if (app.id === 'tuno') {
-      const { port } = await context.serve({ servedir: hostedRoot, host: '127.0.0.1', port: 5173 });
+      const { port } = await context.serve({ servedir: hostedRoot, host: '127.0.0.1', port: Number(process.env.TUNO_DEV_PORT ?? 5173) });
       console.log(`Practice Tools: http://127.0.0.1:${port}/ — refresh after editing.`);
     }
     const shutdown = async () => { await context.dispose(); process.exit(0); };
@@ -191,6 +200,35 @@ async function buildApp(app) {
   }
 }
 for (const app of apps) await buildApp(app);
+const watch = {
+  entryPoints: ['src/watch/watch.ts', 'src/watch/watch.css', 'src/watch/notes.ts', 'src/watch/notes.css'],
+  outdir: path.join(hostedRoot, 'watch'), bundle: true,
+  define: brandDefines, metafile: true, minify: !dev,
+  plugins: [sharedFontsPlugin('../'), { name: 'watch-page', setup(build) {
+    build.onEnd(async () => {
+      const template = await readFile('src/watch/index.html', 'utf8');
+      await writeFile(path.join(watch.outdir, 'index.html'), template
+        .replace('<!-- fonts -->', await fontPreload('../'))
+        .replaceAll('{{name}}', names.tunotes).replaceAll('{{rhythm}}', names.rhythm));
+    });
+  } }],
+};
+if (dev) {
+  const context = await esbuild.context(watch);
+  await context.rebuild();
+  await context.watch();
+} else {
+  const result = await esbuild.build(watch);
+  const checksums = {};
+  for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css']) {
+    checksums[file] = createHash('sha256').update(await readFile(path.join(watch.outdir, file))).digest('hex');
+  }
+  const releaseFile = path.join(root, 'dist/release.json');
+  const release = JSON.parse(await readFile(releaseFile, 'utf8'));
+  await writeFile(releaseFile, JSON.stringify({ ...release, watch: { checksums } }, null, 2));
+  sourceInputs.add('src/watch/index.html');
+  for (const file of Object.keys(result.metafile.inputs)) sourceInputs.add(file);
+}
 // Direct-only diagnostics, outside installed apps, navigation and offline lists.
 const lab = {
   entryPoints: { main: 'src/labs/mic/main.ts', worklet: 'src/shared/audio/attacks/worklet.ts' },

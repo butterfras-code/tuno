@@ -45,8 +45,6 @@ export interface StageHost {
   layout?(placed: Placed, stage: Box): Settled;
   /** The pads to show before any hand rests, on a device without touch. */
   current?(): Placed;
-  /** More buttons beside the usual ones, while there are pads. */
-  tools?: readonly HTMLElement[];
   /** The music, drawn as large as the free space allows. `aspect` is width over height. */
   paper?: { node: HTMLElement; aspect(): number };
   /** Choices under the words, and a panel that takes the words' place. */
@@ -89,8 +87,7 @@ export function handStage(chart: HandChart, host: StageHost) {
   const swapButton = button(`Swap ${ends.join(' and ')}`, lone(swap));
   const oneButton = button('One finger', lone(() => { oneFinger = !oneFinger; unlatch(); remark(oneFinger ? `${noun[0]!.toUpperCase()}${noun.slice(1)} stay down for you.` : ''); }));
   const autoButton = button('Place them for me', lone(placeForMe)), moveButton = button('Move my hand', lone(() => rest())), leaveButton = button(host.leave.label, lone(host.leave.go));
-  const tools = host.tools ?? [];
-  controls.append(swapButton, oneButton, ...tools, autoButton, moveButton, leaveButton);
+  controls.append(swapButton, oneButton, autoButton, moveButton, leaveButton);
   const readout = touchReadout();
   stage.append(trail, ...[paper?.node, dog?.node].filter(item => item !== undefined), words, dots, padLayer, controls, ...[actions, panel].filter(item => item !== undefined), insets);
   node.append(heading, stage); if (readout) node.append(readout.node);
@@ -365,7 +362,6 @@ export function handStage(chart: HandChart, host: StageHost) {
       [autoButton, phase === 'rest'], [moveButton, open && touch && !view?.finished], [leaveButton, !choices && !view?.finished && !(playing && host.leave.resting)],
       [actions, playing && (choices || !paper) && !adjusting], [paper?.node, playing], [padLayer, open], [words, !adjusting],
     ] as const) if (item) item.hidden = !shown;
-    if (!open) for (const item of tools) item.hidden = true;
     controls.classList.toggle('is-quiet', phase === 'rest' && sensor.live.length > 0);
     swapButton.classList.toggle('is-asking', !!view?.ask); oneButton.setAttribute('aria-pressed', String(oneFinger));
     if (!view) { if (panel) panel.hidden = true; return drawRest(b, width); }

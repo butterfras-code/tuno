@@ -1,7 +1,7 @@
 import { names } from '../brand/names.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
-import { adapterFor, validateProjectorDemo } from './projector-demo.ts';
+import { adapterFor, validateDemo } from './projector-demo.ts';
 import type { View } from './connection.ts';
 import { canonical, record } from '../sharing/activity-link.ts';
 import { generateExercise } from '../../apps/rhythm-walk/shared/generation.ts';
@@ -30,7 +30,7 @@ export function lessonFor(
   collective: boolean,
   policy?: Lesson['policy'],
 ): Lesson {
-  const validated = validateProjectorDemo(activity, settings);
+  const validated = validateDemo(activity, settings);
   if (
     typeof collective !== 'boolean' ||
     (collective && !canCollect(activity)) ||
@@ -49,10 +49,12 @@ export function lessonFor(
   return lesson;
 }
 const stable = (value: unknown) => JSON.stringify(canonical(value));
+/** A built-in range may have a new name since the lesson was saved. The validated copy has it. */
+const unnamed = (value: unknown) => JSON.stringify(canonical(value), (key, part) => (key === 'source' && part ? { ...part, name: undefined } : part));
 export function checked(input: Lesson) {
   record(input, ['version', 'adapter', 'activity', 'settings', 'collective', 'policy']);
   const value = lessonFor(input.activity, input.settings, input.collective, input.policy);
-  if (stable(value) !== stable(input) || stable(value).length > 65536)
+  if (unnamed(value) !== unnamed(input) || stable(value).length > 65536)
     throw Error('Review this activity in setup and save it again.');
   return value;
 }

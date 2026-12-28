@@ -15,13 +15,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { printedNote, answerName } from '../scripts/notes-setup-helpers.mjs';
+import { printedNote, answerName, startPractice } from '../scripts/notes-setup-helpers.mjs';
 import { chromium, firefox } from '../scripts/test-browsers.mjs';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
-import { captureRange } from '../src/apps/tunotes/sharing.ts';
+import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
+import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { activityUrl } from '../src/shared/sharing/activity-link.ts';
 import { Activity, defaultPreferences } from '../src/apps/rhythm-walk/activity.ts';
 import { generateExercise, defaultGeneration } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { applyTeachingPreset, teachingPresets } from '../src/apps/rhythm-walk/shared/teaching-presets.ts';
@@ -38,7 +40,10 @@ const releases = new Map([
   [baseline.commit, []],
   // src/shared/classroom/formats.ts in this release declares these for both pages and the Worker.
   ['81ce5cad2840a948a6f3b630c97d7d0d03f322d0', ['range-collection-1', 'team-survival-1', 'uncommon-names-1', 'level-meter-1']],
+  // The same file there. This class server still took E♯, B♯, C♭ and F♭ out of tuNotes launches and refused note choices.
+  ['5da12f43c13c26e350f92e6ba7bd716269339823', ['range-collection-1', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1']],
 ]);
+// Neither release before sending.ts names what it sends. All of them shortened F♯ major.
 if (!/^[0-9a-f]{8,40}$/i.test(options.previous ?? '')) throw Error('Pass --previous <release SHA> (8–40 hex digits), never a branch name.');
 const matches = [...releases.keys()].filter(sha => sha.startsWith(options.previous.toLowerCase()));
 if (matches.length !== 1) throw Error('Unknown or ambiguous previous release ' + options.previous + '. Check its class formats and add evidence to the releases table.');
@@ -65,6 +70,15 @@ function release(ref) {
   }
   return folder;
 }
+/** The candidate with everything in sending.ts turned off, as the release that stops sending would have it. */
+function stoppedRelease(source) {
+  const work = path.join(scratch, 'stopped'); mkdirSync(work);
+  execFileSync('tar', ['x', '-C', work], { input: run('tar', ['c', ...['node_modules', 'dist', '.git', '.wrangler'].map(name => '--exclude=' + name), '.'], source) });
+  for (const part of ['', 'classroom']) symlinkSync(path.join(root, part, 'node_modules'), path.join(work, part, 'node_modules'));
+  const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices)): true,$/gm, '$1: false,');
+  assert.equal(off.match(/: false,$/gm).length, 3); writeFileSync(file, off);
+  run('npm', ['run', 'build:official'], work); return work;
+}
 const freePort = () => new Promise(resolve => { const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
 async function classServer(folder, state) {
   const port = await freePort();
@@ -88,7 +102,7 @@ async function site(folders, server) {
       const upstream = http.request({ host: '127.0.0.1', port: state.server?.port ?? 1, method: request.method, path: request.url, headers: state.server ? forward(request) : {} }, reply => { response.writeHead(reply.statusCode, reply.headers); reply.pipe(response); });
       upstream.on('error', () => { response.statusCode = 503; response.end(); }); request.pipe(upstream); return;
     }
-    const folder = folders[/site=previous/.test(request.headers.cookie ?? '') ? 'previous' : 'candidate'];
+    const folder = folders[/site=(previous|stopped)/.exec(request.headers.cookie ?? '')?.[1] ?? 'candidate'];
     const file = path.join(folder, 'dist/hosted', path.normalize(decodeURIComponent(url.pathname)), url.pathname.endsWith('/') ? 'index.html' : '');
     try { response.setHeader('Content-Type', types[path.extname(file)] ?? 'application/octet-stream'); response.setHeader('Cache-Control', 'no-cache'); response.end(readFileSync(file)); }
     catch { response.statusCode = 404; response.end('Not found'); }
@@ -109,7 +123,13 @@ async function site(folders, server) {
 const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
 const range = captureRange(defaultPreset, false, false);
 const cFlat = normalizePreset({ id: 'custom-flat', name: 'C♭ major', clef: 'treble', range: ['C4', 'C5'], content: 'lines-and-spaces', key: keySignature('Cb'), accidentals: 'key-only' });
+/** F♯ major whole, with E♯, and one added note: both formats that a class can get since sending.ts. */
+const choices = normalizePreset({ id: 'custom-choices', name: 'My F♯', clef: 'treble', range: ['F#4', 'F#5'], content: 'lines-and-spaces', key: keySignature('F#'), accidentals: 'key-only', collection: { version: 1, linked: true, include: ['G'], exclude: [] } });
+const whole = 'F♯4 G4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5 G5';
+const teaching = preset => ({ 'tunotes:data:v1': JSON.stringify({ ...emptySnapshot(), customPresets: [choices, fSharp].map(({ pool, version, ...source }) => source), configuration: { ...emptySnapshot().configuration, presetId: preset.id } }) });
+const fSharp = normalizePreset({ id: 'custom-sharp', name: 'F♯ major', clef: 'treble', range: ['F4', 'F5'], content: 'lines-and-spaces', key: keySignature('F#'), accidentals: 'key-only' });
 const settings = mode => ({ mode, ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' });
+const chosen = mode => ({ ...settings(mode), ranges: [captureRange(choices, false, true)] });
 const practice = { activity: 'practice', rangePolicy: 'assigned', settings: settings('practice') };
 const survival = { activity: 'hot-dog', rangePolicy: 'personal', collective: true, settings: { players: 2, seats: [{ ...gameNotes(defaultPreset, 'names'), instrument: '' }], showKeySignature: false, speed: 'Steady' } };
 const saysCFlat = { activity: 'memory', rangePolicy: 'assigned', settings: { range: gameNotes(cFlat, 'names'), showKeySignature: false, micOffset: '0' } };
@@ -161,10 +181,14 @@ async function launch(teacher, message) {
   await teacher.waitForFunction(round => window.view?.round !== round || window.told && !/to show the class activity/.test(window.told), round);
   return teacher.evaluate(round => view.round === round || view.classMode?.held ? window.told : undefined, round);
 }
+const host = page => new URL(page.url()).origin;
 /** Reads the printed note and answers it, the way a student would. */
-async function plays(page, notes = 3) {
+async function plays(page, notes = 3, allowed) {
   await btn(page, 'Begin').click();
-  for (let i = 0; i < notes; i++) await page.locator('.answers:visible').getByRole('button', { name: answerName(await printedNote(page)), exact: true }).first().click();
+  for (let i = 0; i < notes; i++) {
+    const note = await printedNote(page); if (allowed) assert.ok(allowed.split(' ').includes(note), note);
+    await page.locator('.answers:visible').getByRole('button', { name: answerName(note), exact: true }).first().click();
+  }
   await page.locator('#practice-counts').filter({ hasText: `${notes} correct / ${notes} attempts` }).waitFor();
 }
 /** What nobody may see: a relay without a note, a blank page, music in a message this page cannot read. */
@@ -329,6 +353,84 @@ const cases = {
     assert.equal(await launch(teacher, practice), undefined); await btn(student, 'Begin').waitFor();
     return [teacher, student, partner];
   },
+  async 'a whole range with note choices: everyone who can read it gets all of it'({ room, person }) {
+    const { teacher, enter, join, wall } = await room('candidate'), [old, current, late, display] = await Promise.all([person('previous'), person('candidate'), person('previous'), person('previous')]);
+    const [name] = await Promise.all([join(old), join(current), wall(display)]), able = reads('range-collection-1') && reads('uncommon-names-1');
+    const pool = page => page.waitForFunction(() => window.view?.classMode?.notes?.ranges[0].pool.join(' ')).then(handle => handle.jsonValue());
+    for (const mode of ['practice', 'challenge']) {
+      assert.equal(await launch(teacher, { activity: mode, rangePolicy: 'assigned', collective: mode === 'challenge', settings: chosen(mode) }), undefined);
+      assert.equal(await pool(current), whole);
+      if (able) assert.equal(await pool(old), whole); else { await waitsKindly(old); await display.waitForFunction(() => /Refresh this page to show the class activity/.test(document.body.innerText)); }
+      if (mode === 'practice') await Promise.all([plays(current, 8, whole), able && plays(old, 8, whole)]);
+    }
+    await enter(late); if (able) assert.equal(await pool(late), whole); else await waitsKindly(late);
+    // A second tab of the teacher that is still the previous release keeps the class.
+    const tab = await person(undefined, { of: teacher }); await tab.gets('previous'); await tab.goto(host(teacher) + '/notes/'); await teacher.gets('candidate');
+    await connected(teacher, 3);
+    if (!able) {
+      await old.gets('candidate'); await old.reload(); assert.equal(await pool(old), whole); await old.waitForFunction(name => window.view?.name === name, name); await connected(teacher, 3);
+    }
+    assert.equal(await launch(teacher, practice), undefined); await plays(current);
+    return [teacher, old, current, late, display, tab];
+  },
+  async 'a link with note choices: opened whole, or refused in words'({ room, person }) {
+    const { teacher } = await room('candidate'), [old, current] = await Promise.all([person('previous'), person('candidate')]);
+    const link = await activityUrl(host(teacher), notesAdapter, chosen('practice'));
+    await Promise.all([old, current].map(page => page.goto(link)));
+    const opens = async page => { await startPractice(page); const note = await printedNote(page); assert.ok(whole.split(' ').includes(note), note); };
+    await opens(current);
+    if (reads('range-collection-1')) await opens(old);
+    else { await old.getByText(/Shared activity could not be loaded/).first().waitFor(); assert.equal(await old.locator('.staff:visible').count(), 0); }
+    return [teacher, old, current];
+  },
+  async 'a previous teacher page still sends what it says, on the new class server'({ room, person }) {
+    const { teacher, join } = await room('previous'), student = await person('candidate'); await join(student);
+    await teacher.evaluate(local => { for (const [key, value] of Object.entries(local)) localStorage.setItem(key, value); }, teaching(fSharp)); await teacher.goto(host(teacher) + '/notes/');
+    if (reads('uncommon-names-1')) { await btn(teacher, 'Live together').click(); await btn(teacher, 'Start with class').click(); await btn(teacher, 'Start round').click(); }
+    // The baseline has no E♯ in Practice, so this is the whole range as that page builds it.
+    else { await teacher.waitForFunction(() => window.view?.roster); const own = captureRange(fSharp, false, true); assert.equal(await launch(teacher, { ...practice, collective: true, settings: { ...settings('practice'), ranges: [{ ...own, pool: own.pool.filter(note => note !== 'E♯5') }] } }), undefined); }
+    const pool = await student.waitForFunction(() => window.view?.classMode?.notes?.ranges[0].pool.join(' ')).then(handle => handle.jsonValue());
+    assert.equal(pool, 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 F♯5', 'these pages left E♯ out themselves');
+    await student.locator('.class-staff .staff').waitFor();
+    // The candidate's page replaces it and sends the key whole.
+    await teacher.gets('candidate'); await teacher.reload(); await teacher.waitForFunction(() => window.view?.roster);
+    assert.equal(await launch(teacher, { ...practice, settings: chosen('practice') }), undefined); await plays(student, 5, whole);
+    return [teacher, student];
+  },
+  async 'new teacher page, old class server: a range it would shorten is refused until the server is updated'({ room, person, swap }) {
+    const { teacher, join } = await room('candidate'), student = await person('candidate'); await join(student);
+    await teacher.evaluate(local => { for (const [key, value] of Object.entries(local)) localStorage.setItem(key, value); }, teaching(fSharp)); await teacher.goto(host(teacher) + '/notes/');
+    await btn(teacher, 'Live together').click();
+    await teacher.locator('.teacher-launch-summary').filter({ hasText: 'Class Mode is updating, so this range can’t be sent right now.' }).waitFor();
+    assert.equal(await btn(teacher, 'Start with class').isDisabled(), true);
+    assert.equal(await launch(teacher, practice), undefined); await plays(student); // Ordinary ranges go on.
+    await swap('candidate'); await teacher.waitForFunction(() => socket.readyState === 1 && view.classMode?.sends, undefined, { timeout: 25_000 });
+    assert.equal(await launch(teacher, { ...practice, settings: { ...settings('practice'), ranges: [captureRange(fSharp, false, true)] } }), undefined);
+    await student.waitForFunction(() => window.view?.classMode?.notes?.ranges[0].pool.includes('E♯5'), undefined, { timeout: 25_000 });
+    return [teacher, student];
+  },
+  async 'sending turned off while a room is open: the round goes on, new ones are refused'({ room, person, swap }) {
+    await swap('candidate');
+    const { teacher, enter, join } = await room('candidate'), [current, old, late] = await Promise.all([person('candidate'), person('previous'), person('candidate')]), able = reads('range-collection-1') && reads('uncommon-names-1');
+    const names = await Promise.all([join(current), join(old)]);
+    assert.equal(await launch(teacher, { ...practice, collective: true, settings: chosen('practice') }), undefined);
+    await current.locator('.class-staff .staff').waitFor(); if (!able) await waitsKindly(old);
+    await swap('stopped'); await Promise.all([teacher, current, late].map(page => page.gets('stopped')));
+    for (const page of [teacher, current]) await page.waitForFunction(() => socket.readyState === 1 && view.classMode?.prompt, undefined, { timeout: 25_000 });
+    await teacher.waitForFunction(() => view.classMode.sends?.length === 0);
+    await enter(late); await connected(teacher, 3);
+    const before = await teacher.evaluate(() => view.classMode.prompt.id); await send(teacher, 'nextNote', { prompt: before });
+    for (const page of [current, late, ...(able ? [old] : [])]) {
+      await page.waitForFunction(id => window.view?.classMode?.prompt?.id > id, before, { timeout: 25_000 }); await page.locator('.class-staff .staff').waitFor();
+      assert.equal(await page.evaluate(() => view.classMode.notes.ranges[0].pool.join(' ')), whole);
+    }
+    if (!able) await waitsKindly(old); // The gate stays.
+    assert.deepEqual(await Promise.all([current, old].map(page => page.evaluate(() => view.name))), names);
+    const round = await teacher.evaluate(() => view.round);
+    assert.match(await launch(teacher, { ...practice, settings: chosen('practice') }) ?? '', /can’t be sent right now\. Choose another range\./); assert.equal(await teacher.evaluate(() => view.round), round);
+    assert.equal(await launch(teacher, practice), undefined); await Promise.all([current, old, late].map(page => plays(page)));
+    return [teacher, current, old, late];
+  },
   async 'new site, old class server: ordinary activities keep working'({ room, person }) {
     const { teacher, join } = await room('candidate'), [current, old] = await Promise.all([person('candidate'), person('previous')]);
     await Promise.all([join(current), join(old)]); await launch(teacher, practice); await Promise.all([plays(current), plays(old)]);
@@ -355,16 +457,20 @@ const cases = {
     return [teacher, current, old];
   },
 };
-const needsOldServer = new Set(['new site, old class server: ordinary activities keep working', 'class server updated and rolled back during an ordinary round']);
+const stopping = 'sending turned off while a room is open: the round goes on, new ones are refused';
+const needsOldServer = new Set([stopping, 'new teacher page, old class server: a range it would shorten is refused until the server is updated', 'new site, old class server: ordinary activities keep working', 'class server updated and rolled back during an ordinary round']);
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'tuno-mixed-')), results = [], cleanup = [];
 try {
   const folders = { previous: release(previous), candidate: options.candidate ? release(options.candidate) : root };
   const selected = Object.entries(cases).filter(([name]) => name.includes(options.case));
+  if (selected.some(([name]) => name === stopping)) folders.stopped = stoppedRelease(folders.candidate);
   let shared;
   const servers = selected.some(([name]) => !needsOldServer.has(name)) ? (shared = await classServer(folders.candidate, path.join(scratch, 'shared'))) : undefined;
   if (servers) cleanup.push(() => shared.stop());
-  await Promise.all(selected.map(async ([name, check]) => {
+  // More classes at once than this make Firefox miss its timeouts.
+  const waiting = [...selected], next = async () => { for (let item; (item = waiting.shift());) await rehearse(item); };
+  const rehearse = async ([name, check]) => {
     const started = Date.now(), own = needsOldServer.has(name), state = path.join(scratch, String(selected.findIndex(([other]) => other === name)));
     let host, group, server;
     try {
@@ -376,7 +482,8 @@ try {
       results.push({ name, result: 'passed', seconds: (Date.now() - started) / 1000 });
     } catch (error) { results.push({ name, result: 'failed', reason: String(error.message ?? error).split('\n').slice(0, 4).join(' ').slice(0, 400) }); }
     finally { await group?.done(); host?.close(); if (own) await server?.stop(); }
-  }));
+  };
+  await Promise.all(Array.from({ length: 6 }, next));
   const output = path.join(root, 'dist/validation/mixed-version'); mkdirSync(output, { recursive: true });
   const report = { previous, candidate: options.candidate ?? run('git', ['describe', '--always', '--dirty']).toString().trim(), browser: browser.browserType().name(), results };
   writeFileSync(path.join(output, `${report.browser}-${previous.slice(0, 8)}${options.candidate ? '-' + report.candidate.replace(/\W/g, '-') : ''}.json`), JSON.stringify(report, null, 2) + '\n');

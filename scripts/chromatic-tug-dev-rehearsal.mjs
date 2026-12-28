@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { expandRange as openRange, notesMode } from './notes-setup-helpers.mjs';
+import { applyDraft, openTug, notesMode } from './notes-setup-helpers.mjs';
 
 const browser = await chromium.launch(), host = await tugHost();
 try {
@@ -12,12 +12,13 @@ try {
   page.setDefaultTimeout(4500);
   await page.goto(host.origin + '/notes/');
   await notesMode(page, 'Practice');
-  await openRange(page);
-  const tug = page.locator('.chromatic-tug:modal');
+  await openTug(page);
+  const tug = page.locator('.tug-inline:visible');
   const picker = page.locator('.range-picker-dialog[open]');
   const button = (name) => tug.getByRole('button', { name, exact: true });
   // The staff is described in words: “F sharp 4, G 4”.
   const notes = async () => (await tug.locator('.staff').getAttribute('aria-label')).replaceAll(', ', '|').replaceAll(' sharp ', '♯').replaceAll(' flat ', '♭').replaceAll(' ', '').replaceAll('|', ' ');
+  const go = page.locator('.start-split-main:visible');
   const buddy = tug.getByRole('button', { name: /^(Percy|Pip), / });
   const five = 'F4 G4 A4 B♭4 C5';
   await button('↻ Reset').click();
@@ -26,7 +27,7 @@ try {
   await tug.locator('[data-key=Cb]').click();
   assert.match(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), /^Cb/);
   assert.match(await notes(), /C♭. D♭. E♭. F♭. G♭./);
-  assert.ok(await button('Apply').isEnabled());
+  assert.ok(await go.isEnabled());
   await button('↶ Undo').click();
   assert.equal(await notes(), five);
   const link = button('Link starting pitch and key');
@@ -48,15 +49,15 @@ try {
     await tug.locator('.tug-presets:focus').waitFor();
     assert.equal(await notes(), cancel ? five : five + ' D5 E5 F5');
   }
-  await button('Apply').click();
-  await openRange(page);
+  await applyDraft(page);
+  await openTug(page);
   assert.equal(await notes(), five + ' D5 E5 F5');
   await button('Increase pitch').click();
   assert.equal(await tug.getByLabel('Starting pitch', { exact: true }).inputValue(), 'F#4');
   assert.equal(await notes(), 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5');
   await button('⇄ G♭').click();
   assert.equal(await notes(), 'G♭4 A♭4 B♭4 C♭5 D♭5 E♭5 F5 G♭5');
-  assert.ok(await button('Apply').isEnabled());
+  assert.ok(await go.isEnabled());
   await tug.getByLabel('Range size').fill('3');
   await tug.getByLabel('Range size').press('Enter');
   assert.equal(await notes(), 'G♭4 A♭4 B♭4');
@@ -112,7 +113,7 @@ try {
   assert.equal(await band.evaluate((path) => path.getAnimations().length), 0);
   assert.equal(await tug.locator('.tug-spectrum').evaluate((g) => getComputedStyle(g).opacity), '1');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  assert.ok(await button('Practice →').isDisabled());
+  assert.ok(await go.isEnabled(), 'F sharp has a syllable in F major');
   await buddy.click();
   assert.equal(await notes(), 'F4 F♯4 G4 A4 B♭4 C5 D5 E5 F5 F♯5');
   await button('↶ Undo').click();
@@ -312,7 +313,7 @@ try {
   await gesture(74, 0, true);
   assert.equal(await size.inputValue(), '8');
   await button('↻ Reset').click();
-  await button('Practice →').click();
+  await go.click();
   await page
     .getByText(/F major · Movable Do/)
     .first()
@@ -323,7 +324,7 @@ try {
   );
   await page.reload();
   await notesMode(page, 'Practice');
-  await openRange(page);
+  await openTug(page);
   assert.equal(await notes(), five);
   assert.equal(await tug.getByLabel('Part', { exact: true }).inputValue(), 'vocal-soprano');
   assert.equal(await tug.getByLabel('Answer method', { exact: true }).inputValue(), 'movable-do');
@@ -338,11 +339,11 @@ try {
   // A disjoint reading preset cannot keep Movable Do. Require an explicit answer change.
   const retained = tug.getByLabel('Answer method', { exact: true });
   assert.equal(await retained.inputValue(), 'movable-do');
-  assert.ok(await button('Apply').isDisabled());
+  assert.ok(await go.isDisabled());
   await retained.selectOption('names');
   await button('Labels').click();
-  await button('Apply').click();
-  await openRange(page);
+  await applyDraft(page);
+  await openTug(page);
   assert.equal(await notes(), disjoint);
   assert.equal(await handle.isVisible(), false);
   await button('↻ Reset').click();
@@ -362,10 +363,10 @@ try {
   await button('Edit notes').click();
   await button('F♯').click();
   await method.selectOption('names');
-  await button('Apply').click();
+  await applyDraft(page);
   await page.reload();
   await notesMode(page, 'Practice');
-  await openRange(page);
+  await openTug(page);
   assert.equal(await notes(), 'F4 F♯4 G4 A4 B♭4 C5');
   assert.ok(await tug.locator('.tug-yard.edited').isVisible());
   for (const [start, answer] of [
@@ -380,14 +381,14 @@ try {
     await button('8').click();
     await pitch.selectOption(start);
     await method.selectOption('names');
-    await button('Practice →').click();
+    await go.click();
     await page
       .locator(`.answer[aria-label^="${answer}"]:enabled`)
       .first()
       .waitFor();
     await page.reload();
     await notesMode(page, 'Practice');
-    await openRange(page);
+    await openTug(page);
     assert.equal(await pitch.inputValue(), start);
     assert.equal((await notes()).split(' ').length, 8);
   }
@@ -422,14 +423,10 @@ try {
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   assert.equal(await pitch.inputValue(), 'F#4');
   assert.ok(Number(await size.inputValue()) > 5);
-  await button('Cancel').click();
-  await tug.waitFor({ state: 'hidden' });
-  await openRange(page);
+  await button('Last range').click();
   assert.equal(await size.inputValue(), '8');
-  await page.keyboard.press('Escape');
-  await tug.waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 360, height: 640 });
-  await openRange(page);
+  await openTug(page);
   await activity.selectOption('play');
   await part.selectOption('trumpet-bb');
   await pitch.selectOption('Ab3');
@@ -441,7 +438,7 @@ try {
   assert.equal(await notes(), 'G♯3 A♯3 B♯3 C♯4 D♯4 E♯4 Fdouble♯4 G♯4 A♯4 B♯4 C♯5 D♯5 E♯5');
   assert.equal(await tug.locator('.staff .key-accidental').count(), 7);
   assert.equal(await tug.locator('.tug-message').isVisible(), false);
-  assert.ok(await button('Practice →').isEnabled());
+  assert.ok(await go.isEnabled());
   await button('⇄ A♭').click();
   assert.equal(await notes(), flat);
   await button('On notes').click();
@@ -460,7 +457,7 @@ try {
   assert.equal(await link.innerText(), 'Key');
   const steps = await tug.locator('.tug-step').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top));
   assert.equal(new Set(steps).size, 1);
-  assert.ok(await tug.evaluate((node) => node.scrollWidth === node.clientWidth && node.scrollHeight === node.clientHeight));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await button('Edit notes').click();
   await button('B♭').click();
   assert.equal(await notes(), flat.replaceAll(/B♭\d /g, ''));
@@ -471,9 +468,9 @@ try {
   assert.ok(await tug.evaluate((node) => {
     const staff = node.querySelector('.tug-paper').getBoundingClientRect();
     const yard = node.querySelector('.tug-yard').getBoundingClientRect();
-    return staff.right <= yard.left + 1 && yard.bottom <= innerHeight && node.scrollHeight === node.clientHeight;
+    return staff.right <= yard.left + 1 && yard.bottom <= innerHeight;
   }));
-  await button('Apply').click();
+  await applyDraft(page);
   assert.equal(await page.locator('.tug-inline .staff').getAttribute('aria-label'), 'A flat 3, B flat 3, C 4, D flat 4, E flat 4, F 4, G 4, A flat 4, B flat 4, C 5, D flat 5, E flat 5, F 5');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
   assert.equal(saved.source.name, 'A♭3–F5 · A♭ major');
@@ -481,11 +478,9 @@ try {
   assert.equal(saved.pool.join(' '), flat);
   await page.reload();
   await notesMode(page, 'Practice');
-  await openRange(page);
+  await openTug(page);
   assert.equal(await notes(), flat);
   assert.equal(await method.inputValue(), 'trumpet-bb');
-  await button('Cancel').click();
-  await tug.waitFor({ state: 'hidden' });
   await notesMode(page, 'Options');
   await page.waitForTimeout(160);
   const closedRope = page.locator('.chromatic-tug .rope > path').first();
@@ -494,7 +489,7 @@ try {
   assert.equal(await closedRope.getAttribute('d'), stopped);
   await notesMode(page, 'Practice');
   await page.setViewportSize({ width: 1366, height: 768 });
-  await openRange(page);
+  await openTug(page);
   await button('↻ Reset').click();
   await button('8').click();
   await button('Edit notes').click();
@@ -504,8 +499,7 @@ try {
   assert.equal(await notes(), edited);
   assert.equal(await size.inputValue(), '8');
   assert.equal(await tug.locator('.tug-stats strong').innerText(), '10 notes selected');
-  assert.ok(await tug.evaluate((node) => node.clientHeight === node.scrollHeight));
-  await button('Apply').click();
+  await applyDraft(page);
   const verifyApplied = async () => {
     await page.locator('.tug-inline .tug-top strong').filter({hasText:'F4–F♯5 · F major'}).waitFor();
     const range = await page.evaluate(() => JSON.parse(localStorage.getItem('tunotes:class-personal-range')));
@@ -518,15 +512,15 @@ try {
   await page.reload();
   await notesMode(page, 'Practice');
   await verifyApplied();
-  await openRange(page);
+  await openTug(page);
   assert.equal(await notes(), edited);
   assert.equal(await size.inputValue(), '8');
   await button('Edit notes').click();
   await button('All naturals').click();
-  await button('Apply').click();
+  await applyDraft(page);
   await page.reload();
   await notesMode(page, 'Practice');
-  await openRange(page);
+  await openTug(page);
   await button('Edit notes').click();
   assert.equal(await button('All naturals').getAttribute('aria-pressed'), 'true');
   await button('All naturals').click();

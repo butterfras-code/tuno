@@ -1,9 +1,11 @@
-/** Ranges with individual note choices, written by a later version: practiced as written, never sent, never rewritten by the Custom editor.
+/** Ranges with individual note choices, written by a later version: practiced and shared as written, never rewritten by the Custom editor.
  * COLLECTION_SCREENSHOTS=<folder> also saves the screens for review. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
+import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
 import { answerName, notesMode, openRange, printedNote, rangeDialog, startPractice, useRange } from './notes-setup-helpers.mjs';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -30,12 +32,24 @@ try {
     assert.match(await page.locator('#preset-summary').textContent(), /^C Major · C4–C5 · Lines and Spaces \(individual notes chosen\) · Treble clef$/);
     await shot('1-setup');
 
-    // Sharing stops with a reason. No link is made.
+    // A link carries the same notes to another device.
     await page.getByRole('button', { name: 'Share activity', exact: true }).click();
     const share = page.locator('.activity-share-dialog[open]');
-    assert.equal(await share.locator('.activity-share-summary').textContent(), 'Ranges with individual note choices can’t be sent yet. Choose another range.');
-    assert.equal(await share.locator('.activity-share-body').isVisible(), false); assert.equal(await share.locator('textarea').inputValue(), '');
-    await shot('2-share'); await share.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('.activity-share-dialog[open] textarea')?.value);
+    await shot('2-share');
+    const link = await share.locator('textarea').inputValue(), result = await readActivityLink(link, notesAdapter);
+    assert.equal(result.kind, 'loaded'); assert.equal(result.value.ranges[0].pool.join(' '), both.notes);
+    // The other student's own unsaved range stays as it was.
+    const guest = await browser.newContext({ viewport, hasTouch }), opened = await guest.newPage(), own = { ...both.source, id: 'custom-tug', collection: { ...both.source.collection, include: ['B♭'] } };
+    await opened.addInitScript(data => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tunotes:data:v1', JSON.stringify(data)); sessionStorage.setItem('seeded', '1'); } }, { ...emptySnapshot(), customPresets: [own], configuration: { ...emptySnapshot().configuration, presetId: own.id } });
+    await opened.goto(url); await waitNotesSaved(opened);
+    const mine = () => readNotesData(opened, data => JSON.stringify([data.customPresets, data.configuration.presetId])), before = await mine(); assert.ok(before.includes('B♭'));
+    opened.on('pageerror', error => errors.push(error.message));
+    await opened.goto(link); await startPractice(opened);
+    for (let i = 0; i < 6; i++) { const note = await printedNote(opened); assert.ok(both.notes.split(' ').includes(note), note); await opened.locator('.answers:visible').getByRole('button', { name: answerName(note), exact: true }).first().click(); }
+    if (folder) await opened.screenshot({ path: join(folder, `${engine}-${id}-2-opened.png`) });
+    await opened.getByRole('button', { name: 'Finish', exact: true }).click(); await opened.goto(url); await waitNotesSaved(opened); assert.equal(await mine(), before);
+    await guest.close(); await share.getByRole('button', { name: 'Close', exact: true }).click();
 
     // Every readable range is offered. The rest are named.
     await openRange(page); const dialog = rangeDialog(page);
@@ -88,7 +102,7 @@ try {
     await page.close();
   }
   assert.deepEqual(errors, []);
-  console.log(`${engine}: ranges with individual note choices are practiced as written, never sent and never rewritten, at ${primaryViewports.length} sizes; ${links.length} links from a later version checked.`);
+  console.log(`${engine}: ranges with individual note choices are practiced and shared as written, and never rewritten, at ${primaryViewports.length} sizes; ${links.length} links from a later version checked.`);
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

@@ -267,15 +267,26 @@ export const rig = (() => {
       )
     );
   }
-  function toes(x, y, size = 1) {
-    return g(
+  // Left-facing foot. The planted toes stay on the original baseline while
+  // the pastern slopes into the back of the pad. The leg and toes share one outline.
+  function foot(x, y, size = 1) {
+    const at = (u, v) => (x + size * u).toFixed(1) + ' ' + (y + size * v).toFixed(1);
+    const outline =
+      `C${at(0,-20)} ${at(-17,-29)} ${at(-30,-17)}` +
+      `C${at(-44,-11)} ${at(-52,13)} ${at(-39,22)}` +
+      `Q${at(-34,26)} ${at(-27,25)} Q${at(-20,32)} ${at(-8,29)}` +
+      `C${at(6,35)} ${at(19,29)} ${at(25,24)}` +
+      `Q${at(36,22)} ${at(41,6)}`;
+    const toes = g(
       T(x, y) + S(size),
-      q('M-45 3Q-34 -32 -1 -29 Q25 -29 38 -11 Q49 14 31 26 Q20 35 3 31 Q-13 34 -26 27 Q-49 24 -45 3Z', '@foot') +
-        line('M-44 0 Q-52 23 -28 26 Q-14 36 2 31 Q29 39 39 17', 6.4) +
-        deep('M-29 25Q-39 7 -20 -16Q-34 -11 -36 5Q-36 18 -29 25 M0 31Q-10 12 1 -9 Q-16 7 -9 29Z', 0.98) +
-        shine('M-44 11Q-44 -23 -11 -24Q-37 -17 -44 11 M-24 11 Q-23 -10 -9 -16Q-18 -7 -24 11Z', 0.47),
+      q('M-41 7 C-35 -15 -26 -17 -14 -18 Q1 -22 16 -15 Q29 -9 32 11 Q21 29 -7 26 Q-40 26 -41 7', '@foot', 0.83) +
+      deep('M-27 26Q-38 8 -17 -14Q-32 7 -22 27Z M-8 30Q-17 9 4 -9Q-11 9 -3 30Z', 0.98) +
+        shine('M-40 7Q-36 -15 -20 -16Q-35 -10 -41 7 M-24 7Q-17 -14 -3 -13Q-14 -9 -24 7Z', 0.47),
     );
+    return { outline, toes };
   }
+  const frontPaw = foot(166, 263), backPaw = foot(596, 252);
+  const farFrontPaw = foot(57, 239, 0.91), farBackPaw = foot(429, 235, 0.91);
   // Local origin is the bite. Legs lengthen from the shoulder while the paws stay grounded.
   const rope = (d) =>
     line(d, 39, '#613c29') +
@@ -295,13 +306,19 @@ export const rig = (() => {
         shine('M597 0Q677 -63 694 -142Q684 -59 597 0Z'),
       R(24 * swing, 530, 30),
     );
-    const leg = (sx, sy, px, py, far) =>
-      coat(
-        `M${sx - 46} ${sy} Q${sx - 80} ${sy + 73} ${px - 8} ${py - 29} Q${px - 41} ${py - 23} ${px - 40} ${py} Q${px} ${py + 42} ${px + 40} ${py + 9} C${px + 50} ${py - 28} ${sx + 43} ${sy + 70} ${sx + 46} ${sy}Z`,
-        far ? '@warm' : '@satin',
-      ) + toes(px, py, 0.91);
     const s = 227 + x * 0.76,
       h = 52 + y * 0.79;
+    // Far elbow follows the chest. The far stifle stays folded below the flank.
+    const farFore =
+      coat(
+        `M${s - 131} ${h + 13} Q${s - 103} ${h + 69} 79 183 Q70 193 66 214 ${farFrontPaw.outline} C105 223 106 214 113 205 Q${s - 22} ${h + 92} ${s - 39} ${h + 13}Z`,
+        '@warm',
+      ) + farFrontPaw.toes;
+    const farRear =
+      coat(
+        `M425 51 C398 74 383 111 402 135 Q414 151 453 179 Q453 199 438 210 ${farBackPaw.outline} C471 219 490 190 492 172 Q494 164 486 148 Q480 121 519 69Z`,
+        '@warm',
+      ) + farBackPaw.toes;
     const withers = s + 48,
       crest = -75 + 0.22 * y;
     const belly = `Q464 129 412 134 C342 135 ${s - 134} ${h + 217} ${s - 108} ${h - 77}`;
@@ -314,18 +331,18 @@ export const rig = (() => {
       deep(`M548 176 ${belly} Q${s - 86} ${h + 94} 364 109 Q488 83 548 176Z`, 0.51);
     const rear =
       coat(
-        'M457 7C474 -55 556 -67 593 -4Q611 32 591 110L634 230Q655 251 633 273H570Q542 254 566 229L502 141Q434 103 457 7',
+        `M593 -4C556 -67 474 -55 457 7 C439 79 462 139 523 169 C560 187 590 184 602 198 Q608 207 606 225 ${backPaw.outline} C646 236 643 216 651 188 Q658 166 645 154 C631 133 600 123 591 96 Q611 32 593 -4Z`,
         '@velvet',
       ) +
-      toes(596, 252) +
+      backPaw.toes +
       shine('M461 46Q451 -41 534 -33Q471 -22 461 46Z');
     const fore =
       coat(
-        `M${s - 28} ${h + 6} Q${s - 33} ${h + 62} 143 241 Q106 251 130 279 Q157 299 206 282 Q226 267 212 247 L${s + 54} ${h + 102} Q${s + 113} ${h + 53} ${s + 70} ${h + 3}`,
+        `M${s - 28} ${h + 6} C${s - 26} ${h + 83} 195 170 184 214 L176 236 ${frontPaw.outline} C219 250 217 229 232 214 C250 196 ${s + 43} ${h + 112 - y * 0.35} ${s + 63} ${h + 90 - y * 0.34} Q${s + 107} ${h + 45} ${s + 70} ${h + 3}`,
         '@fur',
       ) +
-      toes(166, 263) +
-      shine(`M${s - 14} ${h + 31} Q${s - 20} ${h + 81} 166 230 Q${s - 2} ${h + 87} ${s - 14} ${h + 31}`);
+      frontPaw.toes +
+      shine(`M${s - 14} ${h + 31} Q${s - 6} ${h + 74} 190 215 Q${s + 12} ${h + 82} ${s - 14} ${h + 31}`);
     // The upper band disappears into the ruff behind the ear. Draw only
     // the underside, in portrait coordinates, tucked closer as Percy braces.
     const tuck = 1 - 0.14 * pull;
@@ -366,8 +383,8 @@ export const rig = (() => {
       body:
         e(340, 276, 339, 34, '#6c914c', none, 0, 0.28) +
         tail +
-        leg(s - 85, h + 13, 57, 239, true) +
-        leg(473, 60, 429, 235, true) +
+        farFore +
+        farRear +
         torso +
         rear +
         fore,

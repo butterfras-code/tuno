@@ -34,6 +34,8 @@ export interface View {
     supportsStudentStatus?: boolean;
     /** Formats that this class server knows. Missing on servers from before pages declared theirs. */
     reads?: string[];
+    /** For the teacher: formats of whole ranges that this class server passes on. Missing on older servers, which would shorten some. */
+    sends?: string[];
     /** The class is doing something this page cannot show. This message has no activity in it. */
     held?: { mode: ClassActivity; /** For the teacher: ending this round clears responses. */ collective?: true; /** Set by this page: its own validators refused the data. */ refused?: true };
     relay?: RelayView;
