@@ -100,6 +100,21 @@ export function fromDashboard(headers) {
   return isOurHost(host) && origin === host && /^application\/json\b/.test(headers['content-type'] ?? '');
 }
 
+/** The model that the project's latest threads used most, as [provider, model]. */
+export function usualModel(threads) {
+  const counts = new Map();
+  for (const { providerInstanceId, model } of threads.slice(0, 20)) {
+    if (!providerInstanceId || !model) continue;
+    const key = `${providerInstanceId}/${model}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const [first] = [...counts].sort((a, b) => b[1] - a[1]);
+  return first ? splitModel(first[0]) : null;
+}
+
+/** A model name can hold a slash of its own. A provider cannot. */
+const splitModel = text => [text.slice(0, text.indexOf('/')), text.slice(text.indexOf('/') + 1)];
+
 /** Starts a T3 thread on a new branch from dev, and returns its id and link. */
 export async function launchT3Thread({ title, branch, prompt, repoPath, env = process.env }) {
   const installed = join(homedir(), '.local/bin/t3');
@@ -107,8 +122,9 @@ export async function launchT3Thread({ title, branch, prompt, repoPath, env = pr
   // The daemon has its own checkout. T3 knows the project by the main one.
   const project = env.TUNO_VERIFYD_T3_PROJECT || /^worktree (.+)$/m.exec((await run('git', ['worktree', 'list', '--porcelain'], { cwd: repoPath })).stdout)[1];
   await run('git', ['fetch', 'origin', 'dev'], { cwd: repoPath, timeout: 30_000 }).catch(() => {});
-  const output = await new Promise((resolve, reject) => {
-    const child = spawn(t3, ['thread', 'start', '--json', '--title', title, '--worktree', 'origin/dev', '--branch', branch, project, '-'], { cwd: project, timeout: 90_000 });
+  const listThreads = async () => JSON.parse((await run(t3, ['thread', 'list', '--json', '--project', project], { timeout: 30_000, maxBuffer: 1 << 26 })).stdout);
+  const start = model => new Promise((resolve, reject) => {
+    const child = spawn(t3, ['thread', 'start', '--json', '--title', title, ...model ? ['--provider', model[0], '--model', model[1]] : [], '--worktree', 'origin/dev', '--branch', branch, project, '-'], { cwd: project, timeout: 90_000 });
     let out = '', err = '';
     child.stdout.on('data', chunk => { out += chunk; });
     child.stderr.on('data', chunk => { err += chunk; });
@@ -117,13 +133,21 @@ export async function launchT3Thread({ title, branch, prompt, repoPath, env = pr
     child.once('close', code => code === 0 ? resolve(out) : reject(new Error((err || out).trim().split('\n').at(-1) || `T3 stopped with code ${code}`)));
     child.stdin.end(prompt);
   });
+  const chosen = env.TUNO_VERIFYD_T3_MODEL;
+  if (chosen && !/^[^/]+\/.+/.test(chosen)) throw new Error('TUNO_VERIFYD_T3_MODEL must be provider/model, such as codex/gpt-6.3-astra');
+  const output = await start(chosen && splitModel(chosen)).catch(async error => {
+    // T3 refuses before it starts anything when the project has no default model.
+    const usual = !chosen && /no default model/i.test(error.message) ? usualModel(await listThreads().catch(() => [])) : null;
+    if (!usual) throw error;
+    return start(usual);
+  });
   let started = {};
   try { started = JSON.parse(output); } catch { /* Found by its title below. */ }
   const threadId = started.threadId ?? started.thread?.threadId ?? started.id ?? null;
   let link = started.link ?? started.thread?.link ?? null;
   if (!link) {
     try {
-      const threads = JSON.parse((await run(t3, ['thread', 'list', '--json', '--project', project], { timeout: 30_000, maxBuffer: 1 << 26 })).stdout);
+      const threads = await listThreads();
       link = threads.find(item => threadId ? item.threadId === threadId : item.title === title)?.link ?? null;
     } catch { /* The thread runs all the same. */ }
   }

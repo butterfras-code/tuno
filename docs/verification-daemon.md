@@ -141,7 +141,7 @@ Search takes a branch, commit or check name. Filters, sorting and **Every run** 
 - **What still fails** has two buttons in the dashboard. **Start fix thread** starts a T3 thread on a new `fix/dev-…` branch from `dev`, with the failures, the merges since `dev` last passed and the commands that repeat them. It may open a draft pull request and must not merge. **Copy prompt** copies the same text, for a thread that already knows the work.
 - **One thread per problem**: a started thread's link replaces its button, also on later `dev` runs with the same failures, until `dev` passes.
 
-Starting a thread needs T3 running on the hub's computer, with this repository as a project. `TUNO_VERIFYD_T3` and `TUNO_VERIFYD_T3_PROJECT` override where to find them. Without a daemon token, any device that can open the dashboard can start one.
+Starting a thread needs T3 running on the hub's computer, with this repository as a project. `TUNO_VERIFYD_T3` and `TUNO_VERIFYD_T3_PROJECT` override where to find them. The thread uses the model in `TUNO_VERIFYD_T3_MODEL` (`provider/model`), or T3's default for the project, or else the one that most of the project's latest 20 threads used. Without a daemon token, any device that can open the dashboard can start one.
 
 ## Multi-port live previews
 
