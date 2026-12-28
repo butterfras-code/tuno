@@ -179,20 +179,36 @@ const checks = {
     await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); await soon(v.name, 'UIL I–II');
     await v.close();
   },
-  async 'counting choices open inside the paper without moving the yard or changing counts on dismissal'() {
+  async 'counts and symbols cycle in place, and dismissing the selector keeps the last choice'() {
     for (const viewport of [...primaryViewports.map(p => p.viewport), { width: 360, height: 640 }, { width: 320, height: 568 }]) {
       const v = await visit({ viewport });
       const panel = v.dig.locator('.dig-counting'), pick = panel.locator('.dig-part');
-      const zone = part => v.dig.locator(`.dig-zone[data-part="${part}"]`).first();
+      const zone = part => v.dig.locator(`.dig-zone:not(.dig-symbol)[data-part="${part}"]`).first();
+      const selected = () => panel.locator('.dig-options [aria-pressed=true]').textContent();
       const top = () => v.dig.locator('.dig-yard').evaluate(node => node.getBoundingClientRect().top + scrollY);
       const before = await top(), counts = () => v.dig.locator('.counting-preview-strip').getAttribute('aria-label');
       const original = await counts();
       await zone('syllable').press('Enter'); await soon(() => pick.inputValue(), 'syllable');
+      await soon(selected, '&');
+      await v.page.keyboard.press('Space'); await soon(selected, 'te');
       await v.page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' });
       assert.ok(await zone('syllable').evaluate(node => node === document.activeElement));
-      await zone('rest').click(); await soon(() => pick.inputValue(), 'rest');
+      assert.notEqual(await counts(), original);
+      await zone('syllable').click(); await soon(counts, original);
+      await v.dig.locator('.dig-ask').click();
+      const half = v.dig.locator('.dig-symbol[data-part=long]').first();
+      for (const label of ['Below', 'Level', 'Off', 'Above']) {
+        await half.click(); await soon(selected, label);
+        assert.equal(await pick.inputValue(), 'long');
+        assert.equal(await top(), before);
+      }
+      await v.dig.locator('.dig-symbol[data-part=rest]').first().click();
+      await soon(() => pick.inputValue(), 'rest');
+      const slash = await counts();
       await v.dig.locator('.dig-ask').click(); await panel.waitFor({ state: 'hidden' });
-      assert.equal(await counts(), original);
+      assert.equal(await counts(), slash);
+      await zone('rest').click(); await soon(selected, 'Blank');
+      await zone('rest').click(); await soon(counts, original);
       for (const name of ['Off', 'Above', 'Below', 'Beside']) {
         await zone('line').click(); await panel.waitFor();
         assert.equal(await pick.inputValue(), 'line');

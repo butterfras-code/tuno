@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { choiceFrom, customChanged, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, turnTo, undone, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
 import { digExample, featuredExample } from '../src/apps/rhythm-walk/dig/example.ts';
-import { parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
+import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
 import { depthToY, drawTunnel, pulled, trunkOf, tunnelWay, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
 import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
 import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
@@ -153,11 +153,23 @@ test('each choice selects exactly its own option, and switching off the connecto
     }
   }
 });
+test('notation cycles the same preferences even after held counts or rests disappear', () => {
+  const music = score([{ meter: [4, 4], notes: [note('half'), note('quarter', { kind: 'rest' }), note('eighth'), note('eighth')] }]);
+  for (const part of ['long', 'rest', 'syllable', 'line', 'dotted'] as const) {
+    let at = counting;
+    for (const option of [...parts[part].options.slice(1), parts[part].options[0]!]) {
+      at = nextOption(part, at);
+      assert.ok(option.is(at), option.label);
+      assert.deepEqual(spotsIn(music, at).symbols.map(s => [s.from, s.part]), [[0, 'long'], [.5, 'rest'], [.875, 'syllable']]);
+    }
+  }
+});
 test('a dotted eighth tied to a sixteenth switches between its counts, and its connector can be tapped', () => {
   const pair = score([{ meter: [4, 4], notes: [note('eighth', { dots: 1, tieNext: true }), note('16th'), note('quarter'), note('half')] }]);
   const spots = (change: object) => spotsIn(pair, { ...counting, ...change }).spots.filter(s => s.from < .25);
   for (const dotted of [false, true]) for (const showDurationLine of [true, false]) {
     const found = spots({ dotted, showDurationLine });
+    assert.deepEqual(spotsIn(pair, { ...counting, dotted, showDurationLine }).symbols.slice(0, 2).map(s => s.part), ['dotted', 'dotted']);
     assert.deepEqual(found.map(s => [s.part, s.from]), [['dotted', 0], ...(dotted ? [1, 2, 3] : [2]).map(i => ['line', i / 16])]);
   }
   assert.deepEqual(spots({ dotted: false, longNotes: false }).map(s => s.part), ['dotted']);

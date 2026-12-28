@@ -4,7 +4,7 @@ import type { RhythmScore } from '../../../music/score.ts';
 import { button, el, select } from '../../../shared/ui/components.ts';
 import { countGrid, slotX } from '../../count-writing/grid.ts';
 import { renderCountingPreview } from '../shared/counting-preview.ts';
-import { parts, spotsIn } from './counting-parts.ts';
+import { nextOption, parts, spotsIn } from './counting-parts.ts';
 import type { Part, Spot } from './counting-parts.ts';
 import type { Mark } from './example.ts';
 
@@ -41,7 +41,7 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
   panel.append(pick, dismiss, options);
   let anchor: SVGElement | HTMLButtonElement | undefined;
   function outside(event: Event) {
-    if (!panel.contains(event.target as Node)) close(false);
+    if (event.target !== anchor && !panel.contains(event.target as Node)) close(false);
   }
   function close(restore: boolean) {
     document.removeEventListener('pointerdown', outside, true);
@@ -56,13 +56,15 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
   });
   function open(trigger: SVGElement | HTMLButtonElement, part: Part) {
     anchor = trigger;
+    panel.classList.toggle('for-symbol', trigger.classList.contains('dig-symbol'));
     trigger.classList.add('is-lit');
     choices(part);
     panel.hidden = false;
     const box = example.getBoundingClientRect(), at = trigger.getBoundingClientRect();
     panel.style.setProperty('--anchor', at.left + at.width / 2 - box.left + 'px');
     if (box.top < 0) example.scrollIntoView({ block: 'start' });
-    (options.querySelector<HTMLButtonElement>('[aria-pressed=true]') ?? options.querySelector('button'))?.focus({ preventScroll: true });
+    // Keep the target focused for another Space or Enter. Tab reaches the selector.
+    (trigger === settings ? pick : trigger).focus({ preventScroll: true });
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('focusin', outside);
   }
@@ -70,11 +72,11 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
     pick.value = part;
     options.replaceChildren(...parts[part].options.map(option => {
       const node = button(option.label, () => {
-        const order = anchor?.dataset.order;
+        const key = anchor?.dataset.spot;
         counting = { ...counting, ...option.set };
         render(); changed(counting);
         // Drawing the counts replaces the SVG, including the original trigger.
-        const target = order && example.querySelector<SVGElement>(`.dig-zone[data-order="${order}"][data-part="${part}"]`);
+        const target = key && example.querySelector<SVGElement>(`[data-spot="${key}"]`);
         (target || settings).focus({ preventScroll: true });
       });
       node.setAttribute('aria-pressed', String(option.is(counting)));
@@ -82,28 +84,35 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
       return node;
     }));
   }
-  function target(svg: SVGElement, spot: Spot, x: (position: number) => number, fine: boolean, order: number) {
+  function target(svg: SVGElement, spot: Spot, x: (position: number) => number, fine: boolean, symbol: boolean) {
     const reach = fine ? 17 : 23, gap = spot.to !== undefined;
     const box = gap ? { x: x(spot.from) + reach, width: x(spot.to!) - x(spot.from) - 2 * reach } : { x: x(spot.from) - reach, width: 2 * reach };
-    // A rest is tapped on its own symbol too, because its count may be blank.
-    const y = spot.part === 'rest' ? 44 : gap || spot.shows ? 124 : 142;
+    const y = symbol ? 38 : gap || spot.shows ? 124 : 142;
+    const spotKey = [symbol ? 'symbol' : 'count', spot.measure, spot.from, spot.part].join('-');
     if (spot.off) svg.append(gap ? shape('line', { x1: box.x + 3, x2: box.x + box.width - 3, y1: 171, y2: 171, class: 'dig-ghost' })
       : shape('rect', { x: x(spot.from) - 12, y: 159, width: 24, height: 24, rx: 6, class: 'dig-ghost' }));
-    const zone = shape('rect', { ...box, y, height: height - 5 - y, rx: 9, class: 'dig-zone', tabindex: 0, role: 'button', 'data-part': spot.part, 'data-order': order });
+    const zone = shape('rect', { ...box, y, height: (symbol ? 124 : height - 5) - y, rx: 9, class: symbol ? 'dig-zone dig-symbol' : 'dig-zone', tabindex: 0, role: 'button', 'data-part': spot.part, 'data-spot': spotKey });
     const now = parts[spot.part].options.find(o => o.is(counting));
-    zone.setAttribute('aria-label', `Measure ${spot.measure + 1}, ${parts[spot.part].title.toLowerCase()}: ${now ? now.name ?? now.label : 'mixed'}. Change`);
+    zone.setAttribute('aria-label', `Measure ${spot.measure + 1}, ${symbol ? 'notation' : 'count'}, ${parts[spot.part].title.toLowerCase()}: ${now ? now.name ?? now.label : 'mixed'}. Cycle choices`);
     zone.setAttribute('aria-haspopup', 'dialog');
-    const go = () => open(zone, spot.part);
+    const go = () => {
+      counting = nextOption(spot.part, counting);
+      render(); changed(counting);
+      const again = example.querySelector<SVGElement>(`[data-spot="${spotKey}"]`);
+      open(again ?? settings, spot.part);
+    };
     zone.addEventListener('click', go);
     zone.addEventListener('keydown', event => {
-      const { key } = event as KeyboardEvent;
+      const { key, shiftKey } = event as KeyboardEvent;
+      if (zone === anchor && key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); }
+      if (zone === anchor && key === 'Tab' && !shiftKey) { event.preventDefault(); pick.focus({ preventScroll: true }); }
       if (key === 'Enter' || key === ' ') { event.preventDefault(); event.stopPropagation(); go(); }
     });
     svg.append(zone);
   }
   function render() {
     if (!source) return;
-    const { strip } = renderCountingPreview(source, counting), { spots, available } = spotsIn(source, counting);
+    const { strip } = renderCountingPreview(source, counting), { spots, symbols, available } = spotsIn(source, counting);
     close(false);
     // Its label still reads the counts out. The places to tap are inside it.
     strip.setAttribute('role', 'group');
@@ -112,7 +121,8 @@ export function countingTuner(changed: (value: CountingPreferences) => void, dra
       const x = (position: number) => slotX(position * grid.step[1] / grid.step[0], grid.slots.length, grid.fine) * width / 100;
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.style.aspectRatio = `${width} / ${height}`;
       svg.removeAttribute('aria-hidden');
-      spots.forEach((spot, order) => { if (spot.measure === measure) target(svg, spot, x, grid.fine, order); });
+      for (const spot of spots) if (spot.measure === measure) target(svg, spot, x, grid.fine, false);
+      for (const spot of symbols) if (spot.measure === measure) target(svg, spot, x, grid.fine, true);
       for (const mark of marks.filter(m => m.measure === measure)) {
         const reach = grid.fine ? 17 : 21, [from, to] = mark.meter ? [6, 58] : [x(mark.from) - reach, x(mark.to) + reach + 4];
         svg.prepend(shape('rect', { x: from, y: 4, width: to - from, height: 140, rx: 14, class: 'dig-fresh' }));

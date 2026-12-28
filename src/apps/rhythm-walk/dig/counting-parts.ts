@@ -46,6 +46,12 @@ export const parts: Record<Part, { title: string; options: readonly Option[] }> 
     { label: 'Every part', set: { dotted: true }, is: p => p.dotted },
   ] },
 };
+export function nextOption(part: Part, preferences: CountingPreferences): CountingPreferences {
+  const choices = parts[part].options;
+  const next = (choices.findIndex(choice => choice.is(preferences)) + 1) % choices.length;
+  return { ...preferences, ...choices[next]!.set };
+}
+
 /** A place in the example that can be tapped. Positions are within the measure, in whole notes. */
 export interface Spot {
   part: Part;
@@ -62,13 +68,14 @@ const value = (f: Fraction) => f[0] / f[1];
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 const isBeat = (c: CountPosition) => /^\d$/.test(c.expectedToken);
 
-export function spotsIn(source: RhythmScore, preferences: CountingPreferences): { spots: Spot[]; available: ReadonlySet<Part> } {
+export function spotsIn(source: RhythmScore, preferences: CountingPreferences) {
   const plan = buildCountingPlan(source, preferences);
   // Rests and split notes are found with those choices on, so a place stays put when its choice is off.
   const full = buildCountingPlan(source, { ...preferences, includeRests: true });
   const split = buildCountingPlan(source, { ...preferences, includeRests: true, dotted: true });
   const joined = buildCountingPlan(source, { ...preferences, includeRests: true, dotted: false });
   const spots: Spot[] = [];
+  const byUnit = new Map<string, Part>();
   let holds = false;
   source.measures.forEach((bar, measure) => {
     const length = bar.meter[0] / bar.meter[1], pulse = bar.meter[1] === 8 ? 3 / 8 : 1 / 4;
@@ -79,12 +86,14 @@ export function spotsIn(source: RhythmScore, preferences: CountingPreferences): 
     for (const unit of full.units) {
       const from = value(unit.start) - before, to = value(unit.end) - before;
       if (to <= 1e-6 || from >= length - 1e-6) continue;
-      if (unit.expectedRest) { if (from >= 0) add({ part: 'rest', from }); continue; }
+      if (unit.expectedRest) { byUnit.set(unit.id, 'rest'); if (from >= 0) add({ part: 'rest', from }); continue; }
       const drawn = plan.units.find(u => u.id === unit.id);
       const splits = split.units.find(u => u.id === unit.id)!.counts.length !== joined.units.find(u => u.id === unit.id)!.counts.length;
       const held: number[] = [];
       if (to - from >= pulse * 2 - 1e-6) for (let p = from + pulse; p < to - 1e-6; p += pulse) if (p >= -1e-6 && p < length - 1e-6) held.push(p);
       holds ||= held.length > 0;
+      if (splits) byUnit.set(unit.id, 'dotted');
+      else if (held.length) byUnit.set(unit.id, 'long');
       if (held.length && preferences.longNotes && (drawn?.durationApplicable || !preferences.showDurationLine) && held[0]! - pulse >= -1e-6) {
         add({ part: 'line', from: held[0]! - pulse, to: held[0]!, off: !preferences.showDurationLine });
       }
@@ -104,5 +113,14 @@ export function spotsIn(source: RhythmScore, preferences: CountingPreferences): 
   const available = new Set<Part>(['style', ...spots.map(s => s.part), ...spots.flatMap(s => s.shows ?? [])]);
   if (holds) available.add('long');
   if (buildCountingPlan(source, { ...preferences, showDurationLine: true }).units.some(u => u.durationApplicable)) available.add('line');
-  return { spots, available };
+  // Map the written symbols to the same settings as their counts. Look at the
+  // whole unit so a held note still works when its internal counts are off.
+  const symbols: Spot[] = [];
+  for (const symbol of full.symbols) {
+    const measure = symbol.measure, from = value(symbol.localStart);
+    const part = byUnit.get(symbol.unitId!) ?? spots.find(s =>
+      s.measure === measure && near(s.from, from) && s.to === undefined)?.part;
+    if (part) symbols.push({ measure, from, part, off: false });
+  }
+  return { spots, symbols, available };
 }

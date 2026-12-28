@@ -187,3 +187,22 @@
 }
 @media(max-width:700px) { #editor .level-configuration .dig-chip.dig-chip { gap:5px; padding:4px; & svg { width:27px; height:auto } } }
 @media(prefers-reduced-motion:reduce) { #rhythm-dig, #rhythm-dig * { animation:none!important; transition:none!important } }
+
+/* Keep the head of a tapped note and its counts exposed for repeated taps. */
+#rhythm-dig .dig-counting.for-symbol {
+  width:min(530px,100% - 8px); left:clamp(4px,var(--anchor) - 265px,100% - 534px);
+  grid-template-columns:minmax(44px, 36%) 1fr 44px;
+  & .dig-options { grid-column:2; grid-row:1 }
+  & > button { grid-column:3; grid-row:1 }
+  & .dig-part { text-overflow:ellipsis }
+  @media(max-width:540px) {
+    grid-template-columns:44px 1fr 44px;
+    & .dig-part {
+      appearance:none; font-size:0; padding:0; cursor:pointer;
+      background:linear-gradient(45deg,transparent 42%,currentColor 43% 62%,transparent 63%) calc(50% - 4px) center/9px 9px no-repeat,
+        linear-gradient(-45deg,transparent 42%,currentColor 43% 62%,transparent 63%) calc(50% + 4px) center/9px 9px no-repeat var(--color-surface);
+    }
+    & .dig-part option { font-size:16px }
+    & .dig-options button { padding:0 2px; font-size:13px }
+  }
+}
