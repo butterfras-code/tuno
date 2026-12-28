@@ -11,7 +11,7 @@ import { play } from '../src/official/shared/ui/percy-wrestle.js';
 import { wiggle, LENGTH } from '../src/official/shared/ui/trooper/wiggle.js';
 import { LENGTH as ZOOMIES, zoomies } from '../src/official/shared/ui/daisy/zoomies.js';
 import { dream, LENGTH as DAYDREAM } from '../src/official/shared/ui/ollie/dream.js';
-import { drawings, nameOf, run, shape } from './story-drawing.mjs';
+import { drawings, nameOf, run, shape, sound } from './story-drawing.mjs';
 
 const pulse = (t, every) => Math.max(0, Math.sin(t / every));
 const names = (cast, scene, extra = []) => [...Object.keys(cast).map((id) => `${id.toLowerCase()}/${scene}`), ...extra].sort();
@@ -79,6 +79,16 @@ test('the specials keep their shapes too', () => {
   run(seen, 'daydream', DAYDREAM, dream);
   run(seen, 'pig wrestle, in frames', 180, (frame) => play(frame, true), 0.25);
   assert.deepEqual(seen.names(), ['daisy/zoomies', 'ollie/daydream', 'percy/wrestle', 'trooper/wiggle', 'trooper/wiggle/standing']);
+});
+
+test('Trooper stands and sits in one drawing without crossfading the two poses', () => {
+  for (const t of [940, 960, 6430, 6450]) {
+    const svg = wiggle(t);
+    assert.equal(nameOf(svg), 'trooper/wiggle/standing');
+    assert.equal(svg.match(/id="[^"]*trooper-head"/g)?.length, 1);
+    assert.doesNotMatch(svg, /trooper-seated-/);
+    sound(svg, `Trooper unfolding at ${t}`);
+  }
 });
 
 test('a mistake in a drawing is caught, nesting included', () => {

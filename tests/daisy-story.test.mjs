@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { asleep, FRAME, napping, perform, picture, seated, shown, state } from '../src/official/shared/ui/daisy/acting.js';
 import { area, bodyAt, depth, farLeg, headPlace, nearLeg } from '../src/official/shared/ui/daisy/figure.js';
 import { head } from '../src/official/shared/ui/daisy/head.js';
-import { BODY, FORE, GAITS, HIND, runner } from '../src/official/shared/ui/daisy/run.js';
+import { BODY, FORE, GAITS, HIND, PAW, SOLE, runner } from '../src/official/shared/ui/daisy/run.js';
 import { HELD, LENGTH, place, zoomies } from '../src/official/shared/ui/daisy/zoomies.js';
 import { busy, LENGTH as MINUTE, minutePose } from '../src/official/shared/ui/daisy/minute.js';
 import { pet } from '../src/official/shared/ui/daisy/pet.js';
@@ -121,6 +121,25 @@ test('running, her leg bones never stretch and no paw goes through the floor', (
         assert.ok(paw[1] <= 2, `${gait} ${phase.toFixed(2)} leg ${i} is under the floor`);
       });
     }
+});
+
+test('the planted toe stays on one spot as the body passes and the heel rolls up', () => {
+  for (const [gait, g] of Object.entries(GAITS)) {
+    for (const [leg, offset] of g.legs.entries()) {
+      const paw = PAW[leg < 2 ? 0 : 1];
+      let contact;
+      for (let j = 0; j < 32; j++) {
+        const p = g.down * j / 32;
+        const pose = runner({ gait, phase: 1 - offset + p });
+        const angle = pose.toes[leg] * Math.PI / 180;
+        const [x, y] = pose.legs[leg][3];
+        const toe = x - paw * Math.cos(angle) - p * g.length;
+        contact ??= toe;
+        assert.ok(Math.abs(toe - contact) < 1, `${gait} leg ${leg} skates`);
+        assert.ok(Math.abs(y + paw * Math.sin(angle) + SOLE) < 1, `${gait} leg ${leg} floats`);
+      }
+    }
+  }
 });
 
 // She is a dog, not a horse: paws lie flat with the toes forward, and fold back when they lift.

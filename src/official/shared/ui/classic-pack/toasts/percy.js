@@ -36,32 +36,88 @@ const art={
 export const BOX=[-20,5,505,300],LENGTH=7200,HELD=4350
 const name='percy',ink='#1d1921'
 export function draw(ms){
- const {t,h,r,b,key}=clock(ms),w=h(1.2,1.65,3.16,3.7),hug=r(5,5.87),up=h(3.22,3.92,4.95,5.77),flop=b(.12,.43,.68)
- if(t<.68){
- const c={...rig.channels(0),lookY:r(0,.25),tilt:-flop*16+20*r(.42,.68),lid:r(.55,.67),wag:sin(15*t)}
- return svg(dot(209,292,214,'#48293a23',11)+g('fall','<g fill="#30313f">'+part(rig.figure(c),'dog')+'</g>',T(65+40*r(.41,.69),-58*r(.41,.69))+R(-68*r(.41,.71),130,275))+place(art.pig3,T(119+72*r(.45,.68),244-110*r(.4,.72),-21)))
- }
- const roll=1-r(.68,1.19),bounce=b(.85,1.1,1.32),rock=w*sin(t*12),kick=sin(t*12-1)
+ const shoulder=.59
+ const {t,h,r,b}=clock(ms),w=h(1.2,1.65,3.16,3.7),hug=r(5,5.87),up=h(3.22,3.92,4.95,5.77),flop=b(.12,.43,shoulder)
+ // The landing and the roll share a grip. Animate the turn of his body
+ // underneath it so the pig stays between his paws as he hits the floor.
+ const fall=r(.36,shoulder),reach=r(.375,shoulder),settle=1-r(shoulder,.84)
+ const roll=1-r(shoulder,.87),bounce=b(shoulder,.715,.84),rock=w*sin(t*12),kick=sin(t*12-1)
  const x=205-28*up-54*hug+16*rock,y=129-47*up+36*hug+16*w*sin(12*t+.9)-13*b(3.6,3.84,4.1),angle=-14+25*rock+21*hug
  const toy=place(art.pig3,T(x,y,angle))
+ const shadow=dot(209,292,214,'#48293a23',11)
+ // Touch down on the shoulder first. His spine continues rolling while
+ // the hip drops and the paws reach past the pig.
+ const turn='translate(0 '+(-20*roll+12*bounce)+') '+R(-9*roll+3*bounce+2*rock,195,259)
+ if(t<.36){
+   const c={...rig.channels(0),lookY:r(0,.25),tilt:-flop*16,wag:sin(15*t)}
+   return svg(shadow+g('fall','<g fill="#30313f">'+part(rig.figure(c),'dog')+'</g>',T(65,0))+place(art.pig3,T(119,244,-21)))
+ }
+ const dx=65+68*fall,dy=-9*fall-18*sin(PI*fall),tilt=-49*fall
+ // Map a seated joint through the body turn and back into the pig’s frame.
+ function joint(x,y){
+   const a=tilt*D,b=9*D
+   const X=dx+130+(x-136)*cos(a)-(y-275)*sin(a)-195
+   const Y=dy+275+(x-136)*sin(a)+(y-275)*cos(a)+20-259
+   return [195+X*cos(b)-Y*sin(b),259+X*sin(b)+Y*cos(b)]
+ }
  function arm(near){
  const side=near?'near':'far',c=near?'#30313f':'#222330'
- const ax=near?187:176,ay=near?217:174,dx=near?65:27,dy=near?18:-23
- const px=x+dx*cos(angle*D)-dy*sin(angle*D),py=y+dx*sin(angle*D)+dy*cos(angle*D)
+ let ax=near?187:176,ay=near?217:174,dx=near?65:27,dy=near?18:-23
+ let px=x+dx*cos(angle*D)-dy*sin(angle*D),py=y+dx*sin(angle*D)+dy*cos(angle*D)
  const vx=px-ax,vy=py-ay,dist=Math.hypot(vx,vy),len=near?79:74
  if(dist>len*2)throw Error('reach '+t+' '+dist)
  const k=Math.sqrt(len*len-dist*dist/4)/dist
- const ex=(ax+px)/2-vy*k,ey=(ay+py)/2+vx*k
+ let ex=(ax+px)/2-vy*k,ey=(ay+py)/2+vx*k
+ const q=r(.36,shoulder)
+ if(t<shoulder){
+   const onto=([u,v],x,y)=>[u+(x-u)*q,v+(y-v)*q]
+   ;[ax,ay]=onto(near?joint(159,195):joint(92,186),ax,ay)
+   ;[ex,ey]=onto(near?joint(163,239):joint(86,225),ex,ey)
+   ;[px,py]=onto(near?joint(151,277):joint(72,267),px,py)
+ }
  const d='M'+ax+' '+ay+'L'+ex+' '+ey+'L'+px+' '+py
- const paw=g(side+'-paw',path('M-21 6C-26 -6 -18 -17 -10 -17Q-2 -24 8 -18Q23 -17 22 2Q20 19 0 19Q-18 19 -21 6',c,3.6)+path('M-10 -17Q-4 -14 -5 -8M8 -18Q14 -15 12 -8','none',2.5),T(px,py,angle+(near?0:168),.84))
+ const paw=g(side+'-paw',path('M-21 6C-26 -6 -18 -17 -10 -17Q-2 -24 8 -18Q23 -17 22 2Q20 19 0 19Q-18 19 -21 6',c,3.6)+path('M-10 -17Q-4 -14 -5 -8M8 -18Q14 -15 12 -8','none',2.5),T(px,py,180+(angle+(near?360:168)-180)*q,.84))
  return [g(side+'-foreleg',path(d,'none',43,ink)+path(d,'none',36,c)+dot(ax,ay,22,c)),paw]
  }
  const [fa,fp]=arm(false),[na,np]=arm(true)
+ if(t<shoulder){
+   const c={...rig.channels(0),lookY:r(0,.25),tilt:-flop*16-53*reach,lid:r(.45,.56),wag:sin(15*t)}
+   let dog=part(rig.figure(c),'dog')
+   const pivot=(id,a,x,y)=>{dog=part(dog,id,s=>place(s,R(a*reach,x,y)))}
+   pivot('tail',50,227,246)
+   pivot('near-hind-leg',-106,229,230)
+   pivot('far-hind-leg',-154,171,232)
+   const intoBody=T(6,0)+R(-tilt,130,275)+T(-dx,-dy)+turn
+   dog=part(dog,'far-foreleg',()=>'<g transform="'+intoBody+'">'+fa+'</g>')
+   dog=part(dog,'near-foreleg',()=>'<g transform="'+intoBody+'">'+na+'</g>')
+   const falling=g('fall','<g fill="#30313f">'+dog+'</g>',T(dx,dy)+R(tilt,130,275))
+   const pig=place(art.pig3,T(119+86*reach,252-123*reach,-12-2*reach))
+   return svg(shadow+falling+'<g transform="'+turn+'">'+pig+fp+np+'</g>','fall')
+ }
  const closed=t>5.54||t<.92||Math.abs(t-2.36)<.08
- let head=part(art.head3,'portrait',s=>place(s,T(99+6*hug,225-11*roll-6*rock,22+48*roll+12*rock+16*hug-8*up)+' translate(-108 -228)'))
+ const tuck=1-r(shoulder,.766)
+ let head=part(art.head3,'portrait',s=>place(s,T(99+6*hug-9*settle+30*tuck,225-11*roll-5*settle-6*rock-21*tuck,22+48*roll+27*settle+12*rock+16*hug-8*up)+' translate(-108 -228)'))
+ head=part(head,'near-ear',s=>place(s,T(39*tuck,-20*b(shoulder,.736,.88))+R(-33*tuck,43,218)))
  head=part(head,'eyes',s=>g('awake',s,'',!closed)+g('shut',inner(part(art.head4,'eyes')).replaceAll('id="percy-','id="percy-rest-'),'',closed))
- const legs=[true,false].map(far=>place(art[far?'far-hind-leg3':'near-hind-leg3'],T(far?302:317,far?205:251,(far?-28:0)+(far?1:-1)*(w*17*kick+5*sin(5*t))+hug*9)))
- const tail=place(art.tail3,T(343,258)+' skewY('+(-15+14*sin(14*t)*(1-.78*hug))+') translate(-343 -258)')
- const body=tail+legs[0]+fa+art.torso3+legs[1]+art['far-ear3']+art.neck3+na+head+toy+fp+np
- return svg(dot(209,292,214,'#48293a23',11)+g('dog',body,'translate(0 '+(-20*roll+3*bounce)+') '+R(-9*roll-3*bounce+2*rock,195,259)),'roll')
+ const legs=[true,false].map(far=>{
+   const folded=far?1-r(shoulder,.804):1-r(shoulder,.734)
+   const x=(far?302:317)-14*settle-(far?31:25)*folded
+   const y=(far?205:251)-15*settle+(far?51:-21)*folded
+   const a=(far?-28:0)+(far?1:-1)*(w*17*kick+5*sin(5*t))+hug*9-22*folded
+   const stretch=far?b(shoulder,.762,.976):b(shoulder,.686,.895)
+   let leg=art[far?'far-hind-leg3':'near-hind-leg3']
+   // Open the knee and hock together. The pad follows the end of the shin.
+   if(stretch){
+     leg=leg.replace(/ d="([^"]+)"/,(_,d)=>' d="'+blend(d,'M-34 13C-55 -28 -39 -88 -15 -96Q4 -104 31 -91L63 -74L76 -118L104 -104Q97 -53 76 -37Q53 -22 13 -46Q20 0 5 13',stretch)+'"')
+     leg=part(leg,far?'far-hind-paw':'hind-paw',p=>place(p,T(90,-70-41*stretch,28-13*stretch)))
+   }
+   return place(leg,T(x,y,a+(far?32:38)*folded,1-.24*settle-(far?.2:.11)*folded))
+ })
+ const wag=-15+14*sin(14*t)*(1-.78*hug)
+ const tail=place(art.tail3,T(343-34*tuck,258-42*tuck,0,1-.33*tuck)+' skewY('+(wag+(14-wag)*tuck)+') translate(-343 -258)')
+ const torso=place(art.torso3,T(117,235-9*tuck)+' scale('+(1-.13*tuck)+' 1) skewY('+(-8*tuck)+') translate(-117 -235)')
+ const ear=place(art['far-ear3'],T(-3*settle-44*tuck,-31*settle-128*tuck)+R(-26*tuck,162,264))
+ const neck=place(art.neck3,T(14*tuck,-25*tuck)+R(16*tuck,166,217))
+ const body=tail+legs[0]+fa+torso+legs[1]+ear+neck+na+head+toy+fp+np
+ return svg(shadow+g('dog',body,turn),'roll')
 }

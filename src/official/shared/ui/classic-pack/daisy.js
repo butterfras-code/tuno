@@ -532,6 +532,7 @@ export function figure(c) {
                 gazeY+(dy*Math.cos(r)-dx*Math.sin(r))/sy);
   }
   const farLook=gaze(-10,.86,.84), nearLook=gaze(17,1.08,.89);
+  const glint=move(2*(c.glint??0),3*(c.glint??0));
   const gazeClip=lookX||lookY?'url(#daisy-gaze)':'none';
   const joy=glad*(1-blink);
   const cheek=joy>0?'inline':'none';
@@ -619,7 +620,7 @@ export function figure(c) {
           <g clip-path="${gazeClip}">
           <path d="M-11 0C-11-15.6 11-15.6 11 0C11 18-11 18-11 0Z" fill="#c67634" display="${open}" transform="${farLook} " />
           <path d="M-9.45-1C-9.45-15.8 9.45-15.8 9.45-1C9.45 13.2-9.45 13.2-9.45-1Z" fill="#181318" transform="${farLook} translate(0.6 1)" display="${open}" />
-          <path d="M-7 -4.7a3.65 3.65 0 1 0 7.3 0a3.65 3.65 0 1 0 -7.3 0Z" fill="#fffdf6" display="${open}" transform="${farLook} " />
+          <path d="M-7 -4.7a3.65 3.65 0 1 0 7.3 0a3.65 3.65 0 1 0 -7.3 0Z" fill="#fffdf6" display="${open}" transform="${farLook}${glint}" />
           </g>
           <path d="${upper}" fill="none" stroke="#332022" stroke-width="3.5" display="${open}" />
           <g display="${cheek}" clip-path="url(#daisy-opening)">
@@ -637,7 +638,7 @@ export function figure(c) {
           <g clip-path="${gazeClip}">
           <path d="M-11 0C-11-15.6 11-15.6 11 0C11 18-11 18-11 0Z" fill="#c67634" display="${open}" transform="${nearLook} " />
           <path d="M-9.45-1C-9.45-15.8 9.45-15.8 9.45-1C9.45 13.2-9.45 13.2-9.45-1Z" fill="#181318" transform="${nearLook} translate(-0.6 1)" display="${open}" />
-          <path d="M-7 -4.7a3.65 3.65 0 1 0 7.3 0a3.65 3.65 0 1 0 -7.3 0Z" fill="#fffdf6" display="${open}" transform="${nearLook} " />
+          <path d="M-7 -4.7a3.65 3.65 0 1 0 7.3 0a3.65 3.65 0 1 0 -7.3 0Z" fill="#fffdf6" display="${open}" transform="${nearLook}${glint}" />
           </g>
           <path d="${upper}" fill="none" stroke="#332022" stroke-width="3.5" display="${open}" />
           <g display="${cheek}" clip-path="url(#daisy-opening)">

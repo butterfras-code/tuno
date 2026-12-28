@@ -263,7 +263,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
 .is-walking-home .yard-stun-stars { opacity: 0; transition: opacity 300ms; }
 
 .yard-dog-slot.is-retreating {
-  transform: translateX(260%) scale(0.82);
+  transform: translateX(-50%);
   opacity: 0;
 }
 

@@ -271,7 +271,8 @@ function eye(far,open,gaze,c){
  const clips=`<defs><clipPath id="percy-${key}-socket"><path d="${opening}"/></clipPath><clipPath id="percy-${key}-reveal"><path d="M-18 ${edge-1}H-14Q-2 ${edge+bow-1} 14 ${edge-1}H18V${rim}H14Q-2 ${rim+12} -14 ${rim}H-18Z"/></clipPath></defs>`;
  let idx=0;
  const shapes=art[key].replace(/<path[^>]+\/>/g,p=>{
-  const i=idx++,offset=i>=1&&i<=3?tr(5*c.lookX-gaze,5*c.lookY-gaze*1.5):'';
+  const i=idx++,glint=i===3?(c.glint??0):0;
+  const offset=i>=1&&i<=3?tr(5*c.lookX-gaze+2*glint,5*c.lookY-gaze*1.5+3*glint):'';
   return (i===1?`<g clip-path="${c.lookX||c.lookY?'url(#percy-'+key+'-socket)':'none'}">`:'')+p.replace(/( transform="([^"]+)")?\s*\/>$/,(_,a,t)=>` transform="${offset}${t||'translate(0 0)'}"/>`)+(i===3?'</g>':'')
  });
  // The lower cheek rises into a curved squint when he beams.

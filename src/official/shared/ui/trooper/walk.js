@@ -21,9 +21,9 @@ export const neutral=(k,run)=>({nf:418+16*run,ff:338+100*run,nh:1100-38*run,fh:9
 const OFF={nf:0,ff:.5,nh:LEAD,fh:LEAD+.5};
 // Given where his body is at any time, find where each paw comes down. A paw lands where his shoulder or hip
 // will be halfway through that step, so when he stops the last steps are short ones that bring his feet under him.
-export function walkIn(t,{at,run,cadence,phase0=0}){
+export function walkIn(t,{at,run,cadence,phase0=0,fromRest=false}){
   const phi=t/cadence+phase0,out={};
-  for(const k in OFF){const p=phi+OFF[k],n=Math.floor(p),f=p-n,W=j=>{const m=(j+STAND/2-OFF[k]-phase0)*cadence;return at(m)+neutral(k,run(m));},a=W(n),b=W(n+1),step=Math.abs(b-a),s=f<STAND?f/STAND:1+(f-STAND)/(1-STAND),u=Math.max(0,s-1),e=u*u*(3-2*u),lift=clamp(step/420);
+  for(const k in OFF){const p=phi+OFF[k],n=Math.floor(p),f=p-n,W=j=>{const m=(j+STAND/2-OFF[k]-phase0)*cadence;if(fromRest && m<cadence*.4)return neutral(k,0);return at(m)+neutral(k,run(m));},a=W(n),b=W(n+1),step=Math.abs(b-a),s=f<STAND?f/STAND:1+(f-STAND)/(1-STAND),u=Math.max(0,s-1),e=u*u*(3-2*u),lift=clamp(step/420);
     const before=clamp(Math.abs(a-W(n-1))/500),after=clamp(step/500);
     out[k]={x:a+(b-a)*e-at(t),s,lift,k:s<1?before+(after-before)*ease(s):after,world:a+(b-a)*e,down:f<STAND||step<2};}
   return {feet:out,phase:phi};}
