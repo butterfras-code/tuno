@@ -2510,7 +2510,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
 
   function onWindowKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') player.stop();
-    if (e.key === 'Escape' && !keyDialog.open && !paletteHost.querySelector(':popover-open')) {
+    if (e.key === 'Escape' && !keyDialog.open && !notes?.node.querySelector('dialog:modal') && !paletteHost.querySelector(':popover-open')) {
       if (drag) {
         endDragSession();
       } else if (activeId && !selectedPiece) {
