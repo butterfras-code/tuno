@@ -1,7 +1,5 @@
-import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
-import { diggers, helpers, inkOf } from './cast.ts';
-import type { Actor, Ink } from './cast.ts';
+import { cast } from './cast.ts';
 import { depthToY, drawFill, drawGrass, drawGround, drawHole, drawTunnel, pulled, trunkOf, tunnelWay } from './ground.ts';
 import type { Ground, Point } from './ground.ts';
 import type { FindKey } from './layers.ts';
@@ -34,22 +32,6 @@ interface Clod { x: number; y: number; vx: number; vy: number; r: number; color:
 /** A climb goes up in steps, each on fresh dirt. In place, it is a hop. */
 interface Hop { from: number; to: number; start: number; length: number; steps: number }
 interface Run { key: FindKey; way: readonly Point[]; at: number; back: boolean; start: number }
-/** An animal's picture and where it stands. */
-function stand<A extends Actor>(actor: A, image: HTMLImageElement, moved: () => void) {
-  let ink: Ink = { left: 0, top: 0, right: 1, bottom: 1 }, last: [number, number, number, number, number] | undefined;
-  const box = { floor: 0 };
-  /** At most this tall and wide. With a side, the edge nearest the hole is at `x`. Otherwise the middle is. */
-  function place(tall: number, wide: number, x: number, side: number, floor = 0) {
-    last = [tall, wide, x, side, floor];
-    const width = ink.right - ink.left, size = Math.min(tall / (ink.bottom - ink.top), wide / width), centre = x + side * width * size / 2, foot = size * ink.bottom, middle = (ink.left + ink.right) / 2;
-    box.floor = foot; image.style.width = image.style.height = `${size}px`; image.style.left = `${centre - middle * size}px`; image.style.top = floor ? `${floor - foot}px` : '0'; image.style.transformOrigin = `${middle * 100}% ${ink.bottom * 100}%`;
-  }
-  return { actor, image, box, place, dress() {
-    const src = actor.picture(); if (image.src === src) return;
-    image.src = src; void inkOf(src).then(found => { if (image.src !== src) return; ink = found; if (last) place(...last); moved(); });
-  } };
-}
-
 /** The yard. It owns drawing, touch and motion. What the levels mean is decided elsewhere. */
 export function createScene(options: SceneOptions) {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -66,11 +48,8 @@ export function createScene(options: SceneOptions) {
     done.setAttribute('class', 'dig-tunnels'); done.setAttribute('clip-path', 'url(#dig-below)'); mouth.setAttribute('fill', art === edgeArt ? '#21130e' : '#432b20'); return { done, mouth, going };
   }) as [Mouth, Mouth];
   const clip = soil.appendChild(document.createElementNS(ns, 'clipPath')), below = clip.appendChild(document.createElementNS(ns, 'rect')); clip.id = 'dig-below'; below.setAttribute('height', '9999');
-  const picture = (name: string) => { const image = el('img', name); image.alt = ''; image.setAttribute('aria-hidden', 'true'); image.draggable = false; return image; };
-  const inHole = diggers.map(actor => stand(actor, picture('dig-digger'), paint)), friends = helpers.map(actor => stand(actor, picture('dig-friend'), paint)), runner = picture('dig-runner'); runner.hidden = true;
-  const dress = () => { runner.src = diggers[0]!.picture(); for (const animal of [...inHole, ...friends]) animal.dress(); };
-  dress(); subscribeTheme(dress);
-  const rim = el('div', 'dig-rim'); rim.setAttribute('aria-hidden', 'true');
+  const { pair, solo, friends } = cast(), runner = solo.image;
+  runner.hidden = true;
   const canvas = el('canvas', 'dig-clods'); canvas.setAttribute('aria-hidden', 'true');
   const pen = canvas.getContext('2d')!;
   const hole = el('div', 'dig-hole');
@@ -79,14 +58,14 @@ export function createScene(options: SceneOptions) {
   up.innerHTML = chevrons('M5 11l7-6 7 6M5 19l7-6 7 6'); down.innerHTML = chevrons('M5 5l7 6 7-6M5 13l7 6 7-6');
   for (const grip of [up, down]) grip.setAttribute('aria-hidden', 'true');
   hole.append(up, down);
-  node.append(soil, ...friends.map(f => f.image), ...inHole.map(d => d.image), rim, canvas, rows, runner, hole);
+  node.append(soil, ...friends.map(f => f.image), pair.image, canvas, rows, runner, hole);
 
   let ground: Ground = { width: 0, height: 0, roof: 0, sky: 0, layers: [1], middle: 0, half: 0, small: false };
   let palette: keyof typeof tones = 'uno';
   let depth = 1, deepest = 1, target = 1, level = 1;
   let grab: { y: number; depth: number; grip: Element | null; moved: boolean } | null = null;
   let hop: Hop | null = null, run: Run | null = null, clods: Clod[] = [];
-  let digging = 0, frame = 0, before = 0;
+  let digStart = 0, kickStart = 0, tosses = 0, frame = 0, before = 0;
   /** The friends are kicking dirt in until this moment. `heap` is how much lies beside Uno. */
   let helping = 0, heap = 0, unoSize = 0;
   let lane = 16, firstMouth = 0, tunnels = new Map<FindKey, { way: Point[]; wall: string; floor: string }>(), shown = '?', filled = NaN;
@@ -98,6 +77,7 @@ export function createScene(options: SceneOptions) {
   let flat = false;
   const total = () => levels;
   const bottom = () => depthToY(ground, depth) - 4;
+  const pairHeight = () => Math.min(unoSize, bottom() - ground.roof - 58);
   const finds = () => rows.querySelectorAll<HTMLElement>('[data-key]');
 
   function measure() {
@@ -122,13 +102,13 @@ export function createScene(options: SceneOptions) {
     soil.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const ratio = Math.min(devicePixelRatio, 2);
     canvas.width = width * ratio; canvas.height = height * ratio; pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-    // Heads stay under the plywood, even in the shallowest hole.
-    unoSize = Math.min(half * 1.6, depthToY(ground, 1) - roof - 14);
-    for (const stand of inHole) { const { at, share } = stand.actor; stand.place(unoSize, half * 1.42 * share, middle + at * half * .7, 0); }
-    for (const stand of friends) {
-      const { side } = stand.actor;
-      // They are decoration. On a phone they are as small as the ground left of the hole asks, and the notes keep their room.
-      stand.place(small ? 40 : 66, small ? middle - half - 1 : 99, middle + side * half + side * (small ? side < 0 ? -1 : 18 : 44), side, sky + 4);
+    unoSize = pair.place(half * 1.94, middle, 0);
+    for (const friend of friends) {
+      const { side } = friend;
+      const room = Math.min(98, middle - half - 2);
+      // The film leaves a transparent quarter beyond the kicking foot.
+      const wide = Math.min(small ? 68 : 122, room * friend.margin);
+      friend.place(wide, middle + side * (half + room - wide / 2), sky + 4);
     }
     hole.style.top = `${roof}px`; hole.style.left = `${middle - half - 5}px`; hole.style.width = `${half * 2 + 10}px`;
     rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
@@ -176,7 +156,9 @@ export function createScene(options: SceneOptions) {
   const spotOf = ({ way, at }: Run) => way[Math.min(way.length - 1, Math.floor(at * way.length))]!;
   function paint() {
     if (!ground.width) return;
-    const { middle, half, height, roof } = ground, floor = bottom(), size = unoSize, now = performance.now();
+    const { half, height, roof } = ground, floor = bottom(), now = performance.now();
+    // Allow for the full 44px grip, the hop and the turning shovel at the shallowest level.
+    const size = pairHeight();
     const drawn = drawHole(ground, depth, heap);
     const back = deepest > depth + .02 ? deepest : 0; if (back !== filled) { filled = back; backArt.innerHTML = back ? drawFill(ground, back) : ''; }
     holeArt.innerHTML = drawn.shaft; pileArt.innerHTML = drawn.pile;
@@ -184,19 +166,23 @@ export function createScene(options: SceneOptions) {
     const spot = run && spotOf(run), kicking = helping > now;
     // Dirt for a climb falls behind Uno and the friends.
     canvas.classList.toggle('is-behind', kicking || clods.some(clod => clod.wall));
-    for (const { image, actor } of friends) { const { y, turn } = kicking ? actor.work(now) : { y: 0, turn: 0 }; image.classList.toggle('is-kicking', kicking); image.style.transform = `translateY(${y}px) rotate(${turn}deg) scaleX(${actor.flip ? -1 : 1})`; }
+    for (const friend of friends) {
+      friend.image.classList.toggle('is-kicking', kicking);
+      friend.show(still.matches ? null : kicking ? (now - kickStart) / 1000 : 3);
+    }
 
-    rim.style.cssText = `left:${middle - half * .86}px;width:${half * 1.72}px;top:${floor - 13}px`;
     const step = { y: 0, turn: 0 };
     if (hop) { const t = Math.min(1, (now - hop.start) / hop.length); step.y = hop.steps ? -Math.abs(Math.sin(Math.PI * hop.steps * t)) * 6 : -Math.sin(Math.PI * t) * 20; step.turn = Math.sin(Math.PI * (hop.steps || 2) * t) * (hop.steps ? 3 : 6); }
-    for (const [i, { image, actor, box }] of inHole.entries()) {
-      const { y, turn, squash = 1 } = digging > now ? actor.work(now) : { y: 0, turn: 0 };
-      image.style.transform = `translateY(${floor + 3 - box.floor + y + step.y}px) rotate(${turn + step.turn}deg) scale(${actor.flip ? -1 : 1},${squash})`; image.style.opacity = run && !i ? '0' : '1';
-    }
+    showPair(now);
+    pair.image.style.transform = `translateY(${floor + 3 + step.y}px) rotate(${step.turn}deg) scale(${size / unoSize})`;
+    pair.image.hidden = !!run;
     runner.hidden = !spot;
-    if (spot) { const mini = Math.max(38, half * .5); runner.style.cssText = `width:${mini}px;height:${mini}px;left:${spot.x - mini / 2}px;top:${spot.y - mini * .72}px;transform:rotate(${Math.sin(now / 45) * 7}deg)`; }
+    if (spot && run) {
+      solo.show((now - run.start) / 1000);
+      solo.place(Math.max(38, half * .5), spot.x, spot.y + 9);
+    }
     down.style.top = `${Math.min(floor + 2, height - 46) - roof}px`; down.hidden = depth > total() - .02;
-    up.style.top = `${Math.max(2, floor - size - 43 - roof)}px`; up.hidden = depth < 1.02;
+    up.style.top = `${Math.max(2, floor - size - 53 - roof)}px`; up.hidden = depth < 1.02;
 
     [...rows.children].forEach((row, i) => {
       const clean = flat ? 1 : Math.max(0, Math.min(1, depth - i));
@@ -211,19 +197,38 @@ export function createScene(options: SceneOptions) {
     });
   }
 
-  function throwClods(count: number) {
-    if (still.matches) return;
-    const y = bottom() - 12, { middle, half, sky } = ground;
-    for (let i = 0; i < count; i++) clods.push({ x: middle + (Math.random() - .5) * half, y, vx: (Math.random() < .28 ? -1 : 1) * (40 + Math.random() * 130),
-      vy: -Math.sqrt(2 * gravity * (y - sky + 24 + Math.random() * 46)), r: 2 + Math.random() * 4.5, color: tones[palette][Math.min(total() - 1, Math.floor(depth))]!, floor: sky + 1 });
+  function dig(now: number) {
+    if (still.matches || digStart) return;
+    digStart = now;
+    tosses = 0;
+  }
+  function showPair(now: number) {
+    pair.show(still.matches ? null : digStart ? Math.max(0, now - digStart) / 1000 : 4.55);
+  }
+  // Continue the shovel's three releases beyond the frame, up the left wall.
+  function toss(now: number) {
+    const elapsed = now - digStart;
+    if (elapsed >= 5500) { digStart = 0; return; }
+    if (tosses >= 3 || elapsed < 760 + 1400 * tosses) return;
+    tosses++;
+    const { middle, half, sky } = ground, y = bottom() - pairHeight() * .89;
+    for (let i = 0; i < 8; i++) {
+      const x = middle - half * (.72 + Math.random() * .12);
+      const vy = -Math.sqrt(2 * gravity * (Math.max(0, y - sky) + 20 + Math.random() * 30));
+      clods.push({ x, y, vx: (middle - half - Math.random() * 26 - x) * gravity / -vy,
+        vy, r: 1 + Math.random() * 2, color: i % 2 ? '#bd8f64' : '#a77a52', floor: sky + 1 });
+    }
   }
   /** The friends kick dirt off the pile. It slides down both walls, clear of Uno, and heaps up under the paws. */
   function kick(now: number) {
+    if (helping <= now) { kickStart = now; clods = []; pen.clearRect(0, 0, ground.width, ground.height); }
+    digStart = 0;
     helping = now + 150;
     const { middle, half, sky } = ground;
-    for (const { actor: { side, throws } } of friends) {
-      if (!throws(now)) continue;
-      const x = middle + side * half * (1.2 + Math.random() * (side < 0 ? .35 : .8)), wall = middle + side * half * (.76 + Math.random() * .08), vy = -120 - Math.random() * 70;
+    for (const { side } of friends) {
+      const phase = (now - kickStart) / (side < 0 ? 700 : 840) % 1;
+      if (phase < .13 || phase > .38) continue;
+      const x = middle + side * (half + 2 + Math.random() * 7), wall = middle + side * half * (.76 + Math.random() * .08), vy = -120 - Math.random() * 70;
       clods.push({ x, y: sky - 8, vx: (wall - x) / (-2 * vy / gravity), vy, r: 1.5 + Math.random() * (ground.small ? 1.6 : 3), color: Math.random() < .5 ? '#bd8f64' : '#a77a52', floor: bottom() - heap * half * .4, wall, side });
     }
   }
@@ -235,6 +240,7 @@ export function createScene(options: SceneOptions) {
   function arrive() { depth = target; paint(); }
   function tick(now: number) {
     const dt = Math.min(.04, (now - before) / 1000 || .016); before = now;
+    const moving = grab?.moved || hop || run || helping || heap || Math.abs(depth - target) > .004;
     if (hop) {
       const t = Math.min(1, (now - hop.start) / hop.length), eased = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
       // The dirt lands first, then Uno steps onto it.
@@ -244,13 +250,15 @@ export function createScene(options: SceneOptions) {
       if (t >= 1) { hop = null; arrive(); }
     } else if (!grab && Math.abs(depth - target) > .004) {
       const left = target - depth;
-      if (left > 0) { digging = now + 90; if (diggers.some(digger => digger.throws(now)) && Math.random() < .55) throwClods(2); }
+      if (left > 0) dig(now);
       setDepth(depth + Math.sign(left) * Math.min(Math.abs(left), dt * 2.3));
       if (Math.abs(depth - target) <= .004) { setDepth(target); arrive(); }
     }
+    if (helping <= now) helping = 0;
     heap = Math.max(0, Math.min(1, heap + dt * (helping > now ? 5 : -4)));
     if (run) advance(run, now);
-    pen.clearRect(0, 0, ground.width, ground.height);
+    if (digStart) toss(now);
+    if (clods.length) pen.clearRect(0, 0, ground.width, ground.height);
     clods = clods.filter(clod => {
       clod.vy += gravity * dt; clod.x += clod.vx * dt;
       if (clod.wall && (clod.x - clod.wall) * clod.side! <= 0) { clod.x = clod.wall; clod.vx = 0; } clod.y += clod.vy * dt;
@@ -258,8 +266,10 @@ export function createScene(options: SceneOptions) {
       pen.fillStyle = clod.color; pen.beginPath(); pen.ellipse(clod.x, clod.y, clod.r * 1.2, clod.r, 0, 0, 7); pen.fill();
       return true;
     });
-    paint();
-    frame = grab?.moved || hop || run || clods.length || digging > now || helping > now || heap || Math.abs(depth - target) > .004 ? requestAnimationFrame(tick) : 0;
+    // A settled yard only needs the next film tile and any airborne dirt.
+    if (moving) paint(); else showPair(now);
+    frame = grab?.moved || hop || run || clods.length || digStart || helping > now || heap || Math.abs(depth - target) > .004
+      ? requestAnimationFrame(tick) : 0;
   }
   function advance(current: Run, now: number) {
     const long = Math.min(1100, 420 + current.way.length * 6), t = (now - current.start) / (current.back ? long * .55 : long);
@@ -275,7 +285,11 @@ export function createScene(options: SceneOptions) {
   function finishRun() { if (run) { run = null; paint(); } }
 
   /** The student did something else, so the friends stop at once. */
-  function quiet() { helping = heap = 0; clods = clods.filter(clod => !clod.wall); hop = null; }
+  function quiet() {
+    digStart = helping = heap = 0;
+    clods = []; pen.clearRect(0, 0, ground.width, ground.height);
+    hop = null; paint();
+  }
 
   function goTo(next: number) {
     const to = Math.max(1, Math.min(total(), next));
@@ -299,7 +313,7 @@ export function createScene(options: SceneOptions) {
     if (!left) target = next;
     if (left) options.moved({ kind: 'scoop', left, next });
     if (still.matches) { setDepth(target); arrive(); return; }
-    digging = performance.now() + 240; throwClods(9); wake();
+    dig(performance.now()); wake();
   }
   /** Send Uno down a side tunnel for a buried note, or scratch dirt around a shallow one. */
   function fetch(find: HTMLElement, out: boolean) {
@@ -309,7 +323,7 @@ export function createScene(options: SceneOptions) {
       const from = mouthAt(bottom());
       run = { key, way: [{ x: ground.middle + ground.half * .5, y: from }, ...tunnelTo(find).way.filter((p, i, way) => p.y >= from || way[i]!.x > trunkOf(ground) + 1)], at: 0, back: false, start: performance.now() };
     } else if (!still.matches) {
-      digging = performance.now() + 420;
+      dig(performance.now());
       for (let i = 0; i < 14; i++) clods.push(out
         ? { x, y, vx: (Math.random() - .5) * 220, vy: -120 - Math.random() * 160, r: 2 + Math.random() * 3.5, color: '#b0845a', floor: y + 40 }
         : { x: x + (Math.random() - .5) * find.offsetWidth, y: y - 40 - Math.random() * 20, vx: 0, vy: 30, r: 3 + Math.random() * 4, color: '#a77a52', floor: y + 10 });
@@ -332,7 +346,8 @@ export function createScene(options: SceneOptions) {
       grab = { ...grab, y: event.clientY, depth, moved: true }; scooping = false;
     }
     const was = depth; setDepth(pulled(ground, grab.depth, event.clientY - grab.y)); target = depth;
-    if (depth > was + .004) { digging = performance.now() + 110; if (Math.random() < .7) throwClods(2); } else if (depth < was - .004 && !still.matches) kick(performance.now());
+    if (depth > was + .004) dig(performance.now());
+    else if (depth < was - .004 && !still.matches) kick(performance.now());
     wake();
   });
   function release() {
@@ -352,6 +367,7 @@ export function createScene(options: SceneOptions) {
     if (to === undefined) return;
     event.preventDefault(); goTo(to);
   });
+  still.addEventListener('change', () => { quiet(); finishRun(); setDepth(target); paint(); });
   new ResizeObserver(measure).observe(node);
 
   return {
@@ -359,7 +375,7 @@ export function createScene(options: SceneOptions) {
     /** Start over on a track, with the hole already dug to this depth. */
     open(track: keyof typeof tones, at: number, count: number, reach: number) {
       flat = track === 'custom'; hole.hidden = flat; rows.classList.toggle('is-flat', flat);
-      palette = track; levels = reach; hop = run = grab = null; clods = []; scooping = false; digging = helping = heap = 0;
+      palette = track; levels = reach; hop = run = grab = null; clods = []; scooping = false; digStart = helping = heap = 0;
       depth = deepest = target = level = at; ground = { ...ground, layers: Array<number>(count).fill(1) };
       hole.setAttribute('aria-valuemin', '1'); hole.setAttribute('aria-valuemax', String(reach)); hole.setAttribute('aria-valuenow', String(at));
       measure();

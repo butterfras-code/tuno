@@ -84,7 +84,8 @@ const checks = {
   async 'tunnels make a custom mix, Undo clears it, and one time signature stays'() {
     const v = await visit({ motion: 'no-preference' });
     await v.find('Ties').click(); await soon(v.name, `${who}2 custom`); assert.equal(await v.find('Ties').getAttribute('aria-pressed'), 'true');
-    await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden);
+    await v.page.waitForFunction(() => !document.querySelector('.dig-runner').hidden && document.querySelector('.dig-digger').hidden);
+    await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden && !document.querySelector('.dig-digger').hidden);
     await v.start(); await v.page.locator('.passage').waitFor();
     assert.equal((await v.stored()).generation.ties, true);
     assert.equal(await v.chip.locator('.dig-chip-name').textContent(), `${who}2 custom`);
@@ -413,15 +414,20 @@ const checks = {
   async 'the friends are only decoration, whole and out of the way'() {
     await Promise.all([...primaryViewports.map(p => p.viewport), { width: 360, height: 640 }].map(async viewport => {
       const v = await visit({ viewport });
-      await v.page.waitForFunction(() => { const yard = document.querySelector('.dig-yard').getBoundingClientRect(); return [...document.querySelectorAll('.dig-friend')].every(n => n.complete && n.getBoundingClientRect().width < yard.width / 4); });
+      await v.page.waitForFunction(() => { const yard = document.querySelector('.dig-yard').getBoundingClientRect(); return [...document.querySelectorAll('.dig-friend')].every(n => n.getContext('2d').getImageData(0, 0, n.width, n.height).data.some(Boolean) && n.getBoundingClientRect().width < yard.width / 4); });
+      const cast = await v.dig.evaluate(node => ({
+        facing: [...node.querySelectorAll('.dig-friend')].map(n => Math.sign(new DOMMatrix(getComputedStyle(n).transform).a)),
+        clear: node.querySelector('.dig-up').getBoundingClientRect().bottom <= node.querySelector('.dig-digger').getBoundingClientRect().top,
+      }));
+      assert.deepEqual(cast, { facing: [1, -1], clear: true });
       const seen = await v.dig.evaluate(node => { const hits = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, box = n => n.getBoundingClientRect(), yard = box(node.querySelector('.dig-yard'));
         return [...node.querySelectorAll('.dig-friend')].map(n => {
           // Only the drawing counts, without its empty margins.
-          const size = 80, canvas = document.createElement('canvas'), r = box(n); canvas.width = canvas.height = size; const pen = canvas.getContext('2d'), fit = size / Math.max(n.naturalWidth, n.naturalHeight), w = n.naturalWidth * fit, h = n.naturalHeight * fit;
+          const size = 80, canvas = document.createElement('canvas'), r = box(n); canvas.width = canvas.height = size; const pen = canvas.getContext('2d'), fit = size / Math.max(n.width, n.height), w = n.width * fit, h = n.height * fit;
           if (new DOMMatrix(getComputedStyle(n).transform).a < 0) { pen.translate(size, 0); pen.scale(-1, 1); } pen.drawImage(n, (size - w) / 2, (size - h) / 2, w, h);
           const { data } = pen.getImageData(0, 0, size, size), xs = [], ys = []; for (let i = 0; i < size * size; i++) if (data[i * 4 + 3] > 100) { xs.push(i % size); ys.push(Math.floor(i / size)); }
-          const k = r.width / size, ink = { left: r.left + Math.min(...xs) * k, right: r.left + (Math.max(...xs) + 1) * k, top: r.top + Math.min(...ys) * k, bottom: r.top + (Math.max(...ys) + 1) * k };
-          return { hidden: n.alt === '' && n.ariaHidden === 'true', taps: getComputedStyle(n).pointerEvents, whole: ink.left >= yard.left - 1 && ink.right <= yard.right + 1, covers: [...node.querySelectorAll('.dig-find, .dig-pill, .dig-layer')].filter(other => hits(ink, box(other))).length };
+          const k = r.width / w, ink = { left: r.left + Math.min(...xs) * k, right: r.left + (Math.max(...xs) + 1) * k, top: r.top + (Math.min(...ys) - (size - h) / 2) * k, bottom: r.top + (Math.max(...ys) + 1 - (size - h) / 2) * k };
+          return { hidden: n.ariaHidden === 'true', taps: getComputedStyle(n).pointerEvents, whole: ink.left >= yard.left - 1 && ink.right <= yard.right + 1, covers: [...node.querySelectorAll('.dig-find, .dig-pill, .dig-layer')].filter(other => hits(ink, box(other))).length };
         }); });
       assert.deepEqual(seen, [0, 1].map(() => ({ hidden: true, taps: 'none', whole: true, covers: 0 })), JSON.stringify(viewport)); await v.close();
     }));

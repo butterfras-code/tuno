@@ -400,8 +400,68 @@ Justin requested a small moving slide for keyboard and touch. Codex wrote the sc
 The maintainer asked for cinder block borders, a plywood roof and other dogs giving Uno dirt to climb out on.
 
 - **Source.** [ground.ts](../../src/apps/rhythm-walk/dig/ground.ts) draws the plywood, cinder blocks, soil, paw-dug tunnels and heaped dirt from new SVG path code. The mound on a buried note is a small drawing in [dig.css](../../src/apps/rhythm-walk/dig/dig.css). It is application code shared by both editions.
-- **Characters.** No new character drawing. Uno, Daisy and Trooper are the existing approved portraits, tilted a little while they kick. They stand in until a digging pose is drawn and approved. The community edition shows its own neutral portraits and names.
+- **Characters.** The approved digging and kicking films below replace the temporary portraits. The community edition uses Pip.
 - **Human decisions.** The maintainer chose the roof, the blocks and the friends' help. They confirmed Daisy and Trooper as the helpers for now, one on each side of the hole. Daisy sits on the left and Trooper on the right. Neither portrait is mirrored, so Daisy’s tag stays readable. **The maintainer has not reviewed the look.**
 - **AI assistance.** Claude wrote the path code and motion.
 - **References.** A private draft made by the project's planning session. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant. Not proposed for separate licensing.
+
+## Uno234 digging animals · approved December 28, 2026
+
+Justin approved the four stills, the two final films and their use in the dig. This approval does not change the GPL grant or resolve the existing rights questions. Codex integrated Claude’s drawing code and prepared a WebP sheet from the small poses. No private reference material is included.
+
+Regenerate the sheet and frame coordinates with `node src/official/shared/ui/dig/render.mjs` using the project’s Playwright Chromium. The [renderer](../../src/official/shared/ui/dig/render.mjs) uses the approved paired film, the solo Uno cycle for side tunnels and both kicking films. The app mirrors only Trooper, adds flying dirt and moves the pair together on the existing hop. There is no new climbing pose.
+
+### Uno digs with his front paws, u1
+
+- **Sources.** Approved Storybook Uno code on `origin/dev` at `0d57bf48`: gradients, profile head, bone lengths, trunk outline, collar and tail (`uno/story/trot.js`, `profile.js`, `tail.js`, `figure.js`). No photograph or video was opened for this picture.
+- **Derivation.** The head and tail are the approved drawings. The trunk is his nose-down walking outline, turned about his hips as one solid piece. All four legs are posed from his own bone lengths. The dirt was drawn for this picture in the style of the approved kicks.
+- **Human decisions.** Justin asked for Uno to dig with his front paws and, after approving Daisy, asked for this next. Justin approved this still on December 28, 2026.
+- **AI assistance.** Claude wrote the vector paths as code.
+- **Third parties.** No stock image, font or outside artwork is in the drawing.
+- **Rights.** The open questions in Uno's existing inventory entries apply here too.
+
+### Percy tosses the dirt up, p1
+
+- **Sources.** Approved Storybook Percy code on `origin/dev` at `0d57bf48` (`percy/figure.js`), and the approved Uno, Daisy and Trooper stills in the scene. No photograph or video was opened for this picture.
+- **Derivation.** This is his approved jointed figure, posed. His solid ribcage tips back from the hips, one front leg lifts, his head turns up and his tail rises. His upper lip is redrawn over the handle. The spade and dirt are new.
+- **Human decisions.** Justin suggested Percy in the hole with a shovel, throwing the dirt up. Holding it in his teeth and the ledge were Claude's choices. Justin approved this still, and Percy joining the hole, on December 28, 2026.
+- **AI assistance.** Claude wrote the vector paths as code.
+- **Third parties.** No stock image, font or outside artwork is in the drawing.
+- **Rights.** The open questions in Percy's existing inventory entries apply here too.
+
+### Daisy kicks dirt in, k1
+
+- **Sources.** Approved Storybook Daisy code on `origin/dev` at `0d57bf48`: palette, ink, head, bone lengths, two-piece body, harness, tag and tail (`daisy/run.js`, `daisy/head.js`, `daisy/figure.js`, `daisy/ink.js`). One private video of Daisy running, supplied earlier by Justin, was looked at for this picture. It was not traced, embedded or copied here.
+- **Derivation.** The head and tag are the approved drawings, unchanged. The body, harness and front legs are adapted from her running code and posed for this picture. Both back legs are redrawn whole from her bone lengths. The dirt is the spray from the approved Trooper kick. The figure is not Trooper's.
+- **Human decisions.** Justin asked for the friends to kick dirt in with their back legs and, after approving Trooper, asked for Daisy next. Justin approved this still on December 28, 2026.
+- **AI assistance.** Claude wrote the vector paths as code.
+- **Third parties.** No stock image, font or outside artwork is in the drawing.
+- **Rights.** The open questions in Daisy's existing inventory entries apply here too.
+
+### Trooper kicks dirt in, k2
+
+- **Sources.** Approved Storybook Trooper code on `origin/dev` at `0d57bf48`: palette, ink, profile head, bone lengths and tail (`trooper/figure.js`, `trooper/profile.js`, `trooper/walk.js`). Private photographs and videos of Trooper, supplied earlier by Justin, were looked at for build and markings. None was traced, embedded or copied here.
+- **Derivation.** The head is the approved profile head. The collar, coat shapes and leg shading are adapted from the standing pose. The body, all four legs, the tail position and the dirt were posed and drawn for this picture.
+- **Human decisions.** Justin asked for the friends to kick dirt in with their back legs. Justin approved this still on December 28, 2026.
+- **AI assistance.** Claude wrote the vector paths as code.
+- **Third parties.** No stock image, font or outside artwork is in the drawing.
+- **Rights.** The open questions in Trooper's existing inventory entries apply here too.
+
+### Uno digs right, Percy sits on the pile, film 2
+
+- **Sources.** The approved stills Uno u1 and Percy p1 and the Storybook code they use, on `origin/dev` at `0d57bf48`. No photograph or video was opened for this film.
+- **Derivation.** Both figures are posed over time by their stills' own drawing code. The dirt is drawn for this film in the same style.
+- **Human decisions.** Justin asked for Uno to dig to the right and for Percy to be behind him, screen left, slightly higher, perhaps sitting on the pile Uno has dug out. The timing, the scoop, the pile's shape and the size were Claude's choices. Justin approved the film on December 28, 2026.
+- **AI assistance.** Claude wrote the motion and drawing as code.
+- **Third parties.** No stock image, font or outside artwork is in the drawings. The note signs in the review scenes are ordinary text.
+- **Rights.** The open questions in the existing inventory entries for Uno and Percy apply here too.
+
+### Daisy and Trooper kick dirt in, film 1
+
+- **Sources.** The approved stills Daisy k1 and Trooper k2 and the Storybook code they use, on `origin/dev` at `0d57bf48`. No photograph or video was opened for this film.
+- **Derivation.** Both are posed over time by their stills' own drawing code. The changes to that code let the tails wag and round the back of Daisy's thigh as her leg swings under her; the approved stills are drawn unchanged.
+- **Human decisions.** Justin asked for the friends to kick dirt in with their back legs and, after approving the Uno and Percy film, asked for these two to be animated. The timing and the rests were Claude's choices. Justin approved the film on December 28, 2026.
+- **AI assistance.** Claude wrote the motion and drawing as code.
+- **Third parties.** No stock image, font or outside artwork is in the drawings. The note signs in the review scenes are ordinary text.
+- **Rights.** The open questions in the existing inventory entries for Daisy and Trooper apply here too.

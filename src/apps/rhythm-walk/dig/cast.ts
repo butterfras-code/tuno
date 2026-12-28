@@ -1,48 +1,48 @@
-import { portrait } from '../../../official/shared/ui/buddies.ts';
-import type { Buddy } from '../../../shared/theme/buddy.ts';
+import { sheet, tile } from '../../../official/shared/ui/dig/art.ts';
 
-/** How far a drawing is moved from its place while its animal works. */
-export interface Motion { y: number; turn: number; squash?: number }
-/** One animal in the yard. A new drawing or performance changes only its entry here. */
-export interface Actor {
-  name: Buddy;
-  picture: () => string;
-  /** Mirror the drawing, to face the hole. */
-  flip?: boolean;
-  /** The performance, at a time in milliseconds. */
-  work: (now: number) => Motion;
-  /** Whether dirt leaves the paws, or the shovel, at this moment. */
-  throws: (now: number) => boolean;
-}
-const rock = (now: number, late: number) => Math.sin(now / 62 + late);
-const helper = (name: Buddy, side: -1 | 1, late: number) => ({
-  name, side, picture: () => portrait(name),
-  work: (now: number): Motion => ({ y: -Math.abs(rock(now, late)) * 3, turn: rock(now, late) * 3.2 }), throws: (now: number) => rock(now, late) > -.2,
-});
-/** Who digs. `at` is where in the hole, from one wall (-1) to the other (1), and `share` is how much of its width the
- * animal may fill, so a second one can join. The first goes down the side tunnels. */
-export const diggers: readonly (Actor & { at: number; share: number })[] = [{
-  name: 'Uno', at: 0, share: 1, picture: () => portrait('Uno'),
-  work: now => { const beat = Math.sin(now / 52); return { y: 4 + Math.abs(beat) * 6, turn: beat * 7, squash: .95 }; }, throws: () => true,
-}];
-/** Who kicks dirt in when Uno wants up, one on each side of the hole. These sitting portraits stand in for a digging pose. */
-export const helpers: readonly (Actor & { side: -1 | 1 })[] = [helper('Daisy', -1, 0), helper('Trooper', 1, 1.9)];
+export const helpers = [{ name: 'Daisy', side: -1 }, { name: 'Trooper', side: 1 }] as const;
+type Role = Parameters<typeof tile>[0];
 
-/** The part of a square that a drawing really fills. */
-export interface Ink { left: number; top: number; right: number; bottom: number }
-const whole: Ink = { left: 0, top: 0, right: 1, bottom: 1 }, known = new Map<string, Promise<Ink>>();
-/** Drawings leave different margins. Measured once each, so any of them can stand exactly on the ground. */
-export function inkOf(src: string): Promise<Ink> {
-  let ink = known.get(src);
-  if (!ink) known.set(src, ink = measure(src).catch(() => whole));
-  return ink;
-}
-async function measure(src: string): Promise<Ink> {
-  const image = new Image(), size = 96; image.src = src; await image.decode();
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-  const pen = canvas.getContext('2d', { willReadFrequently: true })!, wide = image.naturalWidth || 1, tall = image.naturalHeight || 1, fit = size / Math.max(wide, tall);
-  pen.drawImage(image, (size - wide * fit) / 2, (size - tall * fit) / 2, wide * fit, tall * fit);
-  const { data } = pen.getImageData(0, 0, size, size); let left = size, top = size, right = 0, bottom = 0;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (data[(y * size + x) * 4 + 3]! > 100) { left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1); }
-  return right > left ? { left: left / size, top: top / size, right: right / size, bottom: bottom / size } : whole;
+/** One decoded sheet for the yard. Copy only when the film advances, independently of the hop. */
+export function cast() {
+  const sheetImage = new Image();
+  sheetImage.src = sheet;
+  function actor(role: Role, className: string) {
+    const image = document.createElement('canvas');
+    image.className = className;
+    image.setAttribute('aria-hidden', 'true');
+    const pen = image.getContext('2d')!;
+    const { width, height } = tile(role, null);
+    image.width = width || 128;
+    image.height = height || 128;
+    let previous = -1, time: number | null = null;
+    function show(seconds: number | null) {
+      time = seconds;
+      if (!sheetImage.naturalWidth) return;
+      const { x, y } = tile(role, seconds);
+      const at = y * sheetImage.naturalWidth + x;
+      if (at === previous) return;
+      previous = at;
+      pen.clearRect(0, 0, image.width, image.height);
+      if (width) pen.drawImage(sheetImage, x, y, width, height, 0, 0, width, height);
+      else pen.drawImage(sheetImage, 0, 0, image.width, image.height);
+    }
+    sheetImage.addEventListener('load', () => show(time), { once: true });
+    function place(wide: number, x: number, floor: number) {
+      const tall = wide * image.height / image.width;
+      image.style.width = wide + 'px';
+      image.style.height = tall + 'px';
+      image.style.left = x - wide / 2 + 'px';
+      image.style.top = floor - tall + 'px';
+      return tall;
+    }
+    return { image, show, place, margin: width ? 1.25 : 1 };
+  }
+  const pair = actor('pair', 'dig-digger'), solo = actor('solo', 'dig-runner');
+  const friends = helpers.map(({ side }) => {
+    const friend = actor(side < 0 ? 'left' : 'right', 'dig-friend');
+    if (side > 0) friend.image.style.transform = 'scaleX(-1)';
+    return { ...friend, side };
+  });
+  return { pair, solo, friends };
 }

@@ -100,7 +100,9 @@ async function buildApp(app) {
             for (const file of Object.keys(worklet.metafile.inputs)) sourceInputs.add(file);
             audioResources[app.id === 'tuno' ? 'metronome-worklet.js' : 'attack-worklet.js'] = worklet.outputFiles[0].text;
           }
-          const version = createHash('sha256').update(template + js + css + worker + manifest + Object.values(audioResources).join('') + packageInfo.version + sourceUrl).update(icons['icon-192.png']).update(icons['icon-512.png']).digest('hex').slice(0, 16);
+          const artwork = app.id === 'rhythm' && !community
+            ? await readFile(path.join(root, 'src/official/shared/ui/dig/dig.webp')) : null;
+          const version = createHash('sha256').update(artwork ?? '').update(template + js + css + worker + manifest + Object.values(audioResources).join('') + packageInfo.version + sourceUrl).update(icons['icon-192.png']).update(icons['icon-512.png']).digest('hex').slice(0, 16);
           const render = (styles, scripts) => template
             .replace(/<title>.*?<\/title>/, `<title>${install.apps[app.id].title}</title>`)
             .replace('{{name}}', install.apps[app.id].name)
@@ -109,7 +111,7 @@ async function buildApp(app) {
             .replace('<!-- scripts -->', () => scripts);
           const hostedHtml = render(await fontPreload('../') + '<link rel="stylesheet" href="./app.css">' + (!dev
             ? `<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">` : ''), '<script defer src="./app.js"></script>');
-          const resources = { 'index.html': hostedHtml, 'app.js': js, 'app.css': css, ...audioResources,
+          const resources = { 'index.html': hostedHtml, 'app.js': js, 'app.css': css, ...audioResources, ...(artwork ? { 'dig.webp': artwork } : {}),
             ...(!dev ? { 'manifest.webmanifest': manifest, ...icons } : {}),
           };
           const integrity = Object.fromEntries(Object.entries(resources)
