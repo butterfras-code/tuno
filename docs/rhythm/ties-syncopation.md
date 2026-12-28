@@ -27,6 +27,12 @@ Both controls default off and apply only on Next; changing either preserves the 
 
 Selections permit patterns rather than guaranteeing them in each draw. Generation limits syncopated attacks to at most one per measure and ties to one chain of at most three segments per exercise. An optional pattern with no eligible candidate is skipped without blocking a fillable exercise. Rest-placement opt-in is separate.
 
+### Reading beat 3 in 4/4
+
+New practice and worked examples avoid an undotted half note starting off the beat before beat 3 and lasting past it. A half on beat 2 remains available, as do offbeat quarters. Other meters, existing scores and grading are unchanged. The generator applies this placement rule while looking ahead for a complete measure. Two halves still fill any 4/4 bar, and for a single bar the four-attack minimum already requires shorter values.
+
+The dig highlights syncopation only at a sounding attack. If the example ties into that offbeat note, the dig can remove the tie to demonstrate the attack. This changes only the example.
+
 ## Review examples and limitations
 
 The focused fixture suite covers within-beat ties, beat-crossing ties, barline ties, a three-segment chain, offbeat sustained attacks, untied syncopation, notes adjacent to rests and a wrapped barline tie. These are deterministic development/review examples; implementation and automated review do not claim external teacher approval. The onset-anchored endpoint trial and optional-subdivision teacher-review conventions remain provisional.

@@ -107,7 +107,11 @@ keep their existing form, `customized: true` with changed `meters`.
 Pages from before this form refuse it in a link or a class. In saved settings they keep the meter and customize the level.
 Classes use the [format name](../architecture/class-formats.md) `level-meter-1`. The pages and the class server that
 read this form had to be in production before anything sent it. They have been since 2026-12-26 (`81ce5ca`).
-In Uno234 this is the [Time signature row](settings.md) on the selected level. I and II have no row and stay in 4/4.
+In Uno234 these are the stones in the UIL layers of [the dig](settings.md), and the Time signature row in the teacher’s dialog. I and II stay in 4/4.
+
+The dig can also keep two of a level’s three meters, such as `["3/4", "4/4"]`, still with `customized: false`. Saved settings read
+this on the same device. Released pages and the class server do not, so a link or a class refuses it with a reason until a
+version that reads it has been in production (`someLevelMeters` in [sending.ts](../../src/shared/sharing/sending.ts)).
 
 ## Implementation and persistence
 

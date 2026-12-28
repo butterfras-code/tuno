@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { community, names } from './built-brand.mjs';
@@ -9,6 +10,7 @@ const host = await hostBuild();
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 650 }, reducedMotion: 'reduce' });
+  await pastDig(page);
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

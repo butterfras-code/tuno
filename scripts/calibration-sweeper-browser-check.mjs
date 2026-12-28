@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import assert from 'node:assert/strict';
 import { THEMES } from '../src/shared/theme/registry.ts';
 import { generateYard, yards } from '../src/apps/tunotes/engine/yard-sweeper.ts';
@@ -213,6 +214,7 @@ async function sweeper(page, url) {
 try {
   for (const { id } of THEMES) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 650 }, hasTouch: true, reducedMotion: 'reduce' });
+    await pastDig(page);
     page.setDefaultTimeout(6000);
     await calibration(page, new URL('/rhythm/?theme=' + id, host.url).href);
     await page.setViewportSize({ width: 390, height: 844 });

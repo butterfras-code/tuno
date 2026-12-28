@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateExercise, generationIssue, defaultGeneration, ingredients, sixteenthPatterns } from '../src/apps/rhythm-walk/shared/generation.ts';
-import { duration, derivePassage } from '../src/music/measure.ts';
+import { exampleChoices, generateExercise, generationIssue, defaultGeneration, ingredients, sixteenthPatterns } from '../src/apps/rhythm-walk/shared/generation.ts';
+import { deriveMeasure, duration, derivePassage } from '../src/music/measure.ts';
 import { add, compare, fraction, multiply } from '../src/music/fraction.ts';
 import { unoPresets, applyTeachingPreset } from '../src/apps/rhythm-walk/shared/teaching-presets.ts';
 import { readPreferences } from '../src/apps/rhythm-walk/activity.ts';
@@ -58,4 +58,24 @@ test('every generated Uno and UIL exercise has at least four sounding attacks af
   assert.equal(derivePassage(whole.measures).attacks.length, 4, 'ties cannot consume the required calibration attacks');
   const oneBar = generateExercise({ ...unoPresets[0]!.recommended, measures: 1 }, () => .999);
   assert.deepEqual(oneBar.measures[0]!.notes.map(n => [n.type, n.kind]), Array.from({ length: 4 }, () => ['quarter', 'note']));
+});
+
+test('4/4 keeps beat 3 clear of offbeat halves without removing other syncopation', () => {
+  const settings = { ...defaultGeneration(), syncopation: true };
+  const at = (meter: '4/4' | '3/4', eighth: number) =>
+    exampleChoices(settings, meter)(fraction(eighth, 8), 0, 0).map(c => c.events[0]!.type);
+  for (const start of [1, 3]) {
+    assert.ok(!at('4/4', start).includes('half'));
+    assert.ok(at('4/4', start).includes('quarter'));
+  }
+  assert.ok(at('4/4', 2).includes('half'));
+  assert.ok(at('3/4', 1).includes('half'));
+  // Any mix with halves can always fill two or more bars with half notes alone.
+  for (const measures of [2, 3, 4]) assert.equal(generationIssue({ ...settings, ingredients: ['half'], measures }), null);
+  let seed = 87;
+  for (let n = 0; n < 100; n++) {
+    const music = generateExercise(settings, () => (seed = Math.imul(seed, 16807) >>> 0) / 2 ** 32);
+    for (const bar of music.measures) for (const event of deriveMeasure(bar).events)
+      if (event.kind === 'note' && event.written.type === 'half' && !event.written.dots) assert.ok(event.start[1] <= 4);
+  }
 });

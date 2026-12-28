@@ -1,3 +1,4 @@
+import { names } from '../../shared/brand/names.ts';
 import { el } from '../../shared/ui/components.ts';
 
 export function createHelpPage() {
@@ -12,7 +13,7 @@ export function createHelpPage() {
   const start = section('Start here');
   const steps = el('ol');
   for (const text of [
-    'Use Choose rhythms to pick a rhythm level. Choose Use these rhythms, try counting the example, then choose Start practice. If your teacher sent you a link, start with the rhythm it opens.',
+    `Dig down to the rhythms you want to practice. Pull ${names.character} up or down, tap the arrows, or press the arrow keys. Or choose Custom and tap what you want to include. Then choose Start Practice. The button with the hole on it brings you back. If your teacher sent you a link, start with the rhythm it opens.`,
     'Choose Counts to write the counts under the music, or Perform to tap the rhythm.',
     'Look at Feedback to see how you did. Try again, or choose Next Exercise for a new rhythm.',
   ]) steps.append(el('li', '', text));
@@ -31,6 +32,7 @@ export function createHelpPage() {
     'Open Feedback to review your counts or your tapping. Mistakes are clues about what to practice next. Try the same rhythm again and see what improves!',
     'Switching between Counts and Perform keeps your work. Next Exercise starts a new rhythm and clears both answers. Reloading the page also clears your answers.');
   section('Choose a counting style',
+    'In the dig, tap a count, note or rest to try the next way to count it. Tap again to keep cycling or choose from the options shown. The sliders above the time signature open Quick styles. Use the menu there to change other parts of the counting.',
     'Open Counting style to choose how to write counts. The example shows what your choices look like. Use the counting sounds your teacher has taught you.',
     'Subdivide means adding counts inside a long note or rest to help you keep your place. Dotted subdivision does this for dotted notes and for a quarter note tied to an eighth note. Other choices change how rests and connected counts look.',
     'Choose Save changes to use your counting choices in Practice. Answers that still fit are kept; some boxes may need to be filled in again.',

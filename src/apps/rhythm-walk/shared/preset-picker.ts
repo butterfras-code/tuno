@@ -3,7 +3,7 @@ import { button, el, select, field, segmentedOption } from '../../../shared/ui/c
 import { renderRhythmSymbol, renderRhythmPattern, renderTimeSignature } from './notation.ts';
 import { generationIssue, ingredients, reachableSymbols, type IngredientId } from './generation.ts';
 import type { GenerationSettings } from './generation.ts';
-import { chosenMeter, generationLevels, levelMeters, resolveTeachingPreset, shortLevelLabel } from './teaching-presets.ts';
+import { chosenMeter, generationLevels, keptMeters, levelMeters, resolveTeachingPreset, shortLevelLabel } from './teaching-presets.ts';
 import type { TeachingPresetDefinition } from './teaching-presets.ts';
 import { meterPolicy } from './meter.ts';
 import type { CountMeter } from './meter.ts';
@@ -61,7 +61,8 @@ function meterRow(definition: TeachingPresetDefinition, current: () => Generatio
     const meter = chosenMeter(current()) ?? own, { measures } = current();
     inputs.forEach((input, index) => {
       const choice = choices[index];
-      input.checked = choice === meter;
+      // Two of the level's time signatures, saved from the dig, are neither Any nor one of them.
+      input.checked = choice === meter && !(choice === undefined && keptMeters(current()));
       input.disabled = !input.checked && !!choice && !!issue(choice, measures);
     });
     const text = describe(meter); if (status.textContent !== text) status.textContent = text;
