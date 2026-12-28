@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -13,6 +14,7 @@ await mkdir(output, { recursive: true });
 try {
   for (const width of [320, 390, 768, 1024, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true });
+    await pastDig(context);
     const page = await context.newPage(); const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const url = new URL('/prototypes/rhythm-walk/', host.url).href;

@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -21,6 +22,7 @@ try {
   browser = await ({ chromium, firefox })[engine].launch();
   for (const profile of viewportProfiles) {
     const context = await browser.newContext({ viewport: profile.viewport, hasTouch: profile.hasTouch, reducedMotion: 'reduce' });
+    await pastDig(context);
     try {
       if (classic) await context.addInitScript(() => localStorage.setItem('tuno.theme.v1','classic'));
       const page = await context.newPage();
@@ -57,7 +59,7 @@ try {
             assert.equal(await page.locator('.rhythm-nav, .activity-toolbar').count(), 0);
             const tools = page.locator('.level-configuration button');
             assert.deepEqual(await tools.evaluateAll(nodes => nodes.map(b => b.getAttribute('aria-label') || b.textContent)),
-              ['Choose rhythms', 'Counting style', 'Next Exercise']);
+              ['Change rhythms: Uno2', 'Counting style', 'Next Exercise']);
             assert(await tools.evaluateAll(nodes => nodes.every((b, i) => {
               const r = b.getBoundingClientRect();
               return r.height >= 44 && r.right <= innerWidth && r.left >= 0 &&

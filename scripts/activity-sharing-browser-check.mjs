@@ -154,19 +154,23 @@ try {
   // Exercise the chooser's explicit grouping order, which differs from sorted IDs.
   const rhythmTeacher=await browser.newPage({viewport:{width:390,height:900}});
   rhythmTeacher.on('pageerror',e=>errors.push(e.message));
+  await rhythmTeacher.emulateMedia({reducedMotion:'reduce'});
   await rhythmTeacher.goto(new URL('/rhythm/',host.url).href);
   for (const [label,id,scope] of [
     ['Uno4','uno-4'],['Uno5','uno-5'],
-    ['UIL I','uil-1','percussion'],['UIL II','uil-2','general'],['UIL II','uil-2','percussion'],['UIL III','uil-3','percussion'],
+    ['UIL I','uil-1','percussion'],['UIL I','uil-1','general'],['UIL III','uil-3','percussion'],
     ['UIL IV','uil-4','general'],['UIL IV','uil-4','percussion'],
   ]) {
-    await rhythmTeacher.getByRole('button',{name:'Choose rhythms',exact:true}).click();
-    const chooser=rhythmTeacher.getByRole('dialog',{name:'Choose rhythms',exact:true});
-    await chooser.getByRole('tab',{name:scope?'UIL Sight Reading':'Uno’s Choice',exact:true}).click();
-    if (scope) await chooser.getByRole('combobox',{name:'UIL instrument scope',exact:true}).selectOption(scope);
-    await chooser.getByRole('button',{name:label,exact:true}).click();
-    await chooser.getByRole('button',{name:'Use these rhythms',exact:true}).click();
-    await rhythmTeacher.getByRole('button',{name:'Start practice',exact:true}).click();
+    const dig=rhythmTeacher.locator('#rhythm-dig');
+    if (!await dig.isVisible()) await rhythmTeacher.locator('.dig-chip').click();
+    await dig.getByRole('button',{name:scope?'UIL':'Uno’s Choice',exact:true}).click();
+    if (scope) await dig.getByRole('combobox',{name:'UIL instruments',exact:true}).selectOption(scope);
+    const layer=label.replace(/UIL I$|UIL II$/,'UIL I–II');
+    await dig.getByRole('slider').press({'Uno4':'End','Uno5':'End','UIL I–II':'Home','UIL III':'Home','UIL IV':'End'}[layer]);
+    if (layer==='UIL III') await dig.getByRole('slider').press('ArrowDown');
+    if (layer==='Uno4') await dig.getByRole('slider').press('ArrowUp');
+    await dig.locator('.dig-sentence strong').filter({hasText:new RegExp(`^${layer}$`)}).waitFor();
+    await dig.locator('.dig-start').click();
     assert.ok((await rhythmTeacher.locator('.exercise-summary').textContent()).includes(`Current exercise: ${label}`));
     assert.ok(!(await rhythmTeacher.locator('.exercise-summary').textContent()).includes('Pending settings'));
     const teacherMusic=() => rhythmTeacher.locator('.passage g[data-event]').evaluateAll(nodes => nodes.map(n => [n.dataset.value,n.dataset.kind,n.dataset.dots,n.dataset.start,n.dataset.duration,n.dataset.tieNext,n.dataset.tupletGroup]));
@@ -179,13 +183,12 @@ try {
     assert.equal(value.preferences.generation.teachingPreset.scope,scope);
     assert.equal(value.preferences.generation.teachingPreset.customized,false);
     const received=await open(rhythmAdapter,value);
-    assert.ok(await received.page.locator('.rhythm-preset-trigger.control--alternative').isVisible());
     assert.ok((await received.page.locator('.shared-activity-notice').textContent()).includes(label));
-    await received.page.getByRole('button',{name:'Choose rhythms',exact:true}).click();
-    const recipientChooser=received.page.getByRole('dialog',{name:'Choose rhythms',exact:true});
-    assert.equal(await recipientChooser.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
-    if (scope) assert.equal(await recipientChooser.getByRole('combobox',{name:'UIL instrument scope',exact:true}).inputValue(),scope);
-    await recipientChooser.getByRole('button',{name:'Cancel',exact:true}).click();
+    await received.page.getByRole('button',{name:`Change rhythms: ${layer}`,exact:true}).click();
+    const recipientDig=received.page.locator('#rhythm-dig');
+    assert.equal(await recipientDig.getByRole('slider').getAttribute('aria-valuetext'),layer);
+    if (scope) assert.equal(await recipientDig.getByRole('combobox',{name:'UIL instruments',exact:true}).inputValue(),scope);
+    await recipientDig.getByRole('button',{name:'Keep Practicing',exact:true}).click();
     await received.page.getByRole('button',{name:'Next Exercise',exact:true}).click();
     const continued=await share(received.page,rhythmAdapter);
     assert.deepEqual(continued.preferences.generation,value.preferences.generation,'student continues with the assigned preset');

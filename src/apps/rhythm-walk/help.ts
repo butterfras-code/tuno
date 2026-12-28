@@ -1,3 +1,4 @@
+import { names } from '../../shared/brand/names.ts';
 import { el } from '../../shared/ui/components.ts';
 
 export function createHelpPage() {
@@ -12,7 +13,7 @@ export function createHelpPage() {
   const start = section('Start here');
   const steps = el('ol');
   for (const text of [
-    'Use Choose rhythms to pick a rhythm level. Choose Use these rhythms, try counting the example, then choose Start practice. If your teacher sent you a link, start with the rhythm it opens.',
+    `Dig down to the rhythms you want to practice. Pull ${names.character} up or down, tap the arrows, or press the arrow keys. Then choose Start Practice. The button with the hole on it brings you back. If your teacher sent you a link, start with the rhythm it opens.`,
     'Choose Counts to write the counts under the music, or Perform to tap the rhythm.',
     'Look at Feedback to see how you did. Try again, or choose Next Exercise for a new rhythm.',
   ]) steps.append(el('li', '', text));

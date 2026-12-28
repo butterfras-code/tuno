@@ -14,7 +14,7 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(new URL('/rhythm/', host.url).href);
+    await page.goto(new URL('/rhythm/?testing=1', host.url).href);
     // /rhythm is the integrated app; exercise controls belong to its shared activity.
     await page.getByRole('button', { name: 'Choose rhythms', exact: true }).click();
     const dialog = page.locator('#custom-exercise');

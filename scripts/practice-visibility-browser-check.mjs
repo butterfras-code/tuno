@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 // Measure the prompt and response as a pair before any locator can scroll them.
 import assert from 'node:assert/strict';
@@ -20,6 +21,7 @@ const profiles = [
 try {
   for (const {id, viewport, hasTouch} of profiles) {
     const page = await browser.newPage({viewport,hasTouch:engine==='chromium' && hasTouch});
+    await pastDig(page);
     page.setDefaultTimeout(5000);
     const open = async route => {
       await page.goto(new URL('/'+route+'/', host.url).href);

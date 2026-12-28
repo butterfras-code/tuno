@@ -32,7 +32,7 @@ try {
   for (const { id, viewport } of [...primaryViewports, { id: 'small', viewport: { width: 320, height: 568 } }]) {
     const page = await browser.newPage({ viewport, serviceWorkers: 'block', reducedMotion: 'reduce' }); page.setDefaultTimeout(10_000);
     const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await page.goto(at('/rhythm/'));
+    await page.goto(at('/rhythm/?testing=1'));
     const dialog = page.getByRole('dialog', { name: 'Choose rhythms', exact: true }), row = dialog.locator('.level-meter'), card = dialog.locator('.rhythm-preset-card.is-selected');
     const press = (name, from = page) => from.getByRole('button', { name, exact: true }).click();
     const open = () => press('Choose rhythms'), use = async () => { await press('Use these rhythms', dialog); await press('Start practice'); };

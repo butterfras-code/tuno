@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -18,6 +19,7 @@ function luminance(rgb) {
 try {
   for (const theme of ['sunny','under','wonderland','classic']) {
     const page = await browser.newPage({viewport:primaryViewports.find(p=>p.id==='chromebook').viewport,reducedMotion:'reduce'});
+    await pastDig(page);
     page.setDefaultTimeout(6000);
     // Keep the same prompt across the review images.
     await page.addInitScript(()=>{let seed=174; Math.random=()=>((seed=seed*16807%2147483647)/2147483647);});

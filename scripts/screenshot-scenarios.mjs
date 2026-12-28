@@ -88,12 +88,14 @@ export const screenshotScenarios = [
     matches: profile => profile.hasTouch && profile.viewport.height > profile.viewport.width,
   }),
   scenario('uno234-counts', 'Uno234 — counting input', '/rhythm/', async page => {
+    await button(page, 'Start Practice').click();
     await button(page, 'Counts').click();
     const cells = page.locator('[data-count-id]');
     await cells.first().click();
     await page.keyboard.press('1');
   }),
   scenario('uno234-performance', 'Uno234 — Perform with written counts', '/rhythm/', async page => {
+    await button(page, 'Start Practice').click();
     await page.locator('[data-count-id]').first().click();
     await page.keyboard.press('1');
     await button(page, 'Perform').click();
@@ -101,6 +103,7 @@ export const screenshotScenarios = [
     await button(page, 'Performance pad').waitFor();
   }),
   scenario('uno234-settings', 'Uno234 — settings', '/rhythm/', async page => {
+    await button(page, 'Start Practice').click();
     await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     await page.locator('#settings-view').waitFor({ state: 'visible' });
   }),
@@ -113,9 +116,17 @@ export const screenshotScenarios = [
     await setModifiers(page, ['key', 'flat', 'sharp']);
     await rangeDialog(page).getByRole('group', { name: 'Practice clefs', exact: true }).scrollIntoViewIfNeeded();
   }),
-  ...[['uno', 'Uno’s Choice'], ['uil', 'UIL Sight Reading'], ['custom', 'Custom']].map(([id, tab]) =>
-    scenario(`uno234-configurator-${id}`, `Uno234 — ${tab} presets`, '/rhythm/', async page => {
-      await button(page, 'Choose rhythms').click();
-      await page.getByRole('tab', { name: tab, exact: true }).click();
-    })),
+  scenario('uno234-dig', 'Uno234 — digging to a level', '/rhythm/', async page => {
+    await button(page, 'Dig to Uno3').press('Enter');
+    await page.locator('.dig-said').filter({ hasText: 'dug down' }).waitFor();
+  }),
+  scenario('uno234-dig-custom', 'Uno234 — a custom mix', '/rhythm/', async page => {
+    await button(page, 'Ties').press('Enter');
+    await page.locator('.dig-undo').waitFor();
+  }),
+  scenario('uno234-dig-uil', 'Uno234 — UIL layers', '/rhythm/', async page => {
+    await button(page, 'UIL').click();
+    await button(page, 'Dig to UIL III').press('Enter');
+    await page.locator('.dig-said').filter({ hasText: 'dug down' }).waitFor();
+  }),
 ];

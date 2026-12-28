@@ -122,7 +122,7 @@ async function layouts(teacher, student, projector) {
 try {
   const teacher = await participant();
   await teacher.goto(base+'/rhythm/');
-  for (const label of ['Choose rhythms','Use these rhythms','Start practice','Class','Start class']) await button(teacher,label).click();
+  for (const label of ['Start Practice','Class','Start class']) await button(teacher,label).click();
   await teacher.waitForFunction(() => window.view?.role === 'teacher');
   const join = base+'/rhythm/?room='+new URL(teacher.url()).searchParams.get('room');
   const projector = await participant();
