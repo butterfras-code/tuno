@@ -352,7 +352,7 @@ export function createDefaultRunner({
     const sourceRepo = job.repoPath && existsSync(job.repoPath) ? job.repoPath : repoPath;
     const candidates = [job.sha, job.ref, job.branch].filter(Boolean);
     const verify = rev => {
-      try { return runGit(['rev-parse', '--verify', `${rev}^{commit}`], repoPath); } catch { return null; }
+      try { return runGit(['rev-parse', '--verify', '--end-of-options', `${rev}^{commit}`], repoPath); } catch { return null; }
     };
 
     for (const candidate of candidates) {
@@ -363,7 +363,7 @@ export function createDefaultRunner({
     if (sourceRepo !== repoPath) {
       for (const candidate of candidates) {
         try {
-          runGit(['fetch', sourceRepo, candidate], repoPath);
+          runGit(['fetch', '--end-of-options', sourceRepo, candidate], repoPath);
           const fetched = verify('FETCH_HEAD');
           if (fetched) return fetched;
         } catch { /* try next */ }
@@ -375,7 +375,7 @@ export function createDefaultRunner({
     for (const candidate of fetchOrder) {
       const refName = String(candidate).startsWith('origin/') ? String(candidate).slice('origin/'.length) : String(candidate);
       try {
-        runGit(['fetch', 'origin', refName], repoPath);
+        runGit(['fetch', '--end-of-options', 'origin', refName], repoPath);
         if (job.sha) {
           const exact = verify(job.sha);
           if (exact) return exact;

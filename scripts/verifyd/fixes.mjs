@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { isOurHost } from './guard.mjs';
 
 const run = promisify(execFile);
 // More than this is a broken build or page, not a check that stumbled.
@@ -74,11 +75,10 @@ export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [] }) {
 
 /** Whether a request comes from the dashboard itself. Another website open in the same browser must not start agents. */
 export function fromDashboard(headers) {
-  const host = String(headers.host ?? ''), name = host.replace(/:\d+$/, '');
-  const ours = /^[\d.]+$/.test(name) || /^\[[\da-f:]+\]$/i.test(name) || !name.includes('.') || name.endsWith('.ts.net');
+  const host = String(headers.host ?? '');
   let origin = null;
   try { origin = headers.origin ? new URL(headers.origin).host : host; } catch { /* Not a web page's address. */ }
-  return ours && origin === host && /^application\/json\b/.test(headers['content-type'] ?? '');
+  return isOurHost(host) && origin === host && /^application\/json\b/.test(headers['content-type'] ?? '');
 }
 
 /** Starts a T3 thread on a new branch from dev, and returns its id and link. */

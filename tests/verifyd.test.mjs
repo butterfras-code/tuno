@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixPrompt, fromDashboard, launchT3Thread } from '../scripts/verifyd/fixes.mjs';
+import { ownFolder, safeRef, safeSha } from '../scripts/verifyd/guard.mjs';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
@@ -1036,6 +1037,49 @@ test('dev is queued while other jobs run, waits its turn, and keeps one run at a
   gates.get('b'.repeat(40))();
   await waitFor(() => daemon.getState().lastGreenDev?.sha === 'b'.repeat(40));
   assert.deepEqual(order, ['1', 'a', '2', 'b'].map(letter => letter.repeat(40)));
+});
+
+test('a web page cannot queue a job, and nothing in a request reaches git as an option', async t => {
+  const dir = makeTempDir(t), repo = join(dir, 'repo'), ran = [];
+  const git = (cwd, ...args) => execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd });
+  await git(dir, 'init', '-q', 'repo');
+  await git(repo, 'commit', '-q', '--allow-empty', '-m', 'one');
+  await git(repo, 'worktree', 'add', '-q', '--detach', join(dir, 'tree'));
+  await git(dir, 'init', '-q', 'other');
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, repoPath: repo, estimateMinutes: async () => null,
+    runner: async job => { ran.push(job.branch); return { status: 'passed', sha: job.sha }; },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const send = (path, { method = 'POST', headers = {}, body } = {}) => new Promise((resolve, reject) => {
+    const req = http.request(new URL(path, srv.dashboardUrl), { method, headers }, res => { let text = ''; res.on('data', chunk => { text += chunk; }); res.on('end', () => resolve([res.statusCode, text])); });
+    req.on('error', reject);
+    req.end(body && JSON.stringify(body));
+  });
+  const job = { kind: 'quick', branch: 'feature/x', sha: '1'.repeat(40) }, host = new URL(srv.dashboardUrl).host;
+  for (const headers of [{ origin: 'https://evil.example' }, { origin: 'null' }, { origin: `http://127.0.0.1:1` }, { host: 'evil.example', origin: 'http://evil.example' }])
+    assert.equal((await send('api/jobs', { headers: { 'content-type': 'text/plain', ...headers }, body: job }))[0], 403, JSON.stringify(headers));
+  assert.equal((await send('api/state', { method: 'GET', headers: { host: 'evil.example' } }))[0], 403, 'a name pointed at this computer');
+  assert.equal((await send('api/state', { method: 'GET', headers: { host: 'desk.tail1.ts.net:7777' } }))[0], 200);
+
+  for (const bad of [{ branch: '--upload-pack=touch x' }, { ref: '--upload-pack=x' }, { sha: '--upload-pack=x' }, { branch: 'a:refs/heads/main' }, { branch: '+main' }, { ref: 'a b' }, { ref: 'a..b' }, { repoPath: join(dir, 'other') }, { repoPath: '/' }])
+    assert.equal((await send('api/jobs', { body: { ...job, ...bad } }))[0], 400, JSON.stringify(bad));
+  assert.deepEqual(ran, []);
+  assert.equal((await send('api/jobs', { headers: { origin: `http://${host}` }, body: { ...job, repoPath: join(dir, 'tree') } }))[0], 202, 'the dashboard');
+  assert.equal((await send('api/jobs', { body: { ...job, branch: 'laptop', repoPath: '/home/someone/on-another-computer' } }))[0], 202, 'another computer');
+  await waitFor(() => ran.length === 2);
+
+  assert.equal(ownFolder(join(dir, 'tree'), repo), realpathSync(join(dir, 'tree')));
+  assert.equal(ownFolder('/not/here', repo), null);
+  for (const name of ['origin/dev', 'claude/fix-#12', 'HEAD', 't3/ünï', 'v1.0+build']) assert.equal(safeRef(name, 'branch'), name);
+  assert.equal(safeSha('ABCDEF1'), 'abcdef1');
+
+  // A job saved by an older daemon meets the same wall in the runner.
+  const mark = join(dir, 'ran');
+  const run = createDefaultRunner({ repoPath: repo, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-') });
+  assert.equal((await run({ id: 'old', kind: 'preview', branch: `--upload-pack=touch ${mark}; git-upload-pack`, repoPath: join(dir, 'other'), slug: 'x' })).status, 'failed');
+  assert.equal(existsSync(mark), false);
 });
 
 test('only commits that origin has go to another computer', async t => {
