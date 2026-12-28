@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox } from './test-browsers.mjs';
+import { applyDraft } from './notes-setup-helpers.mjs';
 import { contentType, hostedFolder, waitForAsync } from './test-host.mjs';
 
 const folders = { older: resolve(process.argv[2]), current: fileURLToPath(hostedFolder()) };
@@ -69,7 +70,7 @@ async function check(name, type) {
   const change = async page => { await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' }); await mode(page, 'Practice'); await tug(page).waitFor(); };
   const naming = async (page, value, action) => { const box = page.locator('.tug-naming[open]'); await box.getByLabel('Range name').fill(value); await box.getByRole('button', { name: action, exact: true }).click(); await box.waitFor({ state: 'hidden' }); await ready(page); };
   /** Tug keeps its notes when a round starts. */
-  const keep = async page => { await page.locator('.start-split-main:visible').click(); await page.locator('.practice-view:not([data-screen="setup"])').waitFor(); await mode(page, 'Practice'); await page.locator('.practice-view[data-screen="setup"]').waitFor(); await ready(page); };
+  const keep = async page => { await applyDraft(page); await ready(page); };
   /** Makes and saves a range in the current version, and leaves it in use. */
   const save = async (page, start, title) => { await change(page); await press(page, '↻ Reset'); await tug(page).getByLabel('Starting pitch', { exact: true }).selectOption(start); await tug(page).getByLabel('Answer method').selectOption('names'); await press(page, 'Save…'); await naming(page, title, 'Save'); await keep(page); return (await stored(page)).presets.find(row => row.name === title); };
   try {
