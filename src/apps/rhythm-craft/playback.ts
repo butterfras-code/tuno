@@ -1,5 +1,5 @@
 import { mixedOutput } from '../../shared/audio/mix.ts';
-import { add, compare, toNumber } from '../../music/fraction.ts';
+import { add, compare, fraction, toNumber } from '../../music/fraction.ts';
 import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
@@ -70,6 +70,63 @@ export function playbackSeconds(value: Fraction, meter: CraftPuzzle['meter'], bp
   return toNumber(value) / (meter === '6/8' ? 3 / 8 : 1 / 4) * 60 / bpm;
 }
 
+/** One measure of a plan on its own. A sound tied in from the measure before starts here with a fresh attack. */
+export function measurePlan(plan: PlaybackPlan, puzzle: CraftPuzzle, measure: number): PlaybackPlan {
+  const [count, value] = puzzle.score.measures[measure]!.meter, length = fraction(count, value);
+  const from = measureOffset(puzzle.score, measure), back = fraction(-from[0], from[1]), until = add(from, length);
+  const attacks = plan.attacks.flatMap((attack): PlaybackAttack[] => {
+    // A written note never crosses a barline, so each segment belongs to one measure.
+    const segments = attack.segments.filter(segment => compare(segment.start, from) >= 0 && compare(segment.start, until) < 0)
+      .map(segment => ({ ...segment, start: add(segment.start, back) }));
+    if (!segments.length) return [];
+    const whole = segments.length === attack.segments.length;
+    return [{ ...attack, start: segments[0]!.start, segments, duration: segments.reduce((sum, segment) => add(sum, segment.duration), fraction(0)),
+      staccato: attack.staccato && segments.at(-1)!.duration === attack.segments.at(-1)!.duration,
+      ...(whole ? {} : { articulation: compare(attack.start, from) >= 0 ? attack.articulation : undefined }) }];
+  });
+  return { attacks, length };
+}
+
+/** What a student played: each press where it really fell, and as long as it really was. */
+export interface TakePlayback {
+  /** Seconds from the first beat. An early start is below zero. */
+  readonly presses: readonly { readonly down: number; readonly up: number }[];
+  readonly duration: number;
+}
+export type Scheduled = { readonly duration: number; stop(): void };
+/** The shortest press that can still be heard as a note. */
+const shortestSound = 0.09;
+/** Play a take back in one neutral tone, over the beat it was played to. Nothing is moved onto the beat. */
+export function scheduleTakePlayback(context: BaseAudioContext, take: TakePlayback, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound, start: number): Scheduled {
+  const voices: OscillatorNode[] = [], output = mixedOutput(context), clicks = activityClickSettings();
+  const lead = Math.max(0, ...take.presses.map(press => -press.down)), origin = start + lead;
+  const timeline = createTimeline(origin);
+  while (timeline.time < origin + take.duration - 0.000001) {
+    voices.push(scheduleClick(context, timeline.next({ tempo: bpm, beats: meter === '6/8' ? 2 : Number(meter[0]), subdivision: 1 }), clicks, output).oscillator);
+  }
+  let end = origin + take.duration;
+  take.presses.forEach((press, i) => {
+    const onset = origin + press.down, next = take.presses[i + 1];
+    const until = Math.min(origin + Math.max(press.up, press.down + shortestSound), next ? origin + next.down : Infinity);
+    if (until <= onset) return;
+    end = Math.max(end, until);
+    const gain = context.createGain(), release = Math.min(0.012, (until - onset) / 5), level = levels.mf / 2;
+    gain.connect(output);
+    gain.gain.setValueAtTime(0, onset);
+    gain.gain.linearRampToValueAtTime(level, onset + 0.004);
+    gain.gain.setValueAtTime(level, until - release);
+    gain.gain.linearRampToValueAtTime(0, until);
+    const sources = [53, 65].map(note => createToneSource(context, noteFrequency(note), sound, gain, { startTime: onset, bloom: false }));
+    let remaining = sources.length;
+    for (const source of sources) {
+      source.oscillator.onended = () => { source.dispose(); if (--remaining === 0) gain.disconnect(); };
+      source.oscillator.start(onset); source.oscillator.stop(until);
+      voices.push(source.oscillator);
+    }
+  });
+  return { duration: end - start, stop() { for (const voice of voices) { try { voice.stop(); } catch { /* Already ended. */ } } } };
+}
+
 export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackPlan, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound, start: number) {
   const voices: OscillatorNode[] = [];
   const seconds = (value: Fraction) => playbackSeconds(value, meter, bpm);
@@ -133,7 +190,7 @@ export function createCraftPlayer(onStop: () => void) {
   let context: AudioContext | undefined;
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let scheduled: ReturnType<typeof scheduleCraftPlayback> | undefined;
+  let scheduled: Scheduled | undefined;
   function stop() {
     generation++;
     clearTimeout(timer); scheduled?.stop(); scheduled = undefined;
@@ -141,7 +198,10 @@ export function createCraftPlayer(onStop: () => void) {
     if (old) { old.onstatechange = null; void old.close().catch(() => {}); }
     onStop();
   }
-  async function play(plan: PlaybackPlan, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound) {
+  const play = (plan: PlaybackPlan, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound) =>
+    run((audio, start) => scheduleCraftPlayback(audio, plan, meter, bpm, sound, start));
+  /** Play whatever `schedule` puts on the audio clock. */
+  async function run(schedule: (audio: AudioContext, start: number) => Scheduled) {
     stop();
     const token = generation;
     try {
@@ -150,9 +210,9 @@ export function createCraftPlayer(onStop: () => void) {
       if (token !== generation) return;
       if (audio.state !== 'running') throw new Error('Audio could not start. Try Play again.');
       audio.onstatechange = () => { if (audio.state !== 'running' && token === generation) stop(); };
-      scheduled = scheduleCraftPlayback(audio, plan, meter, bpm, sound, audio.currentTime + 0.04);
+      scheduled = schedule(audio, audio.currentTime + 0.04);
       timer = setTimeout(stop, (scheduled.duration + 0.08) * 1000);
     } catch (error) { if (token === generation) { stop(); throw error; } }
   }
-  return { play, stop };
+  return { play, run, stop };
 }

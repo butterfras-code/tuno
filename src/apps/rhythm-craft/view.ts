@@ -120,6 +120,8 @@ import {
   createBlueprintRoll, createListenReport, describeMark, foundMarks, renderBlankSheet, renderFound, renderGoldKey, renderRight, rightMarks, sheetSizer,
   type FoundMark, type ListenReport, type RightMark,
 } from './listen-view.ts';
+import { bankTake, finishBuilding, freshPerform, knownByEar, takeFacts, type PerformProgress } from './perform.ts';
+import { createPerformView, performIcon, type PerformView } from './perform-view.ts';
 import { STEP, gutterFor, melodicStaff, pitchY, positionAt, staffFrame } from './melody-staff.ts';
 import {
   adjacentTiePairs,
@@ -143,7 +145,7 @@ import {
   type WorkspaceMutationResult,
 } from './workspace-state.ts';
 
-type EntryStep = 'setup' | 'workspace';
+type EntryStep = 'setup' | 'workspace' | 'perform';
 
 type DragSource =
   | { readonly kind: 'palette'; readonly key: PieceKey }
@@ -250,6 +252,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   const persistConfig = !draft && (!room || classRole === 'teacher');
   // Melodic mode is solo only. Class rounds, projectors and shared activities keep their rhythm-only format.
   const melodyAvailable = !room && !draft;
+  // Performing is solo for now too: a class round has one shared way of scoring.
+  const performAvailable = melodyAvailable;
   const hideRewards = classRole === 'teacher' || classRole === 'projector';
   const craftStorageKey = room ? namespace(room.code) + 'craft' : null;
   const roundId = room?.state?.round ?? '';
@@ -350,6 +354,11 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   let foundTimer: ReturnType<typeof setTimeout> | undefined;
   let unrollTimer: ReturnType<typeof setTimeout> | undefined;
   let revealedAt = -Infinity;
+  /** What this puzzle's takes have proved, and the materials that wait for the building to be finished. */
+  let performed: PerformProgress = freshPerform();
+  let performView: PerformView | undefined;
+  /** Where the page stood when the student went to play. */
+  let benchScroll = 0;
   let notes: MelodyNotes | undefined;
   let notesReady = false;
   /** The placed piece that the note controls act on. */
@@ -707,7 +716,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
 
   const remainingStatus = el('p', 'rc-selection-banner rc-remaining-inline');
   remainingStatus.setAttribute('role', 'status');
-  stageTitleWrap.append(remainingStatus, blueprintValue);
+  const waitingValue = el('span', 'rc-waiting');
+  waitingValue.title = 'Earned by performing. Finish building to collect them.';
+  stageTitleWrap.append(remainingStatus, blueprintValue, waitingValue);
 
   // --- Workspace actions and notation palette ---
   const dock = el('section', 'card rc-dock');
@@ -737,7 +748,12 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   const resetBtn = button('Reset', handleReset);
   const newPuzzleBtn = button('Next puzzle', handleNewPuzzle);
   newPuzzleBtn.classList.add('rc-next-btn');
-  actionsBar.append(undoBtn, resetBtn, newPuzzleBtn, submitBtn);
+  const performBtn = button('Perform', openPerform);
+  performBtn.classList.add('rc-perform-btn');
+  performBtn.prepend(performIcon());
+  performBtn.title = 'Play this rhythm yourself';
+  performBtn.hidden = !performAvailable;
+  actionsBar.append(undoBtn, resetBtn, newPuzzleBtn, performBtn, submitBtn);
   const workspaceFooter = el('div', 'rc-workspace-footer');
   workspaceFooter.append(listeningBar, actionsBar);
 
@@ -811,6 +827,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     }
     saveRoundDraft();
     if (!synchronizedRound && wantedDigest() !== puzzleConfigDigest) {
+      if (askAboutWaiting(() => commitSetupAndEnter(withTutorial), () => { step = 'workspace'; renderAll(); })) return;
       regeneratePuzzle();
     }
     const fresh = listening && workspace.events.length === 0;
@@ -824,8 +841,10 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   }
 
   const presetDialog = createCraftPresetDialog({
-    onApply: nextConfig => {
+    onApply: function apply(nextConfig) {
       player.stop();
+      // Ask before anything changes, so keeping the puzzle keeps its level too.
+      if (step === 'workspace' && askAboutWaiting(() => apply(nextConfig))) return;
       config = nextConfig;
       if (persistConfig) {
         saveCraftConfig(config);
@@ -942,6 +961,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   function notesChanged() {
     notesReady = Boolean(notes?.range());
     if (step === 'workspace' && notesReady && wantedDigest() !== puzzleConfigDigest) {
+      if (askAboutWaiting(notesChanged)) { renderAll(); return; }
       regeneratePuzzle();
       setStatus(listening ? 'New notes, new melody. Play Target when you’re ready.' : 'New notes, new blueprint. Match it on the staff.');
     }
@@ -1346,10 +1366,11 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     const fresh = newParts(before, byEar(right, opened));
     secured = [...before, ...fresh];
     for (const part of right) checked.add(part.proof);
-    const gained = addMaterials(creditPieces(checkWork()), earBonus(fresh));
-    deposit(gained);
+    const result = checkWork(), gained = addMaterials(creditPieces(result), earBonus(fresh));
+    const delivered = deliverPerformance(result);
+    deposit(addMaterials(gained, delivered));
     celebrate(fresh);
-    return { before, right, fresh, gained };
+    return { before, right, fresh, gained, delivered };
   }
   function writeReport({ right, fresh, gained }: ReturnType<typeof checkByEar>, next?: string) {
     const more = disclosure === 'full' || next ? undefined : !puzzle.melody ? 'the blueprint' : disclosure === 'sound' ? 'the rhythm' : 'the melody';
@@ -1431,7 +1452,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     if (result.ok) opened = 'full';
     validation = disclosure === 'full' ? result : null;
     writeReport(check, result.ok ? 'Play Yours, then press Next puzzle.' : undefined);
-    setStatus(result.ok ? result.summary + (secured.length ? ` You found ${describeParts(secured)} by ear!` : '') : checkHeadline(check.fresh, check.right, check.before),
+    setStatus(result.ok ? result.summary + (secured.length ? ` You found ${describeParts(secured)} by ear!` : '') + performInvitation(check.delivered) : checkHeadline(check.fresh, check.right, check.before),
       result.ok || check.fresh.length ? 'success' : 'neutral');
     renderAll();
   }
@@ -1449,6 +1470,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     listening = listenFirst;
     disclosure = opened = listening ? 'sound' : 'full';
     secured = [];
+    performed = freshPerform();
+    performView?.forget();
     checked = new Set();
     report = null;
     celebrate([]);
@@ -1466,7 +1489,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   }
 
   function handleNewPuzzle() {
-    if (synchronizedRound) return;
+    if (synchronizedRound || askAboutWaiting(handleNewPuzzle)) return;
+    step = 'workspace';
     regeneratePuzzle();
     renderAll();
     playNewTarget();
@@ -1513,6 +1537,80 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     });
   }
 
+  // --- Perform ---
+  /** The first Submit that matches delivers what the student earned by playing. */
+  function deliverPerformance(result: ValidationResult): MaterialCounts {
+    if (!performAvailable || !result.ok) return zeroMaterials();
+    const { progress: next, deposit: waiting } = finishBuilding(performed);
+    performed = next;
+    return waiting;
+  }
+  function performInvitation(delivered: MaterialCounts): string {
+    if (!performAvailable) return '';
+    const count = totalMaterialCount(delivered);
+    return (count ? ` ${count} from performing ${count === 1 ? 'is' : 'are'} here too.` : '') + (performed.facts.has('take:notes') ? '' : ' Can you play it?');
+  }
+  function openPerform() {
+    player.stop(); voice.stop(); stopComparing();
+    clearTimeout(autoplayTimer);
+    if (!performView) {
+      performView = createPerformView({
+        now: () => ({ puzzle, workspace, disclosure, opened, showStart: showsStart(), labels: melody.labels }),
+        progress: () => performed,
+        tempo: () => bpm,
+        setTempo: value => { bpm = value; tempoInput.value = String(value); },
+        sound: () => sound,
+        foreman: (mood, present) => renderConstructionBuddy(getBuddy(), activeGoalPath, getTheme(), mood, present),
+        finished: reading => {
+          const played = performed.facts.has('take:notes');
+          const { progress: next, fresh, earned, deposit: ready } = bankTake(performed, takeFacts(reading, id => knownByEar(id, listening, opened, secured)));
+          performed = next;
+          if (totalMaterialCount(ready)) deposit(ready);
+          return { fresh, earned, played };
+        },
+        back: closePerform,
+        next: handleNewPuzzle,
+      });
+      node.append(performView.node);
+    }
+    benchScroll = window.scrollY;
+    step = 'perform';
+    renderAll();
+    performView.open();
+  }
+  /** Everything on the bench is as it was: this only shows it again. */
+  function closePerform() {
+    step = 'workspace';
+    renderAll();
+    const top = benchScroll;
+    requestAnimationFrame(() => window.scrollTo?.({ top, behavior: 'auto' }));
+    performBtn.focus({ preventScroll: true });
+  }
+
+  const waitingDialog = el('dialog', 'rc-waiting-dialog');
+  waitingDialog.setAttribute('aria-labelledby', 'rc-waiting-title');
+  let whenStaying: (() => void) | undefined, leaving = false;
+  /** Before a puzzle goes, say what would go with it. True means the student is being asked. */
+  function askAboutWaiting(leave: () => void, stay?: () => void): boolean {
+    const count = totalMaterialCount(performed.pending);
+    if (!count || leaving) return false;
+    whenStaying = stay;
+    const title = el('h2', '', `${count === 1 ? '1 material is' : `${count} materials are`} waiting for you`), actions = el('div', 'rc-waiting-actions');
+    title.id = 'rc-waiting-title';
+    const close = (then?: () => void) => { waitingDialog.close(); then?.(); };
+    actions.append(
+      button('Keep building', () => close(whenStaying), true),
+      button('Leave them and start fresh', () => close(() => { leaving = true; leave(); leaving = false; })),
+    );
+    waitingDialog.replaceChildren(title, el('p', '', 'You earned them by performing. Finish building this one and press Submit to collect them.'), actions);
+    waitingDialog.showModal();
+    return true;
+  }
+  waitingDialog.addEventListener('cancel', () => whenStaying?.());
+  node.append(waitingDialog);
+  function warnBeforeLeaving(event: BeforeUnloadEvent) { if (totalMaterialCount(performed.pending)) event.preventDefault(); }
+  window.addEventListener('beforeunload', warnBeforeLeaving);
+
   function handleSubmit() {
     activeId = null;
     selectedPiece = null;
@@ -1528,7 +1626,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
       return;
     }
 
-    const gained = creditPieces(result);
+    const paid = creditPieces(result), delivered = deliverPerformance(result), gained = addMaterials(paid, delivered);
     const gains = materialCatalog.filter(({ id }) => gained[id]).map(({ id, label }) => `+${gained[id]} ${label}`);
     deposit(gained);
     if (synchronizedRound && classRole === 'student' && !roomEnded) {
@@ -1551,7 +1649,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
       syncClassReceipt();
     }
     const feedback = gains.length ? gains.join(', ') + '. ' : '';
-    setStatus(feedback + result.summary, result.ok ? 'success' : gains.length ? 'neutral' : 'error');
+    setStatus(feedback + result.summary + (result.ok ? performInvitation(delivered) : ''), result.ok ? 'success' : gains.length ? 'neutral' : 'error');
     renderAll();
   }
 
@@ -2180,6 +2278,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     node.dataset.step = step;
     entryConfigurator.node.hidden = step !== 'setup';
     workspaceShell.hidden = step !== 'workspace';
+    if (performView) performView.node.hidden = step !== 'perform';
     if (stepChanged && step === 'setup' && notesReady) notes?.refresh();
     if (stepChanged) {
       window.scrollTo?.({ top: 0, behavior: 'auto' });
@@ -2200,9 +2299,12 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
       return;
     }
 
+    if (step === 'perform') return;
+
     syncClassControls();
     syncMelodyControls();
     syncPlayback();
+    syncPerform();
     renderBuddyArt();
     renderMaterials();
     if (!hideRewards) {
@@ -2221,6 +2323,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     renderWorkspaceArea(demo);
     renderPaletteArea(demo);
     renderNoteBar();
+  }
+  function syncPerform() {
+    const waiting = totalMaterialCount(performed.pending);
+    waitingValue.hidden = !waiting;
+    waitingValue.textContent = `+${waiting} when you finish`;
+    // Once it is built, playing it is the next good thing to do. Next puzzle stays right beside it.
+    performBtn.classList.toggle('is-invited', Boolean(validation?.ok) && !performed.facts.has('take:notes'));
   }
   function melodyForSetup() {
     const range = melody.enabled ? notes?.range() : undefined;
@@ -2871,6 +2980,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
       window.removeEventListener('keydown', onWindowKeyDown);
       window.removeEventListener('class-pause', onClassPause);
       window.removeEventListener('class-live-change', onClassLiveChange);
+      window.removeEventListener('beforeunload', warnBeforeLeaving);
+      performView?.dispose();
+      if (waitingDialog.open) waitingDialog.close();
       if (keyDialog.open) keyDialog.close();
       if (presetDialog.dialog.open) presetDialog.dialog.close();
     },
