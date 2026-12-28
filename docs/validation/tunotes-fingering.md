@@ -101,7 +101,7 @@ Effect on scores and history:
 - History keeps the real time from the note appearing, so these open notes record about 1 second. The average response time can rise for a student who lets go early.
 - A student who stops playing can be credited for one open note at most, directly after their last fingered answer. A student who never plays is never credited.
 
-Order: a round starts on a fingered note, and no two open notes are neighbors, wherever the notes allow it. The shuffled bag puts the open note back for later, so notes stay evenly shared. Adaptive practice removes the open notes before it weighs the rest. Correct Only still repeats a missed open note. A note already previewed by Auto Every keeps its place if the student changes input. If the new input can't play the current note, its replacement is fingered. The short run on slipped notes and the notes Adaptive adds follow the same order and lift rule. Nothing counts once a round has finished.
+[B05](../pedagogy.md#b05-in-detail) applies before shuffle, adaptive weighting and Auto Every lookahead. Recheck the visible note and preview on input changes. Correct Only keeps a missed question for another attempt. Nothing counts once a round has finished.
 
 What is open comes from the chart: the first listed fingering for winds, and any open string for strings. The viola chart lists fourth finger before the open G, D and A strings. Both answers are right, and lifting now works for them in solo Practice. Horn notes with only an open alternate never answer themselves.
 
@@ -170,7 +170,7 @@ Validation: Node 24.22.1 and `npm run check` passed (538 tests, typecheck, hoste
 
 ## Consecutive primary fingerings
 
-Practice and Challenge select a different primary fingering for the next prompt whenever the active pool permits it. This applies only while Instrument input uses a fingering chart, and follows the selected instrument and valve configuration even when these differ from the preset. Alternate fingerings remain valid answers. Adaptive selection filters its candidates before weighting; shuffled selection defers matching cards and, when necessary, inserts a different-fingering card from the pool so deferred notes still appear. Solo Practice also starts on a fingered note and separates every pair of open notes. Pools containing only one primary fingering retain repeats, and Until correct retains the current note after a mistake. Note Names and piano selection retain their existing behavior.
+Practice and Challenge use the selected chart, including valve configuration, even when it differs from the preset. [Shared target selection](../architecture/musical-model.md#activity-audit) compares all accepted shapes. A pool with no disjoint pair cannot sustain a round. Alternate answers remain valid.
 
 Regression coverage includes shared-fingering pitches across octaves, depleted bags, adaptive selection, single-fingering pools, input-mode switching, and a browser fixture using the active input chart. Existing held-finger and release-to-open checks continue to cover direct transitions.
 

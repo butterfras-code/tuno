@@ -45,6 +45,8 @@ Use `npm run verify:status` to see the queue. If the daemon does not answer, use
 
 Before changing student input, exercise generation, feedback, rewards or buddy behavior, read the [Pedagogical Design Canon](docs/pedagogy.md). Check the behavior catalog before simplifying an unusual interaction. Preserve productive struggle and cite relevant decision IDs in the PR. If a change would alter documented teaching intent, get explicit maintainer approval and update the canon with the change.
 
+For any new pitched activity, use [B05](docs/pedagogy.md#b05-in-detail) and the [shared target rules](src/apps/tunotes/domain/playability.ts). Check the [activity audit](docs/architecture/musical-model.md#activity-audit) for how to pass the selected input and the preceding target through starts, retries, refills and handoffs.
+
 ## Suite, games and Class Mode
 
 The home page `/` links practice tools and **Play Time**, the Arcade at `/arcade/`. Games are registered in `src/shared/classroom/activities.ts`: five run inside tuNotes and Rhythm Craft runs inside Uno234. That file also defines the supported class activities, including all six games; consult the suite UI for each activity’s live, independent and demo support. See the [README route and game map](README.md#games-and-class-mode).
