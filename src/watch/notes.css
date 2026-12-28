@@ -1,0 +1,79 @@
+#offline-status, .notes-saving-notice { display: none !important }
+#watch-cursor {
+  position: fixed;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  z-index: 10000;
+  transform: translate(65vw, 60vh);
+  transition: transform 380ms ease-in-out;
+  filter: drop-shadow(1px 2px 2px #243d3066);
+}
+#watch-cursor::before {
+  content: '';
+  display: block;
+  width: clamp(26px, 3vw, 42px);
+  aspect-ratio: .8;
+  background: #243d30;
+  clip-path: polygon(0 0, 100% 55%, 60% 61%, 83% 91%, 59% 100%, 36% 68%, 8% 91%);
+}
+#watch-cursor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ffce55;
+  clip-path: polygon(10% 13%, 79% 51%, 47% 56%, 72% 88%, 62% 92%, 37% 57%, 15% 75%);
+}
+#watch-cursor.down { filter: drop-shadow(0 0 5px white) }
+#watch-cursor.down::after { background: white }
+@media (prefers-reduced-motion: reduce) {
+  #watch-cursor { transition: none }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #watch-cursor.down span {
+    position: absolute;
+    inset: -12px auto auto -12px;
+    width: 18px;
+    height: 18px;
+    border: 3px solid #b57b29;
+    border-radius: 50%;
+    animation: tap 140ms ease-out forwards;
+  }
+  @keyframes tap { to { scale: 1.8; opacity: 0 } }
+}
+
+/* The real pads own placement, including landscape and resize. */
+.watch-finger::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  top: 92%;
+  left: 50%;
+  width: 48%;
+  height: 160%;
+  border: 3px solid #243d30;
+  border-radius: 99px;
+  background: radial-gradient(ellipse 36% 10% at 50% 13%, #fff8ce 95%, transparent), #ffce55;
+  box-shadow: inset -5px 0 #e29c36;
+  transform: translateX(-50%);
+  opacity: .65;
+  z-index: 3;
+}
+.watch-finger[aria-pressed=true]::after { top: 52%; opacity: .95 }
+@media (prefers-reduced-motion: no-preference) {
+  .watch-finger::after { transition: top 180ms, left 180ms, opacity 180ms }
+}
+.watch-side .watch-finger::after {
+  top: 50%;
+  left: 92%;
+  transform-origin: 50% 0;
+  transform: translateX(-50%) rotate(-90deg);
+}
+.watch-side .watch-finger[aria-pressed=true]::after { left: 52% }
+@media (prefers-reduced-motion: reduce) {
+  .watch-finger::after { top: 64% }
+  .watch-side .watch-finger::after { left: 64% }
+}
+/* Leave room for the count palette and performance pad below the Watch bar. */
+@media (max-height: 580px) and (max-width: 620px) {
+  .watch-passage .rhythm-app :is(.app-header, .level-configuration) { display: none }
+}
