@@ -1,6 +1,5 @@
 import { community } from '../brand/names.ts';
 import { activeRoom } from '../classroom/connection.ts';
-import QRCode from 'qrcode';
 import { el } from '../ui/components.ts';
 import { activityUrl, ordinaryUrl, requireSendable } from './activity-link.ts';
 import type { ActivityAdapter, ActivityLink } from './activity-link.ts';
@@ -71,6 +70,7 @@ export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, n
     const url = choice && !choiceRow.hidden && choiceInput.checked ? choice.apply(plainUrl) : plainUrl;
     link.value = url;
     try {
+      const { default: QRCode } = await import('qrcode');
       const png = await QRCode.toDataURL(url,{errorCorrectionLevel:'M',margin:4,scale:8});
       if (current !== generation) return;
       qr.src = png; qr.hidden = false; download.href = png; download.hidden = false; qrStatus.textContent = '';

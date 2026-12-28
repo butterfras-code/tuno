@@ -13,6 +13,7 @@ export function watchdog(stage, reduced, { guard, leaves, GONE } = uno, redrawn 
   const want = { tired: 0, dizzy: 0, joy: 0 },
     have = { ...want };
   let value = 'happy',
+    paused = false,
     barked = -Infinity,
     bonked = -Infinity,
     left0 = -Infinity,
@@ -55,6 +56,7 @@ export function watchdog(stage, reduced, { guard, leaves, GONE } = uno, redrawn 
   const clock = ticker(
     stage,
     (t) => {
+      if (paused) return false;
       if (walk) return away();
       const k = 1 - Math.exp(-(t - last) / 180);
       last = t;
@@ -113,6 +115,14 @@ export function watchdog(stage, reduced, { guard, leaves, GONE } = uno, redrawn 
       art.root.after(walk.root);
       clock.request();
       return GONE - LEAVE;
+    },
+    setPaused(flag) {
+      if (paused === Boolean(flag)) return;
+      paused = Boolean(flag);
+      if (!paused) {
+        last = now();
+        clock.request();
+      }
     },
     redraw() {
       if (reduced.matches) Object.assign(have, want);

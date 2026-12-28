@@ -31,7 +31,6 @@ import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import './appearance.css';
 import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
-import { createRhythmCraftView } from '../rhythm-craft/view.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
 import { correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import { createInvitation, earnedInvitation } from './invitation.ts';
@@ -69,6 +68,7 @@ if (new URLSearchParams(location.search).get('game') === 'rhythm-craft') {
   prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
   const draft = !room && preparingLesson ? await readActivityLink(location.href, rhythmCraftAdapter) : undefined;
   if (draft?.kind === 'error') { app.append(sharedActivityNotice(draft, rhythmCraftAdapter)); return; }
+  const { createRhythmCraftView } = await import('../rhythm-craft/view.ts');
   const game = createRhythmCraftView(
     room
       ? {

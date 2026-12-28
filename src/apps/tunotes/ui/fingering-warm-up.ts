@@ -8,7 +8,6 @@ import { animatedUno } from './notes-uno.ts';
 import { instrumentIcon } from './catalog-icons.ts';
 import { instrumentIcons } from './range-picker.ts';
 import { warmUpStaff } from './warm-up-staff.ts';
-import './fingering-warm-up.css';
 
 /**
  * The first try, starting from the student's own hand. It owns no round: nothing here is scored or timed, and nothing

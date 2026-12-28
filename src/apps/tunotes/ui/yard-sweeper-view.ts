@@ -5,7 +5,6 @@ import { button, el, field, select } from '../../../shared/ui/components.ts';
 import { YardSweeper, yards, type Difficulty, type Size } from '../engine/yard-sweeper.ts';
 import { endRun, type GameAction } from './end-run.ts';
 import { clueNames, clueSymbol } from './yard-sweeper-notes.ts';
-import './yard-sweeper.css';
 
 const settingsKey = 'tunotes:yard-sweeper-settings';
 function preferences() {

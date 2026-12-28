@@ -48,19 +48,20 @@ async function buildApp(app) {
   const { manifest, icons } = await installResources(app.id, app.description, install);
   const options = {
     absWorkingDir: root,
-    entryPoints: [app.entry],
+    entryPoints: { app: app.entry },
     bundle: true,
     loader: { '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' },
     define: { ...brandDefines, CHROMATIC_TUG_OPEN: String(tugOpen), HOSTED_OFFLINE_ENABLED: String(!dev), FONT_LICENSES: JSON.stringify((await Promise.all([
       readFile(path.join(root, 'src/assets/fonts/nunito-OFL.txt'), 'utf8'),
       readFile(path.join(root, 'src/assets/fonts/nunito-sans-OFL.txt'), 'utf8'),
     ])).join('\n\n')) },
-    format: 'iife',
+    format: 'esm',
+    splitting: true,
+    chunkNames: 'chunks/[name]-[hash]',
     platform: 'browser',
     target: 'es2022',
-    outfile: path.join(hosted, 'app.js'),
+    outdir: hosted,
     minify: !dev,
-    banner: browserBanner,
     legalComments: 'inline',
     metafile: true,
     plugins: [sharedFontsPlugin('../'), ...brandPlugins, {
@@ -77,19 +78,44 @@ async function buildApp(app) {
         }));
         build.onEnd(async (result) => {
           if (result.errors.length) return;
+          const outputKeys = new Set(Object.keys(result.metafile.outputs));
+          const appCssOutput = Object.entries(result.metafile.outputs).find(([name]) =>
+            path.relative(hosted, path.resolve(root, name)).split(path.sep).join('/') === 'app.css')?.[1];
+          const entryCssInputs = new Set(Object.keys(appCssOutput?.inputs ?? {}));
+          const chunkNames = [];
+          const sidecarCss = [];
           for (const [name, output] of Object.entries(result.metafile.outputs)) {
-            if (output.imports.some((resource) => !resource.path.startsWith('data:') && resource.path !== '../' + fonts.path)) {
+            const rel = path.relative(hosted, path.resolve(root, name)).split(path.sep).join('/');
+            if (/^chunks\/[^/]+\.css$/.test(rel)) {
+              const missing = Object.keys(output.inputs).filter(input => !entryCssInputs.has(input) && !/(^|[/\\])fonts\.css$/.test(input));
+              if (missing.length) {
+                throw new Error(`Lazy CSS chunk ${rel} contains styles missing from ${app.directory}/app.css: ${missing.join(', ')}`);
+              }
+              sidecarCss.push(rel);
+              continue;
+            }
+            if (output.imports.some((resource) =>
+              !resource.path.startsWith('data:')
+              && resource.path !== '../' + fonts.path
+              && !outputKeys.has(resource.path)
+              && !/^\.{1,2}\/chunks\/[^/]+\.js$/.test(resource.path)
+            )) {
               throw new Error(`Unbundled resource in ${name}`);
             }
-            if (!['app.js', 'app.css'].includes(path.basename(name))) {
-              throw new Error(`Build does not yet handle ${name}`);
-            }
+            if (rel === 'app.js' || rel === 'app.css') continue;
+            if (/^chunks\/[^/]+\.js$/.test(rel)) { chunkNames.push(rel); continue; }
+            throw new Error(`Build does not yet handle ${name}`);
           }
-          const [template, js, css] = await Promise.all([
+          await Promise.all(sidecarCss.map(rel => rm(path.join(hosted, rel), { force: true })));
+          chunkNames.sort();
+          const [template, rawJs, css, ...chunkContents] = await Promise.all([
             readFile(path.join(root, app.template), 'utf8'),
             readFile(path.join(hosted, 'app.js'), 'utf8'),
             readFile(path.join(hosted, 'app.css'), 'utf8'),
+            ...chunkNames.map(rel => readFile(path.join(hosted, rel), 'utf8')),
           ]);
+          const js = browserBanner.js + '\n' + rawJs;
+          const chunkResources = Object.fromEntries(chunkNames.map((rel, i) => [rel, chunkContents[i]]));
           const workerTemplate = await readFile(path.join(root, 'src/distribution/service-worker.js'), 'utf8');
           const worker = (await addSharedFonts(workerTemplate, '../')).replaceAll('__APP_ID__', app.id).replace('__EXCLUDED_PATHS__', JSON.stringify(app.excluded));
           const audioResources = {};
@@ -100,7 +126,7 @@ async function buildApp(app) {
             for (const file of Object.keys(worklet.metafile.inputs)) sourceInputs.add(file);
             audioResources[app.id === 'tuno' ? 'metronome-worklet.js' : 'attack-worklet.js'] = worklet.outputFiles[0].text;
           }
-          const version = createHash('sha256').update(template + js + css + worker + manifest + Object.values(audioResources).join('') + packageInfo.version + sourceUrl).update(icons['icon-192.png']).update(icons['icon-512.png']).digest('hex').slice(0, 16);
+          const version = createHash('sha256').update(template + js + css + chunkContents.join('') + worker + manifest + Object.values(audioResources).join('') + packageInfo.version + sourceUrl).update(icons['icon-192.png']).update(icons['icon-512.png']).digest('hex').slice(0, 16);
           const render = (styles, scripts) => template
             .replace(/<title>.*?<\/title>/, `<title>${install.apps[app.id].title}</title>`)
             .replace('{{name}}', install.apps[app.id].name)
@@ -108,8 +134,8 @@ async function buildApp(app) {
             .replace('<!-- styles -->', () => styles)
             .replace('<!-- scripts -->', () => scripts);
           const hostedHtml = render(await fontPreload('../') + '<link rel="stylesheet" href="./app.css">' + (!dev
-            ? `<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">` : ''), '<script defer src="./app.js"></script>');
-          const resources = { 'index.html': hostedHtml, 'app.js': js, 'app.css': css, ...audioResources,
+            ? `<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png">` : ''), '<script type="module" src="./app.js"></script>');
+          const resources = { 'index.html': hostedHtml, 'app.js': js, 'app.css': css, ...chunkResources, ...audioResources,
             ...(!dev ? { 'manifest.webmanifest': manifest, ...icons } : {}),
           };
           const integrity = Object.fromEntries(Object.entries(resources)
@@ -118,7 +144,11 @@ async function buildApp(app) {
           const allHosted = { ...resources, ...(!dev ? { 'sw.js': workerSource } : {}) };
           const checksums = Object.fromEntries(Object.entries(allHosted).map(([name, contents]) => [name, createHash('sha256').update(contents).digest('hex')]));
           await Promise.all([
-            ...Object.entries(allHosted).map(([name, contents]) => writeFile(path.join(hosted, name), contents)),
+            ...Object.entries(allHosted).map(async ([name, contents]) => {
+              const target = path.join(hosted, name);
+              await mkdir(path.dirname(target), { recursive: true });
+              await writeFile(target, contents);
+            }),
           ]);
           if (app.id === 'rhythm') {
             for (const route of ['rhythm-walk', 'count-writing']) {
