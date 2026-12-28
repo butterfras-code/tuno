@@ -22,7 +22,6 @@ import { hotDogSetup } from './hot-dog-setup.ts';
 import { noteEntry } from './note-entry.ts';
 import { gameStand } from './game-stand.ts';
 import { renderStaff } from './staff.ts';
-import './hot-dog.css';
 
 export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   const classRound = activeRoom()?.state?.round;

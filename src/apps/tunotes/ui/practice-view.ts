@@ -1,3 +1,4 @@
+import { tugParts } from './tug-parts.ts';
 import './trombone.css';
 import { notePlayer } from './note-player.ts';
 import { autoControls } from './auto-controls.ts';
@@ -736,7 +737,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const practiceLabel = () => continuing() && !tug?.changed() ? 'Continue' : 'Start Practice';
   // Where Tug is open is decided in scripts/chromatic-tug-switch.mjs.
   if (CHROMATIC_TUG_OPEN && personal && !namesOnly) {
-    void import('./chromatic-tug.ts').then(({ chromaticTug }) => {
+    void tugParts().then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
         answers, canPractice: ownPractice, adapt: () => useAdaptation, reference: setupHear,
@@ -750,12 +751,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (pickerShortcut) tug.top.append(pickerShortcut);
       setup.classList.add('tug-layout');
       syncTry();
-    });
-    void import('./round-outro.ts').then(({roundOutro}) => {
+    }, () => {});
+    void tugParts().then(({roundOutro}) => {
       if (disposed) return;
       outro = roundOutro({ practice: next => void playNext(next), done: showSetup, change: () => { showSetup(); tug?.focus(); } });
       node.append(outro.node);
-    });
+    }, () => {});
   }
   const startButton = actionButton('cta', practiceLabel(), start);
   const startControl = startInputControl(startButton, answers);

@@ -315,3 +315,11 @@ test('browser checks never give waitForFunction an async predicate, which it acc
   assert.ok(files.length > 100);
   assert.deepEqual(files.filter(file => /waitForFunction\(\s*async\b/.test(readFileSync(file, 'utf8'))), [], 'Use waitForAsync from test-host.mjs');
 });
+
+test('the checks closest to a change run before the ones that must run alone', async t => {
+  const env = setup(t);
+  const jobs = [job(env, 'order', 'alone', { exclusive: true, duration: 20 }), job(env, 'order', 'other', { duration: 20 }), { ...job(env, 'order', 'close', { duration: 20 }), first: true }];
+  const result = await runJobs(jobs, { directory: join(env.root, 'run'), pool: new VerificationPool({ directory: env.pool }), progress: () => {} });
+  assert.deepEqual(result.map(item => item.check), jobs.map(item => item.check));
+  assert.deepEqual(events(env.events).filter(row => row.phase === 'start').map(row => row.id), ['order-close', 'order-alone', 'order-other']);
+});

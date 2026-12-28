@@ -88,6 +88,10 @@ export function yardDog(member: PackMember, faceRight: boolean) {
       ], { duration: 240, easing: 'ease-out' });
     },
     clearBark,
+    setPaused(paused: boolean) {
+      const watch = drawing.watch() as ({ setPaused?: (flag: boolean) => void } | undefined);
+      watch?.setPaused?.(paused);
+    },
     /** Sent home. Returns how long his place stays his while he goes, or nothing for the usual slide. */
     leave: () => drawing.watch()?.leave(),
     dispose() { clearBark(); drawing.dispose(); },

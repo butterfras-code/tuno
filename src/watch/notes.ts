@@ -36,7 +36,7 @@ async function play() {
   const counts = location.pathname === '/watch/rhythm/';
   isolate(counts ? SilentClock : undefined);
   const app = document.createElement('script');
-  app.src = counts ? '/rhythm/app.js' : '/notes/app.js';
+  app.src = counts ? '../rhythm-app.js' : '../notes-app.js';
   document.body.append(app);
   if (counts) return rhythm();
   if (location.hash === '#hand') return trumpet();

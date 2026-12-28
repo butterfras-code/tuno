@@ -1,6 +1,6 @@
 import { community, companionNames } from '../brand/names.ts';
-import { buddies, chooseBuddy, getBuddy, subscribeBuddy } from './buddy.ts';
 import { portrait } from '../../official/shared/ui/buddies.ts';
+import { buddies, chooseBuddy, getBuddy, subscribeBuddy } from './buddy.ts';
 import { button, el } from '../ui/components.ts';
 import { onUnmount } from '../ui/unmount.ts';
 import { THEMES, getThemeDefinition } from './registry.ts';
@@ -64,9 +64,9 @@ export function createThemeControl(shortcut = false): HTMLButtonElement {
     const label = shortcut ? 'Change practice buddy, ' + companionNames[getBuddy()] : 'Appearance, ' + getThemeDefinition(theme).label;
     control.setAttribute('aria-label',label);
     if (shortcut) control.title = label;
-    for (const {id,item,image} of choices) {
-      item.setAttribute('aria-pressed',String(id===getBuddy()));
-      if (dialog.open) image.src = portrait(id,true);
+    for (const {id,item} of choices) item.setAttribute('aria-pressed',String(id===getBuddy()));
+    if (dialog.open && choices.length) {
+      for (const {id,image} of choices) image.src = portrait(id,true);
     }
     automatic.checked = followsDevice();
     options.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.choice === theme)));

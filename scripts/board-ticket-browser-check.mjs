@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { verifySurface } from './board-geometry.mjs';
+import { isTrayAction, pressInTray, pressTool } from './board-press.mjs';
 import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
@@ -72,7 +73,7 @@ async function perform(browser, [id, run, { theme = 'sunny', clock = false, who,
   const h = {
     page, make, ...make(),
     ready: async () => { await page.locator('main:not([inert]) .dock').waitFor(); await page.evaluate(() => document.fonts.ready); },
-    dock: name => page.locator('.tools').getByRole('button', { name, exact: true }).click(),
+    dock: name => pressTool(page, name),
     size: (w, ht, node = h.ticket) => node.evaluate((node, [w, ht]) => { Object.assign(node.style, { left: 0, top: 0, width: w + 'px', height: ht + 'px' }); return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }, [w, ht]),
     shot: (name, node = page, options = { path: `${out}/${name}.png` }) => /^fail/i.test(name) ? node.screenshot(options) : reviewScreenshot(node, options),
     saved: () => page.waitForTimeout(700),
@@ -451,7 +452,7 @@ scenario('full-screen', async h => {
   await h.control('Full screen ticket'); await until(true);
   await h.page.evaluate(() => document.exitFullscreen()); await until(false); await back();
   // A teacher's own full screen stays.
-  await h.page.locator('.dock').getByRole('button', { name: 'Full screen', exact: true }).click(); await until(true);
+  await pressInTray(h.page, 'Full screen');
   // The board fits itself to the new page over the next few frames.
   await h.page.waitForTimeout(400);
   const wide = await box();
@@ -529,7 +530,7 @@ scenario('only-exit', async h => {
 
 scenario('alarm', async h => {
   await h.setUp();
-  await h.dock('Timer');
+  await h.dock('Clock & timer');
   const timer = h.page.locator('[data-kind=timer]'), alert = h.page.locator('.alarm-alert');
   await timer.getByRole('button', { name: '1 min', exact: true }).click();
   const ring = async () => {
@@ -574,7 +575,7 @@ scenario('missed', async h => {
     window.away = value => { away = value; document.dispatchEvent(new Event('visibilitychange')); };
   });
   await h.setUp();
-  await h.dock('Timer');
+  await h.dock('Clock & timer');
   const timer = h.page.locator('[data-kind=timer]'), alert = h.page.locator('.alarm-alert'), offer = h.page.getByRole('button', { name: 'Continue', exact: true });
   const door = () => h.page.locator('.at-door').count(), title = alert.locator('h2');
   await timer.hover({ position: { x: 90, y: 60 } });
@@ -638,7 +639,7 @@ scenario('board', async h => {
   await h.dock('Entry Ticket');
   await h.ticket.getByText('What do you play?').waitFor();
   await h.play('flute');
-  const press = (name, scope = h.page) => scope.getByRole('button', { name, exact: true }).click();
+  const press = (name, scope = h.page) => isTrayAction(name) ? pressInTray(h.page, name) : scope.getByRole('button', { name, exact: true }).click();
   await press('Board menu'); await press('Next class'); await press('Reset for next class');
   await h.ticket.getByText('What do you play?').waitFor();
   // A locked layout keeps its place and still takes answers.
@@ -648,21 +649,21 @@ scenario('board', async h => {
   await h.pass.waitFor({ state: 'detached' });
   await press('Unlock layout');
   // A second ticket is a separate one.
-  await press('More tools'); await press('Add Entry Ticket');
+  await press('All tools'); await press('Add another Entry Ticket');
   const [one, two] = [h.make(h.ticket.nth(0)), h.make(h.ticket.nth(1))];
   await two.setUp('Strings');
   await one.play('tuba'); await two.play('cello'); await one.wrong();
   assert.equal(await two.ticket.locator('.ticket-theirs').count(), 0);
   assert.equal(await one.ticket.locator('.ticket-theirs').count(), 1);
   assert.deepEqual(await h.page.evaluate(() => { const ids = [...document.querySelectorAll('[data-kind=ticket] [id]')].map(n => n.id); return ids.filter((id, i) => ids.indexOf(id) !== i); }), [], 'two tickets share no IDs');
-  await press('Arrange widgets');
+  await press('Arrange');
   await verifySurface(h.page, 'two tickets arranged');
   await h.shot('two-tickets');
   assert.equal(await one.ticket.locator('.ticket-theirs').count(), 1, 'Arrange keeps both turns');
   // Downloads carry the setup and nothing about a student.
   await h.saved();
   const download = async () => {
-    await press('Board menu'); await press('Board actions'); await press('Download board');
+    await press('Board menu'); await press('Files & backup'); await press('Download board');
     const wait = h.page.waitForEvent('download');
     await press('Download');
     return JSON.parse(await readFile(await (await wait).path(), 'utf8'));
@@ -674,7 +675,7 @@ scenario('board', async h => {
   // The same tickets come back, ready for a new student, after a reload, in a copy and from a file.
   const same = async () => { await h.ready(); assert.equal(await h.ticket.getByText('What do you play?').count(), 2); assert.equal(await h.page.locator('.ticket-theirs').count(), 0); assert.deepEqual(setups(await download()), tickets); };
   await h.page.reload(); await same();
-  await press('Board menu'); await press('Board actions'); await press('Duplicate'); await press('Create copy'); await same();
+  await press('Board menu'); await press('Duplicate'); await press('Create copy'); await same();
   await press('Board menu');
   await h.page.locator('input[type=file]').setInputFiles({ name: 'door.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
   await press('Import board'); await same();

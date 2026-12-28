@@ -197,7 +197,11 @@ export function createAudioController(store: PracticeStore) {
       pulseListeners.forEach(listener => listener(angle, true, visualBeat!.index, accent, fraction));
     }
     if (current && (store.get().currentBeat !== current.beat || store.get().currentPart !== current.part)) update({ currentBeat: current.beat, currentPart: current.part });
-    if (!positionPending) { positionPending = true; metronome.port.postMessage({ type: 'position' }); }
+    const lastQueued = visualQueue[visualQueue.length - 1];
+    if (!positionPending && (!lastQueued || now >= lastQueued.time - 0.25)) {
+      positionPending = true;
+      metronome.port.postMessage({ type: 'position' });
+    }
     visualFrame = requestAnimationFrame(renderBeat);
   }
   function metronomeSettings(): MetronomeSettings {
@@ -253,6 +257,10 @@ export function createAudioController(store: PracticeStore) {
     if (metronome && (state.tempo !== previous.tempo || state.meter !== previous.meter || state.subdivision !== previous.subdivision
       || state.clickSound !== previous.clickSound || state.clickVolume !== previous.clickVolume || state.beatAccents !== previous.beatAccents)) {
       metronome.port.postMessage({ type: 'settings', settings: metronomeSettings() });
+      if (!positionPending && !hidden) {
+        positionPending = true;
+        metronome.port.postMessage({ type: 'position' });
+      }
     }
     if (metronomeGain && context && state.clickVolume !== previous.clickVolume) {
       metronomeGain.gain.setTargetAtTime(state.clickVolume / 100, context.currentTime, 0.01);

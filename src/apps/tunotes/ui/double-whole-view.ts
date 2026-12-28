@@ -4,7 +4,6 @@ import { restTray } from './double-whole-rests.ts';
 import { deployRest, restRanks, type RestRank, boardStatus, directions, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
 import { doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun, type GameAction } from './end-run.ts';
-import './double-whole.css';
 
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 

@@ -2,9 +2,9 @@ import { showCelebration } from '../shared/ui/celebration.ts';
 import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
-import { community, companionNames } from '../shared/brand/names.ts';
+import { community, companionNames, names } from '../shared/brand/names.ts';
 import { buddies, type Buddy } from '../shared/theme/buddy.ts';
-import { dialog, el, sym, toggle } from './ui.ts';
+import { el, sym, toggle } from './ui.ts';
 import { arm, ring } from './alarm.ts';
 import { restingPlace } from './yard.ts';
 import { shuffledTurns } from './turns.ts';
@@ -22,22 +22,25 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   const visitors = new Map<Buddy, Visitor>();
   const spots = new Map<Buddy, Rect>();
   let occupied: Rect[] = [],
-    hidden = true;
+    hidden = true,
+    size = 1;
   function clear() {
     for (const v of visitors.values()) v.dispose();
     visitors.clear();
     spots.clear();
     layer.replaceChildren();
   }
-  function settle(rects: Rect[], hide: boolean) {
+  /** `scale` is their size beside the usual one. */
+  function settle(rects: Rect[], hide: boolean, scale = 1) {
     occupied = rects;
     hidden = hide;
+    size = scale;
     const area = layer.parentElement!;
     spots.clear();
     for (const [id, v] of visitors) {
       const region = hidden
         ? undefined
-        : restingPlace(id, area.clientWidth, area.clientHeight, [...occupied, ...spots.values()]);
+        : restingPlace(id, area.clientWidth, area.clientHeight, [...occupied, ...spots.values()], undefined, size);
       if (region) spots.set(id, region);
       v.place(region);
     }
@@ -82,6 +85,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
           area.clientHeight,
           [...occupied, ...otherPets],
           spots.get(id),
+          size,
         );
         if (!next) return;
         // His bed goes too, so change resting spots out of sight.
@@ -197,34 +201,39 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         },
       });
     }
-    settle(occupied, hidden);
+    settle(occupied, hidden, size);
   }
-  function choose() {
-    const d = dialog('Characters');
+  /** Portraits to check. The board's buddies come and go as the teacher picks. */
+  function choices() {
+    const group = el('div', 'buddy-cards');
+    group.role = 'group';
+    group.ariaLabel = names.yardCast;
     for (const id of available) {
-      const check = toggle(companionNames[id], board.cast.includes(id), (on) => {
-        board.cast = on ? [...board.cast, id] : board.cast.filter((v) => v !== id);
+      const card = el('label', 'buddy-card'),
+        check = el('input'),
+        img = el('img');
+      check.type = 'checkbox';
+      check.checked = board.cast.includes(id);
+      check.onchange = () => {
+        board.cast = check.checked ? [...board.cast, id] : board.cast.filter((v) => v !== id);
         show();
         changed();
-      });
-      const img = el('img');
+      };
       img.src = portrait(id, true);
       img.alt = '';
-      img.width = 48;
-      img.height = 48;
-      check.prepend(img);
-      d.append(check);
+      card.append(check, img, companionNames[id]);
+      group.append(card);
     }
-    d.append(
-      toggle('Celebration sound', sound, (on) => {
-        sound = on;
-        if (on) arm();
-      }),
-    );
+    return group;
   }
   show();
-  return { clear, choose, settle };
+  return { clear, choices, settle };
 }
+export const celebrationSound = () =>
+  toggle('Celebration sound', sound, (on) => {
+    sound = on;
+    if (on) arm();
+  });
 // Cheer for effort and joining in as well as for playing well.
 const cheers = {
   standard: [

@@ -24,8 +24,6 @@ import {
   result,
   type Room,
 } from './class-hot-dog-projector.ts';
-import '../../../shared/ui/celebration.css';
-import './class-hot-dog.css';
 
 /** How students answer everywhere in the relay: turns, the Doghouse and private practice. The controls never change
  * during a round, and a student's own choice in solo tuNotes is neither read nor changed. Turns are note names because

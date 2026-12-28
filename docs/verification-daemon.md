@@ -11,7 +11,10 @@ npm run verifyd
 # Enqueue a preview build from any worktree (<100ms return)
 npm run verify:bg -- --kind preview
 
-# Queue a check of the current commit and wait for the answer (exit code 1 if it fails)
+# Queue a quick check of the current commit and wait for the answer (exit code 1 if it fails)
+npm run verify:bg -- --wait
+
+# Once, before merging: everything the branch affects
 npm run verify:bg -- --kind smart --wait
 
 # Check daemon status, last green dev, and active previews
@@ -61,7 +64,7 @@ export TUNO_VERIFYD_URL="http://100.125.52.13:7777"
 # Optional if the desktop daemon sets TUNO_VERIFYD_TOKEN:
 # export TUNO_VERIFYD_TOKEN="<secret>"
 
-npm run verify:bg -- --kind smart
+npm run verify:bg
 npm run verify:status
 npm run verify:sync-cache
 ```
@@ -100,14 +103,28 @@ Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (
 
 ## Speed, turns and failure logs
 
-- **Runners**: every job uses as many runners as a release (`--whole-machine` on `browser-suite.mjs` and `smart-check.mjs`). Without that option, checks run by hand stay at three at a time so that worktrees can share a computer.
+- **Runners**: every job uses as many runners as a release (`--whole-machine` on `browser-suite.mjs` and `smart-check.mjs`). For a commit from before that option, `more-runners.mjs` raises its limits in memory. Without that option, checks run by hand stay at three at a time so that worktrees can share a computer.
 - **Reuse**: a saved pass counts until a file that check used changes. Opening a page saves the whole suite for offline use, which would tie every check to every app. Only the checks in `offlineCopyChecks` (`scripts/test-browsers.mjs`) get an offline copy; in the others, saving never finishes, as on a first visit. Add a check there when it tests offline use or updates. A unit test catches the usual signs of one that is missing.
+- **Closest checks first**: a `smart` job starts with up to eight checks that are most specific to the diff, before the timing checks that must run alone (`closestChecks` in `smart-check.mjs`).
+- **Turns**: a job's turn is when it was queued plus how long it should take (`turns.mjs`). Small jobs pass big ones, but only when queued that soon after, so nothing waits forever.
+- **A free computer**: while a second computer is online, big jobs run one at a time, so quick checks do not wait for them. A big job is held for ten minutes at most, so that a slow computer does not hold up the rest. An unpushed commit must stay on the hub and can still wait.
+- **Restarts**: the queue survives a restart of the hub. A job it was running starts again and reuses the checks that passed; a job on another computer carries on.
 - **`dev`**: `--watch-dev` looks for new commits even while other jobs run, and queues one `dev-train` in turn. Merges that land meanwhile are covered by the next one.
-- **Failure logs**: the full log of each failed check is kept in `~/.cache/tuno-verifyd/artifacts/<job>/logs/` on the computer that ran it, and served by the hub for its own jobs. The last 60 lines of each failed browser check also appear in the job's log.
+- **Failure logs**: the full log of each failed check is kept in `~/.cache/tuno-verifyd/artifacts/<job>/logs/` on the computer that ran it, and served by the hub for its own jobs. The last 60 lines of each failed browser check also appear in the job's log as soon as the check fails.
 
 ## Everyday use
 
-Commit first, because the daemon tests commits. Then queue `smart` with `--wait` as a background command and keep working. A failed run prints the end of its log. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
+Three levels, so that working stays fast and nothing reaches tuno.cc unchecked:
+
+| When | Kind | What it covers |
+| --- | --- | --- |
+| Every commit | `quick` (the default) | Typecheck, related unit tests, build, preview and up to eight closest Chromium checks for what the branch changed since it last passed. No class rehearsals and none of the checks that must run alone. |
+| Once, before merging into `dev` | `smart` | Everything the whole branch can affect, with class rehearsals. |
+| After merges into `dev`, and before a release | `dev-train` / `full` | Everything, in both engines. `dev-train` is automatic. |
+
+A quick pass can miss a break in a distant part of the app. It is not enough for a merge.
+
+Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
 
 ## Multi-port live previews
 
@@ -118,6 +135,7 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 | Kind | Behavior |
 | --- | --- |
 | `preview` | `npm run build:official` + publish live preview |
+| `quick` | `scripts/verifyd/quick.mjs` from the daemon's own checkout, so it works for any commit; publishes the preview once built |
 | `smart` | `scripts/smart-check.mjs` when present (fallback: `typecheck` + `build:official` + `release:check`) + publish preview |
 | `browser` | `npm run build:official` + publish preview + `scripts/browser-suite.mjs` |
 | `classroom` | `npm run build:official` + publish preview + `classroom/rehearse.mjs` |

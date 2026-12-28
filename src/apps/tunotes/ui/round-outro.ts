@@ -10,8 +10,6 @@ import { aboutNote, nextCheer, nextSentence, plain, RoundTally, slippedLine, typ
 import { outroScore } from './outro-score.ts';
 import { control } from './preset-picker.ts';
 import { tugScene } from './tug-scene.ts';
-import './chromatic-tug.css';
-import './round-outro.css';
 
 type Spot = '' | 'top' | 'low' | 'both';
 type Point = { x: number; y: number };
