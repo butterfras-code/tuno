@@ -129,6 +129,18 @@ try {
   await click(announcement, 'Italic');
   await announcement.getByLabel('Text size').selectOption('24');
   await announcement.getByLabel('Text size').selectOption('0');
+  // One letter grows until the panel's width stops it. A width that does not divide by three once froze the page.
+  for (const width of [480, 481, 482]) {
+    const message = announcement.locator('textarea');
+    await message.fill('');
+    await announcement
+      .locator('.widget-body')
+      .evaluate((n, w) => (n.style.cssText = `flex:none;width:${w}px;height:400px`), width);
+    await message.press('H');
+    await p.waitForFunction((n) => parseFloat(n.style.fontSize) > 150, await message.elementHandle());
+  }
+  await announcement.locator('.widget-body').evaluate((n) => n.removeAttribute('style'));
+  await announcement.locator('textarea').fill('Get out your instrument, pencil, and page 42.');
   assert.equal(await p.locator('dialog[open]').count(), 0);
   await click(p, 'Timer');
   await click(widget(p, 'timer'), 'Start');

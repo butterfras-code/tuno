@@ -278,8 +278,9 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     if (!body.clientWidth) return;
     const height = body.clientHeight - parseFloat(getComputedStyle(body).paddingBottom);
     text.style.height = height + 'px';
+    // Whole pixels only: with a fractional limit the midpoint rounds back to `lo` and the search never ends.
     let lo = 16,
-      hi = Math.min(360, height, body.clientWidth / 3);
+      hi = Math.floor(Math.min(360, height, body.clientWidth / 3));
     while (hi - lo > 1 && !d.size) {
       const mid = Math.floor((lo + hi) / 2);
       text.style.fontSize = mid + 'px';
