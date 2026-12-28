@@ -12,7 +12,7 @@ import { featuredExample } from './example.ts';
 import { createStrip } from './strip.ts';
 import { helpers } from './cast.ts';
 import { drawFind } from './finds.ts';
-import { groupOf, keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
+import { keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
 import type { Find, FindKey, Way } from './layers.ts';
 import { scatter } from './ground.ts';
 import { createScene } from './scene.ts';
@@ -66,7 +66,7 @@ export function createDig(options: {
   const hint = el('p', 'dig-hint');
   const status = el('p', 'dig-said'); status.setAttribute('role', 'status');
   const trouble = el('p', 'dig-problem'); trouble.setAttribute('role', 'status');
-  const undo = button('Undo my changes', () => { choice = undone(choice); fresh = []; say(choice.track === 'custom' ? 'Your changes are undone.' : 'Tunnels filled in.'); update(choice);
+  const undo = button('Undo my changes', () => { scene.finishRun(); choice = undone(choice); fresh = []; say(choice.track === 'custom' ? 'Your changes are undone.' : 'Tunnels filled in.'); update(choice);
     (choice.track === 'custom' ? trackButtons[2]! : scene.hole).focus({ preventScroll: true }); });
   undo.className = 'dig-undo';
   const notes = el('div', 'dig-notes'); notes.append(status, trouble, undo);
@@ -97,7 +97,7 @@ export function createDig(options: {
       if (choice.track === 'uno') return choice.mix[key];
       const out = isOut(choice, key); return out === uilLayerOf(key, choice.scope) <= depthOf(choice) ? undefined : out;
     },
-    layer: key => choice.track === 'custom' ? groupOf(key) : choice.track === 'uno' ? layerOf(key) : uilLayerOf(key, choice.scope),
+    layer: key => choice.track === 'uil' ? uilLayerOf(key, choice.scope) : layerOf(key),
     reached(depth) {
       const deeper = depth > depthOf(choice);
       fresh = deeper ? layersOf(choice.track, choice.scope)[depth - 1]!.lines.flat().map(keyOf) : [];

@@ -113,11 +113,18 @@ const checks = {
     assert.equal(await v.hole.count(), 0); assert.equal(await v.dig.locator('button.dig-layer, .dig-grip:visible').count(), 0, 'No depth to change');
     assert.equal(await v.dig.locator('[data-key]').count(), 25);
     assert.equal(await v.find('Eighth notes').getAttribute('aria-pressed'), 'true', 'It starts with what was dug out');
+    const tunnels = () => v.dig.locator('.dig-tunnels').first().locator('path').count();
+    const starting = await v.dig.locator('.dig-find[aria-pressed=true]').count();
+    assert.equal(await tunnels(), starting);
     await v.find('Syncopation').press('Enter'); await soon(v.said, `${who} dug out syncopation.`);
+    await v.page.waitForFunction(count => document.querySelector(".dig-tunnels").querySelectorAll("path").length === count, starting + 1);
+    await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden);
+    assert.equal(await tunnels(), starting + 1, 'The new branch stays open when the dog returns');
     await v.find('Half notes').click(); await soon(v.said, `${who} buried half notes.`);
     await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden);
     await v.page.waitForFunction(() => ['rule:syncopation', 'ingredient:half', 'rule:ties'].map(k => getComputedStyle(document.querySelector(`[data-key="${k}"]`)).opacity).join() === '1,1,1'
       && getComputedStyle(document.querySelector('[data-key="rule:syncopation"]'), '::after').opacity === '1' && getComputedStyle(document.querySelector('[data-key="ingredient:half"]'), '::after').opacity === '0');
+    assert.equal(await tunnels(), starting, 'Burying a first-row note closes its branch');
     await v.find('4/4 time').click();
     while (await v.dig.locator('[data-key^="meter:"][aria-pressed=true]').count() > 1) await v.dig.locator('[data-key^="meter:"][aria-pressed=true]').last().click();
     await v.dig.locator('[data-key^="meter:"][aria-pressed=true]').click(); await soon(v.said, /Keep at least one time signature/);
@@ -320,18 +327,21 @@ const checks = {
   async 'tunnels stay clear of every name and note, whatever is dug out'() {
     await Promise.all([...primaryViewports.map(p => p.viewport), { width: 360, height: 640 }].map(async viewport => {
       const v = await visit({ viewport }), touching = [];
-      for (const set of [`${who}’s Choice`, 'UIL']) for (const half of [0, 1]) {
-        await v.dig.locator('.dig-pill').getByRole('button', { name: set, exact: true }).click(); await v.hole.press('Home'); await soon(() => v.hole.getAttribute('aria-valuenow'), '1');
+      for (const set of [`${who}’s Choice`, 'UIL', 'Custom']) for (const half of [0, 1]) {
+        await v.dig.locator('.dig-pill').getByRole('button', { name: set, exact: true }).click();
+        if (set !== 'Custom') { await v.hole.press('Home'); await soon(() => v.hole.getAttribute('aria-valuenow'), '1'); }
         const undo = v.dig.getByRole('button', { name: 'Undo my changes' }); if (await undo.isVisible()) await undo.click();
         // Every other buried note, then the rest, so that each one is seen beside its neighbors' tunnels.
         await v.dig.evaluate((node, half) => [...node.querySelectorAll('.dig-find[aria-pressed=false]')].filter((_, i) => i % 2 === half).map(n => n.dataset.key).forEach(key => node.querySelector(`[data-key="${key}"][aria-pressed=false]`)?.click()), half);
         const seen = await v.dig.evaluate(node => {
           const soil = node.querySelector('.dig-soil'), at = soil.getBoundingClientRect(), walls = [...node.querySelector('.dig-tunnels').querySelectorAll('path')], hit = [];
           const boxes = [...node.querySelectorAll('.dig-layer')].map(n => { const range = document.createRange(); range.selectNodeContents(n); return [n.textContent, range.getBoundingClientRect()]; });
-          for (const find of node.querySelectorAll('.dig-find:not(.is-mine)')) for (const ink of find.querySelectorAll('path, text, line, ellipse')) boxes.push([find.title, ink.getBoundingClientRect()]);
-          for (const [name, r] of boxes) scan: for (let x = r.left; x <= r.right; x += 3) for (let y = r.top; y <= r.bottom; y += 3) {
+          // A Custom tunnel ends behind its own card. Check every other tunnel against that card too.
+          const chosen = [...node.querySelectorAll('.is-flat .dig-find[aria-pressed=true]')];
+          for (const find of node.querySelectorAll('.dig-find:not(.is-mine)')) for (const ink of find.querySelectorAll('path, text, line, ellipse')) boxes.push([find.title, ink.getBoundingClientRect(), chosen.indexOf(find)]);
+          for (const [name, r, own] of boxes) scan: for (let x = r.left; x <= r.right; x += 3) for (let y = r.top; y <= r.bottom; y += 3) {
             const point = soil.createSVGPoint(); point.x = x - at.left; point.y = y - at.top;
-            if (walls.some(wall => wall.isPointInFill(point))) { hit.push(name); break scan; }
+            if (walls.some((wall, i) => i !== own && wall.isPointInFill(point))) { hit.push(name); break scan; }
           }
           return { tunnels: walls.length, hit };
         });

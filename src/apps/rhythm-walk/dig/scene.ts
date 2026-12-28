@@ -89,7 +89,7 @@ export function createScene(options: SceneOptions) {
   let digging = 0, frame = 0, before = 0;
   /** The friends are kicking dirt in until this moment. `heap` is how much lies beside Uno. */
   let helping = 0, heap = 0, unoSize = 0;
-  let lane = 16, tunnels = new Map<FindKey, { way: Point[]; wall: string; floor: string }>(), shown = '?', filled = NaN;
+  let lane = 16, firstMouth = 0, tunnels = new Map<FindKey, { way: Point[]; wall: string; floor: string }>(), shown = '?', filled = NaN;
   /** A scoop reaches a layer only when it breaks through. A pull settles on the nearest one. */
   let scooping = false;
   /** The deepest layer Uno's hole can reach. There may be ground below it. */
@@ -106,12 +106,13 @@ export function createScene(options: SceneOptions) {
     const small = width < 620;
     // On a phone the hole is narrow enough to leave a friend some ground on its left, and a full line of notes on its right.
     const half = small ? Math.min(48, width * .098) : 84, middle = small ? half + Math.max(26, width * .074) : Math.max(118, width * .2), left = middle + half + (small ? 6 : 26), roof = small ? 57 : 60, sky = roof + (small ? 58 : 72);
-    const lanes = { flat: 9, level: small ? 15 : 18 }; lane = flat ? lanes.flat : lanes.level;
+    lane = small ? 15 : 18;
     const { lines, others } = options.arrange(width - left - 6, small), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
-    // Under each line of notes lies a bare lane for tunnels. None ever reaches the first layer, and Custom keeps none
-    // open, so those lanes are thin. The first layer also clears the grass.
-    const gap = (i: number, level: boolean) => level ? lanes.flat : i ? lanes.level : 5;
-    const needsOf = (list: readonly number[], level = false) => list.map((n, i) => (i ? 0 : small ? 9 : 6) + (small ? 20 : 6) + n * ((small ? 45 : 46) + gap(i, level))), needs = needsOf(lines, flat), need = sum(needs);
+    // Custom can tunnel to the very first line. Only the first preset layer is always above the tunnels.
+    const gap = (i: number, custom: boolean) => custom || i ? lane : 5;
+    const needsOf = (list: readonly number[], custom: boolean) => list.map((n, i) =>
+      (i ? 0 : small ? 9 : 6) + (small ? 20 : 6) + n * ((small ? 45 : 46) + gap(i, custom)));
+    const needs = needsOf(lines, flat), need = sum(needs);
     node.style.minHeight = `${sky + Math.max(need, ...others.map((list, i) => sum(needsOf(list, i === others.length - 1)))) + 10}px`;
     const { height } = node.getBoundingClientRect(), room = (height - sky - 10) / need;
     ground = { width, height, roof, sky, layers: needs.map(n => n * room), middle, half, small };
@@ -130,6 +131,11 @@ export function createScene(options: SceneOptions) {
     rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
     [...rows.children].forEach((row, i) => { (row as HTMLElement).style.height = `${ground.layers[i]}px`; (row as HTMLElement).style.setProperty('--lane', `${gap(i, flat)}px`); });
     groundArt.innerHTML = drawGround(ground, tones[palette]); grassArt.innerHTML = drawGrass(ground);
+    // A wrapped Notes group can extend well below its first branch.
+    if (flat) {
+      const first = placeOf(finds()[0]!);
+      firstMouth = first.y + first.height / 2 - 4;
+    }
     tunnels.clear(); shown = '?'; filled = NaN;
     paint();
   }
@@ -139,7 +145,8 @@ export function createScene(options: SceneOptions) {
     for (let at: HTMLElement | null = find; at && at !== node; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
     return { x, y, height: find.offsetHeight };
   }
-  const wide = () => flat ? 8 : ground.small ? 12.5 : 15;
+  const wide = () => ground.small ? 12.5 : 15;
+  const mouthAt = (floor: number) => flat ? firstMouth : floor - 18;
   function tunnelTo(find: HTMLElement) {
     const key = find.dataset.key as FindKey; let tunnel = tunnels.get(key);
     if (!tunnel) {
@@ -149,11 +156,13 @@ export function createScene(options: SceneOptions) {
     return tunnel;
   }
   function paintTunnels(floor: number) {
-    // With no levels, a tunnel closes behind Uno.
-    const open = flat ? [] : [...finds()].filter(find => { const key = find.dataset.key as FindKey; return options.layer(key) > depth + .4 && options.override(key) && (run?.key !== key || run.back); });
+    const open = [...finds()].filter(find => {
+      const key = find.dataset.key as FindKey;
+      return (flat || options.layer(key) > depth + .4) && options.override(key) && (run?.key !== key || run.back);
+    });
     const now = open.map(find => find.dataset.key).join(); let lit = '';
     if (now !== shown) { shown = now; const all = open.map(tunnelTo); edgeMouth.done.innerHTML = all.map(t => t.wall).join(''); tunnelMouth.done.innerHTML = all.map(t => t.floor).join(''); }
-    const top = floor - 18, going = run && (!run.back || flat) ? drawTunnel(run.way.slice(0, Math.max(2, Math.ceil(run.at * run.way.length))), wide(), undefined) : undefined;
+    const top = mouthAt(floor), going = run && !run.back ? drawTunnel(run.way.slice(0, Math.max(2, Math.ceil(run.at * run.way.length))), wide(), undefined) : undefined;
     if (run) { const { x, y } = spotOf(run); lit = `<circle cx="${x}" cy="${y}" r="46" fill="#ffd68a" opacity=".2"/><circle cx="${x}" cy="${y}" r="27" fill="#ffe2a6" opacity=".26"/>`; }
     below.setAttribute('width', String(ground.width)); below.setAttribute('y', String(top));
     for (const [part, inset, art] of [[edgeMouth, 0, going?.wall ?? ''], [tunnelMouth, 2.2, (going?.floor ?? '') + lit]] as const) {
@@ -293,8 +302,8 @@ export function createScene(options: SceneOptions) {
   function fetch(find: HTMLElement, out: boolean) {
     finishRun(); quiet(); scooping = false; target = level; setDepth(level);
     const key = find.dataset.key as FindKey, { x, y } = placeOf(find);
-    if (!still.matches && out && options.layer(key) > level) {
-      const from = bottom() - 18;
+    if (!still.matches && out && (flat || options.layer(key) > level)) {
+      const from = mouthAt(bottom());
       run = { key, way: [{ x: ground.middle + ground.half * .5, y: from }, ...tunnelTo(find).way.filter((p, i, way) => p.y >= from || way[i]!.x > trunkOf(ground) + 1)], at: 0, back: false, start: performance.now() };
     } else if (!still.matches) {
       digging = performance.now() + 420;
@@ -343,7 +352,7 @@ export function createScene(options: SceneOptions) {
   new ResizeObserver(measure).observe(node);
 
   return {
-    node, hole, goTo, fetch, repaint: paint,
+    node, hole, goTo, fetch, finishRun, repaint: paint,
     /** Start over on a track, with the hole already dug to this depth. */
     open(track: keyof typeof tones, at: number, count: number, reach: number) {
       flat = track === 'custom'; hole.hidden = flat; rows.classList.toggle('is-flat', flat);

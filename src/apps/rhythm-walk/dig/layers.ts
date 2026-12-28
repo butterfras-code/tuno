@@ -57,7 +57,6 @@ const groups: readonly { label: string; has: (find: Find) => boolean }[] = [
 const byLength = ['whole', 'dotted-half', 'half', 'dotted-quarter', 'quarter', 'eighth', 'triplet-eighth', 'sixteenth'];
 const lengthOf = (find: Find) => byLength.indexOf(find.id.replace('-rest', ''));
 const customGroups: readonly Layer[] = groups.map(({ label, has }) => ({ label, lines: [unoFinds.filter(has).sort((a, b) => lengthOf(a) - lengthOf(b))] }));
-export const groupOf = (key: FindKey): number => 1 + customGroups.findIndex(({ lines }) => lines[0]!.some(find => keyOf(find) === key));
 function firstLevel(find: Find): number {
   return 1 + unoPresets.findIndex(({ recommended: r }) =>
     find.kind === 'ingredient' ? r.ingredients.includes(find.id)
