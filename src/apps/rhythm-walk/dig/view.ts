@@ -8,7 +8,8 @@ import { unoPresets } from '../shared/teaching-presets.ts';
 import { choiceFrom, customChanged, depthOf, isMixed, isOut, levelName, problemWith, sameChoice, settingsOf, toggle, turnTo, undone } from './choice.ts';
 import type { Choice } from './choice.ts';
 import { countingTuner } from './counting-view.ts';
-import { digExample } from './example.ts';
+import { featuredExample } from './example.ts';
+import { createStrip } from './strip.ts';
 import { drawFind } from './finds.ts';
 import { groupOf, keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
 import type { Find, FindKey, Way } from './layers.ts';
@@ -52,12 +53,19 @@ export function createDig(options: {
   sentence.append('I’ll ', answer, ' ', preset, ' ', scope, el('br'), ' for ', length);
   const header = el('div', 'dig-top'); header.append(back, sentence);
 
-  const counting = countingTuner(value => update({ ...choice, counting: value }, false));
-  const paper = el('div', 'dig-paper'); paper.append(counting.example);
+  const paper = el('div', 'dig-paper');
+  const strip = createStrip({ example: paper, back() {
+    scrollTo({ top: scrollY + paper.getBoundingClientRect().top - 12, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    counting.example.focus({ preventScroll: true });
+  } });
+  const counting = countingTuner(value => update({ ...choice, counting: value }, false), drawn => strip.draw(drawn));
+  paper.append(counting.example);
+  /** What was dug out last. The example includes it, and lights it once. */
+  let fresh: readonly FindKey[] = [];
   const hint = el('p', 'dig-hint');
   const status = el('p', 'dig-said'); status.setAttribute('role', 'status');
   const trouble = el('p', 'dig-problem'); trouble.setAttribute('role', 'status');
-  const undo = button('Undo my changes', () => { choice = undone(choice); say(choice.track === 'custom' ? 'Your changes are undone.' : 'Tunnels filled in.'); update(choice);
+  const undo = button('Undo my changes', () => { choice = undone(choice); fresh = []; say(choice.track === 'custom' ? 'Your changes are undone.' : 'Tunnels filled in.'); update(choice);
     (choice.track === 'custom' ? trackButtons[2]! : scene.hole).focus({ preventScroll: true }); });
   undo.className = 'dig-undo';
   const notes = el('div', 'dig-notes'); notes.append(status, trouble, undo);
@@ -89,7 +97,11 @@ export function createDig(options: {
       const out = isOut(choice, key); return out === uilLayerOf(key, choice.scope) <= depthOf(choice) ? undefined : out;
     },
     layer: key => choice.track === 'custom' ? groupOf(key) : choice.track === 'uno' ? layerOf(key) : uilLayerOf(key, choice.scope),
-    reached(depth) { update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }); },
+    reached(depth) {
+      const deeper = depth > depthOf(choice);
+      fresh = deeper ? layersOf(choice.track, choice.scope)[depth - 1]!.lines.flat().map(keyOf) : [];
+      update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }, true, deeper);
+    },
     moved({ kind, left, next }) {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
       if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
@@ -133,7 +145,12 @@ export function createDig(options: {
     const out = !isOut(choice, key);
     say(out ? `${who} dug out ${name}${result.also ? ' and the eighth notes it needs' : ''}.` : `${who} buried ${name}.`);
     if (choice.track === 'uil' && !isMixed(choice) && isMixed(result.choice)) say(`${status.textContent} ${levelName(result.choice)} goes beyond the official figures.`);
-    choice = result.choice; scene.fetch(item, out); update(choice);
+    choice = result.choice; scene.fetch(item, out);
+    fresh = out ? [key, ...result.also ? [result.also] : []] : fresh.filter(other => other !== key);
+    const { fits } = update(choice, true, out);
+    if (!out || problem || fits === true) return;
+    const why = fits ? `needs at least ${fits.measures} measures.` : 'can’t fit with these notes yet.';
+    say(`That ${why}`); strip.tell(`${who} dug out ${name}. That ${why}`);
   }
   function press() {
     for (const item of rows.querySelectorAll<HTMLElement>('[data-key]')) {
@@ -143,7 +160,7 @@ export function createDig(options: {
   }
   function say(text: string) { status.textContent = text; }
 
-  function update(next: Choice, redrawExample = true) {
+  function update(next: Choice, redrawExample = true, light = false): { fits: ReturnType<typeof featuredExample>['fits'] } {
     choice = next;
     // Unchanged choices keep the exact settings they came from.
     const unchanged = saved && sameChoice({ ...choice, mode: opened.mode, counting: opened.counting }, opened);
@@ -159,8 +176,11 @@ export function createDig(options: {
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : 'Start Practice';
     undo.hidden = !(choice.track === 'custom' ? customChanged(choice) : uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
     press(); scene.repaint();
-    if (!problem && redrawExample) counting.show(digExample(settings));
+    strip.explain(problem);
+    const example = !problem && redrawExample ? featuredExample(settings, fresh) : undefined;
+    if (example) counting.show(example.source, light ? example.marks : [], [strip.music]);
     options.changed();
+    return { fits: example?.fits ?? true };
   }
   function turn(track: Way) {
     const { top } = scene.node.getBoundingClientRect();
@@ -169,10 +189,11 @@ export function createDig(options: {
     scrollBy({ top: scene.node.getBoundingClientRect().top - top, behavior: 'instant' });
   }
   function reopen() {
+    fresh = [];
     announced = depthOf(choice); drawRows(); scene.open(choice.track, announced, layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
   }
   scene.node.prepend(tracks);
-  node.append(header, paper, counting.ask, counting.row, hint, notes, scene.node, start);
+  node.append(header, paper, counting.ask, counting.row, hint, notes, scene.node, start, strip.node);
 
   return {
     node,
@@ -190,6 +211,8 @@ export function createDig(options: {
       return { choice, settings, score: sample.score };
     },
     focus() { node.focus({ preventScroll: true }); },
+    /** The dig is on the page, or put away. */
+    shown(on: boolean) { strip.show(on); },
   };
 }
 /** The name on the way back to the hole. */

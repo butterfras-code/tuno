@@ -46,6 +46,7 @@ export function openTheDig(options: {
   function show(on: boolean) {
     open = on; dig.node.hidden = !on; practice.hidden = on; options.shown(on);
     if (on) scrollTo({ top: 0, behavior: 'instant' });
+    dig.shown(on);
   }
   function enter() {
     if (open) return;

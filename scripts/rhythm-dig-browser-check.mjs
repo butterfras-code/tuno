@@ -12,7 +12,7 @@ const key = 'tuno.rhythm-walk.preferences.v1';
 
 /** Input reaches Firefox pages a moment after the click call returns. */
 async function soon(read, expected) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 80; i++) {
     const now = await read(); if (expected instanceof RegExp ? expected.test(now) : now === expected) return;
     await new Promise(done => setTimeout(done, 50));
   }
@@ -232,6 +232,65 @@ const checks = {
       assert.deepEqual(cut, [], JSON.stringify(viewport)); assert.ok(threes, 'A level shows a triplet');
       await v.close();
     }));
+  },
+  async 'on an upright phone the example stays in sight as a strip, and a tap goes back to it'() {
+    const strip = page => page.evaluate(() => { const node = document.querySelector('.dig-strip'), box = node.getBoundingClientRect(), css = getComputedStyle(node);
+      return { shown: css.display !== 'none' && css.visibility === 'visible' && !node.inert && box.top === 0, height: Math.round(box.height) }; });
+    for (const [width, height, phone] of [[390, 844, true], [393, 660, true], [360, 600, true], [844, 390, false], [1366, 650, false]]) {
+      const v = await visit({ viewport: { width, height } }), yard = () => v.page.evaluate(() => Math.round(document.querySelector('.dig-yard').getBoundingClientRect().top + scrollY));
+      assert.equal((await strip(v.page)).shown, false, 'Not while the example is in sight'); const was = await yard();
+      // Just past the paper's edge, before a note is cut off.
+      await v.page.evaluate(() => scrollBy(0, document.querySelector('.dig-paper').getBoundingClientRect().top + 1));
+      await v.page.waitForTimeout(100);
+      if (!phone) { assert.equal((await strip(v.page)).shown, false, `${width}x${height}`); await v.close(); continue; }
+      await soon(async () => (await strip(v.page)).shown, true); assert.equal((await strip(v.page)).height, 88); assert.equal(await yard(), was, 'Nothing below moves');
+      assert.ok(await v.page.evaluate(() => Math.min(...[...document.querySelectorAll('.dig-example svg *:not(.dig-zone):not(.dig-ghost)')].filter(n => n.getBoundingClientRect().height).map(n => n.getBoundingClientRect().top)) >= -1), 'It comes before a note is cut off');
+      assert.equal(await v.page.locator('.dig-strip .dig-zone').count(), 0);
+      const words = q => v.page.locator(q).evaluateAll(all => all.map(n => n.textContent).join(' ')); assert.equal(await words('.dig-strip svg text:not(.dig-ghost)'), await words('.dig-example svg text:not(.dig-ghost)'));
+      for (const go of ['tap', 'Enter', 'Space']) {
+        await v.page.evaluate(() => scrollTo(0, 400)); await soon(async () => (await strip(v.page)).shown, true);
+        const back = v.dig.getByRole('button', { name: 'Back to the counting example' }); if (go === 'tap') await back.click(); else await back.press(go);
+        await soon(async () => (await strip(v.page)).shown, false); assert.ok(await v.page.evaluate(() => document.activeElement.matches('.dig-example') && document.querySelector('.dig-paper').getBoundingClientRect().top >= 0), go);
+      }
+      await v.close();
+    }
+  },
+  async 'digging deeper or adding a note lights what is new in the example and the strip'() {
+    for (const motion of ['reduce', 'no-preference']) {
+      const v = await visit({ viewport: { width: 390, height: 844 }, motion }), lit = async () => (await Promise.all(['.dig-example', '.dig-strip'].map(q => v.page.locator(`${q} .dig-fresh`).count()))).join();
+      const inSight = () => v.page.evaluate(() => ['.dig-example', '.dig-strip-music'].every(q => { const box = document.querySelector(q).getBoundingClientRect(), r = document.querySelector(`${q} .dig-fresh`)?.getBoundingClientRect(); return r && r.left >= box.left - 1 && r.left < box.right - 20; }));
+      await v.page.evaluate(() => document.querySelector('.dig-yard').scrollIntoView({ block: 'end' }));
+      assert.equal(await lit(), '0,0');
+      const b = await v.page.locator('.dig-digger').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height * .75, at = await v.page.evaluate(() => scrollY);
+      await v.page.mouse.move(x, y); await v.page.mouse.down(); await v.page.mouse.move(x, y + 75, { steps: 6 });
+      await soon(v.name, `${who}3`); await soon(lit, '3,3'); assert.equal(await v.page.evaluate(() => scrollY), at, 'The page holds still during a pull');
+      if (motion === 'reduce') assert.equal(await v.dig.evaluate(node => node.getAnimations({ subtree: true }).length), 0);
+      await soon(inSight, true); await v.page.mouse.up(); await soon(v.name, `${who}3`);
+      const notes = () => v.page.locator('.dig-example').getAttribute('aria-label').then(async label => label ?? await v.page.locator('.dig-example svg').count());
+      const was = await notes();
+      await v.page.locator('.dig-options button').nth(1).click(); assert.equal(await notes(), was);
+      await v.page.waitForTimeout(3100); assert.equal(await lit(), '0,0', 'It goes out by itself');
+      await v.page.locator('.dig-up').click(); await soon(v.name, `${who}2`); assert.equal(await lit(), '0,0', 'Going up adds nothing');
+      await v.find('Ties').click(); await soon(lit, '1,1'); await soon(inSight, true);
+      await v.find('Ties').click(); await soon(lit, '0,0');
+      await v.close();
+    }
+  },
+  async 'a note that cannot fit says so once, without moving the yard'() {
+    for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1366, height: 650 }]) {
+      const v = await visit({ viewport }), top = () => v.page.evaluate(() => Math.round(document.querySelector('.dig-yard').getBoundingClientRect().top + scrollY));
+      const words = () => v.page.locator('.dig-strip-words').textContent(), was = await top();
+      await v.hole.press('Home'); await soon(v.name, `${who}1`);
+      await v.find('Dotted quarter notes').click();
+      await soon(v.said, 'That can’t fit with these notes yet.'); assert.equal(await words(), `${who} dug out dotted quarter notes. That can’t fit with these notes yet.`);
+      assert.equal(await v.dig.getByRole('status').filter({ hasText: 'can’t fit' }).count(), 1); assert.equal(await v.page.locator('.dig-strip-words').getAttribute('aria-hidden'), 'true');
+      assert.equal(await top(), was, JSON.stringify(viewport)); await soon(words, ''); assert.equal(await top(), was);
+      await v.find('Half rests').click(); await soon(v.said, 'That needs at least 4 measures.'); assert.equal(await top(), was);
+      // With too few notes left, the strip gives the reason and keeps it.
+      for (const key of await v.dig.locator('[data-key^="ingredient:"][aria-pressed=true]').evaluateAll(all => all.map(n => n.dataset.key))) await v.dig.locator(`[data-key="${key}"]`).click();
+      const reason = await v.dig.locator('.dig-problem').textContent(); assert.ok(reason); assert.equal(await words(), reason); assert.equal(await top(), was);
+      await v.close();
+    }
   },
   async 'every primary size fits, with 44 px targets around the hole'() {
     await Promise.all(primaryViewports.map(async ({ viewport }) => {

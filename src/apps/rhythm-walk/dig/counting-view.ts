@@ -6,6 +6,7 @@ import { countGrid, slotX } from '../../count-writing/grid.ts';
 import { renderCountingPreview } from '../shared/counting-preview.ts';
 import { nextOption, parts, spotsIn } from './counting-parts.ts';
 import type { Part, Spot } from './counting-parts.ts';
+import type { Mark } from './example.ts';
 
 const ns = 'http://www.w3.org/2000/svg';
 const shape = (tag: string, attributes: Record<string, string | number>) => {
@@ -17,9 +18,10 @@ const shape = (tag: string, attributes: Record<string, string | number>) => {
 const height = 215;
 
 /** The answered example, and one row that changes how it is counted. Tapping a count does the same as the row. */
-export function countingTuner(changed: (value: CountingPreferences) => void) {
+export function countingTuner(changed: (value: CountingPreferences) => void, drawn: (strip: Element) => void) {
   let counting = defaultCountingPreferences, source: RhythmScore | undefined, part: Part = 'style';
-  const example = el('div', 'dig-example');
+  let marks: readonly Mark[] = [], fading: number | undefined;
+  const example = el('div', 'dig-example'); example.tabIndex = -1;
   const ask = el('p', 'dig-ask', 'Not how you count? Tap what doesn’t look right.');
   const pick = select([], value => { part = value as Part; render(); });
   pick.classList.add('dig-part'); pick.setAttribute('aria-label', 'Part of the counting to change');
@@ -62,9 +64,13 @@ export function countingTuner(changed: (value: CountingPreferences) => void) {
       svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.style.aspectRatio = `${width} / ${height}`;
       svg.removeAttribute('aria-hidden');
       spots.forEach((spot, order) => { if (spot.measure === measure) target(svg, spot, x, grid.fine, order); });
+      for (const mark of marks.filter(m => m.measure === measure)) {
+        const reach = grid.fine ? 17 : 21, [from, to] = mark.meter ? [6, 58] : [x(mark.from) - reach, x(mark.to) + reach + 4];
+        svg.prepend(shape('rect', { x: from, y: 4, width: to - from, height: 140, rx: 14, class: 'dig-fresh' }));
+      }
     });
     const { scrollLeft } = example;
-    example.replaceChildren(strip); example.scrollLeft = scrollLeft;
+    example.replaceChildren(strip); example.scrollLeft = scrollLeft; drawn(strip);
     pick.replaceChildren(...(Object.keys(parts) as Part[]).filter(p => available.has(p)).map(p => new Option(parts[p].title, p)));
     pick.value = part;
     options.replaceChildren(...parts[part].options.map((option, index) => {
@@ -76,7 +82,17 @@ export function countingTuner(changed: (value: CountingPreferences) => void) {
   }
   return {
     example, ask, row,
-    show(next: RhythmScore) { source = next; render(); },
+    /** Draw this rhythm. What was just added is lit for three seconds, here and in every copy. */
+    show(next: RhythmScore, fresh: readonly Mark[], copies: readonly HTMLElement[]) {
+      source = next; marks = fresh; render();
+      clearTimeout(fading); if (!fresh.length) return;
+      for (const box of [example, ...copies]) {
+        const lit = box.querySelector('.dig-fresh'); if (!lit) continue;
+        const spot = lit.getBoundingClientRect(), view = box.getBoundingClientRect();
+        box.scrollTo({ left: box.scrollLeft + spot.left - view.left - 40, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      }
+      fading = window.setTimeout(() => { marks = []; for (const box of [example, ...copies]) box.querySelectorAll('.dig-fresh').forEach(node => node.remove()); }, 3000);
+    },
     set(value: CountingPreferences) { counting = value; part = 'style'; render(); },
   };
 }
