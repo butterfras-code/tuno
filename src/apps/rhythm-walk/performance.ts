@@ -15,7 +15,7 @@ import { evaluateAttempt } from './evaluation.ts';
 import { planPassage } from './timing.ts';
 import type { Plan } from './timing.ts';
 import { createMicSession, microphoneAttempt } from './microphone.ts';
-import { Transport } from './transport.ts';
+import { createPadTake } from './pad-take.ts';
 
 export function createPerformance(options: { microphone?: boolean; strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
   const main = el('section', 'tap-response'); main.setAttribute('aria-label', 'Tap Rhythms');
@@ -25,11 +25,6 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
   const renderFeedback = (interrupted = false) => renderTreatBag(options.treatBag, treatBag, interrupted, options.countingFeedback?.(), unalignedTakes >= 2);
   renderFeedback();
   let audio: AudioContext | undefined;
-  let transport: Transport | null = null;
-  let starting = false;
-  let startCancelled = false;
-  let generation = 0;
-  let pending: Capture | null = null;
   let result: AttemptRecord | null = null;
   let results: ReturnType<typeof createResults> | null = null;
 
@@ -205,12 +200,11 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     if (micMode && !active) padAction.textContent = 'Start mic';
     download.disabled = calibrate.disabled = active;
   }
-  function tick(time: number) {
-    if (!transport) return;
-    const phase = transport.capture.phase(time);
-    tickPlan(transport.capture.plan, time);
-    padAction.textContent = phase === 'count-in' ? 'Count In' : transport.capture.playStyle === 'hold' ? 'Tap + Hold' : 'Tap';
-    const next = phase === 'count-in' ? 'Count-in — release before the start' : time >= transport.capture.plan.duration ? 'Performing — capturing final input' : 'Performing';
+  function tick(capture: Capture, time: number) {
+    const phase = capture.phase(time);
+    tickPlan(capture.plan, time);
+    padAction.textContent = phase === 'count-in' ? 'Count In' : capture.playStyle === 'hold' ? 'Tap + Hold' : 'Tap';
+    const next = phase === 'count-in' ? 'Count-in — release before the start' : time >= capture.plan.duration ? 'Performing — capturing final input' : 'Performing';
     if (status.textContent !== next) status.textContent = next;
   }
   function tickPlan(plan: Plan, time: number) {
@@ -227,10 +221,9 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     });
     pulse.classList.toggle('lit', !!latest && time - latest.time < Math.min(.12, plan.pulseSeconds / 3));
   }
-  async function begin() {
-    if (transport || starting || mic) return;
-    if (!tempo.reportValidity()) return;
-    // Snapshot before awaiting audio activation, even though controls are locked.
+  /** Null when nothing should start on the pad. The microphone runs its own session. */
+  function prepare(): Capture | null {
+    if (mic || !tempo.reportValidity()) return null;
     const capture = new Capture(options.exercise(), tempo.valueAsNumber, metronome.checked, undefined,
       micMode ? undefined : timing.current(), micMode ? 'tap' : options.preferences.playStyle);
     if (!micMode) timing.allowLateSound(capture);
@@ -238,41 +231,38 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     results?.panel.remove(); results = null; surface.hidden = false;
     renderCountIn(capture.plan);
     actions.append(sensitivityLabel);
-    if (micMode) return beginMic(capture);
-    const token = ++generation; pending = capture;
-    starting = true; startCancelled = false; lock(true); status.textContent = 'Ready — activating audio';
-    try {
-      audio ??= new AudioContext(); await audio.resume();
-      if (token !== generation) return;
-      if (startCancelled || document.hidden || !document.hasFocus()) {
-        finish(capture.interrupt('Start cancelled or focus lost', -capture.plan.countIn)); return;
-      }
-      if (audio.state !== 'running') throw new Error('Audio could not start');
+    if (!micMode) return capture;
+    beginMic(capture);
+    return null;
+  }
+  const take = createPadTake({
+    pad, during: [stop], ownSpace: [micChoice], plays: () => !micMode,
+    audio: async () => { audio ??= new AudioContext(); await audio.resume(); return audio; },
+    prepare,
+    starting: () => { lock(true); status.textContent = 'Ready — activating audio'; },
+    opening: () => {
       result = null; review.replaceChildren(); download.hidden = true;
       options.decorate(null);
-      transport = new Transport(audio, capture, tick, finish);
-      const playing = transport;
-      options.follow(() => playing.time(), capture.plan.duration);
-      pad.focus({ preventScroll: true }); tick(transport.time());
-    } catch {
-      if (token !== generation) return;
-      finish(capture.interrupt('Audio could not start. Check browser audio permissions and retry.', -capture.plan.countIn));
-    } finally { if (token === generation) { starting = false; pending = null; } }
-  }
+    },
+    started: playing => options.follow(() => playing.time(), playing.capture.plan.duration),
+    tick: (playing, time) => tick(playing.capture, time),
+    ...(options.strike ? { strike: options.strike } : {}),
+    finish,
+  });
   function offset(value: number | null) { return value === null ? 'no release observed' : Math.abs(value) < .0005 ? 'on time (0 ms)' : `${Math.round(Math.abs(value) * 1000)} ms ${value < 0 ? 'early' : 'late'}`; }
   function finish(record: AttemptRecord) {
     options.follow(null, 0);
     const judged = timing.judge(record);
     record = judged.record;
     clearCountIn(); pulse.hidden = true;
-    result = record; transport = null; pointer = null; lock(false); pulse.classList.remove('lit'); pad.setAttribute('aria-pressed', 'false');
+    result = record; lock(false); pulse.classList.remove('lit');
     download.hidden = false;
     download.textContent = record.microphone ? 'Download mic evidence' : 'Download timing evidence';
     const { assessment } = judged;
     if (unalignedTake(record, assessment)) unalignedTakes++;
     treatBag.finish(record, assessment); renderFeedback(record.status === 'interrupted');
     results?.panel.remove();
-    results = createResults(record, assessment, () => { void begin(); }, options.next, options.nextIssue());
+    results = createResults(record, assessment, () => { void take.start(); }, options.next, options.nextIssue());
     surface.hidden = true; surface.after(results.panel);
     if (record.microphone) results.panel.after(sensitivityLabel);
     // Focus a noninteractive heading. A finishing Space/pointer release cannot
@@ -321,88 +311,10 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     options.completed?.();
     if (!record.microphone && record.events.some(e => e.region === 'count-in' && e.action === 'down' && e.accepted)) evidence.append(el('p', '', 'Count-in presses were retained separately. A hold across the start creates no exercise attack; release it before pressing again.'));
   }
-  // Starting is a separate gesture: its release must never enter the capture.
-  let startingKey = false;
-  let startingPointer: number | null = null;
-  // Long presses are performance input, including on the pad's child labels.
-  pad.addEventListener('contextmenu', event => event.preventDefault());
-  // Cancel native touch gestures before long-press recognition. Pointer events
-  // still own capture; this listener must not create a second musical input.
-  pad.addEventListener('touchstart', event => { if (!micMode) event.preventDefault(); }, { passive: false });
-  pad.addEventListener('click', event => { if (!pad.closest('[hidden]') && (micMode || event.detail === 0) && !transport && !starting) void begin(); });
-  // A held Enter that opened Perform must not also start a take.
-  pad.addEventListener('keydown', event => { if (event.key === 'Enter' && event.repeat) event.preventDefault(); });
-  // Keyboard capture works across the Perform panel (even when another button/toggle has focus),
-  // while leaving number/text/select fields and open dialogs untouched.
-  const handledSpace = new WeakSet<KeyboardEvent>();
-  const canCaptureSpace = (event: KeyboardEvent) => {
-    if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return false;
-    if (main.hidden || surface.hidden || main.closest('[hidden]') || document.querySelector('dialog[open]')) return false;
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    if ((transport && target === stop) || target === micChoice) return false;
-    if (target?.closest('input:not([type="checkbox"]), select, textarea, [contenteditable="true"]')) return false;
-    return true;
-  };
-  const onSpaceDown = (event: KeyboardEvent) => {
-    if (micMode || handledSpace.has(event) || !canCaptureSpace(event)) return;
-    handledSpace.add(event);
-    event.preventDefault();
-    if (!transport) {
-      if (!event.repeat && !starting) {
-        startingKey = true;
-        pad.focus({ preventScroll: true });
-        void begin();
-      }
-      return;
-    }
-    if (startingKey) return;
-    if (transport.input('down', 'keyboard', event.timeStamp, event.repeat)) options.strike?.();
-    pad.setAttribute('aria-pressed', String(transport.capture.heldBy !== null));
-  };
-  const onSpaceUp = (event: KeyboardEvent) => {
-    if (handledSpace.has(event) || event.code !== 'Space') return;
-    if (!startingKey && !transport) return;
-    handledSpace.add(event);
-    event.preventDefault();
-    if (startingKey) { startingKey = false; return; }
-    if (!transport) return;
-    transport.input('up', 'keyboard', event.timeStamp);
-    pad.setAttribute('aria-pressed', String(transport.capture.heldBy !== null));
-  };
-  pad.addEventListener('keydown', onSpaceDown);
-  pad.addEventListener('keyup', onSpaceUp);
-  document.addEventListener('keydown', onSpaceDown);
-  document.addEventListener('keyup', onSpaceUp);
-  let pointer: number | null = null;
-  pad.addEventListener('pointerdown', e => {
-    if (micMode || e.button !== 0) return;
-    e.preventDefault(); pad.focus({ preventScroll: true });
-    if (!transport) {
-      if (!starting) { startingPointer = e.pointerId; pad.setPointerCapture(e.pointerId); void begin(); }
-      return;
-    }
-    const attack = transport.input('down', `pointer:${e.pointerId}`, e.timeStamp);
-    if (transport.capture.heldBy === `pointer:${e.pointerId}` && pointer === null) {
-      pointer = e.pointerId; pad.setPointerCapture(e.pointerId); pad.setAttribute('aria-pressed', 'true');
-      if (attack) options.strike?.();
-    }
-  });
-  pad.addEventListener('pointerup', e => {
-    if (startingPointer === e.pointerId) { startingPointer = null; return; }
-    transport?.input('up', `pointer:${e.pointerId}`, e.timeStamp);
-    if (pointer === e.pointerId) { pointer = null; pad.setAttribute('aria-pressed', 'false'); }
-  });
-  pad.addEventListener('pointercancel', e => { if (pointer === e.pointerId) { pointer = null; transport?.interrupt('Pointer cancelled'); } });
-  pad.addEventListener('lostpointercapture', e => { if (pointer === e.pointerId) { pointer = null; transport?.interrupt('Pointer capture lost'); } });
-  pad.addEventListener('blur', e => { if (e.relatedTarget === stop) return; if (starting) startCancelled = true; transport?.interrupt('Performance pad lost focus'); });
-  window.addEventListener('blur', () => {
-    // A permission prompt can blur the window before capture starts.
-    if (mic?.listening) endMic('Mic off · Window lost focus.');
-    if (starting) startCancelled = true;
-    transport?.interrupt('Window lost focus');
-  });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { endMic('Mic off · Page hidden.'); startCancelled = true; transport?.interrupt('Page backgrounded'); } });
-  window.addEventListener('pagehide', () => { endMic('Mic off'); transport?.interrupt('Page left'); });
+  // A permission prompt can blur the window before capture starts.
+  window.addEventListener('blur', () => { if (mic?.listening) endMic('Mic off · Window lost focus.'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) endMic('Mic off · Page hidden.'); });
+  window.addEventListener('pagehide', () => endMic('Mic off'));
 
   function pulseLabel() { return sourcePolicy(options.exercise().score.measures[0]!).compound ? 'dotted-quarter' : 'quarter-note'; }
   function refreshExercise() {
@@ -420,11 +332,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     endMic('Mic off · ' + reason);
     timing.cancel();
     if (dialog.open) dialog.close();
-    if (starting && pending) {
-      const capture = pending; generation++; starting = false; pending = null; startCancelled = true;
-      finish(capture.interrupt(reason, -capture.plan.countIn));
-    }
-    transport?.interrupt(reason);
+    take.cancel(reason);
   }
   /** A clear pad with Timing setup open over it. */
   function checkTiming() {
@@ -462,7 +370,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     playField,
     help,
     cancel,
-    start: begin,
+    start: take.start,
     ready,
     checkTiming,
     record: () => result,

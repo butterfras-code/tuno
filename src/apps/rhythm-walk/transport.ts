@@ -56,7 +56,7 @@ export class Transport {
     const pairing = action === 'up' && this.pressed && this.capture.heldBy === source ? this.pressed : this.clocks.anchor();
     const event = this.capture.input(action, source, inputAudioTime(monotonic, pairing) - this.exerciseStart, timestampMs, repeat);
     if (event.accepted) this.pressed = action === 'down' ? pairing : undefined;
-    return event.accepted && action === 'down' && !isCountIn(event, this.capture.policy.attackWindow, this.capture.timingOffset);
+    return event.accepted && action === 'down' && !isCountIn(event, this.capture.policy, this.capture.timingOffset);
   }
   interrupt(reason: string) { if (!this.disposed) this.finish(this.capture.interrupt(reason, this.time())); }
   dispose() {
