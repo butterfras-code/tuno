@@ -9,7 +9,8 @@ Run this before and after any change to `classroom/`, to class messages or to ho
 ```sh
 npm ci --prefix classroom
 npm run build:official
-node classroom/scale-check.mjs
+node classroom/scale-check.mjs                   # an ordinary range
+node classroom/scale-check.mjs --range largest   # the longest one
 ```
 
 It takes about a minute. It starts its own local class servers and fills rooms of 1, 32 and 64 students, with a teacher and a projector. It prints requests, messages, data, database rows and server time for joining, idling, practice, a live note, a live Challenge, a reconnect of the whole class and Team Survival. Then it estimates a busy lesson. The same data goes to `dist/validation/class-scale.json`.
@@ -71,3 +72,27 @@ Read on 24 December 2026. Check them again before a decision: [Durable Objects p
 ## What format checking added
 
 Compared with `99a4d60`, before [class formats](class-formats.md): no more rows written, up to 2% more rows read while joining and none elsewhere, and 0.3% to 4% more data in a class of 64. The added data is the list of names in each message.
+
+## What whole ranges added
+
+**Measured** locally on 27 December 2026, before and after classes could send complete keys and note choices, with the script's ordinary range and then with `--range largest`. That is four octaves with both names of every black key, an octave more than the largest size on Chromatic Tug's ruler: 87 notes, 1 KB instead of 0.5 KB.
+
+| Data out | Before | After | Largest range |
+|---|---|---|---|
+| 1 student: launch | 6 KB | 6 KB | 9 KB |
+| 1 student: one live note | 10 KB | 10 KB | 13 KB |
+| 32 students: launch | 325 KB | 331 KB | 380 KB |
+| 32 students: one live note | 294 KB | 299 KB | 365 KB |
+| 64 students: launch | 1,060 KB | 1,068 KB | 1,166 KB |
+| 64 students: one live note | 808 KB | 815 KB | 946 KB |
+| 64 students: one-minute Challenge | 11,696 KB | 11,739 KB | 12,160 KB |
+| 64 students: everyone reconnects | 3,040 KB | 3,051 KB | 3,211 KB |
+| Largest message, 64 students: teacher, student, projector | 23, 2.2, 1.2 KB | 23, 2.2, 1.3 KB | 23, 3.4, 1.7 KB |
+
+Requests, messages and rows written are the same in all three, for every step except the relay, whose game varies. So are rows read, except while joining (within 3%). Idle still costs nothing. The small increase after the change is the two lists of names.
+
+**Estimated** for the busy lesson above with 64 students and the largest range: 99 MB out instead of 85 to 91 MB, and the same 13 or 14 lessons a day on Free. The relay's variation is larger than the difference.
+
+**Unknown:** Cloudflare's own figures for a real class. Nothing here was measured on the hosted server.
+
+Nothing in these numbers calls for a smaller format.

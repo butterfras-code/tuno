@@ -1,6 +1,6 @@
 # Ranges with individual note choices
 
-A collection is a range that also adds or removes single spellings, such as “C major, C4 to C5, with F♯ and without B”. tuNotes reads version 1 and [version 2](#version-2). [Chromatic Tug](chromatic-tug.md#saving) writes both where it is open. Nothing sends one.
+A collection is a range that also adds or removes single spellings, such as “C major, C4 to C5, with F♯ and without B”. tuNotes reads version 1 and [version 2](#version-2). [Chromatic Tug](chromatic-tug.md#saving) writes both where it is open. [Links and classes](#sending) carry version 1 whole. They can read version 2, and nothing sends it yet.
 
 The code for version 1 is `src/apps/tunotes/domain/collection.ts`. It exports the format, its validation and its notes. `src/apps/tunotes/domain/saved-range.ts` reads version 2, and its `storedForm()` is the only writer of both. Editing helpers belong to the screen that edits.
 
@@ -94,9 +94,12 @@ A choice that has no effect now, such as removing D♭ in G♯ major, is still a
 | Practice and Challenge | Played, and recorded under the range where Tug is open. Where it is closed, **nothing about the round is recorded**, and choosing it lasts for the visit |
 | Custom editor | Starts a new range in the ordinary key and says so. The saved range stays |
 | Uno Says, Yard Guard, Hot Dog Relay, local multiplayer, worksheets | Listed with the reason and not opened. Theoretical keys have never been offered there |
-| Links, class launches, projector demos, lessons, relay turns, the class server | [Refused](#nothing-sends-one-yet) |
+| Practice and Challenge from a link or a class, and the class server | Read, with the exact spelling. [Not sent yet](#sending) |
+| Games, relay turns and local multiplayer from a link or a class | Refused with a reason |
 
-`openSaved()` opens either version from the student’s own storage. `normalizePreset()` still reads version 1 only, and everything that is sent goes through it. **Do not teach `normalizePreset()` version 2, and do not import `saved-range.ts` in anything that the class server uses.** A test checks the server’s imports.
+`openSaved()` opens either version from the student’s own storage. `normalizePreset()` still reads version 1 only, and every game goes through it. **Do not teach `normalizePreset()` version 2.** `validateRangeSource()` in `sharing.ts` is the one place that opens version 2 in a link or class message, and only for Practice and Challenge.
+
+**The class server contains `saved-range.ts`.** Until December 2026 a rule and a test kept it out, because nothing could receive version 2. Now the server has to check the notes of a range before it passes them on, with the same reader as the pages. A second reader could disagree with the first. The test now requires the reader and still keeps out `persistence/`, the code that saves a student’s work.
 
 ### Practice history
 
@@ -125,13 +128,25 @@ Where Tug is open, rounds write such entries. Where it is closed, they are read 
 
 Version 1 collections have the same effect there. `81ce5ca`, on tuno.cc since 2026-12-26, opens and keeps both. A forgotten tab from before it is enough to show the first row. The student loses only what they do in that old tab. [What each release did](../validation/tunotes-collections.md).
 
-## Nothing sends one yet
+## Sending
 
-`requireSendable()` in `src/shared/sharing/activity-link.ts` stops links, class launches, projector demos and prepared lessons. The class server repeats the check. Saving, exporting and importing a range that already exists is allowed: it preserves the student's work. In Hot Dog Relay a student's own range goes to the class server, which deals from it and returns it only to that student. Where Tug is open, `personalRange()` keeps a range with note choices out of every class activity, including this one, and the student chooses another.
+`src/shared/sharing/sending.ts` holds what tUno puts into new links and class activities. The pages and the class server share it.
 
-The class server is deployed separately from the site. Deploy it with this change, or its repeat check is missing and the relay refuses such a range.
+| Switch | Data | Now |
+|---|---|---|
+| `completeKeys` | E♯, B♯, C♭, F♭ and C♭ major in a class’s tuNotes ranges. Links and games have always had them | On |
+| `noteChoices` | Version 1 ranges: links, class launches, projector demos, prepared lessons and a student’s own range in a class activity | On |
+| `doubles` | Version 2 ranges, in Practice and Challenge only | **Off** |
 
-Before removing it, every page that can receive a range has to refuse what it cannot read. Student pages now validate an assigned range and ask for a refresh. **Pages from before this change do not.** In a live Challenge they ignore `collection` and practice different notes. Class Mode now [knows what each joined page can read](class-formats.md) and holds back what it cannot. The safeguards stay until the maintainer approves sending.
+- **Whole or not at all.** `requireSendable()` stops a link. `requireClassSendable()` stops a class launch, a demo or a prepared lesson, and the class server repeats it. Each gives a reason. Nothing shortens or respells a range.
+- **Turn on `doubles` only after a release that reads `range-collection-2` is live** on tuno.cc and its class server. The person who opens a link cannot be asked first what their page reads. A page that is older refuses the range and says so.
+- **Turning a switch off stops new sending only.** Links, rooms and saved lessons that already hold such a range keep working. See [rolling back](class-formats.md#rolling-back).
+- **Older class servers shortened tuNotes launches.** So the class server tells the teacher’s page what it sends, as `classMode.sends`. Without that list, the page refuses such a range: “Class Mode is updating, so this range can’t be sent right now.” This can happen for a few minutes during a release, because the site and the class server are deployed separately.
+- **A student’s own range stays on the device** in Practice, Challenge, Uno Says and Yard Guard. In Hot Dog Relay it goes to the class server, which deals from it and returns it only to that student. `personalRange()` offers it where the activity can play it.
+- **A range from a link or a class never replaces the student’s own.** Practice plays it under the ID `receivedRange` and does not keep it.
+- **A link has one form.** Whoever wrote the range, `storedForm()` writes it.
+
+`82e9a5a` refuses a link with note choices and says that the activity could not be loaded. `81ce5ca` and later open it. Both were checked with real builds.
 
 ## When a built-in range changes
 
@@ -161,7 +176,7 @@ A link, a class assignment and a prepared lesson name a built-in range by its ID
 
 ## Protection
 
-- `tests/tunotes-collections.test.ts`, with ranges and links [written by Chromatic Tug's own code](../../tests/fixtures/musical-model/README.md).
+- `tests/tunotes-collections.test.ts`, with ranges and links [written by Chromatic Tug's own code](../../tests/fixtures/musical-model/README.md), and `tests/sent-ranges.test.ts` for how a received range is played.
 - `tests/saved-range-v2.test.ts`, with [version 2 records entered by hand](../../tests/fixtures/musical-model/README.md) from this page, not made by the reader.
 - `tests/tug-saving.test.ts` and `scripts/tug-saving-rehearsal.mjs` for writing, renaming, deleting, history, backups and failed saves.
 - `scripts/tug-releases-rehearsal.mjs`, with real builds of earlier releases, offline copies and two tabs in turn. `classroom/tug-class-browser-test.mjs` for the class.

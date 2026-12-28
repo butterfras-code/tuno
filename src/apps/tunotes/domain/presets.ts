@@ -31,6 +31,8 @@ export const doubled = (name: string) => /[𝄪𝄫]/u.test(name);
 /** The one range that Chromatic Tug is trying out. It has its own place, so it never replaces the student's Custom range,
  * and it is not one of their presets. Only an explicit save makes a preset. */
 export const workingRange = 'custom-tug';
+/** A custom range that came by link or from a class, while Practice or Challenge plays it. It is not kept. */
+export const receivedRange = 'custom-shared-solo';
 /** With an unread range in that place, `freeId` gives it a longer one. */
 export const isWorking = (id: string) => id === workingRange || id === `${workingRange}-local`;
 /** Ranges without a name of their own. They are named by their notes. */
@@ -40,7 +42,7 @@ export function beyondStorage({ key, collection }: PresetSource) {
   return !!key && !!collection && (theoretical(key) || [...collection.include, ...collection.exclude].some(doubled));
 }
 /** Version 1 saved ranges, history, results, links and class messages hold one sharp or flat and at most seven signs.
- * A range with 𝄪 or 𝄫, or in a key past seven signs, needs version 2. It is never sent. `NotesStore.records` says when it is recorded. */
+ * A range with 𝄪 or 𝄫, or in a key past seven signs, needs version 2. `sending.ts` says when one is sent, and `NotesStore.records` says when it is recorded. */
 export function fitsStorage(preset: Preset) {
   return !theoretical(preset.key) && !beyondStorage(preset) && preset.pool.every(p => Math.abs(p.accidental) < 2);
 }

@@ -19,7 +19,7 @@ The decoded envelope has exactly four fields:
 
 `app` is `tuno`, `tunotes`, or `rhythm`. `version` identifies that app's activity schema independently of the transport version. The adapter owns the complete `activity` definition. Object keys are sorted lexically before encoding, absent optional fields are omitted, and arrays retain their semantic order. Encoding is public data, not encryption or an authenticated assignment.
 
-The payload limit is 16,000 characters; decoded content is limited to 65,536 bytes, nesting to 16 levels, and each collection to 1,024 entries. App limits further restrict notes to eight player ranges and 189 pitches per pool, and rhythm passages to four measures with at most 64 written events per measure. Decoding bounds the decompressed stream while reading it. Exceeding a limit fails without partial application.
+The payload limit is 16,000 characters; decoded content is limited to 65,536 bytes, nesting to 16 levels, and each collection to 1,024 entries. App limits further restrict notes to eight player ranges and 189 pitches per pool (315 in Practice and Challenge, where a range can hold double sharps and flats), and rhythm passages to four measures with at most 64 written events per measure. Decoding bounds the decompressed stream while reading it. Exceeding a limit fails without partial application.
 
 Links contain only the activity parameter on the adapter's canonical route, plus the optional [tap invitation](#tap-invitation). They do not inherit fixture flags, arbitrary query parameters, or hashes. The current origin is retained for local and preview testing; the share dialog labels links created away from `tuno.cc` so teachers can generate classroom links on the public host.
 

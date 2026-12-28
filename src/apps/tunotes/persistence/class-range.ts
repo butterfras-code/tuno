@@ -1,8 +1,9 @@
 import { canonical } from '../../../shared/canonical.ts';
 import { defaultPreset, findPresetSource, normalizePreset, presets, isWorking, workingRange, type Preset, type PresetSource } from '../domain/presets.ts';
-import { isVersion2, openSaved } from '../domain/saved-range.ts';
+import { isVersion2, openSaved, storedForm } from '../domain/saved-range.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import { bool, record } from '../../../shared/sharing/activity-link.ts';
+import { sending } from '../../../shared/sharing/sending.ts';
 import { captureRange, commonRange, completeRange, portableSource, validateRange, type RangeSelection } from '../sharing.ts';
 import type { NotesStore } from './store.ts';
 import { unreadPreset } from './unread.ts';
@@ -64,7 +65,7 @@ export function rememberRange(store: NotesStore, preset: Preset, signature: bool
 /** Written as older pages read it, and completed when read back. */
 function ordinarySelection(preset: Preset, signature: boolean) {
   const selected = captureRange(preset, false, signature);
-  return commonRange(selected).range ?? selected;
+  return commonRange(selected) ?? selected;
 }
 /** The same for a version 2 range. Only `savedSelection` opens it, on this device. */
 function writtenSelection(preset: Preset, showKeySignature: boolean): RangeSelection {
@@ -119,25 +120,34 @@ export function personalChoice(store: NotesStore): PersonalChoice | undefined {
   }
 }
 
-/** No class or link can read a version 2 range yet. With Chromatic Tug open, no range with note choices goes to a class. */
-export const staysHere = (store: NotesStore, source: PresetSource) => isVersion2(source) || store.tugRanges && !!source.collection;
+/** Whether a class activity cannot use this range. Only Practice and Challenge are `written`: games never offered keys
+ * past seven signs, 𝄪 or 𝄫. */
+export const staysHere = (source: PresetSource, written: boolean) =>
+  isVersion2(source) ? !written || !sending.doubles : !!source.collection && !sending.noteChoices;
 
-export function personalRange(store: NotesStore): RangeSelection | undefined {
-  const range = personalChoice(store)?.range;
-  return range && staysHere(store, range.source) ? undefined : range; // The student chooses another.
+/** The student's own notes for a class activity. Nothing when it cannot use them: the student chooses others. */
+export function personalRange(store: NotesStore, written: boolean): RangeSelection | undefined {
+  const range = personalChoice(store)?.range ?? writtenDefault(store);
+  return range && !staysHere(range.source, written) ? range : undefined;
+}
+/** A version 2 default, which `personalChoice` leaves to the setup screen. */
+function writtenDefault(store: NotesStore) {
+  const source = findPresetSource(store.profile()?.defaultPresetId ?? store.data.configuration.presetId, store.data.customPresets, 'catalog');
+  return isVersion2(source) ? writtenSelection(openSaved(source!), !!store.data.configuration.showKeySignature) : undefined;
 }
 
 export function restoredPreset(store: NotesStore, {range, localId}: PersonalChoice) {
   if (range.source.id !== 'custom-shared') return openSaved(range.source);
   // Never redirect progress to a different preset if the original was edited or removed.
-  const definition = JSON.stringify(canonical(range.source));
+  const stored = (source: PresetSource) => JSON.stringify(canonical(source.collection ? storedForm(source) : source));
+  const definition = stored(range.source);
   let match: Preset | undefined;
   for (const source of store.data.customPresets) {
     if (localId !== undefined && source.id !== localId) continue;
     try {
       const preset = openSaved(source);
       const portable = isVersion2(source) ? ownSource(openSaved({...source, id: 'custom-shared'})) : portableSource(preset);
-      if (JSON.stringify(canonical(portable)) !== definition) continue;
+      if (stored(portable) !== definition) continue;
       if (match) { match = undefined; break; } // A legacy snapshot must have exactly one match.
       match = preset;
     } catch { /* Legacy spelling. */ }

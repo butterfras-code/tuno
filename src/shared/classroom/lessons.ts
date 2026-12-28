@@ -1,7 +1,7 @@
 import { names } from '../brand/names.ts';
 import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
-import { adapterFor, validateProjectorDemo } from './projector-demo.ts';
+import { adapterFor, validateDemo } from './projector-demo.ts';
 import type { View } from './connection.ts';
 import { canonical, record } from '../sharing/activity-link.ts';
 import { generateExercise } from '../../apps/rhythm-walk/shared/generation.ts';
@@ -30,7 +30,7 @@ export function lessonFor(
   collective: boolean,
   policy?: Lesson['policy'],
 ): Lesson {
-  const validated = validateProjectorDemo(activity, settings);
+  const validated = validateDemo(activity, settings);
   if (
     typeof collective !== 'boolean' ||
     (collective && !canCollect(activity)) ||

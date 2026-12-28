@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fingeringFor, type FingeringConfiguration } from '../src/apps/tunotes/domain/fingering.ts';
 import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
-import { chromatic, diatonic, keyNames, keySignature, parsePitch, pitchLabel, spelling, staffPosition, type Clef, type SpelledPitch, type WrittenPitch } from '../src/apps/tunotes/domain/notation.ts';
+import { chromatic, diatonic, keyNames, keySignature, parsePitch, pitchLabel, spelling, staffPosition, type Clef, type SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { fingerprint, normalizePreset, playablePreset, presets, type Preset, type PresetSource } from '../src/apps/tunotes/domain/presets.ts';
 import { movableReady } from '../src/apps/tunotes/domain/solfege.ts';
 import { expansionPlan } from '../src/apps/tunotes/engine/adaptive.ts';
@@ -87,7 +87,7 @@ export const yardNotes = (preset: Preset, chart?: FingeringConfiguration, seed?:
 export function classNotes(preset: Preset, count: number, seed?: number) {
   const selected = captureRange(preset, false, true);
   return withRandom(seeded(seed), () => {
-    let previous: { id: number; pitch: WrittenPitch } | undefined;
+    let previous: { id: number; pitch: SpelledPitch } | undefined;
     return Array.from({ length: count }, () => (previous = nextClassPrompt(selected, undefined, previous)).pitch);
   });
 }

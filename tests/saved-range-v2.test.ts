@@ -1,4 +1,4 @@
-/** Saved ranges, version 2: read exactly, kept unchanged, never made, never sent. Specification: docs/architecture/range-collections.md#version-2. */
+/** Saved ranges, version 2: read exactly, kept unchanged, read from links and classes, and sent only when `sending.doubles` is on. Specification: docs/architecture/range-collections.md#version-2. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -19,13 +19,18 @@ import { savedContext } from '../src/apps/tunotes/persistence/operations.ts';
 import { connectNotesStore } from '../src/apps/tunotes/persistence/session.ts';
 import { emptySnapshot, parseBackup, serialize } from '../src/apps/tunotes/persistence/store.ts';
 import { unreadMessage } from '../src/apps/tunotes/persistence/unread.ts';
-import { captureRange, notesAdapter, validateRange } from '../src/apps/tunotes/sharing.ts';
+import { captureRange, notesAdapter, rangePreset, validateRange, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.ts';
 import { classFormats } from '../src/shared/classroom/formats.ts';
 import { lessonFor } from '../src/shared/classroom/lessons.ts';
+import { receiveActivity } from '../src/shared/classroom/receive.ts';
 import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
-import { activityUrl, type ActivityAdapter } from '../src/shared/sharing/activity-link.ts';
+import { activityUrl, readActivityLink, type ActivityAdapter } from '../src/shared/sharing/activity-link.ts';
+import { sending } from '../src/shared/sharing/sending.ts';
+import { classRoom } from './class-room.ts';
+// @ts-expect-error classroom/worker.js is plain JS without a declaration file.
+import { Room } from '../classroom/worker.js';
 
 type Json = Record<string, any>;
 interface Row { id: string; about: string; source: PresetSource; notes: string }
@@ -178,17 +183,20 @@ function failingPut() {
   const state = { calls: 0, failAt(at: number) { prototype.put = function (...args: unknown[]) { if (++state.calls === at) throw new Error('Disk full'); return original.apply(this, args); }; }, restore() { prototype.put = original; } };
   return state;
 }
-test('the last choice on this device opens in Practice and never reaches a class', async () => {
+test('the last choice on this device opens in Practice, and reaches a class only when sending is on', async t => {
+  t.after(() => { sending.doubles = false; });
   const values = new Map<string, string>(); (globalThis as any).localStorage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
   try {
     const { store } = await connected({ ...copy(old), customPresets: rows.map(item => item.source), profiles: [], configuration: { ...old.configuration, remember: false, profileId: null, presetId: 'custom-choices' } });
-    assert.equal(personalChoice(store), undefined, 'the setup screen opens the saved range itself'); assert.equal(personalRange(store), undefined);
+    assert.equal(personalChoice(store), undefined, 'the setup screen opens the saved range itself'); for (const written of [true, false]) assert.equal(personalRange(store, written), undefined);
+    sending.doubles = true; assert.equal(personalRange(store, true)!.pool.join(' '), row('choices').notes); assert.equal(personalRange(store, false), undefined, 'no game offers these notes'); sending.doubles = false;
     const preset = openSaved(row('choices').source), before = [...values];
     rememberRange(store, preset, true); assert.deepEqual([...values], before, 'choosing one stores nothing');
     const kept = { source: { ...row('choices').source, id: 'custom-shared', name: openSaved({ ...row('choices').source, id: 'custom-shared' }).name }, pool: preset.pool.map(pitchLabel), expansionPools: [], adaptive: false, showKeySignature: true };
     values.set(personalKey, JSON.stringify(kept)); values.set('tunotes:class-personal-preset-id', 'custom-choices');
     const choice = personalChoice(store)!; assert.equal(JSON.stringify(choice.range), JSON.stringify(kept));
-    assert.equal(restoredPreset(store, choice).id, 'custom-choices'); assert.equal(personalRange(store), undefined);
+    assert.equal(restoredPreset(store, choice).id, 'custom-choices'); assert.equal(personalRange(store, true), undefined);
+    sending.doubles = true; assert.deepEqual(validateRange(personalRange(store, true), false, undefined, true), kept); assert.equal(personalRange(store, false), undefined); sending.doubles = false;
     values.set('tunotes:class-personal-preset-id', 'gone'); assert.equal(restoredPreset(store, personalChoice(store)!).id, 'custom-current');
     for (const change of [{ pool: ['G4'] }, { expansionPools: [['A4']] }, { extra: 1 }]) { values.set(personalKey, JSON.stringify({ ...kept, ...change })); assert.equal(personalChoice(store), undefined); }
     await store.close();
@@ -203,35 +211,67 @@ test('Custom and Chromatic Tug start from the range without changing it', () => 
   }
 });
 
-const refused = /can’t be sent yet|needs a newer version|double accidental/;
-test('links, class launches, demos, lessons and relay turns refuse version 2 with a reason', async () => {
-  const { newRelay, relayCommand } = await import('../classroom/hot-dog.js' as string);
+const unsent = /can’t be shared yet/, elsewhere = /Practice and Challenge, not here yet/;
+const activity = (preset: Preset, mode: 'practice' | 'challenge' | 'multiplayer' = 'practice') => ({ mode, ranges: [captureRange(preset, false, true)], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' }) as NotesActivity;
+/** The same data that a version 2 range would have in a game, if a page sent one. */
+const games = (source: PresetSource, notes: string[]): [string, ActivityAdapter<any>, Json][] => {
+  const range = { source, pool: notes, expansionPools: [], adaptive: false, showKeySignature: true }, game = { source, notes, input: 'names' };
+  return [
+    ['yard-guard', yardAdapter, { timerMode: '2m', input: 'piano', expansionModel: 'yard-v1', muted: true, range }],
+    ['memory', arcadeAdapters.memory, { range: game, showKeySignature: true, micOffset: '0' }], ['hot-dog', arcadeAdapters['hot-dog'], { players: 2, seats: [{ ...game, instrument: '' }], showKeySignature: true, speed: 'Classic' }],
+  ];
+};
+test('this version reads version 2 in Practice and Challenge, and sends none of it', async () => {
+  assert.equal(sending.doubles, false, 'turn it on only after a release that reads range-collection-2 is live');
+  for (const { source, about } of rows) for (const mode of ['practice', 'challenge'] as const) {
+    const preset = openSaved(source), value = activity(preset, mode);
+    assert.deepEqual(notesAdapter.validate(copy(value)), value, about); assert.deepEqual(value.ranges[0]!.pool, preset.pool.map(pitchLabel), about);
+    assert.deepEqual(rangePreset(value.ranges[0]!).pool, preset.pool);
+    assert.deepEqual(notesAdapter.validate({ ...value, ranges: [{ ...value.ranges[0]!, source: { ...value.ranges[0]!.source, name: 'Something else' } }] }).ranges[0]!.source.name, value.ranges[0]!.source.name, 'a label is only text');
+    assert.throws(() => notesAdapter.validate({ ...value, ranges: [{ ...value.ranges[0]!, pool: value.ranges[0]!.pool.slice(1) }] }), /same notes/);
+    await assert.rejects(activityUrl('https://tuno.cc/', notesAdapter, value), unsent); assert.throws(() => validateProjectorDemo(mode, value), unsent);
+    assert.ok(requiredFormats(value).includes('range-collection-2')); assert.equal(canRead(classFormats.filter(name => name !== 'range-collection-2'), requiredFormats(value)), false);
+    // The other readers still refuse it.
+    assert.throws(() => normalizePreset(source), UnknownFormat); assert.throws(() => normalizePreset(source, { legacySpellings: true }), UnknownFormat);
+  }
+});
+test('with sending on, a link and a class carry every version 2 range whole', async t => {
+  t.after(() => { sending.doubles = false; }); sending.doubles = true;
+  const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), student = await c.connect('student', undefined, classFormats), older = await c.connect('student', undefined, classFormats.filter(name => name !== 'range-collection-2'));
+  assert.ok(teacher.view.classMode.sends.includes('range-collection-2'));
   for (const { source, about } of rows) {
-    const preset = openSaved(source), pool = preset.pool.map(pitchLabel);
-    assert.throws(() => captureRange(preset, false, true), refused, about); assert.throws(() => normalizePreset(source), UnknownFormat); assert.throws(() => normalizePreset(source, { legacySpellings: true }), UnknownFormat);
-    const range = { source, pool, expansionPools: [], adaptive: false, showKeySignature: true }, notes = { source, notes: pool, input: 'names' };
-    assert.throws(() => validateRange(range), refused, about); assert.throws(() => validateRange(range, true), refused, about);
-    const sent: [string, ActivityAdapter<any>, Json][] = [
-      ['practice', notesAdapter, { mode: 'practice', ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' }], ['challenge', notesAdapter, { mode: 'challenge', ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' }],
-      ['yard-guard', yardAdapter, { timerMode: '2m', input: 'piano', expansionModel: 'yard-v1', muted: true, range }],
-      ['memory', arcadeAdapters.memory, { range: notes, showKeySignature: true, micOffset: '0' }], ['hot-dog', arcadeAdapters['hot-dog'], { players: 2, seats: [{ ...notes, instrument: '' }], showKeySignature: true, speed: 'Classic' }],
-    ];
-    for (const [id, adapter, value] of sent) {
-      assert.throws(() => adapter.validate(copy(value)), refused, `${id}: ${about}`); await assert.rejects(activityUrl('https://tuno.cc/', adapter, value as never), refused);
-      assert.throws(() => validateProjectorDemo(id as never, value), refused); assert.throws(() => lessonFor(id as never, value, false, 'assigned'), refused);
-      assert.ok(requiredFormats(value).includes('unregistered')); assert.equal(canRead(classFormats, requiredFormats(value)), false, 'no page can ask for it');
+    const preset = openSaved(source), value = activity(preset), url = await activityUrl('https://tuno.cc/', notesAdapter, value), back = await readActivityLink(url, notesAdapter);
+    assert.ok(back.kind === 'loaded', about); assert.deepEqual(back.value, value);
+    await teacher.send('launch', { activity: 'practice', rangePolicy: 'assigned', collective: true, closeCurrent: true, settings: value });
+    assert.deepEqual(student.view.classMode.notes, value, about); assert.deepEqual(receiveActivity(copy(student.view) as never), student.view, about);
+    assert.deepEqual(older.view.classMode.held, { mode: 'practice' }, about); assert.doesNotMatch(JSON.stringify(older.view), /𝄪|𝄫|"version":2/u);
+    const { id, pitch } = c.room.load().prompt;
+    await student.send('noteAnswer', { prompt: id, answer: spelling(pitch) }); assert.equal(teacher.view.roster.find((seat: Json) => seat.name === student.view.name).response, spelling(pitch));
+  }
+  assert.deepEqual(teacher.errors, []);
+});
+test('games, relay turns and shared-device play refuse version 2 with a reason, with sending on or off', async t => {
+  t.after(() => { sending.doubles = false; });
+  const { newRelay, relayCommand } = await import('../classroom/hot-dog.js' as string);
+  for (const doubles of [false, true]) for (const { source, about } of rows) {
+    sending.doubles = doubles;
+    const preset = openSaved(source), notes = preset.pool.map(pitchLabel);
+    assert.throws(() => notesAdapter.validate({ ...activity(preset), mode: 'multiplayer' }), elsewhere, about);
+    for (const [id, adapter, value] of games(source, notes)) {
+      assert.throws(() => adapter.validate(copy(value)), elsewhere, `${id}: ${about}`); await assert.rejects(activityUrl('https://tuno.cc/', adapter, value as never), doubles ? elsewhere : unsent);
+      assert.throws(() => validateProjectorDemo(id as never, value), elsewhere); assert.throws(() => lessonFor(id as never, value, false, 'assigned'), elsewhere);
     }
     // A student's own range in Hot Dog Relay is checked by the class server.
     const state = { relay: newRelay(), rangePolicy: 'personal', settings: { seats: [gameNotes(presets[2], 'names')] } };
-    assert.throws(() => relayCommand(state, { role: 'student', name: 'A' }, { action: 'relayReady', range: notes }, null, 0), refused, about);
+    assert.throws(() => relayCommand(state, { role: 'student', name: 'A' }, { action: 'relayReady', range: { source, notes, input: 'names' } }, null, 0), elsewhere, about);
     assert.deepEqual(state.relay.ranges, {});
   }
-  assert.deepEqual([...classFormats], ['range-collection-1', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1']);
 });
-test('the class server does not contain the version 2 reader', async () => {
+test('the class server reads version 2, and none of the code that saves work', async () => {
+  // It must check the notes of a range before it passes them on, so it has the reader. Saved work stays on the device.
   const { metafile } = await build({ entryPoints: ['classroom/worker.js'], bundle: true, write: false, metafile: true, format: 'esm', platform: 'browser', external: ['cloudflare:*'], logLevel: 'silent' });
-  const files = Object.keys(metafile.inputs); assert.ok(files.includes('src/apps/tunotes/domain/collection.ts'));
-  assert.ok(!files.some(file => file.endsWith('saved-range.ts') || file.includes('/persistence/')), files.filter(file => file.includes('saved-range')).join());
+  const files = Object.keys(metafile.inputs); assert.ok(files.includes('src/apps/tunotes/domain/saved-range.ts'));
+  assert.deepEqual(files.filter(file => file.includes('/persistence/')), []);
 });
 test('the sounds and staff places behind the crossings', () => {
   const at = (id: string, name: string) => openSaved(row(id).source).pool.find(note => pitchLabel(note) === name)!;

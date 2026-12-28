@@ -1,4 +1,5 @@
 import { canonical } from '../canonical.ts';
+import { requireSendable } from './sending.ts';
 export { canonical } from '../canonical.ts';
 /** Version one is self-contained canonical JSON, optionally deflate-compressed. */
 export const activityLimits = Object.freeze({ encoded: 16000, decodedBytes: 65536, depth: 16, collection: 1024 });
@@ -28,13 +29,6 @@ export function text(value: unknown, max = 160): string {
   return value;
 }
 export function list(value: unknown, max: number): unknown[] { if (!Array.isArray(value) || value.length > max) throw new Error('Invalid activity list.'); return value; }
-/** Ranges with individual note choices can be opened but not sent yet. Links, class launches and projector demos
- * all check here. Lift this only when every page that could receive one refuses what it cannot read. */
-export function requireSendable(value: unknown): void {
-  if (!value || typeof value !== 'object') return;
-  if (Object.hasOwn(value, 'collection')) throw new Error('Ranges with individual note choices can’t be sent yet. Choose another range.');
-  for (const child of Object.values(value)) requireSendable(child);
-}
 function bounded(value: unknown, depth = 0): void {
   if (depth > activityLimits.depth) throw new Error('Activity is too deeply nested.');
   if (value && typeof value === 'object') {
@@ -69,8 +63,12 @@ function decode64(value: string) {
   return Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')), c => c.charCodeAt(0));
 }
 export async function activityUrl<T>(base: string, adapter: ActivityAdapter<T>, input: T): Promise<string> {
+  requireSendable(input);
+  return receivedUrl(base, adapter, input);
+}
+/** The address of an activity that this page already received, such as a projector demo. Turning sending off does not affect it. */
+export async function receivedUrl<T>(base: string, adapter: ActivityAdapter<T>, input: T): Promise<string> {
   const value = adapter.validate(structuredClone(input));
-  requireSendable(value);
   const envelope = { transport: 1, app: adapter.app, version: adapter.version, activity: value };
   bounded(envelope);
   const bytes = new TextEncoder().encode(JSON.stringify(canonical(envelope)));
