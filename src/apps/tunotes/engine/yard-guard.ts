@@ -198,6 +198,7 @@ export class YardGuard {
   chart?: FingeringConfiguration;
   readonly timerMode: YardTimerMode;
   readonly adaptive: boolean;
+  private lastPlayed?: SpelledPitch;
   private readonly random: () => number;
   private plan: readonly (readonly SpelledPitch[])[] = [];
   private expansionCount = 0;
@@ -402,10 +403,15 @@ export class YardGuard {
     }
   }
 
+  rangeProblem(preset: Preset, chart?: FingeringConfiguration) {
+    return sequenceProblem(preset.pool, { chart }, chart === this.chart ? this.lastPlayed : undefined);
+  }
+
   /** Replace preset/chart mid-run, revalidating the queue in place and rescaling multiplier. */
   setRange(preset: Preset, chart?: FingeringConfiguration, namesOnly = !chart, movable = false) {
-    const problem = sequenceProblem(preset.pool, { chart });
+    const problem = this.rangeProblem(preset, chart);
     if (problem) throw Error(problem);
+    if (chart !== this.chart) this.lastPlayed = undefined;
     this.preset = preset;
     this.chart = chart;
     this.expansionCount = 0;
@@ -413,9 +419,10 @@ export class YardGuard {
     this.plan = !this.adaptive ? [] : movable ? movableYardPlan(preset) : yardExpansionPlan(preset, chart, namesOnly);
     const pool = this.activePool;
     for (let i = 0; i < this.queue.length; i++) {
-      const allowed = targetChoices(pool, { chart }, this.queue[i - 1]);
+      const previous = this.queue[i - 1] ?? this.lastPlayed;
+      const allowed = targetChoices(pool, { chart }, previous);
       if (!allowed.some(note => pitchLabel(note) === pitchLabel(this.queue[i]!))) {
-        this.queue[i] = this.drawPitch(i > 0 ? this.queue[i - 1] : undefined);
+        this.queue[i] = this.drawPitch(previous);
       }
     }
     this.refillQueue();
@@ -458,7 +465,7 @@ export class YardGuard {
       for (const dog of this.activeDogs) {
         dog.patience = Math.min(dog.maxPatience, round4(dog.patience + dog.maxPatience * YARD_CONFIG.patienceHealRatio));
       }
-      this.queue.shift();
+      this.lastPlayed = this.queue.shift();
       this.refillQueue();
       this.pendingEvents.push({ type: 'correct', treatsDelta: gained, pitch: target });
 

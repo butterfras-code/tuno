@@ -1,3 +1,4 @@
+import { printedNote } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { names as brand } from './built-brand.mjs';
 import assert from 'node:assert/strict';
@@ -128,28 +129,34 @@ try {
   }
   await choosePlayers.click();
   await playerNotes.getByLabel('Player name',{exact:true}).fill('Discarded');
-  async function onlyNote(label) {
+  async function onlyNotes(...labels) {
     const pool = page.locator('.relay-setup .memory-pool');
     if (!await pool.evaluate(details => details.open)) await pool.locator('summary').click();
     for (const b of await pool.getByRole('button').all())
-      if ((await b.textContent() === label) !== (await b.getAttribute('aria-pressed') === 'true')) await b.click();
-    assert.match(await pool.locator('summary').textContent(), /1 of/);
+      if (labels.includes(await b.textContent()) !== (await b.getAttribute('aria-pressed') === 'true')) await b.click();
+    assert.ok((await pool.locator('summary').textContent()).includes(labels.length + ' of'));
   }
-  await onlyNote('F5');
+  await onlyNotes('F5');
   await playerNotes.getByRole('button',{name:'Cancel'}).click();
   assert.match(await page.locator('.relay-selection').textContent(),/^Shared notes/);
   await choosePlayers.click();
   assert.equal(await playerNotes.getByLabel('Player name',{exact:true}).inputValue(),'Player 1');
   assert.match(await playerNotes.locator('.memory-pool summary').textContent(),/(\d+) of \1/);
   await playerNotes.getByLabel('Player name',{exact:true}).fill('Jordan');
-  await onlyNote('E4');
+  await onlyNotes('E4');
   await playerNotes.getByRole('button',{name:'Copy to all'}).click();
   await playerNotes.getByLabel('Choose player').selectOption('2');
   assert.match(await playerNotes.locator('.memory-pool summary').textContent(),/1 of/);
   await playerNotes.getByLabel('Player name',{exact:true}).fill('Riley');
   await playerNotes.getByRole('combobox',{name:'Instrument',exact:true}).selectOption('trumpet-bb');
-  await onlyNote('C4');
+  await onlyNotes('C4');
   await playerNotes.getByLabel('Input method').selectOption('mic');
+  await useNotes(playerNotes);
+  await go.click();
+  await page.getByText(/Riley · Choose at least two different pitches/).waitFor();
+  await choosePlayers.click();
+  await playerNotes.getByLabel('Choose player').selectOption('2');
+  await onlyNotes('C4','D4');
   await useNotes(playerNotes);
   await speed('Custom').check();
   await startingTempo.fill('74');
@@ -229,7 +236,9 @@ try {
   await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
   assert.match(await play.locator('.relay-stats').textContent(),/Round 1 · 74 BPM/);
   assert.deepEqual((await clicks()).slice(0,3),[2880,2160,2880], 'the next player starts on a new downbeat');
-  await page.evaluate(() => { window.hz = 233.08188; }); // Sounding B-flat 3, written trumpet C4.
+  const firstMic = await printedNote(page, '.relay-staff .staff');
+  assert.ok(['C4','D4'].includes(firstMic));
+  await page.evaluate(note => { window.hz = note === 'C4' ? 233.08188 : 261.62557; }, firstMic);
   await page.getByRole('heading',{name:'Pass to Jordan',exact:true}).waitFor();
   await continueTurn.click();
   await page.getByRole('heading',{name:'Jordan',exact:true}).waitFor();
@@ -242,6 +251,7 @@ try {
   await handoff.getByRole('heading',{name:'Pass to Riley',exact:true}).waitFor();
   await handoff.getByRole('button',{name:'Skip handoffs this game',exact:true}).click();
   await page.getByRole('heading',{name:'Riley',exact:true}).waitFor();
+  assert.notEqual(await printedNote(page, '.relay-staff .staff'), firstMic, 'the microphone gets a different sound after handoff');
   await page.getByRole('heading',{name:'Jordan wins!'}).waitFor(); // Carrying the same note cannot pass again.
   assert.match(await page.locator('.relay-result li').textContent(),/Riley · Time ran out/);
   assert.ok(await page.evaluate(() => window.capture.getTracks().every(t => t.readyState === 'ended')));
@@ -263,7 +273,7 @@ try {
   await page.getByText(/Microphone permission denied/).waitFor();
   await chooseAll.click();
   await allNotes.getByRole('combobox',{name:'Instrument',exact:true}).selectOption('trumpet-bb');
-  await onlyNote('E4');
+  await onlyNotes('C4','E4'); // Both players must start on E4, the only fingered note.
   await useNotes(allNotes);
   await page.getByRole('button',{name:'Input method: Note Names',exact:true}).click();
   const input = page.getByRole('dialog',{name:'Answer with'});
@@ -272,7 +282,7 @@ try {
   await input.getByRole('button',{name:'Fingering',exact:true}).click();
   await input.getByRole('button',{name:'B♭ Trumpet',exact:true}).click();
   await input.getByRole('button',{name:'Close input options'}).click();
-  assert.deepEqual(await page.locator('.relay-range output').allTextContents(),['E4','E4']);
+  assert.deepEqual(await page.locator('.relay-range output').allTextContents(),['C4','E4']);
   await page.getByRole('button',{name:'Edit player names'}).click();
   const namesDialog = page.getByRole('dialog',{name:'Player names'});
   await namesDialog.getByLabel('Player 1').fill('Casey');

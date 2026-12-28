@@ -676,6 +676,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (!problem) return false;
     showSetup();
     inputProblem.hidden = false; inputProblem.textContent = problem;
+    inputProblem.scrollIntoView({ block: 'nearest' });
     return true;
   }
   async function launch(intro: boolean): Promise<void> {
@@ -785,7 +786,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   });
   const inputProblem = el('span', 'muted');
   inputProblem.setAttribute('role', 'alert');
-  setup.append(inputProblem);
+  setup.prepend(inputProblem);
   inputProblem.hidden = true;
   setupUI.action(startControl.node);
   const tryRow = el('div','try-fingerings'); tryRow.hidden = true;

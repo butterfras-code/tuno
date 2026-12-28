@@ -640,7 +640,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
 
     const playable = playablePreset(nextPreset, compatible ? entry.getInputState().mode : 'names');
     if (!playable) { setNotice('Choose a range with notes available for this input.', 'warn'); return; }
-    const problem = sequenceProblem(playable.pool, { chart: compatible ? chart : undefined });
+    const problem = game.rangeProblem(playable, compatible ? chart : undefined);
     if (problem) { setNotice(problem, 'warn'); return; }
     currentRunPreset = nextPreset;
     persistSetup(nextPreset);

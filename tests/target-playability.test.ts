@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { practiceInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
 import { chromatic, pitchLabel, type SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
-import { presets, writtenToConcert } from '../src/apps/tunotes/domain/presets.ts';
+import { instruments, presets, writtenToConcert } from '../src/apps/tunotes/domain/presets.ts';
 import { trumpetFingering, type FingeringConfiguration } from '../src/apps/tunotes/domain/fingering.ts';
 import { Practice } from '../src/apps/tunotes/engine/practice.ts';
 import { Challenge, defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
@@ -122,6 +122,48 @@ test('impossible seat and round selections fail before scoring and leave direct 
     for (const direct of ['names','piano','fixed-do']) {
       const relay = new HotDog(['A','B'].map(name => ({name, preset, input:direct})), rules, 0, () => 0);
       relay.beat(); assert.equal(relay.pitch, preset.pool[0]);
+    }
+  }
+});
+
+test('a range change in the same Yard Guard run remembers a removed predecessor', () => {
+  const yard = new YardGuard({ preset:selection('D4 E4'), chart:trumpetFingering, random:() => 0 });
+  assert.equal(pitchLabel(yard.currentPitch), 'D4');
+  yard.answer(yard.currentPitch);
+  yard.setRange(selection('G4 F4'), trumpetFingering);
+  assert.equal(pitchLabel(yard.currentPitch), 'F4', 'G4 also takes 1+3');
+  yard.answer(yard.currentPitch);
+  yard.setRange(selection('C4 F4'), trumpetFingering);
+  assert.equal(pitchLabel(yard.currentPitch), 'C4', 'the continuing hand can lift');
+});
+
+test('500 microphone starts and first transitions per instrument and activity', () => {
+  for (const { id, transpose } of instruments) {
+    const preset = starter(id), offset = id === 'keyboards' ? -24 : transpose;
+    const mic = { microphone: () => offset };
+    const verify = (a: SpelledPitch, b: SpelledPitch) => {
+      const first = writtenToConcert(a, offset), second = writtenToConcert(b, offset);
+      assert.ok(first >= 34 && first <= 92 && second >= 34 && second <= 92, id);
+      assert.notEqual(first, second, id);
+    };
+    for (let i = 1; i <= 500; i++) {
+      const random = seeded(i * 7919);
+      const practice = new Practice(preset, false, () => 0, random, { ...mic, continueAfter: 'instant' });
+      const challenge = new Challenge(preset, defaultTimed, () => 0, random, mic);
+      challenge.startPlaying();
+      for (const round of [practice, challenge]) {
+        const first = round.pitch;
+        round.answer(round.token, first); round.advance(round.token);
+        verify(first, round.pitch);
+      }
+      const memory = new NoteMemory(preset, random, 'mic', undefined, offset);
+      memory.start(0); memory.phase = 'complete'; memory.advance(memory.deadline);
+      verify(memory.sequence[0]!, memory.sequence[1]!);
+      const relay = new HotDog(['A','B'].map(name => ({ name, preset, input:'mic' })), rules, 0, random);
+      relay.beat();
+      const first = relay.pitch;
+      relay.answer(first, relay.prompt, relay.opened); relay.beat();
+      verify(first, relay.pitch);
     }
   }
 });

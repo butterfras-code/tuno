@@ -39,9 +39,10 @@ export function distinctHands(chart: FingeringConfiguration, a: SpelledPitch, b:
  * An opening needs a successor. After that, symmetry guarantees a way back without retry loops. */
 export function targetChoices(pool: readonly SpelledPitch[], { chart, micOffset }: TargetInput, previous?: SpelledPitch, previousOffset = micOffset) {
   if (chart) {
-    if (previous) return pool.filter(note => distinctHands(chart, previous, note));
-    return pool.filter(note => !shapes(chart, note).includes(OPEN_FINGERING)
-      && pool.some(other => distinctHands(chart, note, other)));
+    // A range edit can remove the predecessor. In that case it cannot serve as the way back.
+    const canReturn = previous && pool.includes(previous);
+    return pool.filter(note => (previous ? distinctHands(chart, previous, note) : !shapes(chart, note).includes(OPEN_FINGERING))
+      && (canReturn || pool.some(other => distinctHands(chart, note, other))));
   }
   if (micOffset !== undefined) {
     const sound = (note: SpelledPitch) => writtenToConcert(note, micOffset);
@@ -52,10 +53,13 @@ export function targetChoices(pool: readonly SpelledPitch[], { chart, micOffset 
   return pool;
 }
 
-export function sequenceProblem(pool: readonly SpelledPitch[], input: TargetInput) {
+export function sequenceProblem(pool: readonly SpelledPitch[], input: TargetInput, previous?: SpelledPitch) {
   if (!pool.length) return 'Choose notes to play.';
   if (input.chart && pool.some(note => !shapes(input.chart!, note).length)) return 'Choose notes covered by this instrument.';
-  if (targetChoices(pool, input).length) return '';
+  if (targetChoices(pool, input).length) {
+    if (previous && !targetChoices(pool, input, previous).length) return 'Choose notes that can follow the last note, or start a new round.';
+    return '';
+  }
   return input.chart ? 'Choose two notes with no fingering in common, including one that requires a finger or valve.'
     : 'Choose at least two different pitches for microphone play.';
 }
