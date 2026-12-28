@@ -1,0 +1,132 @@
+/* The dig: choosing rhythms by digging down to them. Soil keeps its own colors in every theme. */
+#rhythm-dig {
+  position:relative; max-width:1040px; margin-inline:auto; outline:none; color:var(--color-ink);
+  --dig-gold:#ffc974; --dig-cream:#fff1d4; --dig-earth:#3b231a;
+  & :where(button,select) { font-family:var(--font-body); touch-action:manipulation; cursor:pointer }
+  & :where(button,select,[tabindex]):focus-visible { outline:3px solid var(--color-focus); outline-offset:2px }
+  & [hidden] { display:none }
+}
+.dig-top { display:flex; align-items:center; gap:10px; min-height:54px }
+#rhythm-dig .dig-back { display:grid; place-items:center; width:46px; height:46px; padding:0; border:0; border-radius:14px; background:var(--panel); color:var(--color-ink) }
+.dig-pill { display:inline-flex; padding:4px; border-radius:17px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line) }
+#rhythm-dig .dig-pill button {
+  min-height:44px; margin:0; padding:0 15px; border:0; border-radius:13px; background:none; box-shadow:none; color:var(--color-ink); font-weight:800; font-size:15px; white-space:nowrap;
+  &::before { content:none }
+  &[aria-pressed=true] { background:var(--color-accent); color:var(--color-on-accent) }
+}
+.dig-sentence { margin:8px 0 10px; font-size:20px; font-weight:700; line-height:2.45 }
+#rhythm-dig .dig-sentence select, #rhythm-dig .dig-part {
+  width:auto; min-height:44px; margin:0; padding:0 8px; border:0; border-radius:12px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line); color:var(--color-ink); font-weight:800; font-size:inherit
+}
+.dig-sentence strong { padding:7px 11px; border-radius:12px; background:var(--color-accent); color:var(--color-on-accent); font-weight:900; white-space:nowrap }
+.dig-paper { overflow:hidden; border-radius:var(--radius-card); background:var(--music-paper); color:var(--music-ink); box-shadow:inset 0 0 0 1px var(--music-paper-edge) }
+.dig-example { overflow-x:auto; scroll-snap-type:x proximity }
+#rhythm-dig .counting-preview-strip { display:flex; flex-direction:row; justify-content:safe center; width:max-content; min-width:100%; max-width:none; padding:2px 10px; box-sizing:border-box }
+#rhythm-dig .counting-preview-strip > svg { display:block; flex:none; width:auto; max-width:none; max-height:none; height:clamp(119px,12vw,138px); scroll-snap-align:start }
+.dig-zone { fill:transparent; cursor:pointer; outline:none; touch-action:manipulation }
+.dig-ghost { fill:none; stroke:#8b7c5c; stroke-width:2.5; stroke-dasharray:2 6; stroke-linecap:round; pointer-events:none }
+.dig-zone.is-lit { fill:#e79a2c2b; stroke:#c8761a; stroke-width:2; stroke-dasharray:5 4 }
+.dig-zone:focus-visible { stroke:#a84f0c; stroke-width:4 }
+@media(hover:hover) { .dig-zone:hover { fill:#e79a2c3a } }
+.dig-ask { margin:9px 2px 5px; font-size:15px; font-weight:700 }
+.dig-counting { display:flex; gap:8px; margin-bottom:10px }
+#rhythm-dig .dig-part { flex:0 0 176px; min-width:0; text-overflow:ellipsis; min-height:50px; font-size:16px }
+.dig-options { display:flex; flex:0 1 460px; min-width:0; padding:3px; border-radius:15px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--color-line) }
+#rhythm-dig .dig-options button {
+  flex:1 1 auto; min-width:0; min-height:44px; margin:0; padding:0 10px; border:0; border-radius:12px; background:none; box-shadow:none; color:var(--color-ink); font-weight:800; font-size:15px; white-space:nowrap;
+  &::before { content:none }
+  &[aria-pressed=true] { background:var(--color-accent); color:var(--color-on-accent) }
+}
+.dig-hint { margin:0 2px; font-size:15px; line-height:1.35; text-wrap:balance }
+.dig-notes { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 2px; font-size:15px; font-weight:700; line-height:1.25 }
+.dig-notes p { margin:0 }
+.dig-said { color:var(--color-accent) }
+.dig-problem { color:var(--color-destructive) }
+.dig-problem:empty, .dig-notes:has(.dig-problem:not(:empty)) .dig-said { display:none }
+#rhythm-dig .dig-undo { flex:none; min-height:44px; margin:0 0 0 auto; padding:0 8px; border:0; background:none; color:var(--color-ink); font-size:14px; font-weight:700; text-decoration:underline; text-underline-offset:3px }
+
+.dig-yard { position:relative; height:clamp(430px,54vh,500px); overflow:hidden; border-radius:18px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+.dig-soil, .dig-clods { position:absolute; inset:0; width:100%; height:100% }
+.dig-clods { z-index:3; pointer-events:none }
+.dig-digger { position:absolute; top:0; z-index:1; object-fit:contain; transform-origin:50% 80%; pointer-events:none }
+.dig-runner { position:absolute; z-index:3; object-fit:contain; pointer-events:none }
+.dig-rim { position:absolute; z-index:2; height:22px; border-radius:50% 50% 42% 42%/70% 70% 40% 40%; background:#5b3b29; box-shadow:inset 0 5px 0 #7a5238; pointer-events:none }
+#rhythm-dig .dig-hole { position:absolute; top:0; bottom:0; z-index:4; border-radius:14px; touch-action:none; cursor:grab }
+#rhythm-dig .dig-hole:focus-visible { outline-color:var(--dig-gold); outline-offset:-4px }
+#rhythm-dig .dig-hole.is-held { cursor:grabbing }
+.dig-grip { position:absolute; left:50%; z-index:1; display:grid; place-items:center; width:52px; height:44px; translate:-50% 0; color:#432812; cursor:pointer }
+.dig-grip::before { content:''; position:absolute; inset:5px 7px; z-index:-1; border-radius:12px; background:var(--dig-gold) }
+.dig-up::before { background:var(--dig-cream) }
+.dig-down { animation:dig-nudge 1.5s ease-in-out infinite }
+@keyframes dig-nudge { 50% { margin-top:4px } }
+
+.dig-rows { position:absolute; right:6px; z-index:2 }
+.dig-row { --dug:0; position:relative; box-sizing:border-box; display:flex; align-items:center; gap:8px }
+#rhythm-dig .dig-layer { flex:none; align-self:stretch; width:72px; min-height:44px; margin:0; padding:0; border:0; background:none; box-shadow:none; color:#ffe9c4; opacity:calc(.72 + .28*var(--dug)); font-size:16px; font-weight:900; text-align:left }
+.dig-lines { display:grid; gap:5px; flex:1; min-width:0 }
+.dig-finds { display:flex; align-items:center; gap:3px }
+#rhythm-dig .dig-find {
+  --dug:0; --music-paper:color-mix(in srgb,#f6efdc calc(100%*var(--dug)),var(--dig-earth)); --music-staff:currentColor;
+  position:relative; display:grid; place-items:center; flex:0 1 auto; min-width:44px; height:46px; min-height:0; margin:0; padding:2px 3px; border:0; border-radius:9px;
+  color:color-mix(in srgb,#231913 calc(100%*var(--dug)),#f0cf9d); background:rgb(246 239 220/var(--dug)); opacity:calc(.42 + .58*var(--dug));
+  rotate:calc(var(--tilt)*(1 - var(--dug))); translate:0 calc(var(--sink)*(1 - var(--dug))); transition:opacity .3s,background .25s;
+  & svg { display:block; width:auto; max-width:100%; height:100%; color:inherit; background:none; pointer-events:none }
+  & [data-hollow=true] { stroke-width:4.6 }
+  &.is-mine { box-shadow:0 0 0 2.5px var(--dig-gold); opacity:calc(.66 + .34*var(--dug)) }
+  &:is(:hover,:focus-visible) { opacity:1 }
+  &:focus-visible { outline-color:var(--dig-gold) }
+}
+#rhythm-dig .dig-row.is-next .dig-find { opacity:calc(.66 + .34*var(--dug)); animation:dig-glint 3.6s ease-in-out infinite }
+@keyframes dig-glint { 0%,70%,100% { filter:none } 82% { filter:brightness(1.45) drop-shadow(0 0 5px #ffd98a) } }
+.dig-rows.is-small {
+  & .dig-row { display:block }
+  & .dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; padding-top:5px; font-size:13px; line-height:1 }
+  & .dig-lines { position:relative; top:20px; gap:3px; pointer-events:none }
+  & .dig-find { flex:0 1 46px; pointer-events:auto; height:45px; padding:1px 2px }
+}
+#rhythm-dig .dig-start { position:absolute; right:0; top:0; width:212px; min-height:54px; font-size:18px; font-weight:900 }
+
+/* Wide screens fit the whole sentence between the pill and Start. */
+@media(min-width:1120px) {
+  #rhythm-dig { display:grid; grid-template-columns:auto minmax(0,1fr) 212px; column-gap:16px; align-items:center }
+  #rhythm-dig > * { grid-column:1/-1 }
+  #rhythm-dig > .dig-top { grid-column:1 }
+  #rhythm-dig > .dig-sentence { grid-column:2; grid-row:1; margin:0; font-size:18px; white-space:nowrap }
+  #rhythm-dig > .dig-start { position:static; grid-column:3; grid-row:1 }
+  .dig-paper { margin-top:12px }
+}
+/* On a phone Start waits at the bottom right and steps aside for the hole. */
+@media(max-width:700px) {
+  #rhythm-dig { display:flex; flex-direction:column }
+  .dig-sentence { margin:4px 0 8px; font-size:17px; line-height:2.8 }
+  #rhythm-dig .dig-sentence select { padding:0 4px }
+  .dig-ask { margin:7px 2px 4px; font-size:14px }
+  .dig-counting { gap:5px }
+  #rhythm-dig .dig-part { flex-basis:128px; padding:0 2px; letter-spacing:-.02em }
+  .dig-options { flex:1 0 0 }
+  #rhythm-dig .dig-options button { padding:0 3px; font-size:14px }
+  /* Focus must not land under Start. */
+  #rhythm-dig :is(.dig-find,.dig-layer,.dig-hole,.dig-undo) { scroll-margin-block:76px }
+  .dig-hint { font-size:14px }
+  .dig-notes { font-size:14px }
+  .dig-yard { height:476px; margin-inline:-4px }
+  #rhythm-dig .dig-start {
+    position:sticky; right:auto; top:auto; bottom:calc(8px + env(safe-area-inset-bottom,0px)); z-index:9; align-self:flex-end; margin-top:10px;
+    outline:4px solid var(--color-surface); outline-offset:0; transition:translate .18s ease-out,opacity .18s ease-out;
+    &.is-aside { translate:0 90px; opacity:0; pointer-events:none }
+    &:focus-visible { outline-color:var(--color-focus) }
+  }
+}
+
+/* The way back to the hole, beside the music. */
+#editor .level-configuration .dig-chip.dig-chip {
+  display:flex; flex-direction:row; align-items:center; justify-content:center; gap:9px; min-width:0; padding:4px 10px 4px 8px; border:2px solid var(--color-accent); background:var(--sheet); color:var(--color-ink); box-shadow:0 2px var(--color-line); font-weight:900; line-height:1.15; text-align:start;
+  & svg { flex:none; border-radius:7px }
+}
+.dig-chip-name { min-width:0; overflow-wrap:anywhere }
+@media(max-width:359px) {
+  #rhythm-dig .dig-part { flex-basis:108px; font-size:14px }
+  #rhythm-dig .dig-options button { font-size:13px; padding:0 1px }
+}
+@media(max-width:700px) { #editor .level-configuration .dig-chip.dig-chip { gap:5px; padding:4px; & svg { width:27px; height:auto } } }
+@media(prefers-reduced-motion:reduce) { #rhythm-dig, #rhythm-dig * { animation:none; transition:none } }

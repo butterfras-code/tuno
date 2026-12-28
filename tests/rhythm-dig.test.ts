@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { choiceFrom, depthOf, isOut, levelName, newcomer, openMeters, problemWith, sameChoice, settingsOf, toggle, type Choice } from '../src/apps/rhythm-walk/dig/choice.ts';
+import { digExample } from '../src/apps/rhythm-walk/dig/example.ts';
+import { nextOption, parts, spotsIn, type Part } from '../src/apps/rhythm-walk/dig/counting-parts.ts';
+import { depthToY, pulled, type Ground } from '../src/apps/rhythm-walk/dig/ground.ts';
+import { layersOf, unoKeys, uilLayers } from '../src/apps/rhythm-walk/dig/layers.ts';
+import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
+import { generateExercise, generationIssue } from '../src/apps/rhythm-walk/shared/generation.ts';
+import { defaultCountingPreferences as counting } from '../src/music/counting/preferences.ts';
+
+const uno = (depth: number, more: Partial<Choice> = {}): Choice => { const c = newcomer(counting); return { ...c, depth: { ...c.depth, uno: depth }, ...more }; };
+const uil = (depth: number, more: Partial<Choice> = {}): Choice => { const c = newcomer(counting); return { ...c, track: 'uil', depth: { ...c.depth, uil: depth }, ...more }; };
+const every = [1, 2, 3, 4, 5].map(d => uno(d)).concat([1, 2, 3].flatMap(d => (['general', 'percussion'] as const).map(scope => uil(d, { scope }))), uil(1, { first: 2 }));
+
+test('every layer makes its level, and saved settings open the same hole', () => {
+  for (const choice of every) {
+    const settings = settingsOf(choice), back = choiceFrom(settings, counting, 'write');
+    assert.equal(generationIssue(settings), null, levelName(choice)); assert.equal(settings.teachingPreset?.customized, false);
+    assert.equal(levelName(back), levelName(choice)); assert.ok(sameChoice(back, choice), levelName(choice));
+    assert.ok(generateExercise(settings).measures.length);
+  }
+  assert.equal(choiceFrom(settingsOf(uil(1, { first: 2 })), counting, 'write').first, 2);
+});
+test('a newcomer starts at Uno2', () => assert.equal(settingsOf(newcomer(counting)).teachingPreset?.id, 'uno-2'));
+test('every find belongs to one layer', () => {
+  const all = layersOf('uno', 'general').flatMap(l => l.lines.flat()).map(f => `${f.kind}:${f.id}`);
+  assert.deepEqual([...all].sort(), [...unoKeys].sort()); assert.equal(new Set(all).size, all.length);
+  assert.equal(layersOf('uil', 'general').length, uilLayers.length);
+});
+test('digging out and burying one note makes a custom mix that survives saving', () => {
+  const ties = toggle(uno(2), 'rule:ties').choice;
+  assert.equal(levelName(ties), 'Uno2 custom'); assert.equal(settingsOf(ties).ties, true);
+  assert.ok(sameChoice(choiceFrom(settingsOf(ties), counting, 'write'), ties));
+  assert.equal(levelName(toggle(ties, 'rule:ties').choice), 'Uno2', 'putting it back is the level again');
+  for (const key of unoKeys) for (const depth of [1, 3, 5]) {
+    const { choice, refused } = toggle(uno(depth), key);
+    if (refused) continue;
+    assert.notEqual(isOut(choice, key), isOut(uno(depth), key), key);
+    assert.ok(sameChoice(choiceFrom(settingsOf(choice), counting, 'write'), choice), `${key} at Uno${depth}`);
+  }
+});
+test('one time signature always stays, and 6/8 brings its eighths', () => {
+  assert.equal(toggle(uno(1), 'meter:4/4').refused, 'last-meter');
+  const compound = toggle(uno(1), 'meter:6/8'); assert.equal(compound.also, 'ingredient:eighth'); assert.ok(isOut(compound.choice, 'ingredient:eighth'));
+});
+test('a mix that cannot fill a measure says why', () => {
+  let choice = uno(1);
+  for (const key of unoKeys) if (key.startsWith('ingredient:') && isOut(choice, key)) choice = toggle(choice, key).choice;
+  assert.match(problemWith(choice), /Not enough notes|needs at least/); assert.equal(problemWith(uno(1)), '');
+});
+test('UIL time signatures narrow the level without changing its rules', () => {
+  const [first] = openMeters(uil(2)), narrowed = toggle(uil(2), `meter:${first!}`).choice;
+  assert.equal(depthOf(narrowed), 2); assert.ok(!openMeters(narrowed).includes(first!));
+  const settings = settingsOf(narrowed); assert.equal(settings.teachingPreset?.customized, false); assert.ok(settings.figureProfile);
+  assert.ok(sameChoice(choiceFrom(settings, counting, 'write'), narrowed));
+  let last = narrowed; for (const m of openMeters(narrowed).slice(1)) last = toggle(last, `meter:${m}`).choice;
+  assert.equal(toggle(last, `meter:${openMeters(last)[0]!}`).refused, 'last-meter');
+  assert.equal(toggle(uil(2), 'ingredient:quarter').refused, 'figure');
+});
+test('levels with dotted quarters show one in the example', () => {
+  for (const choice of [uno(3), uil(2), uil(2, { scope: 'percussion' })]) {
+    const events = digExample(settingsOf(choice)).measures.flatMap(m => m.notes);
+    assert.ok(events.some(e => e.kind !== 'rest' && e.type === 'quarter' && e.dots), levelName(choice));
+  }
+});
+test('every counting option can be reached again by tapping', () => {
+  for (const part of Object.keys(parts) as Part[]) {
+    let at = { ...counting }; const seen = new Set<string>(), read = () => parts[part].options.find(o => o.is(at))?.label ?? '';
+    for (let i = 0; i <= parts[part].options.length; i++) { at = nextOption(part, at); seen.add(read()); }
+    assert.equal(seen.size, parts[part].options.length, part);
+  }
+  const score = digExample(settingsOf(uno(3)));
+  let at = { ...counting }; for (let i = 0; i < parts.line.options.length; i++) { at = nextOption('line', at); assert.ok(spotsIn(score, at).available.has('line')); }
+});
+test('a pull moves through layers of any thickness and stays in the ground', () => {
+  const ground: Ground = { width: 400, height: 500, sky: 60, layers: [70, 70, 70, 120, 70], middle: 60, half: 50, small: true };
+  assert.equal(depthToY(ground, 5), 460); assert.equal(pulled(ground, 1, 140), 3); assert.equal(pulled(ground, 3, -140), 1);
+  assert.equal(pulled(ground, 2, 9999), 5); assert.equal(pulled(ground, 2, -9999), 1);
+});
+test('the dig is shown once', () => {
+  const first = createPreferenceSession(null, ''); assert.equal(first.dug(), false);
+  // Old saved choices see it once too.
+  assert.equal(createPreferenceSession(first.serialize(), '').dug(), false);
+  first.finishDig(); const next = createPreferenceSession(first.serialize(), '');
+  assert.equal(next.dug(), true); assert.equal(next.rhythmsChosen(), true);
+  const shared = createPreferenceSession(null, '', { counting }); shared.finishDig(); assert.equal(shared.dug(), false, 'a shared exercise leaves this alone');
+});

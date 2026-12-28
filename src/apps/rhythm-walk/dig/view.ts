@@ -1,0 +1,173 @@
+import { names } from '../../../shared/brand/names.ts';
+import { actionButton, button, el, select } from '../../../shared/ui/components.ts';
+import { defaultCountingPreferences } from '../../../music/counting/preferences.ts';
+import type { RhythmScore } from '../../../music/score.ts';
+import { generateExercise } from '../shared/generation.ts';
+import type { GenerationSettings } from '../shared/generation.ts';
+import { choiceFrom, depthOf, isOut, levelName, openMeters, problemWith, sameChoice, settingsOf, toggle } from './choice.ts';
+import type { Choice } from './choice.ts';
+import { countingTuner } from './counting-view.ts';
+import { digExample } from './example.ts';
+import { drawFind } from './finds.ts';
+import { keyOf, layerOf, layersOf, uilLayers, uilMeters } from './layers.ts';
+import type { Find, FindKey, Track } from './layers.ts';
+import { scatter } from './ground.ts';
+import { createScene } from './scene.ts';
+import './dig.css';
+
+export interface DigResult { choice: Choice; settings: GenerationSettings }
+
+/** The way into the music. One draft holds every choice until Start. */
+export function createDig(options: {
+  /** Start with these choices. Always a new rhythm. */
+  start: (result: DigResult) => void;
+  /** Back to the exercise that is already open. */
+  resume: () => void;
+  changed: () => void;
+}) {
+  const who = names.character;
+  let choice!: Choice, opened!: Choice, saved: GenerationSettings | undefined, resumable = false;
+  let settings!: GenerationSettings, problem = '', announced = 0;
+  let sample: { key: string; score: RhythmScore } | undefined;
+
+  const node = el('section', 'dig ui-controls'); node.id = 'rhythm-dig'; node.setAttribute('aria-label', 'Choose rhythms'); node.tabIndex = -1;
+  const back = button('', options.resume); back.className = 'dig-back'; back.setAttribute('aria-label', 'Back to your rhythm'); back.title = 'Back to your rhythm';
+  back.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const tracks = el('div', 'dig-pill'); tracks.setAttribute('role', 'group'); tracks.setAttribute('aria-label', 'Rhythm family');
+  const trackButtons = ([['uno', `${who}’s Choice`], ['uil', 'UIL']] as const).map(([track, label]) => {
+    const tab = button(label, () => { if (choice.track !== track) { say(''); choice = { ...choice, track }; reopen(); } });
+    tab.dataset.track = track; tracks.append(tab); return tab;
+  });
+  const header = el('div', 'dig-top'); header.append(back, tracks);
+
+  const answer = select([{ value: 'write', label: 'count' }, { value: 'tap', label: 'tap' }], value => update({ ...choice, mode: value as Choice['mode'] }));
+  answer.setAttribute('aria-label', 'How to answer');
+  const preset = el('strong');
+  const scope = select([{ value: 'general', label: 'general' }, { value: 'percussion', label: 'percussion' }], value => { choice = { ...choice, scope: value as Choice['scope'] }; reopen(); });
+  scope.setAttribute('aria-label', 'UIL instruments');
+  const length = select([1, 2, 3, 4].map(value => ({ value, label: value === 1 ? '1 measure' : `${value} measures` })), value => update({ ...choice, measures: Number(value) }));
+  length.setAttribute('aria-label', 'Length');
+  const sentence = el('p', 'dig-sentence');
+  sentence.append('I’ll ', answer, ' ', preset, ' ', scope, ' for ', length);
+
+  const counting = countingTuner(value => update({ ...choice, counting: value }, false));
+  const paper = el('div', 'dig-paper'); paper.append(counting.example);
+  const hint = el('p', 'dig-hint');
+  const status = el('p', 'dig-said'); status.setAttribute('role', 'status');
+  const trouble = el('p', 'dig-problem'); trouble.setAttribute('role', 'status');
+  const undo = button('Undo my changes', () => { choice = { ...choice, mix: {}, closed: [] }; say('Tunnels filled in.'); update(choice); scene.hole.focus({ preventScroll: true }); });
+  undo.className = 'dig-undo';
+  const notes = el('div', 'dig-notes'); notes.append(status, trouble, undo);
+
+  const start = actionButton('cta', 'Start Practice', () => {
+    if (resumable && sameChoice(choice, opened)) options.resume(); else options.start({ choice, settings });
+  });
+  start.classList.add('dig-start');
+  let returning: number | undefined;
+  function stepAside(on: boolean) {
+    clearTimeout(returning);
+    if (on) start.classList.add('is-aside'); else returning = window.setTimeout(() => start.classList.remove('is-aside'), 700);
+  }
+
+  const rows = el('div', 'dig-rows');
+  let perLine = 6;
+  const scene = createScene({
+    rows,
+    arrange(count) { if (count !== perLine) { perLine = count; drawRows(); } return [...rows.children].map(row => row.querySelectorAll('.dig-finds').length); },
+    override: key => choice.track === 'uno' ? choice.mix[key] : key.startsWith('meter:') && depthOf(choice) > 1 && choice.closed.some(m => key === `meter:${m}`) ? false : undefined,
+    layer: key => choice.track === 'uno' ? layerOf(key) : 1 + uilLayers.findIndex(l => uilMeters(l.levels[0]).some(m => key === `meter:${m}`)),
+    reached(depth) { update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }); },
+    moved({ kind, left, next }) {
+      const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
+      if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
+      if (kind === 'bottom') { say(`${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
+      if (at !== announced) say(at > announced ? `${who} dug down to ${labels[at - 1]}.` : `${who} hopped up to ${labels[at - 1]}.`);
+      announced = at;
+    },
+    touched: stepAside,
+  });
+
+  function drawRows() {
+    const layers = layersOf(choice.track, choice.scope);
+    rows.replaceChildren(...layers.map((layer, i) => {
+      const row = el('div', 'dig-row');
+      const go = button(layer.label, () => { say(''); scene.goTo(i + 1); }); go.className = 'dig-layer'; go.setAttribute('aria-label', `Dig to ${layer.label}`);
+      const lines = el('div', 'dig-lines');
+      for (const line of layer.lines) for (let from = 0; from < line.length; from += perLine) {
+        const group = el('span', 'dig-finds');
+        group.append(...line.slice(from, from + perLine).map((find, j) => drawButton(find, i, from + j)));
+        lines.append(group);
+      }
+      row.append(go, lines); return row;
+    }));
+    press();
+  }
+  function drawButton(find: Find, layer: number, index: number) {
+    const item = button('', () => pick(item, find)); item.className = 'dig-find'; item.title = find.name; item.setAttribute('aria-label', find.name);
+    if (find.kind !== 'figure') item.dataset.key = keyOf(find);
+    item.style.setProperty('--tilt', `${(scatter(layer * 9 + index + 2) - .5) * 24}deg`); item.style.setProperty('--sink', `${(scatter(layer * 5 + index) - .3) * 7}px`);
+    item.append(drawFind(find)); return item;
+  }
+  function pick(item: HTMLElement, find: Find) {
+    const key = keyOf(find), result = toggle(choice, key), name = find.kind === 'meter' ? find.id : find.name.toLowerCase();
+    if (result.refused) {
+      say(result.refused === 'figure' ? `UIL layers keep the official figures. Mix your own in ${who}’s Choice.`
+        : result.refused === 'deeper' ? `${levelName(choice)} stays in 4/4. Dig to ${uilLayers[1].label} for ${name}.` : 'Keep at least one time signature.');
+      return;
+    }
+    const out = choice.track === 'uno' ? !isOut(choice, key) : !openMeters(choice).some(m => m === find.id);
+    say(out ? `${who} dug out ${name}${result.also ? ' and the eighth notes it needs' : ''}.` : `${who} buried ${name}.`);
+    choice = result.choice; scene.fetch(item, out); update(choice);
+  }
+  function press() {
+    for (const item of rows.querySelectorAll<HTMLElement>('[data-key]')) {
+      const key = item.dataset.key as FindKey;
+      item.setAttribute('aria-pressed', String(choice.track === 'uno' ? isOut(choice, key) : openMeters(choice).some(m => key === `meter:${m}`)));
+    }
+  }
+  function say(text: string) { status.textContent = text; }
+
+  function update(next: Choice, redrawExample = true) {
+    choice = next;
+    // Unchanged choices keep the exact settings they came from.
+    const unchanged = saved && sameChoice({ ...choice, mode: opened.mode, counting: opened.counting }, opened);
+    settings = unchanged ? structuredClone(saved!) : settingsOf(choice);
+    problem = problemWith(choice, settings);
+    const name = levelName(choice), uil = choice.track === 'uil';
+    preset.textContent = name; scene.hole.setAttribute('aria-valuetext', name);
+    for (const tab of trackButtons) tab.setAttribute('aria-pressed', String(tab.dataset.track === choice.track));
+    answer.value = choice.mode; length.value = String(choice.measures); scope.value = choice.scope; scope.hidden = !uil;
+    hint.textContent = `Dig to what you want to include. Drag up/down or tap to change difficulty levels.${
+      !uil ? ' Tap any note to add or bury it.' : depthOf(choice) > 1 ? ' Tap a time signature to add or bury it.' : ''}`;
+    trouble.textContent = problem; start.disabled = Boolean(problem);
+    start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : 'Start Practice';
+    undo.hidden = !(uil ? depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
+    press(); scene.repaint();
+    if (!problem && redrawExample) counting.show(digExample(settings));
+    options.changed();
+  }
+  function reopen() {
+    announced = depthOf(choice); drawRows(); scene.open(choice.track as Track, announced, layersOf(choice.track, choice.scope).length); update(choice);
+  }
+  node.append(header, sentence, paper, counting.ask, counting.row, hint, notes, scene.node, start);
+
+  return {
+    node,
+    /** Show the hole at these choices. `from` keeps saved settings exact until something changes. */
+    open(at: Choice, from?: GenerationSettings, canResume = false) {
+      choice = opened = at; saved = from; resumable = canResume; back.hidden = !canResume; say('');
+      stepAside(false); start.classList.remove('is-aside');
+      counting.set(at.counting); reopen();
+    },
+    /** What a link or a class would get now: a rhythm made from the current choices. */
+    draft(): DigResult & { score: RhythmScore } {
+      if (problem) throw new Error(problem);
+      const key = JSON.stringify(settings);
+      if (sample?.key !== key) sample = { key, score: generateExercise(settings) };
+      return { choice, settings, score: sample.score };
+    },
+    focus() { node.focus({ preventScroll: true }); },
+  };
+}
+/** The name on the way back to the hole. */
+export const digName = (settings: GenerationSettings): string => levelName(choiceFrom(settings, defaultCountingPreferences, 'write'));

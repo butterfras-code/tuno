@@ -10,6 +10,7 @@ import { classFormats } from '../src/shared/classroom/formats.ts';
 import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.ts';
 import { receiveActivity } from '../src/shared/classroom/receive.ts';
 import type { View } from '../src/shared/classroom/connection.ts';
+import { requireSendable } from '../src/shared/sharing/sending.ts';
 import { activityUrl, readActivityLink } from '../src/shared/sharing/activity-link.ts';
 
 const seeded = (n: number) => () => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return n / 2 ** 32; };
@@ -75,10 +76,14 @@ test('a narrowed UIL level survives saving, reloading and a link', async () => {
     assert.deepEqual(value.preferences.generation, settings);
   }
 });
-test('only one of the level’s own meters is read this way', () => {
+test('only the level’s own meters are read this way', () => {
   const uil3 = level('uil-3');
+  // The dig can keep two of three. That is still the level, but has no single chosen meter.
+  const two = { ...uil3, meters: ['3/4', '4/4'] as CountMeter[] };
+  assert.deepEqual(restore(two), two); assert.equal(narrowedMeter(two), undefined);
+  assert.throws(() => requireSendable(captured(two)), /Two UIL time signatures together/);
   for (const changed of [
-    { ...uil3, meters: ['3/4', '4/4'] }, { ...uil3, meters: ['6/8'] }, { ...uil3, meters: ['2/2', '3/4'] }, { ...uil3, meters: ['3/4'], ties: true },
+    { ...uil3, meters: ['6/8'] }, { ...uil3, meters: ['2/2', '3/4'] }, { ...uil3, meters: ['3/4'], ties: true },
     { ...uil3, meters: ['3/4'], ingredients: uil3.ingredients.slice(1) }, { ...uil3, meters: ['3/4'], figureProfile: undefined },
     { ...uil3, meters: ['3/4'], figureProfile: { version: 1, level: 4, scope: 'general' } }, { ...level('uil-1'), meters: ['3/4'] }, { ...level('uil-2'), meters: ['2/4'] },
   ]) {
