@@ -45,7 +45,7 @@ try {
   page.setDefaultTimeout(6000);
   page.on('pageerror', e => errors.push(e.message));
   const requests = [];
-  page.on('request', r => requests.push(r.url()));
+  page.on('request', r => requests.push(r));
   page.on('websocket', ws => errors.push(ws.url()));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(notes);
@@ -53,7 +53,7 @@ try {
   await page.locator('.tug-inline:visible').first().waitFor();
   await start.click();
   await page.locator('.practice-play .staff').waitFor();
-  assert.ok(!requests.some(url => url.startsWith(watch)));
+  assert.ok(!requests.some(r => r.url().startsWith(watch)));
   await page.getByText('Offline ready', { exact: true }).waitFor({ state: 'attached', timeout: 15000 });
   // Seed the seat on an inert document so the real app cannot reconnect during setup.
   await page.goto(watch + 'notes/');
@@ -137,7 +137,16 @@ try {
   console.log('Second loop answering at', Date.now()-began, 'ms');
   assert.deepEqual(errors, []);
   assert.deepEqual(await snapshot(page), before);
-  assert.deepEqual(requests.filter(url => !url.startsWith(watch) && ![notes+'app.js',notes+'app.css',rhythm+'app.js',rhythm+'app.css',sharedFonts].includes(url)), []);
+  // The rhythm clip opens the real selector, including its character sheet.
+  const sheet = rhythm + 'dig.webp';
+  const images = requests.filter(r => r.url() === sheet);
+  assert.ok(images.length, 'Watch requested the Dig artwork');
+  for (const image of images) {
+    assert.equal(image.resourceType(), 'image');
+    assert.ok((await image.response())?.ok(), 'The Dig artwork loaded');
+  }
+  const assets = [notes+'app.js', notes+'app.css', rhythm+'app.js', rhythm+'app.css', sheet, sharedFonts];
+  assert.deepEqual(requests.map(r => r.url()).filter(url => !url.startsWith(watch) && !assets.includes(url)), []);
   assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY');
 
   await page.emulateMedia({ reducedMotion:'reduce' });

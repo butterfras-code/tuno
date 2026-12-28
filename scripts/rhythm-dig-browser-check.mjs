@@ -414,8 +414,12 @@ const checks = {
       await soon(v.name, `${who}1`); await settled();
       // A finger on the hole ends the help, and a second tap goes one further.
       await v.hole.press('End'); await soon(v.name, `${who}5`); await v.page.waitForTimeout(400); await settled();
-      const b = await v.page.locator('.dig-hole').boundingBox(); await v.page.locator('.dig-up').click(); await sprinkled();
-      await v.page.mouse.move(b.x + b.width / 2, b.y + 100); await v.page.mouse.down(); await v.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await v.page.locator('.dig-up').click(); await sprinkled();
+      // Clicking the chevron can scroll the yard. Press the visible part of the hole.
+      const b = await v.hole.boundingBox();
+      const y = (Math.max(0, b.y) + Math.min(viewport.height, b.y + b.height)) / 2;
+      await v.page.mouse.move(b.x + b.width / 2, y); await v.page.mouse.down(); await v.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      assert.ok(await v.hole.evaluate(n => n.classList.contains('is-held')));
       const held = await look(); assert.deepEqual([held.all, held.moving], [0, false]); await v.page.mouse.up();
       await v.close();
     }
