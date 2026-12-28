@@ -215,21 +215,21 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     let game: GameView | undefined;
     switch (arcade) {
       case 'memory': {
-        const { memoryView } = await import('./ui/memory-view.ts');
+        const { memoryView } = await import('./ui/arcade-games.ts');
         if (cancelled()) return () => {};
         game = await open(arcade,arcadeAdapters.memory,s => memoryView(store,s),
           (s,r) => ({...s,range:personalNotes(s.range,r)}));
         break;
       }
       case 'hot-dog': {
-        const { hotDogView } = await import('./ui/hot-dog-view.ts');
+        const { hotDogView } = await import('./ui/arcade-games.ts');
         if (cancelled()) return () => {};
         game = await open(arcade,arcadeAdapters[arcade],s => hotDogView(store,s),
           (s,r) => ({...s,seats:s.seats.map(seat => ({...personalNotes(seat,r),instrument:r.source.instrument ?? ''}))}));
         break;
       }
       case 'yard-guard': {
-        const { yardGuardView } = await import('./ui/yard-guard-view.ts');
+        const { yardGuardView } = await import('./ui/arcade-games.ts');
         if (cancelled()) return () => {};
         game = await open(arcade,yardAdapter,s => yardGuardView(store,s),
           (s,r) => ({...s, range: s.expansionModel
@@ -238,13 +238,13 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
         break;
       }
       case 'mutt-merge': {
-        const { doubleWholeView } = await import('./ui/double-whole-view.ts');
+        const { doubleWholeView } = await import('./ui/arcade-games.ts');
         if (cancelled()) return () => {};
         game = await open(arcade,arcadeAdapters[arcade],doubleWholeView);
         break;
       }
       case 'yard-sweeper': {
-        const { yardSweeperView } = await import('./ui/yard-sweeper-view.ts');
+        const { yardSweeperView } = await import('./ui/arcade-games.ts');
         if (cancelled()) return () => {};
         game = await open(arcade,arcadeAdapters[arcade],yardSweeperView);
         break;

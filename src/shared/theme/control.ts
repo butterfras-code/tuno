@@ -1,4 +1,5 @@
 import { community, companionNames } from '../brand/names.ts';
+import { portrait } from '../../official/shared/ui/buddies.ts';
 import { buddies, chooseBuddy, getBuddy, subscribeBuddy } from './buddy.ts';
 import { button, el } from '../ui/components.ts';
 import { onUnmount } from '../ui/unmount.ts';
@@ -58,7 +59,6 @@ export function createThemeControl(shortcut = false): HTMLButtonElement {
   const label = el('label');
   label.append(automatic, 'Use seasonal and device defaults');
   dialog.append(label, el('p','','Christmas Blanket from Dec 1–25. Otherwise, match this device’s light or dark setting.'));
-  let buddiesModule: Promise<typeof import('../../official/shared/ui/buddies.ts')> | undefined;
   const sync = () => {
     const theme = getTheme();
     const label = shortcut ? 'Change practice buddy, ' + companionNames[getBuddy()] : 'Appearance, ' + getThemeDefinition(theme).label;
@@ -66,11 +66,7 @@ export function createThemeControl(shortcut = false): HTMLButtonElement {
     if (shortcut) control.title = label;
     for (const {id,item} of choices) item.setAttribute('aria-pressed',String(id===getBuddy()));
     if (dialog.open && choices.length) {
-      buddiesModule ??= import('../../official/shared/ui/buddies.ts');
-      void buddiesModule.then(({ portrait }) => {
-        if (!dialog.open) return;
-        for (const {id,image} of choices) image.src = portrait(id,true);
-      }).catch(() => { for (const {image} of choices) image.hidden = true; }); // An old page can lose its pictures to an update until it reloads. The names still work.
+      for (const {id,image} of choices) image.src = portrait(id,true);
     }
     automatic.checked = followsDevice();
     options.forEach(item => item.setAttribute('aria-pressed', String(item.dataset.choice === theme)));

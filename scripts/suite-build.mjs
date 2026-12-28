@@ -6,7 +6,7 @@ import { readFile, writeFile, mkdir, cp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 const out = new URL('../dist/hosted/', import.meta.url);
-let launcherContext;
+let launcherContexts;
 async function writeLauncher(dev, sourceUrl) {
   const template = await readFile(new URL('../src/site/index.html', import.meta.url), 'utf8');
   const launcher = template
@@ -94,10 +94,21 @@ async function verifyAndStripSidecarCss(metafile) {
 
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
 export async function buildSuite(dev, sourceUrl, tugOpen = false) {
-  const options = { entryPoints: { launcher: 'src/site/main.ts', 'board/app': 'src/board/main.ts', 'resources/worksheets/app': 'src/worksheets/main.ts' }, bundle: true, outdir: out.pathname,
-    loader: { '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'esm', splitting: true, chunkNames: 'chunks/[name]-[hash]', target: 'es2022', minify: !dev,
-    metafile: true,
+  const sharedOptions = {
+    bundle: true, outdir: out.pathname,
+    loader: { '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' },
+    format: 'esm', target: 'es2022', minify: !dev, metafile: true,
     define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev), CHROMATIC_TUG_OPEN: String(tugOpen) },
+  };
+  const prependBanner = async rel => {
+    const target = new URL(rel, out);
+    const src = await readFile(target, 'utf8');
+    if (!src.startsWith(browserBanner.js)) await writeFile(target, browserBanner.js + '\n' + src);
+  };
+  const launcherOptions = {
+    ...sharedOptions,
+    entryPoints: { launcher: 'src/site/main.ts' },
+    splitting: true, chunkNames: 'chunks/[name]-[hash]',
     plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'launcher-html', setup(build) {
       build.onLoad({ filter: /site[/\\]main\.ts$/ }, async args => ({
         contents: await readFile(args.path, 'utf8'), loader: 'ts',
@@ -105,37 +116,64 @@ export async function buildSuite(dev, sourceUrl, tugOpen = false) {
       }));
       build.onEnd(async result => {
         if (!result.errors.length) {
-          await Promise.all(['launcher.js', 'board/app.js', 'resources/worksheets/app.js'].map(async rel => {
-            const target = new URL(rel, out);
-            const src = await readFile(target, 'utf8');
-            if (!src.startsWith(browserBanner.js)) await writeFile(target, browserBanner.js + '\n' + src);
-          }));
+          await prependBanner('launcher.js');
           await verifyAndStripSidecarCss(result.metafile);
           await writeLauncher(dev, sourceUrl);
         }
       });
     } }],
   };
+  const boardOptions = {
+    ...sharedOptions,
+    entryPoints: { 'board/app': 'src/board/main.ts' },
+    splitting: false,
+    plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'board-banner', setup(build) {
+      build.onEnd(async result => {
+        if (!result.errors.length) await prependBanner('board/app.js');
+      });
+    } }],
+  };
+  const worksheetsOptions = {
+    ...sharedOptions,
+    entryPoints: { 'resources/worksheets/app': 'src/worksheets/main.ts' },
+    splitting: false,
+    plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'worksheets-banner', setup(build) {
+      build.onEnd(async result => {
+        if (!result.errors.length) await prependBanner('resources/worksheets/app.js');
+      });
+    } }],
+  };
   let graph;
   if (dev) {
-    if (!launcherContext) {
-      launcherContext = await esbuild.context(options);
-      await launcherContext.watch();
-      process.on('SIGINT', () => void launcherContext.dispose());
-      process.on('SIGTERM', () => void launcherContext.dispose());
+    if (!launcherContexts) {
+      launcherContexts = await Promise.all([launcherOptions, boardOptions, worksheetsOptions].map(opt => esbuild.context(opt)));
+      await Promise.all(launcherContexts.map(ctx => ctx.watch()));
+      const disposeAll = () => { for (const ctx of launcherContexts) void ctx.dispose(); };
+      process.on('SIGINT', disposeAll);
+      process.on('SIGTERM', disposeAll);
     }
-    await launcherContext.rebuild();
-  } else graph = (await esbuild.build(options)).metafile;
+    await Promise.all(launcherContexts.map(ctx => ctx.rebuild()));
+  } else {
+    const [launcherRes, boardRes, worksheetsRes] = await Promise.all([
+      esbuild.build(launcherOptions),
+      esbuild.build(boardOptions),
+      esbuild.build(worksheetsOptions),
+    ]);
+    graph = {
+      inputs: { ...launcherRes.metafile.inputs, ...boardRes.metafile.inputs, ...worksheetsRes.metafile.inputs },
+      outputs: { ...launcherRes.metafile.outputs, ...boardRes.metafile.outputs, ...worksheetsRes.metafile.outputs },
+    };
+  }
   const launcher = await readFile(new URL('index.html', out), 'utf8');
   const arcade = await readFile(new URL('arcade/index.html', out), 'utf8');
   const tune = await readFile(new URL('tune/index.html', out), 'utf8');
   const tuneHtml = tune.replaceAll('href="./', 'href="/tune/').replaceAll('src="./', 'src="/tune/').replaceAll('content="./', 'content="/tune/');
   const boardFiles = ['board/index.html', 'board/app.js', 'board/app.css'];
-  // Collect only chunks reachable from launcher.js and board/app.js so worksheet-only chunks stay out of suite-sw.js.
+  // Collect chunks reachable from launcher.js (board and worksheets build without splitting).
   const suiteChunks = [];
   if (graph?.outputs) {
     const visited = new Set();
-    const queue = Object.keys(graph.outputs).filter(k => /(?:^|\/)(?:launcher|board\/app)\.js$/.test(k));
+    const queue = Object.keys(graph.outputs).filter(k => /(?:^|\/)launcher\.js$/.test(k));
     while (queue.length) {
       const key = queue.shift();
       if (visited.has(key)) continue;

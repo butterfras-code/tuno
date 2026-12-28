@@ -1,4 +1,4 @@
-import { classEntry, classEndedToast, endedNoticeKey, needsRefresh, type TeacherActivityOptions } from './suite.ts';
+import { classEntry, classEndedToast, endedNoticeKey, type TeacherActivityOptions } from './suite.ts';
 import { canCollect } from './lessons.ts';
 import { lessonEditor, preparingLesson } from './lesson-editor.ts';
 import { names as brandNames } from '../brand/names.ts';
@@ -12,6 +12,7 @@ import type { RelaySettings } from '../../apps/tunotes/arcade-sharing.ts';
 import { renderBlueprint } from '../../apps/rhythm-craft/blueprint.ts';
 import { craftPlaybackPlan, createCraftPlayer } from '../../apps/rhythm-craft/playback.ts';
 import { chosenMeter, shortLevelLabel } from '../../apps/rhythm-walk/shared/teaching-presets.ts';
+import { openClassroom } from '../../apps/rhythm-walk/classroom.ts';
 import type { RhythmActivity } from '../../apps/rhythm-walk/sharing.ts';
 import { describeRhythmCraft, hydrateCraftPuzzle, type RhythmCraftActivity } from '../../apps/rhythm-craft/sharing.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
@@ -389,7 +390,6 @@ function teacherToolbar(
   document.addEventListener('visibilitychange', stopCraftWhenHidden);
   window.addEventListener('pagehide', craftPlayer.stop);
   let disposeRhythm: (() => void) | undefined;
-  let mountingRhythm = false;
   let rhythmStyle: HTMLLinkElement | undefined;
   function choose(show: boolean, userAction = true) {
     if (show && userAction && !showingLive) {
@@ -416,22 +416,12 @@ function teacherToolbar(
       document.querySelector('.suite-header h1, .launcher-brand h1, .worksheet-app h1')?.textContent ?? brandNames.tuno;
     title.classList.toggle('shell-repeated', (!show && !params.has('game')) || title.textContent === bar.querySelector('[aria-current]')?.textContent);
     if (rhythmStyle) rhythmStyle.disabled = !show;
-    if (show && !pendingLaunch && !onLive && room.state?.classMode?.mode === 'rhythm' && !rhythmHost.firstChild && !mountingRhythm) {
-      mountingRhythm = true;
+    if (show && !pendingLaunch && !onLive && room.state?.classMode?.mode === 'rhythm' && !rhythmHost.firstChild) {
       const style = location.pathname !== '/rhythm/' ? el('link') : undefined;
       rhythmStyle = style;
       if (style) { style.disabled = !showingLive; style.rel = 'stylesheet'; style.href = '/rhythm/app.css'; document.head.append(style); }
-      void import('../../apps/rhythm-walk/classroom.ts').then(({ openClassroom }) => {
-        mountingRhythm = false;
-        if (room.state?.classMode?.mode !== 'rhythm') { style?.remove(); return; }
-        const cleanup = openClassroom(rhythmHost, code, true);
-        if (typeof cleanup === 'function') disposeRhythm = () => { cleanup(); style?.remove(); rhythmStyle = undefined; };
-      }, error => {
-        console.error(error);
-        mountingRhythm = false;
-        style?.remove();
-        needsRefresh(rhythmHost, 'This page needs a refresh to show the live activity. Your class keeps going.');
-      });
+      const cleanup = openClassroom(rhythmHost, code, true);
+      if (typeof cleanup === 'function') disposeRhythm = () => { cleanup(); style?.remove(); rhythmStyle = undefined; };
     }
   }
   const badge = el('strong', 'class-answer');
