@@ -3,448 +3,460 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>tuno-verifyd — Live Verification &amp; Preview Hub</title>
+  <title>Checks</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 16h28' stroke='%237a88a8' stroke-width='3'/%3E%3Ccircle cx='9' cy='16' r='5' fill='%2342916d'/%3E%3Ccircle cx='22' cy='16' r='7' fill='%23e9ad2f'/%3E%3C/svg%3E">
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #f5f7fa;
-      --surface: #ffffff;
-      --surface-2: #edf1f6;
-      --border: #d5dde7;
-      --text: #151c24;
-      --muted: #566374;
-      --accent: #1d64d8;
-      --accent-soft: #e6effd;
-      --ok: #137a43;
-      --ok-soft: #e3f5eb;
-      --warn: #9e6200;
-      --warn-soft: #fff2db;
-      --bad: #b42318;
-      --bad-soft: #fdebe9;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #0f141b;
-        --surface: #171e28;
-        --surface-2: #202938;
-        --border: #2c384b;
-        --text: #ecf1f7;
-        --muted: #9aa8ba;
-        --accent: #68a4ff;
-        --accent-soft: #1a2d4a;
-        --ok: #46c982;
-        --ok-soft: #122d20;
-        --warn: #f0b14b;
-        --warn-soft: #332612;
-        --bad: #ff7b72;
-        --bad-soft: #371b19;
-      }
+      color-scheme: light;
+      --page: #e8edf5; --sheet: #fbfcfe; --dip: #dde4ef; --line: #b9c4d6; --ink: #1f2b45; --soft: #53617d;
+      --good: #2b7a58; --good-plane: #cfe8da; --bad: #b8362a; --bad-plane: #f9d3c8; --busy: #e9ad2f; --busy-ink: #7a5200; --busy-plane: #fbe7b5;
+      --act: #3346a8; --on-act: #ffffff;
+      --round: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Segoe UI Variable Text", system-ui, sans-serif;
+      --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     }
     :root[data-theme="dark"] {
-      --bg: #0f141b;
-      --surface: #171e28;
-      --surface-2: #202938;
-      --border: #2c384b;
-      --text: #ecf1f7;
-      --muted: #9aa8ba;
-      --accent: #68a4ff;
-      --accent-soft: #1a2d4a;
-      --ok: #46c982;
-      --ok-soft: #122d20;
-      --warn: #f0b14b;
-      --warn-soft: #332612;
-      --bad: #ff7b72;
-      --bad-soft: #371b19;
+      color-scheme: dark;
+      --page: #18213a; --sheet: #222d4a; --dip: #2e3a5b; --line: #4d5b80; --ink: #edf1fa; --soft: #b0bcd6;
+      --good: #6fcfa2; --good-plane: #1f4a41; --bad: #ff9c8a; --bad-plane: #5b2b35; --busy: #f2c155; --busy-ink: #f6d286; --busy-plane: #4d4126;
+      --act: #b6c3ff; --on-act: #18213a;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: var(--sans);
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.4;
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.45 var(--round); }
+    button, select, input, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+    /* The one loud part: whether dev needs somebody. */
+    .word { background: var(--dip); }
+    .word.good { background: var(--good-plane); }
+    .word.bad { background: var(--bad-plane); }
+    .word.busy { background: var(--busy-plane); }
+    .word .wrap { padding-block: 18px 30px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+    .word h1 { margin: 20px 0 4px; font-size: clamp(32px, 7vw, 54px); line-height: 1.05; font-weight: 800; letter-spacing: -.025em; text-wrap: balance; }
+    .word p { margin: 0; max-width: 62ch; }
+    .word .acts { margin-top: 16px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border: 2px solid transparent; border-radius: 12px; background: var(--dip); font-weight: 700; font-size: 15px; text-decoration: none; color: var(--ink); cursor: pointer; }
+    .btn:hover { border-color: var(--line); }
+    .btn:disabled { opacity: .6; cursor: default; }
+    .btn.main { background: var(--act); color: var(--on-act); }
+    .word .btn:not(.main) { background: color-mix(in srgb, var(--sheet) 65%, transparent); }
+    .btn.plain { background: none; padding-inline: 10px; }
+    .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .note { font-size: 14px; color: var(--soft); }
+
+    /* What each computer is doing. */
+    .desks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 6px 36px; padding-block: 22px 14px; }
+    .desk { min-width: 0; }
+    .desk h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--soft); }
+    .desk p { margin: 0; overflow-wrap: anywhere; }
+    .desk b { font-weight: 700; }
+    .bar { display: flex; height: 8px; margin: 7px 0 4px; border-radius: 4px; background: var(--dip); overflow: hidden; }
+    .bar i { background: var(--good); transition: width .4s; }
+    .bar i + i { background: var(--bad); }
+    .waiting { grid-column: 1 / -1; margin: 8px 0 0; font-size: 15px; color: var(--soft); overflow-wrap: anywhere; }
+
+    /* Finding things. */
+    .find { position: sticky; top: 0; z-index: 5; background: var(--page); padding-block: 10px; }
+    .find .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .find input[type=search] { flex: 1 1 200px; min-width: 0; }
+    .field { min-height: 44px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--sheet); font-size: 16px; }
+    .picks { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin-inline: -3px; }
+    .pick { flex: none; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 22px; background: none; font-size: 15px; font-weight: 700; color: var(--soft); cursor: pointer; }
+    .pick:hover { background: var(--dip); }
+    .pick[aria-pressed=true] { background: var(--ink); color: var(--page); }
+    .pick span { font-weight: 500; }
+
+    /* A branch and its runs, strung in order. */
+    .sheet { background: var(--sheet); border-radius: 22px; padding: 6px 22px; }
+    .branch { padding: 16px 0 14px; border-bottom: 2px solid var(--dip); }
+    #list > :last-child { border-bottom: 0; }
+    .who { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
+    .who h3 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+    .says { margin: 0; font-size: 15px; color: var(--soft); }
+    .says b { color: var(--ink); }
+    .says .bad, .run .bad { color: var(--bad); }
+    .says .good, .run .good { color: var(--good); }
+    .says .busy, .run .busy { color: var(--busy-ink); }
+    .strung { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .string { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; min-height: 44px; overflow: hidden; justify-content: flex-end; }
+    .string::before { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; margin-top: -1px; background: var(--line); }
+    .bead { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .bead:focus-visible { outline-offset: -3px; border-radius: 10px; }
+    .bead i { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px var(--sheet); transition: scale .15s; }
+    .bead.large i { width: 24px; height: 24px; }
+    .bead:hover i { scale: 1.15; }
+    .bead.failed i { background: var(--bad); border-radius: 3px; rotate: 45deg; width: 15px; height: 15px; }
+    .bead.failed.large i { width: 21px; height: 21px; }
+    .bead.cancelled i { width: 8px; height: 8px; background: var(--line); }
+    .bead.queued i { background: var(--sheet); border: 3px solid var(--busy); }
+    .bead.running i { background: var(--busy); }
+    .bead[aria-expanded=true]::after { content: ''; position: absolute; bottom: 0; width: 18px; height: 4px; border-radius: 2px; background: var(--ink); }
+    @media (prefers-reduced-motion: no-preference) { .bead.running i { animation: breathe 2s ease-in-out infinite alternate; } }
+    @keyframes breathe { to { scale: .72; } }
+
+    /* One run, opened. */
+    .open { margin: 8px 0 6px; padding: 16px 18px; border-radius: 14px; background: var(--page); }
+    .open h4 { margin: 0; font-size: 16px; }
+    .open p { margin: 2px 0 0; }
+    .open .acts { margin-top: 12px; }
+    .checks { margin: 10px 0 0; padding: 0; list-style: none; }
+    .checks li { padding: 3px 0; overflow-wrap: anywhere; }
+    .checks b { color: var(--bad); }
+    code, .log, .prompt { font-family: var(--code); font-size: 13px; }
+    .log, .prompt { display: block; width: 100%; max-height: 320px; margin: 12px 0 0; padding: 12px; border: 0; border-radius: 10px; overflow: auto; background: var(--sheet); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .prompt { min-height: 160px; }
+    .shots { display: flex; gap: 8px; margin-top: 12px; overflow-x: auto; }
+    .shots img { display: block; height: 100px; border-radius: 8px; }
+
+    /* Every run, one to a line. */
+    .run { border-bottom: 2px solid var(--dip); }
+    .line { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; width: 100%; min-height: 58px; padding: 6px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+    .line .bead { cursor: inherit; }
+    .line strong { overflow-wrap: anywhere; }
+    .line small { display: block; font-size: 14px; color: var(--soft); }
+    .line time, .line .took { font-size: 14px; color: var(--soft); text-align: right; display: block; }
+    .empty { margin: 0; padding: 32px 0; text-align: center; color: var(--soft); }
+    .more { display: flex; justify-content: center; padding: 10px; }
+
+    details.start { margin: 22px 0 40px; }
+    details.start summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; color: var(--soft); }
+    details.start form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    details.start label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+    details.start input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--act); }
+    details.start input[type=text] { flex: 1 1 180px; min-width: 0; }
+
+    @media (max-width: 600px) {
+      .wrap { padding-inline: 14px; }
+      .sheet { padding-inline: 14px; margin-inline: -6px; border-radius: 18px; }
+      .find { position: static; }
+      .find select { flex: 1 1 auto; min-width: 0; padding-inline: 6px 0; font-size: 15px; }
+      .find input[type=search] { flex-basis: 100%; }
+      .open { margin-inline: -6px; padding: 14px; }
+      .strung { gap: 6px; }
     }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 0.75rem 1.25rem;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 1rem; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; }
-    .dot.live { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
-    .dot.offline { background: var(--bad); }
-    .controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    main { max-width: 1120px; margin: 0 auto; padding: 1.25rem; display: grid; gap: 1.15rem; }
-    section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.15rem; }
-    h2 { margin: 0 0 0.75rem; font-size: 0.92rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-    .green-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      background: var(--ok-soft);
-      border: 1px solid var(--ok);
-    }
-    .green-bar.empty { background: var(--surface); border-color: var(--border); }
-    .green-bar .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
-    code { font-family: var(--mono); font-size: 0.85em; background: var(--surface-2); padding: 0.12rem 0.38rem; border-radius: 5px; }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      padding: 0.15rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 600;
-      background: var(--surface-2);
-      color: var(--muted);
-    }
-    .badge.passed { background: var(--ok-soft); color: var(--ok); }
-    .badge.running, .badge.queued { background: var(--accent-soft); color: var(--accent); }
-    .badge.failed { background: var(--bad-soft); color: var(--bad); }
-    .badge.cancelled, .badge.building, .badge.paused { background: var(--warn-soft); color: var(--warn); }
-    .badge.online { background: var(--ok-soft); color: var(--ok); }
-    .badge.offline { background: var(--bad-soft); color: var(--bad); }
-    .workers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.7rem; }
-    .worker-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-      padding: 0.75rem 0.9rem;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-    }
-    .worker-card strong { font-size: 0.92rem; }
-    .worker-card span { font-size: 0.78rem; color: var(--muted); }
-    button, .btn, select, input {
-      font: inherit;
-      font-size: 0.84rem;
-      border-radius: 7px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      padding: 0.35rem 0.65rem;
-    }
-    button, .btn { cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; }
-    button:hover, .btn:hover { background: var(--surface-2); }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn-primary:hover { filter: brightness(1.06); background: var(--accent); }
-    .btn-danger { color: var(--bad); border-color: var(--bad); }
-    .enqueue-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-    .enqueue-form input { min-width: 150px; }
-    .previews-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.7rem; }
-    .preview-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-      padding: 0.75rem 0.9rem;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      text-decoration: none;
-    }
-    .preview-card:hover { border-color: var(--accent); }
-    .preview-card strong { font-size: 0.92rem; word-break: break-word; }
-    .preview-card span { font-size: 0.78rem; color: var(--muted); }
-    .jobs-list { display: grid; gap: 0.75rem; }
-    .job {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.85rem 1rem;
-      display: grid;
-      gap: 0.55rem;
-    }
-    .job-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .job-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
-    .job-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-    .job-meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.8rem; color: var(--muted); }
-    .progress-wrap { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; display: flex; }
-    .seg-pass { background: var(--ok); }
-    .seg-fail { background: var(--bad); }
-    .seg-run { background: var(--accent); }
-    .log-box {
-      font-family: var(--mono);
-      font-size: 0.76rem;
-      white-space: pre-wrap;
-      word-break: break-word;
-      max-height: 280px;
-      overflow: auto;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.65rem 0.75rem;
-      margin: 0;
-    }
-    .failures { margin: 0; padding-left: 1.1rem; font-size: 0.84rem; overflow-wrap: anywhere; }
-    .fix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-    .fix-row button, .fix-row .btn { min-height: 2.5rem; }
-    .prompt-box { width: 100%; min-height: 9rem; font: 0.78rem/1.4 ui-monospace, monospace; }
-    .thumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .thumbs a { display: block; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg); }
-    .thumbs img { display: block; max-height: 92px; max-width: 160px; object-fit: cover; }
-    .muted { color: var(--muted); font-size: 0.86rem; }
+    @media (max-height: 520px) { .find { position: static; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
+  <script>
+    // Before the first paint, so that a dark page never flashes light.
+    const saved = { get: key => { try { return localStorage.getItem(key); } catch { return null; } }, set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* Private window. */ } } };
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => { document.documentElement.dataset.theme = saved.get('verifyd_theme') || (dark.matches ? 'dark' : 'light'); };
+    applyTheme();
+    dark.addEventListener('change', applyTheme);
+  </script>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span id="conn-dot" class="dot"></span>
-      <span>tuno-verifyd</span>
-      <span id="conn-label" class="muted">Connecting…</span>
-    </div>
-    <div class="controls">
-      <span id="daemon-info" class="muted"></span>
-      <button id="theme-toggle" type="button" title="Toggle theme">Theme</button>
+  <header id="word" class="word">
+    <div class="wrap">
+      <div class="top"><span id="conn" role="status">Connecting…</span><button id="theme" class="btn plain" type="button">Dark</button></div>
+      <div id="headline"><h1>Looking at dev…</h1></div>
     </div>
   </header>
 
-  <main>
-    <section id="green-dev-bar" class="green-bar empty">
-      <div class="meta">
-        <strong>Last Verified Green <code>dev</code></strong>
-        <span id="green-dev-details" class="muted">No passing dev-train run recorded yet.</span>
-      </div>
-      <div id="green-dev-actions"></div>
-    </section>
+  <main class="wrap">
+    <section id="desks" class="desks" aria-label="Computers"></section>
 
-    <section>
-      <h2>Workers</h2>
-      <div id="workers-grid" class="workers-grid">
-        <span class="muted">Loading workers…</span>
-      </div>
-    </section>
-
-    <section>
-      <h2>Active Previews</h2>
-      <div id="previews-grid" class="previews-grid">
-        <span class="muted">No previews published yet.</span>
-      </div>
-    </section>
-
-    <section>
-      <h2>Enqueue Verification</h2>
-      <form id="enqueue-form" class="enqueue-form">
-        <select id="q-kind" aria-label="Job kind">
-          <option value="quick">quick</option>
-          <option value="preview">preview</option>
-          <option value="smart">smart</option>
-          <option value="browser">browser</option>
-          <option value="classroom">classroom</option>
-          <option value="full">full</option>
-          <option value="dev-train">dev-train</option>
+    <div class="find" role="search">
+      <div class="row">
+        <input id="f-text" class="field" type="search" placeholder="Find a branch, commit or check" aria-label="Find a branch, commit or check">
+        <select id="f-kind" class="field" aria-label="Kind of check">
+          <option value="">Any check</option><option value="quick">Quick</option><option value="smart">Smart</option><option value="full">Full</option><option value="other">Other</option>
         </select>
-        <input id="q-branch" type="text" placeholder="branch (e.g. dev)" aria-label="Branch">
-        <input id="q-sha" type="text" placeholder="sha or ref (optional)" aria-label="SHA or ref">
-        <label class="muted"><input id="q-fresh" type="checkbox"> fresh</label>
-        <button class="btn-primary" type="submit">Run</button>
-        <span id="enqueue-msg" class="muted"></span>
-      </form>
-    </section>
-
-    <section>
-      <h2>Jobs</h2>
-      <div id="jobs-list" class="jobs-list">
-        <span class="muted">No jobs yet.</span>
+        <select id="f-sort" class="field" aria-label="Sort by"></select>
+        <select id="f-view" class="field" aria-label="Show as"><option value="branches">By branch</option><option value="runs">Every run</option></select>
       </div>
-    </section>
+      <div id="picks" class="picks" role="group" aria-label="Filter by result"></div>
+    </div>
+
+    <section class="sheet" aria-label="Runs"><div id="list"></div><div id="more" class="more" hidden></div></section>
+
+    <details class="start">
+      <summary>Start a check by hand</summary>
+      <form id="start">
+        <select name="kind" class="field" aria-label="Kind of check">
+          <option value="quick">Quick</option><option value="smart">Smart</option><option value="full">Full</option><option value="dev-train">Full, for dev</option><option value="preview">Preview only</option><option value="browser">Browser checks only</option><option value="classroom">Class rehearsals only</option>
+        </select>
+        <input name="branch" class="field" type="text" placeholder="Branch" aria-label="Branch" autocapitalize="off" autocomplete="off">
+        <input name="sha" class="field" type="text" placeholder="Commit (optional)" aria-label="Commit" autocapitalize="off" autocomplete="off">
+        <label><input name="fresh" type="checkbox"> From scratch</label>
+        <button class="btn main" type="submit">Start check</button>
+        <span id="start-note" class="note" role="status"></span>
+      </form>
+    </details>
   </main>
 
   <script>
-    const state = {
-      daemon: null,
-      lastGreenDev: null,
-      workers: [],
-      previews: [],
-      jobs: [],
-      openLogs: new Set(),
-      openPrompts: new Set(),
-      prompts: new Map(),
-      fixNotes: new Map(),
-      logCache: new Map(),
-      token: localStorage.getItem('verifyd_token') || '',
-    };
-
     const $ = id => document.getElementById(id);
+    const state = { jobs: new Map(), workers: [], previews: [], green: null, open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
+    const view = { text: '', kind: '', sort: 'recent', view: 'branches', pick: 'all', ...JSON.parse(saved.get('verifyd_view') || '{}') };
 
-    function applyTheme(theme) {
-      if (theme === 'dark' || theme === 'light') {
-        document.documentElement.setAttribute('data-theme', theme);
-        localStorage.setItem('verifyd_theme', theme);
-      } else {
-        document.documentElement.removeAttribute('data-theme');
+    const esc = text => String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const short = sha => (sha || '').slice(0, 8);
+    const at = iso => Date.parse(iso || '') || 0;
+    function took(ms) {
+      const s = Math.max(0, Math.round(ms / 1000));
+      return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min${s < 600 && s % 60 ? ` ${s % 60} s` : ''}` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
+    }
+    function ago(time) {
+      const s = (Date.now() - time) / 1000;
+      return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+    // Times count on by themselves, so the rest of the page need not be drawn again for them.
+    const agoTag = time => time ? `<time data-ago="${time}" title="${esc(new Date(time).toLocaleString())}">${ago(time)}</time>` : '';
+    const tick = () => {
+      for (const node of document.querySelectorAll('[data-ago]')) node.textContent = ago(Number(node.dataset.ago));
+      for (const node of document.querySelectorAll('[data-since]')) node.textContent = took(Date.now() - Number(node.dataset.since));
+    };
+    setInterval(tick, 1000);
+
+    // Runs. A full check can be shared by two computers: here it is one run.
+    const KINDS = { quick: 'Quick', smart: 'Smart', full: 'Full', 'dev-train': 'Full', preview: 'Preview', browser: 'Browser', classroom: 'Rehearsals', 'verify-only': 'Full', 'classroom-only': 'Rehearsals' };
+    const PARTS = { verify: 'Checks', classroom: 'Class rehearsals' };
+    const family = kind => ['quick', 'smart'].includes(kind) ? kind : ['full', 'dev-train', 'verify-only'].includes(kind) ? 'full' : 'other';
+    function toRun(parts) {
+      const [first] = parts, statuses = parts.map(job => job.status), kind = first.groupKind || first.kind;
+      const status = ['running', 'failed', 'queued', 'cancelled'].find(name => statuses.includes(name)) ?? 'passed';
+      const sum = key => parts.reduce((total, job) => total + Number(job.progress?.[key] || 0), 0);
+      const started = parts.map(job => at(job.startedAt)).filter(Boolean), ended = parts.map(job => at(job.finishedAt)).filter(Boolean);
+      const live = status === 'running' || status === 'queued';
+      return {
+        id: first.groupId || first.id, parts, kind, name: KINDS[kind] ?? kind, family: family(kind), status, live, branch: first.branch || first.slug || 'No branch', sha: parts.find(job => job.sha)?.sha,
+        queued: Math.min(...parts.map(job => at(job.queuedAt))), started: started.length ? Math.min(...started) : 0, ended: !live && ended.length ? Math.max(...ended) : 0,
+        total: sum('total'), passed: sum('passed'), reused: sum('reused'), failed: sum('failed'),
+        failures: parts.flatMap(job => (job.progress?.failures || []).map(item => item.check)), unsteady: parts.flatMap(job => job.unsteady || []),
+        rerunning: parts.some(job => job.firstFailures && (job.status === 'queued' || job.status === 'running')), bad: parts.find(job => job.status === 'failed'),
+        preview: parts.find(job => job.previewUrl)?.previewUrl,
+      };
+    }
+    function allRuns() {
+      const groups = new Map();
+      for (const job of state.jobs.values()) { const key = job.groupId || job.id; groups.set(key, [...(groups.get(key) || []), job]); }
+      return [...groups.values()].map(parts => toRun(parts.sort((a, b) => (b.leg === 'verify') - (a.leg === 'verify')))).sort((a, b) => b.queued - a.queued);
+    }
+    const lengthOf = run => run.started ? (run.ended || Date.now()) - run.started : 0;
+    function allBranches(runs) {
+      const branches = new Map();
+      for (const run of runs) branches.set(run.branch, [...(branches.get(run.branch) || []), run]);
+      for (const item of state.previews) if (!branches.has(item.branch || item.slug)) branches.set(item.branch || item.slug, []);
+      return [...branches].map(([name, own]) => {
+        // A replaced run, or a preview, says nothing about whether the branch is all right.
+        const telling = own.filter(run => run.status !== 'cancelled' && run.kind !== 'preview'), done = telling.find(run => !run.live), live = telling.find(run => run.live);
+        const smart = telling.find(run => ['smart', 'full', 'dev-train'].includes(run.kind) && run.status === 'passed');
+        return { name, runs: own, done, live, latest: own[0]?.queued || 0, needs: done?.status === 'failed', covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name)?.url };
+      });
+    }
+
+    // Filters
+    const PICKS = [['all', 'All'], ['needs', 'Needs a fix'], ['live', 'In progress'], ['passed', 'Passed'], ['failed', 'Failed'], ['cancelled', 'Replaced']];
+    const SORTS = { branches: [['recent', 'Latest first'], ['needs', 'Needs a fix first'], ['name', 'A to Z']], runs: [['recent', 'Latest first'], ['oldest', 'Oldest first'], ['longest', 'Longest first'], ['failures', 'Most failures first']] };
+    // Check names are shown without their hyphens, so both ways of typing them work.
+    const loose = text => text.toLowerCase().replaceAll('-', ' ').trim();
+    const matches = run => (!view.kind || run.family === view.kind) && loose([run.branch, run.sha, run.name, ...run.failures, ...run.unsteady].join(' ')).includes(loose(view.text));
+    const pickRun = (run, pick, needing) => pick === 'all' || (pick === 'live' ? run.live : pick === 'needs' ? needing.has(run.id) : run.status === pick);
+
+    // Words
+    const tone = run => run.status === 'failed' ? 'bad' : run.status === 'passed' ? 'good' : run.live ? 'busy' : '';
+    function says(run) {
+      if (run.status === 'queued') return run.rerunning ? 'trying its failures again' : 'waiting';
+      if (run.status === 'running') return (run.rerunning ? 'trying its failures again' : 'running') + (run.total ? `, ${run.passed + run.failed} of ${run.total}` : '') + (run.failed ? `, ${run.failed} failed` : '');
+      if (run.status === 'failed') return run.failed ? `failed ${plural(run.failed, 'check')}` : 'stopped early';
+      return run.status === 'cancelled' ? 'replaced by a newer version' : 'passed';
+    }
+    function sayCheck(name) {
+      const [, engine, file, part] = /^(?:(chromium|firefox): )?(\S+?)(?:-browser-check|-check)?\.mjs(.*)$/.exec(name) ?? [];
+      return file ? `<b>${esc(file.replaceAll('-', ' '))}</b>${esc(part)}${engine ? ` in ${engine === 'firefox' ? 'Firefox' : 'Chromium'}` : ''}` : `<b>${esc(name.replace(/^classroom: /, 'Class rehearsal: '))}</b>`;
+    }
+    const button = (action, id, label, style = '', extra = '') => `<button type="button" class="btn ${style}" data-act="${action}" data-id="${esc(id)}" data-key="${action} ${esc(id)}" ${extra}>${label}</button>`;
+    const link = (href, label, style = '') => `<a class="btn ${style}" href="${esc(href)}" target="_blank" rel="noopener" data-key="${esc(label + href)}">${label}</a>`;
+    function fixActs(run) {
+      const job = run.bad;
+      if (!job) return '';
+      const fix = job.fix, dev = job.branch === 'dev' && [job.kind, job.groupKind].includes('dev-train'), note = state.notes.get(job.id);
+      const thread = !dev ? '' : fix?.status === 'started' ? (fix.link ? link(fix.link, 'Open fix thread', 'main') : `<span>Started: ${esc(fix.title)}</span>`) : button('fix-thread', job.id, fix ? 'Starting…' : 'Start fix thread', 'main', fix ? 'disabled' : '');
+      return thread + button('copy-prompt', job.id, 'Copy prompt', dev ? '' : 'main') + (note ? `<span class="note" role="status">${esc(note)}</span>` : '');
+    }
+
+    // Drawing. Only what changed is replaced, and focus and scrolling stay where they were.
+    const drawn = new WeakMap();
+    function paint(box, items) {
+      const old = drawn.get(box) ?? new Map(), next = new Map(), focus = box.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+      let place = box.firstElementChild;
+      if (!old.size) { box.textContent = ''; place = null; }
+      for (const [key, html] of items) {
+        let node = old.get(key)?.node;
+        if (old.get(key)?.html !== html) {
+          const made = document.createElement('template');
+          made.innerHTML = html.trim();
+          const fresh = made.content.firstElementChild;
+          if (node) {
+            const scrolls = [...node.querySelectorAll('.log')].map(log => [log.scrollTop, log.scrollTop + log.clientHeight > log.scrollHeight - 20]);
+            if (place === node) place = fresh;
+            node.replaceWith(fresh);
+            [...fresh.querySelectorAll('.log')].forEach((log, i) => { log.scrollTop = scrolls[i] && !scrolls[i][1] ? scrolls[i][0] : log.scrollHeight; });
+          }
+          node = fresh;
+        }
+        next.set(key, { node, html });
+        if (node === place) place = place.nextElementSibling;
+        else box.insertBefore(node, place);
       }
-    }
-    applyTheme(localStorage.getItem('verifyd_theme'));
-    $('theme-toggle').addEventListener('click', () => {
-      const current = document.documentElement.getAttribute('data-theme');
-      const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
-      const effectiveDark = current ? current === 'dark' : prefersDark;
-      applyTheme(effectiveDark ? 'light' : 'dark');
-    });
-
-    function esc(text) {
-      return String(text ?? '')
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;');
+      for (const [key, { node }] of old) if (!next.has(key)) node.remove();
+      drawn.set(box, next);
+      if (focus && document.activeElement === document.body) box.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
     }
 
-    function fmtTime(iso) {
-      if (!iso) return '—';
-      const d = new Date(iso);
-      return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
-    }
-
-    function fmtDuration(ms) {
-      if (ms == null || !Number.isFinite(ms)) return '—';
-      const s = ms / 1000;
-      if (s < 60) return `${s.toFixed(1)}s`;
-      const m = Math.floor(s / 60);
-      return `${m}m ${Math.round(s % 60)}s`;
-    }
-
-    async function authedFetch(url, options = {}) {
-      const headers = { ...(options.headers || {}) };
-      if (state.token) headers.Authorization = `Bearer ${state.token}`;
-      let res = await fetch(url, { ...options, headers });
-      if (res.status === 401) {
-        const entered = prompt('Bearer token required by verifyd:');
-        if (!entered) return res;
-        state.token = entered.trim();
-        localStorage.setItem('verifyd_token', state.token);
-        headers.Authorization = `Bearer ${state.token}`;
-        res = await fetch(url, { ...options, headers });
-      }
-      return res;
-    }
-
-    function upsertJob(job) {
-      if (!job || !job.id) return;
-      const idx = state.jobs.findIndex(item => item.id === job.id);
-      if (idx >= 0) state.jobs[idx] = job;
-      else state.jobs.unshift(job);
-      state.jobs.sort((a, b) => String(b.queuedAt || '').localeCompare(String(a.queuedAt || '')));
-    }
-
-    function upsertPreview(entry) {
-      if (!entry || !entry.slug) return;
-      const idx = state.previews.findIndex(item => item.slug === entry.slug);
-      if (idx >= 0) state.previews[idx] = entry;
-      else state.previews.unshift(entry);
-    }
-
-    function upsertWorker(entry) {
-      if (!entry || !entry.id) return;
-      const idx = state.workers.findIndex(item => item.id === entry.id);
-      if (idx >= 0) state.workers[idx] = entry;
-      else state.workers.push(entry);
-    }
-
-    function renderWorkers() {
-      const grid = $('workers-grid');
-      if (!state.workers.length) {
-        grid.innerHTML = '<span class="muted">No workers registered.</span>';
-        return;
-      }
-      grid.innerHTML = state.workers.map(w => {
-        const statusLabel = w.status === 'paused' ? `paused (${w.pauseReason || 'battery'})` : w.status;
-        const specs = [w.cpus ? `${w.cpus} cores` : '', w.memoryGb ? `${w.memoryGb} GB` : ''].filter(Boolean).join(' · ');
-        return `
-          <div class="worker-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
-              <strong>${esc(w.name || w.id)}</strong>
-              <span class="badge ${esc(w.status)}">${esc(statusLabel)}</span>
-            </div>
-            <span>${esc(w.role === 'local' ? 'desktop hub worker' : 'remote worker')}${specs ? ' · ' + esc(specs) : ''}</span>
-            <span>${w.activeJobId ? `Running <code>${esc(w.activeJobId)}</code>` : 'Idle'}</span>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderGreenDev() {
-      const bar = $('green-dev-bar');
-      const details = $('green-dev-details');
-      const actions = $('green-dev-actions');
-      const g = state.lastGreenDev;
-      if (!g) {
-        bar.classList.add('empty');
-        details.textContent = 'No passing dev-train run recorded yet.';
-        actions.innerHTML = '';
-        return;
-      }
-      bar.classList.remove('empty');
-      details.innerHTML = `<code>${esc((g.sha || '').slice(0, 10))}</code> · ${esc(fmtTime(g.verifiedAt))} · ${esc(fmtDuration(g.elapsedMs))}${g.reused ? ` · ${g.reused} reused` : ''}`;
-      actions.innerHTML = g.previewUrl
-        ? `<a class="btn btn-primary" href="${esc(g.previewUrl)}" target="_blank" rel="noopener">Open dev preview</a>`
-        : '';
-    }
-
-    function renderPreviews() {
-      const grid = $('previews-grid');
-      if (!state.previews.length) {
-        grid.innerHTML = '<span class="muted">No previews published yet.</span>';
-        return;
-      }
-      grid.innerHTML = state.previews.map(p => `
-        <a class="preview-card" href="${esc(p.url)}" target="_blank" rel="noopener">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
-            <strong>${esc(p.branch || p.slug)}</strong>
-            <span class="badge ${esc(p.status === 'ready' ? 'passed' : 'building')}">${esc(p.status)}</span>
-          </div>
-          <code>${esc(p.url)}</code>
-          <span>${p.sha ? esc(p.sha.slice(0, 10)) + ' · ' : ''}port ${esc(p.port)}</span>
-        </a>
-      `).join('');
-    }
-
-    // A failed run and what to do about it.
-    const isDevRun = job => job.branch === 'dev' && [job.kind, job.groupKind].includes('dev-train');
-    const list = names => `<ul class="failures">${names.map(name => `<li>${esc(name)}</li>`).join('')}</ul>`;
-
-    function renderFailure(job) {
-      const failing = ((job.progress && job.progress.failures) || []).map(item => item.check);
-      const unsteady = (job.unsteady || []).length ? `<span class="muted">Unsteady, passed on the second try: ${esc(job.unsteady.join(', '))}</span>` : '';
-      if (job.status === 'queued' && job.firstFailures) return `<span class="muted">${job.firstFailures.length} failed. Running them once more before asking for you.</span>`;
-      if (job.status !== 'failed') return (failing.length ? list(failing) : '') + unsteady;
-      const fix = job.fix, prompt = state.prompts.get(job.id), note = state.fixNotes.get(job.id);
-      const thread = !isDevRun(job) ? ''
-        : fix && fix.status === 'started' ? (fix.link ? `<a class="btn btn-primary" href="${esc(fix.link)}" target="_blank" rel="noopener">Open fix thread</a>` : `<span>Fix thread started: ${esc(fix.title)}</span>`)
-        : `<button type="button" class="btn-primary" data-action="fix-thread" data-id="${esc(job.id)}" ${fix ? 'disabled' : ''}>${fix ? 'Starting…' : 'Start fix thread'}</button>`;
-      return `${list(failing)}${unsteady}
-        <div class="fix-row">${thread}
-          <button type="button" data-action="copy-prompt" data-id="${esc(job.id)}">Copy prompt</button>
-          ${note ? `<span class="muted" role="status">${esc(note)}</span>` : ''}
+    function drawRun(run) {
+      const jobs = run.parts, log = jobs.find(job => state.showLog.has(job.id)), prompt = run.bad && state.prompts.get(run.bad.id);
+      const shots = jobs.flatMap(job => (job.artifacts?.screenshots || []).map(rel => [rel, `/api/jobs/${encodeURIComponent(job.id)}/artifacts/${rel.split('/').map(encodeURIComponent).join('/')}`]));
+      const where = [...new Set(jobs.map(job => job.workerName).filter(Boolean))].join(' and ');
+      const facts = [
+        run.total && !run.live ? `${run.passed} of ${run.total} passed${run.reused ? `, ${run.reused} of them unchanged since an earlier pass` : ''}.` : '',
+        run.live && run.started ? `Going for <span data-since="${run.started}">${took(Date.now() - run.started)}</span>${where ? ` on ${esc(where)}` : ''}.` : run.ended && run.started ? `Took ${took(lengthOf(run))}${where ? ` on ${esc(where)}` : ''}.` : '',
+      ].filter(Boolean).join(' ');
+      const trouble = run.status === 'failed' && !run.failures.length ? `<p>${esc(run.bad?.error?.split('\n')[0] || 'It stopped before its checks.')} The log has the rest.</p>` : '';
+      return `<div class="open" id="open-${esc(run.id)}">
+        <h4>${esc(run.name)} <span class="${tone(run)}">${esc(says(run))}</span></h4>
+        <p class="note"><code>${esc(short(run.sha))}</code>, ${agoTag(run.ended || run.queued)}</p>
+        ${facts ? `<p>${facts}</p>` : ''}${trouble}
+        ${run.failures.length ? `<ul class="checks">${run.failures.map(name => `<li>${sayCheck(name)}</li>`).join('')}</ul>` : ''}
+        ${run.unsteady.length ? `<p>Unsteady, passed on the second try: ${run.unsteady.map(sayCheck).join(', ')}.</p>` : ''}
+        <div class="acts">${fixActs(run)}
+          ${run.preview ? link(run.preview, 'Open preview') : ''}
+          ${jobs.map(job => button('log', job.id, state.showLog.has(job.id) ? 'Hide log' : jobs.length > 1 ? `${PARTS[job.leg] ?? 'Part'} log` : 'Log')).join('')}
+          ${run.live ? button('cancel', run.id, 'Stop') : button('rerun', run.id, 'Run again') + button('fresh', run.id, 'From scratch', 'plain')}
         </div>
-        ${state.openPrompts.has(job.id) && prompt ? `<textarea class="prompt-box" readonly aria-label="Prompt to copy">${esc(prompt)}</textarea>` : ''}`;
+        ${prompt ? `<textarea class="prompt" readonly aria-label="Prompt to copy">${esc(prompt)}</textarea>` : ''}
+        ${shots.length ? `<div class="shots">${shots.slice(0, 8).map(([name, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener"><img src="${esc(href)}" alt="${esc(name)}" loading="lazy"></a>`).join('')}</div>` : ''}
+        ${log ? `<pre class="log" tabindex="0">${esc(state.logs.get(log.id) ?? 'Loading…')}</pre>` : ''}
+      </div>`;
+    }
+    const bead = (run, tag = 'button') => {
+      const look = `bead ${run.status}${['smart', 'full'].includes(run.family) ? ' large' : ''}`;
+      if (tag !== 'button') return `<span class="${look}" aria-hidden="true"><i></i></span>`;
+      const label = `${run.name} ${says(run)}, ${short(run.sha)}`;
+      return `<button type="button" class="${look}" data-act="open" data-id="${esc(run.id)}" data-key="bead ${esc(run.id)}" aria-expanded="${state.open.has(run.id)}" aria-label="${esc(label)}" title="${esc(label)}"><i></i></button>`;
+    };
+    function drawBranch(branch, runs) {
+      const now = branch.live || branch.done, opened = runs.filter(run => state.open.has(run.id)), room = innerWidth < 600 ? 7 : 18;
+      const beads = runs.slice(0, room).concat(opened.filter(run => !runs.slice(0, room).includes(run))).reverse();
+      const line = !now ? (branch.runs.length ? 'No finished checks' : 'Preview only') : `${esc(now.name)} <b class="${tone(now)}">${esc(says(now))}</b> ${now.live ? (branch.needs ? '<span>after a failed one</span>' : '') : agoTag(now.ended) + '.'}`;
+      // Before a merge into dev, the whole branch should have passed.
+      const merge = branch.name === 'dev' || !branch.done || branch.live || branch.needs ? '' : branch.covered ? ' <span class="good">Smart-checked on its newest version.</span>' : ' Not smart-checked on its newest version.';
+      return `<article class="branch"><div class="who"><h3>${esc(branch.name)}</h3><p class="says">${line}${merge}</p></div>
+        <div class="strung"><div class="string">${beads.map(run => bead(run)).join('')}</div>${branch.preview ? link(branch.preview, 'Preview') : ''}</div>
+        ${opened.map(drawRun).join('')}</article>`;
+    }
+    const drawLine = run => `<article class="run"><button type="button" class="line" data-act="open" data-id="${esc(run.id)}" data-key="line ${esc(run.id)}" aria-expanded="${state.open.has(run.id)}">
+      ${bead(run, 'span')}<span><strong>${esc(run.branch)}</strong><small>${esc(run.name)} <span class="${tone(run)}">${esc(says(run))}</span> <code>${esc(short(run.sha))}</code></small></span>
+      <span>${agoTag(run.ended || run.queued)}<span class="took">${run.live && run.started ? `<span data-since="${run.started}">${took(Date.now() - run.started)}</span>` : lengthOf(run) ? took(lengthOf(run)) : ''}</span></span></button>
+      ${state.open.has(run.id) ? drawRun(run) : ''}</article>`;
+
+    function drawWord(branches) {
+      const dev = branches.find(item => item.name === 'dev'), green = state.green, done = dev?.done, live = dev?.live;
+      const last = green ? `Last good version: <code>${esc(short(green.sha))}</code>, ${agoTag(at(green.verifiedAt))}.` : 'No version of dev has passed a full check yet.';
+      const newer = live ? ` A newer version is ${live.status === 'running' ? `being checked now${live.total ? `, ${live.passed + live.failed} of ${live.total}` : ''}` : 'waiting for its turn'}.` : '';
+      let look = '', title = 'dev has not been checked yet', text = last + newer, acts = '';
+      if (dev?.needs) {
+        look = 'bad';
+        title = done.bad?.fix?.status === 'started' ? 'dev is being fixed' : 'dev needs a fix';
+        text = `${done.failed ? `${plural(done.failed, 'check')} failed` : 'The check stopped early'} on <code>${esc(short(done.sha))}</code>, ${agoTag(done.ended)}. ${last}${newer}`;
+        acts = fixActs(done) + button('show', done.id, 'See what failed');
+      } else if (live) { look = 'busy'; title = live.failed ? `dev has ${plural(live.failed, 'failure')} so far` : 'Checking dev'; }
+      else if (green) { look = 'good'; title = 'dev is good'; acts = green.previewUrl ? link(green.previewUrl, 'Open preview') : ''; }
+      $('word').className = 'word ' + look;
+      paint($('headline'), [['word', `<div><h1>${title}</h1><p>${text}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`]]);
+      document.title = `${title} · Checks`;
+    }
+    function drawDesks(runs) {
+      const byJob = new Map(runs.flatMap(run => run.parts.map(job => [job.id, [run, job]])));
+      const desks = state.workers.map(worker => {
+        const [run, job] = byJob.get(worker.activeJobId) ?? [], p = job?.progress || {}, off = worker.status === 'offline' ? 'Offline' : worker.status === 'paused' ? `Paused, ${worker.pauseReason === 'battery' || !worker.pauseReason ? 'on battery' : worker.pauseReason}` : 'Free';
+        return [worker.id, `<div class="desk"><h2>${worker.role === 'local' ? 'Desktop' : esc(worker.name || worker.id)}</h2>${job ? `<p><b>${esc(run.branch)}</b> ${esc(KINDS[job.kind] ?? job.kind).toLowerCase()} check</p>
+          <div class="bar"><i style="width:${p.total ? p.passed / p.total * 100 : 0}%"></i><i style="width:${p.total ? p.failed / p.total * 100 : 0}%"></i></div>
+          <p class="note">${p.total ? `${(p.passed || 0) + (p.failed || 0)} of ${p.total}${p.failed ? `, ${p.failed} failed` : ''}, ` : ''}<span data-since="${at(job.startedAt)}">${took(Date.now() - at(job.startedAt))}</span></p>` : `<p>${esc(off)}</p>`}</div>`];
+      });
+      const waiting = runs.filter(run => run.status === 'queued').reverse();
+      if (waiting.length) desks.push(['waiting', `<p class="waiting">Waiting: ${waiting.map(run => `<b>${esc(run.branch)}</b> ${esc(run.name.toLowerCase())}`).join(', ')}</p>`]);
+      paint($('desks'), desks);
+    }
+    function drawList(runs, branches) {
+      const needing = new Set(branches.filter(item => item.needs).map(item => item.done.id)), found = runs.filter(matches), byBranch = view.view === 'branches';
+      // Count what a choice would list: branches or runs.
+      const listed = pick => { const own = found.filter(run => pickRun(run, pick, needing)); return byBranch ? new Set(own.map(run => run.branch)).size : own.length; };
+      $('picks').innerHTML = PICKS.map(([id, name]) => `<button type="button" class="pick" data-pick="${id}" aria-pressed="${view.pick === id}">${name} <span>${listed(id)}</span></button>`).join('');
+      const kept = found.filter(run => pickRun(run, view.pick, needing)), filtering = view.text || view.kind || view.pick !== 'all';
+      let items, more = '';
+      if (byBranch) {
+        const order = { recent: (a, b) => b.latest - a.latest, name: (a, b) => a.name.localeCompare(b.name), needs: (a, b) => b.needs - a.needs || b.latest - a.latest }[view.sort] ?? ((a, b) => b.latest - a.latest);
+        let rows = branches.map(branch => [branch, kept.filter(run => run.branch === branch.name)]).filter(([, own]) => own.length || !filtering).sort(([a], [b]) => order(a, b));
+        const recent = rows.filter(([branch]) => branch.latest > Date.now() - 864e5 || branch.live), older = rows.length - recent.length;
+        if (!filtering && older && recent.length) { if (!state.older) rows = recent; more = button('older', '', state.older ? 'Hide quiet branches' : `Show ${plural(older, 'quiet branch').replace('branchs', 'branches')}`, 'plain'); }
+        items = rows.map(([branch, own]) => ['b ' + branch.name, drawBranch(branch, own)]);
+      } else {
+        const order = { oldest: (a, b) => a.queued - b.queued, longest: (a, b) => lengthOf(b) - lengthOf(a), failures: (a, b) => b.failed - a.failed || b.queued - a.queued }[view.sort] ?? ((a, b) => b.queued - a.queued);
+        const rows = [...kept].sort(order);
+        if (rows.length > state.shown) more = button('shown', '', `Show ${Math.min(40, rows.length - state.shown)} more`, 'plain');
+        items = rows.slice(0, state.shown).map(run => ['r ' + run.id, drawLine(run)]);
+      }
+      if (!items.length) items = [['empty', `<p class="empty">${filtering ? `${view.pick === 'needs' && !view.text && !view.kind ? 'Nothing needs a fix.' : 'Nothing matches these filters.'} ${button('clear', '', 'Show everything', 'plain')}` : 'No checks yet. They appear here when a thread runs npm run verify:bg.'}</p>`]];
+      paint($('list'), items);
+      $('more').hidden = !more;
+      if ($('more').innerHTML !== more) $('more').innerHTML = more;
+    }
+    function draw() {
+      const runs = allRuns(), branches = allBranches(runs);
+      drawWord(branches);
+      drawDesks(runs);
+      drawList(runs, branches);
+    }
+    // News from the daemon can come in bursts. What somebody presses is drawn at once.
+    let due = false;
+    function drawSoon() {
+      if (due) return;
+      due = true;
+      setTimeout(() => { due = false; draw(); }, 100);
+    }
+    function change(next) {
+      Object.assign(view, next);
+      if (!SORTS[view.view].some(([id]) => id === view.sort)) view.sort = 'recent';
+      state.shown = 40;
+      saved.set('verifyd_view', JSON.stringify(view));
+      showView();
+      draw();
+    }
+    function showView() {
+      $('f-sort').innerHTML = SORTS[view.view].map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
+      for (const [id, key] of [['f-kind', 'kind'], ['f-sort', 'sort'], ['f-view', 'view']]) $(id).value = view[key];
+      if ($('f-text').value !== view.text) $('f-text').value = view.text;
     }
 
-    async function loadPrompt(id) {
-      const res = await fetch(`/api/jobs/${encodeURIComponent(id)}/fix-prompt`);
+    // Asking the daemon
+    async function ask(path, body) {
+      const send = () => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) }, body: JSON.stringify(body ?? {}) });
+      let res = await send();
+      if (res.status === 401) {
+        const entered = prompt('This daemon asks for its token:');
+        if (entered) { state.token = entered.trim(); saved.set('verifyd_token', state.token); res = await send(); }
+      }
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
-      return data.prompt;
+      if (!res.ok) throw new Error(data.error || `The daemon answered ${res.status}`);
+      return data;
     }
-
+    async function loadLog(id) {
+      try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(id)}/log?tail=16384`);
+        state.logs.set(id, res.ok ? await res.text() || 'Nothing in the log yet.' : `The log could not be read (${res.status}).`);
+      } catch { state.logs.set(id, 'The daemon did not answer.'); }
+      draw();
+    }
     // Browsers only offer the clipboard on https pages, and this one is not. Selecting and copying still works.
     function copyText(text) {
-      const box = document.createElement('textarea');
-      box.value = text;
-      box.readOnly = true;
+      const box = Object.assign(document.createElement('textarea'), { value: text, readOnly: true }), back = document.activeElement;
       box.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
       document.body.append(box);
       box.select();
@@ -452,218 +464,89 @@
       let copied = false;
       try { copied = document.execCommand('copy'); } catch { /* Shown for copying by hand. */ }
       box.remove();
+      back?.focus({ preventScroll: true });
       return copied;
     }
-
-    function renderJobs() {
-      const container = $('jobs-list');
-      if (!state.jobs.length) {
-        container.innerHTML = '<span class="muted">No jobs yet.</span>';
-        return;
-      }
-      container.innerHTML = state.jobs.map(job => {
-        const p = job.progress || {};
-        const total = Number(p.total || 0);
-        const passed = Number(p.passed || 0);
-        const reused = Number(p.reused || 0);
-        const failed = Number(p.failed || 0);
-        const running = Number(p.running || 0);
-        const pct = n => total > 0 ? Math.min(100, (n / total) * 100).toFixed(1) : '0';
-        const logOpen = state.openLogs.has(job.id);
-        const canCancel = job.status === 'queued' || job.status === 'running';
-        const screenshots = (job.artifacts && Array.isArray(job.artifacts.screenshots)) ? job.artifacts.screenshots : [];
-
-        return `
-          <article class="job" data-job="${esc(job.id)}">
-            <div class="job-top">
-              <div class="job-title">
-                <span class="badge ${esc(job.status)}">${esc(job.status)}</span>
-                <strong>${esc(job.kind)}</strong>
-                <span>${esc(job.branch || job.slug)}</span>
-                ${job.sha ? `<code>${esc(job.sha.slice(0, 10))}</code>` : ''}
-                ${job.fresh ? '<span class="badge">fresh</span>' : ''}
-                ${job.phase && job.phase !== job.status ? `<span class="muted">(${esc(job.phase)})</span>` : ''}
-              </div>
-              <div class="job-actions">
-                ${job.previewUrl ? `<a class="btn" href="${esc(job.previewUrl)}" target="_blank" rel="noopener">Preview</a>` : ''}
-                <button type="button" data-action="log" data-id="${esc(job.id)}">${logOpen ? 'Hide log' : 'Log'}</button>
-                ${canCancel ? `<button type="button" class="btn-danger" data-action="cancel" data-id="${esc(job.id)}">Cancel</button>` : ''}
-                <button type="button" data-action="rerun" data-id="${esc(job.id)}">Re-run</button>
-                <button type="button" data-action="fresh" data-id="${esc(job.id)}">Fresh</button>
-              </div>
-            </div>
-            <div class="job-meta">
-              <span>${passed} passed${reused ? ` (${reused} reused)` : ''} · ${failed} failed${total ? ` / ${total}` : ''}</span>
-              ${job.workerName ? `<span>Worker: <code>${esc(job.workerName)}</code></span>` : ''}
-              ${job.leg ? `<span>Leg: <code>${esc(job.groupKind || 'split')}/${esc(job.leg)}</code></span>` : ''}
-              ${job.failoverReason ? `<span style="color:var(--warn)">${esc(job.failoverReason)}</span>` : ''}
-              <span>Duration: ${esc(fmtDuration(job.elapsedMs))}</span>
-              <span>Queued: ${esc(fmtTime(job.queuedAt))}</span>
-              ${job.error ? `<span style="color:var(--bad)">${esc(job.error)}</span>` : ''}
-            </div>
-            ${total > 0 ? `
-              <div class="progress-wrap" aria-label="Progress">
-                <div class="seg-pass" style="width:${pct(passed)}%"></div>
-                <div class="seg-fail" style="width:${pct(failed)}%"></div>
-                <div class="seg-run" style="width:${pct(running)}%"></div>
-              </div>
-            ` : ''}
-            ${renderFailure(job)}
-            ${screenshots.length ? `
-              <div class="thumbs">
-                ${screenshots.slice(0, 8).map(rel => {
-                  const href = `/api/jobs/${encodeURIComponent(job.id)}/artifacts/${rel.split('/').map(encodeURIComponent).join('/')}`;
-                  return `<a href="${esc(href)}" target="_blank" rel="noopener" title="${esc(rel)}"><img src="${esc(href)}" alt="${esc(rel)}" loading="lazy"></a>`;
-                }).join('')}
-              </div>
-            ` : ''}
-            ${logOpen ? `<pre class="log-box">${esc(state.logCache.get(job.id) ?? 'Loading log…')}</pre>` : ''}
-          </article>
-        `;
-      }).join('');
-    }
-
-    function renderAll() {
-      if (state.daemon) {
-        $('daemon-info').textContent = `${state.daemon.host}:${state.daemon.port}${state.daemon.watchDev ? ' · watch-dev' : ''}`;
-      }
-      renderGreenDev();
-      renderWorkers();
-      renderPreviews();
-      renderJobs();
-    }
-
-    async function loadLog(id) {
-      try {
-        const res = await fetch(`/api/jobs/${encodeURIComponent(id)}/log?tail=16384`);
-        state.logCache.set(id, res.ok ? (await res.text() || '(empty log)') : `Failed to load log (${res.status})`);
-      } catch (err) {
-        state.logCache.set(id, `Log error: ${err.message}`);
-      }
-      renderJobs();
-    }
-
-    $('jobs-list').addEventListener('click', async ev => {
-      const btn = ev.target.closest('button[data-action]');
-      if (!btn) return;
-      const { action, id } = btn.dataset;
-      const job = state.jobs.find(item => item.id === id);
-      if (action === 'log') {
-        if (state.openLogs.has(id)) { state.openLogs.delete(id); renderJobs(); }
-        else { state.openLogs.add(id); renderJobs(); await loadLog(id); }
-      } else if (action === 'copy-prompt') {
+    const acts = {
+      open(id) { state.open.has(id) ? state.open.delete(id) : state.open.add(id); },
+      show(id) {
+        state.open.add(id);
+        change({ text: '', kind: '', pick: 'all' });
+        $('open-' + id)?.scrollIntoView({ block: 'center' });
+      },
+      log(id) { if (state.showLog.has(id)) state.showLog.delete(id); else { state.showLog.add(id); void loadLog(id); } },
+      older() { state.older = !state.older; },
+      shown() { state.shown += 40; },
+      clear() { change({ text: '', kind: '', pick: 'all' }); },
+      async 'copy-prompt'(id) {
         try {
-          const prompt = await loadPrompt(id);
-          state.prompts.set(id, prompt);
-          const copied = copyText(prompt);
-          state.fixNotes.set(id, copied ? 'Copied. Paste it into a thread.' : 'Select the text below and copy it.');
-          if (!copied) state.openPrompts.add(id);
-        } catch (err) { state.fixNotes.set(id, err.message); }
-        renderJobs();
-      } else if (action === 'fix-thread') {
-        state.fixNotes.delete(id);
-        btn.disabled = true;
-        btn.textContent = 'Starting…';
-        const res = await authedFetch(`/api/jobs/${encodeURIComponent(id)}/fix-thread`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) state.fixNotes.set(id, data.error || `Failed (${res.status})`);
-        else if (job) job.fix = data.fix;
-        renderJobs();
-      } else if (action === 'cancel') {
-        await authedFetch(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
-      } else if ((action === 'rerun' || action === 'fresh') && job) {
-        await authedFetch('/api/jobs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            kind: job.kind,
-            branch: job.branch || undefined,
-            ref: job.ref || undefined,
-            sha: job.sha || undefined,
-            fresh: action === 'fresh',
-          }),
-        });
-      }
-    });
-
-    $('enqueue-form').addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const msg = $('enqueue-msg');
-      msg.textContent = 'Enqueuing…';
-      const body = {
-        kind: $('q-kind').value,
-        branch: $('q-branch').value.trim() || undefined,
-        sha: $('q-sha').value.trim() || undefined,
-        fresh: $('q-fresh').checked,
-      };
-      const res = await authedFetch('/api/jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => ({}));
-      msg.textContent = res.ok ? `Queued ${data.jobId}` : `Error: ${data.error || res.status}`;
-    });
-
-    function connectSse() {
-      const dot = $('conn-dot');
-      const label = $('conn-label');
-      const es = new EventSource('/api/events');
-      es.addEventListener('open', () => {
-        dot.className = 'dot live';
-        label.textContent = 'Live';
-      });
-      es.addEventListener('error', () => {
-        dot.className = 'dot offline';
-        label.textContent = 'Reconnecting…';
-      });
-      es.addEventListener('snapshot', ev => {
-        const snap = JSON.parse(ev.data);
-        state.daemon = snap.daemon;
-        state.lastGreenDev = snap.lastGreenDev;
-        state.workers = snap.workers || [];
-        state.previews = snap.previews || [];
-        state.jobs = snap.recentJobs || [];
-        renderAll();
-      });
-      es.addEventListener('worker:updated', ev => {
-        upsertWorker(JSON.parse(ev.data));
-        renderWorkers();
-      });
-      for (const name of ['job:queued', 'job:started', 'job:finished', 'job:cancelled']) {
-        es.addEventListener(name, ev => {
-          const job = JSON.parse(ev.data);
-          upsertJob(job);
-          renderJobs();
-          if (state.openLogs.has(job.id)) void loadLog(job.id);
-        });
-      }
-      es.addEventListener('job:progress', ev => {
-        const update = JSON.parse(ev.data);
-        const job = state.jobs.find(item => item.id === update.id);
-        if (job) {
-          job.phase = update.phase;
-          job.progress = update.progress;
-          renderJobs();
-          if (state.openLogs.has(job.id)) void loadLog(job.id);
-        }
-      });
-      es.addEventListener('preview:updated', ev => {
-        upsertPreview(JSON.parse(ev.data));
-        renderPreviews();
-      });
-      es.addEventListener('preview:evicted', ev => {
-        const evicted = JSON.parse(ev.data);
-        state.previews = state.previews.filter(p => p.slug !== evicted.slug);
-        renderPreviews();
-      });
-      es.addEventListener('green-dev:updated', ev => {
-        state.lastGreenDev = JSON.parse(ev.data);
-        renderGreenDev();
-      });
+          const res = await fetch(`/api/jobs/${encodeURIComponent(id)}/fix-prompt`), data = await res.json();
+          if (!res.ok) throw new Error(data.error);
+          const copied = copyText(data.prompt);
+          if (!copied) state.prompts.set(id, data.prompt);
+          state.notes.set(id, copied ? 'Copied. Paste it into a thread.' : 'Open the run below, then select the prompt and copy it.');
+        } catch (error) { state.notes.set(id, error.message || 'The prompt could not be read.'); }
+      },
+      async 'fix-thread'(id) {
+        const job = state.jobs.get(id);
+        state.notes.delete(id);
+        job.fix = { status: 'starting' };
+        draw();
+        try { job.fix = (await ask(`/api/jobs/${encodeURIComponent(id)}/fix-thread`)).fix; } catch (error) { job.fix = null; state.notes.set(id, error.message); }
+      },
+      async cancel(id) {
+        const run = allRuns().find(item => item.id === id);
+        if (!run || !confirm(`Stop the ${run.name.toLowerCase()} check of ${run.branch}?`)) return;
+        for (const job of run.parts) if (['queued', 'running'].includes(job.status)) await ask(`/api/jobs/${encodeURIComponent(job.id)}/cancel`).catch(error => alert(error.message));
+      },
+      rerun: id => again(id, false),
+      fresh: id => again(id, true),
+    };
+    async function again(id, fresh) {
+      const run = allRuns().find(item => item.id === id), [job] = run.parts;
+      await ask('/api/jobs', { kind: run.kind, branch: job.branch || undefined, ref: job.ref || undefined, sha: run.sha || undefined, fresh }).catch(error => alert(error.message));
     }
+    document.addEventListener('click', async event => {
+      const pick = event.target.closest('[data-pick]'), node = event.target.closest('[data-act]');
+      if (pick) { change({ pick: pick.dataset.pick }); document.querySelector(`[data-pick="${pick.dataset.pick}"]`).focus({ preventScroll: true }); }
+      if (!node || node.disabled) return;
+      await acts[node.dataset.act](node.dataset.id);
+      draw();
+    });
+    $('f-text').addEventListener('input', event => change({ text: event.target.value }));
+    for (const [id, key] of [['f-kind', 'kind'], ['f-sort', 'sort'], ['f-view', 'view']]) $(id).addEventListener('change', event => change({ [key]: event.target.value }));
+    const nameTheme = () => { $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark'; };
+    nameTheme();
+    dark.addEventListener('change', nameTheme);
+    $('theme').addEventListener('click', () => { saved.set('verifyd_theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); applyTheme(); nameTheme(); });
+    addEventListener('resize', drawSoon);
+    $('start').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = new FormData(event.target), text = key => String(form.get(key) || '').trim() || undefined;
+      $('start-note').textContent = 'Starting…';
+      try { await ask('/api/jobs', { kind: form.get('kind'), branch: text('branch'), sha: text('sha'), fresh: form.has('fresh') }); $('start-note').textContent = 'In line.'; } catch (error) { $('start-note').textContent = error.message; }
+    });
 
-    connectSse();
+    // Live updates
+    const keep = job => { if (job?.id) state.jobs.set(job.id, job); };
+    const live = new EventSource('/api/events'), on = (name, run) => live.addEventListener(name, event => { run(JSON.parse(event.data)); drawSoon(); });
+    live.addEventListener('open', () => { $('conn').textContent = 'Live'; });
+    live.addEventListener('error', () => { $('conn').textContent = 'The daemon is not answering. Trying again…'; });
+    on('snapshot', async snap => {
+      Object.assign(state, { green: snap.lastGreenDev, workers: snap.workers || [], previews: snap.previews || [], jobs: new Map() });
+      (snap.recentJobs || []).forEach(keep);
+      // The snapshot has the newest only. The rest is history to look back on.
+      try { for (const job of (await (await fetch('/api/jobs?limit=500')).json()).jobs) if (!state.jobs.has(job.id)) keep(job); } catch { /* The newest are enough. */ }
+      draw();
+    });
+    for (const name of ['job:queued', 'job:started', 'job:finished', 'job:cancelled']) on(name, job => { keep(job); if (state.showLog.has(job.id)) void loadLog(job.id); });
+    on('job:progress', update => { const job = state.jobs.get(update.id); if (job) { job.phase = update.phase; job.progress = update.progress; if (state.showLog.has(job.id)) void loadLog(job.id); } });
+    const swap = (list, item, key) => [...list.filter(other => other[key] !== item[key]), item];
+    on('worker:updated', worker => { const i = state.workers.findIndex(item => item.id === worker.id); if (i < 0) state.workers.push(worker); else state.workers[i] = worker; });
+    on('preview:updated', item => { state.previews = swap(state.previews, item, 'slug'); });
+    on('preview:evicted', item => { state.previews = state.previews.filter(other => other.slug !== item.slug); });
+    on('green-dev:updated', green => { state.green = green; });
+    showView();
   </script>
 </body>
 </html>
