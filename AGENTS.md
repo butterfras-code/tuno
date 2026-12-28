@@ -31,7 +31,7 @@ Use [GitHub Issues](https://github.com/butterfras-code/tuno/issues) as the share
 
 ## Validation
 
-Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For application changes, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
+Use the Node.js 24 version pinned in `.nvmrc` (minimum 24.22.1) and install dependencies with `npm ci`. Run checks appropriate to the change; documentation-only edits need link/content review and `git diff --check`, not an application rebuild. For fast local iteration on a diff, use `npm run check:smart` (supports `--base <ref>`, `--dry-run`, `--fresh`, and `--all-engines`; defaults to Chromium and reuses `Evidence` caches). For full application checks, use `npm run check` and the relevant browser checks. Follow [release instructions](docs/releasing.md) for full candidate verification with `npm run verify`. Physical-device checks are optional unless the user requests them for that release. Record any untested hardware as untested and proceed without device sign-off. This release policy takes precedence over physical acceptance requirements in linked checklists.
 
 ## Teaching and learning
 
