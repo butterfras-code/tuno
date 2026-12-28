@@ -66,7 +66,7 @@ export function createScene(options: SceneOptions) {
     done.setAttribute('class', 'dig-tunnels'); done.setAttribute('clip-path', 'url(#dig-below)'); mouth.setAttribute('fill', art === edgeArt ? '#21130e' : '#432b20'); return { done, mouth, going };
   }) as [Mouth, Mouth];
   const clip = soil.appendChild(document.createElementNS(ns, 'clipPath')), below = clip.appendChild(document.createElementNS(ns, 'rect')); clip.id = 'dig-below'; below.setAttribute('height', '9999');
-  const picture = (name: string) => { const image = el('img', name); image.alt = ''; image.draggable = false; return image; };
+  const picture = (name: string) => { const image = el('img', name); image.alt = ''; image.setAttribute('aria-hidden', 'true'); image.draggable = false; return image; };
   const inHole = diggers.map(actor => stand(actor, picture('dig-digger'), paint)), friends = helpers.map(actor => stand(actor, picture('dig-friend'), paint)), runner = picture('dig-runner'); runner.hidden = true;
   const dress = () => { runner.src = diggers[0]!.picture(); for (const animal of [...inHole, ...friends]) animal.dress(); };
   dress(); subscribeTheme(dress);
@@ -123,8 +123,8 @@ export function createScene(options: SceneOptions) {
     for (const stand of inHole) { const { at, share } = stand.actor; stand.place(unoSize, half * 1.42 * share, middle + at * half * .7, 0); }
     for (const stand of friends) {
       const { side } = stand.actor;
-      // The one on the left of a phone stands close to the hole, partly in front of the blocks.
-      stand.place(small ? 48 : 66, 99, middle + side * half + side * (small ? side < 0 ? -3 : 20 : 44), side, sky + 4);
+      // They are decoration. On a phone they are as small as the ground left of the hole asks, and the notes keep their room.
+      stand.place(small ? 40 : 66, small ? middle - half - 1 : 99, middle + side * half + side * (small ? side < 0 ? -1 : 18 : 44), side, sky + 4);
     }
     hole.style.top = `${roof}px`; hole.style.left = `${middle - half - 5}px`; hole.style.width = `${half * 2 + 10}px`;
     rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
