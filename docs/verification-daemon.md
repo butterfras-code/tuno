@@ -126,6 +126,15 @@ A quick pass can miss a break in a distant part of the app. It is not enough for
 
 Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
 
+## When a check fails
+
+- **On a branch**: the agent that queued the job fixes it. `--wait` gives it the end of the failed check's log.
+- **On `dev`**: the failed checks run once more by themselves, reusing the passes. A check that passes the second time is listed as unsteady and does not fail the job. More than 20 failures are reported straight away.
+- **What still fails** has two buttons in the dashboard. **Start fix thread** starts a T3 thread on a new `fix/dev-…` branch from `dev`, with the failures, the merges since `dev` last passed and the commands that repeat them. It may open a draft pull request and must not merge. **Copy prompt** copies the same text, for a thread that already knows the work.
+- **One thread per problem**: a started thread's link replaces its button, also on later `dev` runs with the same failures, until `dev` passes.
+
+Starting a thread needs T3 running on the hub's computer, with this repository as a project. `TUNO_VERIFYD_T3` and `TUNO_VERIFYD_T3_PROJECT` override where to find them. Without a daemon token, any device that can open the dashboard can start one.
+
 ## Multi-port live previews
 
 tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhythm/app.js`, `/tune/app.js`, `/suite-sw.js`), so path-prefixing would break assets. Each active branch preview therefore receives its own port in `7801–7820` bound to the same host/Tailscale IP and serves `dist/hosted` directly at `/` with `_redirects` and `_headers` support and LRU eviction (preferring non-`dev` branches before `dev`).
@@ -154,6 +163,8 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 | `GET` | `/api/jobs` | List jobs (`?status=&branch=&limit=`) |
 | `GET` | `/api/jobs/:id` | Single job details |
 | `POST` | `/api/jobs/:id/cancel` | Cancel queued or running job (auth if token set) |
+| `GET` | `/api/jobs/:id/fix-prompt` | A failed run as a prompt for an agent |
+| `POST` | `/api/jobs/:id/fix-thread` | Start a T3 thread on a failed `dev` run; same-origin JSON requests only (auth if token set) |
 | `GET` | `/api/jobs/:id/log` | Log tail (`?tail=<bytes>`) |
 | `GET` | `/api/jobs/:id/artifacts/*` | Serve validation JSON & failure screenshots (traversal-guarded) |
 | `GET` | `/api/workers` | List desktop local + remote workers and `leaseMs` |

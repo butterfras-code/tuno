@@ -6,6 +6,7 @@ import { availableParallelism, hostname, totalmem } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { createDefaultRunner } from './runner.mjs';
@@ -218,6 +219,7 @@ export function createVerifydServer({
   gitPollDev = defaultGitPollDev,
   isPublished = commitIsPublished,
   estimateMinutes = estimateSmartMinutes,
+  launchThread = launchT3Thread,
   now = () => Date.now(),
 } = {}) {
   const dirs = ensureLayout(home);
@@ -749,6 +751,12 @@ export function createVerifydServer({
         if (outcome?.sha) next.sha = outcome.sha;
         if (outcome?.progress) next.progress = outcome.progress;
         if (outcome?.artifacts) next.artifacts = outcome.artifacts;
+        if (finalStatus === 'failed' && rerunOnce(next)) {
+          activeJob = null;
+          activeController = null;
+          persist();
+          continue;
+        }
         if (outcome?.preview?.url) next.previewUrl = outcome.preview.url;
         next.error = finalStatus === 'passed'
           ? null
@@ -758,6 +766,7 @@ export function createVerifydServer({
           await hub.releaseIfUnpublished(next.slug);
         }
 
+        noteResult(next);
         maybeStampGreenDev(next, outcome);
 
         activeJob = null;
@@ -767,6 +776,59 @@ export function createVerifydServer({
       }
     } finally {
       pumping = false;
+    }
+  }
+
+  /** Puts a failed dev job back once. The checks that passed are reused, so only its failures run again. */
+  function rerunOnce(job) {
+    if (closing || !deservesRerun(job)) return false;
+    job.firstFailures = failedChecks(job);
+    appendJobLog(job.id, `[verifyd] Running ${job.firstFailures.length} failed checks once more before reporting them: ${job.firstFailures.join(', ')}\n`);
+    Object.assign(job, {
+      status: 'queued', phase: 'rerunning', fresh: false, workerId: null, workerName: null, leaseExpiresAt: null, startedAt: null, error: null, attempts: 0,
+      progress: { total: 0, passed: 0, reused: 0, failed: 0, pending: 0, running: 0, sources: [] },
+    });
+    broadcast('job:queued', job);
+    return true;
+  }
+
+  /** Sorts what failed twice from what only stumbled, and links a thread that is already on it. */
+  function noteResult(job) {
+    if (job.status === 'cancelled') return;
+    const failing = failedChecks(job);
+    if (job.firstFailures && (job.status === 'passed' || failing.length)) job.unsteady = job.firstFailures.filter(name => !failing.includes(name));
+    if (job.status === 'failed') job.fix = knownFix(job, state.jobs, state.lastGreenDev);
+  }
+
+  /** The failed parts of the run this job belongs to. */
+  const failedParts = job => state.jobs.filter(item => item.status === 'failed' && (item === job || (job.groupId && item.groupId === job.groupId))).sort((a, b) => (b === job) - (a === job));
+
+  async function promptFor(job) {
+    const merges = isDevRun(job) ? await mergesSince(repoPath, state.lastGreenDev?.sha, job.sha) : [];
+    return fixPrompt(failedParts(job), { baseUrl, lastGreenDev: state.lastGreenDev, merges });
+  }
+
+  async function startFixThread(job) {
+    const refuse = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
+    if (job.status !== 'failed' || !isDevRun(job)) throw refuse('Only a failed check of dev can start a fix thread');
+    const starting = job.fix?.status === 'starting' && now() - Date.parse(job.fix.startedAt) < 180_000;
+    if (starting) throw refuse('A thread is already starting');
+    if (job.fix?.status === 'started') return job.fix;
+    const parts = failedParts(job), checks = parts.flatMap(failedChecks);
+    const branch = `fix/dev-${(job.sha ?? 'unknown').slice(0, 8)}-${randomUUID().slice(0, 4)}`;
+    const title = `Fix dev ${(job.sha ?? '').slice(0, 8)}: ${checks.length ? `${checks.length} failed check${checks.length === 1 ? '' : 's'}` : 'failed run'}`;
+    const set = fix => {
+      for (const part of parts) { part.fix = fix; broadcast('job:finished', part); }
+      persist();
+    };
+    set({ status: 'starting', startedAt: new Date(now()).toISOString() });
+    try {
+      const { threadId, link } = await launchThread({ title, branch, prompt: await promptFor(job), repoPath });
+      set({ status: 'started', startedAt: new Date(now()).toISOString(), checks, threadId, link, title, branch });
+      return job.fix;
+    } catch (err) {
+      set(null);
+      throw refuse(`T3 could not start the thread: ${err.message}`, 502);
     }
   }
 
@@ -1110,6 +1172,18 @@ export function createVerifydServer({
           sendJson(res, 200, { ok: true, job });
           return;
         }
+        if (body.progress && typeof body.progress === 'object') job.progress = body.progress;
+        if (finalStatus === 'failed' && rerunOnce(job)) {
+          const remote = remoteWorkers.get(workerId);
+          if (remote) {
+            remote.activeJobId = null;
+            broadcast('worker:updated', publicWorker(remote));
+          }
+          persist();
+          setImmediate(() => { void processQueue(); });
+          sendJson(res, 200, { ok: true, job });
+          return;
+        }
         job.status = finalStatus;
         job.phase = finalStatus;
         job.finishedAt = new Date(now()).toISOString();
@@ -1120,7 +1194,6 @@ export function createVerifydServer({
           job.elapsedMs = Math.max(0, now() - Date.parse(job.startedAt));
         }
         if (body.sha) job.sha = String(body.sha);
-        if (body.progress && typeof body.progress === 'object') job.progress = body.progress;
         job.error = finalStatus === 'passed' ? null : (body.error || (finalStatus === 'cancelled' ? 'Cancelled' : 'Remote verification failed'));
 
         if (typeof body.logTail === 'string' && body.logTail.length) {
@@ -1142,6 +1215,7 @@ export function createVerifydServer({
           await hub.releaseIfUnpublished(job.slug);
         }
 
+        noteResult(job);
         maybeStampGreenDev(job, { reused: body.reused });
         persist();
         broadcast(finalStatus === 'cancelled' ? 'job:cancelled' : 'job:finished', job);
@@ -1296,6 +1370,22 @@ export function createVerifydServer({
           return;
         }
         sendJson(res, 200, { ok: true, job, unchanged: true });
+        return;
+      }
+
+      // Hand a failed run to an agent
+      const fixMatch = /^\/api\/jobs\/([^/]+)\/(fix-prompt|fix-thread)$/.exec(rawPathname);
+      if (fixMatch && method === (fixMatch[2] === 'fix-prompt' ? 'GET' : 'POST')) {
+        const job = state.jobs.find(item => item.id === safeDecode(fixMatch[1]));
+        if (!job) { sendJson(res, 404, { error: 'Job not found' }); return; }
+        if (fixMatch[2] === 'fix-prompt') {
+          if (job.status !== 'failed') { sendJson(res, 409, { error: 'This job did not fail' }); return; }
+          sendJson(res, 200, { prompt: await promptFor(job) });
+          return;
+        }
+        if (!tokenMatches(authToken, req.headers.authorization)) { sendJson(res, 401, { error: 'Unauthorized' }); return; }
+        if (!fromDashboard(req.headers)) { sendJson(res, 403, { error: 'Use the dashboard to start a thread' }); return; }
+        sendJson(res, 200, { ok: true, fix: await startFixThread(job) });
         return;
       }
 
