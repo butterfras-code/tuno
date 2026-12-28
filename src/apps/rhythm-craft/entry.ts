@@ -40,6 +40,7 @@ import {
 import type { CraftConfig, CraftPresetId } from './model.ts';
 import { materialCatalog, renderMaterialIcon } from './rewards.ts';
 
+const listenCopy = 'Build by ear first. Reveal clues whenever you need them.';
 const excludedPreviewSet = new Set(CRAFT_EXCLUDED_INGREDIENTS);
 
 export interface CraftPresetDialogOptions {
@@ -260,6 +261,8 @@ export interface EntryConfiguratorState {
   readonly canReturnToPuzzle: boolean;
   /** Solo play only. Without it, setup has no melodic choice. */
   readonly melody?: { readonly enabled: boolean; readonly summary: string; readonly ready: boolean };
+  /** Solo play only. Whether the next puzzle starts with its blueprint rolled up. */
+  readonly listenFirst?: boolean;
 }
 
 export interface EntryConfiguratorCallbacks {
@@ -270,6 +273,7 @@ export interface EntryConfiguratorCallbacks {
   readonly onBackToPuzzle: () => void;
   readonly onToggleMelody?: () => void;
   readonly onChangeNotes?: () => void;
+  readonly onToggleListen?: () => void;
 }
 
 export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
@@ -478,15 +482,21 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
     );
 
     const melody = state.melody;
-    if (melody) {
-      const toggle = button('Melodic mode', callbacks.onToggleMelody);
+    const modes = el('div', 'rc-mode-toggles ui-controls');
+    const mode = (label: string, on: boolean, title: string, change: (() => void) | undefined) => {
+      const toggle = button(label, change);
       toggle.classList.replace('control', 'ui-control');
-      toggle.classList.add('rc-melody-toggle');
-      toggle.setAttribute('aria-pressed', String(melody.enabled));
-      toggle.title = 'Optional: place each note at its pitch, too';
-      levelHead.classList.add('ui-controls');
-      levelHead.append(toggle);
+      toggle.classList.add('rc-mode-toggle');
+      toggle.setAttribute('aria-pressed', String(on));
+      toggle.title = title;
+      modes.append(toggle);
+      return toggle;
+    };
+    if (state.listenFirst !== undefined) {
+      mode('Listen First', state.listenFirst, `Optional. ${listenCopy}`, callbacks.onToggleListen).classList.add('rc-listen-toggle');
     }
+    if (melody) mode('Melodic mode', melody.enabled, 'Optional: place each note at its pitch, too', callbacks.onToggleMelody).classList.add('rc-melody-toggle');
+    if (modes.childElementCount) levelHead.append(modes);
 
     const levelLabel = craftConfigLabel(state.config);
     const metersLabel = craftConfigMetersLabel(state.config);
@@ -536,6 +546,7 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
     }
 
     levelSection.append(levelHead, previewEl);
+    if (state.listenFirst) levelSection.append(el('p', 'rc-listen-copy', listenCopy));
 
     if (melody?.enabled) {
       const notesRow = el('div', 'rc-melody-notes ui-controls');
@@ -573,7 +584,7 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
 
     // --- 4. Bottom Action Bar: Tutorial or Start Building ---
     const actionBar = el('section', 'card rc-entry-actions');
-    const summary = el('p', 'rc-entry-summary', `Ready: ${activeGoalLabel} · ${levelLabel} (${metersLabel})${melody?.enabled ? ' · Melodic' : ''}`);
+    const summary = el('p', 'rc-entry-summary', `Ready: ${activeGoalLabel} · ${levelLabel} (${metersLabel})${melody?.enabled ? ' · Melodic' : ''}${state.listenFirst ? ' · Listen First' : ''}`);
     const ctaGroup = el('div', 'rc-entry-cta-group');
     const tutorialBtn = button('Tutorial', callbacks.onStartTutorial);
     tutorialBtn.classList.add('rc-tutorial-btn');

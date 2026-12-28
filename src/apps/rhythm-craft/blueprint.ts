@@ -3,7 +3,7 @@ import type { Fraction } from '../../music/fraction.ts';
 import { deriveScore } from '../../music/score.ts';
 import { el } from '../../shared/ui/components.ts';
 import { meterPolicy } from '../rhythm-walk/shared/meter.ts';
-import type { CraftPuzzle, DynamicMark } from './model.ts';
+import { formatBeatPosition, type CraftPuzzle, type DynamicMark } from './model.ts';
 import type { ValidationResult } from './validator.ts';
 
 export const BLUEPRINT_LEFT = 64;
@@ -126,6 +126,25 @@ function accentBlockPaths(
   return { bodyD, capD };
 }
 
+/** "1½ beats", counted the way the beat ruler counts: eighths in 6/8, otherwise quarters. */
+function lengthInBeats(duration: Fraction, meter: CraftPuzzle['meter']): string {
+  const beats = toNumber(divide(duration, fraction(1, meter === '6/8' ? 8 : 4)));
+  const whole = Math.floor(beats), part = ({ 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' } as Record<number, string>)[beats - whole];
+  if (part === undefined) return `${beats} beats`;
+  return `${whole || !part ? whole : ''}${part} ${beats > 1 ? 'beats' : 'beat'}`;
+}
+
+export interface BlueprintOptions {
+  /** Extra width at the left, shared with a melodic staff. */
+  readonly extra?: number;
+  /** Leave out the space below the blocks. */
+  readonly trim?: boolean;
+  /** Give each block a spoken description of what it shows. */
+  readonly described?: boolean;
+  /** Let each block be played. A melodic puzzle can sound its hidden pitch without showing it. */
+  readonly playable?: boolean;
+}
+
 /**
  * Render Uno's instructional graphical rhythm blueprint (notation-free):
  * - Unmarked note: solid construction block
@@ -139,11 +158,13 @@ function accentBlockPaths(
 export function renderBlueprint(
   puzzle: CraftPuzzle,
   validation?: ValidationResult | null,
+  { extra = 0, trim = false, described = false, playable = false }: BlueprintOptions = {},
 ): SVGSVGElement {
+  const height = trim ? 130 : BLUEPRINT_HEIGHT;
   const svg = svgEl('svg', {
-    viewBox: `0 0 ${TOTAL_WIDTH} ${BLUEPRINT_HEIGHT}`,
+    viewBox: `${-extra} 0 ${TOTAL_WIDTH + extra} ${height}`,
     class: 'rc-blueprint-svg',
-    role: 'img',
+    role: described ? 'group' : 'img',
     'aria-label': `Target ${puzzle.meter} rhythm blueprint across two measures`,
   });
 
@@ -176,10 +197,10 @@ export function renderBlueprint(
   // Blueprint sheet backing
   svg.append(
     svgEl('rect', {
-      x: 1,
+      x: 1 - extra,
       y: 1,
-      width: TOTAL_WIDTH - 2,
-      height: BLUEPRINT_HEIGHT - 2,
+      width: TOTAL_WIDTH + extra - 2,
+      height: height - 2,
       rx: 10,
       class: 'rc-bp-paper',
     }),
@@ -328,6 +349,7 @@ export function renderBlueprint(
         'data-bp-measure': sym.measure,
         'data-bp-x': x,
         'data-bp-w': w,
+        ...(described ? { role: 'img', 'aria-label': `${formatBeatPosition(sym.measure, sym.localStart, puzzle.meter)}: silence, ${lengthInBeats(sym.duration, puzzle.meter)}` } : {}),
       });
       group.append(
         svgEl('rect', {
@@ -366,6 +388,14 @@ export function renderBlueprint(
       ...(expr?.articulation ? { 'data-bp-articulation': expr.articulation } : {}),
       ...(dyn ? { 'data-bp-dynamic': dyn } : {}),
       ...(explicitDyn ? { 'data-bp-dynamic-change': explicitDyn } : {}),
+      ...(described ? {
+        role: playable ? 'button' : 'img',
+        'aria-label': [
+          `${formatBeatPosition(sym.measure, sym.localStart, puzzle.meter)}: ${lengthInBeats(sym.duration, puzzle.meter)}`,
+          sym.tiedToPrevious && 'tied to the block before', explicitDyn, expr?.articulation,
+        ].filter(Boolean).join(', ') + (playable ? '. Play this note.' : ''),
+      } : {}),
+      ...(playable ? { class: 'rc-bp-block', 'data-bp-id': sym.source.id, tabindex: svg.querySelector('[data-bp-id]') ? -1 : 0 } : {}),
     });
 
     if (isStaccato) {

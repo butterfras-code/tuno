@@ -1,11 +1,36 @@
 /* Melodic mode. Rhythm-only play uses none of these rules: each starts from a melodic element or [data-melody='on']. */
 
 /* --- Setup --- */
-.rc-melody-toggle.ui-control {
+.rc-mode-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.rc-mode-toggle.ui-control {
   min-height: 34px;
   margin-block: -8px;
   padding: 4px 12px;
   font-size: 13px;
+}
+
+/* On a phone the two settings take a line of their own, at finger size. */
+@media (max-width: 679px) {
+  .rc-section-head:has(.rc-mode-toggles) {
+    flex-wrap: wrap;
+  }
+
+  .rc-mode-toggles {
+    flex: 1 1 100%;
+  }
+
+  .rc-mode-toggle.ui-control {
+    flex: 1;
+    min-height: 44px;
+    margin-block: 0;
+    white-space: nowrap;
+  }
 }
 
 .rc-melody-notes {

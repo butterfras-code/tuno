@@ -31,6 +31,7 @@ import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
 import '../tunotes/ui/range-picker.css';
 import '../rhythm-craft/melody.css';
+import '../rhythm-craft/listen.css';
 import './appearance.css';
 import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
 import { createRhythmCraftView } from '../rhythm-craft/view.ts';
