@@ -751,12 +751,12 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       if (pickerShortcut) tug.top.append(pickerShortcut);
       setup.classList.add('tug-layout');
       syncTry();
-    });
+    }, () => {});
     void tugParts().then(({roundOutro}) => {
       if (disposed) return;
       outro = roundOutro({ practice: next => void playNext(next), done: showSetup, change: () => { showSetup(); tug?.focus(); } });
       node.append(outro.node);
-    });
+    }, () => {});
   }
   const startButton = actionButton('cta', practiceLabel(), start);
   const startControl = startInputControl(startButton, answers);

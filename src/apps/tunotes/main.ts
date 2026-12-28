@@ -1,5 +1,5 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
-import { startWithClass, setClassActivity } from '../../shared/classroom/suite.ts';
+import { startWithClass, setClassActivity, needsRefresh } from '../../shared/classroom/suite.ts';
 import { activeRoom, reportStudentStatus } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
 import { isNotesArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
@@ -52,9 +52,13 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const mountingRoom = activeRoom(), mountingRound = mountingRoom?.state?.round;
   if (linked.kind === 'error') { root.append(sharedActivityNotice(linked,notesAdapter)); return () => {}; }
   let session: NotesSession | undefined;
+  let unloading = false;
+  const arcadeParam = new URLSearchParams(location.search).get('game');
   // The setup is drawn once, with Tug in it. Fetch it now, so the older setup never shows first and then jumps.
-  const tugSetup = CHROMATIC_TUG_OPEN && !new URLSearchParams(location.search).has('game') ? tugParts().catch(console.error) : undefined;
-  const suspend = () => { void session?.store.flush(); };
+  const tugSetup = CHROMATIC_TUG_OPEN && !arcadeParam ? tugParts().catch(console.error) : undefined;
+  const arcadeLoad = isNotesArcadeActivity(arcadeParam ?? '') ? import('./ui/arcade-games.ts') : undefined;
+  arcadeLoad?.catch(() => {});
+  const suspend = () => { unloading = true; void session?.store.flush(); };
   window.addEventListener('pagehide', suspend);
   document.addEventListener('freeze', suspend);
   let storage: Storage | undefined;
@@ -89,20 +93,33 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     window.removeEventListener('pagehide', suspend); document.removeEventListener('freeze', suspend);
     return true;
   };
-  const arcade = new URLSearchParams(location.search).get('game');
+  const loadChunk = async <T>(promise: Promise<T>): Promise<T | undefined> => {
+    try { return await promise; }
+    catch (error) {
+      if (!unloading && !cancelled()) {
+        console.error(error);
+        needsRefresh(root, 'This activity didn’t open. Refresh to try again.');
+      }
+      session?.close();
+      window.removeEventListener('pagehide', suspend);
+      document.removeEventListener('freeze', suspend);
+      return undefined;
+    }
+  };
+  const arcade = arcadeParam;
   const room = activeRoom();
   const mode = room && room.role !== 'teacher' ? room.state?.classMode : undefined;
   if (room?.role === 'projector' && room.state?.classMode?.prompt) {
-    const { classRound } = await import('./ui/class-views.ts');
-    if (cancelled()) return () => {};
+    const classViews = await loadChunk(import('./ui/class-views.ts'));
+    if (!classViews || cancelled()) return () => {};
     root.append(home);
-    return cleanup(classRound(home,room));
+    return cleanup(classViews.classRound(home,room));
   }
   if (mode?.mode === 'lobby' && new URLSearchParams(location.search).has('warmup')) {
-    const { mountClassWarmup } = await import('./ui/class-views.ts');
-    if (cancelled()) return () => {};
+    const classViews = await loadChunk(import('./ui/class-views.ts'));
+    if (!classViews || cancelled()) return () => {};
     root.append(home);
-    return cleanup(mountClassWarmup(home, session.store, () => !!room?.state?.classMode?.paused));
+    return cleanup(classViews.mountClassWarmup(home, session.store, () => !!room?.state?.classMode?.paused));
   }
   async function studentRange(name: string, written = false) {
     let range = personalRange(session!.store, written);
@@ -139,10 +156,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       }
     }
     if (cancelled()) return () => {};
-    const { classHotDog } = await import('./ui/class-views.ts');
-    if (cancelled()) return () => {};
+    const classViews = await loadChunk(import('./ui/class-views.ts'));
+    if (!classViews || cancelled()) return () => {};
     root.append(home);
-    const dispose = classHotDog(home, room, range);
+    const dispose = classViews.classHotDog(home, room, range);
     home.append(footer);
     return cleanup(dispose);
   }
@@ -151,15 +168,16 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     const range = await launchRange(mode.notes.ranges[0]!,name);
     if (cancelled()) return () => {};
     if (mode.collective && room) {
-      const { classRound } = await import('./ui/class-views.ts');
-      if (cancelled()) return () => {};
+      const classViews = await loadChunk(import('./ui/class-views.ts'));
+      if (!classViews || cancelled()) return () => {};
       root.append(home);
-      const dispose = classRound(home,room,range);
+      const dispose = classViews.classRound(home,room,range);
       home.append(footer);
       return cleanup(dispose);
     }
-    const { classNoteReference } = await import('./ui/class-views.ts');
-    if (cancelled()) return () => {};
+    const classViews = await loadChunk(import('./ui/class-views.ts'));
+    if (!classViews || cancelled()) return () => {};
+    const { classNoteReference } = classViews;
     const practice = practiceView(session.store,true);
     practice.setActivity(mode.mode);
     practice.loadActivity({...mode.notes, ...(room?.role === 'projector' ? {intro: false} : {}), ranges:[range]});
@@ -213,41 +231,35 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
       return {...notes,source:range.source,notes:range.pool};
     }
     let game: GameView | undefined;
-    switch (arcade) {
-      case 'memory': {
-        const { memoryView } = await import('./ui/arcade-games.ts');
-        if (cancelled()) return () => {};
-        game = await open(arcade,arcadeAdapters.memory,s => memoryView(store,s),
-          (s,r) => ({...s,range:personalNotes(s.range,r)}));
-        break;
-      }
-      case 'hot-dog': {
-        const { hotDogView } = await import('./ui/arcade-games.ts');
-        if (cancelled()) return () => {};
-        game = await open(arcade,arcadeAdapters[arcade],s => hotDogView(store,s),
-          (s,r) => ({...s,seats:s.seats.map(seat => ({...personalNotes(seat,r),instrument:r.source.instrument ?? ''}))}));
-        break;
-      }
-      case 'yard-guard': {
-        const { yardGuardView } = await import('./ui/arcade-games.ts');
-        if (cancelled()) return () => {};
-        game = await open(arcade,yardAdapter,s => yardGuardView(store,s),
-          (s,r) => ({...s, range: s.expansionModel
-            ? captureYardRange(resolveSharedPreset(r.source,true),s.input,s.range.adaptive,s.range.showKeySignature)
-            : {...r,adaptive:s.range.adaptive,showKeySignature:s.range.showKeySignature}}));
-        break;
-      }
-      case 'mutt-merge': {
-        const { doubleWholeView } = await import('./ui/arcade-games.ts');
-        if (cancelled()) return () => {};
-        game = await open(arcade,arcadeAdapters[arcade],doubleWholeView);
-        break;
-      }
-      case 'yard-sweeper': {
-        const { yardSweeperView } = await import('./ui/arcade-games.ts');
-        if (cancelled()) return () => {};
-        game = await open(arcade,arcadeAdapters[arcade],yardSweeperView);
-        break;
+    if (arcade && isNotesArcadeActivity(arcade)) {
+      const games = await loadChunk(arcadeLoad ?? import('./ui/arcade-games.ts'));
+      if (!games || cancelled()) return () => {};
+      switch (arcade) {
+        case 'memory': {
+          game = await open(arcade,arcadeAdapters.memory,s => games.memoryView(store,s),
+            (s,r) => ({...s,range:personalNotes(s.range,r)}));
+          break;
+        }
+        case 'hot-dog': {
+          game = await open(arcade,arcadeAdapters[arcade],s => games.hotDogView(store,s),
+            (s,r) => ({...s,seats:s.seats.map(seat => ({...personalNotes(seat,r),instrument:r.source.instrument ?? ''}))}));
+          break;
+        }
+        case 'yard-guard': {
+          game = await open(arcade,yardAdapter,s => games.yardGuardView(store,s),
+            (s,r) => ({...s, range: s.expansionModel
+              ? captureYardRange(resolveSharedPreset(r.source,true),s.input,s.range.adaptive,s.range.showKeySignature)
+              : {...r,adaptive:s.range.adaptive,showKeySignature:s.range.showKeySignature}}));
+          break;
+        }
+        case 'mutt-merge': {
+          game = await open(arcade,arcadeAdapters[arcade],games.doubleWholeView);
+          break;
+        }
+        case 'yard-sweeper': {
+          game = await open(arcade,arcadeAdapters[arcade],games.yardSweeperView);
+          break;
+        }
       }
     }
     if (cancelled()) { game?.dispose(); return () => {}; }

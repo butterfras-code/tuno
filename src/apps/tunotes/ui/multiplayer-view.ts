@@ -760,7 +760,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
         setupError.textContent = 'Your solo selection is empty. Choose notes here for Player 1.';
         updateSetupSummary();
       }
-    });
+    }, () => { if (!disposed) start.disabled = false; });
   }
   return { node,
     captureActivity: (): NotesActivity => {
