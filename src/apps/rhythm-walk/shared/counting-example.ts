@@ -1,4 +1,4 @@
-import { add, compare, fraction, multiply } from '../../../music/fraction.ts';
+import { add, compare, divide, fraction, multiply } from '../../../music/fraction.ts';
 import type { Fraction } from '../../../music/fraction.ts';
 import { deriveMeasure, duration, score } from '../../../music/measure.ts';
 import type { RhythmEvent, RhythmMeasure } from '../../../music/measure.ts';
@@ -60,6 +60,10 @@ export function countingExample(settings: GenerationSettings) {
     }
     visit(fraction(0), 0, 0);
     visit(fraction(0), 0, 1);
+    // A quarter tied to an eighth follows the dotted choice, even with no dotted notes selected.
+    const tiedDot = !!settings.ties && !policy.compound && settings.ingredients.includes('quarter') && settings.ingredients.includes('eighth');
+    const dotted = options.dotted;
+    options.dotted ||= tiedDot;
     const seen = new Set<string>();
     const bars: RhythmMeasure[] = [];
     let tied = false;
@@ -91,6 +95,13 @@ export function countingExample(settings: GenerationSettings) {
         used += choice.sync;
       }
       const measure = { meter: policy.meter, notes };
+      if (tiedDot && !dotted && !tied) {
+        // Put a quarter just before an eighth on a beat, so the tie shows what the dotted choice does.
+        const events = deriveMeasure(measure).events;
+        const eighth = events.findIndex(e => e.kind === 'note' && e.written.type === 'eighth' && !e.written.timeModification && divide(e.start, fraction(1, 4))[1] === 1);
+        const quarter = events.findIndex((e,i) => i > eighth && e.kind === 'note' && e.written.type === 'quarter');
+        if (eighth >= 0 && quarter >= 0) notes.splice(eighth, 0, ...notes.splice(quarter, 1));
+      }
       if (settings.ties && !tied) {
         const events = deriveMeasure(measure).events;
         const pairs = events.filter((a,i) => {
@@ -98,10 +109,12 @@ export function countingExample(settings: GenerationSettings) {
           return b && [a,b].every(e => e.kind === 'note' && !e.written.timeModification) &&
             !syncopated(a.start, add(a.duration,b.duration), policy.pulse);
         });
-        const pair = pairs.find(a => compare(add(a.duration, events[a.index+1]!.duration), long) >= 0) ?? pairs[0];
+        const total = (a: typeof pairs[number]) => add(a.duration, events[a.index+1]!.duration);
+        const pair = (tiedDot && !dotted ? pairs.find(a => compare(total(a), fraction(3, 8)) === 0) : undefined) ??
+          pairs.find(a => compare(total(a), long) >= 0) ?? pairs[0];
         if (pair) {
           notes[pair.index] = { ...pair.written, tieNext:true };
-          options.long ||= compare(add(pair.duration, events[pair.index+1]!.duration), long) >= 0;
+          options.long ||= tiedDot || compare(total(pair), long) >= 0;
           seen.add('tie'); tied = true;
         }
       }

@@ -32,7 +32,7 @@ export function createHelpPage() {
     'Switching between Counts and Perform keeps your work. Next Exercise starts a new rhythm and clears both answers. Reloading the page also clears your answers.');
   section('Choose a counting style',
     'Open Counting style to choose how to write counts. The example shows what your choices look like. Use the counting sounds your teacher has taught you.',
-    'Subdivide means adding counts inside a long note or rest to help you keep your place. Dotted subdivision does this for dotted notes. Other choices change how rests and connected counts look.',
+    'Subdivide means adding counts inside a long note or rest to help you keep your place. Dotted subdivision does this for dotted notes and for a quarter note tied to an eighth note. Other choices change how rests and connected counts look.',
     'Choose Save changes to use your counting choices in Practice. Answers that still fit are kept; some boxes may need to be filled in again.',
     'Share settings shares your counting choices, including changes you have not saved yet. It does not share your current rhythm. If you opened shared settings, choose Save as my defaults only if you want to keep those choices for next time.');
   section('Keyboard tips',

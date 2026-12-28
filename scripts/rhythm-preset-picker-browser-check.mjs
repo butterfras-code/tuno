@@ -222,6 +222,7 @@ async function checkWorkedAnswers(page) {
     {ingredients:['quarter','sixteenth']},
     {ingredients:['quarter','eighth','dotted-quarter']},
     {ingredients:['quarter'],ties:true},
+    {ingredients:['quarter','eighth'],ties:true},
     {ingredients:['quarter','triplet-eighth']},
     {ingredients:['eighth','dotted-quarter','eighth-rest'],meters:['6/8']},
   ]) {
