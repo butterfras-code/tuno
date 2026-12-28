@@ -19,13 +19,16 @@ const KIND_MINUTES = { preview: 1, quick: 3, 'classroom-only': 4, classroom: 4, 
 export const usualMinutes = kind => KIND_MINUTES[kind] ?? 15;
 const minutes = job => job.estimateMinutes ?? usualMinutes(job.kind);
 
+export const LONGEST_HOLD_MS = 10 * 60_000;
+
 /**
- * Whether a job may start now. With two or more computers, big jobs leave one free, so that a quick check waits for
- * another quick check at most.
+ * How long a job must still wait before it may start; 0 is now. With two or more computers, big jobs leave one free,
+ * so that quick checks do not wait for them. That lasts ten minutes at most: a slow computer must not hold up the rest.
  */
-export function mayStart(job, jobs, computers) {
+export function holdMs(job, jobs, computers, now) {
   const big = item => minutes(item) > 6;
-  return !big(job) || jobs.filter(item => item.status === 'running' && big(item)).length < Math.max(1, computers - 1);
+  if (!big(job) || jobs.filter(item => item.status === 'running' && big(item)).length < Math.max(1, computers - 1)) return 0;
+  return Math.max(0, (Date.parse(job.queuedAt || '') || 0) + LONGEST_HOLD_MS - now);
 }
 
 /** The commit a quick check compares with: the newest one of this branch that passed something wider than a preview. */

@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { createDefaultRunner } from './runner.mjs';
-import { estimateSmartMinutes, inTurn, lastPassedSha, mayStart, usualMinutes, VALID_KINDS } from './turns.mjs';
+import { estimateSmartMinutes, holdMs, inTurn, lastPassedSha, usualMinutes, VALID_KINDS } from './turns.mjs';
 import {
   atomicWriteFile,
   atomicWriteJson,
@@ -653,7 +653,8 @@ export function createVerifydServer({
   }
 
   function scheduleGraceWake(delayMs) {
-    if (graceTimer || closing) return;
+    if (closing) return;
+    clearTimeout(graceTimer); // The newest look at the queue knows the shortest wait.
     graceTimer = setTimeout(() => {
       graceTimer = null;
       void processQueue();
@@ -667,7 +668,11 @@ export function createVerifydServer({
     let shortestWait = null;
 
     for (const job of inTurn(state.jobs)) {
-      if (!mayStart(job, state.jobs, computers())) continue;
+      const held = holdMs(job, state.jobs, computers(), ts);
+      if (held > 0) {
+        shortestWait = shortestWait === null ? held : Math.min(shortestWait, held);
+        continue;
+      }
       if (job.preferRemote && (job.attempts || 0) === 0 && idleRemote) {
         const ageMs = ts - Date.parse(job.queuedAt || '');
         const remaining = Number.isFinite(ageMs) ? remoteClaimGraceMs - ageMs : remoteClaimGraceMs;
@@ -870,7 +875,7 @@ export function createVerifydServer({
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
     }
 
-    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub && mayStart(job, state.jobs, computers())
+    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub && holdMs(job, state.jobs, computers(), ts) === 0
       // A computer that has not been updated yet would fail a kind it does not know.
       && (job.kind !== 'quick' || body.kinds?.includes?.('quick')));
     // Prioritize split legs marked preferRemote before general PR jobs.
