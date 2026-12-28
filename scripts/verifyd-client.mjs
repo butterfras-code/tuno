@@ -229,7 +229,7 @@ export async function runClient(argv = [], {
   if (command === 'enqueue') {
     const git = detectGitContext(cwd);
     const payload = {
-      kind: values.kind || 'preview',
+      kind: values.kind || 'quick',
       branch: values.branch ?? git.branch ?? undefined,
       sha: values.sha ?? git.sha ?? undefined,
       ref: values.ref || undefined,

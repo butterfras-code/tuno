@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { createDefaultRunner } from './runner.mjs';
-import { estimateSmartMinutes, inTurn, usualMinutes } from './turns.mjs';
+import { estimateSmartMinutes, inTurn, lastPassedSha, mayStart, usualMinutes, VALID_KINDS } from './turns.mjs';
 import {
   atomicWriteFile,
   atomicWriteJson,
@@ -25,18 +25,8 @@ import {
   validateEvidenceSegment,
 } from './store.mjs';
 
-export const VALID_KINDS = new Set([
-  'preview',
-  'smart',
-  'browser',
-  'classroom',
-  'full',
-  'dev-train',
-  'verify-only',
-  'classroom-only',
-]);
 
-const REMOTE_ELIGIBLE_KINDS = new Set(['smart', 'browser', 'classroom', 'verify-only', 'classroom-only']);
+const REMOTE_ELIGIBLE_KINDS = new Set(['quick', 'smart', 'browser', 'classroom', 'verify-only', 'classroom-only']);
 const MAX_JSON_BODY = 1024 * 1024;
 const MAX_EVIDENCE_BODY = 5 * 1024 * 1024;
 const DEFAULT_TAIL_BYTES = 16 * 1024;
@@ -324,6 +314,11 @@ export function createVerifydServer({
     return false;
   }
 
+  const computers = () => {
+    const ts = now();
+    return 1 + [...remoteWorkers.values()].filter(worker => worker.status === 'online' && !worker.paused && ts - worker.lastSeenMs <= effectiveLeaseMs).length;
+  };
+
   const snapshot = () => {
     const runningJobs = state.jobs.filter(job => job.status === 'running');
     const remoteRunning = runningJobs.filter(job => job.workerId && job.workerId !== 'local');
@@ -506,7 +501,7 @@ export function createVerifydServer({
   }
 
   async function enqueueJob(input = {}) {
-    const kind = String(input.kind || 'preview');
+    const kind = String(input.kind || 'quick');
     if (!VALID_KINDS.has(kind)) {
       const err = new Error(`Invalid job kind "${kind}". Expected one of: ${[...VALID_KINDS].join(', ')}`);
       err.statusCode = 400;
@@ -672,6 +667,7 @@ export function createVerifydServer({
     let shortestWait = null;
 
     for (const job of inTurn(state.jobs)) {
+      if (!mayStart(job, state.jobs, computers())) continue;
       if (job.preferRemote && (job.attempts || 0) === 0 && idleRemote) {
         const ageMs = ts - Date.parse(job.queuedAt || '');
         const remaining = Number.isFinite(ageMs) ? remoteClaimGraceMs - ageMs : remoteClaimGraceMs;
@@ -697,6 +693,7 @@ export function createVerifydServer({
         }
         activeJob = next;
         activeController = new AbortController();
+        next.base = lastPassedSha(next, state.jobs);
         next.status = 'running';
         next.phase = 'starting';
         next.workerId = 'local';
@@ -873,7 +870,9 @@ export function createVerifydServer({
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
     }
 
-    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub);
+    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub && mayStart(job, state.jobs, computers())
+      // A computer that has not been updated yet would fail a kind it does not know.
+      && (job.kind !== 'quick' || body.kinds?.includes?.('quick')));
     // Prioritize split legs marked preferRemote before general PR jobs.
     const next = candidates.find(job => job.preferRemote) ?? candidates[0] ?? null;
     if (!next) {
@@ -881,6 +880,7 @@ export function createVerifydServer({
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
     }
 
+    next.base = lastPassedSha(next, state.jobs);
     next.status = 'running';
     next.phase = 'claimed';
     next.workerId = worker.id;

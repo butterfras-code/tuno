@@ -12,7 +12,8 @@ import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { keepFailureLogs, parseValidationProgress } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
-import { inTurn } from '../scripts/verifyd/turns.mjs';
+import { changedSince, quickChecks } from '../scripts/verifyd/quick.mjs';
+import { inTurn, lastPassedSha, mayStart } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
 
@@ -902,14 +903,14 @@ test('opportunistic parallel splitting of dev-train stamps lastGreenDev only whe
   await waitFor(() => daemon.getState().activeJob === null);
   assert.equal(daemon.getState().lastGreenDev.sha, '2'.repeat(40));
 
-  // Two independent PR smart jobs run in parallel (desktop + remote worker).
-  const pr1 = await daemon.enqueueJob({ kind: 'smart', branch: 'pr/1', sha: '4'.repeat(40) });
-  const pr2 = await daemon.enqueueJob({ kind: 'smart', branch: 'pr/2', sha: '5'.repeat(40) });
+  // Two independent PR jobs run in parallel (desktop + remote worker).
+  const pr1 = await daemon.enqueueJob({ kind: 'quick', branch: 'pr/1', sha: '4'.repeat(40) });
+  const pr2 = await daemon.enqueueJob({ kind: 'quick', branch: 'pr/2', sha: '5'.repeat(40) });
   await waitFor(() => localGates.has(pr1.jobId));
   const claimPr2 = await (await fetch(`${base}/api/workers/claim`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ workerId: 'laptop-split', name: 'Laptop Split' }),
+    body: JSON.stringify({ workerId: 'laptop-split', name: 'Laptop Split', kinds: ['quick'] }),
   })).json();
   assert.equal(claimPr2.job.id, pr2.jobId);
   assert.equal(daemon.getState().activeJobs.length, 2);
@@ -1147,10 +1148,10 @@ test('a restart keeps the queue, runs an interrupted job again and leaves anothe
   const options = { host: '127.0.0.1', port: 0, home, evidenceStore, previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null };
   const first = createVerifydServer({ ...options, runner: (job, { signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve({ status: 'cancelled' }))) });
   const srv1 = await first.start();
-  await first.enqueueJob({ kind: 'browser', branch: 'one', sha: '1'.repeat(40) });
+  await first.enqueueJob({ kind: 'classroom', branch: 'one', sha: '1'.repeat(40) });
   await waitFor(() => first.getState().activeJob?.branch === 'one');
-  await first.enqueueJob({ kind: 'browser', branch: 'two', sha: '2'.repeat(40) });
-  await first.enqueueJob({ kind: 'browser', branch: 'three', sha: '3'.repeat(40) });
+  await first.enqueueJob({ kind: 'classroom', branch: 'two', sha: '2'.repeat(40) });
+  await first.enqueueJob({ kind: 'classroom', branch: 'three', sha: '3'.repeat(40) });
   const post = (srv, path, body) => fetch(new URL(path, srv.dashboardUrl), { method: 'POST', body: JSON.stringify(body) });
   const claimed = (await (await post(srv1, '/api/workers/claim', { workerId: 'lap' })).json()).job;
   assert.equal(claimed.branch, 'two');
@@ -1199,4 +1200,75 @@ test('a commit with older check scripts runs as many checks as the computer allo
   })).stdout.trim();
   assert.equal(await run(root), '8 8 undefined');
   assert.match(await run('/elsewhere'), /^3 6 /);
+});
+
+test('quick runs a few close checks, never the ones that must run alone', () => {
+  const many = Array.from({ length: 20 }, (_, i) => `c${String(i).padStart(2, '0')}`);
+  const selected = { checks: many, closest: ['c05', 'c06'], sources: { direct: ['c09'], evidence: ['c10', 'c11', 'c12'] } };
+  assert.deepEqual(quickChecks(selected, { own: ['c07', 'not-selected'], alone: new Set(['c06']) }), ['c09', 'c07', 'c05', 'c10']);
+  assert.deepEqual(quickChecks({ ...selected, closest: [], sources: { direct: [], evidence: [] } }), many.slice(0, 4), 'a broad change still gets a sample');
+  assert.equal(quickChecks({ ...selected, closest: many }).length, 8);
+  assert.deepEqual(quickChecks({ checks: [], closest: [], sources: { direct: [], evidence: [] } }), []);
+});
+
+test('quick looks at what the branch changed since its last pass, not at what dev brought in', async t => {
+  const dir = makeTempDir(t);
+  const git = async (...args) => (await execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir })).stdout.trim();
+  const commit = async file => { writeFileSync(join(dir, file), file); await git('add', '-A'); await git('commit', '-qm', file); return git('rev-parse', 'HEAD'); };
+  await git('init', '-q', '-b', 'dev');
+  const start = await commit('start');
+  await git('checkout', '-qb', 'feature');
+  const first = await commit('mine-1');
+  await git('checkout', '-q', 'dev');
+  await git('update-ref', 'refs/remotes/origin/dev', await commit('theirs'));
+  await git('checkout', '-q', 'feature');
+  await git('merge', '-q', '--no-edit', 'dev');
+  await commit('mine-2');
+  assert.deepEqual(changedSince(dir, first).files, ['mine-2']);
+  assert.deepEqual(changedSince(dir).files, ['mine-1', 'mine-2']);
+  assert.deepEqual(changedSince(dir, 'f'.repeat(40)).files, ['mine-1', 'mine-2'], 'an unknown commit means the whole branch');
+  assert.ok(start);
+
+  const job = (sha, minute, more) => ({ branch: 'feature', kind: 'quick', status: 'passed', sha, queuedAt: new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString(), ...more });
+  const jobs = [job('d', 4, { status: 'failed' }), job('p', 3, { kind: 'preview' }), job('b', 2, { kind: 'smart' }), job('a', 1), job('x', 5, { branch: 'other' })];
+  assert.equal(lastPassedSha({ branch: 'feature', sha: 'new' }, jobs), 'b');
+  assert.equal(lastPassedSha({ branch: 'feature', sha: 'b' }, jobs), 'a');
+  assert.equal(lastPassedSha({ branch: 'third', sha: 'new' }, jobs), null);
+});
+
+test('big jobs leave one computer free for quick ones, and an older helper is not given a quick job', async t => {
+  const running = { kind: 'smart', status: 'running' };
+  assert.equal(mayStart({ kind: 'smart' }, [running], 2), false);
+  assert.equal(mayStart({ kind: 'quick' }, [running], 2), true);
+  assert.equal(mayStart({ kind: 'smart', estimateMinutes: 4 }, [running], 2), true);
+  assert.equal(mayStart({ kind: 'smart' }, [], 1), true);
+
+  const gates = new Map(), bases = new Map();
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null,
+    runner: (job, { signal }) => new Promise(resolve => {
+      bases.set(job.sha[0], job.base);
+      gates.set(job.sha[0], () => resolve({ status: 'passed', sha: job.sha }));
+      signal.addEventListener('abort', () => resolve({ status: 'cancelled' }));
+    }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const claim = async body => (await (await fetch(new URL('/api/workers/claim', srv.dashboardUrl), { method: 'POST', body: JSON.stringify({ workerId: 'lap', ...body }) })).json()).job;
+  assert.equal(await claim({}), null);
+  await daemon.enqueueJob({ kind: 'smart', branch: 'one', sha: '1'.repeat(40) });
+  await waitFor(() => gates.has('1'));
+  await daemon.enqueueJob({ kind: 'smart', branch: 'two', sha: '2'.repeat(40) });
+  assert.equal(await claim({ kinds: ['smart', 'quick'] }), null, 'the second computer stays free');
+  await daemon.enqueueJob({ branch: 'three', sha: '3'.repeat(40) });
+  assert.equal(await claim({}), null, 'this helper does not know quick');
+  assert.equal((await claim({ kinds: ['smart', 'quick'] })).branch, 'three', 'quick is what you get without a kind');
+  gates.get('1')();
+  await waitFor(() => gates.has('2'));
+  gates.get('2')();
+  await waitFor(() => daemon.getState().activeJob?.branch !== 'two');
+  await daemon.enqueueJob({ kind: 'quick', branch: 'two', sha: '4'.repeat(40) });
+  await waitFor(() => gates.has('4'));
+  assert.equal(bases.get('4'), '2'.repeat(40));
+  gates.get('4')();
 });
