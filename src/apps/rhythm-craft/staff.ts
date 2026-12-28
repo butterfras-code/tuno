@@ -50,7 +50,7 @@ export interface TieGeometry {
 
 const ns = 'http://www.w3.org/2000/svg';
 
-function svgEl<K extends keyof SVGElementTagNameMap>(
+export function svgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Record<string, string | number>,
 ): SVGElementTagNameMap[K] {
@@ -148,7 +148,7 @@ function isShortNote(ev: PlacedEvent): boolean {
   return ev.kind === 'note' && (ev.type === 'eighth' || ev.type === '16th');
 }
 
-function groupBeamRuns(
+export function groupBeamRuns(
   events: readonly PlacedEvent[],
   pulse: Fraction,
 ): readonly (readonly PlacedEvent[])[] {
@@ -196,11 +196,12 @@ function appendSingleFlags(group: SVGGElement, type: 'eighth' | '16th', sx: numb
   }
 }
 
-function renderPlacedRest(nx: number, type: PlacedEvent['type']): SVGElement {
+/** `y` is the line a whole rest hangs from or a half rest sits on, and the middle of the others. */
+export function renderPlacedRest(nx: number, type: PlacedEvent['type'], y = STAFF_Y, scale = 0.62): SVGElement {
   if (type === 'whole' || type === 'half') {
     return svgEl('rect', {
       x: nx - 8,
-      y: type === 'whole' ? STAFF_Y : STAFF_Y - 6.5,
+      y: type === 'whole' ? y : y - 6.5,
       width: 16,
       height: 6.5,
       fill: 'currentColor',
@@ -209,7 +210,7 @@ function renderPlacedRest(nx: number, type: PlacedEvent['type']): SVGElement {
   }
   if (type === 'eighth' || type === '16th') {
     const g = svgEl('g', {
-      transform: `translate(${nx} ${STAFF_Y}) scale(0.62)`,
+      transform: `translate(${nx} ${y}) scale(${scale})`,
     });
     if (type === '16th') {
       g.append(
@@ -235,7 +236,7 @@ function renderPlacedRest(nx: number, type: PlacedEvent['type']): SVGElement {
   }
   return svgEl('path', {
     d: 'M -4 -26 L 9 -12 L 0 -2 L 10 12 C -7 4 -12 16 -2 24 C -22 17 -16 0 0 4 L -12 -10 L -4 -18 Z',
-    transform: `translate(${nx} ${STAFF_Y}) scale(0.62)`,
+    transform: `translate(${nx} ${y}) scale(${scale})`,
     fill: 'currentColor',
     'data-rest': 'quarter',
   });

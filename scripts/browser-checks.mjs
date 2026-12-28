@@ -105,6 +105,7 @@ export const browserChecks = [
   { file: 'yard-sweeper-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-craft-audio-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'rhythm-craft-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'rhythm-craft-melody-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-memory-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'piano-keys-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-entry-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

@@ -59,7 +59,7 @@ function blockHeightFor(dynamic: DynamicMark | undefined, dynamicsEnabled: boole
   return Math.round(MAX_BLOCK_HEIGHT * ratio);
 }
 
-function tieFastener(x: number, bottom: number, blockHeight: number): SVGGElement {
+export function tieFastener(x: number, bottom: number, blockHeight: number): SVGGElement {
   const width = 22;
   const height = blockHeight * 0.4;
   const left = x - width / 2;
@@ -75,7 +75,7 @@ function tieFastener(x: number, bottom: number, blockHeight: number): SVGGElemen
   return strap;
 }
 
-function drawStaccato(x: number, y: number, width: number, height: number): SVGGElement {
+export function drawStaccato(x: number, y: number, width: number, height: number): SVGGElement {
   const block = svgEl('g', {});
   const radius = 4;
   const endOfSound = x + width * 0.46;

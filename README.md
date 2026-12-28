@@ -116,7 +116,7 @@ On Coloring Pages, choose **Download all pages** for the complete packet, select
 | Yard Guard | `/notes/?game=yard-guard` | `yard-guard-browser-check.mjs` |
 | Mutt Merge | `/notes/?game=mutt-merge` | `double-whole-browser-check.mjs` |
 | Yard Sweeper | `/notes/?game=yard-sweeper` | `yard-sweeper-browser-check.mjs` |
-| Rhythm Craft | `/rhythm/?game=rhythm-craft` | `rhythm-craft-browser-check.mjs` |
+| Rhythm Craft | `/rhythm/?game=rhythm-craft` | `rhythm-craft-browser-check.mjs`, `rhythm-craft-melody-browser-check.mjs` |
 
 `src/shared/classroom/activities.ts` owns the game URLs and supported class activities. `src/site/main.ts` renders the launcher and Arcade; `scripts/suite-build.mjs` emits their entry pages. tuNotes game views live under `src/apps/tunotes/ui/`; Rhythm Craft lives under `src/apps/rhythm-craft/`. Run a focused registered check with, for example, `npm run test:browser -- --check hot-dog-browser-check.mjs --engine chromium`.
 

@@ -8,6 +8,7 @@ import { createTimeline } from '../../music/rhythm.ts';
 import { scheduleClick } from '../../shared/audio/click.ts';
 import { activityClickSettings } from '../../shared/audio/click-preferences.ts';
 import { createToneSource } from '../../shared/audio/tone.ts';
+import { writtenToConcert } from '../tunotes/domain/presets.ts';
 import { measureOffset, placedEventDuration, type CraftPuzzle, type DynamicMark, type EventExpression, type WorkspaceState } from './model.ts';
 
 export { TONE_SOUNDS };
@@ -17,6 +18,8 @@ export interface PlaybackAttack {
   duration: Fraction;
   readonly articulation?: EventExpression['articulation'];
   readonly segments: PlaybackSegment[];
+  /** Sounding pitch as a MIDI note, in melodic mode. A rhythm-only attack has none. */
+  readonly concert?: number;
   staccato: boolean;
 }
 export interface PlaybackPlan { readonly attacks: readonly PlaybackAttack[]; readonly length: Fraction }
@@ -27,10 +30,11 @@ export function craftPlaybackPlan(puzzle: CraftPuzzle, workspace?: WorkspaceStat
   const events = workspace ? workspace.events.map(event => ({
     id: event.id, kind: event.kind,
     start: add(measureOffset(puzzle.score, event.measure), event.start),
-    duration: placedEventDuration(event), expression: event,
+    duration: placedEventDuration(event), expression: event as EventExpression, pitch: event.pitch,
   })) : derived.symbols.map(symbol => ({
     id: symbol.source.id, kind: symbol.source.kind, start: symbol.start,
     duration: symbol.duration, expression: puzzle.expressions[symbol.source.id] ?? {},
+    pitch: puzzle.melody?.pitches[symbol.source.id],
   }));
   events.sort((a, b) => compare(a.start, b.start));
   const ties = workspace ? new Map(workspace.ties.map(tie => [tie.fromId, tie.toId])) :
@@ -50,7 +54,8 @@ export function craftPlaybackPlan(puzzle: CraftPuzzle, workspace?: WorkspaceStat
         attack.segments.push(segment);
         attack.staccato = event.expression.articulation === 'staccato';
       } else attacks.push({ start: event.start, duration: event.duration,
-        articulation: event.expression.articulation, segments: [segment], staccato: event.expression.articulation === 'staccato' });
+        articulation: event.expression.articulation, segments: [segment], staccato: event.expression.articulation === 'staccato',
+        ...(puzzle.melody && event.pitch ? { concert: writtenToConcert(event.pitch, puzzle.melody.range.transpose) } : {}) });
     }
     previous = event;
   }
@@ -83,7 +88,9 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
     const onset = start + seconds(attack.start);
     // Balanced F3/F4 octaves share one envelope; split the existing level so
     // adding the second pitch preserves playback headroom and dynamics.
-    const sources = [53, 65].map(note => createToneSource(context, noteFrequency(note), sound, gain, { startTime: onset, bloom: false }));
+    // A melody sounds its one written pitch at concert pitch, with the whole level.
+    const notes = attack.concert === undefined ? [53, 65] : [attack.concert];
+    const sources = notes.map(note => createToneSource(context, noteFrequency(note), sound, gain, { startTime: onset, bloom: false }));
     const last = attack.segments.at(-1)!;
     const end = start + seconds(add(last.start, last.duration)) -
       (attack.staccato ? seconds(last.duration) * 0.54 : 0);
@@ -91,7 +98,7 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
     gain.gain.setValueAtTime(0, onset);
     for (const [i, segment] of attack.segments.entries()) {
       const time = start + seconds(segment.start);
-      const level = levels[segment.dynamic] / 2;
+      const level = levels[segment.dynamic] / notes.length;
       if (i === 0) {
         const accented = attack.articulation === 'accent';
         const peak = level * (accented ? 3 : 1);
@@ -105,7 +112,7 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
         }
       } else gain.gain.linearRampToValueAtTime(level, time + 0.004);
     }
-    gain.gain.setValueAtTime(levels[last.dynamic] / 2, end - release);
+    gain.gain.setValueAtTime(levels[last.dynamic] / notes.length, end - release);
     gain.gain.linearRampToValueAtTime(0, end);
     let remaining = sources.length;
     for (const source of sources) {
