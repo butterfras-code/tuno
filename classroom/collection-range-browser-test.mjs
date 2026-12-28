@@ -83,7 +83,7 @@ try {
   const summary = teacher.locator('.teacher-launch-summary');
   await btn(teacher, 'Demo on my screen').click(); await btn(teacher, 'Show demo on projector').click();
   await wall.waitForFunction(notes => window.view?.classMode?.projectorDemo?.settings.ranges[0].pool.join(' ') === notes, whole);
-  await wall.frameLocator('iframe').locator('body').waitFor(); await wall.screenshot({ path: new URL('projector-demo.png', output).pathname });
+  await wall.frameLocator('iframe').getByText('individual notes chosen').or(wall.frameLocator('iframe').locator('.staff .notehead')).first().waitFor(); await wall.screenshot({ path: new URL('projector-demo.png', output).pathname });
   await teacher.evaluate(() => socket.send(JSON.stringify({ action: 'clearProjectorDemo', round: view.round })));
   await btn(teacher, 'Live together').click(); await summary.filter({ hasText: 'C4–C5' }).waitFor();
   assert.equal(await btn(teacher, 'Start with class').isDisabled(), false); await teacher.screenshot({ path: new URL('teacher-start.png', output).pathname });
