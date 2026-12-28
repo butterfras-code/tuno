@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
-import { keepFailureLogs, parseValidationProgress } from '../scripts/verifyd/runner.mjs';
+import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
 import { changedSince, quickChecks } from '../scripts/verifyd/quick.mjs';
@@ -1299,4 +1299,57 @@ test('a big job held for a free computer starts after the longest hold', async t
   clock += 100;
   await daemon.enqueueJob({ kind: 'preview', branch: 'wake', sha: '3'.repeat(40) });
   await waitFor(() => started.includes('held'));
+});
+
+test('a job waits for a stopped one to leave the folder, and ends what will not go', { skip: !existsSync('/proc/self/cwd') }, async t => {
+  const dir = makeTempDir(t), outside = makeTempDir(t);
+  const start = async (cwd, script) => {
+    const child = spawn(process.execPath, ['-e', script + ";console.log('ready')"], { cwd, stdio: ['ignore', 'pipe', 'ignore'] });
+    t.after(() => child.kill('SIGKILL'));
+    await new Promise(resolve => child.stdout.once('data', resolve));
+    return child;
+  };
+  const bystander = await start(outside, 'setInterval(()=>{},1000)');
+  await waitUntilUnused(dir);
+  const leaving = await start(dir, "setTimeout(()=>{require('fs').writeFileSync('last','x')},300)");
+  await waitUntilUnused(dir);
+  assert.ok(existsSync(join(dir, 'last')), 'it finished by itself');
+  assert.equal(leaving.signalCode, null);
+  const stubborn = await start(dir, "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)");
+  const ended = new Promise(resolve => stubborn.once('exit', (code, signal) => resolve(signal)));
+  await waitUntilUnused(dir, { graceMs: 150 });
+  assert.equal(await ended, 'SIGKILL');
+  assert.equal(bystander.exitCode ?? bystander.signalCode, null, 'other folders are left alone');
+});
+
+test('replacing a running job does not fail the next one', { skip: !existsSync('/proc/self/cwd') }, async t => {
+  const repo = makeTempDir(t), home = makeTempDir(t);
+  const git = async (...args) => (await execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo })).stdout.trim();
+  await git('init', '-q', '-b', 'dev');
+  mkdirSync(join(repo, 'node_modules/.bin'), { recursive: true });
+  writeFileSync(join(repo, 'node_modules/.bin/esbuild'), '');
+  writeFileSync(join(repo, 'package-lock.json'), '{}');
+  // The build leaves a process behind that keeps making and removing files, as stopping browser checks do.
+  writeFileSync(join(repo, 'churn.mjs'), "import{mkdirSync,rmSync,writeFileSync}from'node:fs';const end=Date.now()+1500;while(Date.now()<end)for(let i=0;i<40;i++){mkdirSync(`runs/${i}/a`,{recursive:true});writeFileSync(`runs/${i}/a/f`,'x');rmSync(`runs/${i}`,{recursive:true})}writeFileSync(process.argv[2],'done')");
+  writeFileSync(join(repo, 'build.mjs'), "import{spawn}from'node:child_process';spawn(process.execPath,['churn.mjs',process.env.CHURN],{detached:true,stdio:'ignore'}).unref();console.log('up');setInterval(()=>{},1000)");
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { 'build:official': 'node build.mjs' } }));
+  await git('add', '-Af');
+  await git('commit', '-qm', 'one');
+  const one = await git('rev-parse', 'HEAD');
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { 'build:official': 'node -e 0' } }));
+  await git('commit', '-qam', 'two');
+  const two = await git('rev-parse', 'HEAD');
+  process.env.CHURN = join(home, 'churned');
+  t.after(() => { delete process.env.CHURN; });
+  const { createHash } = await import('node:crypto');
+  writeFileSync(join(home, 'worktree-deps.json'), JSON.stringify({ rootLock: createHash('sha256').update('{}').digest('hex') }));
+  const run = createDefaultRunner({ repoPath: repo, home, evidenceStore: makeTempDir(t, 'ev-') });
+  const stop = new AbortController();
+  const first = run({ id: 'one', kind: 'preview', sha: one, slug: 'x' }, { signal: stop.signal });
+  await waitFor(() => existsSync(join(home, 'worktree/runs')));
+  stop.abort();
+  assert.equal((await first).status, 'cancelled');
+  const second = await run({ id: 'two', kind: 'preview', sha: two, slug: 'x' }, {});
+  assert.deepEqual([second.status, second.error], ['passed', undefined]);
+  assert.ok(existsSync(join(home, 'churned')), 'the leftover was allowed to finish');
 });

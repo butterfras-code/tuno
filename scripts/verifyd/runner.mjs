@@ -1,7 +1,8 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { RELEASE_RUNNERS } from '../verification-runner.mjs';
 import { atomicWriteJson } from './store.mjs';
@@ -270,6 +271,25 @@ function runCommand(command, args, { cwd, env, logFile, signal, onLogChunk }) {
   });
 }
 
+/**
+ * Waits until nothing runs inside `dir`. A cancelled job's checks take a moment to stop after the job itself has, and
+ * still write files that the next job is clearing away. Whatever remains after `graceMs` is ended.
+ */
+export async function waitUntilUnused(dir, { graceMs = 8000 } = {}) {
+  if (!existsSync('/proc/self/cwd') || !existsSync(dir)) return;
+  const root = realpathSync(dir), started = Date.now();
+  const inside = () => readdirSync('/proc').filter(pid => {
+    if (!/^\d+$/.test(pid) || Number(pid) === process.pid) return false;
+    try { const cwd = readlinkSync(`/proc/${pid}/cwd`); return cwd === root || cwd.startsWith(root + sep); } catch { return false; }
+  });
+  for (let left = inside(); left.length; left = inside()) {
+    const waited = Date.now() - started;
+    if (waited > graceMs + 5000) throw new Error(`The previous job is still running (processes ${left.join(', ')})`);
+    if (waited > graceMs) for (const pid of left) try { process.kill(Number(pid), 'SIGKILL'); } catch { /* Just ended. */ }
+    await delay(100);
+  }
+}
+
 /** Jobs can test commits from before an option existed. */
 function supportsOption(filePath, option) {
   if (!existsSync(filePath)) return false;
@@ -476,6 +496,7 @@ export function createDefaultRunner({
       sha = resolveCommitSha(job);
       if (ghStatus) reportGithubStatus({ repoSlug: ghRepoSlug, sha, state: 'pending', description: `Running ${job.kind}`, targetUrl: job.dashboardUrl });
 
+      await waitUntilUnused(worktreeDir);
       prepareWorktree(sha, logFile);
       const deps = await ensureDependencies(job.kind, env, logFile, signal, onLogChunk);
       if (deps.cancelled) return { status: 'cancelled', sha, elapsedMs: Date.now() - startedAt };
