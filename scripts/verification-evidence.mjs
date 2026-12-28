@@ -12,7 +12,8 @@ export const MAX_AGE_DAYS = 14;
 const KEEP = 12;
 const recorder = new URL('./verification-trace.mjs', import.meta.url).href;
 const defaultStore = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tuno-verification-evidence');
-// Settings of the scheduler itself. Any other TUNO_ setting changes what a check does, so its result is not saved.
+// Settings of the scheduler itself. So are all TUNO_VERIFYD_ settings, which only say where the background service is and
+// how to reach it (docs/verification-daemon.md). Any other TUNO_ setting changes what a check does, so its result is not saved.
 const ordinary = new Set(['TUNO_BROWSER', 'TUNO_FAILURE_DIR', 'TUNO_SCREENSHOTS', 'TUNO_VERIFICATION_CHECKOUT', 'TUNO_EVIDENCE', 'TUNO_SHARD', 'TUNO_TRACE', 'TUNO_TRACE_ROOT']);
 const hash = value => createHash('sha256').update(value).digest('hex');
 
@@ -77,7 +78,7 @@ export function readTrace(directory) {
 export class Evidence {
   constructor({ root = process.cwd(), store, reuse = false, env = process.env, now = Date.now } = {}) {
     Object.assign(this, { root, store: store ?? env.TUNO_EVIDENCE ?? defaultStore, reuse, now });
-    this.off = Object.keys(env).some(name => (name.startsWith('TUNO_') && !ordinary.has(name)) || name === 'COUNT_WRITING_URL');
+    this.off = Object.keys(env).some(name => (name.startsWith('TUNO_') && !name.startsWith('TUNO_VERIFYD_') && !ordinary.has(name)) || name === 'COUNT_WRITING_URL');
     this.options = env.NODE_OPTIONS;
     this.setup = hash(JSON.stringify([FORMAT, process.version, process.platform, process.arch, env.TZ ?? '', env.LANG ?? '', existsSync(join(root, 'package-lock.json')) ? hash(readFileSync(join(root, 'package-lock.json'))) : '']));
     this.prints = fingerprints(root);

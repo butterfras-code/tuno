@@ -144,3 +144,11 @@ test('unvisited ESM chunk hash changes keep cache valid while visited chunks and
   write('extra/runtime.js', 'export const r = 2;');
   assert.equal(new Evidence({ root, store, reuse: true, env: {} }).find(extraJob).pass, undefined, 'extraFiles edit must invalidate cache');
 });
+
+test('the background service’s own settings do not stop results from being saved', async t => {
+  const { run } = project(t), settings = { TUNO_VERIFYD_URL: 'http://127.0.0.1:7777', TUNO_VERIFYD_TOKEN: 'secret' };
+  assert.equal((await run({ settings })).reused, undefined);
+  assert.ok((await run({ settings })).reused);
+  assert.ok((await run()).reused, 'a run by hand can use it too');
+  assert.equal((await run({ settings: { ...settings, TUNO_HOSTED: 'elsewhere' } })).reused, undefined, 'a setting that changes a check still counts');
+});
