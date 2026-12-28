@@ -371,7 +371,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     return JSON.stringify(getEffectiveConfig().config) + (range ? rangeDigest(range) : '') + (listenFirst ? 'listen' : '');
   }
   function makePuzzle(): CraftPuzzle {
-    const rhythm = generateCraftPuzzle(getEffectiveConfig().config);
+    const rhythm = generateCraftPuzzle(getEffectiveConfig().config, Math.random, { clearDynamics: listenFirst });
     const range = melody.enabled ? notes?.range() : undefined;
     return range ? withMelody(rhythm, range) : rhythm;
   }

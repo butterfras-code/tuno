@@ -63,6 +63,16 @@ The ear is judged by what sounds, and completion still uses the existing exact c
 
 The game recognizes the musical relationship a student has shown. It does not ask whether they meant it or guessed it (P15). An earlier version wanted an opening run of three notes and paid nothing for a sketch on one line. Both rules are gone: they mostly missed beginners with few pitches.
 
+### Dynamics by ear
+
+At one volume, a low note sounds softer than a high one. Estimated from A-weighting, the bottom of an octave is about 5 dB softer than the top for a trumpet and 9 dB for a tuba. On small speakers it can reach 10 dB. A step between neighboring dynamics was only about 4 dB, so a student could listen well and still be marked wrong.
+
+- **Every step now doubles the level (6 dB).** *mf* is unchanged. This applies to all Rhythm Craft playback.
+- **A Listen First puzzle never has neighboring dynamics.** The pairs are *p* and *mf*, *mp* and *f*, or *p* and *f*, at least 12 dB apart. Four levels leave no room for three, so a third mark returns to the first.
+- The palette shows both marks, so the question is which part is louder, not how loud *mp* is. Ordinary puzzles still use every pair, because the blueprint shows them.
+
+Playback does not try to correct loudness by pitch. The speaker, headphones and volume setting are unknown. Bringing out low notes is a playing skill to teach on an instrument.
+
 ### Every Submit is checked and paid
 
 Submit compares the whole construction with the target, pays whatever is new and explains it. The build can be incomplete or wrong. Opening a layer for the first time and moving to another puzzle do the same check, so nothing is lost by asking for help.
@@ -152,6 +162,7 @@ The palette holds exactly the pieces of the answer. Before a layer opens, it tel
 - For fading (#148), the base reward stays equal and listening on one's own earns the bonus.
 - A student can roll the blueprint back up. That restores no bonus.
 - The palette keeps the exact pieces.
+- Dynamics stay by ear, with a wider range and no neighboring levels in a puzzle.
 - Every Submit recognizes partial mastery. The principle is in the canon as P15 and applies to the whole suite.
 
 ## Open questions
@@ -159,6 +170,8 @@ The palette holds exactly the pieces of the answer. Before a layer opens, it tel
 1. Do students play the target once more before they reveal? That is the test of the whole idea.
 2. After a Submit, can a sixth grader say what was right, what it earned and what to try, without help?
 3. Do students read the gold as “right”, or do they need the key?
+4. Is *p* still easy to hear on a Chromebook in a real classroom?
+5. A placed note sounds wherever a drag pauses. Do students predict first, or slide until it matches? Sounding only on release would ask for a guess.
 
 ## Checks
 

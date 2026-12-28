@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
+import { craftConfigForPreset, defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
 import { generateCraftPuzzle } from '../src/apps/rhythm-craft/generator.ts';
 import {
   byEar, checkHeadline, describeParts, earBonus, newParts, nextDisclosure, nextStep, rightParts, soundsAlike,
@@ -10,6 +10,7 @@ import { loadListenFirst } from '../src/apps/rhythm-craft/listen-settings.ts';
 import { validateMelody } from '../src/apps/rhythm-craft/melody-check.ts';
 import { generateMelody, rangeFromPreset, withMelody, type MelodyRange } from '../src/apps/rhythm-craft/melody.ts';
 import type { CraftPuzzle, PlacedEvent, WorkspaceState } from '../src/apps/rhythm-craft/model.ts';
+import { levels } from '../src/apps/rhythm-craft/playback.ts';
 import { totalMaterialCount } from '../src/apps/rhythm-craft/sharing.ts';
 import { validatePuzzle } from '../src/apps/rhythm-craft/validator.ts';
 import { chromatic, diatonic, parsePitch } from '../src/apps/tunotes/domain/notation.ts';
@@ -294,4 +295,23 @@ test('Uno leads with what is new, then with what is still right', () => {
   assert.equal(checkHeadline(more, all, first), '5 more rhythms and 5 pitches by ear!');
   assert.equal(checkHeadline([], three, first), 'You have 3 rhythms and 2 pitches right.');
   assert.doesNotMatch(checkHeadline([], [], []), /\d|0|wrong/);
+});
+
+test('by ear, a puzzle never has neighboring dynamics, whatever the level and meter', () => {
+  const order = ['p', 'mp', 'mf', 'f'], pairs = new Set<string>();
+  let three = 0;
+  for (const preset of ['uno-3', 'uno-5', 'uil-4'] as const) for (let seed = 1; seed <= 150; seed++) {
+    const puzzle = generateCraftPuzzle(craftConfigForPreset(preset), seeded(seed * 31), { clearDynamics: true });
+    const marks = Object.values(puzzle.expressions).flatMap(mark => mark.dynamic ?? []), used = [...new Set(marks)].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    assert.ok(used.length <= 2, marks.join());
+    if (used.length === 2) { assert.ok(order.indexOf(used[1]!) - order.indexOf(used[0]!) > 1, marks.join()); pairs.add(used.join()); }
+    if (marks.length === 3) three++;
+  }
+  assert.deepEqual([...pairs].sort(), ['mp,f', 'p,f', 'p,mf']);
+  assert.ok(three > 0);
+});
+
+test('dynamics are clearly apart, and an accented f does not clip', () => {
+  assert.ok(levels.mp / levels.p >= 2 && levels.mf / levels.mp >= 2 && levels.f / levels.mf >= 2);
+  assert.ok(levels.f * 3 < 1);
 });

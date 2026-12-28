@@ -62,7 +62,9 @@ export function craftPlaybackPlan(puzzle: CraftPuzzle, workspace?: WorkspaceStat
   return { attacks, length: derived.length };
 }
 
-const levels: Record<DynamicMark, number> = { p: 0.055, mp: 0.09, mf: 0.14, f: 0.21 };
+/** Each dynamic doubles the one below it (6 dB), so a change is easy to hear. An accented f, at three times its level,
+ * still leaves headroom. */
+export const levels: Record<DynamicMark, number> = { p: 0.035, mp: 0.07, mf: 0.14, f: 0.28 };
 /** Tempo is the grouped pulse: a dotted quarter in 6/8, otherwise a quarter. */
 export function playbackSeconds(value: Fraction, meter: CraftPuzzle['meter'], bpm: number): number {
   return toNumber(value) / (meter === '6/8' ? 3 / 8 : 1 / 4) * 60 / bpm;

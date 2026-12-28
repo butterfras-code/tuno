@@ -89,11 +89,16 @@ function generateExpressions(
   rhythmScore: RhythmScore,
   elements: CraftElementsConfig,
   random: () => number,
+  clearDynamics: boolean,
 ): Readonly<Record<string, EventExpression>> {
   const derived = deriveScore(rhythmScore);
   const attacks = derived.attacks;
   const map: Record<string, { dynamic?: DynamicMark; articulation?: ArticulationMark }> = {};
 
+  // By ear, a low note sounds softer than a high one at the same level, by more than one dynamic step. Marks at least two
+  // steps apart stay apart whatever the melody does. Four levels allow only pairs, so a third mark returns to the first.
+  const follows = (from: DynamicMark, first: DynamicMark) => dynamicLevels.filter(d => !clearDynamics ? d !== from
+    : from === first ? Math.abs(dynamicLevels.indexOf(d) - dynamicLevels.indexOf(from)) > 1 : d === first);
   if (elements.dynamics && attacks.length > 0) {
     const firstDynamic = dynamicLevels[drawInt(dynamicLevels.length, random)]!;
     const firstId = attacks[0]!.sources[0]!.source.id;
@@ -102,13 +107,13 @@ function generateExpressions(
     if (attacks.length >= 3) {
       const m2Index = attacks.findIndex(a => a.sources[0]!.measure === 1);
       const targetIndex = m2Index > 0 ? m2Index : Math.floor(attacks.length / 2);
-      const otherDynamics = dynamicLevels.filter(d => d !== firstDynamic);
+      const otherDynamics = follows(firstDynamic, firstDynamic);
       const secondDynamic = otherDynamics[drawInt(otherDynamics.length, random)]!;
       const secondId = attacks[targetIndex]!.sources[0]!.source.id;
       map[secondId] = { ...map[secondId], dynamic: secondDynamic };
 
       if (attacks.length >= 7 && targetIndex + 2 < attacks.length && random() < 0.45) {
-        const laterCandidates = dynamicLevels.filter(d => d !== secondDynamic);
+        const laterCandidates = follows(secondDynamic, firstDynamic);
         const thirdDynamic = laterCandidates[drawInt(laterCandidates.length, random)]!;
         const thirdIndex = Math.min(attacks.length - 1, targetIndex + 2);
         const thirdId = attacks[thirdIndex]!.sources[0]!.source.id;
@@ -145,8 +150,9 @@ function generateExpressions(
   );
 }
 
-/** Generate a validated two-measure Rhythm Craft puzzle from configuration. */
-export function generateCraftPuzzle(config: CraftConfig, random = Math.random): CraftPuzzle {
+/** Generate a validated two-measure Rhythm Craft puzzle from configuration.
+ * `clearDynamics` never puts neighboring levels, such as mp and mf, in one puzzle, so they can be told apart by ear. */
+export function generateCraftPuzzle(config: CraftConfig, random = Math.random, { clearDynamics = false } = {}): CraftPuzzle {
   const settings = adaptGenerationSettings(config);
   const wantsDot = config.elements.dots && settings.ingredients.some(id => id.startsWith('dotted-'));
   const wantsRest = config.elements.rests && settings.ingredients.some(id => id.endsWith('-rest'));
@@ -186,7 +192,7 @@ export function generateCraftPuzzle(config: CraftConfig, random = Math.random): 
   deriveScore(chosen);
   const firstMeter = chosen.measures[0]!.meter;
   const meter = `${firstMeter[0]}/${firstMeter[1]}` as CountMeter;
-  const expressions = generateExpressions(chosen, config.elements, random);
+  const expressions = generateExpressions(chosen, config.elements, random, clearDynamics);
   const pieces = pieceSpecsFromPuzzle(chosen, expressions);
   const reward = materialRewardForPieces(pieces);
   const snapStep = snapStepForScore(chosen);
