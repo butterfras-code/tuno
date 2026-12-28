@@ -14,7 +14,7 @@ The [rotation](../src/watch/clips.ts) runs for about 95 seconds.
 4. Bass Lines with Fixed Do in Practice.
 5. Treble Spaces with piano keys in a ten-correct Challenge. Its countdown runs behind the rope results and its scorecard closes the loop.
 
-Only the opening round advertises the default setup. One tap on Start Practice begins the round. Meet your notes is optional. In Practice, after the treat the cursor presses Finish and the rope results stay visible for the “Your turn!” invitation. The [browser check](../scripts/watch-browser-check.mjs) measures the path on a fresh ordinary page. In Practice and Challenge the pretend student reads the staff label and misses the fourth answer intentionally (P04). Normal scoring and the buddy decide the reward.
+Only the opening round advertises the default setup. One tap on Start Practice begins the round. In Practice, after the treat the cursor presses Finish and the rope results stay visible for the “Your turn!” invitation. The [browser check](../scripts/watch-browser-check.mjs) measures the path on a fresh ordinary page. In Practice and Challenge the pretend student reads the staff label and misses the fourth answer intentionally (P04). Normal scoring and the buddy decide the reward.
 
 ## Add a clip
 

@@ -9,6 +9,8 @@ const valves = new Map([
 ]);
 
 export async function trumpet() {
+  (await button('Input method: Note Names')).click();
+  (await button('Fingering')).click();
   (await button('Try fingerings')).click();
   (await button('B♭ Trumpet')).click();
   const stage = await until('hand', () => document.querySelector('.warm-up .hand-stage'));
