@@ -26,14 +26,17 @@ async function start(preset, pace = 'instant', prepare) {
     ...(pace === 'auto' ? { auto } : {}), intro: false, rules: { goal: 'timed', seconds: 60, scoring: 'adjusted' }, format: 'turns' }));
   if (prepare) await prepare();
   // Ask the low note first so the echo and syllable assertions have a known target.
-  if (preset.id === 'custom-shared' && preset.pool.length === 2) await page.evaluate(() => {
-    const draw = Math.random;
-    Math.random = () => window.restoreDraw ? .01 : draw();
-    window.restoreDraw = draw;
+  if (preset.id === 'custom-shared') await page.evaluate(() => {
+    window.restoreDraw = Math.random;
+    Math.random = () => .01;
   });
   await button('Start Practice').click();
   await page.locator('.practice-play:visible').waitFor();
-  await page.evaluate(() => { if (window.restoreDraw) Math.random = window.restoreDraw; delete window.restoreDraw; return document.fonts.ready; });
+  await page.evaluate(() => {
+    if (window.restoreDraw) Math.random = window.restoreDraw;
+    delete window.restoreDraw;
+    return document.fonts.ready;
+  });
 }
 // Sample at the end of the echo guard, before the next microphone frame or beat.
 async function listenThroughTail(hear) {
@@ -180,7 +183,7 @@ try {
   await button('Finish').click();
   const result = await page.getByText(/Average response/).first().textContent();
   assert.ok(Number(/Average response ([\d.]+)/.exec(result)[1]) < 1.5, result);
-  await start(range('A4', 'B4', 'vocal-soprano'));
+  await start(range('A4', 'Bb4', 'vocal-soprano'));
   await button('Mic').click();
   await button('Start mic').click();
   assert.doesNotMatch(await page.locator('.answer-feedback').first().textContent(), /Mi/);
@@ -221,7 +224,7 @@ try {
   await page.keyboard.press('c');
   await screens('ledger');
   await page.setViewportSize({width: 1366, height: 650});
-  await start(range('A4', 'B4', 'flute'));
+  await start(range('A4', 'Bb4', 'flute'));
   await button('Mic').click();
   await button('Start mic').click();
   await page.evaluate(() => { window.hz = 349.228; });
