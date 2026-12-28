@@ -1,7 +1,6 @@
 import { device } from '../../../shared/input/hand-stage.ts';
 import { el } from '../../../shared/ui/components.ts';
 import type { noteEntry } from './note-entry.ts';
-import './game-stand.css';
 
 /**
  * Lays a game out around the student's hand. The pads stay exactly where the hand screen showed them, the hand's edge

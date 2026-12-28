@@ -38,7 +38,13 @@ const BOARD_CHECKS = [
   'board-buddy-browser-check.mjs',
   'board-ticket-browser-check.mjs',
 ];
-const RHYTHM_CRAFT_CHECKS = ['rhythm-craft-browser-check.mjs', 'rhythm-craft-audio-check.mjs'];
+const RHYTHM_CRAFT_CHECKS = [
+  'rhythm-craft-browser-check.mjs',
+  'rhythm-craft-audio-check.mjs',
+  'rhythm-craft-melody-browser-check.mjs',
+  'rhythm-craft-listen-browser-check.mjs',
+  'rhythm-craft-perform-browser-check.mjs',
+];
 const COUNTING_CHECKS = ['counting-plan-browser-check.mjs', 'counting-corrections-browser-check.mjs'];
 const RHYTHM_WALK_CHECKS = [
   ...COUNTING_CHECKS,
@@ -373,19 +379,32 @@ function addFallbackChecksForFile(file, activeList, add) {
   }
 }
 
+/**
+ * The few checks most specific to a change. Each changed file shares one point among the checks it selects, so a file
+ * that only one check covers counts for much more than one that reaches a whole app. An edited check counts double.
+ */
+export function closestChecks(selections, { most = 8 } = {}) {
+  const scores = new Map();
+  for (const { checks, weight = 1 } of selections) for (const name of checks) scores.set(name, (scores.get(name) ?? 0) + weight / checks.length);
+  const lowest = Math.min(...scores.values());
+  return [...scores].filter(([, score]) => score > lowest).sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).slice(0, most).map(([name]) => name);
+}
+
 export function selectBrowserChecks(root, changedFiles, options = {}) {
   const store = options.store ?? process.env.TUNO_EVIDENCE ?? evidenceStore;
-  const activeList = activeBrowserChecks();
+  // Another checkout can have checks that this one does not.
+  const activeList = options.active ?? activeBrowserChecks();
   const activeSet = new Set(activeList);
   const changedSet = new Set(changedFiles);
   const directHits = new Set();
   const graphHits = new Set();
   const fallbackHits = new Set();
+  const selections = [];
 
   for (const file of changedFiles) {
     if (file.startsWith('scripts/')) {
       const base = file.slice('scripts/'.length);
-      if (activeSet.has(base)) directHits.add(base);
+      if (activeSet.has(base)) { directHits.add(base); selections.push({ checks: [base], weight: 2 }); }
     }
   }
 
@@ -394,10 +413,9 @@ export function selectBrowserChecks(root, changedFiles, options = {}) {
     const entries = activeList.map(name => `scripts/${name}`).filter(rel => existsSync(join(root, rel)));
     const { reverse } = buildReverseGraph(root, entries);
     for (const file of changedFiles) {
-      for (const owner of reverse.get(file) ?? []) {
-        const name = owner.slice('scripts/'.length);
-        if (activeSet.has(name)) graphHits.add(name);
-      }
+      const owners = [...reverse.get(file) ?? []].map(owner => owner.slice('scripts/'.length)).filter(name => activeSet.has(name));
+      for (const name of owners) graphHits.add(name);
+      selections.push({ checks: owners });
     }
   }
 
@@ -411,12 +429,16 @@ export function selectBrowserChecks(root, changedFiles, options = {}) {
   const evHits = evidenceMatches(store, activeSet, changedSet, impactedOutputs);
 
   for (const file of changedFiles) {
-    addFallbackChecksForFile(file, activeList, name => { if (activeSet.has(name)) fallbackHits.add(name); });
+    const names = new Set();
+    addFallbackChecksForFile(file, activeList, name => { if (activeSet.has(name)) names.add(name); });
+    for (const name of names) fallbackHits.add(name);
+    selections.push({ checks: [...names] });
   }
 
   const checks = [...new Set([...directHits, ...graphHits, ...evHits, ...fallbackHits])].sort();
   return {
     checks,
+    closest: closestChecks(selections),
     sources: {
       direct: [...directHits].sort(),
       graph: [...graphHits].sort(),
@@ -504,7 +526,7 @@ export function selectClassroomRehearsals(root, changedFiles) {
 }
 
 export function planSmartCheck(root, changedFiles, options = {}) {
-  const { allEngines = false, fresh = false, store } = options;
+  const { allEngines = false, fresh = false, store, active } = options;
   const files = [...new Set(changedFiles.map(normalizeFile).filter(Boolean))].sort();
   if (!files.length) {
     return {
@@ -514,7 +536,7 @@ export function planSmartCheck(root, changedFiles, options = {}) {
       typecheck: false,
       unit: { mode: 'none', tests: [] },
       build: false,
-      browser: { checks: [], engines: allEngines ? ['chromium', 'firefox'] : ['chromium'], fresh, sources: { direct: [], graph: [], evidence: [], fallback: [] } },
+      browser: { checks: [], closest: [], engines: allEngines ? ['chromium', 'firefox'] : ['chromium'], fresh, sources: { direct: [], graph: [], evidence: [], fallback: [] } },
       classroom: { filters: [], fresh },
     };
   }
@@ -526,14 +548,14 @@ export function planSmartCheck(root, changedFiles, options = {}) {
       typecheck: false,
       unit: { mode: 'none', tests: [] },
       build: false,
-      browser: { checks: [], engines: allEngines ? ['chromium', 'firefox'] : ['chromium'], fresh, sources: { direct: [], graph: [], evidence: [], fallback: [] } },
+      browser: { checks: [], closest: [], engines: allEngines ? ['chromium', 'firefox'] : ['chromium'], fresh, sources: { direct: [], graph: [], evidence: [], fallback: [] } },
       classroom: { filters: [], fresh },
     };
   }
 
   const typecheck = files.some(file => /\.(?:tsx?|d\.ts)$/.test(file) || ['tsconfig.json', 'package.json', 'package-lock.json'].includes(file));
   const unit = selectUnitTests(root, files);
-  const browser = selectBrowserChecks(root, files, { store });
+  const browser = selectBrowserChecks(root, files, { store, active });
   const classroomFilters = selectClassroomRehearsals(root, files);
   const buildDeps = new Set(collectDependencies(root, ['scripts/build.mjs']));
   const needsBuildForChanges = files.some(file => file.startsWith('src/') || buildDeps.has(file) || file === 'package.json' || file === 'package-lock.json');
@@ -576,6 +598,7 @@ function printPlan(plan, base) {
   console.log(`  - browser checks (${plan.browser.engines.join(', ')}${plan.browser.fresh ? ', fresh' : ', cached'}): ${plan.browser.checks.length ? `${plan.browser.checks.length} check(s)` : 'skip'}`);
   if (plan.browser.checks.length) {
     console.log(`      ${plan.browser.checks.join(', ')}`);
+    if (plan.browser.closest.length) console.log(`      first: ${plan.browser.closest.join(', ')}`);
     console.log(`      sources: direct=${plan.browser.sources.direct.length}, graph=${plan.browser.sources.graph.length}, evidence=${plan.browser.sources.evidence.length}, fallback=${plan.browser.sources.fallback.length}`);
   }
   console.log(`  - classroom rehearsals (${plan.classroom.fresh ? 'fresh' : 'cached'}): ${plan.classroom.filters.length ? `${plan.classroom.filters.length} filter(s)` : 'skip'}`);
@@ -632,6 +655,7 @@ export async function runSmartCheck(args = [], root = process.cwd()) {
     if (plan.browser.fresh) suiteArgs.push('--fresh');
     if (parsed.wholeMachine) suiteArgs.push('--whole-machine');
     for (const check of browserChecksToRun) suiteArgs.push('--check', check);
+    for (const check of plan.browser.closest) suiteArgs.push('--first', check);
     const code = runCommand(process.execPath, suiteArgs, root);
     try {
       const report = JSON.parse(readFileSync(join(root, 'dist/validation/browser-summary.json'), 'utf8'));

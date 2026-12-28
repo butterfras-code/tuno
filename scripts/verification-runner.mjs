@@ -151,19 +151,24 @@ export async function runJobs(jobs, { directory, pool = new VerificationPool(), 
       progress(`${results.filter(r => !['pending', 'queued'].includes(r.result)).length}/${jobs.length} ${jobs[index].check}: ${result.result} (${(result.elapsedMs / 1000).toFixed(1)}s; waited ${(result.waitMs / 1000).toFixed(1)}s)`);
     });
   }
+  async function share(pending) {
+    await Promise.all(Array.from({ length: Math.min(workers, pending.length) }, async (_, slot) => {
+      while (pending.length) await run([pending.shift()], slot);
+    }));
+  }
+  // The checks closest to a change answer soonest when they do not wait for the ones that must run alone.
+  const early = job => Boolean(job.first && !job.exclusive);
+  await share(jobs.flatMap((job, i) => early(job) && waiting(i) ? [i] : []));
   // Both engines of a designated suite can share one exclusive lease. No
   // other suite or worktree can start until both have exited.
-  const isolated = jobs.flatMap((job, i) => job.exclusive && waiting(i) ? [i] : []);
+  const isolated = jobs.flatMap((job, i) => job.exclusive && waiting(i) ? [i] : []).sort((a, b) => Boolean(jobs[b].first) - Boolean(jobs[a].first));
   while (isolated.length) {
     const first = isolated.shift();
     const group = jobs[first].pair;
     const peer = group && workers >= 2 ? isolated.findIndex(i => jobs[i].pair === group) : -1;
     await run(peer < 0 ? [first] : [first, isolated.splice(peer, 1)[0]]);
   }
-  const pending = jobs.flatMap((job, i) => job.exclusive || !waiting(i) ? [] : [i]);
-  await Promise.all(Array.from({ length: Math.min(workers, pending.length) }, async (_, slot) => {
-    while (pending.length) await run([pending.shift()], slot);
-  }));
+  await share(jobs.flatMap((job, i) => job.exclusive || early(job) || !waiting(i) ? [] : [i]));
   return results;
 }
 

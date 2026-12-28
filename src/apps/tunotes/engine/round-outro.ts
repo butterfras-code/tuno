@@ -120,7 +120,7 @@ export function slippedLine(pool: readonly SpelledPitch[], tally: RoundTally, hi
 }
 
 
-export interface NoteOffer { readonly kind: 'more' | 'tricky' | 'home'; readonly preset: Preset; readonly label: string; readonly detail: string }
+export interface NoteOffer { readonly kind: 'more' | 'tricky' | 'home' | 'same'; readonly preset: Preset; readonly label: string; readonly detail: string }
 export interface WayOffer {
   readonly kind: 'fingering' | 'instrument'; readonly way: Way; readonly label: string; readonly detail: string;
   /** Whether these notes can be answered this way. */
@@ -130,6 +130,7 @@ type Pick = { readonly notes?: NoteOffer; readonly way?: WayOffer };
 const ends = (preset: Preset) => `${pitchLabel(preset.pool[0]!)} to ${pitchLabel(preset.pool.at(-1)!)}`;
 export function noteOffer(kind: NoteOffer['kind'], preset: Preset, size: number): NoteOffer {
   const count = preset.pool.length;
+  if (kind === 'same') return { kind, preset, label: 'Same notes', detail: 'In Practice' };
   if (kind === 'tricky') return { kind, preset, label: `Just ${ends(preset)}`, detail: 'The tricky ones' };
   if (kind === 'home') return { kind, preset, label: `All ${count} notes`, detail: 'Your whole set' };
   return { kind, preset, label: `${count} notes`, detail: `${count - size} new` };
@@ -137,7 +138,7 @@ export function noteOffer(kind: NoteOffer['kind'], preset: Preset, size: number)
 /** Says exactly what Practice will start. */
 export function nextSentence({ notes, way: chosen }: Pick, size: number, current: Way): Words {
   const { verb, tail } = chosen?.way ?? current;
-  const what = !notes ? size === 1 ? 'the same note' : `the same ${size} notes` : notes.kind === 'tricky' ? `just ${ends(notes.preset)}`
+  const what = !notes || notes.kind === 'same' ? size === 1 ? 'the same note' : `the same ${size} notes` : notes.kind === 'tricky' ? `just ${ends(notes.preset)}`
     : notes.kind === 'home' ? `all ${notes.preset.pool.length} notes` : `${notes.preset.pool.length} notes`;
   const words = { b: what, about: 'notes' } as const;
   return tail ? [`Next, I’ll ${verb} `, words, ' ', { b: tail, about: 'way' }, '.'] : ['Next, I’ll ', { b: verb, about: 'way' }, ' ', words, '.'];
@@ -147,6 +148,7 @@ export function nextCheer({ notes, way }: Pick, { kind, preset, notes: offers, w
   if (notes && way) return notes.kind === 'home' ? 'The whole set and a new skill. Go for it!' : 'New notes and a new skill. Go for it!';
   if (way) return way.kind === 'instrument' ? 'You know these. Let’s hear them!' : way.way.tail === 'on piano keys' ? 'You know the names. Now find the keys.' : 'You know the names. Now try the fingerings.';
   if (notes) {
+    if (notes.kind === 'same') return 'Take your time. You can try the Challenge again later.';
     if (notes.kind === 'tricky') return 'A little extra time with the tricky ones.';
     if (notes.kind === 'home') return 'Bring those notes back to the others.';
     const added = notes.preset.pool.length - preset.pool.length;

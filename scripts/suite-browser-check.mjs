@@ -26,8 +26,11 @@ async function checkFooter(page, appName, width) {
     assert.equal(await dialog.evaluate(node => node.scrollTop), 0, title + ' must open at the beginning');
     if (name === 'Uno') assert.match(await dialog.textContent(), /Uno was my first dog and my best friend/);
     if (name === 'About') {
-      assert.match(await dialog.locator('.license-text').first().textContent(), /GNU GENERAL PUBLIC LICENSE/);
-      assert.match(await dialog.locator('.license-text').last().textContent(), /SIL OPEN FONT LICENSE/);
+      // The texts load when a notice is first opened.
+      await dialog.getByText('GNU GPLv3 license', { exact: true }).click();
+      await dialog.locator('.license-text').first().filter({ hasText: 'GNU GENERAL PUBLIC LICENSE' }).waitFor();
+      await dialog.getByText('Font licenses', { exact: true }).click();
+      await dialog.locator('.license-text').last().filter({ hasText: 'SIL OPEN FONT LICENSE' }).waitFor();
     }
     await page.keyboard.press('Escape');
     assert.ok(await trigger.evaluate(node => document.activeElement === node), title + ' failed to restore focus');

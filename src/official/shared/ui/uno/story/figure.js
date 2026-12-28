@@ -5,39 +5,91 @@ import { whip, bendy, taper, fallen, TAIL } from './tail.js';
 export const S = '#140f11';
 export const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : +(x * x * (3 - 2 * x)).toFixed(2));
 const nums = /-?\d*\.?\d+/g;
+const parsedPaths = new Map();
+function parsePath(d) {
+  let cached = parsedPaths.get(d);
+  if (cached) return cached;
+  const parts = [];
+  const raw = [];
+  let last = 0;
+  nums.lastIndex = 0;
+  let m;
+  while ((m = nums.exec(d))) {
+    parts.push(d.slice(last, m.index));
+    raw.push(+m[0]);
+    last = m.index + m[0].length;
+  }
+  parts.push(d.slice(last));
+  cached = { parts, vals: Float64Array.from(raw) };
+  if (parsedPaths.size < 512) parsedPaths.set(d, cached);
+  return cached;
+}
+const mixCache = new Map();
 export const mix = (a, b, t) => {
-  const B = b.match(nums).map(Number);
-  let i = 0;
-  return a.replace(nums, (v) => {
-    const w = B[i++];
-    return ' ' + +(+v + (w - v) * t).toFixed(1);
-  });
+  const key = t === 0 ? a : t === 1 ? a + '\0' + b : a + '\0' + b + '\0' + t;
+  const hit = mixCache.get(key);
+  if (hit !== undefined) return hit;
+  let out;
+  if (t === 0) {
+    const { parts, vals } = parsePath(a);
+    out = parts[0];
+    for (let i = 0; i < vals.length; i++) out += ' ' + +vals[i].toFixed(1) + parts[i + 1];
+  } else if (t === 1) {
+    const { parts, vals } = parsePath(a);
+    const bv = parsePath(b).vals;
+    out = parts[0];
+    for (let i = 0; i < vals.length; i++) out += ' ' + +bv[i].toFixed(1) + parts[i + 1];
+  } else {
+    const { parts, vals: av } = parsePath(a);
+    const bv = parsePath(b).vals;
+    out = parts[0];
+    for (let i = 0; i < av.length; i++) {
+      const v = av[i];
+      out += ' ' + +(v + (bv[i] - v) * t).toFixed(1) + parts[i + 1];
+    }
+  }
+  if (mixCache.size >= 1024) mixCache.clear();
+  mixCache.set(key, out);
+  return out;
 };
 const P = (d, f, x = '') => `<path d="${d}" fill="${f}" ${x}/>`,
   L = (d, w = 9, c = S) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 // The shoulder stays put and the leg bends more toward the wrist, so a lifted paw never tears.
+const bendCache = new Map();
 const bend = (d, [dx, dy], up = 0, beg = 0, bow = 0) => {
   if (!dx && !dy && !up && !bow) return d;
-  const v = d.match(nums).map(Number);
-  for (let i = 0; i < v.length; i += 2) {
-    const y = v[i + 1],
-      t = Math.max(0, Math.min(1, (y - 640) / 320)),
-      w = t * t * (3 - 2 * t),
-      k = Math.max(0, Math.min(1, (y - 600) / 370));
-    v[i] += dx * w + bow * 4 * k * (1 - k);
-    v[i + 1] += dy * w + up * (1 - k * (1 - beg));
+  const key = d + '\0' + dx + ',' + dy + ',' + up + ',' + beg + ',' + bow;
+  const hit = bendCache.get(key);
+  if (hit !== undefined) return hit;
+  const { parts, vals } = parsePath(d);
+  let out = parts[0];
+  for (let i = 0; i < vals.length; i += 2) {
+    const x = vals[i];
+    const y = vals[i + 1];
+    const t = Math.max(0, Math.min(1, (y - 640) / 320));
+    const w = t * t * (3 - 2 * t);
+    const k = Math.max(0, Math.min(1, (y - 600) / 370));
+    const nx = x + dx * w + bow * 4 * k * (1 - k);
+    const ny = y + dy * w + up * (1 - k * (1 - beg));
+    out += ' ' + +nx.toFixed(1) + parts[i + 1] + ' ' + +ny.toFixed(1) + parts[i + 2];
   }
-  let i = 0;
-  return d.replace(nums, () => ' ' + +v[i++].toFixed(1));
+  if (bendCache.size >= 256) bendCache.clear();
+  bendCache.set(key, out);
+  return out;
 };
 // deep, broad chest over a lean waist
+const broadCache = new Map();
 const broad = (d) => {
+  let cached = broadCache.get(d);
+  if (cached !== undefined) return cached;
   const v = d.match(nums).map(Number),
     e = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   for (let i = 0; i < v.length; i += 2)
     v[i] = 293 + (v[i] - 293) * (1 + 0.1 * e((v[i + 1] - 330) / 130) * (1 - e((v[i + 1] - 640) / 200)));
   let i = 0;
-  return d.replace(nums, () => ' ' + +v[i++].toFixed(1));
+  cached = d.replace(nums, () => ' ' + +v[i++].toFixed(1));
+  if (broadCache.size < 256) broadCache.set(d, cached);
+  return cached;
 };
 export const rest = {
   roll: 0,
@@ -137,11 +189,12 @@ export function uno(pose = {}, title = '', box = '-385 -210 1430 1430', drawing 
     fadeB = (1 - B).toFixed(2),
     showB = B.toFixed(2);
   // tail: from the end of his spine to the floor, with the tip curled up. Lying down, his hips roll out to his left and it follows.
-  const tail =
-    whip(
-      bendy(TAIL[0] + 128 * H, TAIL[1] + 16 * H, 344, (s) => fallen(s) - 74 * s ** 2.2 + q.tail * (0.4 + 0.9 * s)),
-      taper,
-    ) + '\n';
+  const tail = q.tailArt
+    ? ''
+    : whip(
+        bendy(TAIL[0] + 128 * H, TAIL[1] + 16 * H, 344, (s) => fallen(s) - 74 * s ** 2.2 + q.tail * (0.4 + 0.9 * s)),
+        taper,
+      ) + '\n';
   // haunch and hind paw
   const thighL = mix(
     mix(

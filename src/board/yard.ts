@@ -11,8 +11,8 @@ const homes: Record<Buddy, [number, number]> = {
   Daisy: [0.29, 0.7],
   Ollie: [0.66, 0.96],
 };
-export function restingPlace(id: Buddy, W: number, H: number, occupied: Rect[], elsewhere?: Rect) {
-  const desired = clamp(Math.min(W, H) * 0.27, 76, 390);
+export function restingPlace(id: Buddy, W: number, H: number, occupied: Rect[], elsewhere?: Rect, size = 1) {
+  const desired = clamp(Math.min(W, H) * 0.27, 76, 390) * size;
   const [u, v] = homes[id];
   let best: Rect | undefined,
     score = Infinity;

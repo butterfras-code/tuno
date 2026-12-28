@@ -100,6 +100,7 @@ const jobs = Object.fromEntries([
     await page.reload(); await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' }); await at.change(); assert.equal(await button('Rename…').isVisible(), true, 'the saved range itself returns');
     await openData(page); await page.getByRole('button', { name: 'Add profile', exact: true }).click(); await waitNotesSaved(page);
     await at.change(); await at.mine('Mine'); await applyDraft(page); await notesMode(page, 'Challenge'); await page.getByRole('button', { name: 'Start Challenge', exact: true }).click(); await page.getByRole('button', { name: 'Ready', exact: true }).click();
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator('.practice-view[data-screen="results"]').waitFor(); await waitNotesSaved(page);
     const { results } = await at.profile(); assert.equal(results.length, 1); assert.equal(JSON.parse(results[0].context)[6], 'challenge');
     await openData(page); const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export backup', exact: true }).click()]), path = await file.path(), before = await readNotesData(page);

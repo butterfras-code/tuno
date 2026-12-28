@@ -36,11 +36,29 @@ export function prepareOffline(status: HTMLElement, app: AppIdentity = tuno, wor
     if ((await navigator.serviceWorker.getRegistration())?.scope !== registration?.scope) return;
     active.postMessage({ type: 'CLAIM' });
   }
+  /**
+   * Ask a saved update to take over, and ask again until it does. Chromium can miss a request that arrives
+   * while the old worker is waking up.
+   */
+  let asking: ReturnType<typeof setTimeout> | undefined;
+  function takeOver() {
+    clearTimeout(asking);
+    if (!registration?.waiting || !registration.active) return;
+    registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    asking = setTimeout(takeOver, 1000);
+  }
   async function check() {
     if (!registration) return;
     if (checking) { checkAgain = true; return; }
     const worker = navigator.serviceWorker.controller;
     if (!worker || worker.scriptURL !== workerUrl) { void requestControl(); return; }
+    // Leave the old worker alone once its successor is saved: a question now can wake it just as it should
+    // step aside, and Chromium may then never hand over. `controllerchange` runs this check again.
+    if (registration.waiting && registration.active) {
+      status.textContent = 'Updating offline copy…';
+      takeOver();
+      return;
+    }
     checking = true;
     try {
       const result = await new Promise<{ ready: boolean; version: string; appId: string }>((resolve, reject) => {
@@ -57,7 +75,7 @@ export function prepareOffline(status: HTMLElement, app: AppIdentity = tuno, wor
       } else if (result.appId === app.id && result.version !== expectedVersion && navigator.onLine
         && (registration.installing || registration.waiting || updateSettledFor !== result.version)) {
         status.textContent = 'Updating offline copy…';
-        if (registration.waiting && registration.active) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        takeOver();
         if (updateRequestedFor !== result.version) {
           updateRequestedFor = result.version;
           void registration.update().catch(() => {}).finally(() => {
@@ -89,7 +107,7 @@ export function prepareOffline(status: HTMLElement, app: AppIdentity = tuno, wor
       if (!worker) return;
       const onState = () => {
         if (worker.state === 'installed' && value.active) {
-          worker.postMessage({ type: 'SKIP_WAITING' });
+          takeOver();
           return;
         }
         if (worker.state === 'redundant' && !registration?.active) status.textContent = 'Offline preparation failed · Reopen online to retry';
@@ -98,7 +116,7 @@ export function prepareOffline(status: HTMLElement, app: AppIdentity = tuno, wor
       worker.addEventListener('statechange', onState);
       onState();
     };
-    if (value.waiting && value.active) value.waiting.postMessage({ type: 'SKIP_WAITING' });
+    takeOver();
     observe(value.installing);
     value.addEventListener('updatefound', () => observe(value.installing));
     void check();

@@ -254,8 +254,8 @@ try {
   const overlay = play.locator('.yard-pause-overlay');
   const valves = play.locator('.fingering-valve');
   const open = play.getByRole('button', { name: 'Open (Space)' });
-  const move = play.getByRole('button', { name: 'Move my hand', exact: true });
-  const placing = page.getByRole('dialog', { name: 'Move my hand', exact: true });
+  const move = play.getByRole('button', { name: 'Fit my hand', exact: true });
+  const placing = page.getByRole('dialog', { name: 'Fit my hand', exact: true });
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
     await play.getByRole('button', { name: 'Pause' }).click();
@@ -299,6 +299,18 @@ try {
 
   await page.setViewportSize(viewportProfiles[1].viewport);
   await play.getByRole('button', { name: 'Pause' }).click();
+  // Turning a paused phone must not wipe the yard.
+  const bare = () => page.locator('.yard-canvas').evaluate(canvas => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    let empty = 0; for (let i = 3; i < data.length; i += 4) if (!data[i]) empty++;
+    return empty / (data.length / 4);
+  });
+  assert.ok(await bare() < .02, 'the paused yard is painted');
+  const { width: across, height: down } = viewportProfiles[1].viewport;
+  await page.setViewportSize({ width: down, height: across });
+  await page.waitForTimeout(300);
+  assert.ok(await bare() < .02, 'the paused yard is painted again at its new size');
+  await page.setViewportSize(viewportProfiles[1].viewport);
   await move.click(); await placing.getByRole('button', { name: 'Cancel', exact: true }).click(); await placing.waitFor({ state: 'detached' });
   await play.getByRole('button', { name: 'Return to setup' }).click();
   await page.getByRole('dialog', { name: 'Return to setup?' }).getByRole('button', { name: 'Return to setup' }).click();

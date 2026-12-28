@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { handActions } from '../src/shared/input/hand-actions.ts';
 import { acceptHand, automatic, fitTo, handStepDone, markHandStep, place, readFit, rememberHand, saveFit, type Bounds, type Point } from '../src/shared/input/hand-geometry.ts';
 import { trumpetFingering as trumpet, hornFingering as horn, euphoniumFourValveFingering as four, fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
 
@@ -147,4 +148,22 @@ test('fits saved by the earlier editor still load', () => {
   const values = new Map([['tunotes:hand-fit:v1:violin:4:portrait:touch:regular',JSON.stringify({edge:'right',size:70,pitch:90,reach:60,along:40,flip:true,shape:[[-1.5,0],[-.5,.2],[.5,.2],[1.5,0]],fullEdge:false})]]);
   Object.assign(globalThis,{localStorage:{getItem:(k:string) => values.get(k) ?? null,setItem:(k:string,v:string) => values.set(k,v),removeItem:(k:string) => values.delete(k)}});
   try { assert.equal(readFit(violin,{width:768,height:1024,touch:true})!.edge,'right'); } finally { Reflect.deleteProperty(globalThis,'localStorage'); }
+});
+
+test('Open follows the index and Fit stays clear of every pad including the horn trigger', () => {
+  for (const b of [tablet,phone,{...tablet,width:390,height:844},{...tablet,width:768,height:1024}]) {
+    for (const chart of [trumpet,horn,four,violin]) {
+      const fit = automatic(chart,b), g = place(chart,b,fit)!;
+      const actions = handActions(chart,b,fit.edge,g)!;
+      for (const [x,y] of [actions.open,actions.fit]) {
+        assert.ok(x >= 24 && x <= b.width-24 && y >= b.top+24 && y <= b.height-24);
+        for (const [px,py] of g.points) assert.ok(Math.max(Math.abs(px-x),Math.abs(py-y)) >= g.size/2+32);
+      }
+      assert.ok(Math.hypot(actions.open[0]-actions.fit[0],actions.open[1]-actions.fit[1]) >= 60);
+      if (chart === trumpet && fit.edge === 'bottom') {
+        const [x,y] = g.points[0]!;
+        assert.ok(actions.open[0]<x && actions.open[1]>y && Math.hypot(actions.open[0]-x,actions.open[1]-y)<110);
+      }
+    }
+  }
 });

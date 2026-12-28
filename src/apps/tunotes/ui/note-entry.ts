@@ -77,6 +77,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const inputListeners = new Set<() => void>();
   const notifyInput = () => { for (const listener of inputListeners) listener(); };
   const microphone = microphoneInput(accept, notifyInput, options.micPolicy, options.showMicPitch, options.shared, options.currentPitch);
+  // A new transposition can put the visible note or lookahead outside the detector.
+  microphone.node.addEventListener('change', () => options.onMethodChange?.());
   let system: DoSystem = 'movable';
   let currentPreset: Preset | undefined;
   const allowsMovable = options.movableDoAllowed ?? movableReady;
@@ -398,9 +400,21 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     }, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
     placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
+    fitHand(value: string = selectedInstrument.value) {
+      // A relay can preview the shared chart without changing any player's choice.
+      const item = instruments.find(option => option.value === value);
+      if (!item?.instrument) return;
+      if (item.instrument === 'trombone') return slide?.fit();
+      hand.configure(fingeringFor(item.instrument,item.valves));
+      hand.fit();
+    },
+    get inputLabel() {
+      return method === 'names' ? 'Note Names' : method === 'solfege' ? 'Solfège' : method === 'mic' ? 'Mic' : selectedInstrument.label;
+    },
     closeHandScreen() { slide?.stopPlacing(); hand.stopPlacing(); },
     referencePlaying: microphone.referencePlaying,
     setVoiceFeedback(value: boolean) { voiceFeedback = value; }, showMiss,
+    get micOffset() { return method === 'mic' ? microphone.soundOffset : undefined; },
     get isMic() { return method === 'mic'; },
     get isSolfege() { return method === 'solfege'; },
     getInputState,

@@ -1,3 +1,4 @@
+import { distinctHands, sequenceProblem } from './playability.ts';
 import { acceptsSolfege, type SolfegeAnswer } from './solfege.ts';
 import { stringFingerings } from './string-fingering.ts';
 import type { HandChart } from '../../../shared/input/fingering-layout.ts';
@@ -95,7 +96,7 @@ export function primarySlide(pitch: SpelledPitch) {
 export function slideRestriction(pool: readonly SpelledPitch[]) {
   const positions = new Set(pool.map(primarySlide));
   if (positions.has(undefined)) return 'Use notes from the B♭ scale, B♭2–B♭3.';
-  return positions.size < 2 ? 'Choose notes with at least two different slide positions.' : '';
+  return sequenceProblem(pool, { chart: tromboneFingering }) ? 'Choose two different notes with no slide position in common.' : '';
 }
 
 export function fingeringFor(instrument?: string, valves: 3 | 4 = 3) {
@@ -181,11 +182,6 @@ export function acceptsNote(pitch: SpelledPitch, answer: NoteAnswer, instrument?
 
 /** Map each pitch in the pool to pitches whose accepted hand shapes never overlap it. */
 export function disjointFingeringNeighbors(pool: readonly SpelledPitch[], chart: FingeringConfiguration): Map<SpelledPitch, SpelledPitch[]> {
-  const fingerings = pool.map(note => ({note, shapes: (chart.pitches[chromatic(note)] ?? []).map(handCode)}))
-    .filter(candidate => candidate.shapes.length > 0);
-  const following = new Map<SpelledPitch, SpelledPitch[]>();
-  for (const {note, shapes} of fingerings) {
-    following.set(note, fingerings.filter(other => shapes.every(code => !other.shapes.includes(code))).map(other => other.note));
-  }
-  return following;
+  return new Map(pool.filter(note => chart.pitches[chromatic(note)]?.length)
+    .map(note => [note, pool.filter(other => distinctHands(chart, note, other))]));
 }

@@ -1,0 +1,500 @@
+/* Melodic mode. Rhythm-only play uses none of these rules: each starts from a melodic element or [data-melody='on']. */
+
+/* --- Setup --- */
+.rc-mode-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.rc-mode-toggle.ui-control {
+  min-height: 34px;
+  margin-block: -8px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+/* On a phone the two settings take a line of their own, at finger size. */
+@media (max-width: 679px) {
+  .rc-section-head:has(.rc-mode-toggles) {
+    flex-wrap: wrap;
+  }
+
+  .rc-mode-toggles {
+    flex: 1 1 100%;
+  }
+
+  .rc-mode-toggle.ui-control {
+    flex: 1;
+    min-height: 44px;
+    margin-block: 0;
+    white-space: nowrap;
+  }
+}
+
+.rc-melody-notes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.rc-melody-notes-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  font: 700 13.5px/1.3 var(--font-body);
+  color: var(--color-muted);
+}
+
+.rc-melody-notes-copy strong {
+  color: var(--color-ink);
+  font-family: var(--font-heading);
+}
+
+.rc-melody-change.ui-control {
+  flex: none;
+  min-height: 38px;
+  padding: 4px 14px;
+  font-size: 13px;
+}
+
+/* The suite's own range editor, in a window. Its look and layout stay in tuNotes' files. */
+.rc-notes-window {
+  box-sizing: border-box;
+  width: min(910px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 12px 42px var(--color-shadow);
+}
+
+.rc-notes-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.rc-notes-window::backdrop {
+  background: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+}
+
+.rc-notes-window-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 8px 14px;
+}
+
+.rc-notes-window-actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-line);
+}
+
+/* This page loads the shared staff paper before Tug, and tuNotes loads it after. Give the staff the same paper here. */
+.rc-notes-window .tug-score svg.staff {
+  border-radius: var(--radius-control);
+  background: var(--music-paper);
+}
+
+@media (max-height: 500px) {
+  .rc-notes-window-actions {
+    padding-block: 4px;
+  }
+}
+
+/* --- Pitch blueprint --- */
+.rc-stage[data-melody='on'] .rc-blueprint-host {
+  /* Vertical paper lines only. Horizontal ones would suggest pitches that are not there. */
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--color-teal) 10%, transparent) 1px, transparent 1px),
+    color-mix(in srgb, var(--color-teal) 9%, var(--color-surface));
+  background-size: 16px 16px, auto;
+}
+
+.rc-bp-pitch-guide {
+  stroke: color-mix(in srgb, var(--color-teal) 17%, transparent);
+  stroke-width: 1;
+}
+
+.rc-bp-pitch-guide.is-home {
+  stroke: color-mix(in srgb, var(--color-accent) 46%, transparent);
+  stroke-dasharray: 7 5;
+}
+
+.rc-bp-axis-tick.rc-bp-pitch-notch {
+  stroke-width: 1.4;
+}
+
+.rc-bp-rest-open {
+  stroke-width: 1.4;
+  opacity: 0.62;
+}
+
+.rc-melody-blueprint .rc-bp-note,
+.rc-melody-blueprint .rc-bp-staccato-slot {
+  stroke-width: 1.5;
+}
+
+.rc-bp-block {
+  cursor: pointer;
+}
+
+.rc-bp-block:hover .rc-bp-note,
+.rc-bp-block:hover .rc-bp-staccato-slot {
+  stroke: var(--color-accent);
+  stroke-width: 2.4;
+}
+
+.rc-bp-block:focus {
+  outline: none;
+}
+
+.rc-bp-block:focus-visible .rc-bp-note,
+.rc-bp-block:focus-visible .rc-bp-staccato-slot {
+  stroke: var(--color-accent);
+  stroke-width: 3.5;
+}
+
+.rc-bp-block.is-sounding .rc-bp-note,
+.rc-bp-block.is-sounding .rc-bp-staccato-fill {
+  fill: var(--color-accent);
+}
+
+.rc-bp-seam {
+  stroke: color-mix(in srgb, white 30%, transparent);
+  stroke-width: 1.2;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.rc-bp-accent-wedge {
+  fill: #f2c14e;
+  stroke: #81591c;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+/* Loudness is shade here. The meter beside each change says the same thing without color. */
+.rc-melody-blueprint [data-bp-dynamic='p'] :is(.rc-bp-note, .rc-bp-staccato-fill) {
+  fill: color-mix(in srgb, var(--color-teal) 38%, var(--color-surface));
+}
+
+.rc-melody-blueprint [data-bp-dynamic='mp'] :is(.rc-bp-note, .rc-bp-staccato-fill) {
+  fill: color-mix(in srgb, var(--color-teal) 58%, var(--color-surface));
+}
+
+.rc-melody-blueprint [data-bp-dynamic='mf'] :is(.rc-bp-note, .rc-bp-staccato-fill) {
+  fill: color-mix(in srgb, var(--color-teal) 82%, var(--color-surface));
+}
+
+.rc-melody-blueprint [data-bp-dynamic] .rc-bp-note-cap {
+  fill: color-mix(in srgb, white 26%, transparent);
+}
+
+.rc-melody-blueprint [data-bp-dynamic='p'] .rc-bp-seam {
+  stroke: color-mix(in srgb, var(--color-ink) 30%, transparent);
+}
+
+.rc-bp-volume {
+  pointer-events: none;
+}
+
+.rc-bp-volume-plate {
+  fill: var(--color-surface);
+  stroke: color-mix(in srgb, var(--color-teal) 60%, black);
+  stroke-width: 1;
+}
+
+.rc-bp-volume-on {
+  fill: var(--color-ink);
+}
+
+.rc-bp-volume-off {
+  fill: color-mix(in srgb, var(--color-ink) 22%, var(--color-surface));
+}
+
+.rc-bp-name {
+  font: 800 12.5px/1 var(--font-heading);
+  fill: var(--color-ink);
+  pointer-events: none;
+}
+
+.rc-bp-name.is-inside {
+  fill: var(--color-on-teal, #fff);
+}
+
+.rc-bp-name.is-inside[data-bp-dynamic='p'],
+.rc-bp-name.is-inside[data-bp-dynamic='mp'] {
+  fill: var(--color-ink);
+}
+
+.rc-bp-name.is-outside {
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* --- Five-line workbench --- */
+.rc-workspace-main .rc-stage[data-melody='on'] .rc-workspace-track {
+  /* The drawing holds its own margins, so a height on the screen is always a height on the staff. */
+  padding-block: 0;
+}
+
+.rc-melody-staff .rc-staff-line {
+  stroke-width: 1.2;
+}
+
+.rc-staff-ledger {
+  stroke: var(--music-staff);
+  stroke-width: 1.5;
+}
+
+.rc-melody-meter {
+  font: 900 31px/1 var(--font-heading);
+  font-variant-numeric: lining-nums tabular-nums;
+  fill: currentColor;
+}
+
+/* Where the melody starts. Dashed, so it reads as a place to begin and never as a written note. */
+.rc-staff-start {
+  color: var(--color-teal);
+}
+
+.rc-staff-start-head {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-dasharray: 3.2 2.6;
+}
+
+.rc-melody-staff .is-active {
+  color: var(--color-teal);
+}
+
+.rc-melody-staff.is-preview .is-active {
+  color: var(--color-accent);
+}
+
+.rc-stage[data-melody='on'] .rc-placed-body {
+  inset: 2px 1px;
+}
+
+.rc-stage .rc-placed.is-active .rc-placed-body {
+  background: color-mix(in srgb, var(--color-teal) 9%, transparent);
+  border-color: color-mix(in srgb, var(--color-teal) 34%, transparent);
+}
+
+/* A staff, not a grid of slots: only a faint line at each beat, shared with the blueprint above. */
+.rc-stage[data-melody='on'] .rc-board .rc-slot:not(.is-covered) {
+  border: 0 !important;
+  border-left: 1px dashed transparent !important;
+  border-radius: 0;
+  background: transparent !important;
+}
+
+.rc-stage[data-melody='on'] .rc-board .rc-slot.is-beat:not(.is-covered) {
+  border-left-color: color-mix(in srgb, var(--color-teal) 26%, transparent) !important;
+}
+
+.rc-stage[data-melody='on'] .rc-board .rc-workspace-track:not(.is-previewing) .rc-slot:not(.is-covered):hover {
+  background: color-mix(in srgb, var(--color-teal) 7%, transparent) !important;
+}
+
+/* The moving notation is the preview, so the old place and the footprint step back. */
+.rc-workspace-track.is-previewing .rc-placed.is-drag-source .rc-placed-body,
+.rc-workspace-track.is-previewing .rc-placed.is-active .rc-placed-body {
+  background: transparent;
+  border-color: transparent;
+}
+
+.rc-stage[data-melody='on'] .rc-drop-footprint:is(.is-valid, .is-swap, .is-replace) {
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-teal) 9%, transparent);
+}
+
+.rc-stage[data-melody='on'] .rc-tie-zone::after {
+  top: var(--tie-y, 56%);
+}
+
+.rc-stage[data-melody='on'] .rc-demo-ghost {
+  justify-content: end;
+  padding-bottom: 4px;
+  background: color-mix(in srgb, var(--color-teal) 9%, transparent);
+}
+
+.rc-melody-staff .is-demo {
+  color: var(--color-teal);
+}
+
+.rc-drag-ghost.is-on-staff {
+  opacity: 0;
+}
+
+/* --- Note controls --- */
+.rc-note-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 2px 4px 2px 52px;
+}
+
+.rc-note-bar[hidden],
+.rc-note-bar [hidden] {
+  display: none;
+}
+
+.rc-note-hint {
+  margin: 0 6px 0 0;
+  min-width: 0;
+  font: 700 13px/1.25 var(--font-body);
+  color: var(--color-muted);
+}
+
+.rc-note-bar[data-state='note'] .rc-note-hint {
+  min-width: 9.5em;
+  color: var(--color-ink);
+  font-family: var(--font-heading);
+}
+
+.rc-note-bar .control {
+  min-width: 44px;
+  min-height: 38px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.rc-note-signs {
+  display: inline-flex;
+  gap: 4px;
+  padding-inline: 6px;
+}
+
+.rc-note-signs .control {
+  font: 800 19px/1 var(--font-music, var(--font-heading));
+}
+
+.rc-note-signs .control[aria-pressed='true'] {
+  background: var(--color-teal);
+  border-color: var(--color-teal);
+  color: var(--color-on-teal, #fff);
+}
+
+/* Quiet view settings: a check and an outline, so Submit stays the strongest action. */
+.rc-workspace-main .rc-stage-tools .rc-labels-btn[aria-pressed='true'],
+.rc-workspace-main .rc-listening-bar .rc-sounds-btn[aria-pressed='true'],
+.rc-workspace-main .rc-listening-bar .rc-sounds-btn[aria-pressed='true']:hover {
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-teal);
+  color: var(--color-teal);
+}
+
+:is(.rc-labels-btn, .rc-sounds-btn)[aria-pressed='true']::before {
+  content: '✓ ';
+}
+
+.rc-listening-bar .rc-sounds-btn {
+  align-self: end;
+  white-space: nowrap;
+}
+
+@media (max-width: 1019px) {
+  /* Five lines need more height than one. Measures scroll sideways, with M1 and M2 to jump. */
+  .rc-workspace-main .rc-stage[data-melody='on'] .rc-board {
+    min-width: 780px;
+  }
+
+  .rc-note-bar {
+    padding-left: 4px;
+    min-height: 44px;
+  }
+
+  .rc-note-bar .control {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .rc-note-bar .control {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 680px) and (max-width: 1019px) and (max-height: 480px) {
+  .rc-workspace-main .rc-stage[data-melody='on'] .rc-board {
+    min-width: 0;
+  }
+
+  .rc-note-bar {
+    min-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rc-bp-block :is(.rc-bp-note, .rc-bp-staccato-fill) {
+    transition: fill 0.16s ease;
+  }
+}
+
+@media (max-width: 520px) {
+  .rc-note-bar {
+    gap: 4px;
+    padding-inline: 0;
+  }
+
+  /* The short form keeps every control on one line. */
+  .rc-note-bar[data-state='note'] .rc-note-hint {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    font-size: 0;
+    white-space: nowrap;
+  }
+
+  .rc-note-bar[data-state='note'] .rc-note-hint::after {
+    content: attr(data-short);
+    font-size: 12.5px;
+  }
+
+  .rc-note-signs {
+    gap: 3px;
+    padding-inline: 2px;
+  }
+
+  .rc-note-bar .control {
+    padding-inline: 7px;
+  }
+
+  .rc-note-signs .control {
+    min-width: 40px;
+  }
+}
+
+/* The shortest phones reorder the workspace. The note controls stay right under the staff. */
+@media (max-width: 520px) and (max-height: 700px) {
+  .rc-note-bar {
+    order: 1;
+  }
+}
+
+@media (max-width: 350px) {
+  .rc-note-bar {
+    flex-wrap: wrap;
+  }
+}

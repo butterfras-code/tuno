@@ -57,7 +57,6 @@ import { UnknownFormat } from '../domain/unknown-format.ts';
 import { customized, EmptyCollection } from '../domain/collection.ts';
 import { encodeInput, practiceInstruments, instrumentAvailability } from '../domain/input.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
-import './chromatic-tug.css';
 
 const parts = {
   sing: vocalRanges.map((v) => ({ id: 'vocal-' + v.name.toLowerCase(), name: v.name })),

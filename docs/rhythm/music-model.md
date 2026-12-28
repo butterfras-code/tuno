@@ -45,7 +45,7 @@ Count Writing has a separate policy for six numbered eighths in 6/8, grouped vis
 
 Supported tuplets are flat 3:2 triplets and 2:3 duplets. Each member carries the ratio. Consecutive members must have the same written value, dots and ratio; the compiler partitions them into complete groups of the specified actual count and exposes a group identifier for future engraving. Notes and rests may coexist in a group. Incomplete groups, mixed-value groups and groups crossing barlines are rejected. Nested tuplets are not supported. Thirty-second note values and quintuplets are outside the requested scope and explicitly rejected, not approximated.
 
-`tieNext` connects the event to the immediately following written event, including across a barline or meter change. This is a monophonic rhythm model; there is no pitch or voice matching yet. Rests cannot start or receive ties.
+`tieNext` connects the event to the immediately following written event, including across a barline or meter change. This is a monophonic rhythm model; the score itself has no pitch or voice matching. Rhythm Craft's optional [melodic mode](../architecture/rhythm-craft-melody.md) keeps pitches beside the score, keyed by written event. Rests cannot start or receive ties.
 
 `deriveMeasure` validates a bar and permits an outgoing final tie because it cannot know the next measure. **Use `derivePassage` to validate complete exercises.** It rejects unresolved final ties and derives an attack list: tied notes produce one attack with their summed duration and references to all written members. Written notation remains intact. A rest creates no attack. Count Writing must use written events and its counting policy, rather than treating every member of a tie as a new performed attack.
 

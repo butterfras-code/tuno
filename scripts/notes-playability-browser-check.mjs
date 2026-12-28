@@ -186,7 +186,8 @@ async function lowNotes() {
 async function offered() {
   for (const [id, text, action, method] of [
     ['tuba-two-octaves', low, 'Answer with fingerings', 'fingering'],
-    ['double-bass-starter-e', low, 'Answer with fingerings', 'fingering'],
+    ['double-bass-starter-e', low], // Only B2 sounds inside the mic range.
+    ['double-bass-starter-a', low, 'Answer with fingerings', 'fingering'],
     ['keyboards-one-octave', 'If you play bells, some of these notes are too high for the mic to hear.', 'Answer with note names', 'names'],
     ['tuba-one-octave'], ['double-bass-starter-g'], ['keyboards-starter'], ['flute-two-octaves'],
   ]) {
@@ -198,6 +199,13 @@ async function offered() {
     if (text) assert.equal(await gap(input).locator('p').textContent(), text);
     await reviewScreenshot(page, { path: `${output}/${id}-setup.png` });
     await button(input, 'Close input options').click();
+    if (id === 'double-bass-starter-e') {
+      await page.locator('#notes-practice .start-split-main').click();
+      await page.getByText('Choose at least two different pitches for microphone play.').waitFor();
+      assert.equal(await page.locator('.practice-play:visible').count(), 0);
+      await page.context().close();
+      continue;
+    }
     await begin(page);
     const play = page.locator('.practice-play');
     assert.equal(await gap(play).count(), text ? 1 : 0, `${id} in play`);

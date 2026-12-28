@@ -7,7 +7,7 @@ import { actionButton, button, el, field, recommendAction, numberInput, segmente
 import { createArcadeArtwork } from '../../../shared/ui/arcade-artwork.ts';
 import { selectedPitches, playablePreset, defaultPreset, catalogInstrumentId, instruments, instrumentPresets, normalizePreset } from '../domain/presets.ts';
 import { MAX_PLAYERS } from '../engine/multiplayer.ts';
-import { relayPresetRules, relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
+import { relayInput, relayPresetRules, relayRoster, speedPresets, type RelayRules } from '../engine/hot-dog.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import type { InputMode, InputState, noteEntry } from './note-entry.ts';
 import { multiplayerPresetSetup } from './multiplayer-preset-setup.ts';
@@ -246,6 +246,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       },
     },
     getInputState: () => sharedInput,
+    fitHand: () => entry.fitHand(sharedInput.selectedInstrument.value),
     setMethod: (input: InputMode) => setSharedInput(encodeInput(input, sharedInput.selectedInstrument.value, sharedSystem)),
     selectInstrument: setSharedInput,
   },{
@@ -474,9 +475,11 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
     if (speed === 'Custom' && Object.values(fields).some(input => !input.validity.valid))
       throw Error('Check the highlighted tempo setting.');
     const players = Number(count.value);
-    const seats = (mode === 'Quick Play' ? [slots[0]!] : slots.slice(1,players+1)).map(seat => ({
-      ...gameNotes(selectedRange(seat),seat.input), instrument:seat.instrument,
-    }));
+    const seats = (mode === 'Quick Play' ? [slots[0]!] : slots.slice(1,players+1)).map(seat => {
+      const preset = selectedRange(seat);
+      if (preset) relayInput({ name: seat.name, input: seat.input, preset: { ...preset, instrument: seat.instrument || undefined } });
+      return { ...gameNotes(preset,seat.input), instrument:seat.instrument };
+    });
     const {beats, ...pace} = relayRules();
     return {doghouse:assigned?.doghouse ?? true,players,seats,speed,showKeySignature:!!store.data.configuration.showKeySignature,
       ...(speed === 'Custom' ? {pace} : {})};
@@ -493,7 +496,9 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
         openEditor(quick ? 0 : i+1);
         throw Error('Choose at least one note available for this input.');
       }
-      return {name:seat.name, input:seat.input, preset:{...preset,instrument:seat.instrument || undefined}};
+      const player = {name:seat.name, input:seat.input, preset:{...preset,instrument:seat.instrument || undefined}};
+      relayInput(player);
+      return player;
     });
     save();
     return {players:relayRoster(seats,Number(count.value),quick,slots.slice(1).map(s => s.name)), rules};

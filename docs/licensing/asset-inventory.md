@@ -262,6 +262,22 @@ As part of the Rhythm Craft C2 Foreman's Workshop redesign, the maintainer direc
 
 On 2026-12-25 the maintainer reported that the wrench did not read as a real tool. Claude redrew its vector paths in the same file as a combination wrench with an open jaw and a hex ring. No external reference was imported.
 
+### Rhythm Craft rolled blueprint · 2026-12-27
+
+- **Source.** [listen-view.ts](../../src/apps/rhythm-craft/listen-view.ts) holds two small pixel grids, the coil at each end of the roll and the rays around a found note. The paper, strap, colors and the lasting gold bar, diamond and frame are CSS in [listen.css](../../src/apps/rhythm-craft/listen.css). It is application code shared by both editions, with no brand role.
+- **Human decisions.** The maintainer asked for a rolled blueprint, paper texture, a gentle listening light and a golden reveal in the workshop's pixel style. The maintainer then asked for lasting gold marks, with a gold underline for rhythm and a gold notehead for pitch. The finished drawing awaits the maintainer's review.
+- **AI assistance.** Claude designed and wrote both grids and the motion. The found gem is the existing Decor material icon.
+- **References.** None beyond the project's own artwork. No photograph, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant. Not proposed for separate licensing.
+
+### Rhythm Craft Perform icon · 2026-12-28
+
+- **Source.** [perform-view.ts](../../src/apps/rhythm-craft/perform-view.ts) holds one 10 by 10 pixel grid, a finger pressing a pad, colored in [perform.css](../../src/apps/rhythm-craft/perform.css). It is application code shared by both editions, with no brand role. The Perform screen reuses the existing construction buddies and material icons unchanged.
+- **Human decisions.** The maintainer asked for a discoverable Perform action in the workshop's identity. The finished drawing awaits the maintainer's review.
+- **AI assistance.** Claude designed and wrote the grid.
+- **References.** None beyond the project's own artwork. No photograph, third-party art, font or dependency was used.
+- **Permissions.** Existing GPL grant. Not proposed for separate licensing.
+
 ## Ollie, selectable practice buddy
 
 Justin requested both families for Ollie, his friend Chris's brown tabby. Justin confirmed that Chris supplied the private photos specifically for use as references for Ollie’s tUno artwork. Justin selected the Classic and Storybook concepts and requested editable artwork. OpenAI image generation produced the concept studies. Codex authored the SVG paths and motion bindings with the existing buddy assets as style and rig references. The green eyes, striped tail, forehead markings, extended paw and box pose draw on those references. No photographic pixels or embedded raster images are included.

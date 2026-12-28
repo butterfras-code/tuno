@@ -72,8 +72,8 @@ export async function hand(page, lesson, touch, engine, output) {
 
 /** The same setup without a hand: sides, order and sizes, for a mouse, a keyboard or one finger. */
 export async function adjustHand(page, { side, reverse = false, sliders = [], reset = false, leave = 'Done', during = async () => {} } = {}) {
-  const dialog = page.getByRole('dialog', { name: /^(Move my|Rest your) hand$/ });
-  if (!await dialog.count()) await page.locator('.fingering-panel:visible').getByRole('button', { name: 'Move my hand', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^(Fit my|Rest your) hand$/ });
+  if (!await dialog.count()) await page.locator('.fingering-panel:visible').getByRole('button', { name: 'Fit my hand', exact: true }).click();
   const click = name => dialog.getByRole('button', { name, exact: true }).filter({ visible: true }).click();
   await dialog.locator('.hand-stage').waitFor();
   if (await dialog.locator('.hand-stage').getAttribute('data-phase') === 'rest') await click('Place them for me');
@@ -130,7 +130,7 @@ return async function open(size, { instrument = 'trumpet-bb', touch = size !== '
     await input.locator('[data-input-tile="instrument"]').click(); await input.locator(`[data-instrument="${instrument}"]`).click(); await input.getByRole('button', { name: 'Close input options' }).click();
   };
   h.frames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
-  h.move = async () => { await page.locator('.fingering-panel:visible').getByRole('button', { name: 'Move my hand', exact: true }).click(); await page.locator('.hand-first').waitFor(); await h.wait(200); };
+  h.move = async () => { await page.locator('.fingering-panel:visible').getByRole('button', { name: 'Fit my hand', exact: true }).click(); await page.locator('.hand-first').waitFor(); await h.wait(200); };
   h.done = async (label = 'Done') => { await h.tap(label); await page.locator('.hand-first').waitFor({ state: 'detached' }); await h.frames(); };
   h.pads = selector => page.locator(selector).evaluateAll(nodes => nodes.map(node => { const b = node.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.width]; }));
   h.valves = () => h.pads('.fingering-panel:not([hidden]) .fingering-valve');

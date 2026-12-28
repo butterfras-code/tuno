@@ -1,4 +1,5 @@
 import { holdCelebrations, verifySurface } from './board-geometry.mjs';
+import { isTrayAction, openTray, closeTray, pressInTray } from './board-press.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import jsQR from 'jsqr';
@@ -16,6 +17,7 @@ const base = new URL(host.url).origin;
 const errors = [];
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const click = async (p, name) => {
+  if (p.keyboard && isTrayAction(name)) return pressInTray(p, name);
   await button(p, name).click();
   if (process.env.BOARD_VIDEO) await new Promise((resolve) => setTimeout(resolve, 350));
 };
@@ -34,7 +36,7 @@ async function page(context) {
 }
 async function download(p, include) {
   await click(p, 'Board menu');
-  await click(p, 'Board actions');
+  await click(p, 'Files & backup');
   await click(p, 'Download board');
   if (include) await p.getByText('Include name lists and picks').check();
   const result = p.waitForEvent('download');
@@ -63,9 +65,7 @@ try {
   await shot(p, 'empty');
   if (!community) {
     await click(p, 'Board menu');
-    await click(p, 'Characters');
-    for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByLabel(id, { exact: true }).check();
-    await p.keyboard.press('Escape');
+    for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByRole('checkbox', { name: id, exact: true }).check();
     await p.keyboard.press('Escape');
     for (const id of ['Trooper', 'Daisy'])
       assert.equal(await button(p, id).locator('.uno').getAttribute('data-pose'), 'idle', id + ' is alive on arrival');
@@ -129,15 +129,29 @@ try {
   await click(announcement, 'Italic');
   await announcement.getByLabel('Text size').selectOption('24');
   await announcement.getByLabel('Text size').selectOption('0');
+  // One letter grows until the panel's width stops it. A width that does not divide by three once froze the page.
+  for (const width of [480, 481, 482]) {
+    const message = announcement.locator('textarea');
+    await message.fill('');
+    await announcement
+      .locator('.widget-body')
+      .evaluate((n, w) => (n.style.cssText = `flex:none;width:${w}px;height:400px`), width);
+    await message.press('H');
+    await p.waitForFunction((n) => parseFloat(n.style.fontSize) > 150, await message.elementHandle());
+  }
+  await announcement.locator('.widget-body').evaluate((n) => n.removeAttribute('style'));
+  await announcement.locator('textarea').fill('Get out your instrument, pencil, and page 42.');
   assert.equal(await p.locator('dialog[open]').count(), 0);
-  await click(p, 'Timer');
+  await click(p, 'Clock & timer');
   await click(widget(p, 'timer'), 'Start');
   await click(p, 'Metronome');
   await click(widget(p, 'metronome'), 'Start');
   await button(p, 'Stop').waitFor();
-  await click(p, 'More tools');
-  await click(p, 'Add Metronome');
-  assert.equal(await widget(p, 'metronome').count(), 1);
+  // One metronome is enough. The tray offers a second timer and no second metronome.
+  const tray = await openTray(p);
+  assert.equal(await button(tray, 'Add another Clock & timer').count(), 1);
+  assert.equal(await button(tray, 'Add another Metronome').count(), 0);
+  await closeTray(p);
   await click(p, 'Whiteboard');
   await widget(p, 'whiteboard').hover();
   await click(p, 'Staff');
@@ -231,22 +245,15 @@ try {
   await button(p, 'Pause').waitFor();
   await button(p, 'Stop').waitFor();
   await click(p, 'Full screen');
-  await button(p, 'Exit full screen').waitFor();
   assert(await p.locator('header').first().isVisible());
-  assert(await button(p, 'Timer').isVisible());
+  assert(await button(p, 'Clock & timer').isVisible());
   await p.mouse.move(4, 4);
   await shot(p, 'fullscreen');
-  await click(p, 'Collapse tools');
-  assert(await button(p, 'Timer').isHidden());
-  assert(await button(p, 'Celebrate').isVisible());
-  await p.mouse.move(4, 4);
-  await shot(p, 'collapsed');
   await click(p, 'Exit full screen');
-  await click(p, 'Show tools');
-  assert(await button(p, 'Timer').isVisible());
+  assert(await button(p, 'Clock & timer').isVisible());
   await click(p, 'Unlock layout');
-  await click(p, 'More tools');
-  await click(p, 'Add Timer');
+  await click(p, 'All tools');
+  await click(p, 'Add another Clock & timer');
   assert.equal(await widget(p, 'timer').count(), 2);
   const clean = await download(p, false),
     full = await download(p, true);
@@ -341,7 +348,7 @@ try {
   const demo = await browser.newContext({ viewport, hasTouch: true });
   const a = await page(demo);
   await a.goto(base + '/board/?theme=wonderland');
-  await button(a, 'Timer').tap();
+  await button(a, 'Clock & timer').tap();
   const timer = widget(a, 'timer'),
     move = timer.locator('.move'),
     resize = timer.locator('.resize');
@@ -405,7 +412,7 @@ try {
   assert.equal(await a.getByLabel('Timer mode').evaluate((n) => n === document.activeElement), true);
   await a.waitForFunction(() => getComputedStyle(document.querySelector('.widget-head')).opacity === '1');
   await timer.hover();
-  await click(a, 'Remove Timer');
+  await click(a, 'Remove Clock & timer');
   await click(a, 'Whiteboard');
   const paper = a.locator('.paper canvas');
   await paper.tap();
@@ -449,7 +456,7 @@ try {
   const r = await page(blocked);
   await r.goto(url);
   await r.getByText(/saving unavailable/).waitFor();
-  await click(r, 'Timer');
+  await click(r, 'Clock & timer');
   await click(r, 'Start');
   await button(r, 'Pause').waitFor();
   await blocked.close();

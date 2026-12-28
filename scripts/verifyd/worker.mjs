@@ -3,6 +3,7 @@ import { availableParallelism, homedir, hostname, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { syncEvidenceCache } from '../verifyd-client.mjs';
 import { createDefaultRunner } from './runner.mjs';
+import { VALID_KINDS } from './turns.mjs';
 import { ensureLayout, resolveEvidenceStore } from './store.mjs';
 
 const MAX_LOG_TAIL = 16 * 1024;
@@ -313,6 +314,7 @@ export function createVerifydWorker({
         memoryGb,
         onAc: power.onAc,
         paused: false,
+        kinds: [...VALID_KINDS],
       });
       if (!ok || !data?.job) return { claimed: false };
       return await executeJob(data.job, power);

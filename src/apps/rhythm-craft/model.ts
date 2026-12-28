@@ -4,10 +4,12 @@ import { deriveScore } from '../../music/score.ts';
 import type { RhythmScore } from '../../music/score.ts';
 import { writtenDuration } from '../../music/written.ts';
 import type { WrittenType } from '../../music/written.ts';
+import type { SpelledPitch } from '../tunotes/domain/notation.ts';
 import type { InstrumentScope } from '../rhythm-walk/shared/figures.ts';
 import type { GenerationSettings } from '../rhythm-walk/shared/generation.ts';
 import type { CountMeter } from '../rhythm-walk/shared/meter.ts';
 import { meterPolicy } from '../rhythm-walk/shared/meter.ts';
+import type { CraftMelody } from './melody.ts';
 
 export type DynamicMark = 'p' | 'mp' | 'mf' | 'f';
 export type ArticulationMark = 'accent' | 'staccato';
@@ -91,6 +93,8 @@ export interface CraftPuzzle {
   readonly pieces: readonly PalettePieceSpec[];
   readonly reward: MaterialCounts;
   readonly snapStep: Fraction;
+  /** Written pitches from the student's note range. Only melodic mode sets it. */
+  readonly melody?: CraftMelody;
 }
 
 export interface PlacedEvent {
@@ -100,6 +104,8 @@ export interface PlacedEvent {
   readonly kind: 'note' | 'rest';
   readonly type: WrittenType;
   readonly dots: 0 | 1;
+  /** Written pitch. Every note has one in melodic mode; rests and rhythm-only notes never do. */
+  readonly pitch?: SpelledPitch;
   readonly articulation?: ArticulationMark;
   readonly dynamic?: DynamicMark;
 }

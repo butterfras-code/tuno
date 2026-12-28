@@ -3,6 +3,7 @@ import type { Bounds, Point } from '../../../shared/input/hand-geometry.ts';
 import type { PromptToken } from '../../../shared/input/fingering-policy.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
 import { Slide } from '../engine/slide.ts';
+import { markHandControl } from '../../../shared/input/hand-icon.ts';
 import { fitSlide, positionAt, type Swipe } from '../engine/slide-fit.ts';
 import { slideCodes } from '../domain/fingering.ts';
 
@@ -46,7 +47,8 @@ function horn() {
 export type SlideLayouts = Map<string, Swipe | undefined>;
 export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void) {
   const node = el('div','slide-input'), track = rail(), picture = horn(), label = el('b','','1–7');
-  const move = button('Move slide', () => place(beforeFit?.() ?? (() => {})));
+  const move = button('Fit my hand', () => place(beforeFit?.() ?? (() => {})));
+  markHandControl(move);
   label.setAttribute('aria-live','polite');
   const cue = el('div','slide-cue');
   cue.append(label,el('small','','Hold'));
@@ -103,7 +105,18 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       fit = next; track.draw(fit);
       track.node.setAttribute('aria-orientation',fit.edge === 'bottom' ? 'horizontal' : 'vertical');
     }
-    return { edge:next.edge, depth:next.depth };
+    // Continue past first position where there is room. Otherwise stay beside
+    // that end of the rail, clear of both the swipe and the edge gesture area.
+    const bottom = next.edge === 'bottom';
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo,Math.min(hi,v));
+    const x = clamp(next.startX - next.vx*72,b.safe.left+32,b.width-b.safe.right-32);
+    const y = clamp(next.startY - next.vy*72,b.top+30,b.height-b.safe.bottom-32);
+    const beside = Math.hypot(x-next.startX,y-next.startY) < 64;
+    const depth = next.depth + (beside ? 60 : 0);
+    const cx = !bottom && beside ? next.edge === 'left' ? depth-30 : b.width-depth+30 : x;
+    const cy = bottom && beside ? b.height-depth+30 : y;
+    move.style.left = cx-24+'px'; move.style.top = cy-24+'px';
+    return { edge:next.edge, depth };
   }
   function stopPlacing() {
     stopResize?.(); stopResize = undefined;
@@ -131,8 +144,9 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     }
     const play = button('Play',()=>done(swipe),true);
     box.append(el('strong','',"Swipe where you'd like your slide to go."),hint,
-      button('Use default',()=>done()),play);
-    sheet.append(preview.node,box); node.append(sheet);
+      button('Use default',()=>done()),button('Cancel',()=>{ stopPlacing(); resume(); }),play);
+    sheet.append(preview.node,box);
+    (node.closest('#home') ?? document.body).append(sheet);
     sheet.oncancel = e => {e.preventDefault(); done(layouts.get(orientation()));};
     sheet.onpointerdown = e => {
       if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
@@ -161,6 +175,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     sheet.showModal(); draw();
   }
   return {
+    fit() { place(() => {}); },
     node, dock, reset, stopPlacing, update:input.update.bind(input),
     focus: () => track.node.focus({ preventScroll:true }),
     placeFirst(resume: () => void) {

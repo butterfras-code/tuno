@@ -1,8 +1,14 @@
-# Practice result screen
+# Practice and Challenge results
 
-The Practice result screen that matches Chromatic Tug: one sentence, one staff and one rope. It opens with [the same switch as Chromatic Tug](chromatic-tug.md#where-it-is-open) and only follows a personal Practice round. Challenge, Multi Player, games, Class Mode and shared links keep the existing results.
+The Practice result screen that matches Chromatic Tug: one sentence, one staff and one rope. It opens with [the same switch as Chromatic Tug](chromatic-tug.md#where-it-is-open) after personal Practice and after a personal Challenge with at least one answer. Empty Challenges, Multi Player, games, Class Mode and shared links keep the existing results.
 
 Run `npm run dev:official`, open [tuNotes](http://127.0.0.1:5173/notes/?theme=sunny), then play a round. Run `node scripts/round-outro-rehearsal.mjs` after `npm run build:official` for every kind of round, the rope and the layout. `TUNO_BROWSER=firefox` runs it in Firefox and `OUTRO_SCREENSHOTS=<folder>` keeps pictures.
+
+## Challenge
+
+Play again repeats the same rules. Timed rounds show the actual Challenge score, including Correct Notes scoring. Goal rounds show correct notes against the target and active time. The heading explains an early finish, pause, timeout or missed accuracy floor. Round details retain the rules, qualification and treats.
+
+The rope previews a move into Practice. It uses the same evidence thresholds as Practice for tricky notes, wider sets and alternate ways to answer. Without a specific recommendation, the rope offers the same notes in Practice. Selecting a target previews the change. Only **Practice →** switches modes. A short run belongs to Practice and never changes the recorded Challenge.
 
 ## Parts
 

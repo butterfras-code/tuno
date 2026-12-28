@@ -3,6 +3,10 @@
   & b { min-width: 3ch; text-align: center; font-size: 18px; }
   .control { padding: 4px 9px; min-height: 44px; font-size: 14px; }
 }
+#home .slide-input .hand-control {
+  position: fixed; z-index: 5; width: 48px; height: 48px; padding: 0;
+  border-radius: 50%; justify-content: center; border: 1px solid var(--color-teal);
+}
 .slide-horn { min-width: 0; flex-shrink: 1; width: min(40vw, 164px); }
 .slide-horn svg { width: 100%; display: block; }
 .slide-bow { transform: translateX(var(--travel,0px)); }

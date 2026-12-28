@@ -4,6 +4,7 @@ import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { holdCelebrations, verifySurface } from './board-geometry.mjs';
+import { alarmField, closeTray, isTrayAction, openTray, pressInTray, pressTool } from './board-press.mjs';
 import jsQR from 'jsqr';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
@@ -23,7 +24,8 @@ const label = (name) =>
 const widget = (k) => p.locator('[data-kind="' + k + '"]');
 const pause = (ms) => p.waitForTimeout(video ? ms : 65);
 async function click(name, scope) {
-  await button(name, scope).click();
+  if (!scope && isTrayAction(name)) await pressInTray(p, name);
+  else await button(name, scope).click();
   await pause(370);
 }
 const shot = async (id) => {
@@ -100,7 +102,6 @@ async function switchBoard(name) {
 }
 async function copy(name, mode = 'anonymous') {
   await menu();
-  await click('Board actions');
   await click('Duplicate');
   await label('Board name').fill(name);
   await label('Copy options').selectOption(mode);
@@ -111,7 +112,7 @@ async function copy(name, mode = 'anonymous') {
 }
 async function download(include = false, all = false) {
   await menu();
-  await click('Board actions');
+  await click('Files & backup');
   await click('Download board');
   if (include) await label('Include name lists and picks').check();
   if (all) await label('Back up all boards on this device').check();
@@ -226,7 +227,6 @@ async function prepare() {
   await click('Name picker');
   await names('Blue stands, Gold stands, Green stands');
   await click('Tuner');
-  await menu();
   await click('Arrange');
   await ready();
   await widget('tuner').hover();
@@ -251,7 +251,6 @@ try {
     assert.equal(await picked.innerText(), 'Flutes');
     await click('Lock layout');
     await click('Full screen');
-    await button('Exit full screen').waitFor();
     await button('Celebrate Flutes').tap();
     const title = p.locator('.celebration h2');
     await title.waitFor();
@@ -331,20 +330,20 @@ try {
         return start.apply(this, args);
       };
     });
-    await click('Timer');
+    await click('Clock & timer');
     const timer = widget('timer');
     await timer.hover();
     const sound = label('Alarm sound');
     assert.equal(await sound.inputValue(), 'Silent');
     await label('Timer mode').selectOption('alarm');
-    await label('Alarm time').fill('09:10');
+    await (await alarmField(p)).fill('09:10');
     await p.getByText('Tomorrow · Silent').waitFor();
-    await label('Alarm time').fill('10:25');
+    await (await alarmField(p)).fill('10:25');
     await sound.selectOption('Bells');
     await p.waitForFunction(() => window.notes === 4);
     await shot('set');
     await click('Set alarm');
-    await p.getByText('02:00', { exact: true }).waitFor();
+    await p.getByText(/^Alarm at 10:25 .* · Bells if on screen.*in 2 min/).waitFor();
     await shot('armed');
     for (let i = 0; i < 8; i++) await timer.locator('.resize').press('ArrowLeft');
     await shot('compact-alarm');
@@ -373,8 +372,8 @@ try {
     await timer.hover();
     await sound.selectOption('Beep');
     await click('Set alarm');
-    await click('Timer');
-    await click('Timer');
+    await click('Clock & timer');
+    await click('Clock & timer');
     await button('Set alarm').waitFor();
     await p.setViewportSize({ width: 360, height: 740 });
     await timer.hover();
@@ -389,7 +388,7 @@ try {
     await p.getByText(/Silent after restore/).waitFor();
     assert.equal(await sound.inputValue(), 'Beep');
     await click('Cancel alarm');
-    assert.equal(await label('Alarm time').inputValue(), '10:25');
+    assert.equal(await (await alarmField(p)).inputValue(), '10:25');
     await label('Timer mode').selectOption('down');
     await click('1 min');
     await click('Start');
@@ -426,7 +425,7 @@ try {
     await p.locator('dialog[open]').waitFor({ state: 'detached' });
     // An open editor survives Escape, which stops only the alarm.
     await click('Restart');
-    await click('Resources');
+    await pressTool(p, 'Resources');
     const link = label('HTTPS link');
     await link.pressSequentially('https://example.org/');
     await soon();
@@ -491,11 +490,11 @@ try {
       await dismissal.click();
       await alert.waitFor({ state: 'detached' });
     };
-    await click('Timer');
+    await click('Clock & timer');
     const timer = widget('timer');
     await timer.hover();
     await label('Timer mode').selectOption('alarm');
-    await label('Alarm time').fill('10:25');
+    await (await alarmField(p)).fill('10:25');
     await label('Alarm sound').selectOption('Chime');
     await p.waitForFunction(() => window.notes === 3);
     await click('Set alarm');
@@ -513,10 +512,10 @@ try {
     await quiet();
 
     // Coming back before the time keeps the alarm set. The label never promises sound outright.
-    await label('Alarm time').fill('10:30');
+    await (await alarmField(p)).fill('10:30');
     await click('Set alarm');
     await trip(60000);
-    await p.getByText(/^Alarm at 10:30.* · Chime if on screen$/).waitFor();
+    await p.getByText(/^Alarm at 10:30.* · Chime if on screen/).waitFor();
     await quiet();
 
     // Leaving a ringing alarm acknowledges it.
@@ -528,12 +527,12 @@ try {
     await quiet();
 
     // Cancelled alarms show nothing. Silent ones show their screen without a sound.
-    await label('Alarm time').fill('10:40');
+    await (await alarmField(p)).fill('10:40');
     await click('Set alarm');
     await click('Cancel alarm');
     await trip(1200000);
     await quiet();
-    await label('Alarm time').fill('11:00');
+    await (await alarmField(p)).fill('11:00');
     await timer.hover();
     await label('Alarm sound').selectOption('Silent');
     await click('Set alarm');
@@ -547,7 +546,7 @@ try {
     // The next day the alarm names its day and sits above the offer to start the next class.
     await timer.hover();
     await label('Alarm sound').selectOption('Beep');
-    await label('Alarm time').fill('14:15');
+    await (await alarmField(p)).fill('14:15');
     await click('Set alarm');
     await trip(86400000);
     await dismissal.waitFor();
@@ -564,14 +563,14 @@ try {
     await label('Timer mode').selectOption('down');
     await click('1 min', timer);
     await click('Start', timer);
-    await click('More tools');
-    await click('Add Timer');
+    await click('All tools');
+    await click('Add another Clock & timer');
     await ready();
     const second = widget('timer').nth(1);
     await second.hover();
     await second.getByLabel('Timer mode').selectOption('alarm');
     const now = await p.evaluate(() => new Date(Date.now() + 60000).toTimeString().slice(0, 5));
-    await second.getByLabel('Alarm time').fill(now);
+    await (await alarmField(second)).fill(now);
     await second.getByLabel('Alarm sound').selectOption('Bells');
     await click('Set alarm', second);
     await button('Celebrate').press('Enter');
@@ -679,7 +678,7 @@ try {
     const setAlarm = async (timer, ahead) => {
       const due = new Date((await now()) + ahead);
       due.setSeconds(0, 0);
-      await timer.getByLabel('Alarm time').fill(pad(due.getHours()) + ':' + pad(due.getMinutes()));
+      await (await alarmField(timer)).fill(pad(due.getHours()) + ':' + pad(due.getMinutes()));
       await click('Set alarm', timer);
       return due.getTime();
     };
@@ -695,9 +694,9 @@ try {
       await start.click();
       return (await p.evaluate(() => window.started)) + minute;
     };
-    await click('Timer');
-    await click('More tools');
-    await click('Add Timer');
+    await click('Clock & timer');
+    await click('All tools');
+    await click('Add another Clock & timer');
     await ready();
 
     // An alarm, then a countdown: just under an hour late rings, just over does not.
@@ -841,6 +840,282 @@ try {
     assert.equal(await notes(), 0);
     assert.deepEqual(await boxes(), original);
   });
+  // One line of tools at every width. Labels go first, then tools leave from the end for the tray. Nothing scrolls.
+  await scenario('dock-room', async () => {
+    await create('Full Rehearsal', 'Wind Ensemble, third period');
+    const core = ['Announcement', 'Clock & timer', 'Metronome', 'Tuner', 'Whiteboard', 'Name picker'];
+    const problems = [],
+      seen = { full: 0, short: 0, none: 0, tray: 0 };
+    for (const mic of [false, true]) {
+      await p.locator('.mic-active').evaluate((node, on) => (node.hidden = !on), mic);
+      for (const height of [480, 768])
+        for (let width = 320; width <= 2560; width += width < 1000 ? 20 : 60) {
+          await p.setViewportSize({ width, height });
+          // The dock fits itself in the next layout.
+          await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+          const found = await p.evaluate(() => {
+            const dock = document.querySelector('.dock'),
+              tools = dock.querySelector('.tools'),
+              issues = [];
+            const buttons = [...tools.children],
+              last = buttons.at(-1);
+            if (tools.scrollWidth > tools.clientWidth) issues.push('tools overflow');
+            if (document.documentElement.scrollWidth > innerWidth) issues.push('page overflow');
+            for (const row of [...dock.children].filter((n) => n.offsetWidth && !n.matches('.tray'))) {
+              const box = row.getBoundingClientRect();
+              if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight) issues.push(row.className + ' off the page');
+            }
+            for (const b of buttons.filter((n) => !n.hidden)) {
+              const box = b.getBoundingClientRect(),
+                edge = tools.getBoundingClientRect();
+              if (box.left < edge.left || box.right > edge.right + 0.5) issues.push(b.ariaLabel + ' cut off');
+              if (box.width < 44 || box.height < 44) issues.push(b.ariaLabel + ' small ' + box.width + 'x' + box.height);
+              if (b.scrollWidth > b.clientWidth + 1) issues.push(b.ariaLabel + ' label is wider than its button');
+            }
+            const away = buttons.map((b) => b.hidden),
+              first = away.indexOf(true);
+            if (last.hidden) issues.push('no way to the tray');
+            if (first >= 0 && (away.slice(first, -1).includes(false) || dock.dataset.labels !== 'none'))
+              issues.push('tools left before the labels, or out of order');
+            return { issues, labels: dock.dataset.labels, shown: buttons.filter((b) => !b.hidden).map((b) => b.ariaLabel) };
+          });
+          problems.push(...found.issues.map((issue) => `${width}x${height}${mic ? ' mic' : ''}: ${issue}`));
+          seen[found.labels]++;
+          if (found.shown.length < 10) seen.tray++;
+          if (width >= (height > 500 ? 380 : 700) && !core.every((name) => found.shown.includes(name)))
+            problems.push(`${width}x${height}${mic ? ' mic' : ''}: a main tool is missing`);
+        }
+    }
+    assert.deepEqual(problems, []);
+    assert(Object.values(seen).every(Boolean), 'every step was needed somewhere ' + JSON.stringify(seen));
+    // What the dock cannot show, the tray still can, on the smallest page too.
+    await p.locator('.mic-active').evaluate((node) => (node.hidden = true));
+    for (const { id, viewport } of viewportProfiles) {
+      await p.setViewportSize(viewport);
+      // The sweep above takes long enough for the controls to fade. A hand on the mouse brings them back.
+      await p.mouse.move(20 + Math.random() * 200, 200);
+      const tray = await openTray(p);
+      assert.equal(await tray.locator('.tool-card').count(), 9, id);
+      const box = await tray.boundingBox();
+      assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, id + ' tray');
+      const tight = await tray.evaluate((node) =>
+        [...node.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.ariaLabel || b.textContent),
+      );
+      assert.deepEqual(tight, [], id + ' tray labels fit');
+      await tray.locator('.tool-card').last().scrollIntoViewIfNeeded();
+      await shot('tray-' + id);
+      await closeTray(p);
+      await menu();
+      const panel = await p.locator('.board-menu').boundingBox();
+      assert(panel.x >= 0 && panel.y >= 0 && panel.x + panel.width <= viewport.width && panel.y + panel.height <= viewport.height, id + ' menu');
+      await shot('menu-' + id);
+      await p.keyboard.press('Escape');
+    }
+  });
+  // Controls nobody is using fade, and the touch that brings them back does nothing else.
+  await scenario('resting', async () => {
+    await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
+    await p.reload();
+    await ready();
+    const idle = () => p.locator('main.idle').count();
+    const rest = () => p.clock.fastForward(46000);
+    const wake = async () => {
+      await p.mouse.move(300 + Math.random() * 300, 300);
+      assert.equal(await idle(), 0);
+    };
+    await rest();
+    assert.equal(await idle(), 0, 'An empty board keeps its tools');
+    await click('Announcement');
+    await label('Announcement').fill('Instruments ready');
+    await p.clock.fastForward(30000);
+    assert.equal(await idle(), 0);
+    await rest();
+    assert.equal(await idle(), 1);
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('.dock')).opacity === '0');
+    await shot('resting');
+    await wake();
+    await rest();
+    await p.keyboard.press('Shift');
+    assert.equal(await idle(), 0, 'A key wakes it');
+    // The first touch lands where a button was, and only wakes the board.
+    const tool = await button('Announcement').boundingBox();
+    const tap = () => p.touchscreen.tap(tool.x + tool.width / 2, tool.y + tool.height / 2);
+    await rest();
+    assert.equal(await idle(), 1);
+    await tap();
+    assert.equal(await idle(), 0);
+    assert(await widget('announcement').isVisible(), 'The waking touch hides nothing');
+    await p.clock.runFor(700);
+    await tap();
+    assert(await widget('announcement').isHidden(), 'The next one works');
+    await tap();
+    // Nothing leaves while it is in use.
+    for (const [open, close] of [
+      [() => openTray(p), () => closeTray(p)],
+      [menu, () => p.keyboard.press('Escape')],
+      [() => button('Whiteboard').focus().then(() => p.keyboard.press('Tab')), () => p.evaluate(() => document.activeElement.blur())],
+      [() => p.locator('.mic-active').evaluate((n) => (n.hidden = false)), () => p.locator('.mic-active').evaluate((n) => (n.hidden = true))],
+    ]) {
+      await open();
+      await rest();
+      assert.equal(await idle(), 0, 'in use');
+      await close();
+    }
+    await rest();
+    assert.equal(await idle(), 1);
+  });
+  // The clock tells the time first. An alarm is one press away, and it is plain when one is set.
+  await scenario('clock', async () => {
+    await p.clock.install({ time: new Date(2026, 8, 8, 10, 2, 30) });
+    await p.reload();
+    await ready();
+    await click('Clock & timer');
+    const timer = widget('timer'),
+      reads = (text) => timer.locator('.clock-now').filter({ hasText: text }).waitFor();
+    await timer.hover();
+    await label('Timer mode').selectOption('alarm');
+    await reads(/^10:02\s*AM$/);
+    await timer.getByText('Tuesday, September 8').waitFor();
+    assert.equal(await button('Set alarm').count(), 0);
+    await shot('clock');
+    await p.clock.runFor(31000);
+    await reads(/^10:03/);
+    await click('Alarm in 5 min');
+    await timer.getByText(/^Alarm at 10:08.* · Silent · in 5 min$/).waitFor();
+    await reads(/^10:03/);
+    await p.clock.runFor(61000);
+    await timer.getByText(/in 4 min$/).waitFor();
+    await click('Cancel alarm');
+    await click('Alarm at…');
+    assert(await label('Alarm time').evaluate((n) => n === document.activeElement));
+    await click('Back to quick alarms');
+    assert(await button('Alarm at…').evaluate((n) => n === document.activeElement));
+    await click('Alarm in 10 min');
+    await p.clock.fastForward(10 * 60000);
+    await p.getByText('Alarm!', { exact: true }).waitFor();
+    await p.keyboard.press('Escape');
+    // At every size the time, the date and the alarm keep clear of each other.
+    const crowded = () =>
+      timer.evaluate((node) => {
+        const edge = node.getBoundingClientRect(),
+          issues = [];
+        const boxes = [...node.querySelector('.widget-body').children]
+          .filter((n) => n.checkVisibility() && n.getBoundingClientRect().height)
+          .map((n) => {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const box = n.matches('input') ? n.getBoundingClientRect() : range.getBoundingClientRect();
+            return [n.className, box];
+          });
+        for (const [i, [name, a]] of boxes.entries()) {
+          if (a.left < edge.left - 1 || a.right > edge.right + 1 || a.top < edge.top - 1 || a.bottom > edge.bottom + 1) issues.push(name + ' outside');
+          // A line of digits is taller than its ink.
+          for (const [other, b] of boxes.slice(i + 1)) if (a.bottom - b.top > Math.max(3, a.height * 0.2)) issues.push(name + ' over ' + other);
+        }
+        for (const b of node.querySelectorAll('.widget-body button'))
+          if (b.checkVisibility() && b.scrollWidth > b.clientWidth + 1) issues.push((b.ariaLabel || b.textContent) + ' cut off');
+        return issues;
+      });
+    const problems = [];
+    for (const state of ['quick', 'naming', 'armed']) {
+      await timer.hover({ position: { x: 90, y: 60 } });
+      if (await button('Cancel alarm').count()) await click('Cancel alarm');
+      if (await button('Back to quick alarms').count()) await click('Back to quick alarms');
+      if (state === 'naming') await click('Alarm at…');
+      if (state === 'armed') await click('Alarm in 20 min');
+      for (const [w, h] of [[265, 218], [320, 260], [410, 300], [340, 600], [700, 260], [1100, 560]]) {
+        await timer.evaluate((node, [w, h]) => Object.assign(node.style, { left: 0, top: 0, width: w + 'px', height: h + 'px' }), [w, h]);
+        problems.push(...(await crowded()).map((issue) => `${state} ${w}x${h}: ${issue}`));
+        await shot(`clock-${state}-${w}x${h}`);
+      }
+    }
+    assert.deepEqual(problems, []);
+  });
+  // A clock in the yard with the buddies, worth leaving up. It borrows a clock when the board has none.
+  await scenario('yard', async () => {
+    const view = (await openTray(p)).getByRole('button', { name: /^(Yard|Clock) view$/ });
+    const name = await view.innerText();
+    await closeTray(p);
+    await click('Announcement');
+    await label('Announcement').fill('Instruments ready');
+    await p.waitForTimeout(450);
+    const before = await geometry();
+    const inside = () => p.locator('main.in-yard').count();
+    // It takes the whole screen where the browser allows it, and gives it back.
+    await click(name);
+    await p.waitForFunction(() => document.fullscreenElement);
+    await click('Exit ' + name);
+    await p.waitForFunction(() => !document.fullscreenElement);
+    assert.deepEqual(await geometry(), before);
+    // A window in full screen cannot change size, so look at the rest without it.
+    await p.evaluate(() => {
+      document.documentElement.requestFullscreen = async () => {
+        throw new TypeError('denied');
+      };
+    });
+    await click(name);
+    assert.equal(await inside(), 1);
+    assert.equal(await p.locator('.widget:visible').count(), 1);
+    assert(await p.locator('.dock').isHidden());
+    await widget('timer').locator('.clock-now').waitFor();
+    for (const armed of [false, true]) {
+      if (armed) await click('Alarm in 5 min');
+      for (const { id, viewport } of viewportProfiles) {
+        await p.setViewportSize(viewport);
+        await p.mouse.move(viewport.width / 2, viewport.height - 20);
+        await p.waitForTimeout(120);
+        const issues = await p.evaluate(() => {
+          const found = [],
+            card = document.querySelector('.in-yard [data-kind=timer] .widget-body').getBoundingClientRect(),
+            exit = document.querySelector('.in-yard [data-kind=timer] .maximize').getBoundingClientRect();
+          const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+          if (card.left < 0 || card.top < 0 || card.right > innerWidth || card.bottom > innerHeight) found.push('card off the page');
+          const parts = [...document.querySelectorAll('.in-yard [data-kind=timer] .widget-body > *')].filter((n) => n.checkVisibility() && n.offsetHeight);
+          for (const n of parts) {
+            const box = n.getBoundingClientRect();
+            if (box.top < card.top - 1 || box.bottom > card.bottom + 1 || box.left < card.left - 1 || box.right > card.right + 1) found.push(n.className + ' outside the card');
+            if (meet(box, exit)) found.push(n.className + ' under Exit');
+          }
+          for (const [i, a] of parts.entries()) for (const b of parts.slice(i + 1)) if (meet(a.getBoundingClientRect(), b.getBoundingClientRect())) found.push(a.className + ' over ' + b.className);
+          for (const b of document.querySelectorAll('.in-yard [data-kind=timer] button'))
+            if (b.checkVisibility() && b.scrollWidth > b.clientWidth + 1) found.push((b.ariaLabel || b.textContent) + ' cut off');
+          for (const pet of document.querySelectorAll('.pet')) if (pet.checkVisibility() && meet(pet.getBoundingClientRect(), card)) found.push('a buddy behind the card');
+          return found;
+        });
+        assert.deepEqual(issues, [], id + (armed ? ' armed' : ''));
+        await shot(`yard-${armed ? 'armed-' : ''}${id}`);
+      }
+      await p.setViewportSize(size);
+    }
+    // Left alone, only the time and the buddies stay.
+    await p.mouse.move(400, 700);
+    await p.locator('main.idle').waitFor({ timeout: 9000 });
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('.in-yard [data-kind=timer] .widget-head')).opacity === '0');
+    assert(await widget('timer').locator('.clock-now').isVisible());
+    await shot('yard-resting');
+    await p.mouse.move(420, 690);
+    assert.equal(await p.locator('main.idle').count(), 0);
+    // A borrowed clock goes back unless its alarm is still waiting.
+    await p.keyboard.press('Escape');
+    assert.equal(await inside(), 0);
+    assert.equal(await widget('timer').count(), 1, 'an alarm keeps its clock');
+    await widget('timer').hover();
+    await click('Remove Clock & timer');
+    await click(name);
+    assert.equal(await inside(), 1);
+    await click('Exit ' + name);
+    assert.equal(await inside(), 0);
+    assert.equal(await widget('timer').count(), 0);
+    assert.deepEqual(await geometry(), before);
+    assert.equal(JSON.parse((await download()).buffer).items.length, 1);
+    // Closing the page in the middle leaves nothing behind.
+    await click(name);
+    await p.waitForTimeout(450);
+    await p.reload();
+    await ready();
+    assert.equal(await p.locator('.widget').count(), 1);
+    assert.equal(await inside(), 0);
+  });
   await scenario('celebrations', async () => {
     const stage = p.locator('.celebration');
     const super_ = 'Super celebration';
@@ -903,7 +1178,6 @@ try {
     }
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     await click('Full screen');
-    await button('Exit full screen').waitFor();
     await holdCelebrations(p);
     for (const name of ['Celebrate', super_]) {
       await click(name);
@@ -912,7 +1186,7 @@ try {
       await shot('fullscreen-' + (name === super_ ? 'super' : 'standard'));
       await click('Dismiss celebration');
       await gone();
-      assert(await button('Exit full screen').isVisible());
+      assert(await p.evaluate(() => !!document.fullscreenElement), name + ' keeps the full screen');
     }
     await click('Exit full screen');
     // The picker offers both levels for the picked name, which is stored nowhere new.
@@ -1025,16 +1299,16 @@ try {
     assert(tall > 2 * (await staffHeight()));
     await draw();
     assert(await size.isDisabled());
-    await click('Timer');
+    await click('Clock & timer');
     await click('Start', widget('timer'));
-    await click('More tools');
-    await click('Add Timer');
+    await click('All tools');
+    await click('Add another Clock & timer');
     await white.hover();
     await shot('dock-on');
     await click('Lock layout');
-    await button('Timer').tap();
+    await button('Clock & timer').tap();
     assert.equal(await p.locator('[data-kind=timer]:visible').count(), 0);
-    await button('Timer').tap();
+    await button('Clock & timer').tap();
     assert.equal(await p.locator('[data-kind=timer]:visible').count(), 2);
     await button('Resume').waitFor();
     const original = await white.boundingBox();
@@ -1113,10 +1387,8 @@ try {
     await p.mouse.move(1, 1);
     await shot('first-period');
     await verifySurface(p, 'first period');
-    await button('Lock layout').tap();
-    await button('Collapse tools').tap();
-    await button('Full screen').tap();
-    await button('Exit full screen').waitFor();
+    await click('Lock layout');
+    await click('Full screen');
     await holdCelebrations(p);
     await button('Celebrate').tap();
     await button('Celebrate').evaluate((b) => b.click());
@@ -1128,9 +1400,8 @@ try {
     await button('Pause').waitFor();
     await button('Stop').waitFor();
     assert.equal(await p.evaluate(() => window.track.readyState), 'live');
-    await button('Exit full screen').tap();
-    await button('Show tools').tap();
-    await button('Unlock layout').tap();
+    await click('Exit full screen');
+    await click('Unlock layout');
     await menu();
     await shot('switch');
     await pause(900);
@@ -1180,7 +1451,8 @@ try {
       assert.equal(await p.locator('.recent button').count(), 1);
       await click('Switch to Full Rehearsal');
       await ready();
-      await click('More tools');
+      await click('All tools');
+      await click('Choose dock tools');
       await label('Show Name picker in dock').uncheck();
       await label('Show Resources in dock').uncheck();
       await shot('library');
@@ -1189,7 +1461,7 @@ try {
       await button('Name picker').waitFor({ state: 'hidden' });
       await shot('custom');
       await pause(1100);
-      await click('More tools');
+      // Choosing is done, and the tray is back to every tool.
       await click('Add Name picker');
       await button('Add names').waitFor();
       await p.reload();
@@ -1249,11 +1521,9 @@ try {
       await click('Restore size');
       await click('Announcement');
       await label('Announcement').fill('Count and clap');
-      await menu();
       await click('Arrange');
       await ready();
       await check('arranged');
-      await menu();
       await click('Undo Arrange');
       await ready();
       await check('undo');
@@ -1662,9 +1932,8 @@ try {
       await click('Fit drawing');
       await click('Close drawing view');
       assert.deepEqual(read(await download()), read(file));
-      await click('Timer');
+      await click('Clock & timer');
       for (const action of ['Arrange', 'Undo Arrange']) {
-        await menu();
         await click(action);
         await ready();
         assert.deepEqual(read(await download()), read(file));
@@ -1870,10 +2139,10 @@ try {
         const title = titles[i % titles.length];
         await switchBoard(title);
         assert.equal(await label('Announcement').inputValue(), title);
-        await click('Timer');
+        await click('Clock & timer');
         await click('Start', widget('timer'));
         await widget('timer').hover();
-        await click('Remove Timer');
+        await click('Remove Clock & timer');
         assert.equal(await p.locator('.widget').count(), title === titles[2] ? 2 : 1);
         assert.equal(await p.evaluate(() => window.intervalCount()), 0);
         if (probe && (i % 20 === 19 || i === count - 1)) {
@@ -1891,6 +2160,7 @@ try {
         }
       }
       await menu();
+      await click('Files & backup');
       await click('Back up all boards');
       await shot('backup');
       const file = p.waitForEvent('download');
@@ -1924,7 +2194,7 @@ try {
     await second.close();
   });
   await scenario('quota', async () => {
-    await click('Timer');
+    await click('Clock & timer');
     await p.waitForTimeout(400);
     await p.evaluate(() => {
       const original = IDBObjectStore.prototype.put;
@@ -1950,7 +2220,7 @@ try {
     );
     await p.reload();
     await ready();
-    await click('Timer');
+    await click('Clock & timer');
     await menu();
     await shot('temporary');
     await p.keyboard.press('Escape');
@@ -2022,7 +2292,6 @@ try {
       buffer: Buffer.from(JSON.stringify(old)),
     });
     await menu();
-    await click('Board actions');
     await click('Rename board');
     await label('Board name').fill('Warm-ups');
     await click('Rename');
@@ -2037,14 +2306,14 @@ try {
     assert(await button('Add names').isVisible());
     assert(await button('Undo').isDisabled());
     await menu();
-    await click('Board actions');
-    await click('Delete current board');
+    await click('Options');
+    await click('Delete this board');
     await click('Cancel');
     await p.keyboard.press('Escape');
     assert.equal(await button('Board menu').textContent(), 'Scratch');
     await menu();
-    await click('Board actions');
-    await click('Delete current board');
+    await click('Options');
+    await click('Delete this board');
     await click('Delete board');
     await ready();
     assert.equal(await button('Board menu').textContent(), 'Warm-ups (2)');
@@ -2149,7 +2418,6 @@ try {
       await label('Seconds').fill('3');
       await label('Hours').fill('2');
       await reads('02:11:03');
-      await menu();
       await click('Arrange');
       await ready();
       await verifySurface(p, 'long content');

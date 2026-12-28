@@ -15,7 +15,7 @@ The original note entry combined method selection with chart setup, layout prefe
 
 Short landscape windows with a coarse pointer use a side grip below 500 CSS px in height. The right-hand brass index starts low, the horn uses the left edge with a separate thumb and strings retain their own order. Other contexts start at the bottom. This is a posture hypothesis. A hybrid can report touch even while typing. Reverse order leaves the musical assignments intact.
 
-**Move my hand** is the one way to place fingering controls, for every instrument and every host. The student rests a hand on the screen, lifts, tries the pads and chooses Done. `fingering-panel.ts` puts the button beside Open. `hand-mover.ts` runs the screen and `hand-stage.ts` is the same full-screen stage the warm-up uses. Nothing on it is sent to the activity, so nothing can be scored. Cancel and Escape change nothing.
+**Fit my hand** is the one way to place fingering controls, for every instrument and every host. The student rests a hand on the screen, lifts, tries the pads and chooses Done. On setup, choose Input → Fingering and an available instrument. During play, the hand icon travels with the pads. `hand-actions.ts` fits Open and the hand icon around the existing pad centers, including the horn thumb. It can reserve extra room without resizing the hand. If both controls cannot fit safely, they return to the input row. The trombone uses the same icon with its own swipe and default reach. `hand-mover.ts` runs the screen and `hand-stage.ts` is the same full-screen stage the warm-up uses. Nothing on it is sent to the activity, so nothing can be scored. Cancel and Escape change nothing.
 
 - The newest hand wins, wherever it was placed: warm-up, Practice, Challenge, a game or a class. A target size someone chose outlives a new hand.
 - **Place them for me**, one tap at a time, one finger, a mouse and the keyboard all reach the same result. **Adjust** (a small second step on the same screen) holds side, Reverse order, target size (48 to 124 px), spacing, distance from the edge, position along it and Reset to automatic. It is there for anyone who cannot rest every finger at once.
@@ -64,12 +64,12 @@ Add an instrument by giving it four notes that follow the open-note rule. `tests
 
 ## Hosts
 
-Wherever fingering controls show, Move my hand shows with them. A student is never left with controls in a bad spot and no way to move them.
+Wherever fingering controls show, Fit my hand shows with them. A student is never left with controls in a bad spot and no way to move them.
 
 | Host | Where a hand can go | While a hand is placed |
 | --- | --- | --- |
 | Solo and linked Practice | Anywhere (docked) | Held. A paused round stays paused. |
-| Challenge | Anywhere (docked) | The clock is held. |
+| Challenge | Anywhere (docked) | Fit pauses the clock, including during retry feedback. As with Pause, an interrupted round is unranked. |
 | Uno Says, Yard Guard, Hot Dog Relay (solo, pass and play) | Anywhere (docked). In the relay each instrument rests its hand before the first beat. | Playback, game and beat are held. |
 | Class Practice and Challenge | As in solo | As in solo. Eyes up closes the hand screen first and keeps the hand. |
 | Independent class games | Anywhere (docked), above the student bar | As in solo. |

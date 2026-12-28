@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // Tune, Tone and UnoMet share the tune entry. Admit exact emitted files only.
-const adopters = new Set(['board/app.css', 'board/app.js', 'tune/app.css', 'tune/app.js', 'notes/app.css', 'notes/app.js', 'rhythm/app.css', 'rhythm/app.js', 'watch/index.html', 'watch/watch.css']);
+const adopters = new Set(['board/app.css', 'board/app.js', 'tune/app.css', 'tune/app.js', 'notes/app.css', 'notes/app.js', 'rhythm/app.css', 'rhythm/app.js', 'watch/index.html', 'watch/watch.css', 'watch/notes-app.js', 'watch/rhythm-app.js']);
+const chunkAdopter = /^(?:(?:tune|notes|rhythm)\/)?chunks\/[^/]+\.js$/;
 const specimen = /control-specimen|Contrast test palette|Factory markup without component styles|#probe\b|#(?:451178|ffefd0|341053|28063d)\b/i;
 
 // Match declarations too, even if a probe is copied under a new selector.
@@ -18,7 +19,7 @@ export function checkControlDeployment(files) {
     const text = content.toString();
     assert(!specimen.test(text) && !probe.test(text), 'Control specimen or diagnostic palette in ' + path);
     if (/\bui-(?:controls?|field|row)\b/.test(text)) {
-      assert(adopters.has(path), 'Unexpected shared control consumer: ' + path);
+      assert(adopters.has(path) || chunkAdopter.test(path), 'Unexpected shared control consumer: ' + path);
     }
   }
 }

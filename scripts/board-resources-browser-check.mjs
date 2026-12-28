@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
+import { isTrayAction, pressInTray } from './board-press.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 const host = await hostBuild(),
@@ -12,7 +13,7 @@ const p = await ctx.newPage(),
   out = process.env.BOARD_CAPTURE || 'dist/validation/resources-' + engine;
 await mkdir(out, { recursive: true });
 const button = (name, root = p) => root.getByRole('button', { name, exact: true });
-const click = async (name, root) => button(name, root).click();
+const click = async (name, root) => (!root && isTrayAction(name) ? pressInTray(p, name) : button(name, root).click());
 const field = (name) => p.getByLabel(name, { exact: true }).last();
 const shot = async (id) => {
   await p.mouse.move(2, 2);
@@ -65,7 +66,7 @@ try {
   await click('Add link');
   await field('HTTPS link').fill('https://example.org/practice');
   await field('Title').fill('Sight reading');
-  await p.getByText('Options', { exact: true }).click();
+  await p.locator('summary').getByText('Options', { exact: true }).click();
   await field('Icon').selectOption('Music');
   await button('Move up').press('Enter');
   await click('Duplicate');
@@ -86,7 +87,7 @@ try {
   await field('Title').fill('Today’s slides');
   await shot('paste');
   await click('Link');
-  await p.getByText('Options', { exact: true }).click();
+  await p.locator('summary').getByText('Options', { exact: true }).click();
   await field('Description').fill('Start at measure 42');
   await click('Add link');
   await click('Remove');
@@ -110,14 +111,14 @@ try {
   await click('Done');
   await click('More for Reference recording');
   await click('Edit resource');
-  await p.getByText('Options', { exact: true }).click();
+  await p.locator('summary').getByText('Options', { exact: true }).click();
   await field('Show URL or short text').check();
   await field('Short text').fill('Listen for balance');
   await click('Done');
   await p.getByText('Listen for balance').waitFor();
   assert.equal(await p.locator('.resource-item').count(), 3);
   await click('Board menu');
-  await click('Board actions');
+  await click('Files & backup');
   await click('Download board');
   const download = p.waitForEvent('download');
   await click('Download');
@@ -135,7 +136,6 @@ try {
   await click('Resources');
   assert.equal(await p.locator('[data-kind=qr]:visible').count(), 2);
   await click('Full screen');
-  await button('Exit full screen').waitFor();
   await shot('fullscreen');
   await click('Exit full screen');
   await click('Unlock layout');
@@ -210,7 +210,7 @@ try {
   assert.equal(await p.locator('.qr-label').getAttribute('href'), legacy.items[0].data.url);
   await shot('migrated');
   await click('Board menu');
-  await click('Board actions');
+  await click('Files & backup');
   await click('Download board');
   const migrated = p.waitForEvent('download');
   await click('Download');

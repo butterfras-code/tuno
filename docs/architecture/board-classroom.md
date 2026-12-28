@@ -2,7 +2,7 @@
 
 ## Teaching from a board
 
-Add **Classroom** in the dock or use **More tools → Add Classroom** on an existing installation with a saved dock. **Start class** opens the waiting room in place. Students can enter the code at `/join/` or scan **Show QR**. The count represents connected student seats, regardless of readiness.
+Add **Classroom** in the dock or in **All tools** when the dock has no room for it. **Start class** opens the waiting room in place. Students can enter the code at `/join/` or scan **Show QR**. The count represents connected student seats, regardless of readiness.
 
 **Launch activity** opens the suite in another tab. Select a tool, adjust settings and use the usual class action. Keep that tab on a private display. **Teacher controls** opens live controls and available results. Review results before ending a round or replacing it. The server clears them on transition. **Projector** opens the read-only display. Return to the board by selecting its original tab. The separate **Class setup** shortcut follows the existing header route and leaves the board after flushing edits.
 
@@ -10,7 +10,7 @@ Add **Classroom** in the dock or use **More tools → Add Classroom** on an exis
 
 1. Choose **Prepare**, select a tool and configure it in its usual interface. Choose delivery and range policy where offered. Give the favorite a public name and save it. No room or students are required.
 2. Return to the board tab. Under **Favorites**, choose **Pin to board**. Each widget can hold 24 independent snapshots. Editing a local favorite changes a pin only after **Update pin**. Use **Pinned** to reorder or remove snapshots. A pin imported on another machine can be copied to Favorites for editing.
-3. Use **Board menu → Board actions → Download board** and transfer the JSON. At school choose **Open file** in the board menu. Review the contents, import and tap a pin to start a new class and launch, or start the lobby separately to gather students first. Importing, opening or switching boards never launches a lesson.
+3. Use **Board menu → Files & backup → Download board** and transfer the JSON. At school choose **Open file** in the same place. Review the contents, import and tap a pin to start a new class and launch, or start the lobby separately to gather students first. Importing, opening or switching boards never launches a lesson.
 4. **Recent** holds up to 12 configurations. Favorite any of them. **Run again** requests a fresh round. **Same exercise** explicitly reuses saved written material where offered. Neither action restores answers or game progress.
 
 ## Boundaries and privacy

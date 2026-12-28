@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
+import { closeTray, isTrayAction, openTray, pressInTray } from './board-press.mjs';
 import { community } from './built-brand.mjs';
 import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 
@@ -14,7 +15,7 @@ const video = !!process.env.BOARD_VIDEO;
 await mkdir(out, { recursive: true });
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const widget = (p, kind) => p.locator('[data-kind="' + kind + '"]').first();
-const click = (p, name) => button(p, name).click();
+const click = (p, name) => (p.keyboard && isTrayAction(name) ? pressInTray(p, name) : button(p, name).click());
 const wait = (p, n) => p.waitForTimeout(video ? n : 70);
 const shot = async (p, id) => {
   await p.evaluate(() => document.fonts.ready);
@@ -25,12 +26,6 @@ const geometry = (p) =>
   p
     .locator('.widget')
     .evaluateAll((ns) => ns.map((n) => [n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight]));
-const menu = async (p, name) => {
-  await click(p, 'Board menu');
-  await wait(p, 550);
-  await click(p, name);
-  await wait(p, 800);
-};
 async function scenario(title, run) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(title)) return;
   const viewport = { width: 1366, height: 768 },
@@ -88,7 +83,7 @@ async function rhythm(p) {
 async function three(p) {
   await click(p, 'Announcement');
   await p.locator('textarea').fill('Concert B♭ warm-up\nListen across the room.');
-  await click(p, 'Timer');
+  await click(p, 'Clock & timer');
   await button(widget(p, 'timer'), 'Start').tap();
   await click(p, 'Metronome');
   await button(widget(p, 'metronome'), 'Start').tap();
@@ -117,9 +112,8 @@ try {
     await scenario('visitors', async (p) => {
       await click(p, 'Announcement');
       await p.locator('textarea').fill('Welcome, beginning band!');
-      await menu(p, 'Characters');
-      for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByLabel(id, { exact: true }).check();
-      await p.keyboard.press('Escape');
+      await click(p, 'Board menu');
+      for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByRole('checkbox', { name: id, exact: true }).check();
       await p.keyboard.press('Escape');
       await p.mouse.move(3, 3);
       await verifySurface(p, 'one panel');
@@ -140,7 +134,7 @@ try {
       await shot(p, 'percy');
       assert.equal(await button(p, 'Percy').locator('.uno').getAttribute('data-pose'), 'catch');
       await wait(p, 12000);
-      await click(p, 'Timer');
+      await click(p, 'Clock & timer');
       await click(p, 'Metronome');
       await p.mouse.move(4, 4);
       await shot(p, 'trio');
@@ -173,8 +167,9 @@ try {
     assert(Math.abs((await timer.boundingBox()).width - (await metro.boundingBox()).width) < 1);
     assert.equal(await p.locator('.guide:visible').count(), 0);
     await click(p, 'Board menu');
-    await p.getByText('Board options', { exact: true }).click();
+    await click(p, 'Options');
     await p.getByLabel('Snap to edges and centers').uncheck();
+    await p.keyboard.press('Escape');
     await p.keyboard.press('Escape');
     await timer.hover();
     await drag(p, timer.locator('.move'), -4, -4);
@@ -193,23 +188,23 @@ try {
     await drag(p, metro.locator('.move'), -300, 140);
     assert.equal(await metro.evaluate((n) => n.style.zIndex), '4');
     await click(p, 'Board menu');
-    await p.getByText('Bring forward', { exact: true }).click();
-    await click(p.locator('.stack'), 'Timer');
+    await click(p, 'Options');
+    await click(p.locator('.stack'), 'Clock & timer');
     assert.equal(await timer.evaluate((n) => n.style.zIndex), '4');
     await p.mouse.move(4, 4);
     const before = await geometry(p);
     await shot(p, 'before-arrange');
-    await click(p, 'Arrange widgets');
+    await click(p, 'Arrange');
     await wait(p, 1100);
     await verifySurface(p, 'Arrange with music');
     const arranged = await geometry(p);
     assert.notDeepEqual(arranged, before);
     await p.mouse.move(4, 4);
     await shot(p, 'arranged');
-    await click(p, 'Undo widget arrangement');
+    await click(p, 'Undo Arrange');
     await wait(p, 1200);
     assert.deepEqual(await geometry(p), before);
-    await menu(p, 'Arrange');
+    await click(p, 'Arrange');
     assert.deepEqual(await geometry(p), arranged);
     await button(p, 'Stop').waitFor();
     await button(p, 'Pause').waitFor();
@@ -222,9 +217,9 @@ try {
       ),
     );
     await click(p, 'Lock layout');
-    await click(p, 'Board menu');
-    assert((await button(p, 'Arrange').isDisabled()) && (await button(p, 'Undo Arrange').isDisabled()));
-    await p.keyboard.press('Escape');
+    const tray = await openTray(p);
+    assert((await button(tray, 'Arrange').isDisabled()) && (await button(tray, 'Undo Arrange').isDisabled()));
+    await closeTray(p);
     await p.getByLabel('Beats per minute').fill('112');
     await p.getByLabel('Beats per minute').press('Enter');
     assert.equal(await p.getByLabel('Beats per minute').inputValue(), '112');
@@ -274,8 +269,6 @@ try {
           );
           await wait(p, 340);
         }
-        await click(p, 'More tools');
-        await click(p, 'Add Metronome');
         await button(p, 'Stop').tap();
         await button(widget(p, 'metronome'), 'Start').tap();
         await button(p, 'Stop').waitFor();
@@ -286,11 +279,11 @@ try {
     assert.deepEqual(await geometry(p), before);
     await button(p, 'Pause').waitFor();
     await button(p, 'Stop').waitFor();
-    await click(p, 'More tools');
-    await click(p, 'Add Timer');
+    await click(p, 'All tools');
+    await click(p, 'Add another Clock & timer');
     await click(p, 'Tuner');
     await verifySurface(p, 'overflow');
-    await menu(p, 'Arrange');
+    await click(p, 'Arrange');
     await verifySurface(p, 'eight tools');
     await shot(p, 'eight');
     const saved = await geometry(p);
@@ -306,7 +299,7 @@ try {
   if (engine === 'chromium')
     await scenario('touch', async (p) => {
       const dev = await p.context().newCDPSession(p);
-      await button(p, 'Timer').tap();
+      await button(p, 'Clock & timer').tap();
       const timer = widget(p, 'timer');
       const frame = await timer.boundingBox();
       await p.touchscreen.tap(frame.x + 24, frame.y + 15);
@@ -328,7 +321,7 @@ try {
       const after = await timer.boundingBox();
       assert(Math.abs(after.x - frame.x - 180) < 1 && Math.abs(after.width - frame.width - 100) < 1);
       await button(timer, 'Start').tap();
-      await button(p, 'Lock layout').tap();
+      await click(p, 'Lock layout');
       await button(timer, 'Pause').tap();
       await button(timer, 'Resume').waitFor();
       assert.deepEqual(await timer.boundingBox(), after);

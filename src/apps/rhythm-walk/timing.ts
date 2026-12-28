@@ -4,7 +4,10 @@ import { add, fraction, toNumber, divide, compare, multiply } from '../../music/
 import type { Fraction } from '../../music/fraction.ts';
 import { derivePassage } from '../../music/measure.ts';
 import type { RhythmMeasure } from '../../music/measure.ts';
-export interface TimingPolicy { readonly attackWindow: number; readonly releaseGrace: number; readonly leadIn: number }
+export interface TimingPolicy { readonly attackWindow: number; readonly releaseGrace: number; readonly leadIn: number;
+  /** How far before the first beat a press still starts the music when no sound delay has been measured. Players tend to
+   * come in a hair early. Left out, any press before the first beat belongs to the count-in. */
+  readonly earlyStart?: number }
 /** Seconds, provisional engineering defaults, not teaching thresholds. */
 export const prototypeTiming: TimingPolicy = { attackWindow: 0.18, releaseGrace: 0.30, leadIn: 0.12 };
 export interface Source { measure: number; event: number }

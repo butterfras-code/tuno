@@ -1,9 +1,14 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { RELEASE_RUNNERS } from '../verification-runner.mjs';
 import { atomicWriteJson } from './store.mjs';
 
+const MORE_RUNNERS = fileURLToPath(new URL('./more-runners.mjs', import.meta.url));
+const QUICK = fileURLToPath(new URL('./quick.mjs', import.meta.url));
 const STRIPPED_ENV_PREFIXES = ['TUNO_FINGERING_'];
 const STRIPPED_ENV_KEYS = new Set([
   'TUNO_BROWSER',
@@ -72,8 +77,11 @@ export function parseValidationProgress(worktreeDir) {
     counts.sources.push('browser');
     countResults(browserSummary.results);
     if (Array.isArray(browserSummary.pending)) {
-      counts.total += browserSummary.pending.length;
-      counts.pending += browserSummary.pending.length;
+      // Waiting checks can appear in both lists.
+      const listed = new Set(browserSummary.results.map(item => item?.check).filter(Boolean));
+      const unlisted = browserSummary.pending.filter(item => !listed.has(item?.check)).length;
+      counts.total += unlisted;
+      counts.pending += unlisted;
     }
   }
 
@@ -163,9 +171,10 @@ const failureName = name => name.replace(/[^a-zA-Z0-9_.-]+/g, '-');
 
 /**
  * Copies the full log of every failed check into the job's artifacts. The next job clears the worktree, and the
- * originals with it. Returns the end of each browser check's log; rehearsals already print theirs.
+ * originals with it. Returns the end of each log; `print` is false for rehearsals, which print their own. Checks in `seen`
+ * are skipped, and new ones added to it, so that this can run while the job does.
  */
-export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60 } = {}) {
+export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60, seen = new Set() } = {}) {
   const validation = join(worktreeDir, 'dist/validation');
   const failed = item => item && ['failed', 'timed out'].includes(String(item.result));
   const checks = new Map();
@@ -176,15 +185,16 @@ export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60 } = {}) {
   }
   const rehearsals = readJsonSafe(join(validation, 'rehearsals/summary.json'));
   for (const item of Array.isArray(rehearsals) ? rehearsals : rehearsals?.results ?? []) {
-    if (failed(item)) checks.set(`classroom: ${item.name}`, { log: join(validation, 'rehearsals', item.name.replace(/[^a-z0-9.-]+/gi, '-') + '.log') });
+    if (failed(item)) checks.set(`classroom: ${item.name}`, { log: join(validation, 'rehearsals', item.name.replace(/[^a-z0-9.-]+/gi, '-') + '.log'), print: false });
   }
   const tails = [];
   for (const [check, { log, print }] of checks) {
-    if (!log.startsWith(resolve(worktreeDir) + sep) || !existsSync(log)) continue;
+    if (seen.has(check) || !log.startsWith(resolve(worktreeDir) + sep) || !existsSync(log)) continue;
+    seen.add(check);
     const file = `logs/${failureName(check)}.log`;
     mkdirSync(join(artifactDir, 'logs'), { recursive: true });
     cpSync(log, join(artifactDir, file));
-    if (print) tails.push({ check, file, tail: readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n') });
+    tails.push({ check, file, print, tail: readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n') });
   }
   return tails;
 }
@@ -259,6 +269,25 @@ function runCommand(command, args, { cwd, env, logFile, signal, onLogChunk }) {
     child.once('error', err => finish({ code: 1, error: err.message }));
     child.once('close', (code, exitSignal) => finish({ code, signal: exitSignal }));
   });
+}
+
+/**
+ * Waits until nothing runs inside `dir`. A cancelled job's checks take a moment to stop after the job itself has, and
+ * still write files that the next job is clearing away. Whatever remains after `graceMs` is ended.
+ */
+export async function waitUntilUnused(dir, { graceMs = 8000 } = {}) {
+  if (!existsSync('/proc/self/cwd') || !existsSync(dir)) return;
+  const root = realpathSync(dir), started = Date.now();
+  const inside = () => readdirSync('/proc').filter(pid => {
+    if (!/^\d+$/.test(pid) || Number(pid) === process.pid) return false;
+    try { const cwd = readlinkSync(`/proc/${pid}/cwd`); return cwd === root || cwd.startsWith(root + sep); } catch { return false; }
+  });
+  for (let left = inside(); left.length; left = inside()) {
+    const waited = Date.now() - started;
+    if (waited > graceMs + 5000) throw new Error(`The previous job is still running (processes ${left.join(', ')})`);
+    if (waited > graceMs) for (const pid of left) try { process.kill(Number(pid), 'SIGKILL'); } catch { /* Just ended. */ }
+    await delay(100);
+  }
 }
 
 /** Jobs can test commits from before an option existed. */
@@ -437,8 +466,22 @@ export function createDefaultRunner({
       }
     };
 
+    const seenFailures = new Set(), failures = [];
+    // The job's own log also reaches the hub from another computer, whose copied files do not.
+    const reportFailures = () => {
+      for (const { check, file, print, tail } of keepFailureLogs(worktreeDir, artifactDir, { seen: seenFailures })) {
+        if (print) emitLog(`${check} failed. Full log: ${join(artifactDir, file)}\n${tail.replace(/^/gm, '    ')}`);
+        // Enough for a waiting agent to start on it. The first few are plenty to carry with every update.
+        failures.push({ check, ...(failures.length < 5 ? { tail: tail.split('\n').slice(-30).join('\n').slice(-3000) } : {}) });
+      }
+    };
+
     const pollProgress = () => {
       const progress = parseValidationProgress(worktreeDir);
+      if (progress.failed) {
+        try { reportFailures(); } catch { /* A log can still be moving; the next look finds it. */ }
+        progress.failures = failures;
+      }
       const serialized = JSON.stringify(progress);
       if (serialized !== lastProgressJson) {
         lastProgressJson = serialized;
@@ -453,6 +496,7 @@ export function createDefaultRunner({
       sha = resolveCommitSha(job);
       if (ghStatus) reportGithubStatus({ repoSlug: ghRepoSlug, sha, state: 'pending', description: `Running ${job.kind}`, targetUrl: job.dashboardUrl });
 
+      await waitUntilUnused(worktreeDir);
       prepareWorktree(sha, logFile);
       const deps = await ensureDependencies(job.kind, env, logFile, signal, onLogChunk);
       if (deps.cancelled) return { status: 'cancelled', sha, elapsedMs: Date.now() - startedAt };
@@ -469,6 +513,14 @@ export function createDefaultRunner({
         return outcome;
       };
 
+      if (['quick', 'smart', 'browser'].includes(job.kind) && existsSync(join(worktreeDir, 'scripts/browser-suite.mjs'))
+        && !supportsOption(join(worktreeDir, 'scripts/browser-suite.mjs'), 'wholeMachine')) {
+        env.TUNO_VERIFYD_RUNNERS = String(RELEASE_RUNNERS);
+        env.TUNO_VERIFYD_CHECKOUT = realpathSync(worktreeDir);
+        env.NODE_OPTIONS = [env.NODE_OPTIONS, `--import=${MORE_RUNNERS}`].filter(Boolean).join(' ');
+        emitLog(`This commit's check scripts are older: running ${RELEASE_RUNNERS} checks at a time anyway`);
+      }
+
       const fresh = Boolean(job.fresh);
       let failed = null;
       let cancelled = false;
@@ -478,6 +530,11 @@ export function createDefaultRunner({
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = 'Official build failed';
         else if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
+      } else if (job.kind === 'quick') {
+        const res = await step('checking', process.execPath, [QUICK, ...(job.base ? ['--base', job.base] : []), ...(fresh ? ['--fresh'] : [])]);
+        cancelled = res.cancelled;
+        if (!cancelled && res.code !== 0) failed = 'Quick check failed';
+        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
       } else if (job.kind === 'smart') {
         const smartScript = join(worktreeDir, 'scripts/smart-check.mjs');
         if (existsSync(smartScript)) {
@@ -566,10 +623,7 @@ export function createDefaultRunner({
       }
 
       const progress = pollProgress();
-      const failures = keepFailureLogs(worktreeDir, artifactDir);
       const artifacts = collectArtifacts(worktreeDir, artifactDir);
-      // The job's own log also reaches the hub from another computer, whose copied files do not.
-      for (const { check, file, tail } of failures) emitLog(`${check} failed. Full log: ${join(artifactDir, file)}\n${tail.replace(/^/gm, '    ')}`);
       const elapsedMs = Date.now() - startedAt;
 
       if (cancelled) {

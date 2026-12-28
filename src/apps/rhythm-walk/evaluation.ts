@@ -1,4 +1,4 @@
-import { assessAttempt } from './assessment.ts';
+import { assessAttempt, type Assessment } from './assessment.ts';
 import { alignAttacks } from './alignment.ts';
 import type { TimingOffset } from './offset.ts';
 import type { AttemptRecord } from './capture.ts';
@@ -10,7 +10,7 @@ import type { Hold } from './evidence.ts';
 export interface Match { expected: number; hold: number; onsetOffset: number; releaseOffset: number | null; attackAccepted: boolean; durationFeedback: DurationFeedback }
 /** Ordered maximum-cardinality, minimum-total-offset matching within the window.
  * Gaps are independent; release times never influence attack alignment. Stable ties prefer matching. */
-export function evaluateAttempt(record: AttemptRecord, timingOffset: TimingOffset | null | undefined = record.timingOffset) {
+export function evaluateAttempt(record: AttemptRecord, timingOffset: TimingOffset | null | undefined = record.timingOffset, assessment?: Assessment) {
   if (record.status === 'interrupted') return { status: 'interrupted' as const, evidenceAvailable:false, reason: record.reason, matches: [] as Match[], missing: [] as number[], extra: [] as number[], restOverlaps: [] as { rest: number; hold: number; start: number; end: number }[], restAttacks: [] as { rest: number; hold: number }[], restViolations: [] as { rest: number; hold: number }[], holds: [] as Hold[], acceptable: false };
   const policy = record.evaluationPolicy ?? legacyEvaluation;
   // Legacy evidence predates selectable behavior and was explicitly hold-oriented.
@@ -55,7 +55,8 @@ export function evaluateAttempt(record: AttemptRecord, timingOffset: TimingOffse
     return Math.abs(note.end - rest.start) > 1e-9 || match.durationFeedback !== 'accepted';
   }) : restAttackViolations;
   if (record.assessmentPolicy?.version === 2 && timingOffset !== null && timingOffset === record.timingOffset) {
-    const a = assessAttempt(record);
+    // A caller that has just assessed this record passes the result along.
+    const a = assessment ?? assessAttempt(record);
     const available = a.basis !== 'unavailable' || !expected.length;
     const indices = holds.flatMap((h,i) => h.countIn ? [] : [i]);
     const shared: Match[] = !available ? matches.map(m => ({...m, attackAccepted:true, durationFeedback:'unavailable'})) : a.matches.map(m => {

@@ -400,7 +400,7 @@ test('legacy proportional sizes fit within the available hand area', () => {
 for (const adaptive of [false, true]) test(`instrument prompts change primary fingering (adaptive=${adaptive})`, () => {
   const base = normalizePreset({id:'changes',name:'Changes',instrument:'trumpet-bb',clef:'treble',range:['C4','G4'],content:'lines-and-spaces'});
   // Three open pitches and one fingered pitch exercise depleted-bag bridging.
-  const preset = {...base, pool: ['C4','E5','G4','D4'].map(parsePitch)};
+  const preset = {...base, pool: ['C4','E5','G4','F4'].map(parsePitch)};
   const session = new Practice(preset, false, () => 0, () => .999, {
     adaptive, continueAfter: 'instant', inputFingering: () => trumpetFingering,
   });
@@ -415,15 +415,11 @@ for (const adaptive of [false, true]) test(`instrument prompts change primary fi
   if (!adaptive) assert.equal(seen.size, 4, 'deferred pitches are still presented');
 });
 
-test('single-fingering pools stay playable and changing input method takes effect immediately', () => {
+test('single-fingering pools are refused and changing input method takes effect immediately', () => {
   const base = normalizePreset({id:'open',name:'Open',instrument:'trumpet-bb',clef:'treble',range:['C4','G4'],content:'lines-and-spaces'});
   for (const adaptive of [false, true]) {
-    const session = new Practice({...base,pool:['C4','G4'].map(parsePitch)},false,()=>0,()=>.999,
-      {adaptive,continueAfter:'instant',inputFingering:()=>trumpetFingering});
-    for (let i=0;i<10;i++) {
-      assert.ok(session.answer(session.token,{kind:'fingering',code:OPEN_FINGERING}));
-      assert.ok(session.advance(session.token));
-    }
+    assert.throws(() => new Practice({...base,pool:['C4','G4'].map(parsePitch)},false,()=>0,()=>.999,
+      {adaptive,continueAfter:'instant',inputFingering:()=>trumpetFingering}), /no fingering in common/);
   }
   let enabled = false;
   const session = new Practice({...base,pool:['D4','C4','G4'].map(parsePitch)},false,()=>0,()=>.999,
@@ -443,9 +439,10 @@ test('Challenge avoids shared primary fingerings and Until correct preserves ret
   let now = 0;
   const challenge = new Challenge(preset,defaultTimed,()=>now,()=>.999,{inputFingering:()=>trumpetFingering});
   challenge.ready(); now = 3000; challenge.tick();
-  assert.ok(challenge.answer(challenge.token,{kind:'fingering',code:OPEN_FINGERING}));
-  assert.ok(challenge.advance(challenge.token));
   assert.equal(chromatic(challenge.pitch),62);
+  assert.ok(challenge.answer(challenge.token,{kind:'fingering',code:'00000|01010'}));
+  assert.ok(challenge.advance(challenge.token));
+  assert.equal(chromatic(challenge.pitch),60);
   const practice = new Practice(preset,false,()=>now,()=>.999,{continueAfter:'correct',inputFingering:()=>trumpetFingering});
   const original = practice.pitch;
   practice.answer(practice.token,{kind:'fingering',code:'00000|01000'}); now += 800;

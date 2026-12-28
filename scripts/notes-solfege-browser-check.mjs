@@ -57,6 +57,7 @@ async function scoreAcrossActivities() {
   const challengeDegree = await trebleDegree(page.locator('.staff-panel .notehead:visible'));
   await page.keyboard.press(String(challengeDegree+1));
   assert.match(await page.locator('#practice-counts').textContent(),/1 correct \/ 1 attempts/);
+  await page.getByRole('button',{name:'Pause',exact:true}).click();
   await page.getByRole('button',{name:'Finish',exact:true}).click();
   await notesMode(page,'Multi Player');
   await page.getByRole('button',{name:'Add player',exact:true}).click();

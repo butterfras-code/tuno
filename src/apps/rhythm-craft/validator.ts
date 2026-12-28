@@ -18,7 +18,8 @@ import {
 
 export type ValidationMode = 'exact' | 'equivalent';
 
-export type MismatchKind = 'rhythm' | 'dot' | 'tie' | 'dynamic' | 'articulation';
+/** Melodic puzzles tell apart `onset`, `duration`, `rest` and `pitch`. See ./melody-check.ts. */
+export type MismatchKind = 'rhythm' | 'dot' | 'tie' | 'dynamic' | 'articulation' | 'onset' | 'duration' | 'rest' | 'pitch';
 
 export interface SectionMismatch {
   readonly measure: number;
@@ -78,6 +79,10 @@ const kindLabel: Record<MismatchKind, string> = {
   tie: 'ties',
   dynamic: 'dynamics',
   articulation: 'articulations',
+  onset: 'rhythm',
+  duration: 'rhythm',
+  rest: 'rhythm',
+  pitch: 'pitches',
 };
 
 function describeMismatches(mismatches: readonly SectionMismatch[]): string {

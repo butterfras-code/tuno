@@ -111,13 +111,28 @@ function createBoneMeter() {
   outline.setAttribute('class', 'yard-bone-outline');
 
   svg.append(defs, track, fillGroup, outline);
+  let lastWidth = '108.00';
+  let lastLevel = '';
+  let lastLabel = 'Patience full';
   return {
     node: svg,
     update(patience: number, maxPatience: number) {
       const ratio = maxPatience > 0 ? Math.max(0, Math.min(1, patience / maxPatience)) : 0;
-      fill.setAttribute('width', (108 * ratio).toFixed(2));
-      svg.dataset.level = ratio <= 0.35 ? 'low' : ratio <= 0.65 ? 'mid' : 'high';
-      svg.setAttribute('aria-label', `Patience ${Math.round(ratio * 100)}%`);
+      const width = (108 * ratio).toFixed(2);
+      if (lastWidth !== width) {
+        lastWidth = width;
+        fill.setAttribute('width', width);
+      }
+      const level = ratio <= 0.35 ? 'low' : ratio <= 0.65 ? 'mid' : 'high';
+      if (lastLevel !== level) {
+        lastLevel = level;
+        svg.dataset.level = level;
+      }
+      const label = `Patience ${Math.round(ratio * 100)}%`;
+      if (lastLabel !== label) {
+        lastLabel = label;
+        svg.setAttribute('aria-label', label);
+      }
     },
   };
 }
@@ -146,16 +161,31 @@ export function yardGuardScene() {
 
     slot.append(bone.node, stun, dog.node);
     dogsLayer.append(slot);
-    return { slot, bone, stun, dog, faceRight, muzzleX: 0, muzzleY: 0, retreatTimer: 0 };
+    return {
+      slot, bone, stun, dog, faceRight, muzzleX: 0, muzzleY: 0, retreatTimer: 0,
+      lastHidden: index !== 0,
+      lastStunHidden: true,
+      lastStunned: false,
+      lastPose: 'happy',
+      lastRetreatCleared: true,
+    };
   });
 
   node.append(canvas, dogsLayer);
 
   const ctx = canvas.getContext('2d');
+  const backdropCanvas = document.createElement('canvas');
+  const backdropCtx = backdropCanvas.getContext('2d');
+  let backdropDirty = true;
+  // The game on screen. Nothing redraws a paused yard, so a new size or theme has to.
+  let drawn: YardGuard | undefined;
+  const repaint = () => { if (drawn) render(drawn, [], 0); };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let palette = readPalette(node);
   const stopTheme = subscribeTheme(() => {
     palette = readPalette(node);
+    backdropDirty = true;
+    repaint();
   });
 
   let widthCss = 600;
@@ -181,6 +211,10 @@ export function yardGuardScene() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.max(1, Math.round(widthCss * dpr));
     canvas.height = Math.max(1, Math.round(heightCss * dpr));
+    backdropCanvas.width = canvas.width;
+    backdropCanvas.height = canvas.height;
+    backdropDirty = true;
+    repaint();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(node);
@@ -333,7 +367,7 @@ export function yardGuardScene() {
   const trees = createYardTrees();
   const drawShed = createShed();
 
-  function drawBackdrop(c: CanvasRenderingContext2D, game: YardGuard) {
+  function drawStaticBackdrop(c: CanvasRenderingContext2D) {
     const W = YARD_CONFIG.width;
     const H = YARD_CONFIG.height;
     const sky = c.createLinearGradient(0, 0, 0, YARD_CONFIG.grassY + extraSky);
@@ -433,6 +467,25 @@ export function yardGuardScene() {
     }
 
     c.restore();
+  }
+
+  function drawBackdrop(c: CanvasRenderingContext2D, game: YardGuard) {
+    const W = YARD_CONFIG.width;
+    const H = YARD_CONFIG.height;
+    if (backdropCtx && backdropCanvas.width && backdropCanvas.height) {
+      if (backdropDirty) {
+        backdropCtx.setTransform(1, 0, 0, 1, 0, 0);
+        backdropCtx.clearRect(0, 0, backdropCanvas.width, backdropCanvas.height);
+        backdropCtx.save();
+        backdropCtx.scale((widthCss * dpr) / W, (heightCss * dpr) / (H + extraSky));
+        drawStaticBackdrop(backdropCtx);
+        backdropCtx.restore();
+        backdropDirty = false;
+      }
+      c.drawImage(backdropCanvas, 0, 0, W, H + extraSky);
+    } else {
+      drawStaticBackdrop(c);
+    }
 
     const sway = reducedMotion.matches ? 0 : Math.sin(game.elapsedMs / 950) * 1.5;
     trees.drawOak(c, extraSky, palette.wonderland, sway);
@@ -588,6 +641,7 @@ export function yardGuardScene() {
   }
 
   function render(game: YardGuard, events: readonly YardEvent[], dtMs: number) {
+    drawn = game;
     for (const dog of game.dogs) {
       const s = slots[dog.slot]!;
       if (!dog.active || s.dog.member === dog.member) continue;
@@ -595,6 +649,7 @@ export function yardGuardScene() {
       s.dog.dispose();
       s.dog.node.replaceWith(next.node);
       s.dog = next;
+      s.lastPose = '';
     }
     handleEvents(events, game);
     updateEffects(dtMs);
@@ -605,24 +660,29 @@ export function yardGuardScene() {
       const dogState = game.dogs[i]!;
       if (dogState.active) {
         s.retreatTimer = 0;
-        s.slot.hidden = false;
-        s.slot.classList.remove('is-retreating', 'is-walking-home');
-        s.bone.update(dogState.patience, dogState.maxPatience);
-        s.stun.hidden = dogState.stunMs <= 0;
-        s.slot.classList.toggle('is-stunned', dogState.stunMs > 0);
-        if (game.phase === 'victory') s.dog.pose('wag');
-        else if (dogState.stunMs > 0) s.dog.pose('rest');
-        else s.dog.pose(dogState.patience / dogState.maxPatience < 0.4 ? 'beg' : 'happy');
-      } else if (s.retreatTimer > 0) {
-        s.retreatTimer = Math.max(0, s.retreatTimer - dtMs);
-        s.stun.hidden = true;
-        s.bone.update(0, dogState.maxPatience);
-        if (s.retreatTimer === 0) {
-          s.slot.hidden = true;
+        if (s.lastHidden) { s.lastHidden = false; s.slot.hidden = false; }
+        if (!s.lastRetreatCleared) {
+          s.lastRetreatCleared = true;
           s.slot.classList.remove('is-retreating', 'is-walking-home');
         }
+        s.bone.update(dogState.patience, dogState.maxPatience);
+        const stunned = dogState.stunMs > 0;
+        if (s.lastStunHidden !== !stunned) { s.lastStunHidden = !stunned; s.stun.hidden = !stunned; }
+        if (s.lastStunned !== stunned) { s.lastStunned = stunned; s.slot.classList.toggle('is-stunned', stunned); }
+        const nextPose = game.phase === 'victory' ? 'wag' : stunned ? 'rest' : dogState.patience / dogState.maxPatience < 0.4 ? 'beg' : 'happy';
+        if (s.lastPose !== nextPose) { s.lastPose = nextPose; s.dog.pose(nextPose); }
+      } else if (s.retreatTimer > 0) {
+        s.retreatTimer = Math.max(0, s.retreatTimer - dtMs);
+        s.lastRetreatCleared = false;
+        if (!s.lastStunHidden) { s.lastStunHidden = true; s.stun.hidden = true; }
+        s.bone.update(0, dogState.maxPatience);
+        if (s.retreatTimer === 0) {
+          if (!s.lastHidden) { s.lastHidden = true; s.slot.hidden = true; }
+          s.slot.classList.remove('is-retreating', 'is-walking-home');
+          s.lastRetreatCleared = true;
+        }
       } else {
-        s.slot.hidden = true;
+        if (!s.lastHidden) { s.lastHidden = true; s.slot.hidden = true; }
       }
     }
 
@@ -742,16 +802,25 @@ export function yardGuardScene() {
   return {
     node,
     render,
+    setPaused(paused: boolean) {
+      for (const s of slots) s.dog.setPaused(paused);
+    },
     resetVisuals() {
+      drawn = undefined;
       effects.length = 0;
       nextBarkLabelMs = 0;
       barkLabelCount = 0;
       slots.forEach((s, i) => {
         s.retreatTimer = 0;
+        s.lastHidden = i !== 0;
         s.slot.hidden = i !== 0;
+        s.lastRetreatCleared = true;
+        s.lastStunned = false;
         s.slot.classList.remove('is-retreating', 'is-walking-home', 'is-stunned', 'is-bonked');
+        s.lastStunHidden = true;
         s.stun.hidden = true;
         s.dog.clearBark();
+        s.lastPose = 'happy';
         s.dog.pose('happy');
       });
     },

@@ -3,7 +3,7 @@ import { browserPlan, validateBrowserChecks } from './browser-checks.mjs';
 // These measure real-time behavior or rely on animation timing. Do not run
 // alongside other managed jobs, even when those belong to another worktree.
 export const exclusiveChecks = new Set(['performance-check.mjs', 'animation-browser-check.mjs', 'browser-check.mjs', 'audio-render-check.mjs',
-  'mic-lab-browser-check.mjs', 'performance-follow-browser-check.mjs', 'rhythm-delay-browser-check.mjs']);
+  'mic-lab-browser-check.mjs', 'performance-follow-browser-check.mjs', 'rhythm-delay-browser-check.mjs', 'rhythm-craft-perform-browser-check.mjs']);
 
 export function activeBrowserOverrides(env) {
   return ['COUNT_WRITING_URL', 'TUNO_FINGERING_FIXTURE_ONLY', 'TUNO_FINGERING_INSTRUMENTS']
@@ -12,7 +12,7 @@ export function activeBrowserOverrides(env) {
 
 export function selectedBrowserPlan(args = [], env = process.env) {
   validateBrowserChecks();
-  const engines = [], checks = [];
+  const engines = [], checks = [], first = [];
   let build = false, fresh = false, wholeMachine = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -20,16 +20,16 @@ export function selectedBrowserPlan(args = [], env = process.env) {
     else if (arg === '--fresh') fresh = true;
     // For a computer that is only checking, such as the background service: as many checks at once as a release.
     else if (arg === '--whole-machine') wholeMachine = true;
-    else if (arg === '--engine' || arg === '--check') {
+    else if (arg === '--engine' || arg === '--check' || arg === '--first') {
       const value = args[++i];
       if (!value || value.startsWith('--')) throw Error(`Missing value for ${arg}`);
-      (arg === '--engine' ? engines : checks).push(value);
-    } else throw Error(`Unknown argument: ${arg}. Use --build, --fresh, --whole-machine, --engine chromium|firefox, --check <registered filename>.`);
+      ({ '--engine': engines, '--check': checks, '--first': first })[arg].push(value);
+    } else throw Error(`Unknown argument: ${arg}. Use --build, --fresh, --whole-machine, --engine chromium|firefox, --check or --first <registered filename>.`);
   }
   const chosenEngines = engines.length ? [...new Set(engines)] : env.TUNO_BROWSER ? [env.TUNO_BROWSER] : undefined;
   const all = browserPlan(chosenEngines);
-  for (const file of checks) if (!all.some(item => item.file === file)) throw Error(`Unknown or unsupported check: ${file}`);
-  return { build, fresh, wholeMachine, focused: Boolean(chosenEngines || checks.length || activeBrowserOverrides(env).length), plan: checks.length ? all.filter(item => checks.includes(item.file)) : all };
+  for (const file of [...checks, ...first]) if (!all.some(item => item.file === file)) throw Error(`Unknown or unsupported check: ${file}`);
+  return { build, fresh, wholeMachine, first, focused: Boolean(chosenEngines || checks.length || activeBrowserOverrides(env).length), plan: checks.length ? all.filter(item => checks.includes(item.file)) : all };
 }
 
 export function browserJobs(plan = browserPlan()) {
@@ -73,7 +73,7 @@ const shortChecks = new Set([
 ].map(name => name + '-browser-check.mjs'));
 
 const pairedSuites = new Set(['browser-check.mjs', 'animation-browser-check.mjs', 'audio-render-check.mjs', 'performance-follow-browser-check.mjs',
-  'mic-lab-browser-check.mjs', 'rhythm-delay-browser-check.mjs']);
+  'mic-lab-browser-check.mjs', 'rhythm-delay-browser-check.mjs', 'rhythm-craft-perform-browser-check.mjs']);
 
 export function releaseBrowserJobs(plan = browserPlan(), { pairEngines = false } = {}) {
   const jobs = browserJobs(plan).flatMap(job => {

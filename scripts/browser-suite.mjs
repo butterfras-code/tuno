@@ -5,9 +5,10 @@ import { Evidence } from './verification-evidence.mjs';
 import { createRun, runJobs, VerificationPool, withCheckoutLock, writeReport, GLOBAL_RUNNERS, PAIR_ENGINES, RELEASE_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';
 
 await withCheckoutLock(async signal => {
-  const { plan, build, fresh, wholeMachine, focused } = selectedBrowserPlan(process.argv.slice(2));
+  const { plan, build, fresh, wholeMachine, first, focused } = selectedBrowserPlan(process.argv.slice(2));
   // The same parts as a release, so that these results count there. Local overrides choose their own parts.
-  const jobs = activeBrowserOverrides(process.env).length ? browserJobs(plan) : releaseBrowserJobs(plan, { pairEngines: wholeMachine && PAIR_ENGINES });
+  const jobs = (activeBrowserOverrides(process.env).length ? browserJobs(plan) : releaseBrowserJobs(plan, { pairEngines: wholeMachine && PAIR_ENGINES }))
+    .map(job => first.includes(job.file) ? { ...job, first: true } : job);
   const workers = wholeMachine ? RELEASE_RUNNERS : TASK_RUNNERS;
   const directory = createRun('browser');
   const screenshots = process.env.TUNO_SCREENSHOTS === '1' ? 'all' : 'failures';

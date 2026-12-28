@@ -961,7 +961,7 @@ try {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     assert.ok(overflow, `${profile.id}: workspace must not have horizontal overflow`);
     const footer = page.locator('.rc-workspace-footer');
-    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Undo', 'Reset', 'Next puzzle', 'Submit']);
+    assert.deepEqual(await footer.getByRole('button').allTextContents(), ['Undo', 'Reset', 'Next puzzle', 'Perform', 'Submit']);
     if (primaryViewports.some(p => p.id === profile.id)) {
       await reviewScreenshot(page, { path: `${out}/${profile.id}.png` });
     }
@@ -1021,6 +1021,7 @@ try {
     assert.equal(await yard.locator('.rc-build-upgrade-btn').isVisible(), false);
   }
   await yard.reload();
+  await yard.locator('.rc-wallet-chip').first().waitFor();
   assert.deepEqual(await yard.locator('.rc-wallet-chip').allTextContents(), ['Structure 0', 'Detail 0', 'Connectors 0', 'Decor 0']);
   assert.ok((await yard.locator('.rc-build-card[data-path="house"]').textContent()).includes(brand.character + ' Manor'));
   assert.match(await yard.locator('.rc-build-card[data-path="toy"]').textContent(), /Automatic Ball Launcher/);

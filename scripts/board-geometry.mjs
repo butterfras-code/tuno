@@ -69,7 +69,8 @@ export const holdCelebrations = (page) =>
     const later = window.setTimeout;
     window.setTimeout = (run, ms, ...args) => {
       const stage = document.querySelector('.celebration[open]');
-      if (ms < 3000 || !stage) return later(run, ms, ...args);
+      // The board's own long wait, before its controls fade, is not the celebration's.
+      if (ms < 3000 || ms > 30000 || !stage) return later(run, ms, ...args);
       if (!stage.classList.contains('waiting') || stage.dataset.held) return 0;
       stage.dataset.held = 'true';
       return later(run, 0, ...args);

@@ -2,16 +2,17 @@ import { brandDefines, brandPlugins, community, names as labels } from './brand.
 import { browserBanner } from './browser-notices.mjs';
 import { addSharedFonts, fontPreload, sharedFontsPlugin } from './shared-fonts.mjs';
 import * as esbuild from 'esbuild';
-import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, cp, rm } from 'node:fs/promises';
+import path from 'node:path';
 import { createHash } from 'node:crypto';
 const out = new URL('../dist/hosted/', import.meta.url);
-let launcherContext;
+let launcherContexts;
 async function writeLauncher(dev, sourceUrl) {
   const template = await readFile(new URL('../src/site/index.html', import.meta.url), 'utf8');
   const launcher = template
     .replace('{{suite}}', community ? labels.suite : labels.tuno + ' — ' + labels.suite)
     .replace('<head>', `<head><meta name="tuno-source" content="${sourceUrl}">`)
-    .replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', await fontPreload('/') + '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script defer src="/launcher.js"></script>');
+    .replace('<link rel="manifest" href="/manifest.webmanifest">', dev ? '' : '<link rel="manifest" href="/manifest.webmanifest">').replace('<!-- styles -->', await fontPreload('/') + '<link rel="stylesheet" href="/launcher.css">').replace('<!-- scripts -->', '<script type="module" src="/launcher.js"></script>');
   await writeFile(new URL('index.html', out), launcher);
   await mkdir(new URL('resources/worksheets/', out), { recursive: true });
   await writeFile(new URL('resources/worksheets/index.html', out), (await readFile(new URL('../src/worksheets/index.html', import.meta.url), 'utf8')).replaceAll('{{suite}}', labels.tuno));
@@ -21,6 +22,7 @@ async function writeLauncher(dev, sourceUrl) {
   }
   const board = launcher.replaceAll('/launcher.', '/board/app.')
     .replace(/<title>.*?<\/title>/, `<title>${labels.board.replaceAll('&', '&amp;')} — Classroom Display</title>`);
+  await mkdir(new URL('board/', out), { recursive: true });
   await writeFile(new URL('board/index.html', out), board);
   await mkdir(new URL('arcade/', out), { recursive: true });
   const arcade = launcher.replace('<main>', '<main data-page="arcade">')
@@ -51,37 +53,143 @@ async function writeLauncher(dev, sourceUrl) {
   }
 }
 
+async function verifyAndStripSidecarCss(metafile) {
+  if (!metafile?.outputs) return;
+  const outputs = metafile.outputs;
+  const entries = Object.entries(outputs).filter(([name]) => /(?:^|\/)(?:launcher|board\/app|resources\/worksheets\/app)\.js$/.test(name));
+  const entryCss = new Map();
+  for (const [entryPath, info] of entries) {
+    const cssPath = info.cssBundle;
+    entryCss.set(entryPath, new Set(Object.keys((cssPath && outputs[cssPath]?.inputs) ?? {})));
+  }
+  const reachableByEntry = new Map();
+  for (const [entryPath] of entries) {
+    const seen = new Set();
+    const queue = [entryPath];
+    while (queue.length) {
+      const key = queue.shift();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const imp of outputs[key]?.imports ?? []) {
+        if (outputs[imp.path] && !seen.has(imp.path)) queue.push(imp.path);
+      }
+    }
+    reachableByEntry.set(entryPath, seen);
+  }
+  const sidecars = Object.entries(outputs).filter(([name]) => /(?:^|\/)chunks\/[^/]+\.css$/.test(name));
+  for (const [cssKey, cssInfo] of sidecars) {
+    const owners = Object.entries(outputs)
+      .filter(([, jsInfo]) => jsInfo.cssBundle === cssKey)
+      .map(([jsKey]) => jsKey);
+    for (const [entryPath, seen] of reachableByEntry) {
+      if (!owners.some(owner => seen.has(owner))) continue;
+      const have = entryCss.get(entryPath);
+      const missing = Object.keys(cssInfo.inputs ?? {}).filter(input => !have.has(input) && !/(^|[/\\])fonts\.css$/.test(input));
+      if (missing.length) {
+        throw new Error(`Lazy CSS chunk ${cssKey} contains styles missing from ${entryPath} CSS bundle: ${missing.join(', ')}`);
+      }
+    }
+    await rm(path.resolve(cssKey), { force: true });
+  }
+}
+
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
 export async function buildSuite(dev, sourceUrl, tugOpen = false) {
-  const options = { entryPoints: { launcher: 'src/site/main.ts', 'board/app': 'src/board/main.ts', 'resources/worksheets/app': 'src/worksheets/main.ts' }, bundle: true, outdir: out.pathname,
-    loader: { '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' }, format: 'iife', target: 'es2022', minify: !dev,
-    banner: browserBanner,
-    metafile: true,
+  const sharedOptions = {
+    bundle: true, outdir: out.pathname,
+    loader: { '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' },
+    format: 'esm', target: 'es2022', minify: !dev, metafile: true,
     define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev), CHROMATIC_TUG_OPEN: String(tugOpen) },
+  };
+  const prependBanner = async rel => {
+    const target = new URL(rel, out);
+    const src = await readFile(target, 'utf8');
+    if (!src.startsWith(browserBanner.js)) await writeFile(target, browserBanner.js + '\n' + src);
+  };
+  const launcherOptions = {
+    ...sharedOptions,
+    entryPoints: { launcher: 'src/site/main.ts' },
+    splitting: true, chunkNames: 'chunks/[name]-[hash]',
     plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'launcher-html', setup(build) {
       build.onLoad({ filter: /site[/\\]main\.ts$/ }, async args => ({
         contents: await readFile(args.path, 'utf8'), loader: 'ts',
         watchFiles: [new URL('../src/worksheets/index.html', import.meta.url).pathname, new URL('../src/site/index.html', import.meta.url).pathname],
       }));
-      build.onEnd(async result => { if (!result.errors.length) await writeLauncher(dev, sourceUrl); });
+      build.onEnd(async result => {
+        if (!result.errors.length) {
+          await prependBanner('launcher.js');
+          await verifyAndStripSidecarCss(result.metafile);
+          await writeLauncher(dev, sourceUrl);
+        }
+      });
+    } }],
+  };
+  const boardOptions = {
+    ...sharedOptions,
+    entryPoints: { 'board/app': 'src/board/main.ts' },
+    splitting: false,
+    plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'board-banner', setup(build) {
+      build.onEnd(async result => {
+        if (!result.errors.length) await prependBanner('board/app.js');
+      });
+    } }],
+  };
+  const worksheetsOptions = {
+    ...sharedOptions,
+    entryPoints: { 'resources/worksheets/app': 'src/worksheets/main.ts' },
+    splitting: false,
+    plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'worksheets-banner', setup(build) {
+      build.onEnd(async result => {
+        if (!result.errors.length) await prependBanner('resources/worksheets/app.js');
+      });
     } }],
   };
   let graph;
   if (dev) {
-    if (!launcherContext) {
-      launcherContext = await esbuild.context(options);
-      await launcherContext.watch();
-      process.on('SIGINT', () => void launcherContext.dispose());
-      process.on('SIGTERM', () => void launcherContext.dispose());
+    if (!launcherContexts) {
+      launcherContexts = await Promise.all([launcherOptions, boardOptions, worksheetsOptions].map(opt => esbuild.context(opt)));
+      await Promise.all(launcherContexts.map(ctx => ctx.watch()));
+      const disposeAll = () => { for (const ctx of launcherContexts) void ctx.dispose(); };
+      process.on('SIGINT', disposeAll);
+      process.on('SIGTERM', disposeAll);
     }
-    await launcherContext.rebuild();
-  } else graph = (await esbuild.build(options)).metafile;
+    await Promise.all(launcherContexts.map(ctx => ctx.rebuild()));
+  } else {
+    const [launcherRes, boardRes, worksheetsRes] = await Promise.all([
+      esbuild.build(launcherOptions),
+      esbuild.build(boardOptions),
+      esbuild.build(worksheetsOptions),
+    ]);
+    graph = {
+      inputs: { ...launcherRes.metafile.inputs, ...boardRes.metafile.inputs, ...worksheetsRes.metafile.inputs },
+      outputs: { ...launcherRes.metafile.outputs, ...boardRes.metafile.outputs, ...worksheetsRes.metafile.outputs },
+    };
+  }
   const launcher = await readFile(new URL('index.html', out), 'utf8');
   const arcade = await readFile(new URL('arcade/index.html', out), 'utf8');
   const tune = await readFile(new URL('tune/index.html', out), 'utf8');
   const tuneHtml = tune.replaceAll('href="./', 'href="/tune/').replaceAll('src="./', 'src="/tune/').replaceAll('content="./', 'content="/tune/');
   const boardFiles = ['board/index.html', 'board/app.js', 'board/app.css'];
-  const suiteAssets = [...boardFiles, 'rhythm/index.html', 'rhythm/app.js', 'rhythm/app.css', 'rhythm/attack-worklet.js'];
+  // Collect chunks reachable from launcher.js (board and worksheets build without splitting).
+  const suiteChunks = [];
+  if (graph?.outputs) {
+    const visited = new Set();
+    const queue = Object.keys(graph.outputs).filter(k => /(?:^|\/)launcher\.js$/.test(k));
+    while (queue.length) {
+      const key = queue.shift();
+      if (visited.has(key)) continue;
+      visited.add(key);
+      for (const imp of graph.outputs[key]?.imports ?? []) {
+        if (!graph.outputs[imp.path] || visited.has(imp.path)) continue;
+        if (/(?:^|\/)chunks\/[^/]+\.js$/.test(imp.path)) {
+          suiteChunks.push(imp.path.slice(imp.path.lastIndexOf('chunks/')));
+          queue.push(imp.path);
+        }
+      }
+    }
+    suiteChunks.sort();
+  }
+  const suiteAssets = [...boardFiles, ...suiteChunks, 'rhythm/index.html', 'rhythm/app.js', 'rhythm/app.css', 'rhythm/attack-worklet.js'];
   const suiteBytes = dev ? [] : await Promise.all(suiteAssets.map(name => readFile(new URL(name, out))));
   const version = createHash('sha256').update(launcher).update(arcade).update(tuneHtml).update(await readFile(new URL('launcher.js', out))).update(await readFile(new URL('launcher.css', out))).update(Buffer.concat(suiteBytes)).digest('hex').slice(0, 16);
   await writeFile(new URL('index.html', out), launcher.replace('</head>', `<meta name="suite-version" content="${version}"></head>`));
@@ -95,7 +203,7 @@ export async function buildSuite(dev, sourceUrl, tugOpen = false) {
   }
   if (dev) return;
   const release = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));
-  const names = [...boardFiles, ...Object.keys(release.apps.rhythm.checksums).filter(name => name !== 'sw.js').map(name => 'rhythm/' + name), 'manifest.webmanifest', 'index.html', 'launcher.js', 'launcher.css', 'arcade/index.html', 'tone/index.html', 'tempo/index.html', ...Object.keys(release.apps.tuno.checksums).filter(name => name !== 'sw.js').map(name => 'tune/' + name)];
+  const names = [...new Set([...boardFiles, ...suiteChunks, ...Object.keys(release.apps.rhythm.checksums).filter(name => name !== 'sw.js').map(name => 'rhythm/' + name), 'manifest.webmanifest', 'index.html', 'launcher.js', 'launcher.css', 'arcade/index.html', 'tone/index.html', 'tempo/index.html', ...Object.keys(release.apps.tuno.checksums).filter(name => name !== 'sw.js').map(name => 'tune/' + name)])];
   const integrity = Object.fromEntries(await Promise.all(names.map(async name => [name, 'sha256-' + createHash('sha256').update(await readFile(new URL(name, out))).digest('base64')])));
   const worker = (await addSharedFonts(await readFile(new URL('../src/distribution/service-worker.js', import.meta.url), 'utf8'), ''))
     .replaceAll('__APP_ID__', 'suite').replace('__BUILD_VERSION__', version).replace('__EXCLUDED_PATHS__', JSON.stringify(['notes/', 'prototypes/', 'watch/'])).replace('__RESOURCE_INTEGRITY__', JSON.stringify(integrity));

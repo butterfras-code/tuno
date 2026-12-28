@@ -69,7 +69,7 @@ try {
     assert.equal(result.rest, 0, `${result.sound}: silence after notes`);
   }
   const sine = results.find(result => result.sound === 'sine');
-  assert.ok(sine.octaves.every(level => Math.abs(level - .055 / 2) < .001), 'F3 and F4 are both present at equal, half-level gain');
+  assert.ok(sine.octaves.every(level => Math.abs(level - .035 / 2) < .001), 'F3 and F4 are both present at equal, half-level gain');
   assert.ok(Math.abs(sine.octaves[0] / sine.octaves[1] - 1) < .01, 'Octave levels are balanced');
   for (const [meter, length, beatCount] of [['2/4', [1,1], 4], ['3/4', [3,2], 6], ['4/4', [1,1], 4], ['6/8', [3,2], 4]]) {
     const result = await page.evaluate(args => window.renderCraftClick(...args), [meter, length]);

@@ -203,7 +203,10 @@ try {
       await openMethods(page); await page.getByRole('button', { name: /^Choose instrument/ }).click(); await page.locator('.instrument-picker [data-instrument="trumpet-bb"]').click();
       await warmUp(page).waitFor(); await playAll(page, warmUpLesson('trumpet-bb'));
       await button(page, 'Back to Practice').click(); await toPractice(page);
-      assert.match(await counts(page), /1 correct \/ 1 attempts/); assert.equal(await printedNote(page), before, 'the same note is waiting');
+      assert.match(await counts(page), /1 correct \/ 1 attempts/);
+      const after = await printedNote(page);
+      if (['C4', 'G4'].includes(before)) assert.match(after, /^[DEF]4$/, 'begin the new hand sequence on valves');
+      else assert.equal(after, before, 'keep a playable prompt');
       assert.equal(await page.locator('.practice-pause:visible').count(), 0); assert.equal(await handStep(page).count(), 0);
       await page.keyboard.down('j'); await page.waitForTimeout(450); await page.keyboard.up('j'); assert.match(await counts(page), /\/ 2 attempts/, 'the round goes on');
       await page.context().close();
