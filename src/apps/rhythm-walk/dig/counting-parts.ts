@@ -104,7 +104,7 @@ export function spotsIn(source: RhythmScore, preferences: CountingPreferences): 
     for (const count of plan.counts.filter(c => c.measure === measure)) {
       const from = value(count.localPosition);
       if (isBeat(count) || ['la', 'li'].includes(count.expectedToken) || taken.some(t => near(t, from))) continue;
-      add({ part: count.reasons.some(r => r === 'written-dot' || r === 'tied-eighths') ? 'dotted' : 'syllable', from });
+      add({ part: count.reasons.some(r => r === 'written-dot' || r === 'tied-eighths' || r === 'tied-sixteenth') ? 'dotted' : 'syllable', from });
     }
   });
   const available = new Set<Part>(['style', ...spots.map(s => s.part), ...spots.flatMap(s => s.shows ?? [])]);

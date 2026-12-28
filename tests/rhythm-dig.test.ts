@@ -8,6 +8,7 @@ import { elementsOf, keyOf, layersOf, unoKeys, uilLayers } from '../src/apps/rhy
 import { createPreferenceSession } from '../src/apps/rhythm-walk/counting-session.ts';
 import { generateExercise, generationIssue } from '../src/apps/rhythm-walk/shared/generation.ts';
 import { defaultCountingPreferences as counting } from '../src/music/counting/preferences.ts';
+import { note, score } from '../src/music/measure.ts';
 
 const uno = (depth: number, more: Partial<Choice> = {}): Choice => { const c = newcomer(counting); return { ...c, depth: { ...c.depth, uno: depth }, ...more }; };
 const uil = (depth: number, more: Partial<Choice> = {}): Choice => { const c = newcomer(counting); return { ...c, track: 'uil', depth: { ...c.depth, uil: depth }, ...more }; };
@@ -93,6 +94,15 @@ test('every counting option can be reached again by tapping', () => {
   }
   const score = digExample(settingsOf(uno(3)));
   let at = { ...counting }; for (let i = 0; i < parts.line.options.length; i++) { at = nextOption('line', at); assert.ok(spotsIn(score, at).available.has('line')); }
+});
+test('a dotted eighth tied to a sixteenth switches between its counts, and its connector can be tapped', () => {
+  const pair = score([{ meter: [4, 4], notes: [note('eighth', { dots: 1, tieNext: true }), note('16th'), note('quarter'), note('half')] }]);
+  const spots = (change: object) => spotsIn(pair, { ...counting, ...change }).spots.filter(s => s.from < .25);
+  for (const dotted of [false, true]) for (const showDurationLine of [true, false]) {
+    const found = spots({ dotted, showDurationLine });
+    assert.deepEqual(found.map(s => [s.part, s.from]), [['dotted', 0], ...(dotted ? [1, 2, 3] : [2]).map(i => ['line', i / 16])]);
+  }
+  assert.deepEqual(spots({ dotted: false, longNotes: false }).map(s => s.part), ['dotted']);
 });
 test('a pull moves through layers of any thickness and stays in the ground', () => {
   const ground: Ground = { width: 400, height: 500, sky: 60, layers: [70, 70, 70, 120, 70], middle: 60, half: 50, small: true };

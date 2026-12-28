@@ -1,6 +1,6 @@
 import { el } from '../../shared/ui/components.ts';
 import { buildCountingPlan } from '../../music/counting/plan.ts';
-import { initializeAnswer } from '../../music/counting/answer.ts';
+import { initializeAnswer, normalizeAnswer } from '../../music/counting/answer.ts';
 import type { CountingAnswer } from '../../music/counting/answer.ts';
 import { initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
@@ -27,7 +27,8 @@ export function classroomScore(
             ]),
           ),
         }
-      : (initial ?? initializeAnswer(plan));
+      // A draft or answer from before an update can have other count boxes. The class server takes only this plan's.
+      : initial ? normalizeAnswer(plan, initial) : initializeAnswer(plan);
   const passage = el('section', 'passage writing-workspace');
   const scroll = el('div', 'passage-scroll'),
     strip = el('div', 'passage-strip');

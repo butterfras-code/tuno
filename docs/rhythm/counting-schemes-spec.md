@@ -19,7 +19,7 @@ Product decisions below are settled unless explicitly marked as engineering prop
 3. There is no separate every-beat requirement, no optional extra count positions, and no dotted-quarter required/optional/review setting.
 4. Long-note eligibility uses the entire sounding duration, including ties. A duration qualifies at two or more counting pulses. Add positions at pulse intervals from the attack, strictly before the duration's end; do not snap to meter boundaries.
 5. In simple meters the pulse is the denominator unit. In 6/8 it is a dotted quarter. Labels remain numbers 1–6 at eighth-note positions in 6/8; a pulse-level span starting on 1 uses 1 and 4, not 1 and 2.
-6. Dotted subdivision is triggered by a written dot, including on a tied continuation. These tied patterns also have their own counts in simple meters when they start on a beat (Justin, 2026-12-27):
+6. Dotted subdivision is triggered by a written dot, including on a tied continuation. These tied patterns also have their own counts in simple meters when they start on a beat (Justin, 2026-12-27 and 2026-12-28):
 
    | Pattern | Dotted subdivision on | Off, with long notes on |
    |---|---|---|
@@ -27,8 +27,9 @@ Product decisions below are settled unless explicitly marked as engineering prop
    | Three tied eighths | `1 & 2` | `1 & 2` |
    | Dotted quarter tied to eighth | `1 & 2 &` | `1 2 &` |
    | Eighth tied to quarter | `1 & 2` | `1 &` |
+   | Dotted eighth tied to sixteenth | `1 e & a` | `1 &` |
 
-   These are teaching choices, not a formula to extend. A half tied to an eighth stays `1 2 3`. An untied dotted quarter stays `1` when dotted subdivision is off. Offbeat ties, 6/8 and sixteenths are unchanged. With both rules off, only the attack is counted.
+   These are teaching choices, not a formula to extend. A half tied to an eighth stays `1 2 3`. An untied dotted quarter stays `1` when dotted subdivision is off. Offbeat ties, 6/8 and every other tie with sixteenths are unchanged. For the dotted eighth tied to a sixteenth, Justin gave both answers, `1 e & a` or at least `1 &`, connected; pairing them with the two dotted settings awaits confirmation. With both rules off, only the attack is counted.
 7. In simple meters, supported singly dotted notes subdivide one level below their undotted value. A dotted half exposes three quarters; a dotted quarter exposes three eighths; a dotted eighth exposes three sixteenths.
 8. In 6/8, a written dotted quarter exposes its three eighth-note counts when dotted subdivision is enabled. A written dotted half is treated as a two-pulse long note, not as a dotted-subdivision trigger: long-note subdivision gives 1 and 4, regardless of the dotted setting. With long-note subdivision off it has only its attack input. Two written tied dotted quarters can expose all six counts through their individual dotted subdivisions. Do not recursively subdivide inferred dotted-quarter pulses inside a written dotted half. The musical dot still determines exact duration; this distinction belongs only to counting policy.
 9. Tempo does not automatically alter counting preferences. There is no separate compound counting-depth setting in this scope.
@@ -237,6 +238,8 @@ Duration-toggle expectations below assume a visible line or raised/lowered inter
 | 4/4 E~E~E starting on 1 | On | Off | `1 & 2`, one unit |
 | 4/4 E~Q starting on 1 | On | Off | `1 &`, one unit |
 | 4/4 dotted-Q~E starting on 1 | On | Off | `1 2 &`, one unit |
+| 4/4 dotted-E~S starting on 1 | Either | On | `1 e & a`, one unit |
+| 4/4 dotted-E~S starting on 1 | On | Off | `1 &`, one unit |
 | 4/4 H~E starting on 1 | On | Either | `1 2 3`, one unit |
 | 4/4 E~dotted-Q starting on 1 | Off | On | `1 & 2 &`, one unit |
 | 4/4 Q~Q starting on & of 1 | On | Off | `& &`, at the attack and one quarter later; not `& 2 3` |

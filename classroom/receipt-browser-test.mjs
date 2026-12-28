@@ -218,6 +218,19 @@ try {
   await button(b,'Retry').click();
   await b.getByText('Received by teacher').waitFor();
   await preview(b);
+  // A page from before an update can leave a draft with fewer count boxes. After a refresh it still sends.
+  await enter(b,'3');
+  await b.evaluate(() => {
+    const key = Object.keys(sessionStorage).find(k=>k.endsWith('draft')), draft = JSON.parse(sessionStorage.getItem(key));
+    delete draft.answer.counts[Object.keys(draft.answer.counts).at(-1)];
+    sessionStorage.setItem(key,JSON.stringify(draft));
+  });
+  await b.reload();
+  await button(b,'Send changes').click();
+  await b.getByText('Received by teacher').waitFor();
+  assert.equal(await b.locator('.count-slot').first().innerText(),'3');
+  assert.equal(await b.evaluate(() => window.rejected),undefined);
+  await preview(b);
   await enter(c,'3');
   await c.evaluate(() => window.hold=true);
   await button(c,'Submit').click();
