@@ -76,7 +76,7 @@ function stoppedRelease(source) {
   execFileSync('tar', ['x', '-C', work], { input: run('tar', ['c', ...['node_modules', 'dist', '.git', '.wrangler'].map(name => '--exclude=' + name), '.'], source) });
   for (const part of ['', 'classroom']) symlinkSync(path.join(root, part, 'node_modules'), path.join(work, part, 'node_modules'));
   const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices)): true,$/gm, '$1: false,');
-  assert.equal(off.match(/: false,$/gm).length, 3); writeFileSync(file, off);
+  assert.equal(off.match(/: false,$/gm).length, 4); writeFileSync(file, off);
   run('npm', ['run', 'build:official'], work); return work;
 }
 const freePort = () => new Promise(resolve => { const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); }); });

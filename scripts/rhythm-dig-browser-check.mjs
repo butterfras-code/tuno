@@ -46,6 +46,7 @@ const checks = {
     const v = await visit();
     await soon(v.name, `${who}2`); assert.equal(await v.hole.getAttribute('aria-valuenow'), '2');
     assert.equal(await v.page.locator('.passage').isVisible(), false);
+    assert.equal(await v.dig.evaluate(node => node.getAnimations({ subtree: true }).length), 0, 'Reduced motion stops every animation');
     assert.equal(await v.dig.getByRole('button', { name: 'Back to your rhythm' }).isVisible(), false);
     await v.start();
     await v.page.locator('.passage').waitFor(); assert.equal(await v.dig.isVisible(), false);
