@@ -154,6 +154,10 @@ export function classic(id, art) {
     const { blink, treat: held } = pose,
       c = { ...pose.at };
     c.lid = Math.min(1, c.lid + (pose.down > 0 ? 0 : blink));
+    // At the upper-left dial stop, let the light lag just inside the pupil.
+    // The gaze still reaches the pointer and the actual lid can still blink over it.
+    const rim = Math.max(0, Math.min(1, (-c.lookX - c.lookY - 1.1) / 0.9));
+    c.glint = rim * rim;
     c.treat = held[3] > 0 ? 1 : 0;
     const [x, y, turn, size] = held.map((v) => +v.toFixed(3));
     const markup = art

@@ -46,10 +46,10 @@ function drawForemanUno(c: PixelCanvas, ox: number, oy: number, frame: number): 
   c.rect(x + 3, y + 8, 2, 4, 'E');
   c.hline(x + 3, y + 11, 5, 'y');
   c.hline(x + 6, y + 8, 2, 'W'); // cream chest peeking above vest
-  c.rect(x + 2, y + 15, 2, 2, 'k');
-  c.rect(x + 6, y + 15, 2, 2, 'k');
-  c.px(x + 3, y + 16, 'm');
-  c.px(x + 7, y + 16, 'm');
+  c.rect(x + 2, y + 15, 2, 2 - bob, 'k');
+  c.rect(x + 6, y + 15, 2, 2 - bob, 'k');
+  c.px(x + 3, oy + 16, 'm');
+  c.px(x + 7, oy + 16, 'm');
 
   // Red collar + gold tag
   c.hline(x + 4, y + 7, 4, 'r');
@@ -84,7 +84,7 @@ function drawForemanUno(c: PixelCanvas, ox: number, oy: number, frame: number): 
 }
 
 function drawDaisyWorker(c: PixelCanvas, ox: number, oy: number, frame: number): void {
-  const bob = frame % 2 === 0 ? 0 : -1;
+  const bob = frame % 2 === 0 ? -1 : 0;
   const x = ox;
   const y = oy + bob;
 
@@ -96,10 +96,10 @@ function drawDaisyWorker(c: PixelCanvas, ox: number, oy: number, frame: number):
   c.rect(x + 3, y + 8, 4, 4, 'o');
   c.hline(x + 3, y + 10, 4, 'y');
   c.px(x + 3, y + 8, 'r');
-  c.vline(x + 2, y + 13, 2, 'w');
-  c.vline(x + 7, y + 13, 2, 'w');
-  c.px(x + 2, y + 14, 'n');
-  c.px(x + 7, y + 14, 'n');
+  c.vline(x + 2, y + 13, 2 - bob, 'w');
+  c.vline(x + 7, y + 13, 2 - bob, 'w');
+  c.px(x + 2, oy + 14, 'n');
+  c.px(x + 7, oy + 14, 'n');
 
   // Head facing right
   c.rect(x + 3, y + 3, 6, 5, 'w');
@@ -123,7 +123,7 @@ function drawDaisyWorker(c: PixelCanvas, ox: number, oy: number, frame: number):
 }
 
 function drawTrooperWorker(c: PixelCanvas, ox: number, oy: number, frame: number): void {
-  const bob = frame === 1 || frame === 3 ? -1 : 0;
+  const bob = frame === 0 || frame === 2 ? -1 : 0;
   const x = ox;
   const y = oy + bob;
 
@@ -166,8 +166,8 @@ function drawPercyWorker(c: PixelCanvas, ox: number, oy: number, frame: number):
   c.hline(x + 3, y + 12, 6, 'y');
   c.hline(x + 3, y + 8, 4, 'r'); // orange collar shade
   c.px(x + 4, y + 8, 'o');
-  c.rect(x + 2, y + 16, 2, 2, 'K');
-  c.rect(x + 7, y + 16, 2, 2, 'K');
+  c.rect(x + 2, y + 16, 2, 2 - bob, 'K');
+  c.rect(x + 7, y + 16, 2, 2 - bob, 'K');
 
   // Big block head facing left
   c.rect(x + 2, y + 2, 8, 6, 'K');

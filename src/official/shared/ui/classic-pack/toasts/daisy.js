@@ -31,31 +31,83 @@ const art={
 }
 export const BOX=[114,40,540,360],LENGTH=8200,HELD=3900
 const name='daisy',ink='#382224',gold='#e5a151'
-const fore=[[87,199,7,220],[89,219,41,268],[137,236,124,280],[191,228,215,263],[182,217,232,246],[155,218,173,245],[117,224,81,247],[97,212,27,223]]
-const hind=[[361,190,431,220],[349,189,398,228],[330,210,326,259],[307,217,233,259],[277,205,163,250],[280,218,216,280],[312,237,311,280],[351,212,397,263]]
-function leg(front,near,u,x,y){
- const poses=front?fore:hind,q=((u+(near?0:.098))%1+1)%1*8,i=Math.floor(q),k=q-i
- const [a,b,c,d]=poses[i].map((v,j)=>v+(poses[(i+1)%8][j]-v)*k)
- const color=near?gold:'#b96e39',id=(near?'near-':'far-')+(front?'foreleg':'hind-leg')
- const line='M'+x+' '+y+'Q'+((x+a)/2+(front?-6:-17))+' '+((y+b)/2+10)+' '+a+' '+b+'L'+c+' '+d
- const toe=front?-1:1,angle=Math.atan2(d-b,c-a)/D
- return g(id,path(line,'none',33)+path(line,'none',26,color)+g(id+'-paw',path('M-12 -11Q-2 -18 13 -12Q27 -6 24 5Q21 17 1 14Q-15 14 -13 -4',color,3.4)+path('M17 12Q19 6 14 4M7 14Q9 8 4 6','none',2.3),T(c,d,front?Math.max(-58,Math.min(0,angle-157)):Math.min(54,angle*.35))+' scale('+toe+' 1)'))
+// All contacts are measured in her left-facing drawing, before the pass is scaled or flipped.
+// The forefeet catch her on the stretch and the hind feet push off under the folded spine.
+const stride=590
+const mix=(a,b,k)=>a+(b-a)*k
+function foot(front,near,u){
+ const start=front?.12:.60, down=front?.22:.23
+ const p=((u-start+(near?0:.09))%1+1)%1
+ const x=front?83:211, y=near?278:272
+ if(p<=down)return [x+stride*p,y,0]
+ // The paw leaves and enters stance at floor speed. Round the swing through
+ // the tucked and extended poses, with the wrist flexed on the way back.
+ const keys=front
+  ? [[down,x+down*stride,y,0],[.35,232,226,-62],[.53,145,232,-78],[.7,75,215,-35],[.85,24,202,-14],[1,x,y,0]]
+  : [[down,x+down*stride,y,0],[.39,410,211,-164],[.53,373,218,-139],[.7,279,234,-50],[.86,181,241,-15],[1,x,y,0]]
+ let i=1
+ while(p>keys[i][0])i++
+ const a=keys[i-1],b=keys[i],span=b[0]-a[0],k=(p-a[0])/span
+ function slope(j,l){
+   if(j===0||j===keys.length-1)return l===1?stride:0
+   const left=keys[j-1],right=keys[j+1]
+   return (right[l]-left[l])/(right[0]-left[0])
+ }
+ return [1,2,3].map(l=>mix(a[l],b[l],ease(k))+span*k*(1-k)*((1-k)*slope(i-1,l)-k*slope(i,l)))
 }
-function runner(t,u,brake,flip){
+
+// Elbows point towards the ribs. Stifles point towards the nose.
+// Build a soft outline around those joints, thinning from thigh to hock.
+function leg(front,near,u,x,y,push,brake){
+ const id=(near?'near-':'far-')+(front?'foreleg':'hind-leg'), color=near?gold:'#b96e39'
+ const [tx,ty,angle]=foot(front,near,u)
+ const fold=front?push:near?1:push
+ const fx=mix(mix(front?(near?156:101):151,tx,fold),front?(near?75:49):(near?256:238),brake)
+ const turn=angle*fold*(1-brake)
+ // Clear the toe tips as the pads roll off. The near hind paw is the last
+ // one supporting the launch. All the other feet peel away first.
+ const lift=(front||!near)?18*sin(PI*push):0
+ const floor=(near?278:272)+29*sin(turn*D)
+ const fy=Math.min(floor,mix(mix(near?278:270,ty,fold),near?271:264,brake)-lift)
+ const reach=front?ease((x-fx-36)/73):ease((fx-x-28)/64)
+ const wristX=fx+(front?6*cos(turn*D)+13*sin(turn*D)+28*reach:mix(22,-35,reach))
+ const wristY=fy-(front?18:mix(33,12,reach))
+ const dx=wristX-x,dy=wristY-y,dist=Math.hypot(dx,dy)||1
+ const bend=(front?1:-1)*Math.sqrt(Math.max(5**2,(front?58:60)**2-dist**2/4))
+ const flex=front?mix(.08,1,push):mix(.62,1,push)
+ const kx=x+.51*dx+flex*bend*Math.max(.46,dy/dist)
+ const ky=y+.51*dy-flex*bend*dx/dist
+ const points=[[x,y],[kx,ky],[wristX,wristY],[fx,fy]]
+ const radii=front?[18,14,10,10]:[27,19,11,10]
+ function edge(i,sign){
+   const a=points[Math.max(0,i-1)],b=points[Math.min(3,i+1)]
+   const vx=b[0]-a[0],vy=b[1]-a[1],s=sign*radii[i]/(Math.hypot(vx,vy)||1)
+   return [points[i][0]+vy*s,points[i][1]-vx*s]
+ }
+ const side=sign=>points.map((_,i)=>edge(i,sign))
+ const [a,b,c,d]=side(1),[e,f,h,j]=side(-1)
+ const mid=(p,q)=>p.map((v,i)=>(v+q[i])/2)
+ const outline=`M${a}Q${b} ${mid(b,c)}Q${c} ${d}L${j}Q${h} ${mid(h,f)}Q${f} ${e}`
+ const pad=path('M-10 -11Q-27 -12 -30 2Q-32 12 -21 13Q-15 16 -10 14Q5 16 10 8Q13 3 10 -5',color,3.5)
+  +path('M-22 13Q-24 7 -19 4M-11 14Q-14 8 -9 5','none',2.3)
+ return g(id,path(outline,color,3.7)+g(id+'-paw',dot(0,0,10,color)+pad,T(fx,fy,turn)))
+}
+function runner(u,push,brake,flip){
  const curl=(1-cos(u*2*PI))*.5*(1-brake),bob=-13*cos(u*4*PI)*(1-brake)
- const f=rig.figure({...rig.channels(0),mouth:.88-.8*brake,lid:brake,lookX:-1})
+ const f=rig.figure({...rig.channels(0),mouth:push*(.88-.8*brake),lid:1-push+brake,lookX:-1})
  const defs=f.slice(0,f.indexOf('</defs>')+7)
- const hx=106-14*curl+11*brake,hy=133+24*curl+bob-23*brake
- let head=place(part(f,'head'),T(hx,hy,6+9*brake+3*sin(u*2*PI))+' translate(-135 -101)')
- head=part(head,'near-ear',s=>place(s,R(32-48*brake+6*sin(2*PI*u),186,74)))
- head=part(head,'far-ear',s=>place(s,R(26-50*brake,97,70)))
- const ax=154-9*curl,ay=179+12*curl+bob,px=307-23*curl,py=173-20*curl+bob+42*brake
+ const hx=mix(135,106-14*curl+11*brake,push),hy=mix(104,133+24*curl+bob-23*brake,push)
+ let head=place(part(f,'head'),T(hx,hy,mix(10,6+9*brake+3*sin(u*2*PI),push))+' translate(-135 -101)')
+ head=part(head,'near-ear',s=>place(s,R(push*(32-48*brake+6*sin(2*PI*u)),186,74)))
+ head=part(head,'far-ear',s=>place(s,R(push*(26-50*brake),97,70)))
+ const ax=154-9*curl*push,ay=mix(193,179+12*curl+bob,push)
+ const px=mix(211,307-23*curl,push),py=mix(229,173-20*curl+bob+42*brake,push)
  const back=path(`M103 ${hy}C104 ${ay+35} 167 ${ay+58} 213 ${ay+31}Q250 ${py+21} ${px} ${py+37}C${px+55} ${py+41} ${px+59} ${py-33} ${px+6} ${py-41}Q240 ${py-36-38*curl} 172 ${hy-12}Z`,gold,3.8)
- const harness=place(art.harness1,T(0,ay-179,-2*curl))
- const tag=place(art.tag1,T(125,ay+18,-28+18*sin(2*PI*u))+(flip?' scale(-1 1)':''))
- const tail=place(art.tail1,T(px+16,py-16,9*sin(2*PI*u)-17*brake)+' translate(-218 -252)')
- const limbs=(near)=>leg(false,near,u,px,py)+leg(true,near,u,ax,ay)
- return defs+'<g fill="'+gold+'" stroke="'+ink+'" stroke-width="3.7">'+tail+limbs(false)+back+harness+limbs(true)+'<g stroke="none">'+dot(px,py,22,gold)+dot(ax,ay,18,gold)+'</g>'+tag+head+'</g>'
+ const harness=place(art.harness1,T(0,ay-179-10*(1-push),-2*curl))
+ const tag=place(art.tag1,T(125,ay+mix(-10,18,push),mix(-9,-28+18*sin(2*PI*u),push))+(flip?' scale(-1 1)':''))
+ const tail=place(art.tail1,T(px+mix(7,16,push),py+mix(20,-16,push),9*sin(2*PI*u)-17*brake)+' translate(-218 -252)')
+ const limbs=near=>leg(false,near,u,px,py,push,brake)+leg(true,near,u,ax-(near?0:24),ay,push,brake)
+ return defs+'<g fill="'+gold+'" stroke="'+ink+'" stroke-width="3.7">'+tail+limbs(false)+back+harness+limbs(true)+'<g stroke="none">'+dot(px,py,27,gold)+dot(ax,ay,19,gold)+'</g>'+tag+head+'</g>'
 }
 export function draw(ms,half=384){
  const {t,r,h,b}=clock(ms),edge=Math.max(384,half)+315
@@ -68,16 +120,20 @@ export function draw(ms,half=384){
  const c={...rig.channels(0),tilt:-17*b(.02,.24,.47)-17*h(6.4,6.98,7.58,8.2),lift:10*b(.25,.39,.5),lookX:-r(0,.21)+r(.5,1)+.9*h(6.5,6.96,7.47,7.96),lid:b(.33,.47,.57)+b(7.4,7.46,7.55)}
  return svg(g('home',rig.figure(c),T(222,77))+dust)
  }
+ const push=r(.47,.66),brake=r(5.36,5.64)
  let x=0,y=77,z=1,flip=false
- if(t<1.3)x=-edge*clamp((t-.47)/.83)**1.35
+ // Clear the whole tail by 1.22 s, including on wide stages, before the distant pass turns around.
+ if(t<1.3)x=50*(1-push)-(699+(edge-699)*r(.75,1.22))*clamp((t-.47)/.75)**1.35
  else if(t<3.02){flip=true;z=.55;y=93;x=edge*(2*clamp((t-1.4)/1.51)-1)}
  else if(t<4.65)x=edge*(1-2*clamp((t-3.12)/1.42))
  else {flip=true;x=-edge*(1-clamp((t-4.74)/1.24))**1.35}
- const brake=r(5.36,5.76),u=(t-.47)*2.72+.5+.53*brake
+ // Phase follows distance in body units, including the smaller pass at the back.
+ const travel=t<1.3?50-x:edge+(flip?x:-x)
+ const u=.60+travel/(z*stride)
  const tr=T(384+x,y,0,z)+' scale('+(flip?-1:1)+' 1) translate(-212 0)'
  if(t>=5.64){
  const skid=part(art.skid,'tag',s=>place(s,T(135,179,18)+' scale(-1 1)'))
  return svg(g('skid',dot(213,292,115,'#48293a23',10)+skid,tr)+dust,'skid')
  }
- return svg(g('pass',dot(213,292,115,'#48293a23',10)+runner(t,u,brake,flip),tr)+dust,'run')
+ return svg(g('pass',dot(213,292,115,'#48293a23',10)+runner(u,push,brake,flip),tr)+dust,'run')
 }

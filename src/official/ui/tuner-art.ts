@@ -117,11 +117,11 @@ function dog(c: Coat) {
   const ear = (m: number) => `<g transform="scale(1 ${m}) translate(2.7 1.6) scale(.86 .84)">${inked('M18.5 8.5C13 6.8 6.5 8.5 3.2 12.5C.6 15.7.8 19.6 4.2 19.7C9 19.8 17.5 16.8 20 12.2C20.8 10.6 20.2 9.1 18.5 8.5Z', c.ear, 2.2, m > 0 ? .4 : -.2)}<path d="M5.6 16.8C9 16.3 13 14.6 16 12.2" fill="none" stroke="${c.lit}" stroke-width="1.5" stroke-linecap="round"/></g>`;
   const eye = (m: number) => `<g transform="translate(24.8 ${6.3 * m}) rotate(${-20 * m})"><ellipse rx="2.5" ry="1.7" fill="${DARK}"/><ellipse cx=".3" rx="1.8" ry="1.15" fill="${c.eye}"/><circle cx=".6" r=".9" fill="${DARK}"/></g>`;
   return `<path d="M-42 6C-38 15-12 17 10 16.5C30 16 42 10 41 5C38-2-38-4-42 6Z" fill="#2b1d18" opacity=".17"/>
-  ${tail('tuner-tail', [[-34, 0], [-44, 3], [-50, 5], [-57.5, -4]], c.coat, c.mark)}${tail('tuner-tail--happy', [[-34, 0], [-45, 2], [-55, -1], [-54, -15]], c.coat, c.mark)}
+  <g class="tuner-haunches">${tail('tuner-tail', [[-34, 0], [-44, 3], [-50, 5], [-57.5, -4]], c.coat, c.mark)}${tail('tuner-tail--happy', [[-34, 0], [-45, 2], [-55, -1], [-54, -15]], c.coat, c.mark)}
   <g class="tuner-paws--a">${paw(-28, 9.8, 1)}${paw(-7, -10.6, -1)}</g><g class="tuner-paws--b">${paw(-28, -9.8, -1)}${paw(-7, 10.6, 1)}</g>
   ${inked('M-38.5 0C-38.5-7.5-33-11.3-26.5-10.9C-21.5-10.6-19-8.7-15.5-9C-10.5-9.5-6-12.3 1-9V9C-6 12.3-10.5 9.5-15.5 9C-19 8.7-21.5 10.6-26.5 10.9C-33 11.3-38.5 7.5-38.5 0Z', c.coat)}
   <path d="M-35-4.2C-33-8.2-29-9.3-25.5-8.9C-21-8.3-18.5-6.8-15-7.1C-11-7.5-8-9.2-4.5-8.8C-8-5.8-12.5-4.9-17-5.1C-23-5.4-29-6.2-35-4.2Z" fill="${c.lit}"/><path d="M-31.5-7.2C-28-8.7-24.5-7.9-21-6.8C-25-6.2-29-6.4-31.5-7.2Z" fill="${c.warm}"/>
-  ${inked('M-5.5-10Q-1 0-5.5 10Q-2 11.3 2 9.3Q6 0 2-9.3Q-2-11.3-5.5-10Z', c.collar, 2)}<path d="M-1.8-8.3Q.8-4.5 .9-.5" fill="none" stroke="${c.shine}" stroke-width="1.4" stroke-linecap="round"/>
+  </g>${inked('M-5.5-10Q-1 0-5.5 10Q-2 11.3 2 9.3Q6 0 2-9.3Q-2-11.3-5.5-10Z', c.collar, 2)}<path d="M-1.8-8.3Q.8-4.5 .9-.5" fill="none" stroke="${c.shine}" stroke-width="1.4" stroke-linecap="round"/>
   ${inked('M3 0C3-9.5 8.5-14.2 16-14.2C23-14.2 26.5-10.8 29.5-8.2C36-7.3 40.3-4.8 40.3 0C40.3 4.8 36 7.3 29.5 8.2C26.5 10.8 23 14.2 16 14.2C8.5 14.2 3 9.5 3 0Z', c.coat)}
   <path d="M7.5-4C9-8.8 13.5-11.2 18-10.9C21.5-10.6 23.5-9.2 25-7.8C19-7.9 12.5-7.2 7.5-4Z" fill="${c.lit}"/>
   <path d="M29.5-7.3C35-6.5 39.2-4.3 39.2-.4C39.2 3.5 35 5.7 29.5 6.7C26.3 4 26.3-4.5 29.5-7.3Z" fill="${c.muzzle}"/><path d="M29.5-7.3C34-6.7 37.5-5.2 38.7-2.7C35.5-3.7 32-4.3 28-4.2ZM29.5 6.7C34 5.9 37.5 4.3 38.7 1.9C35.5 2.9 32 3.5 28 3.4Z" fill="${c.cheek}"/>

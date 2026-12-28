@@ -41,3 +41,72 @@ for (const name of names) {
     if (film.REVEAL) assert.ok(film.REVEAL < film.LENGTH);
   });
 }
+
+// Check in floor coordinates. The return pass flips the dog and shrinks her.
+test('Daisy pushes off with the hind foot planted, then lands without slipping on either pass', async () => {
+  const { draw } = await import('../src/official/shared/ui/classic-pack/toasts/daisy.js');
+  for (const half of [200, 640, 1600]) {
+    for (const [start, end] of [[480, 580], [1520, 2880], [3140, 4500]]) {
+      let previous, samples = 0;
+      for (let t = start; t <= end; t += 8) {
+        const svg = draw(t, half);
+        const [, x, scale, side] = svg.match(/id="daisy-pass" transform="translate\(([^ ]+) [^)]+\) rotate\(0\) scale\(([^)]+)\) scale\(([^ ]+) 1\)/);
+        const [, heel, height, tilt] = svg.match(/id="daisy-near-hind-leg-paw" transform="translate\(([^ ]+) ([^)]+)\) rotate\(([^)]+)\)/);
+        if (+height < 277.99 || +tilt !== 0) {
+          previous = undefined;
+          continue;
+        }
+        const floor = +x + (+heel - 212) * scale * side;
+        if (previous !== undefined) {
+          assert.ok(Math.abs(floor - previous) < 0.1, `hind foot slid at ${t} on floor ${half}`);
+          samples++;
+        }
+        previous = floor;
+      }
+      assert.ok(samples >= 5, `missing contact after ${start} on floor ${half}`);
+    }
+  }
+});
+
+test('Trooper unfolds and settles through the jump instead of swapping out the rear legs at the peak', async () => {
+  const { draw } = await import('../src/official/shared/ui/classic-pack/toasts/trooper.js');
+  for (const peak of [1100, 7020]) {
+    const poses = [peak - 60, peak, peak + 60].map(t => draw(t).match(/id="trooper-foot1" transform="translate\(([^ ]+) ([^)]+)\)/));
+    assert.ok(poses.every(Boolean));
+    assert.doesNotMatch(draw(peak === 1100 ? 1000 : 7150), /trooper-folded|<g opacity="0\.\d+" transform=/);
+    assert.notEqual(poses[0][2], poses[2][2], 'near hind paw changes level through the jump');
+    assert.ok(Math.abs(poses[0][2] - poses[1][2]) < 24);
+  }
+});
+
+test('Percy has the same grip on both sides of the landing', async () => {
+  const { draw } = await import('../src/official/shared/ui/classic-pack/toasts/percy.js');
+  for (const part of ['pig', 'far-paw', 'near-paw']) {
+    const position = new RegExp(`id="percy-${part}" transform="translate\\(([^ ]+) ([^)]+)\\)`);
+    const [a, b] = [589, 590].map(t => draw(t).match(position));
+    assert.ok(Math.hypot(a[1] - b[1], a[2] - b[2]) < 1, part);
+  }
+});
+
+test('Percy extends both back feet while rolling onto his back', async () => {
+  const { draw } = await import('../src/official/shared/ui/classic-pack/toasts/percy.js');
+  // Toe positions at the end of the seated drawing, in the rolling drawing's coordinates.
+  for (const [side, startX, startY] of [['near', 348, 183], ['far', 290, 192]]) {
+    const leg = new RegExp(`id="percy-${side}-hind-leg" transform="translate\\(([^ ]+) ([^)]+)\\) rotate\\(([^)]+)\\) scale\\(([^)]+)\\)`);
+    const foot = new RegExp(`id="percy-${side === 'far' ? 'far-' : ''}hind-paw" transform="translate\\(([^ ]+) ([^)]+)\\)`);
+    let x = startX, y = startY;
+    for (let t = 590; t <= 958; t += 16) {
+      const svg = draw(t);
+      const [, hipX, hipY, turn, scale] = svg.match(leg);
+      const [, px, py] = svg.match(foot);
+      const a = turn * Math.PI / 180;
+      const nextX = +hipX + scale * (px * Math.cos(a) - py * Math.sin(a));
+      const nextY = +hipY + scale * (px * Math.sin(a) + py * Math.cos(a));
+      assert.ok(Math.hypot(nextX - x, nextY - y) < 15, `${side} paw jumped at ${t} ms`);
+      if (t === 686) assert.ok(nextY < startY - 24, `${side} paw waited for the roll to end`);
+      x = nextX;
+      y = nextY;
+    }
+    assert.ok(Math.hypot(x - startX, y - startY) > 40, `${side} leg stayed folded`);
+  }
+});

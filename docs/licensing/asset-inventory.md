@@ -85,6 +85,14 @@ Both render from editable sources at runtime. No raster exports are required. Ru
 
 The maintainer requested eye-only corrections that preserve each buddy’s design. Codex adjusted catchlights, pupil placement, iris edges and lid clipping in the existing project vectors and Classic catch animation. This includes the earlier [choir SVG](../../src/official/resources/classic/sing-the-songs-of-your-people.svg). The approved replacement PDF and its derivatives are unchanged. No new artwork, outside references or permissions were introduced. The existing grant and provenance limitations still apply.
 
+### Paw placement, gait and moving highlights · 2026-12-27
+
+Justin requested canine joint and paw corrections that keep each buddy recognizable. He supplied two illustrated anatomy guides for direction on weight, taper and forward toe placement. Their authorship and reuse terms are unverified. No guide image was traced or included in the project.
+
+Codex assisted with the existing project paths, joint calculations, timing and rendered comparisons. The revisions cover the official character, launcher, Yard Pack and install drawings, Storybook departures, Tug, Classic celebrations, the tuner, Rhythm Craft crew and the studio delivery study. The dog changes keep the existing coats, faces and collar designs. All five Classic figures adjust the reflections during an upward glance. Ollie's limb artwork and motion are unchanged.
+
+The two install PNGs were regenerated from the edited vector using the [existing rasterization recipe](../dependencies.md). The comparisons stay outside the checkout. These changes use the existing project grant and establish no additional permissions.
+
 ### Practice buddies · 2026-12-13
 
 The practice buddies depict Justin Butterfras’s real dogs. Justin supplied personal photographs, directed the iterative character studies in ChatGPT, selected the likenesses and poses, and approved the six Storybook drawings.

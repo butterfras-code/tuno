@@ -166,11 +166,12 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       part('tuner-arrow').setAttribute('transform', `translate(0 ${n(y)})`);
       if (!walks) { part('tuner-coin-group').setAttribute('transform', `translate(${n(collar)} ${n(y)})`); return; }
       // The nose is the tip of the needle. Everything else about the buddy turns and bobs around it.
-      const turn = clamp(-slope * .25, -9, 9), bob = 1 + .03 * stride * stride, lean = turn * Math.PI / 180, x = collar + tip - tip * bob * Math.cos(lean), neck = y - tip * bob * Math.sin(lean);
+      const turn = clamp(-slope * .25, -9, 9), bob = 1 + (part('tuner-haunches') ? .012 : .03) * stride * stride, lean = turn * Math.PI / 180, x = collar + tip - tip * bob * Math.cos(lean), neck = y - tip * bob * Math.sin(lean);
       const d = `M${n(hold.x)} ${n(hold.y)}L${n(x)} ${n(neck)}`;
       part('tuner-leash-edge').setAttribute('d', d);
       part('tuner-leash-cord').setAttribute('d', d);
       part('tuner-walker').setAttribute('transform', `translate(${x.toFixed(2)} ${neck.toFixed(2)}) rotate(${n(turn)}) scale(${bob.toFixed(3)})`);
+      part('tuner-haunches')?.setAttribute('transform', `rotate(${n(3.5 * stride)} -5 0)`);
       part('tuner-paws--a')?.setAttribute('transform', `translate(${n(3.6 * stride)} 0)`);
       part('tuner-paws--b')?.setAttribute('transform', `translate(${n(-3.6 * stride)} 0)`);
       part('tuner-coin-group').setAttribute('transform', `translate(${n(collar - 20 * scale)} ${n(y - 17 * scale - coin)})`);

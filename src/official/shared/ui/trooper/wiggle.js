@@ -1,5 +1,6 @@
 // Mr. Wiggle Buttz: the good news reaches his tail first, the tail takes his hips with it, and everything behind his shoulders goes.
-import {trooper} from './figure.js';import {rear} from './rear.js';import {clamp,keys,pulse} from './time.js';
+import {trooper} from './figure.js';
+import {rear} from './rear.js';import {clamp,keys,pulse} from './time.js';
 export const BOX='-385 -210 1430 1430',LENGTH=7800;
 const VIEW=50;
 const TAU=Math.PI*2;
@@ -7,7 +8,7 @@ const TAU=Math.PI*2;
 const TURN=(()=>{const a=[0];for(let i=1;i<=LENGTH;i++)a.push(a[i-1]+keys(i,[[1100,1.2],[2100,3.1],[3500,3.3],[3900,2.4],[4400,3.4],[5700,3.4],[6500,1.4]])/1000);return t=>a[Math.max(0,Math.min(LENGTH,Math.round(t)))];})();
 export function wiggle(t,extra={},on={}){
   const n=TURN(t),amp=keys(t,[[1250,0],[1700,.22],[2400,1],[3500,1],[3850,.6],[4400,1.12],[5600,1.12],[6250,.3],[6500,.15]]),s=Math.sin(n*TAU),lag=Math.sin(n*TAU-.9),
-    up=keys(t,[[980,0],[1190,1.2],[1330,.94],[1480,1],[6180,1],[6420,0]]),stand=t>1070&&t<6370,squat=pulse(t,760,1000,170,120)+.7*pulse(t,6380,6480,110,240);
+    up=keys(t,[[980,0],[1190,1.2],[1330,.94],[1480,1],[6180,1],[6420,0]]),stand=keys(t,[[925,0],[1240,1],[6120,1],[6470,0]]),squat=pulse(t,760,1000,170,120)+.7*pulse(t,6380,6480,110,240);
   const back=pulse(t,3680,4180,130,190); // his own back end nearly tips him over, and he looks round at it
   const whirl=keys(t,[[1100,.35],[2100,1],[5800,1],[6400,.4]]);
   const joy=pulse(t,2300,5900,500,400)*(1-back),look={
@@ -20,7 +21,8 @@ export function wiggle(t,extra={},on={}){
   // his hips draw a circle against the tail, tipping and twisting as they go. It dies away up his back, a beat later at each rib
   const hips=k=>{const e=Math.pow(clamp((k-.28)/.72),1.5),a=(n-.13*(1-k))*TAU;return {x:-37*amp*e*Math.cos(a),y:17*amp*e*Math.sin(a),roll:15*amp*e*Math.cos(a+.5),yaw:17*amp*e*Math.sin(a+.5)};},
     a0=n*TAU,steps=[{x:0,lift:.32*clamp(Math.sin(a0)-.25)*amp},{x:0,lift:.32*clamp(-Math.sin(a0)-.25)*amp}];
-  return trooper({drawing:'trooper/wiggle',...extra,look:{...look,...on},bend:.045*amp*Math.cos(n*TAU-1)-.1*back,rise:96*up-20*squat*(stand?1:0),hop:46*pulse(t,1080,1230,110,130),
+  const wag=t<1100?keys(t,[[500,2],[1100,12]])*Math.sin(t/60):16*Math.sin(n*TAU)*keys(t,[[6300,1],[7700,.55]]);
+  return trooper({drawing:'trooper/wiggle',...extra,look:{...look,...on},bend:.045*amp*Math.cos(n*TAU-1)-.1*back,rise:96*up-20*squat*stand,hop:46*pulse(t,1080,1230,110,130),
     headTurn:keys(t,[[0,2],[480,2],[600,-6],[1000,-4],[1300,0]])-2.6*amp*Math.cos(n*TAU-1.2)+9*back,headAt:[keys(t,[[760,0],[980,0],[1200,0]])+16*back,34*squat-12*pulse(t,560,900,130)+3*amp*Math.sin(n*TAU-1.2)],breath:.5+.5*Math.sin(t/260)-1.5*squat,
-    wag:t<1100?keys(t,[[500,2],[1100,12]])*Math.sin(t/60):16*Math.sin(n*TAU)*keys(t,[[6300,1],[7700,.55]]),
-    rear:stand?rear({swing:VIEW,shoulder:16,tail:-n,whirl,steps,hips}).svg:''});}
+    wag,
+    rear:stand?rear({stand,wag,swing:VIEW,shoulder:16,tail:-n,whirl,steps,hips}).svg:''});}

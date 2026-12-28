@@ -157,6 +157,7 @@ export function trot(
     box = TROT,
     run = 1,
     walk = false,
+    plant = null,
     nose = 0,
     sniff = 0,
     blink = 0,
@@ -188,11 +189,11 @@ export function trot(
     PS = 1.24 - 0.24 * st,
     by = (x, y) => y + (front + CROUCH) * wt(x) + rear * (1 - wt(x)),
     X = ([x, y]) => [x, by(x, y)];
-  const go = (s, cx, lift) => {
+  const go = (s, cx, lift, p, initial, neutral) => {
     const k = Math.max(0, s - 1),
       e = k * k * (3 - 2 * k);
     return [
-      s < 1 ? cx - REACH + 2 * REACH * s : cx + REACH - 2 * REACH * e,
+      plant ? plant(p, initial, neutral) : s < 1 ? cx - REACH + 2 * REACH * s : cx + REACH - 2 * REACH * e,
       GROUND - 20 - Math.max(0, LIFT(s)) * lift * run,
     ];
   };
@@ -210,7 +211,7 @@ export function trot(
       z = PS / 1.24,
       cx =
         M3([368 + (walk ? 62 : 0) * run, 0], [462 + (walk ? 18 : 0) * run, 0], [338, 0])[0] - (far ? -14 : 0),
-      t = go(s, cx, walk ? 66 : 118),
+      t = go(s, cx, walk ? 66 : 118, p, far ? 378 : 364, far ? 382 : 368),
       lean = blendTo(PASTERN(s), 27) * rad,
       a = blendTo(TOES(s), 0),
       fwd = run ? ((cx - t[0]) / REACH) * run : 0;
@@ -219,8 +220,13 @@ export function trot(
       PL = 88 * z,
       wr = [F.ball[0] + PL * Math.sin(lean), F.ball[1] - PL * Math.cos(lean)],
       shx = M3([294, 0], [412, 0], [0, 0])[0] - (far ? -8 : 0),
-      sh = T([shx - (fwd > 0 ? 14 + 22 * nd : 36) * fwd, by(shx, 590) - 12 * fwd], [far ? 306 : 330, 606]),
-      el = ik(sh, wr, T([172, 0], [156, 0])[0], T([290, 0], [246, 0])[0], -1);
+      root = T([shx - (fwd > 0 ? 14 + 22 * nd : 36) * fwd, by(shx, 590) - 12 * fwd], [far ? 306 : 330, 606]),
+      arm = T([172, 0], [156, 0])[0],
+      forearm = T([290, 0], [246, 0])[0],
+      distance = Math.hypot(wr[0] - root[0], wr[1] - root[1]),
+      // Let the shoulder blade travel the final few units on long steps.
+      sh = lerp(root, wr, Math.max(0, 1 - (arm + forearm - 1) / distance)),
+      el = ik(sh, wr, arm, forearm, -1);
     // the blade slides back over the ribs as the leg reaches
     const blade = T([(far ? 414 : 426) + 18 * fwd, by(450, 330)], [448, 520]);
     // one outline from shoulder to toenail: the small pad behind the wrist, the slanting pastern, the pad, the toes
@@ -298,7 +304,7 @@ export function trot(
     const s = part(p),
       z = PS / 1.24,
       cx = lerp([far ? 1098 : 1126, 0], [far ? 546 : 572, 0], st)[0] - (walk ? 8 : 24) * run * (1 - st),
-      t = go(s, cx, walk ? 40 : 92),
+      t = go(s, cx, walk ? 40 : 92, p, far ? 1004 : 1032, far ? 1074 : 1102),
       lean = blendTo(META(s), 15) * rad,
       a = blendTo(HTOES(s), 0),
       fwd = run ? ((cx - t[0]) / REACH) * run : 0;

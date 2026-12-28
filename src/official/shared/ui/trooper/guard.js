@@ -1,7 +1,7 @@
 // Yard Guard. He watches the tree, barks with his whole ribcage, runs out of puff, sees stars, and wiggles when the
 // yard is safe.
+import { body, GROUND, WALK, walkIn } from './walk.js';
 import { trooper } from './figure.js';
-import { body, GROUND } from './walk.js';
 import { rear } from './rear.js';
 import { wiggle, LENGTH } from './wiggle.js';
 import { clamp, ease, keys } from './time.js';
@@ -24,7 +24,8 @@ export function guard({ bark = -1, bonk = -1, glad = -1, tired = 0, dizzy = 0, j
     up = (1 - 0.85 * tired) * (1 - dizzy) * (1 - joy) * (1 - Math.min(1, stand)),
     puff = tired * (1 - dizzy) * (1 - joy),
     scan = still ? 0 : Math.sin(clock / 900) * up,
-    smile = still ? joy : 0;
+    smile = still ? joy : 0,
+    wag = still ? 0 : 3 * up * Math.sin(clock / 190) + 5 * joy * Math.sin(clock / 82);
   return trooper({
     drawing: 'trooper/guard',
     title: 'Trooper guarding the yard',
@@ -35,9 +36,8 @@ export function guard({ bark = -1, bonk = -1, glad = -1, tired = 0, dizzy = 0, j
     headTurn: 15 * up + 9 * k - 5 * puff + dizzy * (14 * w - 3) - 9 * hit + 2 * joy + 8 * stand,
     headAt: [-12 * up - 8 * k + 12 * dizzy * w - 26 * stand, -18 * up - 20 * k + puff * (26 + 4 * pant) + 34 * dizzy + 40 * hit + 10 * stand],
     rise: 96 * stand,
-    // Behind his shoulders he is a second drawing, which takes over once his seat is off the ground.
-    rear: stand > 0.35 ? rear({ swing: 50, shoulder: 16, tail: 0.1, whirl: 0.3 }).svg : '',
-    wag: still ? 0 : 3 * up * Math.sin(clock / 190) + 5 * joy * Math.sin(clock / 82),
+    rear: stand > 0 ? rear({ stand, wag, swing: 50, shoulder: 16, tail: 0.1, whirl: 0.3 }).svg : '',
+    wag,
     breath: k * 2.4 + pant * (0.3 + 1.3 * tired),
     tap: [{ lift: 14 * k }, 0],
     look: {
@@ -67,20 +67,27 @@ const SCALE = 0.94,
 export function leaves(t, clock = 0) {
   const swap = clamp((t - UP - 300) / 70),
     go = Math.max(0, t - AWAY),
-    x = go < 420 ? (SPEED * go * go) / 840 : SPEED * (go - 210),
+    distance = ms => SPEED * (ms < 420 ? ms * ms / 840 : ms - 210),
+    x = distance(go),
     run = s(go, 300);
   const seated = guard({
     dizzy: s(t - 120, 260) * (1 - s(t - UP + 260, 200)),
     bonk: t,
     stand: keys(t, [
-      [UP - 40, 0],
-      [UP + 150, 1.15],
+      [UP - 90, 0],
+      [UP + 215, 1.06],
       [UP + 260, 1],
     ]),
     clock,
   });
   const walker = body({
-    phase: x / (900 * SCALE),
+    ...walkIn(go, {
+      at: ms => -distance(Math.max(0, ms)) / SCALE,
+      run: ms => s(ms, 300),
+      cadence: WALK * SCALE / SPEED,
+      phase0: 0.48,
+      fromRest: true,
+    }),
     run,
     neck: 34 - 12 * run,
     pitch: -2,

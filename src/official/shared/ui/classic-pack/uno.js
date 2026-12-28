@@ -257,6 +257,7 @@ export function figure(c) {
     +path(between(S['far-ear'][1],R['far-ear'][1],spill),light),rot(32*b+ears+17*glad+7*idle,93,60),true,'93 60');
   const nearEar=g('near-ear',path(!spill?S['near-ear'][0]:between('M178 56C195 40 225 56 239 74C243 79.5 240 87.25 234.5 94.375C229 101.5 221 108 215 111C198 118 210 77 178 56Z',R['near-ear'][0],spill),dark,3.7)
     +path(between(S['near-ear'][1],R['near-ear'][1],spill),light),rot(-42*b-ears-21*glad+twitch,186,59),true,'186 59');
+  const glint=c.glint??0;
   function eye(id,x,y,r,sx,sy,offset){
     const smile=glad*(1-blink), open=(1-blink)*(1-glad), px=mix(offset,-2.65,look), py=1-2.5*look+2.1*sniff;
     // A fixed iris behind an aperture. The lower lid rises slightly to meet the upper lid.
@@ -270,7 +271,7 @@ export function figure(c) {
       +`<g clip-path="url(#${clip})"><g transform="${tr(5*lookX,5*lookY)}">`
       +path(S[id][1],'#ffb348',0,ink,tr(-1.94*look,-1.55*look+1.6*sniff)+sc(1-.17*look,1-.18*look))
       +path(S[id][2],'#181318',0,ink,tr(px,py)+sc(1-.18*look,1-.2*look))
-      +dot(px-3.3+look,py-5.7+1.4*look,3.65,'#fffdf6')
+      +dot(px-3.3+look+2*glint,py-5.7+1.4*look+3*glint,3.65,'#fffdf6')
       +'</g></g>'+line(aperture,3.1,ink,'',blink>0),'',open>.16)
       +line(lid,3.5+blink+1.7*smile),tr(x,y)+rot(r)+sc(sx,sy),true,'0 0');
   }

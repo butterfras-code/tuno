@@ -120,7 +120,7 @@
       </g>
       <g transform="translate(320 0) scale(-1 1)">
         <g id="right-arm" data-pivot="113 191">
-          <path d="M110 187 Q86 187 35 129 L65 121 Q105 159 143 204" fill="#413e43" stroke="#1d1921" stroke-width="2.7" />
+          <path d="M110 187 Q85 181 75 168 C66 156 58 145 42 134 L62 123 Q75 139 91 146 C108 154 127 181 143 204" fill="#413e43" stroke="#1d1921" stroke-width="2.7" />
           <g id="right-paw" data-pivot="0 0" transform="translate(51 124)rotate(157 0 0)">
             <path d="M-17 -6C-24 -1 -28 15 -16 19Q-11 22 -5 20Q2 24 9 20Q24 20 19 5Q17 -3 12 -6" fill="#413e43" stroke="#1d1921" stroke-width="2.7" />
             <path class="ink" d="M-10 20q-2-6 1-10M5 20q3-6 0-10" fill="none" stroke="#1d1921" stroke-width="2.3" />

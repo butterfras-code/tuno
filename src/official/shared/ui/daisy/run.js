@@ -41,7 +41,7 @@ const pawAt=([x,y],deg,k)=>{const a=rad(deg),c=Math.cos(a),n=Math.sin(a),at=([u,
  * `phase` counts strides. `sit` 0 to 1 folds her down onto her haunches, `brace` pushes her front feet out to stop, and `rest` holds
  * all four feet on the ground. `look` is her face, in the same words as acting.js.
  */
-export function runner({phase=0,gait='gallop',right=false,sit=0,brace=0,rest=0,look={},tailSwing=0,id='run'}={}){
+export function runner({phase=0,gait='gallop',right=false,sit=0,brace=0,rest=0,plant=null,look={},tailSwing=0,id='run'}={}){
   const g=GAITS[gait],w=1-Math.max(sit,brace,rest),a=phase*TAU,s=ease(sit);
   // In a gallop her back folds as the hind feet come under, and stretches as they push off.
   const bow=Math.cos(a+.5),fold=g.flex*bow*(bow<0?.42:1)*w,air=-g.bounce*(.5+.5*Math.cos(gait==='gallop'?2*a+.6:2*a+.4))*w;
@@ -56,11 +56,19 @@ export function runner({phase=0,gait='gallop',right=false,sit=0,brace=0,rest=0,l
   const trunk=[...top,...low],td=curve(trunk);
   // Legs. The far pair is a little behind the near pair on the page, and in shade.
   // `m` is where the ball of the paw is in its stride. The wrist and the hock fold so the paw trails behind them, never ahead.
+  // Roll around a fixed toe. Refer the stride to the floor rather than the
+  // rotating hip. Leave room for her bent elbow at full extension.
+  const contact=(i,dx,m,resting)=>{
+    const isFront=i<2, spec=isFront?g.fore:g.hind;
+    const root=dx+(isFront?(gait==='gallop'?39:0):(gait==='gallop'?465:495));
+    if(plant) return plant(phase+g.legs[i],[-84,-28,454,430][i],root+(spec.behind-spec.ahead)*.5);
+    return mix(resting,root+m.x,w);
+  };
   const fore=(i,dx)=>{const o=chest([[dx,18]])[0],m=step(phase+g.legs[i],{...g.fore,down:g.down}),still=[mix(i?-40:-68,i?-64:-100,s)-150*brace,0],t=curl(m,46,118)*w,fold=smooth(m.q/.3)*(1-smooth((m.q-.38)/.42))*w;
-    const toe=[o[0]+mix(m.x,still[0],1-w),mix(m.y,0,1-w)-SOLE],heel=[toe[0]+PAW[0]*Math.cos(rad(t)),toe[1]-PAW[0]*Math.sin(rad(t))],wr=[heel[0]+mix(8,-34,fold),heel[1]-mix(55,44,fold)],[e,wrist]=knee(o,wr,FORE[0],FORE[1],-1),foot=[wrist[0]+heel[0]-wr[0],wrist[1]+heel[1]-wr[1]];
+    const toe=[contact(i,dx,m,o[0]+still[0]),mix(m.y,0,1-w)-SOLE],heel=[toe[0]+PAW[0]*Math.cos(rad(t)),toe[1]-PAW[0]*Math.sin(rad(t))],wr=[heel[0]+mix(8,-34,fold),heel[1]-mix(55,44,fold)],[e,wrist]=knee(o,wr,FORE[0],FORE[1],-1),foot=[wrist[0]+heel[0]-wr[0],wrist[1]+heel[1]-wr[1]];
     return {j:[o,e,wrist,foot],toe:t,paw:pawAt(foot,t,.96),...limb([o,e,wrist,foot],[134,122,108,90,74,60,52,46],44)};};
   const hind=(i,dx)=>{const o=hips([[dx,6]])[0],m=step(phase+g.legs[i],{...g.hind,down:g.down}),t=curl(m,54,104)*w,fold=Math.sin(Math.PI*clamp(m.q||0))*w;
-    const toe=[o[0]+mix(m.x,mix(i===2?-40:-78,-216,s)-30*brace,1-w),mix(m.y,0,1-w)-SOLE],heel=[toe[0]+PAW[1]*Math.cos(rad(t)),toe[1]-PAW[1]*Math.sin(rad(t))];
+    const toe=[contact(i,dx,m,o[0]+mix(i===2?-40:-78,-216,s)-30*brace),mix(m.y,0,1-w)-SOLE],heel=[toe[0]+PAW[1]*Math.cos(rad(t)),toe[1]-PAW[1]*Math.sin(rad(t))];
     // Her hock stands behind the paw when it lands, passes over it, and is well ahead of it as she pushes off.
     const lean=rad(mix(mix(m.q?mix(-26,24,smooth((m.q-.2)/.7)):mix(24,-26,m.p),mix(14,26,brace),1-w),86,s)),hk=[heel[0]+HIND[2]*Math.sin(lean),heel[1]-HIND[2]*Math.cos(lean)],[kn,hock]=knee(o,hk,HIND[0],HIND[1],1),foot=[hock[0]+heel[0]-hk[0],hock[1]+heel[1]-hk[1]];
     return {j:[o,kn,hock,foot],toe:t,fold,paw:pawAt(foot,t,1),...limb([o,kn,hock,foot],[80,124,120,102,78,58,50,46],30)};};
