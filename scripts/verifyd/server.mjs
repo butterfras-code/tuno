@@ -785,7 +785,7 @@ export function createVerifydServer({
     job.firstFailures = failedChecks(job);
     appendJobLog(job.id, `[verifyd] Running ${job.firstFailures.length} failed checks once more before reporting them: ${job.firstFailures.join(', ')}\n`);
     Object.assign(job, {
-      status: 'queued', phase: 'rerunning', fresh: false, workerId: null, workerName: null, leaseExpiresAt: null, startedAt: null, error: null, attempts: 0,
+      status: 'queued', phase: 'rerunning', fresh: false, workerId: null, workerName: null, leaseExpiresAt: null, startedAt: null, finishedAt: null, elapsedMs: null, error: null, attempts: 0,
       progress: { total: 0, passed: 0, reused: 0, failed: 0, pending: 0, running: 0, sources: [] },
     });
     broadcast('job:queued', job);

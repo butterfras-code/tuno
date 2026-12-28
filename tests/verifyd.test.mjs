@@ -1363,6 +1363,7 @@ test('failed dev checks run once more, and what fails twice can be handed to one
     launchThread: async options => { launched.push(options); if (launched.length === 1) throw new Error('T3 is closed'); return { threadId: 't1', link: 'https://example.com/t1' }; },
     runner: async job => {
       runs.push([job.sha[0], job.fresh]);
+      assert.equal(job.finishedAt ?? null, null, 'a run that starts again is not finished');
       const again = runs.filter(([sha]) => sha === job.sha[0]).length > 1;
       const names = { a: again ? ['chromium: two.mjs'] : ['firefox: one.mjs', 'chromium: two.mjs'], b: again ? [] : ['firefox: one.mjs'], c: ['chromium: two.mjs'], d: ['chromium: two.mjs'], e: [] }[job.sha[0]];
       return { status: names.length || job.sha[0] === 'e' ? 'failed' : 'passed', sha: job.sha, elapsedMs: 1, progress: failing(names), error: 'stopped' };
