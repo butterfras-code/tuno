@@ -16,6 +16,8 @@ const labels = (p: ReturnType<typeof plan>, unit = 0) => p.units[unit]!.counts.m
 const q: RhythmEvent = note('quarter'), e: RhythmEvent = note('eighth'), h: RhythmEvent = note('half');
 const dotQ: RhythmEvent = note('quarter', { dots: 1 });
 const tq: RhythmEvent = note('quarter', { tieNext: true });
+const te: RhythmEvent = note('eighth', { tieNext: true }), th: RhythmEvent = note('half', { tieNext: true });
+const tdq: RhythmEvent = note('quarter', { dots: 1, tieNext: true });
 const examples: { name: string; music: readonly RhythmMeasure[]; long: boolean; dotted: boolean; expected: string; unit?: number }[] = [
   { name: 'half off', music: [bar([h, h])], long: false, dotted: false, expected: '1' },
   { name: 'half on', music: [bar([h, h])], long: true, dotted: false, expected: '1 2' },
@@ -23,7 +25,25 @@ const examples: { name: string; music: readonly RhythmMeasure[]; long: boolean; 
   { name: 'dotted quarter long only', music: [bar([dotQ, e, h])], long: true, dotted: false, expected: '1' },
   { name: 'dotted quarter dotted only', music: [bar([dotQ, e, h])], long: false, dotted: true, expected: '1 & 2' },
   { name: 'quarter tied quarter', music: [bar([tq, q, h])], long: true, dotted: false, expected: '1 2' },
-  { name: 'no inferred dot on quarter tied eighth', music: [bar([tq, e, e, h])], long: false, dotted: true, expected: '1' },
+  { name: 'quarter tied eighth counts like a dotted quarter', music: [bar([tq, e, e, h])], long: false, dotted: true, expected: '1 & 2' },
+  { name: 'eighth tied quarter counts like a dotted quarter', music: [bar([te, q, e, h])], long: true, dotted: true, expected: '1 & 2' },
+  { name: 'three tied eighths count like a dotted quarter', music: [bar([te, te, e, e, h])], long: true, dotted: true, expected: '1 & 2' },
+  { name: 'quarter tied eighth without dotted subdivision', music: [bar([tq, e, e, h])], long: true, dotted: false, expected: '1 2' },
+  { name: 'dotted quarter tied eighth counts every eighth', music: [bar([tdq, e, h])], long: true, dotted: true, expected: '1 & 2 &' },
+  { name: 'dotted quarter tied eighth with long notes off', music: [bar([tdq, e, h])], long: false, dotted: true, expected: '1 & 2 &' },
+  { name: 'dotted quarter tied eighth without dotted subdivision', music: [bar([tdq, e, h])], long: true, dotted: false, expected: '1 2 &' },
+  { name: 'three tied eighths without dotted subdivision', music: [bar([te, te, e, e, h])], long: true, dotted: false, expected: '1 & 2' },
+  { name: 'eighth tied quarter without dotted subdivision', music: [bar([te, q, e, h])], long: true, dotted: false, expected: '1' },
+  { name: 'half tied eighth without dotted subdivision', music: [bar([th, e, e, q])], long: true, dotted: false, expected: '1 2 3' },
+  { name: 'quarter tied eighth without either rule', music: [bar([tq, e, e, h])], long: false, dotted: false, expected: '1' },
+  { name: 'three tied eighths without either rule', music: [bar([te, te, e, e, h])], long: false, dotted: false, expected: '1' },
+  { name: 'dotted quarter tied eighth without either rule', music: [bar([tdq, e, h])], long: false, dotted: false, expected: '1' },
+  { name: 'offbeat ties without dotted subdivision', music: [bar([e, tq, e, h])], long: true, dotted: false, expected: '&', unit: 1 },
+  { name: 'half tied eighth is not subdivided', music: [bar([th, e, e, q])], long: true, dotted: true, expected: '1 2 3' },
+  { name: 'quarter tied quarter is not subdivided', music: [bar([tq, q, h])], long: true, dotted: true, expected: '1 2' },
+  { name: 'two tied eighths stay one count', music: [bar([te, e, q, h])], long: true, dotted: true, expected: '1' },
+  { name: 'offbeat ties keep their counts', music: [bar([e, tq, e, h])], long: true, dotted: true, expected: '&', unit: 1 },
+  { name: 'tied dotted-quarter length across a barline', music: [bar([h, q, tq]), bar([e, e, q, h])], long: true, dotted: true, expected: '4 & 1', unit: 2 },
   { name: 'written dot on continuation', music: [bar([note('eighth', { tieNext: true }), dotQ, h])], long: false, dotted: true, expected: '1 & 2 &' },
   { name: 'offbeat attack-relative pulses', music: [bar([e, tq, q, e, q])], long: true, dotted: false, expected: '& &', unit: 1 },
   { name: 'barline tie', music: [bar([h, q, tq]), bar([q, h, q])], long: true, dotted: false, expected: '4 1', unit: 2 },
@@ -51,6 +71,9 @@ for (const longNotes of [false, true]) for (const dotted of [false, true]) {
     assert.deepEqual(eighths.units.map((_, i) => labels(eighths, i)), ['1', '2', '3', '4', '5', '6']);
   });
 }
+test('compound ties keep their own counts', () => {
+  for (const dotted of [true, false]) assert.equal(labels(plan([bar([tq, e, dotQ], [6, 8])], { dotted })), '1');
+});
 test('owner two-bar example and simple written dotted eighth/half', () => {
   const music = [bar([q, q, e, e, e, e]), bar([note('half', { dots: 1 }), q])];
   for (const prefs of [{ longNotes: true, dotted: false }, { longNotes: false, dotted: true }, { longNotes: true, dotted: true }]) {
@@ -155,7 +178,7 @@ test('vocabularies, atomic triplets, alias input, and independent wrong token fe
   a = enterToken(p, a, p.counts[0]!.id, '2');
   assert.equal(evaluateAnswer(p, a).tokens.items[0]!.verdict, 'incorrect');
   assert.equal(evaluateAnswer(p, a).rests.verdict, 'correct');
-  assert.equal(plan(music, { vocabulary: 'syllables' }).counts.slice(0, 4).map(c => c.expectedToken).join(' '), '1 ta te ta');
+  assert.equal(plan(music, { vocabulary: 'syllables' }).counts.slice(0, 4).map(c => c.expectedToken).join(' '), '1 ti te ta');
   const triplets = plan([bar([note('eighth', { timeModification: [3, 2] }), note('eighth', { timeModification: [3, 2] }), note('eighth', { timeModification: [3, 2] }), q], [2, 4])], { longNotes: false });
   assert.deepEqual(triplets.counts.slice(0, 3).map(c => c.position), [[0, 1], [1, 12], [1, 6]]);
   assert.equal(triplets.counts.map(c => c.expectedToken).join(' '), '1 la li 2');

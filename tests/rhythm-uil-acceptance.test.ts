@@ -91,7 +91,7 @@ test('UIL percussion fixture has explicit counts in both vocabularies',async()=>
   const { practiceFixtures }=await import('../src/apps/rhythm-walk/shared/fixtures.ts');
   const source=practiceFixtures.find(f=>f.id==='uil-percussion')!.score;
   assert.deepEqual(buildCountingPlan(source).counts.map(c=>c.expectedToken),['1','&','a','2','e','&','a','3','4']);
-  assert.deepEqual(buildCountingPlan(source,{...defaultCountingPreferences,vocabulary:'syllables'}).counts.map(c=>c.expectedToken),['1','te','ta','2','ta','te','ta','3','4']);
+  assert.deepEqual(buildCountingPlan(source,{...defaultCountingPreferences,vocabulary:'syllables'}).counts.map(c=>c.expectedToken),['1','te','ta','2','ti','te','ta','3','4']);
 });
 
 test('III–IV can rest on later downbeats; I–II never do, and both eighth-rest positions are reachable',()=>{

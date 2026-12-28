@@ -51,8 +51,16 @@ for (const [name, selection] of Object.entries(examples)) test('worked answers a
       const plan = buildCountingPlan(source, { ...defaultCountingPreferences, vocabulary,dotted,longNotes,includeRests });
       const answer = modelAnswer(plan);
       for (const result of Object.values(evaluateAnswer(plan, answer))) assert.notEqual(result.verdict, 'incorrect');
-      if (name === 'sixteenths') assert.match(countingSummary(plan), vocabulary === 'numbers' ? /1 e \+ a/ : /1 ta te ta/);
+      if (name === 'sixteenths') assert.match(countingSummary(plan), vocabulary === 'numbers' ? /1 e \+ a/ : /1 ti te ta/);
     }
+});
+
+test('ties between quarters and eighths offer the dotted choice and show its effect', () => {
+  const { options, source } = countingExample({ ...defaultGeneration(), ingredients: ['quarter', 'eighth'], ties: true });
+  assert.ok(options.dotted && options.long);
+  const count = (dotted: boolean) => buildCountingPlan(source, { ...defaultCountingPreferences, dotted }).counts.length;
+  assert.ok(count(true) > count(false));
+  assert.equal(countingExample({ ...defaultGeneration(), ingredients: ['quarter'], ties: true }).options.dotted, false);
 });
 
 test('all enabled meters contribute controls even when only one can be shown', () => {

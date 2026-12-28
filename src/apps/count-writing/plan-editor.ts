@@ -129,7 +129,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     if (event.key === 'Enter') { event.preventDefault(); if (!event.repeat && !options.classroom) options.check(); return; }
     if (event.key === 'Escape') { event.preventDefault(); buffer.clear(); suspend(); return; }
     if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); if (buffer.active()) buffer.clear(); else if (selected) options.change(enterToken(plan, options.answer(), selected, '')); return; }
-    if (prefs.vocabulary === 'syllables' && event.key === 't') { event.preventDefault(); buffer.key('t'); status.textContent = 'Type a or e to complete ta or te.'; return; }
+    if (prefs.vocabulary === 'syllables' && event.key === 't') { event.preventDefault(); buffer.key('t'); status.textContent = 'Type i, e or a to complete ti, te or ta.'; return; }
     const token = buffer.active() ? buffer.key(event.key) : countKey(event.key);
     if (token !== null) { event.preventDefault(); if (!event.repeat) commit(token); }
   }

@@ -24,7 +24,7 @@ const onsets: Record<string, [number[], CountSymbol[], CountSymbol[]]> = {
   'triplet-isolated': [[0,4,8,12,24,36], ['1','la','li','2','3','4'], ['1','la','li','2','3','4']],
   'triplet-consecutive': [[0,4,8,12,16,20], ['1','la','li','2','la','li'], ['1','la','li','2','la','li']],
   'triplet-beat-two': [[0,12,16,20,24], ['1','2','la','li','3'], ['1','2','la','li','3']],
-  'triplet-mixed': [[0,4,8,12,18,24,28,32,36,39,42,45], ['1','la','li','2','&','3','la','li','4','e','&','a'], ['1','la','li','2','te','3','la','li','4','ta','te','ta']],
+  'triplet-mixed': [[0,4,8,12,18,24,28,32,36,39,42,45], ['1','la','li','2','&','3','la','li','4','e','&','a'], ['1','la','li','2','te','3','la','li','4','ti','te','ta']],
 };
 for (const [id, [positions, numbers, syllables]] of Object.entries(onsets)) test(`triplet independent count positions: ${id}`, () => {
   for (const [system, values] of [['numbers',numbers],['syllables',syllables]] as const) {
@@ -38,7 +38,7 @@ for (const [id, [positions, numbers, syllables]] of Object.entries(onsets)) test
     const la = positions[values.indexOf('la')]!;
     answer.symbols[la] = 'li';
     assert.equal(evaluatePassage(f.score.measures,[answer],'optional',undefined,system)[0]!.counts.verdict,'revise');
-    assert.equal(translateCount('li',grid.slots[la]!.position,system,system === 'numbers' ? 'syllables' : 'numbers',true),'li');
+    assert.equal(translateCount('li',system,system === 'numbers' ? 'syllables' : 'numbers'),'li');
     for (const event of grid.events.filter(e => e.tupletGroup !== null)) assert.deepEqual(event.duration,[1,12]);
   }
 });
@@ -97,10 +97,10 @@ test('single-key triplet entry is atomic, with incorrect answers retained across
   const b=syllableBuffer();assert.equal(b.key('l'),'la');assert.ok(!b.active());
   assert.equal(b.key('i'),'li');assert.ok(!b.active());
   b.key('t');assert.equal(b.key('l'),'la');assert.ok(!b.active());
-  b.key('t');assert.equal(b.key('i'),'li');assert.ok(!b.active());
-  for(const p of [fraction(0),fraction(1,12),fraction(1,6),fraction(1,8)]) for(const token of ['la','li'] as const) {
-    assert.equal(translateCount(token,p,'numbers','syllables',true),token);
-    assert.equal(translateCount(token,p,'syllables','numbers',true),token);
+  b.key('t');assert.equal(b.key('i'),'ti');assert.ok(!b.active());
+  for(const token of ['la','li'] as const) {
+    assert.equal(translateCount(token,'numbers','syllables'),token);
+    assert.equal(translateCount(token,'syllables','numbers'),token);
   }
 });
 test('mixed triplet rest, tie and coarse measures retain exact duration geometry', () => {

@@ -116,7 +116,7 @@ function makePage(answers:boolean,part?:Part) {
     const rest = !counting.includeRests ? 'Skip rests.' : counting.restAppearance==='slashes' ? 'Slash rest counts.' : 'Put rests in parentheses.';
     instructions = 'Write the counts below each rhythm. '+rest;
     if (scores.some(score=>score.measures[0]!.meter[1]===4)) {
-      instructions += ' Use '+(counting.vocabulary==='syllables'?'1 ta te ta':'1 e '+counting.offbeat+' a')+'.';
+      instructions += ' Use '+(counting.vocabulary==='syllables'?'1 ti te ta':'1 e '+counting.offbeat+' a')+'.';
     }
   } else {
     for (const id of ['systems','size','spacing']) if (!input(id).validity.valid || !value(id)) throw Error('Check the number, size and spacing of the systems.');

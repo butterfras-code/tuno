@@ -53,7 +53,7 @@ async function countingPlanScenarios(w = window) {
   for (let i = 0; i < counts().length; i++) { activate(i); key('1'); }
   click('Perform'); click('Counts');
   assert(d.activeElement === counts()[0] && q('.plan-token-palette button'), 'Completed entry keeps the palette available with the first count selected');
-  for (const [vocabulary, offbeat, expected] of [['numbers','&','e & a'], ['numbers','+','e + a'], ['syllables','+','ta te']]) {
+  for (const [vocabulary, offbeat, expected] of [['numbers','&','e & a'], ['numbers','+','e + a'], ['syllables','+','ti te ta']]) {
     setting('offbeat', offbeat); setting('vocabulary', vocabulary); await fixture('four-sixteenths');
     click('Perform'); click('Counts');
     assert(all('.plan-token-palette button').slice(4).map(b => b.textContent).join(' ') === expected, 'Sixteenth entry order: ' + expected);
@@ -106,6 +106,7 @@ async function countingPlanScenarios(w = window) {
   assert(q('.answer-area').dataset.appearance === 'lowered', 'New exercise applies pending appearance');
   defaults(); setting('vocabulary','syllables'); await fixture('half'); activate(0); key('t'); key('a');
   assert(counts()[0].textContent === 'ta', 'Syllable composition enters atomic token');
+  activate(0); key('t'); key('i'); assert(counts()[0].textContent === 'ti', 'T then I enters ti, not li');
   activate(0); key('l'); assert(counts()[0].textContent === 'la', 'Triplet alias remains atomic');
   defaults(); await fixture('tie-wrap');
   const tied = counts().find(c => c.dataset.countId === 'count:0:3/4'), continuation = counts().find(c => c.dataset.countId === 'count:1:0/1');
