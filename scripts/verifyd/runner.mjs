@@ -334,9 +334,11 @@ export function createDefaultRunner({
   evidenceStore,
   previewHub,
   ghStatus = false,
+  passing = false,
 } = {}) {
-  const worktreeDir = join(home, 'worktree');
-  const depsFile = join(home, 'worktree-deps.json');
+  // A quick check that passes a longer job has a folder of its own.
+  const worktreeDir = join(home, passing ? 'worktree-passing' : 'worktree');
+  const depsFile = join(home, passing ? 'worktree-passing-deps.json' : 'worktree-deps.json');
   const logsDir = join(home, 'logs');
   const artifactsRoot = join(home, 'artifacts');
   const ghRepoSlug = ghStatus ? detectGithubRepoSlug(repoPath) : null;
@@ -513,7 +515,7 @@ export function createDefaultRunner({
         return outcome;
       };
 
-      if (['quick', 'smart', 'browser'].includes(job.kind) && existsSync(join(worktreeDir, 'scripts/browser-suite.mjs'))
+      if (!passing && ['quick', 'smart', 'browser'].includes(job.kind) && existsSync(join(worktreeDir, 'scripts/browser-suite.mjs'))
         && !supportsOption(join(worktreeDir, 'scripts/browser-suite.mjs'), 'wholeMachine')) {
         env.TUNO_VERIFYD_RUNNERS = String(RELEASE_RUNNERS);
         env.TUNO_VERIFYD_CHECKOUT = realpathSync(worktreeDir);
@@ -531,7 +533,7 @@ export function createDefaultRunner({
         if (!cancelled && res.code !== 0) failed = 'Official build failed';
         else if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
       } else if (job.kind === 'quick') {
-        const res = await step('checking', process.execPath, [QUICK, ...(job.base ? ['--base', job.base] : []), ...(fresh ? ['--fresh'] : [])]);
+        const res = await step('checking', process.execPath, [QUICK, ...(job.base ? ['--base', job.base] : []), ...(fresh ? ['--fresh'] : []), ...(passing ? ['--passing'] : [])]);
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = 'Quick check failed';
         if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);

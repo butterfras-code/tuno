@@ -13,7 +13,9 @@ import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
-import { changedSince, quickChecks } from '../scripts/verifyd/quick.mjs';
+import { VerificationPool } from '../scripts/verification-runner.mjs';
+import { canMovePool, movePool } from '../scripts/verifyd/more-runners.mjs';
+import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mjs';
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
@@ -1459,4 +1461,120 @@ test('T3 gets the prompt on stdin, and its own reason when it refuses', async t 
   process.env.REFUSE = '1';
   t.after(() => { delete process.env.REFUSE; });
   await assert.rejects(launchT3Thread(options), /No server is running/);
+});
+
+test('a quick check passes a longer job on the hub, one at a time, once no other computer is free', async t => {
+  const gates = new Map(), signals = new Map();
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null, remoteClaimGraceMs: 300,
+    runner: (job, { signal }) => new Promise(resolve => {
+      gates.set(job.branch, () => resolve({ status: 'passed', sha: job.sha }));
+      signals.set(job.branch, signal);
+      signal.addEventListener('abort', () => resolve({ status: 'cancelled' }));
+    }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const post = async (path, body) => (await fetch(new URL(path, srv.dashboardUrl), { method: 'POST', body: JSON.stringify(body ?? {}) })).json();
+  const job = branch => daemon.getState().recentJobs.find(item => item.branch === branch);
+  const settle = () => new Promise(resolve => setTimeout(resolve, 60));
+
+  await daemon.enqueueJob({ kind: 'full', branch: 'long', sha: '1'.repeat(40) });
+  await waitFor(() => gates.has('long'));
+  await daemon.enqueueJob({ kind: 'smart', branch: 'smart', sha: '2'.repeat(40) });
+  await daemon.enqueueJob({ kind: 'quick', branch: 'one', sha: '3'.repeat(40) });
+  await waitFor(() => gates.has('one'));
+  assert.equal(job('one').passing, true);
+  assert.equal(job('one').workerId, 'local');
+  assert.equal(job('long').status, 'running', 'the longer job goes on');
+  const two = await daemon.enqueueJob({ kind: 'quick', branch: 'two', sha: '4'.repeat(40) });
+  await settle();
+  assert.equal(gates.has('two'), false, 'one at a time');
+  assert.equal(gates.has('smart'), false, 'only quick checks pass');
+  gates.get('one')();
+  await waitFor(() => gates.has('two'));
+  await post(`api/jobs/${two.jobId}/cancel`);
+  await waitFor(() => job('two').status === 'cancelled');
+  assert.equal(signals.get('long').aborted, false, 'stopping the passing job leaves the longer one alone');
+  assert.equal(daemon.getState().activeJob.branch, 'long');
+
+  await post('api/workers/heartbeat', { id: 'lap' });
+  await daemon.enqueueJob({ kind: 'quick', branch: 'three', sha: '5'.repeat(40) });
+  await settle();
+  assert.equal(job('three').status, 'queued', 'a free computer gets the first chance');
+  assert.equal((await post('api/workers/claim', { workerId: 'lap', kinds: ['quick'], handover: true })).job.branch, 'three');
+  await daemon.enqueueJob({ kind: 'quick', branch: 'four', sha: '6'.repeat(40) });
+  await waitFor(() => gates.has('four'));
+  assert.equal(job('four').passing, true, 'the other computer is busy');
+  for (const branch of ['four', 'long']) gates.get(branch)();
+  await waitFor(() => gates.has('smart'));
+  gates.get('smart')();
+  await waitFor(() => job('smart').status === 'passed');
+});
+
+test('a commit that is not on GitHub reaches another computer through the hub', async t => {
+  const folder = makeTempDir(t), at = name => join(folder, name);
+  const git = async (cwd, ...args) => (await execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd })).stdout.trim();
+  await git(folder, 'init', '-q', '-b', 'dev', 'desktop');
+  writeFileSync(at('desktop/a.txt'), 'dev');
+  await git(at('desktop'), 'add', '.');
+  await git(at('desktop'), 'commit', '-q', '-m', 'dev');
+  await git(folder, 'clone', '-q', '--bare', 'desktop', 'github');
+  await git(at('desktop'), 'remote', 'add', 'origin', at('github'));
+  await git(at('desktop'), 'fetch', '-q', 'origin');
+  await git(folder, 'clone', '-q', 'github', 'laptop');
+  writeFileSync(at('desktop/a.txt'), 'not pushed');
+  await git(at('desktop'), 'commit', '-q', '-am', 'local');
+  const sha = await git(at('desktop'), 'rev-parse', 'HEAD');
+
+  let release;
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, repoPath: at('desktop'), token: 'secret',
+    runner: job => new Promise(resolve => { release = () => resolve({ status: 'passed', sha: job.sha }); }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  await daemon.enqueueJob({ kind: 'verify-only', branch: 'long', sha: await git(at('desktop'), 'rev-parse', 'origin/dev') });
+  await waitFor(() => release);
+  const seen = [];
+  const worker = createVerifydWorker({
+    hubUrl: srv.dashboardUrl, id: 'lap', token: 'secret', home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), repoPath: at('laptop'),
+    checkAcPower: () => true, syncCache: async () => {},
+    runner: async job => { seen.push(await git(at('laptop'), 'show', `${job.sha}:a.txt`)); return { status: 'passed', sha: job.sha }; },
+  });
+  assert.equal((await worker.pollOnce()).claimed, false); // The hub now knows what it can do.
+  const claim = body => fetch(new URL('api/workers/claim', srv.dashboardUrl), { method: 'POST', headers: { Authorization: 'Bearer secret' }, body: JSON.stringify(body) }).then(res => res.json());
+  const { jobId } = await daemon.enqueueJob({ kind: 'quick', branch: 'local', sha });
+  assert.equal((await claim({ workerId: 'old', kinds: ['quick'] })).job, null, 'a computer that cannot take it over is not offered it');
+  assert.equal((await worker.pollOnce()).status, 'passed');
+  assert.deepEqual(seen, ['not pushed']);
+  assert.equal((await fetch(new URL(`api/jobs/${jobId}/commit`, srv.dashboardUrl))).status, 401);
+
+  const failing = createVerifydWorker({
+    hubUrl: srv.dashboardUrl, id: 'lap', token: 'secret', home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), repoPath: at('laptop'),
+    checkAcPower: () => true, syncCache: async () => {}, unpack: async () => { throw new Error('bad pack'); }, runner: async () => assert.fail('must not run'),
+  });
+  await git(at('desktop'), 'commit', '-q', '--allow-empty', '-m', 'again');
+  const again = await daemon.enqueueJob({ kind: 'quick', branch: 'local', sha: await git(at('desktop'), 'rev-parse', 'HEAD') });
+  await failing.pollOnce();
+  const taken = daemon.getState().recentJobs.find(item => item.id === again.jobId);
+  assert.equal(taken.pinnedToHub, true, 'the hub takes it back');
+  await waitFor(() => taken.status === 'running');
+  assert.equal(taken.passing, true);
+  release();
+});
+
+test('work beside a longer job waits for a check that must run alone', async t => {
+  const directory = makeTempDir(t), order = join(directory, 'order');
+  const say = (word, seconds) => ['-c', `echo ${word}-start >> ${order}; sleep ${seconds}; echo ${word}-end >> ${order}`];
+  const alone = new VerificationPool({ directory }).run({ command: 'sh', args: say('alone', 0.6), exclusive: true }, join(directory, 'log'), join(directory, 'marker'));
+  await waitFor(() => existsSync(order));
+  assert.equal(await takeTurn('sh', say('quick', 0), { pool: { directory } }), true);
+  await alone;
+  assert.deepEqual(readFileSync(order, 'utf8').trim().split('\n'), ['alone-start', 'alone-end', 'quick-start', 'quick-end']);
+  assert.equal(await takeTurn('false', [], { pool: { directory } }), false);
+  assert.equal(await takeTurn('sh', ['-c', `test "$TUNO_VERIFYD_POOL" != '${directory}' && test -n "$TUNO_VERIFYD_POOL"`], { pool: { directory } }), true);
+  const source = readFileSync(new URL('../scripts/verification-runner.mjs', import.meta.url), 'utf8');
+  assert.ok(canMovePool(source), 'a passing quick check must find the line that names the shared folder');
+  assert.match(movePool(source, '/own'), /\nexport const defaultPool = "\/own";\n/);
 });
