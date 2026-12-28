@@ -3,7 +3,7 @@ import { chromatic, code, conventionalTonic, diatonic, fifths, label, letters, p
 import type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
 /** `parseSpelledPitch` also reads doubles. Stored ranges keep `parsePitch`. */
 export { chromatic, diatonic, letters, parsePitch as parseSpelledPitch, parseSpelling, pitchCode } from '../../../music/spelling.ts';
-/** `Spelling` and `SpelledPitch` allow a double sharp or flat. A running exercise uses them. Stored and sent formats keep `AnswerSpelling` and `WrittenPitch`. */
+/** `Spelling` and `SpelledPitch` allow a double sharp or flat. A running exercise uses them. So does a version 2 range. Every other stored or sent format keeps `AnswerSpelling` and `WrittenPitch`. */
 export type { Alteration, Letter, SpelledPitch, Spelling } from '../../../music/spelling.ts';
 
 // This file adapts the spelling module to today's screens and data formats, which hold one sharp or flat.
@@ -72,7 +72,7 @@ export function keySignature(name: string): KeySignature {
   const tonic = parsePitch(`${name}4`);
   return Object.freeze({ tonic, fifths: fifths(tonic), mode: 'major' });
 }
-/** Major keys past seven signs, such as G♯. A running exercise can use one. No saved or sent format holds one. */
+/** Major keys past seven signs, such as G♯. A running exercise can use one. Only a version 2 range holds one. */
 export function theoretical(key: KeySignature) { return Math.abs(key.fifths) > 7; }
 /** The major key on any note with at most one sharp or flat, with that spelling. G♯ stays G♯. */
 export function majorKey({ letter, accidental }: AnswerSpelling): KeySignature {

@@ -58,12 +58,12 @@ test('contract: version 1 links and class ranges refuse a double accidental', ()
   assert.throws(() => validateRange({ ...plain, pool: plain.pool.map(note => note === 'F4' ? 'F𝄪4' : note) }), /same notes/);
   assert.throws(() => validateGameNotes({ ...game, notes: ['F𝄪4'] }), /Choose notes from the selected range/);
 });
-test('contract: the class Worker refuses a double accidental answer', async () => {
+test('contract: the class Worker takes a double accidental answer only in a range that has them', async () => {
   // The Worker is untyped JavaScript.
   const { Room } = await import('../classroom/worker.js' as string), { newRelay, relayCommand } = await import('../classroom/hot-dog.js' as string);
-  const send = async (answer: string) => {
+  const send = async (answer: string, settings = {}) => {
     let stored: string | null = null;
-    const state = { round: 'r', expires: Date.now() + 60000, collective: true, mode: 'practice', prompt: { id: 1 }, settings: {} };
+    const state = { round: 'r', expires: Date.now() + 60000, collective: true, mode: 'practice', prompt: { id: 1 }, settings };
     const room = Object.assign(Object.create(Room.prototype), { load: () => state, broadcast() {}, query(sql: string, ...values: string[]) { if (sql.startsWith('UPDATE')) stored = values[0]!; return [{ name: 'A', answer: stored }]; } });
     await room.webSocketMessage({ deserializeAttachment: () => ({ role: 'student', name: 'A' }), send() {} }, JSON.stringify({ action: 'noteAnswer', round: 'r', prompt: 1, answer }));
     return stored;
@@ -71,6 +71,9 @@ test('contract: the class Worker refuses a double accidental answer', async () =
   assert.equal(await send('F♯'), '"F♯"');
   assert.equal(await send('E♯'), '"E♯"');
   assert.equal(await send('F𝄪'), null);
+  assert.equal(await send('F𝄪', { ranges: [{ source: {} }] }), null);
+  const written = { ranges: [{ source: { collection: { version: 2 } } }] };
+  assert.equal(await send('F𝄪', written), '"F𝄪"'); assert.equal(await send('F♯', written), '"F♯"'); assert.equal(await send('F♯♯', written), null);
   const relay = newRelay(), state = { relay, settings: { seats: [gameNotes(presets[2], 'names')] } };
   for (const name of ['A', 'B']) relayCommand(state, { role: 'student', name }, { action: 'relayReady' }, null, 0);
   relayCommand(state, { role: 'teacher' }, { action: 'relayStart', cap: 3 }, new Set(['A', 'B']), 0, () => 0);
@@ -94,7 +97,7 @@ test('contract: a double accidental is named in full on screen, and refused by e
   assert.equal(spelling(double('B', -2)), 'B𝄫');
   assert.equal(missingAccidentalHint('F', double('F', 2), presets[2]!), 'Use Shift + ↑ + F for F𝄪');
   assert.throws(() => storable(double('F', 2)), refusal);
-  assert.throws(() => captureRange({ ...presets[2]!, pool: [double('F', 2)] }, false, true), refusal);
+  assert.throws(() => captureRange({ ...presets[2]!, pool: [double('F', 2)] }, false, true), /same notes/, 'version 1 has no such note');
   assert.equal(keyAccidental('F', { ...C_MAJOR, fifths: 8 }), 2, 'G♯ major needs F𝄪. Its other letters still take one sharp');
   assert.equal(keyAccidental('C', { ...C_MAJOR, fifths: 8 }), 1);
 });

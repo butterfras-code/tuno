@@ -20,8 +20,8 @@ import { initTheme } from '../theme/state.ts';
 import { createThemeControl } from '../theme/control.ts';
 import { describeRules } from '../../apps/tunotes/engine/challenge.ts';
 import { rangeSpan } from '../../apps/tunotes/domain/presets.ts';
-import { classNotes, classNotesLeftOut, type NotesActivity } from '../../apps/tunotes/sharing.ts';
-import { requireSendable } from '../sharing/activity-link.ts';
+import type { NotesActivity } from '../../apps/tunotes/sharing.ts';
+import { requireClassSendable } from './class-sending.ts';
 import { renderStaff } from '../../apps/tunotes/ui/staff.ts';
 import QRCode from 'qrcode';
 import squirrelArt from '../../official/assets/eyes-up-squirrel.svg';
@@ -202,7 +202,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
   const both = canCollect(id) && (id !== 'hot-dog' || runsTeamSurvival(room.state));
   type Delivery = 'live' | 'independent' | 'demo';
   let delivery: Delivery = both ? 'live' : 'independent';
-  const sendable = (collective?: boolean) => { const value = capture(collective); requireSendable(value); return activity.kind === 'notes' ? classNotes(value as NotesActivity) : value; };
+  const sendable = (collective?: boolean) => { const value = capture(collective); requireClassSendable(id, value, room.state?.classMode?.sends ?? []); return value; };
   const heading = el('h2', '', 'Teach ' + activity.name);
   const choices = el('div', 'teacher-delivery');
   choices.setAttribute('aria-label', 'How students participate');
@@ -268,7 +268,7 @@ export function setClassActivity(id: ClassActivity | null, capture?: (collective
         const notes = value as NotesActivity, selected = notes.ranges[0]!;
         selectionSummary.textContent = delivery !== 'demo' && !(delivery === 'live' && id === 'practice') && range.value === 'personal'
           ? 'Each student chooses their own range.'
-          : ['Range · ' + selected.source.name + ' · ' + rangeSpan(selected.source, selected.pool), classNotesLeftOut(capture!() as NotesActivity)].filter(Boolean).join(' · ');
+          : 'Range · ' + selected.source.name + ' · ' + rangeSpan(selected.source, selected.pool);
       } else if (id === 'rhythm') {
         const { generation } = (value as RhythmActivity).preferences;
         selectionSummary.textContent = chosenMeter(generation) ? 'Rhythms · ' + shortLevelLabel(generation) : '';
@@ -747,10 +747,9 @@ function lobbyPractice(notesArt?: () => HTMLImageElement, held = '') {
   group.append(choose);
   void connectNotesStore(localStorage, navigator.locks).then(session => {
     try {
-      const selection = personalRange(session.store);
+      const selection = personalRange(session.store, true);
       if (!selection || !group.isConnected) return;
-      const { name, range: pitches } = selection.source;
-      detail.textContent = 'Saved: ' + name + ' · ' + pitches.join('–');
+      detail.textContent = 'Saved: ' + selection.source.name + ' · ' + rangeSpan(selection.source, selection.pool);
       const change = link('Change instrument or range', choose.href);
       change.classList.add('lobby-change');
       choose.href = '/notes/?warmup=1' + held;

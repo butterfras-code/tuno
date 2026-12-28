@@ -4,7 +4,7 @@ import { personalRange, personalRangePicker } from './class-range.ts';
 import { practiceView } from './practice-view.ts';
 
 export function mountClassWarmup(home: HTMLElement, store: NotesStore, classPaused: () => boolean) {
-  let selected = personalRange(store);
+  let selected = personalRange(store, true);
   const practice = practiceView(store, true, true);
   const picker = personalRangePicker(
     store,
@@ -13,6 +13,7 @@ export function mountClassWarmup(home: HTMLElement, store: NotesStore, classPaus
       selected = range;
       void startPractice();
     },
+    true,
   );
   const change = button('Change instrument or range', () => {
     practice.pauseClass();

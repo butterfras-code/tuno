@@ -78,8 +78,8 @@ const jobs = Object.fromEntries([
     await button('Done').click(); await button('↶ Undo').click(); assert.equal(await button('Rename…').isVisible(), true);
     await at.choose('F4', '5'); await button('Save…').click(); await at.name('F study'); row = (await at.presets()).find(item => item.name === 'F study'); assert.equal(row.collection.version, 1);
     assert.deepEqual((await at.presets()).find(item => item.id === id), { id, name, ...form, ...(instrument ? { instrument } : {}) }, 'the first range is as it was');
-    // A range without doubles has its own refusal.
-    await button('Apply').click(); await page.getByRole('button', { name: 'Share activity', exact: true }).click(); await page.getByText('Ranges with individual note choices can’t be sent yet. Choose another range.').first().waitFor(); await at.shot('share-refused-choices'); await page.keyboard.press('Escape');
+    // A range without doubles is shared whole.
+    await button('Apply').click(); await page.getByRole('button', { name: 'Share activity', exact: true }).click(); await page.waitForFunction(() => document.querySelector('.activity-share-dialog[open] textarea')?.value); await at.shot('share-choices'); await page.keyboard.press('Escape');
     // Trying a range out makes no preset.
     await at.change(); await at.choose('A4', '3'); await at.play(4); await page.getByRole('button', { name: 'Done', exact: true }).click(); await at.change(); await at.mine();
     assert.deepEqual((await picker.locator('[data-preset-id]').evaluateAll(all => all.map(node => node.dataset.presetId))).filter(item => item.startsWith('custom-tug')), []); await page.keyboard.press('Escape');

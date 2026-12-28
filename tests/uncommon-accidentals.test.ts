@@ -10,9 +10,12 @@ import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { Practice } from '../src/apps/tunotes/engine/practice.ts';
 import { savedContext } from '../src/apps/tunotes/persistence/operations.ts';
 import { emptySnapshot, NotesStore, parseBackup, serialize } from '../src/apps/tunotes/persistence/store.ts';
-import { captureRange, classNotes, classNotesLeftOut, completeRange, notesAdapter, rangePreset, resolveSharedPreset, validateRange, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
+import { captureRange, completeRange, notesAdapter, rangePreset, resolveSharedPreset, validateRange, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
 import { captureYardRange } from '../src/apps/tunotes/yard-sharing.ts';
+import { requireClassSendable } from '../src/shared/classroom/class-sending.ts';
+import { lessonFor } from '../src/shared/classroom/lessons.ts';
 import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
+import { sending } from '../src/shared/sharing/sending.ts';
 
 const uncommon = ['F#', 'C#', 'Gb', 'Cb'], flat = (name: string) => name.replace('b', '♭').replace('#', '♯');
 const inKey = (name: string, rest = {}) => normalizePreset(range(name, { range: ['C4', 'C6'], ...rest }));
@@ -105,23 +108,33 @@ test('history continues under the new ID, and the old history stays as it was', 
   assert.deepEqual(saved.profiles[0]!.contexts, [first, second]);
 });
 
-test('Class Mode still sends only notes that every open page can read, and says what it leaves out', () => {
-  for (const name of uncommon.slice(0, 3)) {
-    const preset = inKey(name), value = notesAdapter.validate(activity(captureRange(preset, false, true))), sent = classNotes(value);
-    assert.deepEqual(sent.ranges[0], olderRange(preset), name);
-    assert.deepEqual(validateProjectorDemo('practice', value).settings, sent, 'the server applies the same rule');
-    assert.deepEqual(classNotes(sent), sent);
-    assert.equal(classNotesLeftOut(sent), '');
+test('a class, a projector demo and a prepared lesson get every note of the key', () => {
+  for (const name of uncommon) for (const mode of ['practice', 'challenge'] as const) {
+    const preset = inKey(name), value = notesAdapter.validate({ ...activity(captureRange(preset, false, true)), mode });
+    assert.deepEqual(names(rangePreset(value.ranges[0]!).pool), reference.conventionalMajorScales[name]!.split(' ').map(display).sort(), name);
+    assert.doesNotThrow(() => requireClassSendable(mode, value));
+    assert.deepEqual(validateProjectorDemo(mode, value).settings, value, name);
+    assert.deepEqual(lessonFor(mode, value, false, 'assigned').settings, value, name);
   }
-  const left = (name: string) => classNotesLeftOut(activity(captureRange(inKey(name), false, true)));
-  assert.equal(left('F#'), 'Class Mode leaves out E♯ for now.');
-  assert.match(left('C#'), /^Class Mode leaves out E♯ and B♯ for now\.$/);
-  assert.equal(left('G'), '');
-  const flatKey = activity(captureRange(inKey('Cb'), false, true));
-  assert.throws(() => classNotes(flatKey), /C♭ major can’t be sent to a class yet/);
-  assert.throws(() => validateProjectorDemo('practice', flatKey), /C♭ major can’t be sent to a class yet/);
-  const ordinary = notesAdapter.validate(activity(captureRange(inKey('E', { accidentals: 'both' }), true, false)));
-  assert.deepEqual(classNotes(ordinary), ordinary);
+  // A class made before this change still opens with the notes that it was sent.
+  const older = activity(olderRange(inKey('F#')));
+  assert.deepEqual(validateProjectorDemo('practice', older).settings, notesAdapter.validate(older));
+});
+test('a class server that would leave notes out gets nothing, and the teacher reads why', () => {
+  const whole = (name: string) => notesAdapter.validate(activity(captureRange(inKey(name), false, true)));
+  for (const name of uncommon) assert.throws(() => requireClassSendable('practice', whole(name), []), /Class Mode is updating, so this range can’t be sent right now/, name);
+  assert.doesNotThrow(() => requireClassSendable('practice', whole('G'), []));
+});
+test('with complete keys turned off, these keys are refused and never shortened', t => {
+  t.after(() => { sending.completeKeys = true; });
+  sending.completeKeys = false;
+  for (const name of uncommon) {
+    const value = notesAdapter.validate(activity(captureRange(inKey(name), false, true)));
+    assert.throws(() => requireClassSendable('practice', value), /E♯, B♯, C♭ or F♭ can’t be sent to a class right now/, name);
+    assert.throws(() => validateProjectorDemo('practice', value), /right now/, name);
+    assert.doesNotThrow(() => lessonFor('practice', value, false, 'assigned'), 'a saved lesson stays saved');
+  }
+  assert.doesNotThrow(() => validateProjectorDemo('practice', activity(captureRange(inKey('E'), false, true))));
 });
 test('a Yard Guard link still records the growth steps that older pages check', () => {
   for (const name of uncommon) {

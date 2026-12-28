@@ -1,5 +1,6 @@
 import { button, el, select } from '../ui/components.ts';
 import { classActivities, type ClassActivity } from './activities.ts';
+import { requireClassSendable } from './class-sending.ts';
 import { canCollect, checked, favorites, lessonFor, saveFavorites } from './lessons.ts';
 
 const params = new URLSearchParams(location.search);
@@ -49,6 +50,7 @@ export function lessonEditor(id: ClassActivity | null, capture?: (collective?: b
           (id === 'practice' && live) || range.value === 'assigned' ? 'assigned' : 'personal',
         ),
       );
+      requireClassSendable(target, lesson.settings);
       const list = favorites();
       const index = list.findIndex((f) => f.id === key);
       list.splice(index < 0 ? list.length : index, index < 0 ? 0 : 1, {

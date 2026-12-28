@@ -1,4 +1,4 @@
-/** Ranges with individual note choices: read exactly, refused safely, never sent. */
+/** Ranges with individual note choices: read exactly, refused safely, sent whole. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,9 +18,10 @@ import { emptySnapshot, parseBackup, serialize } from '../src/apps/tunotes/persi
 import { unreadMessage } from '../src/apps/tunotes/persistence/unread.ts';
 import { captureRange, notesAdapter, validateRange, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
 import { captureYardRange, yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
-import { lessonFor } from '../src/shared/classroom/lessons.ts';
+import { lessonFor, validFavorite } from '../src/shared/classroom/lessons.ts';
 import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
-import { activityUrl, readActivityLink, requireSendable, type ActivityAdapter } from '../src/shared/sharing/activity-link.ts';
+import { activityUrl, readActivityLink, type ActivityAdapter } from '../src/shared/sharing/activity-link.ts';
+import { requireSendable, sending } from '../src/shared/sharing/sending.ts';
 
 interface Row { id: string; about: string; opens: true | 'newer' | 'damaged'; source: PresetSource; notes: string }
 const fixture: { rows: Row[]; links: { range: string; app: string; url: string }[] } = JSON.parse(readFileSync(new URL('./fixtures/musical-model/collections-v1.json', import.meta.url), 'utf8'));
@@ -152,19 +153,41 @@ test('links written by a later version open with the same notes, or say why not'
     assert.equal(notes.join(' '), link.app === 'memory' ? row.notes.split(' ').slice(0, 4).join(' ') : row.notes);
   }
 });
-test('nothing this version sends carries individual note choices', async () => {
-  const preset = presetOf('chromatic'), notes = gameNotes(preset, 'names');
-  const outgoing: [string, any, any][] = [
+function outgoing(preset: ReturnType<typeof normalizePreset>): [string, any, any][] {
+  const notes = gameNotes(preset, 'names');
+  return [
     ['practice', notesAdapter, activity(preset)], ['challenge', notesAdapter, activity(preset, 'challenge')],
     ['memory', arcadeAdapters.memory, { range: notes, showKeySignature: true, micOffset: '0' }],
     ['hot-dog', arcadeAdapters['hot-dog'], { players: 2, seats: [{ ...notes, instrument: '' }], showKeySignature: true, speed: 'Classic' }],
     ['yard-guard', yardAdapter, { timerMode: '2m', input: 'names', expansionModel: 'yard-v1', muted: true, range: captureYardRange(preset, 'names', false, true) }],
   ];
-  for (const [id, adapter, value] of outgoing) {
-    adapter.validate(value); // Readable here, so only the send guard can stop it.
-    await assert.rejects(activityUrl('https://tuno.cc/', adapter, value), /can’t be sent yet/, id);
-    assert.throws(() => validateProjectorDemo(id, value), /can’t be sent yet/, id);
-    assert.throws(() => lessonFor(id as never, value, false, 'assigned'), /can’t be sent yet/, id);
+}
+const notesIn = (value: any): string[] => value.ranges?.[0].pool ?? value.seats?.[0].notes ?? value.range.pool ?? value.range.notes;
+test('links, demos and lessons carry every recorded range whole, in every activity', async () => {
+  for (const { id: rowId, about } of readable) {
+    const preset = presetOf(rowId);
+    for (const [id, adapter, value] of outgoing(preset)) {
+      const checked = adapter.validate(value), url = await activityUrl('https://tuno.cc/', adapter, value), back = await readActivityLink(url, adapter);
+      assert.ok(back.kind === 'loaded', `${id}: ${about}`);
+      assert.deepEqual(back.value, checked); assert.deepEqual(notesIn(back.value), notesIn(value), `${id}: ${about}`);
+      assert.deepEqual(validateProjectorDemo(id, value).settings, checked); assert.deepEqual(lessonFor(id as never, value, false, 'assigned').settings, checked);
+      if (id === 'practice') assert.deepEqual(notesIn(checked), preset.pool.map(pitchLabel), about);
+      // One range has one stored form: sending it again writes the same link.
+      assert.equal(await activityUrl('https://tuno.cc/', adapter, checked), url, `${id}: ${about}`);
+    }
+  }
+});
+test('with note choices turned off nothing new is sent, and links and lessons that exist still open', async t => {
+  t.after(() => { sending.noteChoices = true; });
+  const preset = presetOf('chromatic');
+  for (const [id, adapter, value] of outgoing(preset)) {
+    sending.noteChoices = true;
+    const url = await activityUrl('https://tuno.cc/', adapter, value), lesson = lessonFor(id as never, value, false, 'assigned');
+    sending.noteChoices = false;
+    await assert.rejects(activityUrl('https://tuno.cc/', adapter, value), /can’t be sent right now/, id);
+    assert.throws(() => validateProjectorDemo(id, value), /can’t be sent right now/, id);
+    assert.equal((await readActivityLink(url, adapter)).kind, 'loaded', id);
+    assert.ok(validFavorite({ id: crypto.randomUUID(), name: '', lesson }), 'a board keeps its pin');
   }
   const plain = normalizePreset({ ...base, collection: undefined });
   assert.doesNotThrow(() => requireSendable(activity(plain)));

@@ -1,7 +1,7 @@
 import { confirmProfileDefault, confirmedProfileDefault, clearNoteChoices, forgetNotes, personalChoice, rememberRange, restoredPreset } from '../persistence/class-range.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { el, recommendAction } from '../../../shared/ui/components.ts';
-import { clefForPitch, isWorking, modifiersFor, rangeSpan, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets, unnamed, workingRange } from '../domain/presets.ts';
+import { clefForPitch, isWorking, modifiersFor, rangeSpan, generatedPresetName, defaultPreset, findPresetSource, normalizePreset, presets, receivedRange, unnamed, workingRange } from '../domain/presets.ts';
 import type { Preset, PresetSource } from '../domain/presets.ts';
 import { elsewhere, isVersion2, openSaved } from '../domain/saved-range.ts';
 import { customized } from '../domain/collection.ts';
@@ -265,7 +265,8 @@ export function presetSetup(store: NotesStore, idPrefix = '', copyPlayers?: Copy
       if (store.tugRanges && !create) {
         if (store.savedRange(currentSource.id)) return true; // Practice never rewrites a preset.
         // A preset deleted in another tab is still in use here. It does not return to the list.
-        if (!unnamed(currentSource.id)) { currentSource = {...currentSource,id:workingRange}; current = normalize(currentSource); }
+        // Neither does one from a link or a class. As the working range it would replace the student's own.
+        if (!unnamed(currentSource.id) && currentSource.id !== receivedRange) { currentSource = {...currentSource,id:workingRange}; current = normalize(currentSource); }
       }
       if (noRoom(currentSource.id)) return true;
       const id = freeId(store.data,currentSource.id);
