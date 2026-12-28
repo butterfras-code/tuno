@@ -213,20 +213,209 @@ html[data-theme='under'] .rc-stage[data-listen] {
   font: 800 13px/1 var(--font-heading);
 }
 
-.rc-roll-worth .rc-material-icon {
-  width: 15px;
-  height: 15px;
-}
-
 /* In Listen First, playing the target is the main thing to do. */
 .rc-workspace-main .rc-stage[data-listen='sound'] .rc-blueprint-section .rc-play:not([aria-pressed='true']) {
   background: var(--color-teal);
   color: var(--color-on-teal, #fff);
 }
 
-.rc-listening-bar .rc-compare-btn {
-  align-self: end;
+/* --- What is right --- */
+.rc-stage[data-listen],
+.rc-gold-key {
+  --gold: #f2c14e;
+  --gold-edge: #7a4d00;
+}
+
+/* A strip of its own under the melodic staff, so no gold lies on the music. */
+.rc-workspace-main .rc-stage[data-listen][data-melody='on'] .rc-workspace-track {
+  --lane: 12px;
+  padding-bottom: var(--lane);
+}
+
+.rc-stage[data-listen][data-melody='on'] .rc-ws-overlay {
+  bottom: var(--lane);
+}
+
+.rc-right {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rc-right-bar {
+  position: absolute;
+  inset: auto 3px calc(4px - var(--lane, 0px));
+  height: 5px;
+  border: 1px solid var(--gold-edge);
+  background: var(--gold);
+}
+
+/* A tied note or a longer silence is one thing, so its bar runs on. */
+.rc-right-bar.from-before {
+  left: 0;
+  border-left: 0;
+}
+
+.rc-right-bar.into-next {
+  right: 0;
+  border-right: 0;
+}
+
+.rc-right-gem {
+  position: absolute;
+  left: var(--head-x);
+  bottom: calc(2px - var(--lane, 0px));
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border: 1.5px solid var(--gold-edge);
+  background: var(--gold);
+  transform: rotate(45deg);
+}
+
+.rc-right-gem.is-given {
+  background: var(--music-paper, #fffef7);
+}
+
+.rc-right-frame {
+  position: absolute;
+  min-width: 20px;
+  border: 1.5px solid var(--gold-edge);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--gold) 34%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.rc-melody-staff .is-right .rc-staff-notehead {
+  fill: #dc9d1c;
+  stroke: var(--gold-edge);
+  stroke-width: 1.5;
+}
+
+.rc-melody-staff .is-right:is([data-value='half'], [data-value='whole']) .rc-staff-notehead {
+  fill: var(--music-paper);
+  stroke: #a36700;
+  stroke-width: 2.8;
+}
+
+/* --- The report --- */
+.rc-report {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 66px;
+  padding: 6px 8px 6px 12px;
+  border: 1.5px solid color-mix(in srgb, var(--gold) 70%, var(--color-line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 13%, var(--color-surface));
+}
+
+.rc-report[hidden] {
+  display: none;
+}
+
+.rc-report-cells {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 6px 20px;
+  min-width: 0;
+}
+
+.rc-report-cell {
+  min-width: 0;
+}
+
+.rc-report-next,
+.rc-report-ready {
+  flex: 1;
+}
+
+.rc-report :is(h3, p) {
+  margin: 0;
+}
+
+.rc-report h3 {
+  font: 800 12.5px/1.25 var(--font-heading);
+  color: var(--color-muted);
+}
+
+.rc-report-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 10px;
+  font: 800 15px/1.3 var(--font-body);
+  color: var(--color-ink);
+}
+
+.rc-report-note {
+  font: 700 12.5px/1.3 var(--font-body);
+  color: var(--color-muted);
+}
+
+.rc-report-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   white-space: nowrap;
+}
+
+.rc-report-count .rc-material-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.rc-right-glyph {
+  position: static;
+  display: inline-block;
+  flex: none;
+  margin: 0;
+  transform: none;
+}
+
+.rc-right-glyph.rc-right-bar {
+  width: 18px;
+  height: 6px;
+}
+
+.rc-right-glyph.rc-right-gem {
+  width: 10px;
+  height: 10px;
+  margin-inline: 3px;
+  transform: rotate(45deg);
+}
+
+.rc-right-glyph.rc-right-frame {
+  width: 18px;
+  height: 13px;
+}
+
+.rc-report .rc-compare-btn {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 12px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+.rc-gold-key {
+  margin-top: 16px;
+}
+
+.rc-gold-key-row {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.rc-gold-key-row p {
+  justify-self: stretch;
+  margin: 0;
 }
 
 /* --- Opening a layer --- */
@@ -251,7 +440,7 @@ html[data-theme='under'] .rc-stage[data-listen] {
 
 .rc-found-line {
   position: absolute;
-  inset: auto 3px 1px;
+  inset: auto 3px calc(4px - var(--lane, 0px));
   height: 5px;
   border: 1px solid var(--roll-gold-edge);
   background: linear-gradient(100deg, var(--roll-gold) 40%, #fff3c4 50%, var(--roll-gold) 60%) 0 / 300% 100%;
@@ -334,14 +523,78 @@ html[data-theme='under'] .rc-stage[data-listen] {
   100% { transform: translateY(-18px); opacity: 0; }
 }
 
-@media (max-width: 679px) {
-  /* One more button than usual, so the row becomes two. */
-  .rc-workspace-main .rc-stage[data-listen] .rc-listening-bar {
-    flex-wrap: wrap;
+/* Narrow stages: what is right and what it earned on one line, what to try on the next beside its button. */
+@media (max-width: 1019px) {
+  .rc-report,
+  .rc-report-cells {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: start;
   }
 
-  .rc-stage[data-listen] .rc-listening-bar > :is(.field, .control) {
-    flex: 1 1 40%;
+  .rc-report-cells {
+    display: contents;
+  }
+
+  .rc-report-next,
+  .rc-report-ready {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .rc-report-ready {
+    grid-row: 1;
+  }
+
+  .rc-report .rc-compare-btn {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: center;
+    justify-self: end;
+  }
+
+  .rc-report[data-state='ready'] .rc-compare-btn {
+    grid-row: 1;
+  }
+
+  .rc-report-earned {
+    grid-column: 2 / 4;
+  }
+}
+
+@media (max-width: 679px) {
+  .rc-report {
+    gap: 5px 12px;
+    padding: 6px 8px;
+  }
+
+  .rc-report .rc-compare-btn {
+    max-width: 92px;
+    padding: 4px 6px;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .rc-report-next .rc-report-body {
+    font-size: 14.5px;
+  }
+
+  /* The report already says what to do, and the board needs the room. */
+  .rc-stage:has(.rc-report[data-state='checked']) .rc-note-bar[data-state='idle'] {
+    display: none;
+  }
+}
+
+/* On the shortest phones the staff, the report, Submit and the palette come first, and the tools go below them. */
+@media (max-width: 520px) and (max-height: 700px) {
+  .rc-workspace-main > .rc-stage[data-listen] {
+    display: contents;
+  }
+
+  .rc-stage[data-listen] > :is(.rc-board-scroll, .rc-note-bar, .rc-report, .rc-workspace-footer) {
+    order: 2;
   }
 }
 

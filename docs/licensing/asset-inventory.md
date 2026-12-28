@@ -264,8 +264,8 @@ On 2026-12-25 the maintainer reported that the wrench did not read as a real too
 
 ### Rhythm Craft rolled blueprint · 2026-12-27
 
-- **Source.** [listen-view.ts](../../src/apps/rhythm-craft/listen-view.ts) holds two small pixel grids, the coil at each end of the roll and the rays around a found note. The paper, strap and colors are CSS in [listen.css](../../src/apps/rhythm-craft/listen.css). It is application code shared by both editions, with no brand role.
-- **Human decisions.** The maintainer asked for a rolled blueprint, paper texture, a gentle listening light and a golden reveal in the workshop's pixel style. The finished drawing awaits the maintainer's review.
+- **Source.** [listen-view.ts](../../src/apps/rhythm-craft/listen-view.ts) holds two small pixel grids, the coil at each end of the roll and the rays around a found note. The paper, strap, colors and the lasting gold bar, diamond and frame are CSS in [listen.css](../../src/apps/rhythm-craft/listen.css). It is application code shared by both editions, with no brand role.
+- **Human decisions.** The maintainer asked for a rolled blueprint, paper texture, a gentle listening light and a golden reveal in the workshop's pixel style. The maintainer then asked for lasting gold marks, with a gold underline for rhythm and a gold notehead for pitch. The finished drawing awaits the maintainer's review.
 - **AI assistance.** Claude designed and wrote both grids and the motion. The found gem is the existing Decor material icon.
 - **References.** None beyond the project's own artwork. No photograph, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant. Not proposed for separate licensing.

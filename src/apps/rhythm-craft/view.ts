@@ -114,9 +114,12 @@ import {
 import { renderMelodicBlueprint, renderMelodicBlueprintKey } from './melody-blueprint.ts';
 import { createMelodyNotes, type MelodyNotes } from './melody-range.ts';
 import { defaultMelodySettings, loadMelodySettings, saveMelodySettings, type MelodySettings } from './melody-settings.ts';
-import { describeParts, earBonus, heardParts, listenFeedback, newParts, nextDisclosure, soundsAlike, visibleMismatches, type Disclosure, type EarPart } from './listen.ts';
+import { byEar, checkHeadline, describeParts, earBonus, newParts, nextDisclosure, nextStep, rightParts, type Disclosure, type EarPart } from './listen.ts';
 import { loadListenFirst, saveListenFirst } from './listen-settings.ts';
-import { createBlueprintRoll, foundMarks, renderBlankSheet, renderFound, sheetSizer, type FoundMark } from './listen-view.ts';
+import {
+  createBlueprintRoll, createListenReport, describeMark, foundMarks, renderBlankSheet, renderFound, renderGoldKey, renderRight, rightMarks, sheetSizer,
+  type FoundMark, type ListenReport, type RightMark,
+} from './listen-view.ts';
 import { STEP, gutterFor, melodicStaff, pitchY, positionAt, staffFrame } from './melody-staff.ts';
 import {
   adjacentTiePairs,
@@ -333,9 +336,16 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   let listenFirst = melodyAvailable && loadListenFirst();
   /** This puzzle began rolled up. Changing the setting only affects the next puzzle. */
   let listening = false;
+  /** What is on show now. */
   let disclosure: Disclosure = 'full';
+  /** The most this puzzle has shown. Rolling the blueprint back up hides it for practice, but cannot unsee it. */
+  let opened: Disclosure = 'full';
   /** What the student has found by ear in this puzzle. Edits, undo and reset never take any of it away. */
   let secured: readonly EarPart[] = [];
+  /** Proofs of everything that was right at a check. Gold shows only on work that still matches one. */
+  let checked = new Set<string>();
+  /** The last check, in words. Edits, playback and selection leave it alone. */
+  let report: ListenReport | null = null;
   let found: { readonly marks: ReadonlyMap<string, FoundMark>; readonly since: number } | null = null;
   let foundTimer: ReturnType<typeof setTimeout> | undefined;
   let unrollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -619,10 +629,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   keyTrigger.classList.add('rc-key-trigger');
   const labelsBtn = button('Pitch labels', () => setMelody({ labels: !melody.labels }));
   labelsBtn.classList.add('rc-labels-btn');
+  const rollUpBtn = button('Roll up', rollUp);
+  rollUpBtn.classList.add('rc-roll-up');
+  rollUpBtn.title = 'Hide the blueprint again and practice by ear';
   labelsBtn.title = 'Show or hide note names on the blueprint';
   const changeNotesBtn = button('Change notes', () => notes?.open(() => changeNotesBtn));
   changeNotesBtn.classList.add('rc-change-notes-btn');
-  stageTools.append(jumpM1, jumpM2, labelsBtn, changeNotesBtn, changeLevelBtn, howToPlayBtn, keyTrigger);
+  stageTools.append(jumpM1, jumpM2, rollUpBtn, labelsBtn, changeNotesBtn, changeLevelBtn, howToPlayBtn, keyTrigger);
   stageHeader.append(stageTitleWrap, stageTools);
 
   // Listening controls near playback (Tempo + Playback tone)
@@ -645,7 +658,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   const compareBtn = button('Target, then Yours', compareByEar);
   compareBtn.classList.add('rc-compare-btn');
   compareBtn.title = 'Hear the target, then what you built';
-  listeningBar.append(field('Tempo (BPM)', tempoInput), field('Playback tone', toneSelect), soundsBtn, compareBtn);
+  listeningBar.append(field('Tempo (BPM)', tempoInput), field('Playback tone', toneSelect), soundsBtn);
+  const listenReport = createListenReport(compareBtn);
 
   const boardScroll = el('div', 'rc-board-scroll');
   const board = el('div', 'rc-board');
@@ -746,7 +760,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   const noteRemove = button('Remove', () => { if (activeId) applyMutation(removeEvent(workspace, activeId), 'Piece returned to palette.'); });
   noteBar.append(noteHint, noteDown, noteUp, noteSigns, noteRemove, noteSpoken);
 
-  stage.append(stageHeader, boardScroll, noteBar, workspaceFooter);
+  stage.append(stageHeader, boardScroll, noteBar, listenReport.node, workspaceFooter);
   dock.append(dockTop, paletteHost, selectionBanner);
 
   // --- Blueprint Key Modal Dialog ---
@@ -949,18 +963,21 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     for (const control of [changeNotesBtn, soundsBtn]) control.hidden = !on;
     // Names and the key to the drawing arrive with the drawing.
     labelsBtn.hidden = !on || disclosure !== 'full';
-    keyTrigger.hidden = disclosure === 'sound';
-    compareBtn.hidden = !listening;
+    rollUpBtn.hidden = !listening || disclosure === 'sound';
+    listenReport.node.hidden = !listening;
     if (listening) stage.dataset.listen = disclosure; else delete stage.dataset.listen;
     labelsBtn.setAttribute('aria-pressed', String(melody.labels));
     soundsBtn.setAttribute('aria-pressed', String(melody.sounds));
     stageTitle.textContent = on ? 'Melody Blueprint & Workspace' : 'Rhythm Blueprint & Workspace';
     const melodyShown = on && disclosure === 'full';
     blueprintSection.setAttribute('aria-label', disclosure === 'sound' ? 'Target, by ear' : melodyShown ? 'Target melody blueprint' : 'Target rhythm blueprint');
-    const keyKind = melodyShown ? 'melody' : 'rhythm';
+    const keyKind = `${disclosure === 'sound' ? 'none' : melodyShown ? 'melody' : 'rhythm'}${listening ? ' gold' : ''}`;
     if (keyBody.dataset.kind !== keyKind) {
       keyBody.dataset.kind = keyKind;
-      keyBody.replaceChildren(melodyShown ? renderMelodicBlueprintKey() : renderBlueprintKey());
+      keyBody.replaceChildren(
+        ...(disclosure === 'sound' ? [] : [melodyShown ? renderMelodicBlueprintKey() : renderBlueprintKey()]),
+        ...(listening ? [renderGoldKey(on)] : []),
+      );
     }
   }
 
@@ -1089,6 +1106,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     const lit = active && state.events.some(event => event.id === active) ? tiedChain(state, active) : new Set<string>();
     const staff = melodicStaff(puzzle, state, lit, showsStart());
     staff.svg.classList.toggle('is-preview', preview);
+    // While a piece is held, gold can only go away. Coming back is for the release.
+    const gold = goldMarks(state), settled = preview ? goldMarks(workspace) : gold;
+    for (const [id, mark] of gold) if ((mark.pitch || mark.given) && settled.get(id)?.pitch === mark.pitch) staff.svg.querySelector(`[data-event-id="${id}"]`)?.classList.add('is-right');
     return staff;
   }
   let previewDigest = '';
@@ -1318,11 +1338,31 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   }
 
   // --- Listen First ---
-  /** Compare the whole construction with the target once, and keep whatever it got right while that was still hidden. */
-  function secureHeard(): readonly EarPart[] {
-    const fresh = newParts(secured, heardParts(puzzle, workspace, disclosure));
-    secured = [...secured, ...fresh];
-    return fresh;
+  const paidSoFar = () => totalMaterialCount(credited) + totalMaterialCount(earBonus(secured));
+  /** Compare the whole construction with the target, once, because the student asked or moved on. Whatever is new is paid
+   * and lit. Everything right gets its proof, so gold can follow it through later edits. */
+  function checkByEar() {
+    const before = secured, right = rightParts(puzzle, workspace);
+    const fresh = newParts(before, byEar(right, opened));
+    secured = [...before, ...fresh];
+    for (const part of right) checked.add(part.proof);
+    const gained = addMaterials(creditPieces(checkWork()), earBonus(fresh));
+    deposit(gained);
+    celebrate(fresh);
+    return { before, right, fresh, gained };
+  }
+  function writeReport({ right, fresh, gained }: ReturnType<typeof checkByEar>, next?: string) {
+    const more = disclosure === 'full' || next ? undefined : !puzzle.melody ? 'the blueprint' : disclosure === 'sound' ? 'the rhythm' : 'the melody';
+    report = {
+      right: right.filter(part => !part.given), gained, gainedByEar: totalMaterialCount(earBonus(fresh)), total: paidSoFar(),
+      next: next ?? nextStep(puzzle, workspace, right, totalRemainingPieces(puzzle, workspace), disclosure),
+      help: more && `Need help? Reveal ${more}.${paidSoFar() ? ' You keep it all.' : ''}`,
+    };
+    noteSpoken.textContent = [report.next, report.help].filter(Boolean).join(' ');
+  }
+  /** What the gold may show for a construction: only what a check has already told the student. */
+  function goldMarks(state: WorkspaceState): ReadonlyMap<string, RightMark> {
+    return listening && checked.size ? rightMarks(rightParts(puzzle, state).filter(part => checked.has(part.proof))) : new Map();
   }
   /** Light the pieces that were found by ear, then let go. Nothing waits for it. */
   function celebrate(parts: readonly EarPart[]) {
@@ -1343,12 +1383,6 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     clearTimeout(unrollTimer);
     unrollTimer = setTimeout(() => blueprintHost.classList.remove('is-unrolling'), 700);
   }
-  /** Bank what the student has so far: the ordinary reward for correct pieces, and the bonus for what they heard. */
-  function bankHeard(): readonly EarPart[] {
-    const fresh = secureHeard();
-    deposit(addMaterials(creditPieces(checkWork()), earBonus(fresh)));
-    return fresh;
-  }
   function revealNext() {
     // The next label can appear under a double click. One press opens one layer.
     if (disclosure === 'full' || performance.now() - revealedAt < 700) return;
@@ -1356,30 +1390,49 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     clearTimeout(autoplayTimer);
     const hadFocus = roll.node.contains(document.activeElement);
     const top = blueprintSection.getBoundingClientRect().top;
-    const fresh = bankHeard();
+    const next = nextDisclosure(disclosure, Boolean(puzzle.melody));
+    // Opening a layer for the first time is a stopping place: what was built until now was built without it.
+    const check = disclosure === opened && workspace.events.length ? checkByEar() : undefined;
+    if (disclosure === opened) opened = next;
     validation = null;
     justBuilt = undefined;
-    openTo(nextDisclosure(disclosure, Boolean(puzzle.melody)));
+    openTo(next);
+    if (check) writeReport(check);
     const here = disclosure === 'rhythm' ? 'Here’s the rhythm. The melody is still yours to find.'
       : puzzle.melody ? 'Here’s the melody. Tap a block to hear it.' : 'Here’s the blueprint. Your pieces stay where you put them.';
-    setStatus(fresh.length ? `You found ${describeParts(fresh)} by ear! ${here}` : here, fresh.length ? 'success' : 'neutral');
-    celebrate(fresh);
+    setStatus(check?.fresh.length ? `${checkHeadline(check.fresh, check.right, check.before)} ${here}` : here, check?.fresh.length ? 'success' : 'neutral');
     renderAll();
     // On a phone the buttons above can take another line. The board stays under the student's finger.
     window.scrollBy(0, blueprintSection.getBoundingClientRect().top - top);
     if (hadFocus) blueprintPlay.focus({ preventScroll: true });
   }
-  /** Submit while part of the blueprint is rolled up. Only a finished match goes on to the ordinary result. */
-  function submitByEar(result: ValidationResult) {
-    const alike = soundsAlike(puzzle, workspace);
-    if (alike) {
-      const fresh = secureHeard();
-      deposit(earBonus(fresh));
-      celebrate(fresh);
+  /** Hide everything again and trust the ear. It changes nothing about what the puzzle can still pay. */
+  function rollUp() {
+    if (disclosure === 'sound') return;
+    disclosure = 'sound';
+    validation = null;
+    // The way back is on the roll itself, and the words about the next layer no longer fit.
+    if (report) report = { ...report, help: undefined };
+    justBuilt = undefined;
+    setStatus('Rolled up! Listen, then see how much you remember.');
+    renderAll();
+    blueprintPlay.focus({ preventScroll: true });
+  }
+  /** Every Submit is checked and paid, finished or not. The words say what is new, the report what it earned and what to try. */
+  function submitListening() {
+    if (!workspace.events.length) {
+      setStatus('Place what you hear, then Submit.');
+      renderAll();
+      return;
     }
-    const mismatches = result.unplacedCount ? [] : visibleMismatches(result, disclosure);
-    validation = mismatches.length ? { ...result, mismatches } : null;
-    setStatus(listenFeedback(result, alike, disclosure), alike ? 'success' : 'neutral');
+    const result = checkWork(), check = checkByEar();
+    // A match opens the rest of the blueprint as the proof.
+    if (result.ok && disclosure !== 'full') openTo('full');
+    if (result.ok) opened = 'full';
+    validation = disclosure === 'full' ? result : null;
+    writeReport(check, result.ok ? 'Play Yours, then press Next puzzle.' : undefined);
+    setStatus(result.ok ? result.summary + (secured.length ? ` You found ${describeParts(secured)} by ear!` : '') : checkHeadline(check.fresh, check.right, check.before),
+      result.ok || check.fresh.length ? 'success' : 'neutral');
     renderAll();
   }
 
@@ -1390,13 +1443,14 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     player.stop();
     voice.stop();
     // Moving on is a stopping place too. What the student heard so far is theirs.
-    const unfinished = disclosure !== 'full' && workspace.events.length > 0;
-    const fresh = unfinished ? bankHeard() : [];
-    const award = unfinished ? lastAward : null;
+    const fresh = opened !== 'full' && workspace.events.length ? checkByEar().fresh : [];
+    const award = fresh.length ? lastAward : null;
     puzzle = makePuzzle();
     listening = listenFirst;
-    disclosure = listening ? 'sound' : 'full';
+    disclosure = opened = listening ? 'sound' : 'full';
     secured = [];
+    checked = new Set();
+    report = null;
     celebrate([]);
     puzzleConfigDigest = wantedDigest();
     activeId = null;
@@ -1460,14 +1514,11 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   }
 
   function handleSubmit() {
-    const result = checkWork();
     activeId = null;
     selectedPiece = null;
     justBuilt = undefined;
-    if (disclosure !== 'full' && !result.ok) {
-      submitByEar(result);
-      return;
-    }
+    if (listening) { submitListening(); return; }
+    const result = checkWork();
     validation = result;
 
     if (hideRewards) {
@@ -1477,11 +1528,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
       return;
     }
 
-    // A match made by ear opens the rest of the blueprint as the proof.
-    const fresh = secureHeard();
-    if (disclosure !== 'full') openTo('full');
-    celebrate(fresh);
-    const gained = addMaterials(creditPieces(result), earBonus(fresh));
+    const gained = creditPieces(result);
     const gains = materialCatalog.filter(({ id }) => gained[id]).map(({ id, label }) => `+${gained[id]} ${label}`);
     deposit(gained);
     if (synchronizedRound && classRole === 'student' && !roomEnded) {
@@ -1504,9 +1551,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
       syncClassReceipt();
     }
     const feedback = gains.length ? gains.join(', ') + '. ' : '';
-    // The goal bar lists the materials. After a build by ear, the words go to what the student heard.
-    setStatus(result.ok && secured.length ? `${result.summary} You found ${describeParts(secured)} by ear!` : feedback + result.summary,
-      result.ok ? 'success' : gains.length ? 'neutral' : 'error');
+    setStatus(feedback + result.summary, result.ok ? 'success' : gains.length ? 'neutral' : 'error');
     renderAll();
   }
 
@@ -1604,7 +1649,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
       count.textContent = `+${val}`;
     }
     const extra = gutterWidth();
-    if (disclosure !== 'full') roll.update(disclosure, Boolean(puzzle.melody));
+    if (disclosure !== 'full') roll.update(disclosure, Boolean(puzzle.melody), disclosure === opened);
     blueprintHost.replaceChildren(
       disclosure === 'sound' ? renderBlankSheet(puzzle, extra, roomy.matches)
         : disclosure === 'rhythm' ? renderBlueprint(puzzle, validation, { extra, trim: true, described: true, playable: true })
@@ -1645,6 +1690,8 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     workspaceTrack.classList.remove('is-previewing');
     if (activeId && !activeEvent()) activeId = null;
     const melodic = puzzle.melody ? drawStaff(workspace, activeId) : undefined;
+    const gold = goldMarks(workspace);
+    if (listening) listenReport.update(report, Boolean(puzzle.melody));
     const staffHeight = melodic?.height ?? STAFF_HEIGHT;
     workspaceTrack.append(melodic?.svg ?? renderNotationStaff(puzzle, workspace));
     const overlay = el('div', 'rc-ws-overlay');
@@ -1776,7 +1823,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
         bodyBtn.dataset.placedDrag = ev.id;
         bodyBtn.setAttribute(
           'aria-label',
-          `${ev.dots ? 'Dotted ' : ''}${ev.type} ${ev.kind}${ev.pitch ? ` ${spokenPitch(ev.pitch)}` : ''} at ${posLabel}${ev.dynamic ? `, ${ev.dynamic}` : ''}${ev.articulation ? `, ${ev.articulation}` : ''} — ${ev.pitch
+          `${ev.dots ? 'Dotted ' : ''}${ev.type} ${ev.kind}${ev.pitch ? ` ${spokenPitch(ev.pitch)}` : ''} at ${posLabel}${ev.dynamic ? `, ${ev.dynamic}` : ''}${ev.articulation ? `, ${ev.articulation}` : ''}${describeMark(gold.get(ev.id))} — ${ev.pitch
             ? 'arrow keys move it, Shift with up or down changes its accidental, Delete removes it'
             : 'left and right arrow keys move it, Delete removes it'}`,
         );
@@ -1918,11 +1965,13 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
           );
         }
 
-        const lit = found?.marks.get(ev.id);
-        if (lit) {
-          const head = melodic?.noteCenter(ev.id) ?? { x: ev.kind === 'note' ? noteheadX(puzzle, ev) : rawX + rawW / 2, y: staffHeight / 2 };
-          card.append(renderFound(lit, { x: (head.x - rawX) / rawW, y: head.y / staffHeight }, performance.now() - found!.since));
+        const lit = found?.marks.get(ev.id), right = gold.get(ev.id);
+        const head = lit || right ? melodic?.noteCenter(ev.id) ?? { x: ev.kind === 'note' ? noteheadX(puzzle, ev) : rawX + rawW / 2, y: staffHeight / 2 } : undefined;
+        if (right && head) {
+          const box = (rect: MarkRect | undefined) => rect && { x: (rect.x - rawX) / rawW, y: rect.y / staffHeight, w: rect.w / rawW, h: rect.h / staffHeight };
+          card.append(renderRight(right, (head.x - rawX) / rawW, { dynamic: box(marks.dynamic), articulation: box(marks.articulation) }));
         }
+        if (lit && head) card.append(renderFound(lit, { x: (head.x - rawX) / rawW, y: head.y / staffHeight }, performance.now() - found!.since));
         mBox.append(card);
       }
 

@@ -398,7 +398,8 @@
 
 /* Quiet view settings: a check and an outline, so Submit stays the strongest action. */
 .rc-workspace-main .rc-stage-tools .rc-labels-btn[aria-pressed='true'],
-.rc-workspace-main .rc-listening-bar .rc-sounds-btn[aria-pressed='true'] {
+.rc-workspace-main .rc-listening-bar .rc-sounds-btn[aria-pressed='true'],
+.rc-workspace-main .rc-listening-bar .rc-sounds-btn[aria-pressed='true']:hover {
   background: var(--color-surface);
   border: 1.5px solid var(--color-teal);
   color: var(--color-teal);

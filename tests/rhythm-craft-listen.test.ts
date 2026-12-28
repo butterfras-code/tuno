@@ -3,8 +3,8 @@ import test from 'node:test';
 import { defaultCraftConfig } from '../src/apps/rhythm-craft/config.ts';
 import { generateCraftPuzzle } from '../src/apps/rhythm-craft/generator.ts';
 import {
-  describeParts, earBonus, heardParts, listenFeedback, newParts, nextDisclosure, noteWorth, soundsAlike, visibleMismatches,
-  type EarPart,
+  byEar, checkHeadline, describeParts, earBonus, newParts, nextDisclosure, nextStep, rightParts, soundsAlike,
+  type Disclosure, type EarPart,
 } from '../src/apps/rhythm-craft/listen.ts';
 import { loadListenFirst } from '../src/apps/rhythm-craft/listen-settings.ts';
 import { validateMelody } from '../src/apps/rhythm-craft/melody-check.ts';
@@ -56,6 +56,7 @@ function solved(puzzle: CraftPuzzle): WorkspaceState {
 const change = (state: WorkspaceState, id: string, next: Partial<PlacedEvent>): WorkspaceState =>
   ({ ...state, events: state.events.map(e => e.id === id ? { ...e, ...next } : e) });
 const only = (state: WorkspaceState, ...ids: string[]): WorkspaceState => ({ ...state, events: state.events.filter(e => ids.includes(e.id)), ties: state.ties.filter(t => ids.includes(t.fromId) && ids.includes(t.toId)) });
+const heardParts = (puzzle: CraftPuzzle, state: WorkspaceState, stage: Disclosure) => byEar(rightParts(puzzle, state), stage);
 const keys = (parts: readonly EarPart[], kind: EarPart['kind']) => parts.filter(p => p.kind === kind).flatMap(p => p.eventIds).sort();
 const paid = (puzzle: CraftPuzzle, state: WorkspaceState) => totalMaterialCount((puzzle.melody ? validateMelody(puzzle, state) : validatePuzzle(puzzle, state, 'exact')).earned);
 const quarters = [note('quarter'), note('quarter'), note('quarter'), note('quarter')];
@@ -73,10 +74,8 @@ test('Listen First is off until a student turns it on', () => {
   } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globals.localStorage; }
 });
 
-test('a melody opens in two steps and a rhythm in one; each hidden layer adds one to a note', () => {
+test('a melody opens in two steps and a rhythm in one', () => {
   assert.deepEqual([nextDisclosure('sound', true), nextDisclosure('rhythm', true), nextDisclosure('sound', false)], ['rhythm', 'full', 'full']);
-  assert.deepEqual([noteWorth('sound', true), noteWorth('rhythm', true), noteWorth('full', true)], [3, 2, 1]);
-  assert.deepEqual([noteWorth('sound', false), noteWorth('full', false)], [2, 1]);
 });
 
 test('the full blueprint earns no bonus, so ordinary play is unchanged', () => {
@@ -105,7 +104,7 @@ test('rhythm first and pitch after the rhythm opens is still three: opening a la
   const puzzle = eight(), done = solved(puzzle);
   const flat = { ...done, events: done.events.map(e => ({ ...e, pitch: parsePitch('C4') })) };
   const rhythm = heardParts(puzzle, flat, 'sound');
-  assert.deepEqual([keys(rhythm, 'rhythm').length, keys(rhythm, 'pitch').length], [8, 0]);
+  assert.equal(keys(rhythm, 'rhythm').length, 8);
   const pitch = newParts(rhythm, heardParts(puzzle, done, 'rhythm'));
   assert.equal(paid(puzzle, done) + totalMaterialCount(earBonus([...rhythm, ...pitch])), 23);
 });
@@ -128,15 +127,18 @@ test('a melody in the right order but the wrong rhythm keeps its opening run of 
     ({ id: `p${i}`, measure: 0, start: [i, 4] as const, kind: 'note', type: 'quarter', dots: 0, pitch: parsePitch(name) })) });
   assert.deepEqual(keys(heardParts(puzzle, crowd(4), 'sound'), 'pitch'), ['p1', 'p2', 'p3']);
   assert.deepEqual(keys(heardParts(puzzle, crowd(4, 'F4'), 'sound'), 'pitch'), ['p1', 'p2']);
-  assert.deepEqual(keys(heardParts(puzzle, crowd(2), 'sound'), 'pitch'), [], 'two notes are too few to be sure');
+  assert.deepEqual(keys(heardParts(puzzle, crowd(2), 'sound'), 'pitch'), ['p1'], 'two notes in order are already a relationship');
 });
 
-test('a rhythm sketched on one line earns no pitch, unless the melody really repeats', () => {
+test('notes on one line are judged like any others: what is right counts, and one note never pays for two', () => {
   const puzzle = craft([quarters, quarters], 'C4 C4 E4 C4 G4 C4 D4 C4'), done = solved(puzzle);
-  const sketch = { ...done, events: done.events.map(e => ({ ...e, pitch: parsePitch('C4') })) };
-  assert.equal(keys(heardParts(puzzle, sketch, 'sound'), 'pitch').length, 0);
+  const line = { ...done, events: done.events.map(e => ({ ...e, pitch: parsePitch('C4') })) };
+  assert.deepEqual(keys(heardParts(puzzle, line, 'sound'), 'pitch'), ['p1', 'p3', 'p5', 'p7']);
   const repeated = craft([quarters, quarters], 'C4 C4 C4 C4 C4 C4 C4 C4');
   assert.equal(keys(heardParts(repeated, solved(repeated), 'sound'), 'pitch').length, 7);
+  // A beginner with two notes: the second note has slipped onto the third beat, and still pays once.
+  const two = craft([quarters, quarters], 'C4 D4 D4 C4 D4 C4 D4 C4'), late = change(only(solved(two), 'p0', 'p1'), 'p1', { start: [1, 2] });
+  assert.equal(heardParts(two, late, 'sound').filter(p => p.kind === 'pitch').length, 1);
 });
 
 test('an enharmonic twin sounds right, so it counts', () => {
@@ -211,14 +213,85 @@ test('no puzzle can pay more by ear than three times its ordinary reward', () =>
   }
 });
 
-test('Submit names a measure to listen to, and never a note, a count or a name', () => {
-  const puzzle = eight(), done = solved(puzzle), pitch = validateMelody(puzzle, change(done, 'p5', { pitch: parsePitch('G4') }));
-  assert.match(listenFeedback(pitch, false, 'sound'), /^The rhythm fits! Now listen for the pitches in Measure 2\./);
-  assert.deepEqual([visibleMismatches(pitch, 'sound').length, visibleMismatches(pitch, 'rhythm').length], [0, 0]);
-  assert.ok(visibleMismatches(pitch, 'full').length);
-  assert.doesNotMatch(listenFeedback(pitch, false, 'sound'), /[A-G][♯♭]?\d|\bone\b|note/);
-  const partial = validateMelody(puzzle, only(done, 'p1', 'p2'));
-  // The same words whether the two notes are right or wrong.
-  const guess = validateMelody(puzzle, only(change(change(done, 'p1', { pitch: parsePitch('B4') }), 'p2', { pitch: parsePitch('B4') }), 'p1', 'p2'));
-  assert.equal(listenFeedback(partial, false, 'sound'), listenFeedback(guess, false, 'sound'));
+const bonus = (parts: readonly EarPart[]) => totalMaterialCount(earBonus(parts));
+
+test('partial and complete Submits at one stage pay the same total, in any order and whatever changes in between', () => {
+  for (let seed = 1; seed <= 80; seed++) {
+    const random = seeded(seed * 53), puzzle = withMelody(generateCraftPuzzle(defaultCraftConfig(), random), base, random), done = solved(puzzle);
+    const atOnce = bonus(byEar(rightParts(puzzle, done), 'sound'));
+    let secured: readonly EarPart[] = [], total = 0;
+    const checked = new Set<string>();
+    const submit = (state: WorkspaceState) => {
+      const right = rightParts(puzzle, state), fresh = newParts(secured, byEar(right, 'sound'));
+      secured = [...secured, ...fresh]; total += bonus(fresh);
+      for (const part of right) checked.add(part.proof);
+    };
+    for (let i = 0; i < 6; i++) {
+      const some = only(done, ...done.events.filter(() => random() < 0.6).map(e => e.id));
+      submit(some.events.length ? change(some, some.events[0]!.id, puzzle.melody!.pitches && some.events[0]!.pitch ? { pitch: base.pool[Math.floor(random() * base.pool.length)]! } : {}) : some);
+    }
+    submit(done); submit(done);
+    assert.equal(total, atOnce);
+  }
+});
+
+test('a check holds for exactly what was checked: a changed pitch loses its mark, its rhythm keeps it, and undo brings it back', () => {
+  const puzzle = eight(), done = solved(puzzle), checked = new Set(rightParts(puzzle, done).map(part => part.proof));
+  const marked = (state: WorkspaceState, id: string) => rightParts(puzzle, state).filter(part => checked.has(part.proof) && part.eventIds.includes(id)).map(part => part.kind);
+  assert.deepEqual(marked(done, 'p4'), ['rhythm', 'pitch']);
+  assert.deepEqual(marked(change(done, 'p4', { pitch: parsePitch('A4') }), 'p4'), ['rhythm']);
+  assert.deepEqual(marked(change(done, 'p4', { type: 'eighth' }), 'p4'), ['pitch']);
+  assert.deepEqual(marked(done, 'p4'), ['rhythm', 'pitch']);
+  // Something that was never checked gets no mark, however right it is.
+  const first = new Set(rightParts(puzzle, only(done, 'p1')).map(part => part.proof));
+  assert.deepEqual(rightParts(puzzle, done).filter(part => first.has(part.proof)).flatMap(part => part.eventIds), ['p1', 'p1']);
+});
+
+test('pitches that were right only in line lose their mark when a note before them changes', () => {
+  const puzzle = craft([[note('half'), note('half')], [note('half'), note('half')]], 'C4 E4 G4 D4');
+  const crowd: WorkspaceState = { events: ['C4', 'E4', 'G4'].map((name, i) => ({ id: `p${i}`, measure: 0, start: [i, 4] as const, kind: 'note', type: 'quarter', dots: 0, pitch: parsePitch(name) })), ties: [], nextId: 9 };
+  const checked = new Set(rightParts(puzzle, crowd).map(part => part.proof)), has = (state: WorkspaceState) => rightParts(puzzle, state).filter(part => part.kind === 'pitch' && checked.has(part.proof)).flatMap(part => part.eventIds);
+  assert.deepEqual(has(crowd), ['p0', 'p1', 'p2']);
+  assert.deepEqual(has(change(crowd, 'p1', { pitch: parsePitch('F4') })), ['p0']);
+});
+
+test('removing a tie clears the rhythm of both notes', () => {
+  const tied = [note('quarter'), note('quarter', { tieNext: true }), note('eighth'), note('eighth'), note('quarter')];
+  const puzzle = craft([tied, quarters]), done = solved(puzzle), checked = new Set(rightParts(puzzle, done).map(part => part.proof));
+  const lit = (state: WorkspaceState) => new Set(rightParts(puzzle, state).filter(part => checked.has(part.proof)).flatMap(part => part.eventIds));
+  assert.ok(lit(done).has('p1') && lit(done).has('p2'));
+  const loose = lit({ ...done, ties: [] });
+  assert.ok(!loose.has('p1') && !loose.has('p2') && loose.has('p3'));
+});
+
+test('the given pitch is shown as right and never counted or paid', () => {
+  const puzzle = eight(), right = rightParts(puzzle, only(solved(puzzle), 'p0'));
+  assert.equal(right.find(part => part.kind === 'pitch')?.given, true);
+  assert.equal(describeParts(byEar(right, 'sound')), '1 rhythm');
+});
+
+test('nothing revealed can pay: after the rhythm opens only pitch does, and after the melody nothing does', () => {
+  const puzzle = eight(), right = rightParts(puzzle, solved(puzzle));
+  assert.deepEqual([...new Set(byEar(right, 'rhythm').map(part => part.kind))], ['pitch']);
+  assert.deepEqual(byEar(right, 'full'), []);
+});
+
+test('the next step names one measure and one thing to listen for, and never an answer', () => {
+  const puzzle = eight(), done = solved(puzzle);
+  const step = (state: WorkspaceState, left = 0, stage: Disclosure = 'sound') => nextStep(puzzle, state, rightParts(puzzle, state), left, stage);
+  assert.equal(step(change(done, 'p5', { pitch: parsePitch('G4') })), 'Listen to the pitches in Measure 2.');
+  assert.equal(step(change(done, 'p2', { type: 'eighth' })), 'Listen to the rhythm in Measure 1.');
+  assert.equal(step(change(done, 'p2', { type: 'eighth' }), 0, 'rhythm'), 'Compare the rhythm in Measure 1.');
+  assert.equal(step({ ...done, events: done.events.map(e => ({ ...e, pitch: parsePitch('C4') })) }), 'Now find the melody: move the notes up or down.');
+  assert.equal(step(only(done, 'p0', 'p1'), 6), 'All right so far! 6 pieces to go.');
+  assert.equal(step({ events: [], ties: [], nextId: 1 }, 8), 'Place what you hear, then Submit.');
+});
+
+test('Uno leads with what is new, then with what is still right', () => {
+  const puzzle = eight(), done = solved(puzzle), three = rightParts(puzzle, only(done, 'p0', 'p1', 'p2')), all = rightParts(puzzle, done);
+  const first = byEar(three, 'sound'), more = newParts(first, byEar(all, 'sound'));
+  assert.equal(checkHeadline(first, three, []), 'You found 3 rhythms and 2 pitches by ear!');
+  assert.equal(checkHeadline(more, all, first), '5 more rhythms and 5 pitches by ear!');
+  assert.equal(checkHeadline([], three, first), 'You have 3 rhythms and 2 pitches right.');
+  assert.doesNotMatch(checkHeadline([], [], []), /\d|0|wrong/);
 });
