@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
+import { ownFolder, refuseOtherSites, safeRef, safeSha } from './guard.mjs';
 import { packCommit } from './handover.mjs';
 import { createDefaultRunner } from './runner.mjs';
 import { estimateSmartMinutes, holdMs, inTurn, lastPassedSha, usualMinutes, VALID_KINDS } from './turns.mjs';
@@ -525,10 +526,10 @@ export function createVerifydServer({
       throw err;
     }
 
-    const branch = typeof input.branch === 'string' && input.branch.trim() ? input.branch.trim() : null;
-    const ref = typeof input.ref === 'string' && input.ref.trim() ? input.ref.trim() : null;
-    const sha = typeof input.sha === 'string' && input.sha.trim() ? input.sha.trim() : null;
-    const repoOverride = typeof input.repoPath === 'string' && input.repoPath.trim() ? input.repoPath.trim() : null;
+    const branch = safeRef(input.branch, 'branch');
+    const ref = safeRef(input.ref, 'ref');
+    const sha = safeSha(input.sha);
+    const repoOverride = ownFolder(input.repoPath, repoPath);
     const pr = input.pr !== undefined && input.pr !== null && input.pr !== '' ? Number(input.pr) : null;
     const fresh = Boolean(input.fresh);
     const supersedeRunning = input.supersedeRunning !== false;
@@ -1057,6 +1058,7 @@ export function createVerifydServer({
 
   const server = httpServer(async (req, res) => {
     try {
+      refuseOtherSites(req);
       const rawUrl = String(req.url || '/');
       const qIndex = rawUrl.indexOf('?');
       const rawPathname = qIndex >= 0 ? rawUrl.slice(0, qIndex) : rawUrl;

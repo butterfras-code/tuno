@@ -187,5 +187,8 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 ## Security defaults
 
 - Binds `127.0.0.1:7777` by default; `--tailscale` binds only the `100.64.0.0/10` Tailscale interface. Never binds `0.0.0.0` unless explicitly requested.
+- Requests from other websites are refused, token or not, and the daemon answers only to an IP address, a plain computer name or a `.ts.net` name (`guard.mjs`). The command line and other computers send no `Origin` and are not affected.
+- A job's branch, ref and commit must be plain names, never git options or refspecs. Its `repoPath` must be a worktree of the hub's repository; a path that does not exist on the hub is ignored.
+- Without a token, any device or program that can reach the port can still queue a job, which runs the scripts of the commit it names.
 - Mutating endpoints require `Authorization: Bearer <token>` (constant-time check) whenever `TUNO_VERIFYD_TOKEN` is configured.
 - Preview, artifact, and evidence routes block raw/encoded traversal (`..`, `%2e%2e`, `%2f`, `%5c`, `\0`) and enforce `realpath` containment.
