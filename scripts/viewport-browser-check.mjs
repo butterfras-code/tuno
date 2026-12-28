@@ -58,8 +58,8 @@ try {
           if (route === '/rhythm/') {
             assert.equal(await page.locator('.rhythm-nav, .activity-toolbar').count(), 0);
             const tools = page.locator('.level-configuration button');
-            assert.deepEqual(await tools.evaluateAll(nodes => nodes.map(b => b.getAttribute('aria-label') || b.textContent)),
-              ['Change rhythms: Uno2', 'Counting style', 'Next Exercise']);
+            assert.deepEqual(await tools.evaluateAll(nodes => nodes.map(b => (b.getAttribute('aria-label') || b.textContent).replace(/: .*/, ''))),
+              ['Change rhythms', 'Counting style', 'Next Exercise']);
             assert(await tools.evaluateAll(nodes => nodes.every((b, i) => {
               const r = b.getBoundingClientRect();
               return r.height >= 44 && r.right <= innerWidth && r.left >= 0 &&

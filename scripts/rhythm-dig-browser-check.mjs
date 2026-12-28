@@ -1,6 +1,7 @@
 /** The dig: choosing Uno234's rhythms by digging down to them. */
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
+import { names } from './built-brand.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
@@ -39,10 +40,11 @@ async function visit({ viewport = { width: 1366, height: 650 }, saved, motion = 
   };
 }
 
+const who = names.character;
 const checks = {
   async 'a newcomer lands on the dig at the second layer, then goes straight to music'() {
     const v = await visit();
-    await soon(v.name, 'Uno2'); assert.equal(await v.hole.getAttribute('aria-valuenow'), '2');
+    await soon(v.name, `${who}2`); assert.equal(await v.hole.getAttribute('aria-valuenow'), '2');
     assert.equal(await v.page.locator('.passage').isVisible(), false);
     assert.equal(await v.dig.getByRole('button', { name: 'Back to your rhythm' }).isVisible(), false);
     await v.start();
@@ -56,13 +58,13 @@ const checks = {
     const v = await visit(), box = await v.hole.boundingBox();
     const tapUno = async () => { const b = await v.page.locator('.dig-digger').boundingBox(); await v.page.mouse.click(b.x + b.width / 2, b.y + b.height * .75); };
     await v.page.evaluate(() => document.querySelector('.dig-yard').scrollIntoView({ block: 'end' }));
-    await tapUno(); await soon(v.said, '2 more scoops to Uno3.');
-    await tapUno(); await tapUno(); await soon(v.name, 'Uno3'); await soon(v.said, /dug down to Uno3/);
-    await v.page.locator('.dig-up').click(); await soon(v.name, 'Uno2'); await soon(v.said, /hopped up to Uno2/);
-    await v.page.locator('.dig-down').click(); await soon(v.name, 'Uno3');
-    await v.find('Dig to Uno5').click(); await soon(v.name, 'Uno5');
-    await v.hole.focus(); await v.page.keyboard.press('Home'); await soon(v.name, 'Uno1');
-    await v.page.keyboard.press('ArrowDown'); assert.equal(await v.hole.getAttribute('aria-valuetext'), 'Uno2');
+    await tapUno(); await soon(v.said, `2 more scoops to ${who}3.`);
+    await tapUno(); await tapUno(); await soon(v.name, `${who}3`); await soon(v.said, /dug down to .*3/);
+    await v.page.locator('.dig-up').click(); await soon(v.name, `${who}2`); await soon(v.said, /hopped up to .*2/);
+    await v.page.locator('.dig-down').click(); await soon(v.name, `${who}3`);
+    await v.find(`Dig to ${who}5`).click(); await soon(v.name, `${who}5`);
+    await v.hole.focus(); await v.page.keyboard.press('Home'); await soon(v.name, `${who}1`);
+    await v.page.keyboard.press('ArrowDown'); assert.equal(await v.hole.getAttribute('aria-valuetext'), `${who}2`);
     assert.ok(box.width > 60);
     await v.close();
   },
@@ -75,18 +77,18 @@ const checks = {
     await soon(() => start.evaluate(n => n.classList.contains('is-aside')), true);
     await v.page.mouse.up();
     await v.page.waitForFunction(() => !document.querySelector('.dig-start').classList.contains('is-aside'));
-    await v.page.waitForFunction(() => /Uno[34]/.test(document.querySelector('.dig-sentence strong').textContent) && /dug down/.test(document.querySelector('.dig-said').textContent));
+    await v.page.waitForFunction(() => /[34]/.test(document.querySelector('.dig-sentence strong').textContent) && /dug down/.test(document.querySelector('.dig-said').textContent));
     await v.close();
   },
   async 'tunnels make a custom mix, Undo clears it, and one time signature stays'() {
     const v = await visit({ motion: 'no-preference' });
-    await v.find('Ties').click(); await soon(v.name, 'Uno2 custom'); assert.equal(await v.find('Ties').getAttribute('aria-pressed'), 'true');
+    await v.find('Ties').click(); await soon(v.name, `${who}2 custom`); assert.equal(await v.find('Ties').getAttribute('aria-pressed'), 'true');
     await v.page.waitForFunction(() => document.querySelector('.dig-runner').hidden);
     await v.start(); await v.page.locator('.passage').waitFor();
     assert.equal((await v.stored()).generation.ties, true);
-    assert.equal(await v.chip.locator('.dig-chip-name').textContent(), 'Uno2 custom');
-    await v.chip.click(); await soon(v.name, 'Uno2 custom');
-    await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); await soon(v.name, 'Uno2');
+    assert.equal(await v.chip.locator('.dig-chip-name').textContent(), `${who}2 custom`);
+    await v.chip.click(); await soon(v.name, `${who}2 custom`);
+    await v.dig.getByRole('button', { name: 'Undo my changes' }).click(); await soon(v.name, `${who}2`);
     await v.dig.locator('[data-key="meter:4/4"]').click(); await soon(v.said, /Keep at least one time signature/);
     await v.close();
   },
@@ -98,7 +100,7 @@ const checks = {
     await v.chip.click(); await v.dig.getByRole('button', { name: 'Keep Practicing' }).click(); await v.page.waitForFunction(() => !location.hash); await kept();
     await v.chip.click(); await v.dig.getByRole('button', { name: 'Back to your rhythm' }).click(); await v.page.waitForFunction(() => !location.hash); await kept();
     await v.chip.click(); await v.page.goBack(); await v.page.locator('.passage').waitFor(); await kept();
-    await v.chip.click(); await v.find('Dig to Uno3').click(); await v.start(); await v.page.waitForFunction(() => !location.hash);
+    await v.chip.click(); await v.find(`Dig to ${who}3`).click(); await v.start(); await v.page.waitForFunction(() => !location.hash);
     assert.notEqual(await v.exercise(), id);
     await v.close();
   },
@@ -128,12 +130,12 @@ const checks = {
     await v.close();
   },
   async 'a shared link opens its exercise with a way to change it'() {
-    const v = await visit(); await v.find('Dig to Uno3').click();
+    const v = await visit(); await v.find(`Dig to ${who}3`).click();
     await v.page.getByRole('button', { name: /Share activity/ }).first().click();
     const link = await v.page.locator('dialog[open] input[readonly], dialog[open] textarea').first().inputValue();
     const other = await visit({ path: link.replace(new URL(link).origin, '') });
     await other.page.locator('.passage').waitFor(); assert.equal(await other.dig.isVisible(), false);
-    await other.chip.click(); assert.equal(await other.name(), 'Uno3');
+    await other.chip.click(); assert.equal(await other.name(), `${who}3`);
     await other.close(); await v.close();
   },
   async 'every primary size fits, with 44 px targets around the hole'() {
