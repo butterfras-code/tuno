@@ -99,6 +99,7 @@ if (values.worker) {
   });
 
   const started = await worker.start();
+  const keepAlive = setInterval(() => {}, 60_000);
   console.log(`tuno-verifyd worker "${started.name}" (${started.workerId}) connected to ${started.hubUrl}`);
   console.log(`  state: ${home}`);
   console.log(`  evidence: ${evidenceStore}`);
@@ -110,6 +111,7 @@ if (values.worker) {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log(`\nReceived ${signal}, stopping tuno-verifyd worker…`);
+    clearInterval(keepAlive);
     await started.stop();
     process.exit(0);
   }
