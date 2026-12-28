@@ -92,8 +92,11 @@ export function createScene(options: SceneOptions) {
     const { lines, others } = options.arrange(width - left - 6, small), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
     // Custom can tunnel to the very first line. Only the first preset layer is always above the tunnels.
     const gap = (i: number, custom: boolean) => custom || i ? lane : 5;
+    // Reserve a full tap above the notes, including clearance for tilted, buried cards.
+    const labelSpace = (custom: boolean) => custom ? 20 : 52;
+    rows.style.setProperty('--label-space', `${labelSpace(flat)}px`);
     const needsOf = (list: readonly number[], custom: boolean) => list.map((n, i) =>
-      (i ? 0 : small ? 9 : 6) + (small ? 20 : 6) + n * ((small ? 45 : 46) + gap(i, custom)));
+      (i ? 0 : small ? 9 : 6) + (small ? labelSpace(custom) : 6) + n * ((small ? 45 : 46) + gap(i, custom)));
     const needs = needsOf(lines, flat), need = sum(needs);
     node.style.minHeight = `${sky + Math.max(need, ...others.map((list, i) => sum(needsOf(list, i === others.length - 1)))) + 10}px`;
     const { height } = node.getBoundingClientRect(), room = (height - sky - 10) / need;

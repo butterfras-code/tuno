@@ -449,6 +449,34 @@ const checks = {
     await soon(() => of('Half notes'), 'false,true,true'); await soon(() => of('Ties'), 'true,false,false'); assert.equal(await of('Dotted quarter notes'), 'false,false,false');
     await v.close();
   },
+  async 'phone level targets stay clear of the notes and center taps select only the level'() {
+    await Promise.all([390, 360, 320].map(async width => {
+      const v = await visit({ viewport: { width, height: width === 390 ? 844 : width === 360 ? 640 : 568 } });
+      for (const track of [`${who}’s Choice`, 'UIL']) {
+        await v.dig.locator('.dig-pill').getByRole('button', { name: track, exact: true }).click();
+        const levels = v.dig.locator('button.dig-layer');
+        const count = track === 'UIL' ? 3 : 5;
+        assert.equal(await levels.count(), count);
+        for (let i = 0; i < count; i++) {
+          const level = levels.nth(i), label = await level.textContent();
+          const center = await level.evaluate(button => {
+            button.scrollIntoView({ block: 'center', behavior: 'instant' });
+            const r = button.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            const clear = [...document.querySelectorAll('.dig-find')].every(note => {
+              const n = note.getBoundingClientRect();
+              return n.width >= 44 && n.height >= 44 && (n.bottom <= r.top || n.top >= r.bottom || n.right <= r.left || n.left >= r.right);
+            });
+            return { x, y, ok: clear && r.height >= 44 && button.contains(document.elementFromPoint(x, y)) };
+          });
+          assert.ok(center.ok, `${width}px: ${label} must have a clear tap target`);
+          await v.page.mouse.click(center.x, center.y);
+          await soon(() => v.hole.getAttribute('aria-valuenow'), String(i + 1));
+          assert.equal(await v.name(), label);
+        }
+      }
+      await v.close();
+    }));
+  },
   async 'every primary size fits, with 44 px targets around the hole'() {
     await Promise.all(primaryViewports.map(async ({ viewport }) => {
       const v = await visit({ viewport });
