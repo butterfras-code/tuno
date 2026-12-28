@@ -94,6 +94,7 @@
   & .dig-row { display:block }
   & .dig-layer, #rhythm-dig & span.dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; padding-top:5px; font-size:13px; line-height:1 }
   & .dig-lines { position:relative; top:20px; gap:3px; pointer-events:none }
+  #rhythm-dig &.is-flat .dig-find::after { top:0; right:-3px }
   & .dig-find { flex:0 1 46px; pointer-events:auto; height:45px; padding:1px 2px }
 }
 #rhythm-dig .dig-start { width:212px; min-height:54px; font-size:18px; font-weight:900 }
