@@ -28,10 +28,17 @@ const examples: { name: string; music: readonly RhythmMeasure[]; long: boolean; 
   { name: 'quarter tied eighth counts like a dotted quarter', music: [bar([tq, e, e, h])], long: false, dotted: true, expected: '1 & 2' },
   { name: 'eighth tied quarter counts like a dotted quarter', music: [bar([te, q, e, h])], long: true, dotted: true, expected: '1 & 2' },
   { name: 'three tied eighths count like a dotted quarter', music: [bar([te, te, e, e, h])], long: true, dotted: true, expected: '1 & 2' },
-  { name: 'quarter tied eighth without dotted subdivision', music: [bar([tq, e, e, h])], long: true, dotted: false, expected: '1' },
+  { name: 'quarter tied eighth without dotted subdivision', music: [bar([tq, e, e, h])], long: true, dotted: false, expected: '1 2' },
   { name: 'dotted quarter tied eighth counts every eighth', music: [bar([tdq, e, h])], long: true, dotted: true, expected: '1 & 2 &' },
   { name: 'dotted quarter tied eighth with long notes off', music: [bar([tdq, e, h])], long: false, dotted: true, expected: '1 & 2 &' },
-  { name: 'dotted quarter tied eighth without dotted subdivision', music: [bar([tdq, e, h])], long: true, dotted: false, expected: '1 2' },
+  { name: 'dotted quarter tied eighth without dotted subdivision', music: [bar([tdq, e, h])], long: true, dotted: false, expected: '1 2 &' },
+  { name: 'three tied eighths without dotted subdivision', music: [bar([te, te, e, e, h])], long: true, dotted: false, expected: '1 & 2' },
+  { name: 'eighth tied quarter without dotted subdivision', music: [bar([te, q, e, h])], long: true, dotted: false, expected: '1' },
+  { name: 'half tied eighth without dotted subdivision', music: [bar([th, e, e, q])], long: true, dotted: false, expected: '1 2 3' },
+  { name: 'quarter tied eighth without either rule', music: [bar([tq, e, e, h])], long: false, dotted: false, expected: '1' },
+  { name: 'three tied eighths without either rule', music: [bar([te, te, e, e, h])], long: false, dotted: false, expected: '1' },
+  { name: 'dotted quarter tied eighth without either rule', music: [bar([tdq, e, h])], long: false, dotted: false, expected: '1' },
+  { name: 'offbeat ties without dotted subdivision', music: [bar([e, tq, e, h])], long: true, dotted: false, expected: '&', unit: 1 },
   { name: 'half tied eighth is not subdivided', music: [bar([th, e, e, q])], long: true, dotted: true, expected: '1 2 3' },
   { name: 'quarter tied quarter is not subdivided', music: [bar([tq, q, h])], long: true, dotted: true, expected: '1 2' },
   { name: 'two tied eighths stay one count', music: [bar([te, e, q, h])], long: true, dotted: true, expected: '1' },
@@ -65,7 +72,7 @@ for (const longNotes of [false, true]) for (const dotted of [false, true]) {
   });
 }
 test('compound ties keep their own counts', () => {
-  assert.equal(labels(plan([bar([tq, e, dotQ], [6, 8])], { dotted: true })), '1');
+  for (const dotted of [true, false]) assert.equal(labels(plan([bar([tq, e, dotQ], [6, 8])], { dotted })), '1');
 });
 test('owner two-bar example and simple written dotted eighth/half', () => {
   const music = [bar([q, q, e, e, e, e]), bar([note('half', { dots: 1 }), q])];

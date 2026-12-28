@@ -62,11 +62,10 @@ function assertCountingCapability(source: RhythmScore, symbols: readonly ScoreSy
   }
 }
 /**
- * Two teaching choices, not a formula to extend (counting-schemes-spec.md, decision 6). In simple meters, on a beat,
- * quarters and eighths tied to a dotted quarter's length count like one, and a dotted
- * quarter tied to an eighth counts every eighth.
+ * Teaching choices, not a formula to extend (counting-schemes-spec.md, decision 6): in simple meters, on a beat,
+ * quarters and eighths tied to a dotted quarter's length, and a dotted quarter tied to an eighth.
  */
-function countsEveryEighth(members: readonly ScoreSymbol[], compound: boolean) {
+function taughtTie(members: readonly ScoreSymbol[], compound: boolean) {
   const first = members[0]!, notes = members.map(s => s.source);
   if (compound || notes.length < 2 || divide(first.localStart, fraction(1, 4))[1] !== 1) return false;
   if (notes.length === 2 && notes[0]!.type === 'quarter' && notes[0]!.dots === 1 && notes[1]!.type === 'eighth' && !notes[1]!.dots) return true;
@@ -103,7 +102,12 @@ export function buildCountingPlan(input: RhythmScore, preferences: CountingPrefe
       const step = fraction(1, writtenDenominators[n.type] * 2);
       for (let p = member.start; compare(p, member.end) < 0; p = add(p, step)) include(p, 'written-dot');
     }
-    if (prefs.dotted && countsEveryEighth(members, source.measures[first.measure]!.meter[1] === 8)) {
+    const taught = taughtTie(members, source.measures[first.measure]!.meter[1] === 8);
+    // Without dotted subdivision each tied note shows its own count. An eighth tied to a quarter is undecided and keeps one.
+    if (taught && !prefs.dotted && prefs.longNotes && !(first.source.type === 'eighth' && members.length === 2)) {
+      members.forEach(s => include(s.start, 'tied-eighths'));
+    }
+    if (taught && prefs.dotted) {
       members.forEach(s => marked.add(s.source.id));
       for (let p = first.start; compare(p, last.end) < 0; p = add(p, fraction(1, 8))) include(p, 'tied-eighths');
     }
