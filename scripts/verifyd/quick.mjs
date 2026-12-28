@@ -13,6 +13,9 @@ import { VerificationPool } from '../verification-runner.mjs';
 import { canMovePool } from './more-runners.mjs';
 
 const MOST = 8, ENOUGH = 4;
+/** Far more than it needs even on a busy computer. The usual limit is for a single check. */
+export const PASSING_MINUTES = 40;
+export const OUT_OF_TIME = 124;
 
 /**
  * At most eight checks. Checks this change edits come first, then ones the branch edits, then the most specific.
@@ -45,7 +48,7 @@ export async function takeTurn(command, args, { pool: options, env } = {}) {
   // The pool starts a process group of its own, which a stopped job would otherwise leave behind.
   const controller = new AbortController(), abort = () => controller.abort(), signals = ['SIGTERM', 'SIGINT'];
   for (const signal of signals) process.on(signal, abort);
-  const pool = new VerificationPool({ ...options, signal: controller.signal });
+  const pool = new VerificationPool({ timeoutMs: PASSING_MINUTES * 60_000, ...options, signal: controller.signal });
   const directory = mkdtempSync(join(tmpdir(), 'tuno-quick-'));
   // The daemon gives a job its log file as output. Write there at once, so that the log can be followed.
   const live = fstatSync(1).isFile(), log = live ? '/dev/stdout' : join(directory, 'log');
@@ -53,7 +56,7 @@ export async function takeTurn(command, args, { pool: options, env } = {}) {
     const outcome = await pool.run({ command, args, env: { ...env, TUNO_VERIFYD_POOL: join(directory, 'pool') } }, log, join(directory, 'started'));
     if (!live) process.stdout.write(readFileSync(log, 'utf8'));
     if (outcome.waitMs > 1000) console.log(`Waited ${(outcome.waitMs / 1000).toFixed(0)}s for the check that had to run alone.`);
-    return outcome.result === 'passed';
+    return outcome.timedOut ? 'out of time' : outcome.result;
   } finally {
     for (const signal of signals) process.off(signal, abort);
     rmSync(directory, { recursive: true, force: true });
@@ -63,7 +66,9 @@ export async function takeTurn(command, args, { pool: options, env } = {}) {
 async function main() {
   const { values } = parseArgs({ options: { base: { type: 'string' }, fresh: { type: 'boolean', default: false }, passing: { type: 'boolean', default: false } } });
   if (values.passing && !process.env.TUNO_VERIFYD_POOL && canMovePool(readFileSync('scripts/verification-runner.mjs', 'utf8'))) {
-    if (!await takeTurn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)])) process.exitCode = 1;
+    const result = await takeTurn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)]);
+    if (result === 'out of time') console.log(`Quick check ran out of time after ${PASSING_MINUTES} minutes beside a longer job. That says nothing about the change.`);
+    if (result !== 'passed') process.exitCode = result === 'out of time' ? OUT_OF_TIME : 1;
     return;
   }
   const root = process.cwd(), started = Date.now();

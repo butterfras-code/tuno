@@ -192,7 +192,7 @@
 
   <script>
     const $ = id => document.getElementById(id);
-    const state = { jobs: new Map(), workers: [], previews: [], green: null, open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
+    const state = { jobs: new Map(), workers: [], previews: [], green: null, stumbling: [], open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
     const view = { text: '', kind: '', sort: 'recent', view: 'branches', pick: 'all', ...JSON.parse(saved.get('verifyd_view') || '{}') };
 
     const esc = text => String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -231,7 +231,7 @@
         total: sum('total'), passed: sum('passed'), reused: sum('reused'), failed: sum('failed'),
         failures: parts.flatMap(job => (job.progress?.failures || []).map(item => item.check)), unsteady: parts.flatMap(job => job.unsteady || []),
         rerunning: parts.some(job => job.firstFailures && (job.status === 'queued' || job.status === 'running')), bad: parts.find(job => job.status === 'failed'),
-        preview: parts.find(job => job.previewUrl)?.previewUrl,
+        preview: parts.find(job => job.previewUrl)?.previewUrl, replaced: parts.some(job => job.supersededBy),
       };
     }
     function allRuns() {
@@ -246,14 +246,15 @@
       for (const item of state.previews) if (!branches.has(item.branch || item.slug)) branches.set(item.branch || item.slug, []);
       return [...branches].map(([name, own]) => {
         // A replaced run, or a preview, says nothing about whether the branch is all right.
-        const telling = own.filter(run => run.status !== 'cancelled' && run.kind !== 'preview'), done = telling.find(run => !run.live), live = telling.find(run => run.live);
+        // Only a full run speaks for dev: a quick pass there must not hide a full one that failed.
+        const telling = own.filter(run => run.status !== 'cancelled' && (name === 'dev' ? ['full', 'dev-train'].includes(run.kind) : run.kind !== 'preview')), done = telling.find(run => !run.live), live = telling.find(run => run.live);
         const smart = telling.find(run => ['smart', 'full', 'dev-train'].includes(run.kind) && run.status === 'passed');
         return { name, runs: own, done, live, latest: own[0]?.queued || 0, needs: done?.status === 'failed', covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name)?.url };
       });
     }
 
     // Filters
-    const PICKS = [['all', 'All'], ['needs', 'Needs a fix'], ['live', 'In progress'], ['passed', 'Passed'], ['failed', 'Failed'], ['cancelled', 'Replaced']];
+    const PICKS = [['all', 'All'], ['needs', 'Needs a fix'], ['live', 'In progress'], ['passed', 'Passed'], ['failed', 'Failed'], ['cancelled', 'Stopped or replaced']];
     const SORTS = { branches: [['recent', 'Latest first'], ['needs', 'Needs a fix first'], ['name', 'A to Z']], runs: [['recent', 'Latest first'], ['oldest', 'Oldest first'], ['longest', 'Longest first'], ['failures', 'Most failures first']] };
     // Check names are shown without their hyphens, so both ways of typing them work.
     const loose = text => text.toLowerCase().replaceAll('-', ' ').trim();
@@ -266,7 +267,7 @@
       if (run.status === 'queued') return run.rerunning ? 'trying its failures again' : 'waiting';
       if (run.status === 'running') return (run.rerunning ? 'trying its failures again' : 'running') + (run.total ? `, ${run.passed + run.failed} of ${run.total}` : '') + (run.failed ? `, ${run.failed} failed` : '');
       if (run.status === 'failed') return run.failed ? `failed ${plural(run.failed, 'check')}` : 'stopped early';
-      return run.status === 'cancelled' ? 'replaced by a newer version' : 'passed';
+      return run.status === 'cancelled' ? (run.replaced ? 'replaced by a newer version' : 'stopped') : 'passed';
     }
     function sayCheck(name) {
       const [, engine, file, part] = /^(?:(chromium|firefox): )?(\S+?)(?:-browser-check|-check)?\.mjs(.*)$/.exec(name) ?? [];
@@ -388,6 +389,7 @@
       });
       const waiting = runs.filter(run => run.status === 'queued').reverse();
       if (waiting.length) desks.push(['waiting', `<p class="waiting">Waiting: ${waiting.map(run => `<b>${esc(run.branch)}</b> ${esc(run.name.toLowerCase())}`).join(', ')}</p>`]);
+      if (state.stumbling.length) desks.push(['stumbling', `<p class="waiting">Keeps needing a second try on dev: ${state.stumbling.map(item => `${sayCheck(item.check)} (${item.times} times in two weeks)`).join(', ')}. That can be a real fault that shows now and then.</p>`]);
       paint($('desks'), desks);
     }
     function drawList(runs, branches) {
@@ -539,7 +541,7 @@
     live.addEventListener('open', () => { $('conn').textContent = 'Live'; });
     live.addEventListener('error', () => { $('conn').textContent = 'The daemon is not answering. Trying again…'; });
     on('snapshot', async snap => {
-      Object.assign(state, { green: snap.lastGreenDev, workers: snap.workers || [], previews: snap.previews || [], jobs: new Map() });
+      Object.assign(state, { green: snap.lastGreenDev, stumbling: snap.stumbling || [], workers: snap.workers || [], previews: snap.previews || [], jobs: new Map() });
       (snap.recentJobs || []).forEach(keep);
       // The snapshot has the newest only. The rest is history to look back on.
       try { for (const job of (await (await fetch('/api/jobs?limit=500')).json()).jobs) if (!state.jobs.has(job.id)) keep(job); } catch { /* The newest are enough. */ }
@@ -551,6 +553,7 @@
     on('worker:updated', worker => { const i = state.workers.findIndex(item => item.id === worker.id); if (i < 0) state.workers.push(worker); else state.workers[i] = worker; });
     on('preview:updated', item => { state.previews = swap(state.previews, item, 'slug'); });
     on('preview:evicted', item => { state.previews = state.previews.filter(other => other.slug !== item.slug); });
+    on('stumbling:updated', items => { state.stumbling = items; });
     on('green-dev:updated', green => { state.green = green; });
     showView();
   </script>

@@ -273,6 +273,7 @@ export async function runClient(argv = [], {
       const g = data.lastGreenDev;
       stdout(`tuno-verifyd @ ${data.daemon?.url || baseUrl}`);
       stdout(`  Last green dev: ${g ? `${g.sha?.slice(0, 10)} (${g.verifiedAt})` : 'none'}`);
+      for (const { check, times } of data.stumbling ?? []) stdout(`  Keeps needing a second try: ${check} (${times} times in two weeks)`);
       stdout(`  Active: ${data.activeJob ? `${data.activeJob.id} (${data.activeJob.kind} ${data.activeJob.branch || data.activeJob.slug}, ${data.activeJob.phase})` : 'idle'}`);
       stdout(`  Queued: ${data.queuedJobs?.length ?? 0}`);
       const workers = data.workers || [];

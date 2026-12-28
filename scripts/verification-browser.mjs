@@ -12,7 +12,7 @@ export function activeBrowserOverrides(env) {
 
 export function selectedBrowserPlan(args = [], env = process.env) {
   validateBrowserChecks();
-  const engines = [], checks = [], first = [];
+  const engines = [], checks = [], first = [], alsoFirefox = [];
   let build = false, fresh = false, wholeMachine = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -20,16 +20,22 @@ export function selectedBrowserPlan(args = [], env = process.env) {
     else if (arg === '--fresh') fresh = true;
     // For a computer that is only checking, such as the background service: as many checks at once as a release.
     else if (arg === '--whole-machine') wholeMachine = true;
-    else if (arg === '--engine' || arg === '--check' || arg === '--first') {
+    else if (arg === '--engine' || arg === '--check' || arg === '--first' || arg === '--also-firefox') {
       const value = args[++i];
       if (!value || value.startsWith('--')) throw Error(`Missing value for ${arg}`);
-      ({ '--engine': engines, '--check': checks, '--first': first })[arg].push(value);
-    } else throw Error(`Unknown argument: ${arg}. Use --build, --fresh, --whole-machine, --engine chromium|firefox, --check or --first <registered filename>.`);
+      ({ '--engine': engines, '--check': checks, '--first': first, '--also-firefox': alsoFirefox })[arg].push(value);
+    } else throw Error(`Unknown argument: ${arg}. Use --build, --fresh, --whole-machine, --engine chromium|firefox, --check, --first or --also-firefox <registered filename>.`);
   }
   const chosenEngines = engines.length ? [...new Set(engines)] : env.TUNO_BROWSER ? [env.TUNO_BROWSER] : undefined;
   const all = browserPlan(chosenEngines);
   for (const file of [...checks, ...first]) if (!all.some(item => item.file === file)) throw Error(`Unknown or unsupported check: ${file}`);
-  return { build, fresh, wholeMachine, first, focused: Boolean(chosenEngines || checks.length || activeBrowserOverrides(env).length), plan: checks.length ? all.filter(item => checks.includes(item.file)) : all };
+  const plan = checks.length ? all.filter(item => checks.includes(item.file)) : all;
+  // Checks to run in Firefox as well when the rest run in Chromium only.
+  for (const file of new Set(alsoFirefox)) {
+    const item = browserPlan(['firefox']).find(entry => entry.file === file);
+    if (item && !plan.some(entry => entry.file === file && entry.engine === 'firefox')) plan.push(item);
+  }
+  return { build, fresh, wholeMachine, first, focused: Boolean(chosenEngines || checks.length || activeBrowserOverrides(env).length), plan };
 }
 
 export function browserJobs(plan = browserPlan()) {

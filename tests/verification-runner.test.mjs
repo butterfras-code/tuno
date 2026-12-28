@@ -173,6 +173,8 @@ test('focused selection is explicit, validates typos, and keeps sensitive checks
   assert.deepEqual(selectedBrowserPlan(['--check', 'board-spatial-browser-check.mjs'], {}).plan.map(job => job.engine), ['chromium', 'firefox']);
   const selection = selectedBrowserPlan(['--check', 'notes-fingering-browser-check.mjs', '--engine', 'firefox'], {});
   assert.equal(selection.focused, true); assert.equal(selection.plan.length, 1);
+  const both = selectedBrowserPlan(['--engine', 'chromium', '--check', 'site-browser-check.mjs', '--check', 'board-browser-check.mjs', '--also-firefox', 'board-browser-check.mjs'], {}).plan;
+  assert.deepEqual(both.map(job => `${job.engine} ${job.file}`).sort(), ['chromium board-browser-check.mjs', 'chromium site-browser-check.mjs', 'firefox board-browser-check.mjs']);
   assert.throws(() => selectedBrowserPlan(['--check', 'typo'], {}), /Unknown/);
   assert.throws(() => selectedBrowserPlan(['--engine', 'webkit'], {}), /Unsupported/);
   assert.throws(() => selectedBrowserPlan(['--check'], {}), /Missing/);

@@ -105,11 +105,12 @@ Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (
 
 - **Runners**: every job uses as many runners as a release (`--whole-machine` on `browser-suite.mjs` and `smart-check.mjs`). For a commit from before that option, `more-runners.mjs` raises its limits in memory. Without that option, checks run by hand stay at three at a time so that worktrees can share a computer.
 - **Reuse**: a saved pass counts until a file that check used changes. Opening a page saves the whole suite for offline use, which would tie every check to every app. Only the checks in `offlineCopyChecks` (`scripts/test-browsers.mjs`) get an offline copy; in the others, saving never finishes, as on a first visit. Add a check there when it tests offline use or updates. A unit test catches the usual signs of one that is missing.
+- **After a failure**: a pass from before the latest failure on the same code no longer counts, so a second try really runs.
 - **Closest checks first**: a `smart` job starts with up to eight checks that are most specific to the diff, before the timing checks that must run alone (`closestChecks` in `smart-check.mjs`).
 - **Turns**: a job's turn is when it was queued plus how long it should take (`turns.mjs`). Small jobs pass big ones, but only when queued that soon after, so nothing waits forever.
 - **A free computer**: while a second computer is online, big jobs run one at a time, so quick checks do not wait for them. A big job is held for ten minutes at most, so that a slow computer does not hold up the rest.
-- **Passing lane**: when the hub is busy with a longer job, one `quick` at a time runs beside it, in `~/.cache/tuno-verifyd/worktree-passing/`. A free second computer gets five seconds to take it first. It waits for a check that must run alone to end, and then goes through in one turn; the longer job's next such check waits for it. It runs three browser checks at a time, and its typecheck, unit tests and build at low priority.
-- **Restarts**: the queue survives a restart of the hub. A job it was running starts again and reuses the checks that passed; a job on another computer carries on.
+- **Passing lane**: when the hub is busy with a longer job, one `quick` at a time runs beside it, in `~/.cache/tuno-verifyd/worktree-passing/`. A free second computer gets five seconds to take it first. It waits for a check that must run alone to end, and then goes through in one turn; the longer job's next such check waits for it. It runs three browser checks at a time, and its typecheck, unit tests and build at low priority. After 40 minutes it is stopped and says that it ran out of time.
+- **Restarts**: the queue survives a restart of the hub. A job it was running starts again and reuses the checks that passed; a job on another computer carries on. A job that was running during three unexpected stops is given up as failed.
 - **`dev`**: `--watch-dev` looks for new commits even while other jobs run, and queues one `dev-train` in turn. Merges that land meanwhile are covered by the next one.
 - **Failure logs**: the full log of each failed check is kept in `~/.cache/tuno-verifyd/artifacts/<job>/logs/` on the computer that ran it, and served by the hub for its own jobs. The last 60 lines of each failed browser check also appear in the job's log as soon as the check fails.
 
@@ -120,7 +121,7 @@ Three levels, so that working stays fast and nothing reaches tuno.cc unchecked:
 | When | Kind | What it covers |
 | --- | --- | --- |
 | Every commit | `quick` (the default) | Typecheck, related unit tests, build, preview and up to eight closest Chromium checks for what the branch changed since it last passed. No class rehearsals and none of the checks that must run alone. |
-| Once, before merging into `dev` | `smart` | Everything the whole branch can affect, with class rehearsals. |
+| Once, before merging into `dev` | `smart` | Everything the whole branch can affect, with class rehearsals. In Chromium; a change to `src/board` or any stylesheet also runs its closest checks in Firefox. |
 | After merges into `dev`, and before a release | `dev-train` / `full` | Everything, in both engines. `dev-train` is automatic. |
 
 A quick pass can miss a break in a distant part of the app. It is not enough for a merge.
@@ -129,14 +130,14 @@ Commit first, because the daemon tests commits. Then queue with `--wait` as a ba
 
 ## The dashboard
 
-The panel at the top says whether `dev` needs a fix. Below it is what each computer is doing, then every branch with its runs in order, newest on the right: a circle passed, a diamond failed, a small dot was replaced, and the large ones are `smart` and full checks. Press one for its failures, logs and actions. Each branch also says whether `smart` has passed on its newest version that the daemon has seen, which a merge into `dev` needs.
+The panel at the top says whether `dev` needs a fix; only full runs of `dev` count for it. Below it is what each computer is doing, then every branch with its runs in order, newest on the right: a circle passed, a diamond failed, a small dot was stopped or replaced, and the large ones are `smart` and full checks. Press one for its failures, logs and actions. Each branch also says whether `smart` has passed on its newest version that the daemon has seen, which a merge into `dev` needs.
 
 Search takes a branch, commit or check name. Filters, sorting and **Every run** are remembered in that browser. Branches without a run in the last day are folded away until a filter finds them.
 
 ## When a check fails
 
 - **On a branch**: the agent that queued the job fixes it. `--wait` gives it the end of the failed check's log.
-- **On `dev`**: the failed checks run once more by themselves, reusing the passes. A check that passes the second time is listed as unsteady and does not fail the job. More than 20 failures are reported straight away.
+- **On `dev`**: the failed checks run once more by themselves, reusing the passes. A check that passes the second time is listed as unsteady and does not fail the job. One that needed a second try more than once in two weeks is named on the dashboard and in `verify:status`, because that can be a real fault that shows now and then. More than 20 failures are reported straight away.
 - **What still fails** has two buttons in the dashboard. **Start fix thread** starts a T3 thread on a new `fix/dev-…` branch from `dev`, with the failures, the merges since `dev` last passed and the commands that repeat them. It may open a draft pull request and must not merge. **Copy prompt** copies the same text, for a thread that already knows the work.
 - **One thread per problem**: a started thread's link replaces its button, also on later `dev` runs with the same failures, until `dev` passes.
 

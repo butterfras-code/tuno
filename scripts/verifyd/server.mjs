@@ -6,7 +6,7 @@ import { availableParallelism, hostname, totalmem } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
+import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, keepStumbling, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { ownFolder, refuseOtherSites, safeRef, safeSha } from './guard.mjs';
@@ -353,6 +353,7 @@ export function createVerifydServer({
         leaseMs: effectiveLeaseMs,
       },
       lastGreenDev: state.lastGreenDev,
+      stumbling: keepStumbling(state.secondTries, now()),
       activeJob: activeJob ?? remoteRunning[0] ?? null,
       activeJobs: runningJobs,
       queuedJobs: inTurn(state.jobs),
@@ -476,6 +477,20 @@ export function createVerifydServer({
     return supersededJobIds;
   }
 
+  /** Keeps the pass before it, for when this commit fails after all. */
+  function setGreen(stamp) {
+    const { previous, ...last } = state.lastGreenDev ?? {};
+    state.lastGreenDev = { ...stamp, previous: last.sha && last.sha !== stamp.sha ? last : previous ?? null };
+    broadcast('green-dev:updated', state.lastGreenDev);
+  }
+
+  /** An earlier pass no longer counts once a later full run of the same commit fails. */
+  function withdrawGreen(job) {
+    if (!job.sha || state.lastGreenDev?.sha !== job.sha || ![job.kind, job.groupKind].some(kind => ['full', 'dev-train', 'verify-only', 'classroom-only'].includes(kind))) return;
+    state.lastGreenDev = state.lastGreenDev.previous ?? null;
+    broadcast('green-dev:updated', state.lastGreenDev);
+  }
+
   function maybeStampGreenDev(job, outcome) {
     if (job.status !== 'passed') return;
     if (job.groupId && job.groupKind === 'dev-train') {
@@ -489,7 +504,7 @@ export function createVerifydServer({
       const elapsedMs = startTimes.length && endTimes.length
         ? Math.max(0, Math.max(...endTimes) - Math.min(...startTimes))
         : (verifyLeg.elapsedMs ?? 0);
-      state.lastGreenDev = {
+      setGreen({
         sha: verifyLeg.sha || job.sha,
         verifiedAt: new Date(now()).toISOString(),
         elapsedMs,
@@ -497,8 +512,7 @@ export function createVerifydServer({
         previewUrl: verifyLeg.previewUrl || job.previewUrl,
         jobId: verifyLeg.id,
         groupId: job.groupId,
-      };
-      broadcast('green-dev:updated', state.lastGreenDev);
+      });
       return;
     }
 
@@ -506,15 +520,14 @@ export function createVerifydServer({
       outcome?.stampGreenDev === true || (job.kind === 'dev-train' && outcome?.stampGreenDev !== false)
     );
     if (shouldStampGreen) {
-      state.lastGreenDev = {
+      setGreen({
         sha: job.sha,
         verifiedAt: job.finishedAt,
         elapsedMs: job.elapsedMs ?? 0,
         reused: outcome?.reused ?? job.progress?.reused ?? 0,
         previewUrl: job.previewUrl,
         jobId: job.id,
-      };
-      broadcast('green-dev:updated', state.lastGreenDev);
+      });
     }
   }
 
@@ -862,6 +875,11 @@ export function createVerifydServer({
     if (job.status === 'cancelled') return;
     const failing = failedChecks(job);
     if (job.firstFailures && (job.status === 'passed' || failing.length)) job.unsteady = job.firstFailures.filter(name => !failing.includes(name));
+    if (job.unsteady?.length && isDevRun(job)) {
+      countSecondTries(state.secondTries, job.unsteady, now());
+      broadcast('stumbling:updated', keepStumbling(state.secondTries, now()));
+    }
+    if (job.status === 'failed') withdrawGreen(job);
     if (job.status === 'failed') job.fix = knownFix(job, state.jobs, state.lastGreenDev);
   }
 
@@ -870,7 +888,7 @@ export function createVerifydServer({
 
   async function promptFor(job) {
     const merges = isDevRun(job) ? await mergesSince(repoPath, state.lastGreenDev?.sha, job.sha) : [];
-    return fixPrompt(failedParts(job), { baseUrl, lastGreenDev: state.lastGreenDev, merges });
+    return fixPrompt(failedParts(job), { baseUrl, lastGreenDev: state.lastGreenDev, merges, often: keepStumbling(state.secondTries, now()) });
   }
 
   async function startFixThread(job) {
@@ -1626,6 +1644,8 @@ export function createVerifydServer({
   async function close() {
     if (closing) return;
     closing = true;
+    for (const job of state.jobs) if (controllers.has(job.id)) job.interrupted = true;
+    persist();
     if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
     if (keepaliveTimer) { clearInterval(keepaliveTimer); keepaliveTimer = null; }
     if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null; }

@@ -17,6 +17,24 @@ export const failedChecks = job => (job.progress?.failures ?? []).map(item => it
 /** Dev failures run once more before anyone is asked to look. Passes are reused, so only the failures run. */
 export const deservesRerun = job => isDevRun(job) && !job.firstFailures && failedChecks(job).length > 0 && failedChecks(job).length <= MOST_RERUN;
 
+const TWO_WEEKS = 14 * 86_400_000;
+/** A long check runs in parts. Its parts share one tally. */
+const wholeCheck = name => name.replace(/ \(\d+ of \d+\)$/, '');
+
+/** Remembers which checks of dev needed a second try, for two weeks. */
+export function countSecondTries(tally, checks, now) {
+  for (const name of new Set(checks.map(wholeCheck))) (tally[name] ??= []).push(new Date(now).toISOString());
+  for (const [name, times] of Object.entries(tally)) {
+    const recent = times.filter(time => Date.parse(time) > now - TWO_WEEKS);
+    if (recent.length) tally[name] = recent; else delete tally[name];
+  }
+}
+
+/** Checks that needed a second try more than once lately, most often first. */
+export const keepStumbling = (tally, now) => Object.entries(tally)
+  .map(([check, times]) => ({ check, times: times.filter(time => Date.parse(time) > now - TWO_WEEKS).length }))
+  .filter(item => item.times > 1).sort((a, b) => b.times - a.times || a.check.localeCompare(b.check));
+
 /** The thread already working on everything that failed here, unless dev has passed since it started. */
 export function knownFix(job, jobs, lastGreenDev) {
   const failing = failedChecks(job), since = Date.parse(lastGreenDev?.verifiedAt ?? '') || 0;
@@ -44,11 +62,11 @@ function rerunCommands(checks) {
 }
 
 /** Everything an agent needs to start on a failed run. `jobs` are the failed parts of one run. */
-export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [] }) {
+export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [], often = [] }) {
   const [job] = jobs, dev = isDevRun(job), sha = (job.sha ?? '').slice(0, 10);
   const failures = jobs.flatMap(item => item.progress?.failures ?? []);
   const checks = failures.map(item => item.check), commands = rerunCommands(checks);
-  const unsteady = jobs.flatMap(item => item.unsteady ?? []);
+  const unsteady = jobs.flatMap(item => item.unsteady ?? []), again = unsteady.filter(name => often.some(item => item.check === wholeCheck(name))), once = unsteady.filter(name => !again.includes(name));
   const lines = [
     dev ? `The full check of dev failed at ${sha}. Find out why and fix it.` : `The ${job.kind} check of ${job.branch ?? sha} failed at ${sha}. Find out why and fix it on that branch.`,
     '',
@@ -56,7 +74,8 @@ export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [] }) {
     ...checks.map(name => `- ${name}`),
   ];
   if (jobs.some(item => item.firstFailures)) lines.push('', 'These failed twice in a row on the same code, so expect real problems.');
-  if (unsteady.length) lines.push('', `Passed on the second try, so probably timing. Leave these alone: ${unsteady.join(', ')}.`);
+  if (once.length) lines.push('', `Passed on the second try, so probably timing. Leave these alone: ${once.join(', ')}.`);
+  if (again.length) lines.push('', `Passed on the second try, but these keep needing one: ${again.join(', ')}. That can be a real fault that shows now and then. Report what you can tell from the log of the first try.`);
   if (merges.length) lines.push('', `Merged since dev last passed (${lastGreenDev.sha.slice(0, 10)}):`, ...merges.map(line => `- ${line}`));
   lines.push('', 'Full logs:', ...jobs.map(item => `- ${baseUrl}/api/jobs/${item.id}/log?tail=400000`));
   const shown = failures.filter(item => item.tail);
