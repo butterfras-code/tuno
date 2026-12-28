@@ -15,7 +15,7 @@ const archive = manifestRelease.dirty ? '/source.zip' : `/source-${manifestRelea
 const source = community ? archive : `https://github.com/butterfras-code/tuno/tree/${manifestRelease.revision}`;
 if (community) {
   const files = unzipSync(await readFile(new URL('hosted' + source, dist)));
-  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
+  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/watch/index.html', 'src/watch/notes.ts', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
     assert.ok(files[file], `Missing community source: ${file}`);
   }
   const declarations = communityDeclarations();
@@ -69,13 +69,19 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
   console.log(`Release ${release.version} / ${release.build}: checksums, icons, manifest and shared versions passed; source ${release.revision}${release.dirty ? ' (working changes)' : ''}.`);
 }
 
+// Watch has no manifest or offline worker. Its artifacts are separate from the installed apps.
+for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css']) {
+  const bytes = await readFile(new URL('hosted/watch/' + file, dist));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), manifestRelease.watch.checksums[file], file);
+}
+
 const { fonts } = manifestRelease;
 const fontSheet = await readFile(new URL('hosted/' + fonts.path, dist));
 assert.equal(createHash('sha256').update(fontSheet).digest('hex'), fonts.sha256);
 assert.ok(fonts.path.includes(fonts.sha256.slice(0, 16)), 'The shared font name follows its content');
 assert.equal(fontSheet.toString().match(/SIL OPEN FONT LICENSE Version 1\.1/g).length, 2, 'Both font licenses accompany the fonts');
 assert.deepEqual(await readdir(new URL('hosted/fonts/', dist)), [fonts.path.slice(6)]);
-for (const path of ['launcher', 'board/app', 'tune/app', 'notes/app', 'rhythm/app', 'resources/worksheets/app']) {
+for (const path of ['launcher', 'board/app', 'tune/app', 'notes/app', 'rhythm/app', 'resources/worksheets/app', 'watch/watch']) {
   const css = await readFile(new URL(`hosted/${path}.css`, dist), 'utf8');
   assert.ok(css.includes(fonts.path) && !css.includes('data:font/'), `${path}.css must use the shared fonts`);
 }
