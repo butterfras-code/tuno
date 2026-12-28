@@ -50,9 +50,8 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   const dialog = el('dialog','range-picker-dialog'); dialog.id = `${idPrefix}range-picker-dialog`;
   const heading = el('h3','','Select range'); heading.id = `${idPrefix}range-picker-title`; heading.tabIndex = -1;
   dialog.setAttribute('aria-labelledby',heading.id);
-  let entry: (() => boolean) | undefined;
   let opener: HTMLElement | undefined;
-  const trigger = control('Select range',() => { if (!entry?.()) open(); });
+  const trigger = control('Select range',() => open());
   function open() {
     instrumentOnly = false;
     pendingPreset = undefined;
@@ -336,7 +335,6 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   dialog.addEventListener('close',() => { customEditor.closePopovers(); window.removeEventListener('resize',position); (opener ?? trigger).focus(); opener = undefined; own.hidden = true; });
   onUnmount(trigger,() => { window.removeEventListener('resize',position); dialog.close(); });
   return { trigger,dialog,
-    setEntry(fn: () => boolean) { entry = fn; },
     browse(from: HTMLElement, source?: PresetSource) {
       opener = from;
       open();

@@ -3,6 +3,7 @@ import { canonical } from '../../../shared/canonical.ts';
 import { commonName, namedInKey } from './answer-layout.ts';
 import { EmptyCollection, collectionPool, collectionRule, refuseLater, type Collection } from './collection.ts';
 import { diatonic, parsePitch, pitchAt, staffPosition, storable, theoretical, keySignature, keyAccidental, keyName, pitchLabel, chromatic, ledgerPositions, spelling } from './notation.ts';
+import { earlierDefinitions } from './catalog-history.ts';
 import type { Accidental, Clef, KeySignature, SpelledPitch, WrittenPitch } from './notation.ts';
 export type Content = 'lines' | 'spaces' | 'lines-and-spaces';
 export type Policy = 'key-only' | 'sharps' | 'flats' | 'both';
@@ -30,6 +31,8 @@ export const doubled = (name: string) => /[𝄪𝄫]/u.test(name);
 /** The one range that Chromatic Tug is trying out. It has its own place, so it never replaces the student's Custom range,
  * and it is not one of their presets. Only an explicit save makes a preset. */
 export const workingRange = 'custom-tug';
+/** A custom range that came by link or from a class, while Practice or Challenge plays it. It is not kept. */
+export const receivedRange = 'custom-shared-solo';
 /** With an unread range in that place, `freeId` gives it a longer one. */
 export const isWorking = (id: string) => id === workingRange || id === `${workingRange}-local`;
 /** Ranges without a name of their own. They are named by their notes. */
@@ -39,7 +42,7 @@ export function beyondStorage({ key, collection }: PresetSource) {
   return !!key && !!collection && (theoretical(key) || [...collection.include, ...collection.exclude].some(doubled));
 }
 /** Version 1 saved ranges, history, results, links and class messages hold one sharp or flat and at most seven signs.
- * A range with 𝄪 or 𝄫, or in a key past seven signs, needs version 2. It is never sent. `NotesStore.records` says when it is recorded. */
+ * A range with 𝄪 or 𝄫, or in a key past seven signs, needs version 2. `sending.ts` says when one is sent, and `NotesStore.records` says when it is recorded. */
 export function fitsStorage(preset: Preset) {
   return !theoretical(preset.key) && !beyondStorage(preset) && preset.pool.every(p => Math.abs(p.accidental) < 2);
 }
@@ -432,11 +435,20 @@ export function earlierFingerprint(p: Preset, adaptive = false, activity: 'pract
   return earlier && earlier !== p ? fingerprint(earlier, adaptive, activity) : undefined;
 }
 
-// Normalization and link decoding may reconstruct the same preset in a different key order.
+/** A definition without its name, and optionally without its full range. A name is a label, not music.
+ * Normalization and link decoding may reconstruct the same preset in a different key order. */
+const music = ({ name, expansion, ...rest }: Preset, whole = true) => JSON.stringify(canonical(whole ? { ...rest, expansion } : rest));
+/** An earlier definition shows today's name while it still asks for today's notes. With other notes, that name could be wrong. */
+const earlier = earlierDefinitions.map(source => {
+  const preset = normalizePreset(source), today = presets.find(p => p.id === preset.id);
+  return today && music(today, false) === music(preset, false) ? Object.freeze({ ...preset, name: today.name }) : preset;
+});
+/** Every definition that a built-in range has had, today's first. */
+export const catalogDefinitions = (id: string): readonly Preset[] => [...presets, ...earlier].filter(preset => preset.id === id);
+/** The built-in range with exactly this music, from this release or an earlier one. A changed label does not matter. */
 export function matchingCatalogPreset(preset: Preset): Preset | undefined {
-  const builtin = presets.find(item => item.id === preset.id);
-  if (builtin === preset) return builtin;
-  return builtin && JSON.stringify(canonical(builtin)) === JSON.stringify(canonical(preset)) ? builtin : undefined;
+  const known = catalogDefinitions(preset.id);
+  return known.find(item => item === preset) ?? known.find(item => music(item) === music(preset));
 }
 
 export function findPresetSource(id: string | undefined, custom: readonly PresetSource[], first: 'catalog' | 'custom') {

@@ -2,6 +2,7 @@
 // (outlines.js) and travels point by point to the tiger's, so nothing ever fades from one picture to the other.
 import {clamp,curve,hex,ink as line,mix,trace} from '../daisy/ink.js';
 import {alert} from './outlines.js';
+import {CREAM,DEEP,TEAL} from './collar.js';
 const K='#43251f',D=Math.PI/180,N=96,f=v=>Math.round(v*100)/100,f1=v=>Math.round(v*10)/10;
 let serial=0;
 const clip=(d,art)=>{const id='ollie-tiger-c'+serial++;return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${art}</g>`;};
@@ -97,6 +98,11 @@ function beast(cat,{u,o=0,lid=0,tilt=0,lift=0,wag=0,puff=0,}){
   +toe([[[184,431],[178,442],[186,455]],[[201,432],[195,443],[201,455]],[[215,436],[211,444],[215,455]]],tt(184,432,26,[-12,3,18]));
  const sh=poly(smooth(pt([[178,262],[182,240],[204,226],[246,224],[272,238],[270,268],[200,276]],[[180,252],[186,220],[226,214],[272,226],[280,268],[262,300],[200,300]])));
  const shoulder=P(sh,`url(#ollie-tiger-Body)`)+ink([[242,288],[222,280],[204,288]],[[278,236],[274,268],[250,300]],[7,7,1],[15,12,1],blk)+ink([[262,226],[246,240],[222,254]],[[252,214],[244,240],[224,262]],[4,8,1],[14,12,1],blk);
+ // --- his collar, let out as far as it goes
+ const disc=(x,y,r,q)=>Array.from({length:24},(_,i)=>[x+r*Math.sin(i*Math.PI/12),y-q*Math.cos(i*Math.PI/12)]);
+ const band=poly(go('collar',()=>pathOf(cat,'Chest-Collar-band'),()=>smooth([[102,232],[130,282],[186,298],[242,272],[292,204],[308,220],[260,298],[190,327],[118,311],[92,256]])));
+ const tagD=poly(go('tag',()=>pathOf(cat,'Chest-Collar-tag'),()=>disc(180,346,25,25))),letter=poly(go('letter',()=>pathOf(cat,'Chest-Collar-letter'),()=>disc(180,346,9,13)));
+ const collar=P(band,TEAL)+edge(band)+P(tagD,CREAM)+edge(tagD)+`<path d="${letter}" fill="none" stroke="${DEEP}" stroke-width="${f(w(4.2,6))}"/>`;
  // --- head
  const Mf=matOf(cat,'Head-Far-ear'),Mn=matOf(cat,'Head-Near-ear');
  const ear=(n,M,...e)=>{const s=poly(go(n+'s',()=>ap(M,pathOf(cat,`Head-${n}-ear-Shell`)),()=>smooth(earPts(...e,SHELL)))),l=poly(go(n+'l',()=>ap(M,pathOf(cat,`Head-${n}-ear-Lining`)),()=>smooth(earPts(...e,LIN))));return P(s,c('#a87049','#2f1a17'))+P(l,c('#eba586','#fff3dc'))+S(earPts(...e,PINK),'#d79a7e',v)+edge(s);};
@@ -139,7 +145,7 @@ function beast(cat,{u,o=0,lid=0,tilt=0,lift=0,wag=0,puff=0,}){
   +wk.map(([a,b])=>line(trace(pt(a,b),false,6),[w(2.6,4.4),w(2.4,3.6),1],'#a8795a',true)+line(trace(pt(a,b),false,6),[w(1.8,3),w(1.6,2.4),.6],'#fffaf0',true)).join('');
  const Mc=matOf(cat,'Head'),rad=(5+tilt)*D,cc=Math.cos(rad),ss=Math.sin(rad),Mt=mul([cc,ss,-ss,cc,190-cc*190+ss*220,220-ss*190-cc*220],[1,0,0,1,0,-14-lift]),M=Mc.map((z,i)=>f(mix(z,Mt[i],u)*1000)/1000);
  const s=w(1,1.93),X=w(130,-62),Y=450-450*w(1,1.93)+w(0,28);
- return `<g transform="translate(${f(X)} ${f(Y)}) scale(${f(s*100)/100})">`+`<defs>${defs}</defs><ellipse cx="${f(w(232,270))}" cy="451" rx="${f(w(190,250))}" ry="17" fill="#8d4e27" opacity=".2"/>`+tailBack+P(haunchFar,`url(#ollie-tiger-Far)`)+edge(haunchFar)+body+farLeg+foot+haunch+nearLeg+shoulder+shown(v<.5,clip(torso,P(poly(chestP.map(([x,y])=>[x,170+(y-170)*mix(1,.42,clamp(v/.5))])),white)))+tailFront+`<g transform="matrix(${M.join(' ')})">${head}</g></g>`;}
+ return `<g transform="translate(${f(X)} ${f(Y)}) scale(${f(s*100)/100})">`+`<defs>${defs}</defs><ellipse cx="${f(w(232,270))}" cy="451" rx="${f(w(190,250))}" ry="17" fill="#8d4e27" opacity=".2"/>`+tailBack+P(haunchFar,`url(#ollie-tiger-Far)`)+edge(haunchFar)+body+farLeg+foot+haunch+nearLeg+shoulder+shown(v<.5,clip(torso,P(poly(chestP.map(([x,y])=>[x,170+(y-170)*mix(1,.42,clamp(v/.5))])),white)))+tailFront+collar+`<g transform="matrix(${M.join(' ')})">${head}</g></g>`;}
 
 let paired=false;
 /** Ollie on his way to the tiger and back. `cat` is the outline set he starts from. */

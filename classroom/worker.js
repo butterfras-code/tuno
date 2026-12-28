@@ -7,14 +7,15 @@ import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.t
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
 import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
 import { degrees, syllables } from '../src/apps/tunotes/domain/solfege.ts';
-import { classNotes, notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { toolAdapter } from '../src/shared/sharing/tools.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { craftPuzzleTotal, rhythmCraftAdapter } from '../src/apps/rhythm-craft/sharing.ts';
 import { evaluateAnswer } from '../src/music/counting/answer.ts';
 import { buildCountingPlan } from '../src/music/counting/plan.ts';
-import { record, requireSendable } from '../src/shared/sharing/activity-link.ts';
+import { requireClassSendable, sentFormats } from '../src/shared/classroom/class-sending.ts';
+import { record } from '../src/shared/sharing/activity-link.ts';
 import { measurePalette } from '../src/apps/count-writing/palette.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -214,7 +215,7 @@ export class Room {
     return {
       role: actor.role, now: Date.now(), exercise: null, round: s.round, open: teacher && s.open, deadline: null,
       classMode: {
-        supportsRelay: true, supportsStudentStatus: true, reads: classFormats, held: { mode: demo ? demo.activity : s.mode, ...(teacher && s.collective ? { collective: true } : {}) },
+        supportsRelay: true, supportsStudentStatus: true, reads: classFormats, ...(teacher ? { sends: sentFormats() } : {}), held: { mode: demo ? demo.activity : s.mode, ...(teacher && s.collective ? { collective: true } : {}) },
         mode: teacher || launching ? s.mode : 'lobby', collective: false, revealed: false, activeMs: 0,
         // Someone who cannot join in yet can still practice, whatever the lobby setting is.
         paused: s.paused, remainingMs: null, warmup: teacher ? s.warmup : true, showJoin: teacher ? !!s.showJoin : !launching,
@@ -239,7 +240,7 @@ export class Room {
       prompt = actor.role === 'teacher' || s.revealed ? s.prompt : notation;
     }
     if (s.suite) common.classMode = {
-      supportsRelay: true, supportsStudentStatus: true, reads: classFormats, ...(s.relay ? { relay: relayView(s.relay, actor, held) } : {}),
+      supportsRelay: true, supportsStudentStatus: true, reads: classFormats, ...(actor.role === 'teacher' ? { sends: sentFormats() } : {}), ...(s.relay ? { relay: relayView(s.relay, actor, held) } : {}),
       collective: s.collective, prompt, revealed: s.revealed,
       activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
       showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
@@ -434,7 +435,8 @@ export class Room {
         requireValue(s.collective && !s.paused);
         let response = cmd.answer;
         if (cmd.action === 'noteAnswer') {
-          requireValue(s.mode === 'practice' && cmd.prompt === s.prompt.id && typeof response === 'string' && (s.settings.solfege ? (s.settings.solfege === 'movable' ? syllables : degrees).includes(response) : /^[A-G][♯♭]?$/.test(response)));
+          requireValue(s.mode === 'practice' && cmd.prompt === s.prompt.id && typeof response === 'string' && (s.settings.solfege ? (s.settings.solfege === 'movable' ? syllables : degrees).includes(response) : /^[A-G][♯♭]?$/.test(response) ||
+            s.settings.ranges?.[0].source.collection?.version === 2 && /^[A-G][𝄪𝄫]$/u.test(response)));
         } else {
           requireValue(s.mode === 'challenge');
           response = record(cmd.result,['range','attempts','correct','score','qualified','end','activeMs']);
@@ -514,7 +516,9 @@ export class Room {
       if ((s.mode ?? 'rhythm') !== 'rhythm') requireValue(['pause','resume','warmup','launch','end','endRound','joinInfo','nextNote','revealNote','projectorDemo','clearProjectorDemo'].includes(cmd.action));
       switch (cmd.action) {
         case 'projectorDemo':
-          requireValue(s.suite);
+          requireValue(s.suite && Object.hasOwn(classActivities, cmd.activity));
+          try { requireClassSendable(cmd.activity, cmd.settings); }
+          catch (error) { ws.send(JSON.stringify({ error: error.message })); return; }
           s.projectorDemo = { ...validateProjectorDemo(cmd.activity, cmd.settings), id: crypto.randomUUID() };
           audience = actor => actor.role !== 'student';
           break;
@@ -621,7 +625,8 @@ export class Room {
           } else if (cmd.action === 'launch') {
             requireValue(s.suite && (!s.open || cmd.closeCurrent === true));
             requireValue(Object.hasOwn(classActivities, cmd.activity));
-            requireSendable(cmd.settings);
+            try { requireClassSendable(cmd.activity, cmd.settings); }
+            catch (error) { ws.send(JSON.stringify({ error: error.message })); return; }
             const activity = classActivities[cmd.activity];
             if (activity.personalRanges) requireValue(['personal','assigned'].includes(cmd.rangePolicy));
             switch (activity.kind) {
@@ -644,7 +649,7 @@ export class Room {
                 break;
               }
               case 'notes': {
-                const settings = classNotes(notesAdapter.validate(cmd.settings));
+                const settings = notesAdapter.validate(cmd.settings);
                 requireValue(settings.mode === cmd.activity);
                 Object.assign(s, newRound(null, cmd.activity), { settings, rangePolicy: cmd.rangePolicy });
                 if (cmd.collective === true) {

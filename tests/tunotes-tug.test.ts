@@ -15,7 +15,7 @@ import { hasNameButton, normalizePreset, runningPreset, clefs, playablePreset, p
 import { emptySnapshot, parseBackup } from '../src/apps/tunotes/persistence/store.ts';
 import { captureRange, validateRange, notesAdapter, type NotesActivity } from '../src/apps/tunotes/sharing.ts';
 
-import { activityUrl } from '../src/shared/sharing/activity-link.ts';
+import { activityUrl, readActivityLink } from '../src/shared/sharing/activity-link.ts';
 import {
   starts,
   bounds,
@@ -182,7 +182,7 @@ test('use existing instrument starters and compatible input', () => {
   assert.equal(startingPreset('vocal-tenor').clef, 'treble-8');
 });
 
-test('Practice and Challenge links refuse octave-wide edits and reject altered pools', async () => {
+test('Practice and Challenge links carry octave-wide edits and reject altered pools', async () => {
   const edited = resolve({ ...initial, size: 22, rule: { ...initial.rule, include: ['F♯', 'B'], exclude: ['G'] } });
   const range = captureRange(edited, true, true);
   for (const mode of ['practice', 'challenge'] as const) {
@@ -194,7 +194,8 @@ test('Practice and Challenge links refuse octave-wide edits and reject altered p
       rules: defaultTimed,
       format: 'turns',
     };
-    await assert.rejects(activityUrl('https://tuno.cc/notes/', notesAdapter, value), /can’t be sent/);
+    const back = await readActivityLink(await activityUrl('https://tuno.cc/notes/', notesAdapter, value), notesAdapter);
+    assert.ok(back.kind === 'loaded'); assert.deepEqual(back.value.ranges[0]!.pool, edited.pool.map(pitchLabel));
     assert.throws(() => notesAdapter.validate({ ...value, ranges: [{ ...range, pool: range.pool.slice(1) }] }));
   }
 });

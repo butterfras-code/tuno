@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { notesMode, expandRange as openRange, startPractice } from './notes-setup-helpers.mjs';
+import { notesMode, openRange, startPractice } from './notes-setup-helpers.mjs';
 
 const expected = process.argv[2]; assert.ok(['open', 'closed'].includes(expected), 'Say which one to expect: open or closed.');
 const host = process.env.TUNO_URL ? undefined : await hostBuild(), site = process.env.TUNO_URL ?? host.url;
@@ -18,8 +18,8 @@ try {
         const page = await browser.newPage(), errors = []; page.setDefaultTimeout(15000); page.on('pageerror', error => errors.push(error.message));
         await page.goto(new URL('/notes/' + query, site).href); await notesMode(page, 'Practice');
         if (expected === 'open') await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' });
-        await openRange(page);
-        assert.equal(await page.locator('.chromatic-tug:modal').count(), expected === 'open' ? 1 : 0); assert.equal(await page.locator('.range-picker-dialog[open]').count(), expected === 'open' ? 0 : 1);
+        assert.equal(await page.locator('.tug-inline:visible').count(), expected === 'open' ? 1 : 0);
+        await openRange(page); await page.locator('.range-picker-dialog[open]').waitFor();
         await page.keyboard.press('Escape'); await startPractice(page); await page.keyboard.press('c');
         await page.getByRole('button', { name: 'Finish', exact: true }).click(); await page.locator(expected === 'open' ? '.tug-outro[open]' : '.practice-results:visible').first().waitFor();
         assert.equal(await page.locator('.tug-outro').count(), expected === 'open' ? 1 : 0); assert.deepEqual(errors, []); await page.close();

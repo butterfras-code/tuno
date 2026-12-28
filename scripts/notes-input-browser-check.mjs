@@ -177,7 +177,7 @@ try {
     await touch.waitForFunction(() => document.querySelector('.answer[data-letter="B"][data-accidental="-1"]').getAttribute('aria-disabled') === 'false',null,{timeout:3000});
     await touch.getByRole('button',{name:'Finish',exact:true}).first().tap(); await practiceResult(touch, 'Edit setup').tap();
     await setPacing(touch,'Normal');
-    assert.ok(await touch.getByRole('button',{name:await touch.locator('.tug-inline:visible').count() ? 'Expand notes' : 'Change notes',exact:true}).isVisible());
+    assert.ok(await touch.getByRole('button',{name:await touch.locator('.tug-inline:visible').count() ? 'Presets and Custom' : 'Change notes',exact:true}).isVisible());
     await startPractice(touch,{returning:true});
     await count(touch,0);
     from=await center(button(touch,'B')); to=await center(button(touch,'B',-1));

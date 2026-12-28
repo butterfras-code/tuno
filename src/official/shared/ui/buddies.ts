@@ -1,6 +1,7 @@
 import { portraitUno } from './uno/index.js';
 import * as daisyStills from './daisy/stills.js';
 import * as trooperStills from './trooper/stills.js';
+import { pack } from './classic-pack/index.ts';
 import type { Buddy } from '../../../shared/theme/buddy.ts';
 import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
@@ -68,21 +69,26 @@ export function welcome(id:Friend, flat:boolean):Drawing {
   return art;
 }
 
+// Head and shoulders of each Classic buddy, for the picker.
+const busts:Record<Buddy,string> = {
+  Uno:'36 14 220 220', Percy:'4 6 248 248', Trooper:'44 14 212 212', Daisy:'42 0 228 228', Ollie:'24 10 208 208',
+};
 export function portrait(id:Buddy, crop=false) {
   const family = buddyFamily(getTheme());
   const key = family+id+crop;
   if (!cache.has(key)) {
-    const flat = family==='classic';
-    if(id==='Uno'){
-      const image=portraitUno(flat,crop); cache.set(key,image); return image;
+    if(family==='classic'){
+      const image=pack[id].portrait(crop?busts[id]:undefined); cache.set(key,image); return image;
     }
-    if((id==='Trooper' || id==='Daisy') && !flat){
+    if(id==='Uno'){
+      const image=portraitUno(crop); cache.set(key,image); return image;
+    }
+    if(id==='Trooper' || id==='Daisy'){
       const image='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(crop?stills[id].picker():stills[id].welcome());
       cache.set(key,image); return image;
     }
-    const {root} = id==='Trooper' || id==='Daisy' ? welcome(id,true) : welcome(id,flat);
-    if (crop && id==='Ollie') root.setAttribute('viewBox',flat?'25 20 310 310':'25 -7 285 285');
-    else if (crop) root.setAttribute('viewBox',flat ? '27 -6 222 222' : '0 -2 390 390');
+    const {root} = welcome(id,false);
+    if (crop) root.setAttribute('viewBox',id==='Ollie' ? '25 -7 285 285' : '0 -2 390 390');
     cache.set(key,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(root)));
   }
   return cache.get(key)!;

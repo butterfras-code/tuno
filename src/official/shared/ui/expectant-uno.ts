@@ -1,6 +1,6 @@
 import { getBuddy, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
 import { portrait } from './buddies.ts';
-import { resting } from './buddy-pose.ts';
+import { pack as classicPack } from './classic-pack/index.ts';
 import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
 import { sleepingOllie } from './ollie/index.js';
 import { performer, portraitUno } from './uno/index.js';
@@ -20,14 +20,15 @@ const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:per
 const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
- if (id==='Uno') return portraitUno(classic,false,true);
- if (id==='Ollie') return sleepingOllie(classic);
- const asleep = classic ? undefined : naps[id];
+ if (classic) return classicPack[id].nap();
+ if (id==='Uno') return portraitUno(false,true);
+ if (id==='Ollie') return sleepingOllie(false);
+ const asleep = naps[id];
  if (asleep) return napImages[id] ??= 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(asleep());
- return classic ? resting[id] : portrait(id);
+ return portrait(id);
 }
 
-// Other buddies and the Classic Yard Guard bark still use this coordinate space.
+// Storybook Ollie still uses this coordinate space.
 function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  const svg=new DOMParser().parseFromString(sitting,'image/svg+xml').documentElement;
  svg.setAttribute('viewBox','505 427 540 540');
@@ -67,11 +68,8 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  return {head,tail,root:svg,...animate};
 }
 
-/** Whether this buddy has a live Storybook figure, so a result picture can be taken from it. */
-export const hasFigure=(id:Buddy)=>id in companions;
-
-/** Whether this buddy has a Storybook watch of their own for Yard Guard. */
-export const standsWatch=(id:Buddy)=>id in guards;
+/** Whether this buddy has a live figure in the look showing now, so a result picture can be taken from it. */
+export const hasFigure=(id:Buddy)=>getTheme()==='classic' || id in companions;
 
 // How a page frames each drawing as a bust, in fractions of the drawing's own square. `head` is the middle of the
 // head and `ground` is under the feet, asleep. `rise` is how far sitting pretty lifts the head. `awake` and `asleep`
@@ -79,11 +77,11 @@ export const standsWatch=(id:Buddy)=>id in guards;
 // `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
 type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
- Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.47,.29],ground:[.5,.93],rise:.05,awake:2.1,asleep:1.15}},
- Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2,reach:.545},classic:{head:[.45,.33],ground:[.5,.93],rise:.01,awake:1.35,asleep:1.05}},
- Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48,reach:.465},classic:{head:[.5,.33],ground:[.55,.935],rise:.01,awake:1.65,asleep:.95}},
- Daisy:{storybook:{head:[.604,.242],ground:[.506,.955],rise:.01,awake:2.2,asleep:1.3},classic:{head:[.51,.4],ground:[.5,.93],rise:.03,awake:1.35,asleep:.95}},
- Ollie:{storybook:{head:[.385,.26],ground:[.49,.74],rise:.02,awake:1.65,asleep:1.1},classic:{head:[.41,.33],ground:[.5,.745],rise:.02,awake:1.4,asleep:1.1}},
+ Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.453,.358],ground:[.5,.847],rise:.03,awake:2.1,asleep:1.35}},
+ Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2,reach:.545},classic:{head:[.41,.358],ground:[.5,.847],rise:.03,awake:2,asleep:1.35,reach:.5}},
+ Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48,reach:.465},classic:{head:[.482,.358],ground:[.5,.847],rise:.02,awake:2.1,asleep:1.35}},
+ Daisy:{storybook:{head:[.604,.242],ground:[.506,.955],rise:.01,awake:2.2,asleep:1.3},classic:{head:[.474,.337],ground:[.5,.847],rise:.02,awake:2.05,asleep:1.35}},
+ Ollie:{storybook:{head:[.385,.26],ground:[.49,.74],rise:.02,awake:1.65,asleep:1.1},classic:{head:[.426,.387],ground:[.5,.847],rise:.02,awake:2.1,asleep:1.35}},
 };
 
 let sequence=0;
@@ -131,24 +129,25 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    const center=transfer ? stage.querySelector<SVGGElement>('.treat > g')?.getScreenCTM() : null;
    const point=center ? new DOMPoint().matrixTransform(center) : undefined;
    stage.dataset.buddy=id;
-   // A companion performs in Storybook. Uno has a Classic rig too. The others share the pack drawing.
-   const story = flat ? undefined : companions[id];
-   const watch = flat ? undefined : guards[id];
-   if(who!==id){uno?.dispose();uno=undefined;guard?.dispose();guard=undefined}
+   // Everyone performs in Classic. In Storybook, Ollie still has a drawing of his own.
+   const live = flat || id in companions;
+   // Percy has no Storybook watch yet, so he guards the yard in Classic.
+   const watch = (flat ? undefined : guards[id]) ?? classicPack[id];
+   if(who!==id || classic!==flat && scene==='guard'){uno?.dispose();uno=undefined;guard?.dispose();guard=undefined}
    who=id;
    stage.dataset.pose=current;
-   if(watch && scene==='guard'){
+   if(scene==='guard'){
      // They have their own watch pose, bark and way home. The game still sends the same cues.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
      guard??=watchdog(stage,reduced,watch,()=>redrawn());
      if(current!=='idle')guard.pose(current);
-   }else if((id==='Uno' || story) && scene!=='guard'){
+   }else if(live){
      // These rigs draw sleep in their SVG. Only the pack needs a separate image.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
      if(!uno){
-       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner',companions[id],()=>redrawn());
+       uno=performer(stage,flat,reduced,scene==='board',scene==='tuner',{classic:classicPack[id].companion,story:companions[id]},()=>redrawn());
        uno.play(current,!transfer,rewardInFlight,elapsed,point);
      }else if(classic!==flat)uno.theme(flat);
    }else{
@@ -173,7 +172,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get head(){return parts().head},
    get tail(){return parts().tail},
    get svg(){return parts().root},
-   /** Yard Guard only, and only while the Storybook drawing is showing. */
+   /** Yard Guard only. */
    get guard(){return guard},
    /** Acts only this buddy has, whatever the theme. */
    get specials(){return specials[who!]},
@@ -201,9 +200,9 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    },
    /** How to frame the drawing showing now. */
    get seat(){return seats[who!][classic ? 'classic' : 'storybook']},
-   /** Between greetings Storybook Uno, Trooper and Daisy live a quiet minute. Everyone else naps, and Percy goes on breathing. */
+   /** Between greetings Storybook Uno, Trooper and Daisy live a quiet minute. Everyone else naps, and all but Storybook Ollie go on breathing. */
    settle(instant=false){
-     if(!uno || classic){this.pose('sleep',instant);return}
+     if(!uno){this.pose('sleep',instant);return}
      if(current==='idle')return;
      current='idle';rewardInFlight=undefined;
      stage.dataset.pose='idle';

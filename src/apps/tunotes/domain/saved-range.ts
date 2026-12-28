@@ -1,7 +1,8 @@
-/** Saved ranges from this device: version 1 through `normalizePreset`, and version 2, which also holds keys past seven signs, 𝄪 and 𝄫.
+/** Ranges with individual note choices: version 1 through `normalizePreset`, and version 2, which also holds keys past seven signs, 𝄪 and 𝄫.
  *
- * `storedForm` is the only writer. Links, class messages and the class server keep `normalizePreset`,
- * so do not import this file in anything they use. The specification is docs/architecture/range-collections.md#version-2.
+ * `storedForm` is the only writer. `sharing.ts` uses both for Practice and Challenge in links and class messages, so the
+ * class server contains this file. Keep it free of anything that saves work. Games keep `normalizePreset`.
+ * The specification is docs/architecture/range-collections.md#version-2.
  */
 import { collectionPool, collectionVersion, EmptyCollection, step, type Collection } from './collection.ts';
 import { chromatic, diatonic, letters, majorKey, parsePitch, parseSpelledPitch, parseSpelling, pitchCode, pitchLabel, theoretical, type Clef } from './notation.ts';

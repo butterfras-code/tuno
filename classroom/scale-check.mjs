@@ -1,8 +1,9 @@
 // What one class costs: messages, bytes, database rows and class server time for 1, 32 and 64 students.
 // Starts its own local class servers and takes about a minute. Never contacts a hosted room.
 //
-//   npm run build:official && node classroom/scale-check.mjs [--students 1,32,64] [--json <file>]
+//   npm run build:official && node classroom/scale-check.mjs [--students 1,32,64] [--range largest] [--json <file>]
 //
+// `--range largest` sends four octaves with both names of every black key, an octave more than the largest size on Chromatic Tug's ruler.
 // Counts are exact for this script. Milliseconds are from this computer and only show how work grows.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -14,13 +15,16 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import WebSocket from 'ws';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
-import { spelling } from '../src/apps/tunotes/domain/notation.ts';
-import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
+import { keySignature, spelling } from '../src/apps/tunotes/domain/notation.ts';
+import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
 import { classFormats, formatsParam } from '../src/shared/classroom/formats.ts';
 
-const { values: options } = parseArgs({ options: { students: { type: 'string', default: '1,32,64' }, json: { type: 'string' } } });
+const { values: options } = parseArgs({ options: { students: { type: 'string', default: '1,32,64' }, range: { type: 'string', default: 'starter' }, json: { type: 'string' } } });
+assert.ok(['starter', 'largest'].includes(options.range), 'Choose starter or largest.');
+const preset = options.range === 'starter' ? defaultPreset : normalizePreset({ id: 'custom-largest', name: 'Largest', clef: 'bass', range: ['C2', 'C6'], content: 'lines-and-spaces', key: keySignature('C'), accidentals: 'key-only',
+  collection: { version: 1, linked: true, bulk: [-1, 0, 1], include: [], exclude: [] } });
 const here = import.meta.dirname, relaySeconds = 24;
 const bytes = text => Buffer.byteLength(text);
 const freePort = () => new Promise(resolve => { const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
@@ -85,7 +89,7 @@ async function measure(students) {
   }
   const everyone = () => [teacher, wall, ...class_], round = () => teacher.view.round;
   const launch = async message => { const before = round(); teacher.send('launch', { closeCurrent: !!teacher.view.open, ...message }); await until(() => round() !== before && everyone().every(page => page.view.round === round()), 'the launch'); };
-  const notes = mode => ({ activity: mode, rangePolicy: 'assigned', settings: { mode, ranges: [captureRange(defaultPreset, false, false)], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' } });
+  const notes = mode => ({ activity: mode, rangePolicy: 'assigned', settings: { mode, ranges: [captureRange(preset, false, false)], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' } });
   const status = async value => { for (const page of class_) page.send('studentStatus', { status: value }); await until(() => teacher.view.roster.every(seat => seat.readiness === value), value); };
   const quiet = async () => { let seen; do { seen = total.out; await delay(80); } while (seen !== total.out); };
 
@@ -115,8 +119,8 @@ async function measure(students) {
     class_ = await Promise.all(class_.map(page => connect('student', page.token))); await until(() => teacher.view.roster.every(seat => seat.connected), 'the return');
   });
   if (students > 1) {
-    await launch({ activity: 'hot-dog', collective: true, rangePolicy: 'personal', settings: { players: 2, seats: [{ ...gameNotes(defaultPreset, 'names'), instrument: '' }], showKeySignature: false, speed: 'Steady' } });
-    for (const page of class_) page.send('relayReady', { range: gameNotes(defaultPreset, 'names') });
+    await launch({ activity: 'hot-dog', collective: true, rangePolicy: 'personal', settings: { players: 2, seats: [{ ...gameNotes(preset, 'names'), instrument: '' }], showKeySignature: false, speed: 'Steady' } });
+    for (const page of class_) page.send('relayReady', { range: gameNotes(preset, 'names') });
     await until(() => teacher.view.classMode.relay.ready.length === students, 'everyone ready');
     class_.forEach((page, index) => { page.heard = view => {
       const relay = view.classMode.relay, key = `${relay?.self?.status}/${relay?.self?.prompt}`;
@@ -150,5 +154,5 @@ const estimate = Object.fromEntries(results.map(({ students, rows }) => {
 }));
 console.log('\nEstimate for a busy 45-minute lesson: 6 launches with a full reconnect each, 10 live notes, 2 live Challenges and a 5-minute relay'); console.table(estimate);
 const file = path.resolve(here, options.json ?? '../dist/validation/class-scale.json'); mkdirSync(path.dirname(file), { recursive: true });
-writeFileSync(file, JSON.stringify({ relaySeconds, results, estimate }, null, 1) + '\n'); console.log(`\n${file} · ${Math.round((Date.now() - started) / 1000)} s`);
+writeFileSync(file, JSON.stringify({ relaySeconds, range: options.range, results, estimate }, null, 1) + '\n'); console.log(`\n${file} · ${Math.round((Date.now() - started) / 1000)} s`);
 process.exit(0);

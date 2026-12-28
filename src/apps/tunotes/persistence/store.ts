@@ -15,7 +15,7 @@ import { Challenge, validateRules } from '../engine/challenge.ts';
 import type { ChallengeRules, ChallengeEnd } from '../engine/challenge.ts';
 import { ALGORITHM_VERSION, activePool, expansionPlan } from '../engine/adaptive.ts';
 import type { Learning } from '../engine/adaptive.ts';
-import { fitsStorage, catalogInstrumentId, normalizePreset, presets, isWorking, unnamed, earlierFingerprint, fingerprint } from '../domain/presets.ts';
+import { fitsStorage, catalogDefinitions, catalogInstrumentId, normalizePreset, presets, isWorking, unnamed, earlierFingerprint, fingerprint } from '../domain/presets.ts';
 import type { PresetSource, Preset } from '../domain/presets.ts';
 import { isVersion2, readVersion2, writtenContext } from '../domain/saved-range.ts';
 import { chromatic, keySignature, keyName, parsePitch, parseSpelledPitch, pitchCode, pitchLabel, letters } from '../domain/notation.ts';
@@ -140,15 +140,18 @@ function history(value: unknown, validPresets: Set<string>, version: number): Co
   const fp = validateContext(string(c.fingerprint,10000),validPresets);
   if (!c.notes || typeof c.notes !== 'object' || Array.isArray(c.notes)) fail('Invalid note history.');
   const parts = JSON.parse(fp);
-  const builtin = presets.find(preset => fingerprint(preset,true,parts[6]) === fp);
+  // The full range may have changed since. Progress toward each one that this built-in range has had stays readable.
+  const known = catalogDefinitions(parts[0]).filter(preset => fingerprint(preset,true,parts[6]) === fp);
+  const steps = Math.max(0,...known.map(preset => expansionPlan(preset).length));
   let learning: Learning | undefined;
   if (c.learning !== undefined) {
     const state = object(c.learning,['algorithmVersion','expansionCount']);
     learning = { algorithmVersion: integer(state.algorithmVersion,1), expansionCount: integer(state.expansionCount,0,189) };
     if (parts[7] !== true) fail('Learning state requires adaptation.');
-    if (learning.algorithmVersion === ALGORITHM_VERSION && learning.expansionCount > (builtin ? expansionPlan(builtin).length : 0)) fail('Expansion exceeds approved bounds.');
+    if (learning.algorithmVersion === ALGORITHM_VERSION && learning.expansionCount > steps) fail('Expansion exceeds approved bounds.');
   }
-  const allowed: string[] = builtin ? activePool(builtin,learning && learning.algorithmVersion !== ALGORITHM_VERSION ? { algorithmVersion: ALGORITHM_VERSION, expansionCount: expansionPlan(builtin).length } : learning).map(pitchLabel) : parts[5];
+  const reached = learning && learning.algorithmVersion !== ALGORITHM_VERSION ? { algorithmVersion: ALGORITHM_VERSION, expansionCount: steps } : learning;
+  const allowed: string[] = known.length ? known.flatMap(preset => activePool(preset,reached).map(pitchLabel)) : parts[5];
   const entries = Object.entries(c.notes); if (entries.length > contextNotes[parts[1] as 1 | 2]) fail('Too many tracked pitches.');
   const notes: Record<string,Observation[]> = {};
   for (const [label, records] of entries) {

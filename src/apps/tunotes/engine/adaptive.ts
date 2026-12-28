@@ -59,6 +59,15 @@ export function activePool(preset: Preset, learning?: Learning, canAnswer = anyN
   const count = learning?.algorithmVersion === ALGORITHM_VERSION ? Math.min(plan.length,Math.max(0,learning.expansionCount)) : 0;
   return [...preset.pool, ...plan.slice(0,count).flat().filter(canAnswer)];
 }
+/** Saved progress may count steps toward a full range that has since become smaller. Notes past the new limit wait in
+ * the history. The other direction does not run ahead to fill their steps: it keeps only what the student has met. */
+export function fittingLearning(preset: Preset, notes: NoteHistory, learning: Learning): Learning {
+  const plan = expansionPlan(preset), within = new Set([...preset.pool, ...plan.flat()].map(pitchLabel));
+  if (learning.algorithmVersion !== ALGORITHM_VERSION || !Object.keys(notes).some(label => !within.has(label))) return learning;
+  let count = Math.min(plan.length, learning.expansionCount);
+  while (count && !plan[count - 1]!.some(pitch => notes[pitchLabel(pitch)]?.length)) count--;
+  return { ...learning, expansionCount: count };
+}
 /** The next step with a note to add. The saved count passes over the steps between, so it still counts steps of the full plan. */
 function nextStep(preset: Preset, expansionCount: number, canAnswer: CanAnswer) {
   const plan = expansionPlan(preset);

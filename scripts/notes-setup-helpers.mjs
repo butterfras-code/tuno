@@ -1,6 +1,17 @@
 import { presets, stringInstruments } from '../src/apps/tunotes/domain/presets.ts';
 import { keyAccidental, majorKey, parseSpelling, pitchAt, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { waitNotesSaved } from './notes-storage-helpers.mjs';
+import { activityUrl } from '../src/shared/sharing/activity-link.ts';
+import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
+/** The introduction to new notes, as a shared activity opens it. A student's own setup already names every note. */
+export async function openIntro(page, base, id = 'treble-lines-and-spaces', { signature = false } = {}) {
+  await page.goto(await activityUrl(new URL('/notes/', base).href, notesAdapter, {
+    mode:'practice', ranges:[captureRange(presets.find(p => p.id === id), false, signature)], pace:'instant', intro:true, rules:defaultTimed, format:'turns',
+  }));
+  await page.locator('#notes-practice .start-split-main').click();
+  await page.locator('.note-preview').waitFor();
+}
 export const rangeDialog = page => page.locator('.range-picker-dialog[open]');
 /** Whether Chromatic Tug is on the setup screen. The page counts as loaded a moment before tuNotes draws it, so wait for that first. */
 export async function tugOnScreen(page) {
@@ -32,25 +43,50 @@ export async function openRange(page) {
   if (await rangeDialog(page).isVisible()) return;
   const toolbar = page.locator('.activity-setup-toolbar:visible');
   await toolbar.waitFor();
-  if (!await toolbar.getByRole('button',{name:/^Expand notes(?: — .+)?$/}).count()) return expandRange(page);
-  await page.locator('.tug-inline:visible .tug-presets').click();
+  const presets = page.locator('.tug-inline:visible .tug-presets');
+  if (!await presets.count()) { await toolbar.getByRole('button',{name:/^(?:Choose Notes|Change notes)(?: — .+)?$/}).click(); return; }
+  await presets.click();
   const dialog = rangeDialog(page);
   for (let i=0; i<2 && await dialog.getAttribute('data-screen') !== 'home'; i++)
     await dialog.getByRole('button',{name:/^Back to /}).click();
   await dialog.locator('.range-picker-home').waitFor();
 }
-export async function expandRange(page) {
-  if (await rangeDialog(page).isVisible()) return;
-  await page.locator('.activity-setup-toolbar:visible').getByRole('button',{name:/^(?:Choose Notes|Change notes|Expand notes)(?: — .+)?$/}).click();
+/** Tug is the setup screen itself. Wait for it before editing. */
+export async function openTug(page) {
+  await page.locator('.tug-inline:visible .tug-top').first().waitFor();
 }
-// Persistence scenarios need an explicit commit without starting a question.
-// The classic picker already commits. Tug accepts the same draft in its expanded view.
+// Persistence scenarios need an explicit commit. The classic picker already
+// commits. Tug keeps its notes when a round starts, so start one and come back.
 export async function applyDraft(page) {
-  if (await page.locator('.tug-inline:visible').count()) {
-    await expandRange(page);
-    await page.locator('.chromatic-tug:modal').getByRole('button',{name:'Apply',exact:true}).click();
+  // Challenge and Multi Player keep the draft on screen too, and nothing there needs it saved.
+  if (await page.locator('.practice-view[data-activity="practice"] .tug-inline:visible').count()) {
+    await page.locator('.start-split-main:visible').click();
+    const view = page.locator('.practice-view:not([data-screen="setup"])');
+    // Attached is enough: the result screen and the first warm-up can cover the view.
+    await view.waitFor({state:'attached'});
+    // The first round with fingerings opens the warm-up. Skip goes on to the round.
+    if (await view.getAttribute('data-screen') === 'warm-up') {
+      await page.locator('.warm-up').getByRole('button',{name:'Skip',exact:true}).click();
+      await page.locator('.practice-view[data-screen="playing"]').waitFor();
+    }
+    if (await view.getAttribute('data-screen') === 'playing') {
+      await page.getByRole('button',{name:'Finish',exact:true}).click();
+      // Whichever result screen this build has.
+      await page.locator('.practice-view[data-screen="results"]').waitFor({state:'attached'});
+      await page.waitForFunction(() => document.querySelector('.tug-outro[open]') || document.querySelector('.practice-results')?.checkVisibility());
+      if (await outro(page).isVisible()) await outro(page).getByRole('button',{name:'Done',exact:true}).click();
+      else await page.locator('.practice-results').getByRole('button',{name:'Edit setup',exact:true}).click();
+    } else await page.getByRole('button',{name:'Back to setup',exact:true}).click();
+    await page.locator('.practice-view[data-screen="setup"]').waitFor();
   }
   await waitNotesSaved(page);
+}
+/** The four-note lesson lives with the fingering charts in Input. */
+export async function tryFingerings(page, name = 'Try fingerings') {
+  await page.getByRole('button',{name:/^Input method: /}).click();
+  const input = page.getByRole('dialog',{name:'Answer with',exact:true});
+  await input.getByRole('button',{name:'Fingering',exact:true}).click();
+  await input.getByRole('button',{name,exact:true}).click();
 }
 export async function choosePreset(page,id,adaptive=false,{commit=true}={}) {
   await notesMode(page,'Practice');
@@ -162,8 +198,9 @@ export async function selectPracticeBuddy(page, name) {
 
 export async function startPractice(page, { returning = false } = {}) {
   await notesMode(page,'Practice');
-  const action = returning ? 'Continue' : 'Start Practice';
-  await page.getByRole('button',{name:action,exact:true}).click();
+  // Saving the notes takes a round, so an unchanged setup may already offer to continue.
+  const action = returning ? /^Continue$/ : /^(Start Practice|Continue)$/;
+  await page.getByRole('button',{name:action}).click();
   await page.waitForFunction(() => Boolean(document.querySelector('.practice-play:not([hidden])') || document.querySelector('.note-preview')));
   if (await page.locator('.note-preview').isVisible()) {
     await page.locator('.note-preview').getByRole('button',{name:'Start Practice',exact:true}).click();

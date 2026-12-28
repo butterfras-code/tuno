@@ -1,5 +1,5 @@
 // E♯, B♯, C♭ and F♭ in Class Mode. Official build and local Wrangler.
-// A class gets the notes that pages from before this change can read. A student's own range stays complete.
+// A class gets every note of the key.
 // F for E♯ is reinforced only where the class has said that the answer was right.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -25,7 +25,7 @@ async function seat(local = {}) {
   await context.addInitScript(local => {
     for (const [key, value] of Object.entries(local)) if (!localStorage.getItem(key)) localStorage.setItem(key, value);
     window.WebSocket = class extends WebSocket { constructor(...args) { super(...args); window.socket = this; this.addEventListener('message', event => { const data = JSON.parse(event.data); if (data.role) window.view = data; if (data.error) window.rejected = data.error;
-      // The class sends no E♯ yet. A test can make this page read one, with the server's own timing for everything else.
+      // The class picks notes by chance. A test can make this page read one, with the server's own timing for everything else.
       if (!event.isTrusted || !sessionStorage.getItem('test-asks-e-sharp') || !data.classMode?.prompt) return;
       data.classMode.prompt.pitch = { letter: 'E', accidental: 1, octave: 5 }; if ('answer' in data.classMode.prompt) data.classMode.prompt.answer = 'E♯';
       event.stopImmediatePropagation(); this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(data) }));
@@ -41,30 +41,31 @@ try {
   const join = await teacher.locator('.suite-menu-body a').getAttribute('href');
   await Promise.all([assigned, personal].map(page => page.goto(join)));
 
-  // The teacher reads what the class will not get, before sending.
+  // The teacher's F♯ major reaches the class with all seven notes, and nothing is left out.
   await teacher.goto(base + '/notes/');
   await btn(teacher, 'Live together').click();
-  await teacher.locator('.teacher-launch-summary').filter({ hasText: 'Class Mode leaves out E♯ for now.' }).waitFor();
+  await teacher.locator('.teacher-launch-summary').filter({ hasText: 'Range · ' }).waitFor(); assert.doesNotMatch(await teacher.locator('.teacher-launch-summary').textContent(), /leaves out/);
   await teacher.screenshot({ path: new URL('teacher-f-sharp.png', output).pathname });
   await btn(teacher, 'Start with class').click(); await btn(teacher, 'Start round').click();
-  await teacher.waitForFunction(() => view.classMode?.notes);
+  await teacher.waitForFunction(() => window.view?.classMode?.notes);
   const sent = await teacher.evaluate(() => view.classMode.notes.ranges[0]);
-  assert.equal(sent.pool.join(' '), 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 F♯5');
+  assert.equal(sent.pool.join(' '), 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5');
 
-  // A page that skips its own check gets the same treatment from the server.
   const launch = message => teacher.evaluate(message => { window.rejected = undefined; socket.send(JSON.stringify({ action: 'launch', round: view.round, closeCurrent: !!view.open, ...message })); }, message);
   const round = await teacher.evaluate(() => view.round);
   await launch({ activity: 'practice', rangePolicy: 'assigned', settings: settings('practice', own) });
   await teacher.waitForFunction(round => view.round !== round, round);
   assert.deepEqual(await teacher.evaluate(() => view.classMode.notes.ranges[0].pool), sent.pool);
   await btn(assigned, 'Begin').click(); await assigned.locator('.practice-play').waitFor();
-  const heard = await played(assigned, 25); assert.equal(heard.has('E♯5'), false); assert.ok(heard.size > 4);
-  assert.match(await assigned.locator('#practice-counts').textContent(), /25 correct \/ 25 attempts/);
+  const heard = await played(assigned, 40); assert.ok(heard.has('E♯5')); assert.ok(heard.size > 4);
+  assert.match(await assigned.locator('#practice-counts').textContent(), /40 correct \/ 40 attempts/);
 
-  // C♭ major is refused with a reason, and the class keeps its activity.
+  // C♭ major goes out whole too.
   const kept = await teacher.evaluate(() => view.round);
   await launch({ activity: 'practice', rangePolicy: 'assigned', settings: settings('practice', captureRange(normalizePreset(flat), false, false)) });
-  await teacher.waitForFunction(() => window.rejected); assert.equal(await teacher.evaluate(() => view.round), kept);
+  await teacher.waitForFunction(kept => window.view?.round !== kept, kept); assert.equal(await teacher.evaluate(() => window.rejected), undefined);
+  await assigned.waitForFunction(() => window.view?.classMode?.notes?.ranges[0].source.key.fifths === -7); await btn(assigned, 'Begin').click(); await assigned.locator('.practice-play').waitFor();
+  const flats = await played(assigned, 40); assert.ok(['C♭4', 'C♭5'].some(note => flats.has(note)) && flats.has('F♭4')); await assigned.screenshot({ path: new URL('student-c-flat.png', output).pathname });
 
   // A student's own range has every note.
   await launch({ activity: 'practice', rangePolicy: 'personal', settings: settings('practice', own) });
@@ -135,5 +136,5 @@ try {
   await personal.keyboard.down('ArrowUp'); await personal.keyboard.press('e'); await personal.keyboard.up('ArrowUp');
   await personal.waitForFunction(() => view.classMode.relay.self.progress === 3); assert.equal(await notice.textContent(), 'Correct!');
   assert.deepEqual(errors, []);
-  console.log('Uncommon note rehearsal passed: named for the teacher, left out by page and server, complete for a student’s own range, answerable in the relay, and reinforced only after the class says so.');
+  console.log('Uncommon note rehearsal passed: sent whole by the teacher’s page, complete for a student’s own range, answerable in the relay, and reinforced only after the class says so.');
 } finally { await browser.close(); }

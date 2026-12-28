@@ -15,7 +15,6 @@
 /* As tall without Round details, which an unanswered round does not have. */
 .tug-outro .tug-top { min-height: 48px; box-sizing: border-box; }
 .tug-outro .tug-top strong { font-size: 1.12em; }
-.tug-outro .tug-top strong:after { content: none; }
 .tug-outro .outro-said {
   padding: 8px var(--pad) 2px;
   color: var(--color-ink);

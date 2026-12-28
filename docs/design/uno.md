@@ -7,7 +7,7 @@ Uno is the namesake and flagship. Compare any new buddy capability with his artw
 There are two drawings of him, one for each family.
 
 - **Storybook** (Sunny Yard, Under the Shed, Christmas Blanket) is [one figure in movable parts](../../src/official/shared/ui/uno/story/). Every live Uno and every still picture in those themes comes from it.
-- **Classic** keeps Balanced (B) in [classic.js](../../src/official/shared/ui/uno/classic.js) with its own beds, neck and chest helpers.
+- **Classic** is [his figure in the Classic pack](../../src/official/shared/ui/classic-pack/uno.js). See [Classic buddies](classic.md).
 
 The theme and buddy subscriptions choose between them. The public entrances remain [animatedUno](../../src/official/shared/ui/expectant-uno.ts) for a companion and [beatDog](../../src/official/ui/beat-dog.ts) for an instrument. The community aliases remain Pip. Keep private development, likeness references and exports outside the checkout.
 

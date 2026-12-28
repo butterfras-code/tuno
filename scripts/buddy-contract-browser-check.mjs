@@ -14,7 +14,7 @@ const bundle = await build({
     import {companions} from '${U}storybook/companions.ts';
     import {guards} from '${U}storybook/guards.ts';
     import {can, stockActs} from '${U}storybook/contract.ts';
-    import {animatedUno, restPortrait, standsWatch} from '${U}expectant-uno.ts';
+    import {animatedUno, restPortrait} from '${U}expectant-uno.ts';
     import {portrait} from '${U}buddies.ts';
     import {createDrummer} from '${U}drummer.ts';
     import {beatDog} from './src/official/ui/beat-dog.ts';
@@ -23,7 +23,7 @@ const bundle = await build({
     import {yardPack} from './src/apps/tunotes/engine/yard-guard.ts';
     import {buddies, chooseBuddy} from './src/shared/theme/buddy.ts';
     import {setTheme} from './src/shared/theme/state.ts';
-    Object.assign(window, {actor, faults, body, companions, guards, can, stockActs, animatedUno, restPortrait, standsWatch, portrait,
+    Object.assign(window, {actor, faults, body, companions, guards, can, stockActs, animatedUno, restPortrait, portrait,
       createDrummer, beatDog, renderConstructionBuddy, notesUno, yardPack, buddies, chooseBuddy, setTheme});
   `,
   },
@@ -283,7 +283,7 @@ const checks = {
         return wrap.dataset.mood === mood && ['.rcb-head', '.rcb-hat-mount', '.rcb-tool-mount'].every((part) => wrap.querySelector('svg ' + part));
       }), id);
       const watch = await page.evaluate((id) => {
-        if (!standsWatch(id)) return false;
+        if (!guards[id]) return false;
         window.dog = animatedUno('', false, id, 'guard');
         document.body.replaceChildren(dog.node);
         dog.pose('happy');
@@ -301,7 +301,7 @@ const checks = {
     }
     const pack = await page.evaluate(() => buddies.filter((id) => !yardPack.includes(id)));
     assert.deepEqual(pack, ['Ollie'], 'only Ollie has no place in Yard Guard');
-    // Classic keeps its older set, so a screen is told no there.
+    // Specials belong to Storybook, so a screen is told no in Classic. Settling there is breathing on the floor.
     const classic = await page.evaluate(() => {
       const dog = animatedUno('', false, 'Trooper', 'board');
       const story = dog.performs('minute');
@@ -312,7 +312,7 @@ const checks = {
       dog.dispose();
       return { story, flat, pose, specials: dog.specials };
     });
-    assert.deepEqual(classic, { story: true, flat: false, pose: 'sleep', specials: ['wiggle', 'petting'] });
+    assert.deepEqual(classic, { story: true, flat: false, pose: 'idle', specials: ['wiggle', 'petting'] });
     await page.close();
   },
 };

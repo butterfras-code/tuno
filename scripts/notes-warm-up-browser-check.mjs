@@ -1,4 +1,4 @@
-import { practiceResult, answerName, choosePreset, notesMode, printedNote } from './notes-setup-helpers.mjs';
+import { practiceResult, answerName, choosePreset, notesMode, printedNote, tryFingerings } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -175,10 +175,11 @@ try {
         async () => { const page = await never('piano', { stored: { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': 'piano' } }); assert.equal(await method(page), 'keyboard'); await page.context().close(); },
         async () => { // Challenge opens the hand step alone, and spends nothing: Practice still opens the warm-up.
           const page = await open({ stored: saved });
-          await notesMode(page, 'Challenge'); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
+          const offered = async () => { await page.getByRole('button', { name: /^Input method: / }).click(); const seen = await page.locator('.try-fingerings:visible').count(); await page.keyboard.press('Escape'); return seen; };
+          await notesMode(page, 'Challenge'); assert.equal(await offered(), 0);
           await button(page, 'Start Challenge').click(); await handStep(page).waitFor(); assert.equal(await warmUp(page).count(), 0);
           await button(page, 'Play').click(); await notesMode(page, 'Practice');
-          assert.equal(await page.locator('.try-fingerings').isVisible(), true);
+          assert.equal(await offered(), 1);
           await start(page); await warmUp(page).waitFor();
           await page.context().close();
         },
@@ -220,13 +221,16 @@ try {
       await button(page, 'Skip').click(); await toPractice(page); assert.equal(await method(page), 'fingering');
       await page.context().close();
     }),
-    scene('Try fingerings from setup', async () => {
-      const page = await open(), stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== 'tunotes:fingering-warm-up' && !key.startsWith('tunotes:hand-step:')).sort()));
+    scene('Try fingerings from Input', async () => {
+      const page = await open();
+      // Choosing Fingering is a choice. Only what comes after it must leave no trace.
+      await tryFingerings(page); await page.keyboard.press('Escape');
+      const stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => key !== 'tunotes:fingering-warm-up' && !key.startsWith('tunotes:hand-step:')).sort()));
       const notes = () => page.locator('#preset-summary').textContent(), before = [await stored(), await notes()];
-      const ask = async name => { await button(page, 'Try fingerings').click(); await page.getByRole('dialog', { name: 'What do you play?' }).getByRole('button', { name, exact: true }).click(); await warmUp(page).waitFor(); };
-      await button(page, 'Try fingerings').click(); await reviewScreenshot(page, { path: `${output}/ask-chromebook.png` }); await page.keyboard.press('Escape');
+      const ask = async name => { await tryFingerings(page); await page.getByRole('dialog', { name: 'What do you play?' }).getByRole('button', { name, exact: true }).click(); await warmUp(page).waitFor(); };
+      await tryFingerings(page); await reviewScreenshot(page, { path: `${output}/ask-chromebook.png` }); await page.keyboard.press('Escape');
       await ask('Violin'); await button(page, 'Skip').click();
-      assert.deepEqual([await stored(), await notes()], before, 'looking changes nothing'); assert.match(await page.getByRole('button', { name: /^Input method/ }).getAttribute('aria-label'), /Note Names/);
+      assert.deepEqual([await stored(), await notes()], before, 'looking changes nothing'); assert.match(await page.getByRole('button', { name: /^Input method/ }).getAttribute('aria-label'), /Piano/);
       // Treble lines and spaces do not fit violin fingerings: offer, never replace.
       await ask('Violin'); await playAll(page, warmUpLesson('violin'));
       assert.match(await page.locator('.warm-up-other').innerText(), /don’t all fit Violin fingerings/);
@@ -235,7 +239,7 @@ try {
       await ask('Violin'); await playAll(page, warmUpLesson('violin')); await button(page, 'Practice Big 5: D').click(); await toPractice(page);
       assert.match(await page.locator('.practice-play-header h2').textContent(), /Violin — Big 5: D/); assert.equal(await method(page), 'fingering');
       // Leaving for another view closes it. Notes for an instrument without fingerings do not offer it.
-      await button(page, 'Finish').click(); await practiceResult(page, 'Edit setup').click(); await button(page, 'Try fingerings').click(); await warmUp(page).waitFor(); await button(page, 'Skip').click();
+      await button(page, 'Finish').click(); await practiceResult(page, 'Edit setup').click(); await tryFingerings(page); await warmUp(page).waitFor(); await button(page, 'Skip').click();
       await choosePreset(page, 'flute-starter', false, {commit:false}); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
       await page.context().close();
     }),
@@ -243,7 +247,7 @@ try {
       const lesson = warmUpLesson(value);
       const page = await open({ touch: engine === 'chromium' }); await choosePreset(page, lesson.starter.id);
       await reviewScreenshot(page, { path: `${output}/setup-chromebook.png` });
-      await button(page, 'Try fingerings').click();
+      await tryFingerings(page);
       const four = page.getByRole('dialog', { name: 'What do you play?' }).locator(`[data-instrument="${value}"]`);
       await page.locator('.warm-up, .warm-up-ask').first().waitFor(); if (await four.isVisible()) await four.click();
       await warmUp(page).waitFor();

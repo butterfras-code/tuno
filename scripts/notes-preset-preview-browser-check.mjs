@@ -10,15 +10,17 @@ try {
   const page=await browser.newPage({viewport:{width,height}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(new URL('/notes/',host.url).href);await notesMode(page,activity);
   const inline=await tugOnScreen(page);
   const preview=page.locator(inline ? '.tug-inline:visible .tug-score' : '.preset-preview:visible');
-  const summary=page.locator('.activity-setup:visible .preset-summary'),initial=await summary.textContent();
+  // Tug's staff is the draft itself. The written summary belongs to the older chooser, and stays out of the way.
+  if(inline)assert.equal(await page.locator('.preset-summary:visible').count(),0);
+  const summary=inline ? preview.locator('.staff') : page.locator('.activity-setup:visible .preset-summary');const said=()=>inline ? summary.getAttribute('aria-label') : summary.textContent(),initial=await said();
   await openRange(page);const dialog=rangeDialog(page);
   await dialog.getByRole('button',{name:'Clef',exact:true}).click();await dialog.getByRole('button',{name:'Bass',exact:true}).click();
   assert.ok(await dialog.locator('.range-picker-presets svg').count()>0);
   const r=await dialog.boundingBox();assert.ok(r.x>=0&&r.y>=0&&r.x+r.width<=width+1&&r.y+r.height<=height+1);
-  await dialog.locator('[data-preset-id="bass-spaces"]').click();await page.keyboard.press('Escape');assert.equal(await summary.textContent(),initial,'unaccepted choice does not mutate setup');
+  await dialog.locator('[data-preset-id="bass-spaces"]').click();await page.keyboard.press('Escape');assert.equal(await said(),initial,'unaccepted choice does not mutate setup');
   await openRange(page);await dialog.getByRole('button',{name:'Clef',exact:true}).click();await dialog.getByRole('button',{name:'Bass',exact:true}).click();
   await dialog.locator('[data-preset-id="bass-spaces"]').click();await dialog.getByRole('button',{name:'Keep this range',exact:true}).click();await applyDraft(page);
-  assert.match(await summary.textContent(),/Spaces.*Bass clef/);assert.equal(await preview.locator('.notehead').count(),inline ? 4 : 2);
+  assert.match(await said(),inline ? /A 2, C 3, E 3, G 3/ : /Spaces.*Bass clef/);assert.equal(await preview.locator('.notehead').count(),inline ? 4 : 2);
   await openRange(page);
   await dialog.getByRole('button',{name:'Band instruments',exact:true}).click();await dialog.getByRole('button',{name:'Flute',exact:true}).click();
   const starter=dialog.locator('[data-preset-id="flute-starter-bb"]');

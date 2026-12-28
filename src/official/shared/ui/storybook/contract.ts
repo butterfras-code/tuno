@@ -179,7 +179,7 @@ export interface Guard {
     clock?: number;
     still?: boolean;
   }): string;
-  /** Going home takes this long, and `leaves` draws it: one drawing hands over to the other. */
-  GONE: number;
-  leaves(ms: number, clock?: number): { seated: string; moving: string; over: number; under: number };
+  /** Going home takes this long, and `leaves` draws it: one drawing hands over to the other. Without them he slides away. */
+  GONE?: number;
+  leaves?(ms: number, clock?: number): { seated: string; moving: string; over: number; under: number };
 }

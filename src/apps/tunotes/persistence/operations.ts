@@ -1,6 +1,6 @@
 import type { Context, Profile, Result, Snapshot } from './store.ts';
 import type { Observation } from '../engine/practice.ts';
-import type { Learning } from '../engine/adaptive.ts';
+import { fittingLearning, type Learning } from '../engine/adaptive.ts';
 import { pitchLabel } from '../domain/notation.ts';
 import { earlierFingerprint, fingerprint, type Preset } from '../domain/presets.ts';
 
@@ -48,7 +48,8 @@ export function changes(before: Snapshot, after: Snapshot): Mutation[] {
 /** A range that gained its key's E♯, B♯, C♭ or F♭ has a new history ID. Until it has history of its own, it uses the old one. */
 export function savedContext(profile: Profile | undefined, preset: Preset, adaptive: boolean, activity: 'practice' | 'challenge') {
   const find = (id: string | undefined) => id === undefined ? undefined : profile?.contexts.find(c => c.fingerprint === id);
-  return find(fingerprint(preset, adaptive, activity)) ?? find(earlierFingerprint(preset, adaptive, activity));
+  const context = find(fingerprint(preset, adaptive, activity)) ?? find(earlierFingerprint(preset, adaptive, activity));
+  return context?.learning ? { ...context, learning: fittingLearning(preset, context.notes, context.learning) } : context;
 }
 /** Takes one range's history out of a profile, and returns which results stayed. */
 export function forgetPreset(profile: Profile, presetId: string, fallback: string) {

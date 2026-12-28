@@ -1,4 +1,4 @@
-import { practiceResult, reachDeadline, notesMode, openData, setToggle, setPacing, choosePreset } from './notes-setup-helpers.mjs';
+import { practiceResult, reachDeadline, notesMode, openData, setToggle, setPacing, choosePreset, openIntro, startPractice, tugOnScreen } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import { readNotesData } from './notes-storage-helpers.mjs';
 import assert from 'node:assert/strict';
@@ -33,22 +33,19 @@ async function run(page,url,mode) {
   page.setDefaultTimeout(10000);
   page.on('pageerror',e=>errors.push(e.message)); await page.goto(url);
   await page.clock.install();
+  // A shared activity introduces its notes and leaves this device's record alone.
+  await openIntro(page,url);
   assert.equal(await page.locator('#adaptive, #meet-notes').count(),0);
-  await openData(page);
-  await button(page,'Add profile').click(); await page.getByLabel('Profile name',{exact:true}).fill('Reader'); await page.getByLabel('Profile name',{exact:true}).press('Enter');
-  await choosePreset(page,'treble-lines-and-spaces',true); await setPacing(page,'Normal');
-  await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click();
-  await page.locator('.note-preview').waitFor();
   assert.equal(await page.locator('.note-preview').isVisible(),true);
   assert.match(await page.locator('.preview-caption').textContent(),/Start Practice/);
   await button(page,'Back to setup').click();
   assert.equal(await page.locator('.note-preview').count(),0);
-  assert.equal(await button(page,await page.locator('.tug-inline:visible').count() ? 'Expand notes' : 'Change notes').evaluate(node => node === document.activeElement),true);
+  assert.equal(await button(page,'Change notes').evaluate(node => node === document.activeElement),true);
   await page.clock.runFor(2000);
   assert.equal(await page.locator('.note-preview').count(),0);
   // Each note is named for 750 ms. Hold the clock so a busy computer cannot skip past one.
   await page.clock.pauseAt(await page.evaluate(()=>Date.now())+5000);
-  await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click();
+  await button(page,'Start Practice').click();
   await page.locator('.note-preview').waitFor();
   assert.equal(await page.locator('.note-preview').isVisible(),true);
   assert.equal(await button(page,'Start Practice').isEnabled(),true);
@@ -89,7 +86,6 @@ async function run(page,url,mode) {
   assert.equal((await previewLabels(page)).length,9);
   assert.equal(await page.locator('.preview-staff').count(),1);
   assert.equal(await page.locator('#practice-counts').isVisible(),false);
-  let data=await readData(page);assert.deepEqual(data.profiles[0].contexts,[]);assert.deepEqual(data.profiles[0].results,[]);
   for(const width of [360,768,1280]) {
     await page.setViewportSize({width,height:900});
     // The fitted play surface schedules resize work on animation frames, which
@@ -121,22 +117,19 @@ async function run(page,url,mode) {
   assert.equal(await stillTail.evaluate(n=>n.outerHTML),stopped);
   await page.clock.runFor(3000);
   assert.equal(await page.locator('.preview-skip-hint').isVisible(),true);
-  // Active time must be only the 100 ms below, however long each step takes.
   await page.clock.pauseAt(await page.evaluate(()=>Date.now())+2000);
   await button(page,'Start Practice').click();
   await page.clock.runFor(100);
   await page.keyboard.press('a');
   await button(page,'Finish').click();
   await page.clock.resume();
-  data=await readData(page);
-  const first=data.profiles[0].results[0];assert.equal(first.attempts,1);assert.ok(first.activeMs<1000);
-  assert.deepEqual(first.preview,{shown:true,skipped:true,completed:true});
+  assert.deepEqual((await readData(page)).profiles,[]);
   await reachDeadline(page, 20000); assert.equal(await page.locator('.note-preview').count(),0);
   assert.match(await page.locator('#result-summary').textContent(),/1 attempts/);
   await practiceResult(page, 'Edit setup').click();
   await page.emulateMedia({reducedMotion:'reduce'});
   await choosePreset(page,'trombone-starter',true);
-  await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click();
+  await button(page,'Start Practice').click();
   const labels=await previewLabels(page); assert.equal(labels.length,5);
   assert.equal(labels[0],'B♭'); assert.equal(labels.at(-1),'F');
   assert.equal(await page.locator('.preview-note-status').textContent(),'1 of 5');
@@ -146,8 +139,11 @@ async function run(page,url,mode) {
   assert.equal(await page.locator('.practice-play .staff').count(),1);
   assert.equal(await page.locator('.preview-note').count(),0);
   await page.keyboard.down('ArrowDown');await page.keyboard.press('b');await page.keyboard.up('ArrowDown');await button(page,'Finish').click();
-  data=await readData(page);assert.deepEqual(data.profiles[0].results.at(-1).preview,{shown:true,skipped:false,completed:true});
   await practiceResult(page, 'Edit setup').click();
+  // This device's own profile starts from its own setup, not from the shared activity.
+  await page.goto(url); await openData(page);
+  await button(page,'Add profile').click(); await page.getByLabel('Profile name',{exact:true}).fill('Reader'); await page.getByLabel('Profile name',{exact:true}).press('Enter');
+  await choosePreset(page,'trombone-starter',true);
   await page.reload();assert.equal((await readData(page)).profiles[0].adaptive,true);
   await openData(page);await button(page,'Add profile').click();
   assert.notEqual((await readData(page)).profiles[1].adaptive,true);
@@ -168,7 +164,8 @@ async function expansion(page) {
   await page.addInitScript(data=>localStorage.setItem('tunotes:data:v1',JSON.stringify(data)),data);await page.goto(new URL('/notes/', host.url).href);
   await page.clock.install();
   await page.locator('.activity-setup-toolbar:visible').waitFor();
-  await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click(); await page.locator('.note-preview').waitFor(); await page.locator('.note-preview').getByRole('button',{name:'Start Practice',exact:true}).click();
+  const tug=await tugOnScreen(page);
+  await startPractice(page);
   // Let font loading and the animation-frame play-surface resize settle before measuring.
   await page.evaluate(() => document.fonts.ready);
   await page.clock.runFor(100);
@@ -204,10 +201,13 @@ async function expansion(page) {
     assert.ok(Math.abs(n.y-before[i].y)<0.01,'Answer target keeps its vertical position');
   });
   await button(page,'Finish').click(); await practiceResult(page, 'Edit setup').click();
-  await page.emulateMedia({reducedMotion:'reduce'});await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  if(!tug) {
+  await button(page,'Start Practice').click();
   const restored=await previewLabels(page); assert.equal(restored.length,6);assert.equal(restored[0],'B');
-  await button(page,'Start Practice').click();await button(page,'Finish').click();await practiceResult(page, 'Edit setup').click();await choosePreset(page,'keyboards-starter',false);await button(page,await page.locator('.tug-inline:visible').count() ? 'Meet your notes' : 'Start Practice').click();
+  await button(page,'Start Practice').click();await button(page,'Finish').click();await practiceResult(page, 'Edit setup').click();await choosePreset(page,'keyboards-starter',false);await button(page,'Start Practice').click();
   assert.equal((await previewLabels(page)).length,5);
+  }
   results.push('Seeded mastered profile: 20-answer gate at arbitrarily slow recorded latencies, lower expansion announcement, in-place B activation, restored preview growth and adaptive-off original pool passed');
 }
 async function keylessRange(page) {

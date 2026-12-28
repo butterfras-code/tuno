@@ -37,6 +37,8 @@ export function metronome(beat = uno) {
     head.classList.add('uno-head');
     // The figure places his head on every frame, so nothing may ease it a second time.
     head.style.transition = 'none';
+    // The page turns `uno-head` about Uno's old neck. A Classic head carries its own pivot in its transform.
+    if (head.ownerSVGElement.dataset.drawing.endsWith('/classic-beat')) head.style.transformOrigin = '0 0';
   });
   function draw(t = now()) {
     drawn = t;

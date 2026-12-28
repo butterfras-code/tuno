@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
-import { notesMode, expandRange as openRange } from './notes-setup-helpers.mjs';
+import { notesMode, openTug } from './notes-setup-helpers.mjs';
 
 const touch = process.env.TUNO_BROWSER !== 'firefox';
 const browser = touch ? await chromium.launch({
@@ -17,8 +17,8 @@ try {
   });
   await page.goto(host.origin + '/notes/');
   await notesMode(page, 'Practice');
-  await openRange(page);
-  const dialog = page.locator('.chromatic-tug:modal');
+  await openTug(page);
+  const dialog = page.locator('.tug-inline:visible');
   const pitch = dialog.getByLabel('Starting pitch', { exact: true });
   await dialog.getByLabel('Activity', { exact: true }).selectOption('play');
   await dialog.getByLabel('Part', { exact: true }).selectOption('trumpet-bb');
@@ -40,7 +40,7 @@ try {
     let redraws = 0;
     new MutationObserver(records => { redraws += records.length; }).observe(score, { childList: true });
     function sample() {
-      const regions = d.querySelectorAll('.tug-score, .tug-score svg.staff, .tug-yard, .tug-actions button');
+      const regions = d.querySelectorAll('.tug-score, .tug-score svg.staff, .tug-yard');
       layouts.add([...regions].flatMap(node => {
         const { x, y, width, height } = node.getBoundingClientRect();
         return [x, y, width, height];

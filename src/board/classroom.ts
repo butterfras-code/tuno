@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { activeRoom, createRoom, remember } from '../shared/classroom/connection.ts';
 import { classActivities, type ClassActivity } from '../shared/classroom/activities.ts';
+import { requireClassSendable } from '../shared/classroom/class-sending.ts';
 import { adapterFor } from '../shared/classroom/projector-demo.ts';
 import { activityUrl } from '../shared/sharing/activity-link.ts';
 import {
@@ -54,8 +55,19 @@ function attach(connection: ReturnType<typeof activeRoom>, first?: ReturnType<ty
     refresh();
   });
 }
+/** Tells the teacher why this lesson cannot go to a class now. The lesson stays saved. */
+function refused(payload: ReturnType<typeof command>, server?: readonly string[]) {
+  try {
+    requireClassSendable(payload.activity, 'settings' in payload ? payload.settings : payload.exercise, server);
+    return false;
+  } catch (error) {
+    notice((error as Error).message);
+    return true;
+  }
+}
 function send(payload: ReturnType<typeof command>) {
   const round = room?.state?.round;
+  if (refused(payload, room?.state?.classMode?.sends ?? [])) return;
   if (!room?.send('launch', { ...payload, closeCurrent: !!room.state?.open })) {
     message = 'Reconnect before launching.';
     return;
@@ -85,6 +97,7 @@ function launch(lesson: Lesson, exact = false) {
   if (pending || starting) return;
   try {
     const payload = command(lesson, exact);
+    if (refused(payload, room && (room.state?.classMode?.sends ?? []))) return;
     if (!room) return void start(payload);
     if (!room.connected || room.role !== 'teacher') return notice('Reconnect as teacher to launch.');
     const round = room.state?.round;
