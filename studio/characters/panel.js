@@ -1,4 +1,9 @@
 import { animatedUno } from '../../src/official/shared/ui/expectant-uno.ts';
+import { drawing } from '../../src/official/shared/ui/buddies.ts';
+import { percyPose } from '../../src/official/shared/ui/percy-pose.ts';
+import { chewAt } from '../../src/official/shared/ui/uno/anatomy.js';
+import { group } from '../../src/shared/ui/dog-artwork.ts';
+import seated from '../../src/official/assets/character/percy-expectant.svg' with {type:'text'};
 import { percyTail } from '../../src/official/shared/ui/percy-tail.ts';
 import { advance, motion } from './clock.js';
 import { attention } from './delivery.mjs';
@@ -7,7 +12,43 @@ import { play } from '../../src/official/shared/ui/percy-wrestle.js';
 const $=id=>document.getElementById(id);
 const toggle=(id,value)=>$(id).setAttribute('aria-pressed',String(value));
 const active=id=>$(id).getAttribute('aria-pressed')==='true';
-const uno=animatedUno('compare-',false), percy=animatedUno('review-');
+// The review controls need the editable paw and its joint overlay. The
+// practice companion now draws its own skeleton without those review parts.
+function reviewPercy(){
+  const node=document.createElement('div'), {root:svg,part}=drawing(seated);
+  node.className='uno';
+  node.dataset.buddy='Percy';
+  node.append(svg);
+  const body=part('tuner-facing'),head=group('head'),face=group('buddy-face'),treat=group('treat');
+  body.classList.add('buddy-body');
+  svg.append(head);
+  head.append(face,treat);
+  treat.innerHTML=chewAt(649,577,14,.83,.57).replaceAll('id="','id="review-');
+  face.append(part('head'));
+  const rig=percyPose(part,head,treat,body,face,new DOMPoint(649,577),motion);
+  let lift=0,from=0,to=0,duration=0,elapsed=0;
+  const smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
+  function pose(value){
+    node.dataset.pose=value;
+    from=lift;
+    to=Number(value==='beg'||value==='catch');
+    duration=Math.max(150,Math.abs(to-from)*(to?460:390));
+    elapsed=0;
+  }
+  function step(dt){
+    elapsed+=dt;
+    lift=from+(to-from)*(motion.matches?1:smooth(elapsed/duration));
+    const catching=node.dataset.pose==='catch';
+    const bite=catching?(motion.matches?1:(elapsed-duration)/450):0;
+    const remaining=1-Math.min(1,Math.max(0,bite));
+    treat.style.display=catching && bite>=0?'':'none';
+    treat.setAttribute('transform',`translate(${-232*remaining} ${8+96*remaining-176*remaining*(1-remaining)}) rotate(${-26*remaining} 649 577)`);
+    const joy=Number(node.dataset.pose==='happy');
+    rig.draw(lift,18*lift-9,smooth(bite)-smooth((bite-1)*4),joy,smooth(2*bite));
+  }
+  return {node,svg,pose,step};
+}
+const uno=animatedUno('compare-',false), percy=reviewPercy();
 for(const [id,dog] of [['uno',uno],['percy',percy]]){
   $(id).prepend(dog.node);
   dog.pose('rest',true);
@@ -50,6 +91,7 @@ function select(next){
 
 function draw(dt){
   advance(dt);
+  percy.step(dt);
   age+=dt;
   beat+=dt*Number($('tempo').value)/60000;
   if(isScene()){

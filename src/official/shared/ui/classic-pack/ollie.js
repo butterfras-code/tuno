@@ -115,6 +115,8 @@ function portrait(c){
    // The aperture and iris stay fixed. The lid sweeps over their original outline.
    const opening=src.match(/d="([^"]+)"/)[1];
    const gaze=tr(7*c.lookX,4*c.lookY);
+   const glint=c.glint??0;
+   src=src.replace('<circle ', '<circle transform="'+tr(glint,2*glint)+'" ');
    src=src.replace('\n<path','\n<g clip-path="'+(c.lookX||c.lookY?'url(#'+name+'-opening)':'none')+'"><g transform="'+gaze+'"><path')
     .replace('\n<path d="M-'+(near?'17':'16'),'</g></g><path d="M-'+(near?'17':'16'));
    const travel=clamp(blink/.83);

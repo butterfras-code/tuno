@@ -343,6 +343,7 @@ export function figure(c) {
   const tag=turn(-13*lag+5*tap+4*sigh-.32*tilt*follow,133,166);
   const chestMotion=about(163,255,1+.009*breath,1+.026*breath+.016*sitBreath-.019*sigh);
   const happyLid=blend('M-13 1Q-1 12 13 1','M-13 4Q-1 -13 13 4',glad);
+  const glint=move(2*(c.glint??0),3*(c.glint??0));
   const eyes=[0,1].map(i=>{
     const open=clamp(1-blink-close+(i?.74*squint+.32*search:0))*(1-lid)*(1-glad);
     const crease=blend('M-13 1C-5 8.333 3.667 8.333 13 1','M-13 4C-5 -7.333 3.667 -7.333 13 4',glad);
@@ -439,7 +440,7 @@ export function figure(c) {
           <g opacity="${eyes[0].visible}"><path d="${eyes[0].opening}" fill="#853f22" stroke="#321c1d" stroke-width="3.1"/>
           <g clip-path="url(#trooper-aperture-0)"><g transform="${eyes[0].gaze}"><path d="${d[26]}" fill="#ffb44f"/>
           <path d="${d[27]}" fill="#181318" transform="translate(0.6 1)"/>
-          <path d="${d[28]}" fill="#fffdf6"/>
+          <path d="${d[28]}" fill="#fffdf6" transform="${glint}"/>
           </g></g><path d="${eyes[0].lid}" fill="none" stroke="#321c1d" stroke-width="3.5"/></g>
 <path opacity="${eyes[0].shut}" d="${happyLid}" stroke="#321c1d" stroke-width="3.6" fill="none"/>
         </g>
@@ -448,7 +449,7 @@ export function figure(c) {
           <g opacity="${eyes[1].visible}"><path d="${eyes[1].opening}" fill="#853f22" stroke="#321c1d" stroke-width="3.1"/>
           <g clip-path="url(#trooper-aperture-1)"><g transform="${eyes[1].gaze}"><path d="${d[31]}" fill="#ffb44f"/>
           <path d="${d[32]}" fill="#181318" transform="translate(-0.6 1)"/>
-          <path d="${d[33]}" fill="#fffdf6"/>
+          <path d="${d[33]}" fill="#fffdf6" transform="${glint}"/>
           </g></g><path d="${eyes[1].lid}" fill="none" stroke="#321c1d" stroke-width="3.5"/></g>
 <path opacity="${eyes[1].shut}" d="${happyLid}" stroke="#321c1d" stroke-width="3.6" fill="none"/>
         </g>

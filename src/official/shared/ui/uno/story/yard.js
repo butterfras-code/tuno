@@ -1,3 +1,4 @@
+import { departure } from '../../storybook/departure.js';
 // Yard Guard, sent home. A bonk, stars, he gets up, shakes it off and trots away to screen left.
 // The page mirrors him when he guards from the other side.
 import { smooth } from './figure.js';
@@ -21,8 +22,9 @@ export function leaves(t, clock = 0) {
   });
   // off he goes: up on his feet, and already leaning into the first steps
   const go = Math.max(0, t - UP - 330),
-    x = go < 420 ? (SPEED * go * go) / 840 : SPEED * (go - 210);
-  const walking = trot(x / STRIDE, {
+    { phase, x, plant } = departure(go, SPEED, STRIDE, 0.42, 0.87);
+  const walking = trot(phase, {
+    plant: go > 0 ? plant : null,
     joy: 0.9,
     run: s(go, 260),
     sit: 1 - s(t - UP - 90, 360),

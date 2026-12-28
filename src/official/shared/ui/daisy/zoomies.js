@@ -99,8 +99,8 @@ export function zoomies(t, half) {
   const at = place(t, half),
     brace = span(t, SKID - 60, SKID + 160),
     seated = t >= SAT;
-  // Her legs go a little faster than the floor needs. Nobody can count them, and it looks frantic.
-  const stride = (GAITS.gallop.length * BODY * at.size) / 1.3,
+  // Keep contact through the run. The skid has its own deliberate slide.
+  const stride = GAITS.gallop.length * BODY * at.size,
     phase = at.ran / stride;
   // Both drawings are in the scene, one of them hidden, so each needs its own names.
   const dog = runner({
