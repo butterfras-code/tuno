@@ -83,9 +83,11 @@ test('a layout change also runs its closest checks in Firefox', () => {
   assert.deepEqual(firefoxChecks(['src/board/dock.ts'], { checks: many, closest: ['c1.mjs'] }), ['c1.mjs']);
   assert.deepEqual(firefoxChecks(['src/board/styles.css'], { checks: ['a.mjs', 'b.mjs'], closest: [] }), ['a.mjs', 'b.mjs']);
   assert.deepEqual(firefoxChecks(['src/apps/tunotes/styles.css'], { checks: many, closest: [] }), ['viewport-browser-check.mjs']);
-  const board = planSmartCheck(repoRoot, ['src/board/styles.css']);
-  assert.ok(firefoxChecks(board.files, board.browser).includes('board-timer-browser-check.mjs'), 'the check that caught the timer bar on dev');
-  assert.ok(firefoxChecks(['src/apps/tunotes/styles.css'], planSmartCheck(repoRoot, ['src/apps/tunotes/styles.css']).browser).length >= 3);
+  // A computer without any saved results must choose well too.
+  const store = join(tmpdir(), 'tuno-no-such-evidence');
+  const inFirefox = file => firefoxChecks([file], planSmartCheck(repoRoot, [file], { store }).browser);
+  assert.ok(inFirefox('src/board/styles.css').includes('board-timer-browser-check.mjs'), 'the check that caught the timer bar on dev');
+  assert.ok(inFirefox('src/apps/tunotes/styles.css').length >= 5);
 });
 
 test('cold-cache fallback rules cover every major application area', () => {

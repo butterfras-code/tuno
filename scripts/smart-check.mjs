@@ -575,7 +575,9 @@ export function planSmartCheck(root, changedFiles, options = {}) {
 }
 
 const LAYOUT = /^src\/(?:board\/|.*\.css$)/;
-const LAYOUT_CHECKS = ['viewport-browser-check.mjs', 'layout-browser-check.mjs', 'notes-viewport-browser-check.mjs', 'workspace-fit-browser-check.mjs', 'shared-shell-browser-check.mjs'];
+const LAYOUT_CHECKS = ['viewport-browser-check.mjs', 'layout-browser-check.mjs', 'notes-viewport-browser-check.mjs',
+  'notes-mobile-layout-browser-check.mjs', 'notes-mode-layout-browser-check.mjs', 'notes-key-layout-browser-check.mjs', 'notes-practice-layout-browser-check.mjs',
+  'workspace-fit-browser-check.mjs', 'shared-shell-browser-check.mjs'];
 
 /**
  * Checks to run in Firefox too, because it lays pages out a little differently. Everything else waits for the full run
