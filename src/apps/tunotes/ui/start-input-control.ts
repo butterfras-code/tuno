@@ -1,3 +1,4 @@
+import { handIcon } from '../../../shared/input/hand-icon.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { MIC_TOLERANCE_CENTS, microphoneTranspositions } from '../engine/microphone.ts';
 import { micGapNotice } from './mic-gap.ts';
@@ -5,7 +6,7 @@ import type { InputMode, noteEntry } from './note-entry.ts';
 
 type EntryController = ReturnType<typeof noteEntry>;
 type InputController = { solfege: Pick<EntryController['solfege'], 'system' | 'movableAvailable' | 'setSystem'> } & Pick<EntryController, 'allowMic' | 'getInputState' | 'setMethod' | 'selectInstrument'>
-  & Partial<Pick<EntryController, 'onInputChange' | 'setMicTransposition' | 'toggleMic'>>;
+  & Partial<Pick<EntryController, 'fitHand' | 'onInputChange' | 'setMicTransposition' | 'toggleMic'>>;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -28,13 +29,6 @@ function svgIcon(paths: string[], size: number) {
   return svg;
 }
 
-const HAND_PATHS = [
-  'M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2',
-  'M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v6',
-  'M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8',
-  'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15',
-];
-
 const MIC_PATHS = [
   'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z',
   'M19 10v2a7 7 0 0 1-14 0v-2',
@@ -47,7 +41,7 @@ function modeIcon(mode: InputMode, large = false): HTMLElement | SVGSVGElement {
     badge.setAttribute('aria-hidden', 'true');
     return badge;
   }
-  return svgIcon(mode === 'instrument' ? HAND_PATHS : MIC_PATHS, large ? 22 : 16);
+  return mode === 'instrument' ? handIcon(large ? 22 : 16) : svgIcon(MIC_PATHS, large ? 22 : 16);
 }
 
 /** Split Start action + anchored input-configuration popover. */
@@ -144,6 +138,11 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
 
   // Fingering panel (populated strictly from entry.getInputState().instruments)
   const instPanel = el('div', 'input-popover-panel');
+  const fit = el('button','control setup-hand','Fit my hand');
+  fit.type = 'button';
+  fit.prepend(handIcon());
+  fit.addEventListener('click', () => { popover.hidePopover(); toggle.focus({preventScroll:true}); entry.fitHand?.(); });
+  instPanel.append(fit);
   const instGrid = el('div', 'input-inst-grid');
   const instHint = el('p', 'muted input-inst-hint', 'Choose an instrument preset in Choose Notes to unlock its chart.');
   const instButtons = new Map<string, HTMLButtonElement>();
@@ -306,6 +305,8 @@ export function startInputControl(startButton: HTMLButtonElement, entry: InputCo
 
     namesPanel.hidden = state.mode !== 'names';
     instPanel.hidden = state.mode !== 'instrument';
+    fit.hidden = !entry.fitHand || perPlayer || state.selectedInstrument.value === 'piano' ||
+      !state.instruments.some(item => item.selected && !item.disabled && !item.hidden);
     micPanel.hidden = !entry.allowMic || state.mode !== 'mic';
 
     for (const item of state.instruments) {

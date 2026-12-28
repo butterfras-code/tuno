@@ -5,7 +5,7 @@ import { chromium, firefox } from './test-browsers.mjs';
 import { adjustHand, handFits, handPage, handSizes, spots } from './hand-stage-helpers.mjs';
 import { hostBuild } from './test-host.mjs';
 
-// "Move my hand" in the middle of every activity with fingering pads. The hand decides where the pads go, the activity
+// "Fit my hand" in the middle of every activity with fingering pads. The hand decides where the pads go, the activity
 // waits exactly as it was, and nothing done on the hand screen can be scored.
 // node scripts/notes-move-hand-browser-check.mjs [part of a scene name]
 const engine = process.env.TUNO_BROWSER || 'chromium', only = process.argv[2] ?? '';
@@ -22,6 +22,19 @@ const scene = (title, size, run, options) => { if (`${size} ${title}`.includes(o
 }); };
 const close = (a, b, within = 1.5) => assert.ok(a.length === b.length && a.every(([x, y], i) => Math.hypot(x - b[i][0], y - b[i][1]) <= within), JSON.stringify({ a, b }));
 const order = (pads, axis) => pads.slice(0, 3).map(p => p[axis]).every((v, i, all) => !i || v > all[i - 1]) ? 'up' : 'down';
+
+scene('Setup fits the selected instrument before starting', 'tablet', async h => {
+  const { page } = h;
+  await page.locator('.start-split-toggle:visible').click();
+  await page.locator('.input-config-popover').getByRole('button',{name:'Fit my hand',exact:true}).click();
+  await h.phase('rest'); await h.hand(spots(h.instrument,h.size));
+  const preview = await h.pads('.hand-valve');
+  await h.done();
+  assert.equal(await page.locator('.practice-view').getAttribute('data-screen'),'setup');
+  await practice(h);
+  close(await h.valves(),preview);
+  assert.match(await counts(h),/0 attempts/);
+});
 
 // ---- Practice
 const practice = async h => {
@@ -81,7 +94,7 @@ scene('Practice, turned while placing', 'tall', async h => {
   await h.hand(spots('trumpet-bb', sizes.wide)); await h.wait(200); const preview = await h.pads('.hand-valve'); await h.done(); close(await h.valves(), preview); await h.fits(['.staff-panel']);
 });
 scene('Practice by keyboard alone', 'keys', async h => {
-  await practice(h); const { page } = h, before = await prompt(h), button = page.getByRole('button', { name: 'Move my hand', exact: true });
+  await practice(h); const { page } = h, before = await prompt(h), button = page.getByRole('button', { name: 'Fit my hand', exact: true });
   await button.focus(); await page.keyboard.press('Enter'); await h.phase('play'); await h.sound(); await h.says(/Press J, K, L or click/); await h.shot('keys-move');
   await page.keyboard.down('j'); assert.equal(await page.locator('.hand-valve').first().getAttribute('aria-pressed'), 'true'); await h.wait(500); await page.keyboard.up('j'); await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Adjust size and spacing' }).focus(); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Left');

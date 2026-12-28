@@ -1,4 +1,4 @@
-/* The Practice result screen. It shares the Chromatic Tug panel, buddy and rope. */
+/* The solo result screen. It shares the Chromatic Tug panel, buddy and rope. */
 .chromatic-tug.tug-outro {
   --gold: #ffce55;
   --score: clamp(118px, 21dvh, 204px);
@@ -139,6 +139,13 @@
   background: var(--color-surface);
   box-shadow: 0 8px 30px var(--color-shadow);
   font-size: .84em;
+}
+.challenge-outro .outro-details {
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 62px);
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 .outro-details dl { display: grid; grid-template-columns: auto auto; gap: 5px 26px; margin: 0; }
 .outro-details dd { margin: 0; font-weight: 900; text-align: right; }

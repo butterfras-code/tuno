@@ -17,3 +17,24 @@
 .fingering-input[data-docked] .valve-outline {
   margin-block: min(0px,calc((var(--fit-size) - 58px) / 2));
 }
+
+/* These controls share the dock's coordinate system but have separate hit boxes. */
+#home .fingering-input[data-docked][data-actions] + .fingering-actions button.control {
+  position: fixed; z-index: 5; inset: var(--open-top) auto auto var(--open-left);
+  display: grid; place-content: center; justify-items: center; gap: 0;
+  width: 48px; height: 48px; min-width: 48px; min-height: 48px; margin: 0; padding: 0;
+  border: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink);
+  border-radius: 16px; font-size: 14px; touch-action: none; user-select: none;
+  box-shadow: 0 3px 0 var(--color-line);
+  &.move-hand {
+    top: var(--fit-top); left: var(--fit-left); border-radius: 50%;
+    background: var(--color-tint); box-shadow: none; border-color: var(--color-teal);
+  }
+  &:active { box-shadow: none; background: var(--color-tint); }
+}
+#home .hand-control { min-width: 48px; min-height: 48px; touch-action: manipulation; }
+.fingering-open small { display: block; font-size: 11px; }
+@media (pointer: coarse) {
+  #home .fingering-valve kbd, .fingering-open small { display: none; }
+}
+.fingering-panel:has([data-docked]) { min-height: 1px; }

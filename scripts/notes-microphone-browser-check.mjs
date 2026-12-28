@@ -183,12 +183,13 @@ try {
   assert.match(await page.locator('#practice-counts').textContent(), /\/ 0 attempts/, 'sustained pitch during Challenge Ready never scores');
   await reviewScreenshot(page, { path: `dist/validation/notes-challenge-ready-mic-${name}.png` });
   await page.getByRole('button', { name: 'Ready', exact: true }).click();
-  await page.waitForFunction(() => /remaining/.test(document.querySelector('#challenge-status')?.textContent ?? ''), { timeout: 6000 });
+  await page.waitForFunction(() => document.querySelector('.challenge-scene')?.dataset.phase === 'playing', { timeout: 6000 });
   await page.waitForTimeout(450);
   assert.match(await page.locator('#practice-counts').textContent(), /\/ 0 attempts/, 'a note held across Go! does not accidentally grade');
   await release();
   await page.evaluate(() => { window.micTest.hz = 233.08188; });
   await page.waitForFunction(() => /\/ 1 attempts/.test(document.querySelector('#practice-counts')?.textContent ?? ''));
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('button', { name: 'Finish', exact: true }).click();
   assert.equal(await page.evaluate(() => window.micTest.streams.every(s => s.getTracks().every(t => t.readyState === 'ended'))), true, 'finishing Challenge disposes capture');
   assert.deepEqual(errors, []);

@@ -1,3 +1,4 @@
+import { handActions } from './hand-actions.ts';
 import { acceptHand, automatic, readFit, place, type Bounds, type Fit, type Placement } from './hand-geometry.ts';
 import type { HandChart } from './fingering-layout.ts';
 import type { fingeringInput } from './fingering-input.ts';
@@ -43,6 +44,16 @@ export function handDock() {
       node.style.setProperty('--dock-'+name,value+'px');
     }
     paint(node,g,left,top);
+    const actions = handActions(chart,bounds,fit.edge,g);
+    node.toggleAttribute('data-actions',!!actions);
+    if (actions) {
+      g.depth = actions.depth;
+      for (const key of ['open','fit'] as const) {
+        const [x,y] = actions[key];
+        node.parentElement!.style.setProperty('--'+key+'-left',x-24+'px');
+        node.parentElement!.style.setProperty('--'+key+'-top',y-24+'px');
+      }
+    }
     current = {surface,bounds,fit,depth:g.depth};
     return {edge:fit.edge,depth:g.depth};
   }

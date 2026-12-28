@@ -281,7 +281,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   const header = createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
   const workspace = el('div', 'notes-workspace');
   const workspaceHeader = el('div', 'notes-workspace-header');
-  const practice = practiceView(session.store, linked.kind === 'loaded');
+  const practice = practiceView(session.store, linked.kind === 'loaded', false, () => links[0]!.click());
   const saving = savingNotice(session.store);
   header.append(saving.node);
   const practicePanel = el('section'); practicePanel.append(practice.node);
@@ -329,7 +329,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     });
     navigation.append(control); return control;
   });
-  workspaceHeader.append(navigation);
+  workspaceHeader.append(navigation,practice.roundBar);
   addActivityShare(header, shareControl(notesAdapter,() => activityIndex === 2 && multiplayer ? multiplayer.captureActivity() : practice.captureActivity()));
   const fullscreen = el('button','control notes-fullscreen','Enter fullscreen'); fullscreen.type = 'button';
   fullscreen.hidden = true;

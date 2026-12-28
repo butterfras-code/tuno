@@ -98,7 +98,7 @@ export function moveHand(chart: HandChart, options: {
   }
 
   const stage = handStage(chart, {
-    label: first ? 'Rest your hand' : 'Move my hand', heading: first ? 'Rest your hand' : 'Move my hand',
+    label: first ? 'Rest your hand' : 'Fit my hand', heading: first ? 'Rest your hand' : 'Fit my hand',
     leave: first ? { label: 'Skip', resting: true, go: () => { markHandStep(chart); close(false); } } : { label: 'Cancel', go: () => close(false) }, actions, panel, layout,
     current() {
       const b = bounds(), now = drafts.get(wayOf(b));

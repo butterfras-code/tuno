@@ -246,6 +246,7 @@ export function hotDogSetup(store: NotesStore, entry: ReturnType<typeof noteEntr
       },
     },
     getInputState: () => sharedInput,
+    fitHand: () => entry.fitHand(sharedInput.selectedInstrument.value),
     setMethod: (input: InputMode) => setSharedInput(encodeInput(input, sharedInput.selectedInstrument.value, sharedSystem)),
     selectInstrument: setSharedInput,
   },{

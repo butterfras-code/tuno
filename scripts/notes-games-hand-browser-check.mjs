@@ -62,6 +62,8 @@ async function readable(h, game) {
       if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(`${selector} leaves the screen: ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`);
       const top = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
       if (getComputedStyle(node).pointerEvents !== 'none' && top && !node.contains(top) && !top.contains(node)) out.push(`${selector} is under ${top.className || top.tagName}`);
+      // Viewport-fixed controls escape overflow clipping. The hit test above still checks their actual target.
+      if (getComputedStyle(node).position === 'fixed') continue;
       for (let p = node.parentElement; p; p = p.parentElement) if (['auto', 'hidden', 'scroll', 'clip'].includes(getComputedStyle(p).overflowY)) { const c = p.getBoundingClientRect(); if (b.bottom > c.bottom + 2 || b.top < c.top - 2 || b.right > c.right + 2 || b.left < c.left - 2) out.push(`${selector} is cut off by ${p.className || p.id}`); }
     }
     // The music starts at its clef: no staff is wider than its frame.
@@ -100,7 +102,7 @@ for (const id of Object.keys(games)) for (const [size, instrument, where] of [['
 }, { instrument, path: games[id].path });
 
 // ---- One onboarding
-const move = h => h.page.locator('.fingering-panel:visible').getByRole('button', { name: 'Move my hand', exact: true });
+const move = h => h.page.locator('.fingering-panel:visible').getByRole('button', { name: 'Fit my hand', exact: true });
 /** Starting over, with whatever the browser remembers by now. */
 async function again(h, game) { await h.page.reload(); await game.setup?.(h); await game.start(h); await game.ready?.(h); await h.page.locator(game.playing).first().waitFor(); await h.frames(); assert.equal(await stage(h).count(), 0, 'it asks only once'); assert.ok(await move(h).isVisible()); }
 /** Comfortable without a hand: 64 px, not crowded, and along the bottom of an upright screen. */

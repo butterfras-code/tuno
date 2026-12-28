@@ -9,6 +9,7 @@ import { naturalAt } from '../domain/tug-edits.ts';
 import { broaderPresets, covers, microphoneHears, microphoneMisses, type Invitation } from './invitation.ts';
 import { instrumentAvailability, practiceInstruments, type InputMode } from '../domain/input.ts';
 import { instrumentName, noteOffer, praise, roundKind, roundSentence, wayWords, type NoteOffer, type RoundKind, type RoundTally, type Way, type WayOffer, type Words } from './round-outro.ts';
+import { Challenge, describeRules } from './challenge.ts';
 import type { Practice } from './practice.ts';
 
 export const inOrder = (pool: readonly SpelledPitch[]) => [...pool].sort((a, b) => chromatic(a) - chromatic(b) || diatonic(a) - diatonic(b));
@@ -74,6 +75,7 @@ function micExplains({ instrument, ...preset }: Preset, transpose: number) {
 }
 
 export interface FinishedRound {
+  readonly challenge?: Words;
   readonly kind: RoundKind;
   readonly praise: string;
   readonly sentence: Words;
@@ -94,6 +96,7 @@ export interface FinishedRound {
 /** What the student chose. Nothing chosen means the same notes and the same way to answer. */
 export interface NextRound { readonly notes?: NoteOffer; readonly way?: WayOffer }
 export interface RoundContext {
+  readonly player?: string;
   readonly session: Practice;
   /** The set a short run came from, when this round was one. */
   readonly whole?: Preset;
@@ -107,7 +110,7 @@ export interface RoundContext {
   readonly accuracy: string;
   readonly treats: number;
 }
-export function describeRound({ session, whole, micHere, steps, input, signature, points, accuracy, treats }: RoundContext, tally: RoundTally): FinishedRound {
+export function describeRound({ session, player, whole, micHere, steps, input, signature, points, accuracy, treats }: RoundContext, tally: RoundTally): FinishedRound {
   const { attempts, correct } = session, preset = session.activePreset, size = preset.pool.length;
   const kind = roundKind(attempts, correct), transpose = Number(input.mic.transpositionOffset);
   const chosen = practiceInstruments.find(item => item.value === input.selectedInstrument.value)!;
@@ -144,6 +147,26 @@ export function describeRound({ session, whole, micHere, steps, input, signature
   }
   const mode = tally.modes.size === 1 ? [...tally.modes][0]! : undefined;
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+  if (session instanceof Challenge) {
+    const { rules, end, interrupted, qualified } = session;
+    const elapsed = (Math.floor(session.activeMs) / 1000).toFixed(2);
+    const result = rules.goal === 'timed' ? `${session.score.toFixed(2)} points` : `${correct} of ${rules.target} in ${elapsed} s`;
+    const reason = end === 'partial' ? 'Round ended early' : end === 'timeout' ? 'Time’s up' : interrupted ? 'Paused during play'
+      : !qualified && rules.goal === 'target' ? `Aim for ${rules.accuracyFloor}% accuracy` : '';
+    const heading = reason ? `${reason} · Unranked` : rules.goal === 'target' ? 'Goal reached!' : 'Time’s up!';
+    const details: [string,string][] = [
+      ['Rules',describeRules(rules)], ['Preset',preset.name], ['Correct',String(correct)], ['Attempts',String(attempts)],
+      ['Accuracy',accuracy], ['Best streak',String(session.bestStreak)], ['Active time',elapsed+' s'], ['Treats',String(treats)],
+      ['Result',qualified ? 'Qualified' : heading],
+    ];
+    if (player) details.unshift(['Player',player]);
+    if (!notes.length && !ways.length) notes.push(noteOffer('same', preset, size));
+    const challenge: Words = rules.goal === 'target'
+      ? ['Next, I’ll aim for ', { b: rules.target === 1 ? 'one correct note' : `${rules.target} correct notes` }, '.']
+      : ['Next, I’ll try ', { b: `${rules.seconds} seconds` }, ' again.'];
+    return { kind, challenge, praise: heading, preset, tally, notes, ways, micNote, way: words(input.mode), signature, transpose, details,
+      sentence: [{b:result}, rules.goal === 'timed' ? ` · ${correct} correct` : '', ` · ${accuracy} accuracy`] };
+  }
   return { kind, praise: praise(kind, correct === attempts), preset, tally, notes, ways, micNote, way: words(input.mode), signature, transpose,
     sentence: roundSentence({ attempts, correct, pool: size, preset, way: mode && words(mode), retries: session.continueAfter === 'correct' }),
     details: !attempts ? [] : [['Points', points], ['Accuracy', accuracy], ['Best streak', String(session.bestStreak)],

@@ -69,8 +69,8 @@ export async function checkPersonalFit(browser, host, engine) {
     }
     await launch();
     const initial = await checkDock(page,'bottom');
-    const fit = page.getByRole('button',{name:'Move my hand',exact:true});
-    const editor = page.getByRole('dialog',{name:'Move my hand',exact:true});
+    const fit = page.getByRole('button',{name:'Fit my hand',exact:true});
+    const editor = page.getByRole('dialog',{name:'Fit my hand',exact:true});
     const click = name => editor.getByRole('button',{name,exact:true}).filter({visible:true}).click();
     const centers = (selector='.fingering-valve') => page.locator(selector).evaluateAll(items=>items.map(el=>{
       const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];
@@ -137,10 +137,14 @@ export async function checkPersonalFit(browser, host, engine) {
       closeTo(await centers(),points);
     }
     assert.match(await page.locator('#practice-counts').innerText(),/0 attempts/);
+    // Resizing a busy browser can take longer than the recognition window.
+    // Hold the musical clock so this is a cancelled contact, never a sustained answer.
+    await page.clock.install();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 500);
     await touch(curve);
-    await page.setViewportSize({width:1440,height:800}); await settle();
+    await page.setViewportSize({width:1440,height:800}); await page.clock.runFor(80);
     closeTo(await centers(),curve);
-    await touch([],'touchCancel'); await settle();
+    await touch([],'touchCancel'); await page.clock.resume(); await settle();
     assert.equal(await page.locator('.fingering-input').getAttribute('data-code'),'00000|00000');
     assert.ok((await centers())[0][1]>curve[0][1]+19);
     await page.setViewportSize(viewport); await settle(); closeTo(await centers(),curve);

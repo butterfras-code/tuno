@@ -72,7 +72,7 @@ async function play() {
     await press('Finish');
     await until('rope results', () => document.querySelector('.tug-outro[open] .tug-yard svg')?.getClientRects().length);
   } else {
-    await until('challenge results', () => document.querySelector('#challenge-result:not([hidden]) #challenge-correct')?.textContent === '10');
+    await until('challenge results', () => document.querySelector('.challenge-outro[open]') || document.querySelector('#challenge-result:not([hidden]) #challenge-correct')?.textContent === '10');
   }
   cursor.remove();
 }

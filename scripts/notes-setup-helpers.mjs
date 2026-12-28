@@ -170,7 +170,7 @@ export function practiceResult(page, action) {
     .or(page.getByRole('button',{name:action,exact:true}));
 }
 export async function notesMode(page, name) {
-  if (await outro(page).isVisible()) await outro(page).getByRole('button',{name:'Done',exact:true}).click();
+  if (await outro(page).isVisible()) await outro(page).getByRole('button',{name:/^(Done|Change setup)$/}).click();
   const control = page.getByRole('navigation',{name:/^(?:tu)?Notes modes$/}).getByRole('button',{name,exact:true});
   await control.click();
   await control.and(page.locator('[aria-pressed="true"]')).waitFor();

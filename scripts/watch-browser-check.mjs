@@ -131,8 +131,7 @@ try {
   assert.match(await frame.locator('.staff-panel > .staff:visible').getAttribute('aria-label'), /^treble clef, .* space from bottom/);
   await reviewScreenshot(page, {path:`dist/validation/watch-${engine}/piano.png`});
   await stats.filter({hasText:'3 / 10 correct · 0 in a row'}).waitFor();
-  await frame.locator('#challenge-result #challenge-correct').filter({hasText:'10'}).waitFor({timeout:15000});
-  assert.equal(await frame.locator('#challenge-accuracy').textContent(), '91%');
+  await frame.locator('.challenge-outro[open] .outro-said').filter({hasText:/10 of 10.*91%/}).waitFor({timeout:15000});
   await caption('1 tap to play');
   await score(1,1);
   console.log('Second loop answering at', Date.now()-began, 'ms');

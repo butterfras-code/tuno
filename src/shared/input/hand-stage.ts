@@ -86,7 +86,7 @@ export function handStage(chart: HandChart, host: StageHost) {
   const lone = (act: () => void) => () => { if (!contacts.size && performance.now() - lastPlayed > 180) act(); };
   const swapButton = button(`Swap ${ends.join(' and ')}`, lone(swap));
   const oneButton = button('One finger', lone(() => { oneFinger = !oneFinger; unlatch(); remark(oneFinger ? `${noun[0]!.toUpperCase()}${noun.slice(1)} stay down for you.` : ''); }));
-  const autoButton = button('Place them for me', lone(placeForMe)), moveButton = button('Move my hand', lone(() => rest())), leaveButton = button(host.leave.label, lone(host.leave.go));
+  const autoButton = button('Place them for me', lone(placeForMe)), moveButton = button('Fit my hand', lone(() => rest())), leaveButton = button(host.leave.label, lone(host.leave.go));
   controls.append(swapButton, oneButton, autoButton, moveButton, leaveButton);
   const readout = touchReadout();
   stage.append(trail, ...[paper?.node, dog?.node].filter(item => item !== undefined), words, dots, padLayer, controls, ...[actions, panel].filter(item => item !== undefined), insets);

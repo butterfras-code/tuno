@@ -18,8 +18,8 @@ function say(node: HTMLElement, words: Words) {
   node.replaceChildren(...words.map(word => typeof word === 'string' ? word : el('b', word.about ? `is-${word.about}` : '', word.b)));
 }
 
-/** The Practice result screen that matches Chromatic Tug: one sentence, one staff and one rope. */
-export function roundOutro(actions: { practice: (next: NextRound) => void; done: () => void; change: () => void }) {
+/** The solo result screen that matches Chromatic Tug: one sentence, one staff and one rope. */
+export function roundOutro(actions: { retry: () => void; practice: (next: NextRound) => void; done: () => void; change: () => void }) {
   const dialog = el('dialog', 'chromatic-tug tug-outro');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let round: FinishedRound | undefined, pool: SpelledPitch[] = [], practiced = new Set<string>();
@@ -104,15 +104,20 @@ export function roundOutro(actions: { practice: (next: NextRound) => void; done:
     on = spot;
     show(spot);
     if (spot === 'both' && before !== 'both') burst();
-    const words = nextSentence(picked(spot), round.preset.pool.length, round.way);
+    const words = round.challenge && !spot ? round.challenge : nextSentence(picked(spot), round.preset.pool.length, round.way);
     spoken.textContent = `${plain(words)} ${coach.textContent}`;
   }
   /** Draws a choice, or the one under a moving rope. */
   function show(spot: Spot, dragging = false) {
     if (!round) return;
     const pick = picked(spot);
-    say(next, nextSentence(pick, round.preset.pool.length, round.way));
-    coach.textContent = nextCheer(pick, round);
+    say(next, round.challenge && !spot ? round.challenge : nextSentence(pick, round.preset.pool.length, round.way));
+    coach.textContent = round.challenge && !spot
+      ? round.notes[0]?.kind === 'tricky' ? 'Or pull the rope to practice the tricky notes.' : 'Or pull the rope to choose what to practice.'
+      : nextCheer(pick, round);
+    start.hidden = !!round.challenge && !spot;
+    start.classList.toggle('control--primary', !round.challenge || !!spot);
+    retry.classList.toggle('control--primary', !!round.challenge && !spot);
     upper.update(round.notes, top, !!pick.notes); lower.update(round.ways, low, !!pick.way);
     yard.classList.toggle('is-alone', !round.notes.length || !round.ways.length);
     yard.classList.toggle('is-both', spot === 'both'); yard.classList.toggle('is-pulling', dragging);
@@ -210,7 +215,9 @@ export function roundOutro(actions: { practice: (next: NextRound) => void; done:
   start.classList.add('control--primary');
   const leave = (then: () => void) => () => { close(); then(); };
   const bar = el('div', 'tug-actions');
-  bar.append(control('Done', leave(actions.done)), control('Change notes', leave(actions.change)), start);
+  const done = control('Done', leave(actions.done)), change = control('Change notes', leave(actions.change));
+  const retry = control('Play again', actions.retry);
+  bar.append(done, change, retry, start);
   dialog.append(header, details, sentence, paper, next, coach, micNote, spoken, yard, bar);
 
   dialog.addEventListener('cancel', event => {
@@ -243,6 +250,10 @@ export function roundOutro(actions: { practice: (next: NextRound) => void; done:
       close();
       round = finished; on = ''; top = low = 0;
       pool = inOrder(finished.preset.pool); practiced = new Set(pool.map(pitchLabel));
+      dialog.classList.toggle('challenge-outro', !!finished.challenge);
+      done.hidden = !!finished.challenge;
+      retry.hidden = !finished.challenge;
+      change.textContent = finished.challenge ? 'Change setup' : 'Change notes';
       praise.textContent = finished.praise; say(sentence, finished.sentence);
       more.hidden = !finished.details.length; toggleDetails(false);
       const facts = el('dl');

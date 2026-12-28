@@ -19,6 +19,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   const group = el('section','display-settings'); group.append(label,description); options.insertBefore(group,options.children[1] ?? null);
   let stage: HTMLElement | undefined, viewport: HTMLElement | undefined;
   let frame = 0, disposed = false;
+  let readyBounds: {width:number; height:number; top:number} | undefined;
   const header = home.querySelector<HTMLElement>('.notes-workspace-header')!;
   const footer = home.querySelector<HTMLElement>('footer')!;
   const tools = button('Tools', () => {
@@ -53,7 +54,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     home.addEventListener('click',selected);
   }
   const clear = () => {
-    closeTools(); dock?.();
+    closeTools(); dock?.(); readyBounds = undefined;
     home.classList.remove('music-stand');
     for (const name of ['short','hand','compact','display','fold','slim','tight']) home.removeAttribute('data-'+name);
     stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--turn-wide');
@@ -77,8 +78,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     }
     if (!stage || !viewport) return;
     const challenge = stage.matches('.practice-view.challenge-active');
-    // Challenge stands around a hand as Practice does. Its other inputs keep the scaled stage below.
-    const stands = !!dock && stage.matches('.practice-view') && (!challenge || !!stage.querySelector('.note-entry:not([hidden])[data-input-method="fingering"]'));
+    const stands = !!dock && stage.matches('.practice-view');
     if (!stands && home.classList.contains('music-stand')) { const kept = [stage, viewport] as const; clear(); kept[0].classList.add('play-stage'); kept[1].classList.add('play-viewport'); }
     if (stands) {
       stage.style.width = stage.style.height = stage.style.transform = ''; stage.classList.remove('play-stage--compact','play-stage--short');
@@ -88,7 +88,11 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       const style = getComputedStyle(insets);
       const top = header.getBoundingClientRect().bottom;
       const safe = {left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),bottom:parseFloat(style.paddingBottom)};
-      const hand = dock({...device(),height:home.offsetTop+home.clientHeight,safe,top,
+      // Collapsing navigation at Go must not stretch a calibrated grip, even on a side edge.
+      const screen = device();
+      if (!readyBounds || readyBounds.width !== screen.width || readyBounds.height !== screen.height ||
+          !header.querySelector('.round-bar:not([hidden])')) readyBounds = {...screen,top};
+      const hand = dock({...screen,height:home.offsetTop+home.clientHeight,safe,top:readyBounds.top,
         sideNavigation:innerWidth >= 560 ? {top:home.offsetTop+parseFloat(getComputedStyle(home).paddingTop),width:370} : undefined,
         reading:{width:196,height:118}},schedule,challenge);
       home.toggleAttribute('data-hand',!!hand);
@@ -118,10 +122,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     const turnWide = stage.classList.contains('multiplayer-round--turns') && width >= 540 && height < 470 && width >= 1.5 * height;
     stage.classList.toggle('play-stage--turn-wide',turnWide);
     const compact = turnWide || !pairs && width < 700;
-    // Challenge reserves a scene and feedback above the shared input panel.
-    // Switch to the side-by-side layout before that stack runs out of height.
-    const shortHeight = challenge ? 680 : 500;
-    const short = !multiplayer && width >= 700 && height < shortHeight;
+    const short = !multiplayer && width >= 700 && height < 500;
     stage.classList.toggle('play-stage--short',short);
     stage.classList.toggle('play-stage--compact',compact);
     // The staff flexes above the reserved answer rows. Below these sizes the
@@ -130,7 +131,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
     const physicalInput = Boolean(stage.querySelector('.note-entry[data-input-method="fingering"], .note-entry[data-input-method="keyboard"]'));
     // Thumb controls need a second row without shrinking their fixed touch targets.
     const inputMinHeight = stage.querySelector('.note-entry .fingering-trigger') ? 800 : 710;
-    const minHeight = turnWide ? 282 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : challenge ? 600 : 560;
+    const minHeight = turnWide ? 282 : head ? portrait ? 1120 : 600 : short ? 280 : compact ? physicalInput ? inputMinHeight : 600 : 560;
     const preferredWidth = classroom ? 1000 : 1280;
     const preferredHeight = classroom ? 650 : 800;
     const grow = Math.max(1,Math.min(width/preferredWidth,height/preferredHeight));

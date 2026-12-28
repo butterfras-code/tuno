@@ -30,7 +30,7 @@ The four-note introduction, shuffled bag and adaptive picker compare all accepte
 ## Rehearsal
 
 1. Hold 1–7 for the shared 350 ms settle. Change numbers before the delay, overlap two keys, hold through feedback, then lift. Expect a single response from the stable selection. The most recent key wins. Releasing it can reveal a held key without submitting it.
-2. On touch, swipe from first toward seventh on the placement screen, or use the default. Use **Move slide** to repeat. Try a short swipe, diagonal, reversed direction and either side. A short stroke leaves the last usable placement. The rail fits within a reserved strip so music stays visible. Portrait and landscape layouts live separately for the current view only.
+2. On touch, swipe from first toward seventh on the placement screen, or use the default. Use **Fit my hand** to repeat. Try a short swipe, diagonal, reversed direction and either side. A short stroke leaves the last usable placement. The rail fits within a reserved strip so music stays visible. Portrait and landscape layouts live separately for the current view only.
 3. Slide continuously to three answers without lifting. Small jitter should not restart settling. Cross intermediate numbers, move off the rail, cancel contact, pause and rotate during an attempt. Check that stale input cannot score. The SVG follows selection immediately with interpolation disabled under reduced motion.
 4. Run `npm run check` then `node scripts/notes-slide-browser-check.mjs` and `TUNO_BROWSER=firefox node scripts/notes-slide-browser-check.mjs`. Screenshots go to `screenshots/notes-slide/`. Chromium uses emulated touch. Also rehearse the shared fingering, Open lift and warm-up checks. These are simulations.
 
