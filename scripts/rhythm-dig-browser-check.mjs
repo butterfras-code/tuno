@@ -152,6 +152,45 @@ const checks = {
     await other.chip.click(); assert.equal(await other.name(), `${who}3`);
     await other.close(); await v.close();
   },
+  async 'the whole example is drawn at every level and size, with a triplet’s 3'() {
+    const sizes = [...primaryViewports.map(p => p.viewport), { width: 390, height: 844 }, { width: 1440, height: 900 }];
+    await Promise.all(sizes.map(async viewport => {
+      const v = await visit({ viewport }), cut = [];
+      let threes = 0;
+      for (const set of [who, 'UIL']) {
+        if (set === 'UIL') await v.dig.getByRole('button', { name: 'UIL', exact: true }).click();
+        await v.hole.press('Home');
+        for (let level = 1, last = Number(await v.hole.getAttribute('aria-valuemax')); level <= last; level++) {
+          await soon(() => v.hole.getAttribute('aria-valuenow'), String(level));
+          const seen = await v.dig.locator('.dig-example').evaluate(example => {
+            const pen = document.createElement('canvas').getContext('2d');
+            // Browsers disagree on the box around text, so letters are measured by their ink.
+            const extent = node => {
+              const r = node.getBoundingClientRect();
+              if (node.tagName !== 'text' || !node.textContent) return r;
+              const css = getComputedStyle(node), at = node.getStartPositionOfChar(0).matrixTransform(node.getScreenCTM()), scale = node.getScreenCTM().a;
+              pen.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+              const ink = pen.measureText(node.textContent);
+              return { left: r.left, right: r.right, top: at.y - ink.actualBoundingBoxAscent * scale, bottom: at.y + ink.actualBoundingBoxDescent * scale };
+            };
+            return [...example.querySelectorAll('svg')].flatMap(svg => {
+              const box = svg.getBoundingClientRect();
+              return [...svg.querySelectorAll('path, text, line, rect, ellipse, circle, polygon')].map(node => {
+                const r = extent(node);
+                return { what: `${node.tagName} ${node.textContent}`.trim(), three: node.tagName === 'text' && node.textContent === '3' && r.bottom < box.top + box.height / 4,
+                  inside: r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.left >= box.left - 1 && r.right <= box.right + 1 };
+              });
+            });
+          });
+          assert.ok(seen.length); threes += seen.filter(s => s.three).length;
+          cut.push(...seen.filter(s => !s.inside).map(s => `${set} ${level}: ${s.what}`));
+          if (level < last) await v.hole.press('ArrowDown');
+        }
+      }
+      assert.deepEqual(cut, [], JSON.stringify(viewport)); assert.ok(threes, 'A level shows a triplet');
+      await v.close();
+    }));
+  },
   async 'every primary size fits, with 44 px targets around the hole'() {
     await Promise.all(primaryViewports.map(async ({ viewport }) => {
       const v = await visit({ viewport });

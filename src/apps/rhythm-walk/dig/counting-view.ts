@@ -13,8 +13,8 @@ const shape = (tag: string, attributes: Record<string, string | number>) => {
   for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
   return node;
 };
-// The shared preview draws counts at y 171 in a 220 unit bar. This crops its empty edges.
-const top = 28, height = 187;
+// The shared preview draws counts at y 171 in a 220 unit bar, and a triplet's 3 at its very top. Only the empty bottom edge is cropped.
+const height = 215;
 
 /** The answered example, and one row that changes how it is counted. Tapping a count does the same as the row. */
 export function countingTuner(changed: (value: CountingPreferences) => void) {
@@ -34,7 +34,7 @@ export function countingTuner(changed: (value: CountingPreferences) => void) {
     const y = spot.part === 'rest' ? 44 : gap || spot.shows ? 124 : 142;
     if (spot.off) svg.append(gap ? shape('line', { x1: box.x + 3, x2: box.x + box.width - 3, y1: 171, y2: 171, class: 'dig-ghost' })
       : shape('rect', { x: x(spot.from) - 12, y: 159, width: 24, height: 24, rx: 6, class: 'dig-ghost' }));
-    const zone = shape('rect', { ...box, y, height: top + height - 5 - y, rx: 9, class: 'dig-zone', tabindex: 0, role: 'button', 'data-part': spot.part, 'data-order': order });
+    const zone = shape('rect', { ...box, y, height: height - 5 - y, rx: 9, class: 'dig-zone', tabindex: 0, role: 'button', 'data-part': spot.part, 'data-order': order });
     const now = parts[spot.part].options.find(o => o.is(counting));
     zone.setAttribute('aria-label', `Measure ${spot.measure + 1}, ${parts[spot.part].title.toLowerCase()}: ${now ? now.name ?? now.label : 'mixed'}. Change`);
     zone.classList.toggle('is-lit', spot.part === part || spot.shows === part);
@@ -59,7 +59,7 @@ export function countingTuner(changed: (value: CountingPreferences) => void) {
     [...strip.children].forEach((child, measure) => {
       const svg = child as SVGElement, bar = source!.measures[measure]!, grid = countGrid(bar), width = grid.fine ? 660 : 520;
       const x = (position: number) => slotX(position * grid.step[1] / grid.step[0], grid.slots.length, grid.fine) * width / 100;
-      svg.setAttribute('viewBox', `0 ${top} ${width} ${height}`); svg.style.aspectRatio = `${width} / ${height}`;
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`); svg.style.aspectRatio = `${width} / ${height}`;
       svg.removeAttribute('aria-hidden');
       spots.forEach((spot, order) => { if (spot.measure === measure) target(svg, spot, x, grid.fine, order); });
     });
