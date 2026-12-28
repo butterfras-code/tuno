@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import http from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -919,4 +919,86 @@ test('opportunistic parallel splitting of dev-train stamps lastGreenDev only whe
     body: JSON.stringify({ workerId: 'laptop-split', status: 'passed', sha: '5'.repeat(40), elapsedMs: 10 }),
   });
   await waitFor(() => daemon.getState().activeJobs.length === 0);
+});
+
+test('verifyd CLI --worker stays alive, sends heartbeat, and exits cleanly on SIGTERM', async t => {
+  const home = makeTempDir(t);
+  const evidenceStore = makeTempDir(t, 'hub-ev-');
+  const workerHome = makeTempDir(t, 'worker-home-');
+  const workerStore = makeTempDir(t, 'worker-ev-');
+
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    runner: async () => ({ status: 'passed' }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const base = srv.dashboardUrl.replace(/\/$/, '');
+
+  const child = spawn(
+    process.execPath,
+    [
+      'scripts/verifyd.mjs',
+      '--worker',
+      '--hub',
+      base,
+      '--poll-ms',
+      '100',
+      '--name',
+      'cli-keepalive',
+      '--home',
+      workerHome,
+      '--evidence',
+      workerStore,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  t.after(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  });
+
+  let stdout = '';
+  let stderr = '';
+  let exited = false;
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  const exitPromise = new Promise(resolve => {
+    child.once('exit', (code, signal) => {
+      exited = true;
+      resolve({ code, signal });
+    });
+  });
+
+  await waitFor(() => exited || (
+    stdout.includes('connected to')
+    && daemon.getState().workers.some(w => w.role === 'remote' && w.name === 'cli-keepalive' && w.status === 'online')
+  ));
+  assert.equal(exited, false, `worker exited early\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+
+  await new Promise(resolve => setTimeout(resolve, 400));
+  assert.equal(exited, false, `worker did not stay alive\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+  assert.equal(child.exitCode, null);
+  assert.equal(child.signalCode, null);
+
+  const workersBody = await (await fetch(`${base}/api/workers`)).json();
+  assert.ok(
+    workersBody.workers.some(w => w.role === 'remote' && w.name === 'cli-keepalive' && w.status === 'online'),
+    `expected online remote worker cli-keepalive, got: ${JSON.stringify(workersBody.workers)}`,
+  );
+
+  child.kill('SIGTERM');
+  let timeoutId;
+  const exitResult = await Promise.race([
+    exitPromise,
+    new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(`worker did not exit after SIGTERM\nstdout:\n${stdout}\nstderr:\n${stderr}`)), 5000);
+      timeoutId.unref?.();
+    }),
+  ]).finally(() => clearTimeout(timeoutId));
+  assert.equal(exitResult.code, 0, `expected exit code 0\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+  assert.equal(exitResult.signal, null);
 });
