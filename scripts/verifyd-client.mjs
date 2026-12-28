@@ -1,10 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { resolveEvidenceStore, validateEvidenceSegment } from './verifyd/store.mjs';
 
 const DEFAULT_URL = 'http://127.0.0.1:7777';
+
+/** The address in the service's own settings file, for shells that do not export it. */
+export function configuredUrl(file = join(homedir(), '.config/tuno-verifyd.env')) {
+  try { return /^\s*TUNO_VERIFYD_URL=["']?([^"'\s]+)/m.exec(readFileSync(file, 'utf8'))?.[1]; } catch { return undefined; }
+}
 
 function normalizeBaseUrl(raw) {
   return String(raw || DEFAULT_URL).replace(/\/+$/, '');
@@ -139,6 +146,34 @@ export async function syncEvidenceCache({
   return summary;
 }
 
+/** Waits for every job to end, then says how each went. A failed job shows the end of its log. */
+async function waitForJobs(ids, { baseUrl, token, fetchImpl, stdout, pollMs }) {
+  let passed = true, misses = 0;
+  for (const id of ids) {
+    let job;
+    for (;;) {
+      let res;
+      try { res = await fetchImpl(`${baseUrl}/api/jobs/${id}`, { headers: authHeaders(token) }); } catch { /* Restarting, perhaps. */ }
+      if (res?.status === 404) throw new Error(`The daemon no longer has job ${id}.`);
+      if (res?.ok) {
+        misses = 0;
+        job = await res.json();
+        if (['passed', 'failed', 'cancelled'].includes(job.status)) break;
+      } else if (++misses > 40) throw new Error(`The daemon at ${baseUrl} stopped answering while job ${id} was waiting.`);
+      await delay(pollMs);
+    }
+    const minutes = job.elapsedMs ? ` in ${(job.elapsedMs / 60_000).toFixed(1)} minutes` : '';
+    stdout(`${job.kind} ${job.status}${minutes} on ${job.workerName || 'no computer'}: ${job.progress?.passed ?? 0} passed, ${job.progress?.reused ?? 0} of them reused, ${job.progress?.failed ?? 0} failed${job.error ? `. ${job.error}` : ''}`);
+    if (job.status === 'passed') continue;
+    passed = false;
+    if (job.status === 'failed') {
+      const log = await fetchImpl(`${baseUrl}/api/jobs/${id}/log?tail=12000`, { headers: authHeaders(token) });
+      if (log.ok) stdout(await log.text());
+    }
+  }
+  return passed;
+}
+
 /**
  * Executes a `verifyd-client` command (`enqueue`, `status`, `cancel`, `sync-cache`).
  */
@@ -147,6 +182,7 @@ export async function runClient(argv = [], {
   cwd = process.cwd(),
   fetchImpl = fetch,
   stdout = line => console.log(line),
+  pollMs = 3000,
 } = {}) {
   const [command = 'status', ...rest] = argv;
   const { values, positionals } = parseArgs({
@@ -166,11 +202,12 @@ export async function runClient(argv = [], {
       store: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
+      wait: { type: 'boolean', default: false },
     },
     strict: true,
   });
 
-  const baseUrl = normalizeBaseUrl(values.url || env.TUNO_VERIFYD_URL || DEFAULT_URL);
+  const baseUrl = normalizeBaseUrl(values.url || env.TUNO_VERIFYD_URL || configuredUrl() || DEFAULT_URL);
   const token = values.token ?? env.TUNO_VERIFYD_TOKEN ?? '';
 
   if (command === 'enqueue') {
@@ -202,6 +239,7 @@ export async function runClient(argv = [], {
       stdout(`  Preview:   ${data.previewUrl}`);
       if (data.supersededJobIds?.length) stdout(`  Superseded: ${data.supersededJobIds.join(', ')}`);
     }
+    if (values.wait) data.passed = await waitForJobs(data.jobIds ?? [data.jobId], { baseUrl, token, fetchImpl, stdout, pollMs });
     return data;
   }
 
@@ -266,7 +304,8 @@ export async function runClient(argv = [], {
 
 if (import.meta.main) {
   try {
-    await runClient(process.argv.slice(2));
+    const result = await runClient(process.argv.slice(2));
+    if (result?.passed === false) process.exitCode = 1;
   } catch (err) {
     console.error(err.message || err);
     process.exitCode = 1;

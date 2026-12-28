@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { browserChecks, browserPlan, validateBrowserChecks } from '../scripts/browser-checks.mjs';
+import { offlineCopyChecks } from '../scripts/test-browsers.mjs';
 
 test('every browser check in the checkout has an explicit classification', () => {
   validateBrowserChecks();
@@ -47,4 +49,12 @@ test('shared plan schedules active checks only on their supported engines', () =
     assert.ok(files.includes('rhythm-craft-audio-check.mjs'), `Rhythm Craft audio required in ${engine}`);
     assert.equal(files.length, browserChecks.filter(entry => entry.status === 'active').length);
   }
+});
+
+test('checks that test the offline copy or updates keep it', () => {
+  const active = browserChecks.filter(entry => entry.status === 'active').map(entry => entry.file);
+  for (const file of offlineCopyChecks) assert.ok(active.includes(file), `${file} is not an active check`);
+  const uses = /Offline ready|setOffline\(|prepareOfflineContext|navigator\.serviceWorker/;
+  const missing = active.filter(file => !offlineCopyChecks.has(file) && uses.test(readFileSync(new URL('../scripts/' + file, import.meta.url), 'utf8')));
+  assert.deepEqual(missing, [], 'Add these to offlineCopyChecks in scripts/test-browsers.mjs');
 });
