@@ -1,0 +1,1004 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import http from 'node:http';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
+import { PreviewHub } from '../scripts/verifyd/previews.mjs';
+import { parseValidationProgress } from '../scripts/verifyd/runner.mjs';
+import { createVerifydServer } from '../scripts/verifyd/server.mjs';
+import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
+import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
+import { runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
+
+const execFileAsync = promisify(execFile);
+
+function makeTempDir(t, prefix = 'tuno-verifyd-test-') {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function rawGet(urlStr) {
+  const parsed = new URL(urlStr);
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: parsed.hostname,
+      port: parsed.port,
+      path: urlStr.slice(parsed.origin.length),
+      method: 'GET',
+    }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        body: Buffer.concat(chunks).toString('utf8'),
+      }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+function writeSampleHosted(dir, {
+  title = 'tUno Test',
+  cssContent = 'body { font-family: Nunito; }',
+  redirects = '/notes /notes/ 301\n/watch /watch/ 301\n',
+  headers = '/tune/*\n  Cache-Control: no-cache\n/watch/*\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n  Permissions-Policy: microphone=(), autoplay=()\n',
+} = {}) {
+  mkdirSync(join(dir, 'notes'), { recursive: true });
+  mkdirSync(join(dir, 'watch'), { recursive: true });
+  mkdirSync(join(dir, 'fonts'), { recursive: true });
+  writeFileSync(join(dir, 'index.html'), `<!doctype html><title>${title}</title><link rel="stylesheet" href="/fonts/text-abc123.css">`);
+  writeFileSync(join(dir, 'notes/index.html'), `<!doctype html><title>Notes - ${title}</title>`);
+  writeFileSync(join(dir, 'watch/index.html'), `<!doctype html><title>Watch - ${title}</title>`);
+  writeFileSync(join(dir, 'fonts/text-abc123.css'), cssContent);
+  writeFileSync(join(dir, '404.html'), '<!doctype html><title>Missing</title>');
+  writeFileSync(join(dir, '_redirects'), redirects);
+  writeFileSync(join(dir, '_headers'), headers);
+}
+
+function waitFor(predicate, { timeoutMs = 4000, intervalMs = 15 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve, reject) => {
+    const tick = () => {
+      try {
+        const value = predicate();
+        if (value) return resolve(value);
+      } catch (err) {
+        return reject(err);
+      }
+      if (Date.now() > deadline) return reject(new Error('Timed out waiting for condition'));
+      setTimeout(tick, intervalMs);
+    };
+    tick();
+  });
+}
+
+test('network bind config defaults safely to loopback and handles Tailscale detection', () => {
+  assert.equal(isTailscaleIpv4('100.89.149.71'), true);
+  assert.equal(isTailscaleIpv4('100.64.0.1'), true);
+  assert.equal(isTailscaleIpv4('100.127.255.254'), true);
+  assert.equal(isTailscaleIpv4('100.63.255.255'), false);
+  assert.equal(isTailscaleIpv4('100.128.0.1'), false);
+  assert.equal(isTailscaleIpv4('192.168.1.5'), false);
+  assert.equal(isTailscaleIpv4('0.0.0.0'), false);
+
+  assert.deepEqual(resolveBindConfig({ env: {} }), { host: '127.0.0.1', port: 7777, tailscale: false });
+  assert.deepEqual(
+    resolveBindConfig({ tailscale: true, env: {}, detectTailscale: () => '100.89.149.71' }),
+    { host: '100.89.149.71', port: 7777, tailscale: true },
+  );
+  assert.deepEqual(
+    resolveBindConfig({ tailscale: true, env: { TUNO_VERIFYD_HOST: '127.0.0.1', TUNO_VERIFYD_PORT: '0' }, detectTailscale: () => { throw new Error('should not call'); } }),
+    { host: '127.0.0.1', port: 0, tailscale: false },
+  );
+  assert.equal(formatBaseUrl('127.0.0.1', 7777), 'http://127.0.0.1:7777');
+  assert.equal(formatBaseUrl('::1', 7777), 'http://[::1]:7777');
+
+  // CLI path succeeds
+  assert.equal(
+    detectTailscaleIpv4({ exec: () => '100.89.149.71\n', interfaces: () => ({}) }),
+    '100.89.149.71',
+  );
+  // Interface fallback prefers tailscale0
+  assert.equal(
+    detectTailscaleIpv4({
+      exec: () => { throw new Error('missing'); },
+      interfaces: () => ({
+        eth0: [{ family: 'IPv4', internal: false, address: '192.168.1.10' }],
+        tun0: [{ family: 'IPv4', internal: false, address: '100.70.1.2' }],
+        tailscale0: [{ family: 'IPv4', internal: false, address: '100.89.149.71' }],
+      }),
+    }),
+    '100.89.149.71',
+  );
+  // Throws instead of falling back to 0.0.0.0
+  assert.throws(
+    () => detectTailscaleIpv4({ exec: () => { throw new Error('missing'); }, interfaces: () => ({}) }),
+    /Tailscale IPv4/,
+  );
+});
+
+test('store helpers sanitize branch slugs and reject traversal', () => {
+  assert.equal(slugifyBranch('origin/feature/My Branch!'), 'feature-my-branch');
+  assert.equal(slugifyBranch('refs/heads/dev'), 'dev');
+  const longSlug = slugifyBranch('feature/' + 'a'.repeat(80));
+  assert.ok(longSlug.length <= 48);
+  assert.equal(validateEvidenceSegment('chromium-test.mjs'), true);
+  assert.equal(validateEvidenceSegment('..'), false);
+  assert.equal(validateEvidenceSegment('.hidden'), false);
+  assert.equal(validateEvidenceSegment('a/b'), false);
+  assert.equal(hasTraversalSequence('/api/jobs/1/artifacts/%2e%2e/state.json'), true);
+  assert.equal(hasTraversalSequence('/api/jobs/1/artifacts/../../state.json'), true);
+  assert.equal(hasTraversalSequence('/api/jobs/1/artifacts/a\\b'), true);
+  assert.equal(hasTraversalSequence('/api/jobs/1/artifacts/failures/shot.png'), false);
+});
+
+test('parseValidationProgress supports release, browser, legacy array, and object rehearsal formats', t => {
+  const dir = makeTempDir(t);
+  mkdirSync(join(dir, 'dist/validation/rehearsals'), { recursive: true });
+  writeFileSync(join(dir, 'dist/validation/summary.json'), JSON.stringify({
+    results: [
+      { check: 'a', result: 'passed' },
+      { check: 'b', result: 'passed', reused: { passedAt: '2026-12-27T00:00:00Z' } },
+      { check: 'c', result: 'failed' },
+      { check: 'd', result: 'queued' },
+    ],
+  }));
+  writeFileSync(join(dir, 'dist/validation/rehearsals/summary.json'), JSON.stringify([
+    { name: 'r1', result: 'passed', seconds: 1 },
+    { name: 'r2', result: 'failed', seconds: 2 },
+  ]));
+  const legacy = parseValidationProgress(dir);
+  assert.deepEqual(legacy, {
+    total: 6,
+    passed: 3,
+    reused: 1,
+    failed: 2,
+    pending: 0,
+    running: 1,
+    sources: ['release', 'classroom'],
+  });
+
+  writeFileSync(join(dir, 'dist/validation/rehearsals/summary.json'), JSON.stringify({
+    total: 3,
+    passed: 2,
+    reused: 1,
+    results: [
+      { name: 'r1', result: 'passed' },
+      { name: 'r2', result: 'passed', reused: { passedAt: '2026-12-27T00:00:00Z' } },
+      { name: 'r3', result: 'timed out' },
+    ],
+  }));
+  const modern = parseValidationProgress(dir);
+  assert.equal(modern.total, 7);
+  assert.equal(modern.passed, 4);
+  assert.equal(modern.reused, 2);
+  assert.equal(modern.failed, 2);
+});
+
+test('PreviewHub serves root-relative assets, _redirects, _headers, atomic swaps, and LRU eviction', async t => {
+  const home = makeTempDir(t);
+  const srcA = makeTempDir(t, 'hosted-a-');
+  const srcB = makeTempDir(t, 'hosted-b-');
+  const srcC = makeTempDir(t, 'hosted-c-');
+  writeSampleHosted(srcA, { title: 'Version A' });
+  writeSampleHosted(srcB, { title: 'Version B' });
+  writeSampleHosted(srcC, { title: 'Version C' });
+
+  const events = [];
+  const hub = new PreviewHub({
+    home,
+    host: '127.0.0.1',
+    portStart: 0,
+    maxPreviews: 2,
+    onUpdate: (kind, entry) => events.push({ kind, slug: entry.slug }),
+  });
+  t.after(() => hub.closeAll());
+
+  const devEntry = await hub.publish('dev', srcA, { branch: 'dev', sha: '1'.repeat(40) });
+  const feat1 = await hub.publish('feat-1', srcB, { branch: 'feat/1', sha: '2'.repeat(40) });
+
+  // Root-relative assets, _redirects, /index.html 308, _headers, blocked _* files, traversal
+  const rootRes = await fetch(devEntry.url);
+  assert.equal(rootRes.status, 200);
+  assert.match(await rootRes.text(), /Version A/);
+  assert.equal(rootRes.headers.get('cache-control'), 'no-cache');
+
+  const cssRes = await fetch(`${devEntry.url}fonts/text-abc123.css`);
+  assert.equal(cssRes.status, 200);
+  assert.match(cssRes.headers.get('content-type') || '', /text\/css/);
+
+  const redirRes = await fetch(`${devEntry.url}notes?foo=1`, { redirect: 'manual' });
+  assert.equal(redirRes.status, 301);
+  assert.equal(redirRes.headers.get('location'), '/notes/?foo=1');
+
+  const indexRedir = await fetch(`${devEntry.url}notes/index.html`, { redirect: 'manual' });
+  assert.equal(indexRedir.status, 308);
+  assert.equal(indexRedir.headers.get('location'), '/notes/');
+
+  const watchRes = await fetch(`${devEntry.url}watch/`);
+  assert.equal(watchRes.status, 200);
+  assert.equal(watchRes.headers.get('x-robots-tag'), 'noindex');
+  assert.equal(watchRes.headers.get('permissions-policy'), 'microphone=(), autoplay=()');
+
+  assert.equal((await fetch(`${devEntry.url}_redirects`)).status, 404);
+  assert.equal((await fetch(`${devEntry.url}_headers`)).status, 404);
+  assert.equal((await rawGet(`${devEntry.url}../state.json`)).status, 403);
+  assert.equal((await rawGet(`${devEntry.url}%2e%2e/state.json`)).status, 403);
+
+  // Atomic swap keeps the exact same port and updates content
+  const updated = await hub.publish('dev', srcC, { branch: 'dev', sha: '3'.repeat(40) });
+  assert.equal(updated.port, devEntry.port);
+  assert.match(await (await fetch(devEntry.url)).text(), /Version C/);
+
+  // Publishing a 3rd preview evicts non-dev LRU (`feat-1`) rather than `dev`
+  const feat2 = await hub.publish('feat-2', srcB, { branch: 'feat/2', sha: '4'.repeat(40) });
+  assert.ok(feat2.port > 0);
+  assert.equal(hub.get('feat-1'), null);
+  assert.ok(hub.get('dev'));
+  assert.ok(hub.get('feat-2'));
+  assert.ok(events.some(ev => ev.kind === 'evicted' && ev.slug === 'feat-1'));
+  assert.notEqual(feat1.port, 0);
+});
+
+test('queue superseding cancels stale queued and running non-dev-train jobs while preserving dev-train and same-SHA', async t => {
+  const home = makeTempDir(t);
+  const evidenceStore = makeTempDir(t, 'ev-');
+  const gates = new Map();
+  const started = [];
+
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    runner: async (job, { signal }) => {
+      started.push({ id: job.id, branch: job.branch, sha: job.sha, kind: job.kind });
+      return new Promise(resolve => {
+        const timer = setTimeout(() => resolve({ status: 'passed', sha: job.sha, elapsedMs: 10 }), 2500);
+        const release = () => { clearTimeout(timer); resolve({ status: 'passed', sha: job.sha, elapsedMs: 10 }); };
+        gates.set(job.id, release);
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          resolve({ status: 'cancelled', sha: job.sha, elapsedMs: 5 });
+        }, { once: true });
+      });
+    },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+
+  const post = async body => {
+    const t0 = Date.now();
+    const res = await fetch(`${srv.dashboardUrl}api/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const elapsed = Date.now() - t0;
+    const data = await res.json();
+    return { status: res.status, elapsed, data };
+  };
+
+  // Start feature job A (sha 1111)
+  const j1 = await post({ kind: 'smart', branch: 'feat/x', sha: '1'.repeat(40) });
+  assert.equal(j1.status, 202);
+  assert.ok(j1.elapsed < 500);
+  await waitFor(() => started.some(s => s.id === j1.data.jobId));
+
+  // Same SHA does NOT supersede running job A
+  const jSame = await post({ kind: 'preview', branch: 'feat/x', sha: '1'.repeat(40) });
+  assert.deepEqual(jSame.data.supersededJobIds, []);
+
+  // Different SHA on same branch supersedes both running j1 and queued jSame
+  const j2 = await post({ kind: 'smart', branch: 'feat/x', sha: '2'.repeat(40) });
+  assert.ok(j2.data.supersededJobIds.includes(j1.data.jobId));
+  assert.ok(j2.data.supersededJobIds.includes(jSame.data.jobId));
+  await waitFor(() => started.some(s => s.id === j2.data.jobId));
+  gates.get(j2.data.jobId)();
+  await waitFor(() => daemon.getState().activeJob === null);
+
+  // Manual cancel of a running job
+  const jCancel = await post({ kind: 'browser', branch: 'feat/y', sha: '3'.repeat(40) });
+  await waitFor(() => started.some(s => s.id === jCancel.data.jobId));
+  const cancelRes = await fetch(`${srv.dashboardUrl}api/jobs/${jCancel.data.jobId}/cancel`, { method: 'POST' });
+  assert.equal(cancelRes.status, 200);
+  await waitFor(() => daemon.getState().recentJobs.find(j => j.id === jCancel.data.jobId)?.status === 'cancelled');
+
+  // Running dev-train is NOT superseded by a newer push on dev
+  const dt1 = await post({ kind: 'dev-train', branch: 'dev', sha: '4'.repeat(40) });
+  await waitFor(() => started.some(s => s.id === dt1.data.jobId));
+  const dt2 = await post({ kind: 'dev-train', branch: 'dev', sha: '5'.repeat(40) });
+  assert.equal(dt2.data.supersededJobIds.includes(dt1.data.jobId), false);
+  gates.get(dt1.data.jobId)();
+  await waitFor(() => started.some(s => s.id === dt2.data.jobId));
+  gates.get(dt2.data.jobId)();
+  await waitFor(() => daemon.getState().activeJob === null);
+});
+
+test('SSE events, lastGreenDev stamping, persistence across restart, and watch-dev idle polling', async t => {
+  const home = makeTempDir(t);
+  const evidenceStore = makeTempDir(t, 'ev-');
+  const hosted = makeTempDir(t, 'hosted-');
+  writeSampleHosted(hosted, { title: 'Green Dev' });
+
+  let pollSha = 'a'.repeat(40);
+  const daemon1 = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    watchDev: true,
+    watchIntervalMs: 60_000,
+    gitPollDev: () => pollSha,
+    runner: async (job, { onPhase, onProgress }) => {
+      onPhase('verifying');
+      onProgress({ total: 2, passed: 1, reused: 1, failed: 0, pending: 1, running: 0, sources: ['release'] });
+      if (job.sha === 'b'.repeat(40)) {
+        return { status: 'failed', sha: job.sha, error: 'boom', elapsedMs: 12 };
+      }
+      const preview = await daemon1.previewHub.publish(job.slug, hosted, { branch: job.branch, sha: job.sha, jobId: job.id });
+      return {
+        status: 'passed',
+        sha: job.sha,
+        elapsedMs: 42,
+        reused: 1,
+        progress: { total: 2, passed: 2, reused: 1, failed: 0, pending: 0, running: 0, sources: ['release'] },
+        preview,
+        stampGreenDev: job.kind === 'dev-train',
+      };
+    },
+  });
+  const srv1 = await daemon1.start();
+
+  // Connect to SSE stream
+  const abort = new AbortController();
+  const sseRes = await fetch(`${srv1.dashboardUrl}api/events`, { signal: abort.signal });
+  assert.equal(sseRes.status, 200);
+  const reader = sseRes.body.getReader();
+  const decoder = new TextDecoder();
+  let sseBuffer = '';
+  const events = [];
+  const pump = (async () => {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sseBuffer += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = sseBuffer.indexOf('\n\n')) >= 0) {
+          const block = sseBuffer.slice(0, idx);
+          sseBuffer = sseBuffer.slice(idx + 2);
+          const evMatch = /^event:\s*(.+)$/m.exec(block);
+          const dataMatch = /^data:\s*(.+)$/m.exec(block);
+          if (evMatch && dataMatch) events.push({ event: evMatch[1], data: JSON.parse(dataMatch[1]) });
+        }
+      }
+    } catch { /* aborted */ }
+  })();
+
+  await waitFor(() => events.some(e => e.event === 'snapshot'));
+
+  // Non-dev-train passing job must NOT stamp lastGreenDev
+  await daemon1.enqueueJob({ kind: 'preview', branch: 'feat/demo', sha: 'c'.repeat(40) });
+  await waitFor(() => daemon1.getState().activeJob === null && daemon1.getState().recentJobs.some(j => j.status === 'passed'));
+  assert.equal(daemon1.getState().lastGreenDev, null);
+
+  // watch-dev auto-enqueues dev-train on new origin/dev SHA and stamps lastGreenDev
+  assert.equal(await daemon1.pollDevOnce(), true);
+  assert.equal(await daemon1.pollDevOnce(), false, 'same polled SHA should not enqueue twice');
+  await waitFor(() => daemon1.getState().lastGreenDev?.sha === 'a'.repeat(40));
+  assert.ok(events.some(e => e.event === 'green-dev:updated'));
+  assert.ok(events.some(e => e.event === 'job:progress'));
+  assert.ok(events.some(e => e.event === 'preview:updated'));
+
+  // Failing dev-train must NOT overwrite lastGreenDev
+  pollSha = 'b'.repeat(40);
+  assert.equal(await daemon1.pollDevOnce(), true);
+  await waitFor(() => daemon1.getState().recentJobs.some(j => j.sha === 'b'.repeat(40) && j.status === 'failed'));
+  assert.equal(daemon1.getState().lastGreenDev.sha, 'a'.repeat(40));
+
+  abort.abort();
+  await pump.catch(() => {});
+  await srv1.close();
+
+  // Simulate crash leaving a running job in state.json
+  const stateFile = join(home, 'state.json');
+  const persisted = JSON.parse(readFileSync(stateFile, 'utf8'));
+  persisted.jobs.unshift({ id: 'stale-1', kind: 'preview', status: 'running', phase: 'building', slug: 'dev' });
+  writeFileSync(stateFile, JSON.stringify(persisted, null, 2));
+
+  const recovered = loadState(home);
+  assert.equal(recovered.jobs.find(j => j.id === 'stale-1')?.status, 'cancelled');
+  assert.equal(recovered.lastGreenDev?.sha, 'a'.repeat(40));
+
+  // Restart restores lastGreenDev and preview snapshot
+  const daemon2 = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    runner: async () => ({ status: 'passed' }),
+  });
+  const srv2 = await daemon2.start();
+  t.after(() => srv2.close());
+  assert.equal(daemon2.getState().lastGreenDev?.sha, 'a'.repeat(40));
+  assert.ok(daemon2.getState().previews.some(p => p.slug === 'dev' && p.status === 'ready'));
+});
+
+test('bearer auth, artifact traversal protection, Evidence API, and verifyd-client CLI sync-cache', async t => {
+  const home = makeTempDir(t);
+  const remoteStore = makeTempDir(t, 'remote-ev-');
+  const localStore = makeTempDir(t, 'local-ev-');
+  const token = 'super-secret-test-token';
+
+  // Seed a remote evidence record + log
+  const checkName = 'chromium-sample-browser-check.mjs';
+  mkdirSync(join(remoteStore, checkName), { recursive: true });
+  writeFileSync(join(remoteStore, checkName, 'rec-1.json'), JSON.stringify({
+    check: 'chromium: sample-browser-check.mjs',
+    result: 'passed',
+    finishedAt: Date.now(),
+    elapsedMs: 1200,
+    revision: 'a'.repeat(40),
+    setup: 'setup-hash-1',
+    log: join(remoteStore, checkName, 'rec-1.log'),
+    files: { 'dist/hosted/index.html': 'deadbeef' },
+  }));
+  writeFileSync(join(remoteStore, checkName, 'rec-1.log'), 'remote pass log\n');
+
+  // Seed a local evidence record + log to push
+  mkdirSync(join(localStore, checkName), { recursive: true });
+  writeFileSync(join(localStore, checkName, 'rec-2.json'), JSON.stringify({
+    check: 'chromium: sample-browser-check.mjs',
+    result: 'passed',
+    finishedAt: Date.now() + 1000,
+    elapsedMs: 900,
+    revision: 'b'.repeat(40),
+    setup: 'setup-hash-1',
+    log: join(localStore, checkName, 'rec-2.log'),
+    files: { 'dist/hosted/index.html': 'cafebabe' },
+  }));
+  writeFileSync(join(localStore, checkName, 'rec-2.log'), 'local pass log\n');
+
+  // Seed a job artifact
+  const jobId = '20261227000000-artifact1';
+  mkdirSync(join(home, 'artifacts', jobId, 'failures'), { recursive: true });
+  writeFileSync(join(home, 'artifacts', jobId, 'failures', 'fail.txt'), 'failure details');
+
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore: remoteStore,
+    token,
+    previewPortStart: 0,
+    runner: async job => ({ status: 'passed', sha: job.sha, elapsedMs: 5 }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const base = srv.dashboardUrl.replace(/\/$/, '');
+
+  // Auth enforcement on mutating endpoints
+  assert.equal((await fetch(`${base}/api/jobs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401);
+  assert.equal((await fetch(`${base}/api/evidence/record/${checkName}/x.json`, { method: 'PUT', body: '{}' })).status, 401);
+
+  // Artifact serving + traversal checks
+  const okArt = await fetch(`${base}/api/jobs/${jobId}/artifacts/failures/fail.txt`);
+  assert.equal(okArt.status, 200);
+  assert.equal(await okArt.text(), 'failure details');
+  assert.equal((await rawGet(`${base}/api/jobs/${jobId}/artifacts/../../state.json`)).status, 403);
+  assert.equal((await rawGet(`${base}/api/jobs/${jobId}/artifacts/%2e%2e/%2e%2e/state.json`)).status, 403);
+  assert.equal((await rawGet(`${base}/api/evidence/record/${checkName}/%2e%2e/secret.json`)).status, 403);
+  assert.equal((await rawGet(`${base}/api/evidence/record/../rec-1.json`)).status, 403);
+
+  // Bidirectional sync-cache pulls rec-1 and pushes rec-2
+  const syncResult = await syncEvidenceCache({ url: base, token, store: localStore, direction: 'both' });
+  assert.equal(syncResult.pulled, 1);
+  assert.equal(syncResult.pushed, 1);
+  assert.equal(existsSync(join(localStore, checkName, 'rec-1.json')), true);
+  assert.equal(readFileSync(join(localStore, checkName, 'rec-1.log'), 'utf8'), 'remote pass log\n');
+  assert.equal(JSON.parse(readFileSync(join(localStore, checkName, 'rec-1.json'), 'utf8')).log, join(localStore, checkName, 'rec-1.log'));
+  assert.equal(existsSync(join(remoteStore, checkName, 'rec-2.json')), true);
+  assert.equal(readFileSync(join(remoteStore, checkName, 'rec-2.log'), 'utf8'), 'local pass log\n');
+
+  // verifyd-client runClient + subprocess invocation
+  const lines = [];
+  const enqueued = await runClient(['enqueue', '--kind', 'preview', '--branch', 'feat/cli', '--sha', 'f'.repeat(40), '--url', base, '--token', token], { stdout: l => lines.push(l) });
+  assert.ok(enqueued.jobId);
+  assert.ok(lines.some(l => l.includes('Preview:')));
+
+  const { stdout } = await execFileAsync(process.execPath, ['scripts/verifyd-client.mjs', 'status', '--url', base, '--json']);
+  const statusJson = JSON.parse(stdout);
+  assert.equal(statusJson.daemon.authEnabled, true);
+});
+
+test('worker heartbeat, auth, claim/progress/complete, pinned preview, and Evidence round-trip sync', async t => {
+  const home = makeTempDir(t);
+  const hubStore = makeTempDir(t, 'hub-ev-');
+  const workerHome = makeTempDir(t, 'worker-home-');
+  const workerStore = makeTempDir(t, 'worker-ev-');
+  const token = 'worker-secret-token';
+  const checkName = 'chromium-worker-check.mjs';
+
+  // Seed a record on the hub to verify the worker pulls it before running.
+  mkdirSync(join(hubStore, checkName), { recursive: true });
+  writeFileSync(join(hubStore, checkName, 'from-hub.json'), JSON.stringify({
+    check: 'chromium: worker-check.mjs',
+    result: 'passed',
+    finishedAt: Date.now(),
+    elapsedMs: 500,
+    revision: '1'.repeat(40),
+    setup: 'setup-w1',
+    log: join(hubStore, checkName, 'from-hub.log'),
+    files: { 'dist/hosted/index.html': 'aaa' },
+  }));
+  writeFileSync(join(hubStore, checkName, 'from-hub.log'), 'hub log\n');
+
+  const localRan = [];
+  let releaseLocal;
+  const localHold = new Promise(resolve => { releaseLocal = resolve; });
+
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore: hubStore,
+    token,
+    previewPortStart: 0,
+    runner: async job => {
+      localRan.push(job.id);
+      if (job.kind === 'preview') await localHold;
+      return { status: 'passed', sha: job.sha, elapsedMs: 10 };
+    },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const base = srv.dashboardUrl.replace(/\/$/, '');
+
+  // Auth enforcement on worker mutating endpoints
+  for (const path of ['/api/workers/heartbeat', '/api/workers/claim', '/api/workers/jobs/x/progress', '/api/workers/jobs/x/complete']) {
+    const res = await fetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(res.status, 401, `expected 401 on ${path}`);
+  }
+
+  // Enqueue a preview job (pinned to hub) and a smart job (remote-eligible)
+  const previewJob = await daemon.enqueueJob({ kind: 'preview', branch: 'feat/pin', sha: 'a'.repeat(40) });
+  await waitFor(() => localRan.includes(previewJob.jobId));
+  const smartJob = await daemon.enqueueJob({ kind: 'smart', branch: 'feat/remote', sha: 'b'.repeat(40) });
+
+  // Preview job cannot be claimed; smart job is claimed by remote worker.
+  const worker = createVerifydWorker({
+    hubUrl: base,
+    id: 'laptop-1',
+    name: 'My Laptop',
+    token,
+    home: workerHome,
+    evidenceStore: workerStore,
+    pollMs: 10_000,
+    heartbeatMs: 10_000,
+    runner: async (job, { onPhase, onProgress, onLogChunk }) => {
+      assert.equal(job.id, smartJob.jobId);
+      assert.equal(existsSync(join(workerStore, checkName, 'from-hub.json')), true, 'worker pulled hub evidence');
+      onPhase('checking');
+      onProgress({ total: 2, passed: 1, reused: 1, failed: 0, pending: 1, running: 0, sources: ['browser'] });
+      onLogChunk('remote worker line 1\n');
+      onLogChunk('remote worker line 2\n');
+      // Produce a new Evidence record on the worker to push back to the hub.
+      mkdirSync(join(workerStore, checkName), { recursive: true });
+      writeFileSync(join(workerStore, checkName, 'from-worker.json'), JSON.stringify({
+        check: 'chromium: worker-check.mjs',
+        result: 'passed',
+        finishedAt: Date.now() + 1000,
+        elapsedMs: 300,
+        revision: job.sha,
+        setup: 'setup-w1',
+        log: join(workerStore, checkName, 'from-worker.log'),
+        files: { 'dist/hosted/index.html': 'bbb' },
+      }));
+      writeFileSync(join(workerStore, checkName, 'from-worker.log'), 'worker log\n');
+      return {
+        status: 'passed',
+        sha: job.sha,
+        elapsedMs: 45,
+        reused: 1,
+        progress: { total: 2, passed: 2, reused: 1, failed: 0, pending: 0, running: 0, sources: ['browser'] },
+      };
+    },
+  });
+
+  await worker.sendHeartbeat();
+  const workersRes = await (await fetch(`${base}/api/workers`)).json();
+  assert.ok(workersRes.workers.some(w => w.id === 'local' && w.role === 'local'));
+  assert.ok(workersRes.workers.some(w => w.id === 'laptop-1' && w.name === 'My Laptop' && w.status === 'online'));
+
+  const pollResult = await worker.pollOnce();
+  assert.equal(pollResult.claimed, true);
+  assert.equal(pollResult.status, 'passed');
+
+  // Verify hub received progress, streamed log, completion metadata, and pushed Evidence record.
+  const finished = daemon.getState().recentJobs.find(j => j.id === smartJob.jobId);
+  assert.equal(finished.status, 'passed');
+  assert.equal(finished.workerName, 'My Laptop');
+  assert.equal(finished.progress.reused, 1);
+  const logText = await (await fetch(`${base}/api/jobs/${smartJob.jobId}/log`)).text();
+  assert.match(logText, /remote worker line 1/);
+  assert.match(logText, /remote worker line 2/);
+  assert.equal(existsSync(join(hubStore, checkName, 'from-worker.json')), true, 'hub received worker evidence');
+  assert.equal(readFileSync(join(hubStore, checkName, 'from-worker.log'), 'utf8'), 'worker log\n');
+
+  releaseLocal();
+  await waitFor(() => daemon.getState().activeJob === null);
+});
+
+test('lease expiry automatically fails over in-flight remote job back to desktop and honors maxAttempts', async t => {
+  const home = makeTempDir(t);
+  const evidenceStore = makeTempDir(t, 'ev-');
+  let clock = 1_000_000;
+  let releaseLocalHold;
+  const localHold = new Promise(resolve => { releaseLocalHold = resolve; });
+  const localExecuted = [];
+
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    leaseMs: 1_000,
+    maxJobAttempts: 2,
+    now: () => clock,
+    runner: async job => {
+      localExecuted.push({ id: job.id, pinnedToHub: job.pinnedToHub, failoverReason: job.failoverReason });
+      if (job.kind === 'preview') await localHold;
+      return { status: 'passed', sha: job.sha, elapsedMs: 15 };
+    },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const base = srv.dashboardUrl.replace(/\/$/, '');
+
+  // Hold local worker busy with a preview job so remote laptop claims the smart job.
+  const hold = await daemon.enqueueJob({ kind: 'preview', branch: 'hold', sha: '0'.repeat(40) });
+  await waitFor(() => localExecuted.some(j => j.id === hold.jobId));
+
+  const job = await daemon.enqueueJob({ kind: 'smart', branch: 'feat/failover', sha: 'c'.repeat(40) });
+  const claimRes = await (await fetch(`${base}/api/workers/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workerId: 'flaky-laptop', name: 'Flaky Laptop', cpus: 8, memoryGb: 16 }),
+  })).json();
+  assert.equal(claimRes.job.id, job.jobId);
+
+  // Worker disappears past leaseMs -> checkLeases marks it offline and fails job over to hub.
+  releaseLocalHold();
+  clock += 1_500;
+  assert.equal(daemon.checkLeases(), true);
+
+  const workers = (await (await fetch(`${base}/api/workers`)).json()).workers;
+  assert.equal(workers.find(w => w.id === 'flaky-laptop')?.status, 'offline');
+
+  await waitFor(() => daemon.getState().recentJobs.find(j => j.id === job.jobId)?.status === 'passed');
+  const recovered = daemon.getState().recentJobs.find(j => j.id === job.jobId);
+  assert.equal(recovered.workerId, 'local');
+  assert.equal(recovered.attempts, 2);
+  assert.match(recovered.failoverReason || '', /lease expired/i);
+  const failoverLog = await (await fetch(`${base}/api/jobs/${job.jobId}/log`)).text();
+  assert.match(failoverLog, /Lease expired/);
+  assert.match(failoverLog, /Re-queuing job/);
+
+  // Exhausted maxAttempts marks job failed instead of re-queuing forever.
+  const daemonMax = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home: makeTempDir(t, 'max-'),
+    evidenceStore,
+    previewPortStart: 0,
+    leaseMs: 1_000,
+    maxJobAttempts: 1,
+    now: () => clock,
+    runner: async () => new Promise(() => {}),
+  });
+  const srvMax = await daemonMax.start();
+  t.after(() => srvMax.close());
+  const baseMax = srvMax.dashboardUrl.replace(/\/$/, '');
+  const holdMax = await daemonMax.enqueueJob({ kind: 'preview', branch: 'hold2', sha: '1'.repeat(40) });
+  await waitFor(() => daemonMax.getState().activeJob?.id === holdMax.jobId);
+  const doomed = await daemonMax.enqueueJob({ kind: 'browser', branch: 'feat/max', sha: 'd'.repeat(40) });
+  const c2 = await (await fetch(`${baseMax}/api/workers/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workerId: 'flaky-2', name: 'Flaky 2' }),
+  })).json();
+  assert.equal(c2.job.id, doomed.jobId);
+  clock += 2_000;
+  daemonMax.checkLeases();
+  const failed = daemonMax.getState().recentJobs.find(j => j.id === doomed.jobId);
+  assert.equal(failed.status, 'failed');
+  assert.match(failed.error || '', /max attempts/i);
+});
+
+test('ac-only power detection pauses worker on battery and resumes on AC', async t => {
+  const sysAcOn = makeTempDir(t, 'psy-ac-');
+  mkdirSync(join(sysAcOn, 'AC0'));
+  mkdirSync(join(sysAcOn, 'BAT0'));
+  writeFileSync(join(sysAcOn, 'AC0/type'), 'Mains\n');
+  writeFileSync(join(sysAcOn, 'AC0/online'), '1\n');
+  writeFileSync(join(sysAcOn, 'BAT0/type'), 'Battery\n');
+  writeFileSync(join(sysAcOn, 'BAT0/status'), 'Charging\n');
+  assert.equal(isOnAcPower(sysAcOn), true);
+
+  const sysBatt = makeTempDir(t, 'psy-bat-');
+  mkdirSync(join(sysBatt, 'AC0'));
+  mkdirSync(join(sysBatt, 'BAT0'));
+  writeFileSync(join(sysBatt, 'AC0/type'), 'Mains\n');
+  writeFileSync(join(sysBatt, 'AC0/online'), '0\n');
+  writeFileSync(join(sysBatt, 'BAT0/type'), 'Battery\n');
+  writeFileSync(join(sysBatt, 'BAT0/status'), 'Discharging\n');
+  assert.equal(isOnAcPower(sysBatt), false);
+
+  const sysUsb = makeTempDir(t, 'psy-usb-');
+  mkdirSync(join(sysUsb, 'ucsi-source-psy-USBC000:001'));
+  mkdirSync(join(sysUsb, 'BAT0'));
+  writeFileSync(join(sysUsb, 'ucsi-source-psy-USBC000:001/type'), 'USB\n');
+  writeFileSync(join(sysUsb, 'ucsi-source-psy-USBC000:001/online'), '1\n');
+  writeFileSync(join(sysUsb, 'BAT0/type'), 'Battery\n');
+  writeFileSync(join(sysUsb, 'BAT0/status'), 'Not charging\n');
+  assert.equal(isOnAcPower(sysUsb), true);
+
+  // Worker skips claiming on battery, reports paused (battery), and resumes on AC.
+  const home = makeTempDir(t);
+  const evidenceStore = makeTempDir(t, 'ev-');
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    runner: async () => new Promise(() => {}),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const base = srv.dashboardUrl.replace(/\/$/, '');
+
+  const hold = await daemon.enqueueJob({ kind: 'preview', branch: 'hold', sha: '0'.repeat(40) });
+  await waitFor(() => daemon.getState().activeJob?.id === hold.jobId);
+  const queued = await daemon.enqueueJob({ kind: 'smart', branch: 'feat/ac', sha: 'e'.repeat(40) });
+
+  let onAc = false;
+  const worker = createVerifydWorker({
+    hubUrl: base,
+    id: 'laptop-ac',
+    name: 'Laptop AC',
+    acOnly: true,
+    home: makeTempDir(t, 'w-home-'),
+    evidenceStore: makeTempDir(t, 'w-ev-'),
+    checkAcPower: () => onAc,
+    runner: async job => ({ status: 'passed', sha: job.sha, elapsedMs: 5 }),
+  });
+
+  const pausedPoll = await worker.pollOnce();
+  assert.equal(pausedPoll.claimed, false);
+  assert.equal(pausedPoll.skipped, 'battery');
+  const wPaused = (await (await fetch(`${base}/api/workers`)).json()).workers.find(w => w.id === 'laptop-ac');
+  assert.equal(wPaused.status, 'paused');
+  assert.equal(wPaused.pauseReason, 'battery');
+
+  onAc = true;
+  const resumedPoll = await worker.pollOnce();
+  assert.equal(resumedPoll.claimed, true);
+  assert.equal(resumedPoll.jobId, queued.jobId);
+  assert.equal(resumedPoll.status, 'passed');
+});
+
+test('opportunistic parallel splitting of dev-train stamps lastGreenDev only when both legs pass and runs independent PR jobs in parallel', async t => {
+  const home = makeTempDir(t);
+  const evidenceStore = makeTempDir(t, 'ev-');
+  const localGates = new Map();
+  const localStarted = [];
+
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    remoteClaimGraceMs: 2_000,
+    runner: async job => {
+      localStarted.push(job);
+      return new Promise(resolve => {
+        localGates.set(job.id, result => resolve(result));
+      });
+    },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const base = srv.dashboardUrl.replace(/\/$/, '');
+
+  // Without remote worker -> unsplit dev-train
+  const unsplit = await daemon.enqueueJob({ kind: 'dev-train', branch: 'dev', sha: '1'.repeat(40) });
+  assert.equal(unsplit.split, undefined);
+  await waitFor(() => localGates.has(unsplit.jobId));
+  localGates.get(unsplit.jobId)({ status: 'passed', sha: '1'.repeat(40), elapsedMs: 20, progress: { total: 1, passed: 1, reused: 0, failed: 0, pending: 0, running: 0, sources: [] } });
+  await waitFor(() => daemon.getState().lastGreenDev?.sha === '1'.repeat(40));
+
+  // Register online unpaused remote worker -> dev-train splits into verify-only + classroom-only
+  await fetch(`${base}/api/workers/heartbeat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: 'laptop-split', name: 'Laptop Split', cpus: 8, memoryGb: 16, onAc: true, paused: false }),
+  });
+
+  const split = await daemon.enqueueJob({ kind: 'dev-train', branch: 'dev', sha: '2'.repeat(40) });
+  assert.equal(split.split, true);
+  assert.equal(split.legs.length, 2);
+  const verifyId = split.legs.find(l => l.leg === 'verify').jobId;
+  const classId = split.legs.find(l => l.leg === 'classroom').jobId;
+
+  // Desktop starts verify-only; laptop claims classroom-only in parallel.
+  await waitFor(() => localGates.has(verifyId));
+  const claim = await (await fetch(`${base}/api/workers/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workerId: 'laptop-split', name: 'Laptop Split' }),
+  })).json();
+  assert.equal(claim.job.id, classId);
+  assert.equal(claim.job.kind, 'classroom-only');
+
+  // Finishing only verify-only must NOT advance lastGreenDev.
+  localGates.get(verifyId)({
+    status: 'passed',
+    sha: '2'.repeat(40),
+    elapsedMs: 30,
+    progress: { total: 10, passed: 10, reused: 3, failed: 0, pending: 0, running: 0, sources: ['release'] },
+  });
+  await waitFor(() => daemon.getState().recentJobs.find(j => j.id === verifyId)?.status === 'passed');
+  assert.equal(daemon.getState().lastGreenDev.sha, '1'.repeat(40));
+
+  // Finishing classroom-only too advances lastGreenDev with summed reused count (3 + 2 = 5).
+  await fetch(`${base}/api/workers/jobs/${classId}/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      workerId: 'laptop-split',
+      status: 'passed',
+      sha: '2'.repeat(40),
+      elapsedMs: 25,
+      progress: { total: 5, passed: 5, reused: 2, failed: 0, pending: 0, running: 0, sources: ['classroom'] },
+    }),
+  });
+  assert.equal(daemon.getState().lastGreenDev.sha, '2'.repeat(40));
+  assert.equal(daemon.getState().lastGreenDev.reused, 5);
+  assert.equal(daemon.getState().lastGreenDev.groupId, split.groupId);
+
+  // Split dev-train where classroom leg fails must NOT overwrite lastGreenDev.
+  const splitFail = await daemon.enqueueJob({ kind: 'dev-train', branch: 'dev', sha: '3'.repeat(40) });
+  const verifyFailId = splitFail.legs.find(l => l.leg === 'verify').jobId;
+  const classFailId = splitFail.legs.find(l => l.leg === 'classroom').jobId;
+  await waitFor(() => localGates.has(verifyFailId));
+  const claimFail = await (await fetch(`${base}/api/workers/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workerId: 'laptop-split', name: 'Laptop Split' }),
+  })).json();
+  assert.equal(claimFail.job.id, classFailId);
+  localGates.get(verifyFailId)({ status: 'passed', sha: '3'.repeat(40), elapsedMs: 10, progress: { total: 1, passed: 1, reused: 0, failed: 0, pending: 0, running: 0, sources: [] } });
+  await fetch(`${base}/api/workers/jobs/${classFailId}/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workerId: 'laptop-split', status: 'failed', sha: '3'.repeat(40), elapsedMs: 10, error: 'rehearsal failed' }),
+  });
+  await waitFor(() => daemon.getState().activeJob === null);
+  assert.equal(daemon.getState().lastGreenDev.sha, '2'.repeat(40));
+
+  // Two independent PR smart jobs run in parallel (desktop + remote worker).
+  const pr1 = await daemon.enqueueJob({ kind: 'smart', branch: 'pr/1', sha: '4'.repeat(40) });
+  const pr2 = await daemon.enqueueJob({ kind: 'smart', branch: 'pr/2', sha: '5'.repeat(40) });
+  await waitFor(() => localGates.has(pr1.jobId));
+  const claimPr2 = await (await fetch(`${base}/api/workers/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workerId: 'laptop-split', name: 'Laptop Split' }),
+  })).json();
+  assert.equal(claimPr2.job.id, pr2.jobId);
+  assert.equal(daemon.getState().activeJobs.length, 2);
+
+  localGates.get(pr1.jobId)({ status: 'passed', sha: '4'.repeat(40), elapsedMs: 10 });
+  await fetch(`${base}/api/workers/jobs/${pr2.jobId}/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workerId: 'laptop-split', status: 'passed', sha: '5'.repeat(40), elapsedMs: 10 }),
+  });
+  await waitFor(() => daemon.getState().activeJobs.length === 0);
+});
+
+test('verifyd CLI --worker stays alive, sends heartbeat, and exits cleanly on SIGTERM', async t => {
+  const home = makeTempDir(t);
+  const evidenceStore = makeTempDir(t, 'hub-ev-');
+  const workerHome = makeTempDir(t, 'worker-home-');
+  const workerStore = makeTempDir(t, 'worker-ev-');
+
+  const daemon = createVerifydServer({
+    host: '127.0.0.1',
+    port: 0,
+    home,
+    evidenceStore,
+    previewPortStart: 0,
+    runner: async () => ({ status: 'passed' }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const base = srv.dashboardUrl.replace(/\/$/, '');
+
+  const child = spawn(
+    process.execPath,
+    [
+      'scripts/verifyd.mjs',
+      '--worker',
+      '--hub',
+      base,
+      '--poll-ms',
+      '100',
+      '--name',
+      'cli-keepalive',
+      '--home',
+      workerHome,
+      '--evidence',
+      workerStore,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  t.after(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  });
+
+  let stdout = '';
+  let stderr = '';
+  let exited = false;
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  const exitPromise = new Promise(resolve => {
+    child.once('exit', (code, signal) => {
+      exited = true;
+      resolve({ code, signal });
+    });
+  });
+
+  await waitFor(() => exited || (
+    stdout.includes('connected to')
+    && daemon.getState().workers.some(w => w.role === 'remote' && w.name === 'cli-keepalive' && w.status === 'online')
+  ));
+  assert.equal(exited, false, `worker exited early\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+
+  await new Promise(resolve => setTimeout(resolve, 400));
+  assert.equal(exited, false, `worker did not stay alive\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+  assert.equal(child.exitCode, null);
+  assert.equal(child.signalCode, null);
+
+  const workersBody = await (await fetch(`${base}/api/workers`)).json();
+  assert.ok(
+    workersBody.workers.some(w => w.role === 'remote' && w.name === 'cli-keepalive' && w.status === 'online'),
+    `expected online remote worker cli-keepalive, got: ${JSON.stringify(workersBody.workers)}`,
+  );
+
+  child.kill('SIGTERM');
+  let timeoutId;
+  const exitResult = await Promise.race([
+    exitPromise,
+    new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(`worker did not exit after SIGTERM\nstdout:\n${stdout}\nstderr:\n${stderr}`)), 5000);
+      timeoutId.unref?.();
+    }),
+  ]).finally(() => clearTimeout(timeoutId));
+  assert.equal(exitResult.code, 0, `expected exit code 0\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+  assert.equal(exitResult.signal, null);
+});
