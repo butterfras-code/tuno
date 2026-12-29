@@ -6,8 +6,8 @@ import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 
-// Less motion must never take a drawing apart. For every buddy and theme, his head stays on his
-// neck in UnoMet and on the Show & Tail metronome, stopped or playing, and it never nods.
+// Less motion must never take a drawing apart. Each head stays on its own neck in UnoMet
+// and on the Show & Tail metronome, stopped or playing, and it never nods.
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const out = 'dist/validation/reduced-motion-' + engine;
 await mkdir(out, { recursive: true });
@@ -43,8 +43,18 @@ function install() {
         const style = getComputedStyle(node);
         return style.fill !== 'none' && Number(style.fillOpacity) > .9;
       };
-      const shapes = [...svg.querySelectorAll('path, ellipse, circle, rect')].filter(solid)
+      const squirrel = skull.closest('[data-squirrel]');
+      const shapes = [...(squirrel ? skull : svg).querySelectorAll('path, ellipse, circle, rect')].filter(solid)
         .map(node => ({ node, inverse: node.getScreenCTM()?.inverse() })).filter(shape => shape.inverse);
+      if (squirrel) {
+        // The trunk is painted by <use>. Test the original path in the visible instance's
+        // coordinates. A second squirrel, a raised paw or a bushy tail cannot stand in for it.
+        const coat = squirrel.querySelector('use[href$="-trunk-line"]:not([stroke])');
+        if (!coat || !solid(coat)) return 0;
+        const node = svg.getElementById(coat.getAttribute('href').slice(1));
+        if (!squirrel.contains(node)) return 0;
+        shapes.push({ node, inverse: coat.getScreenCTM().inverse() });
+      }
       const inside = (list, x, y) => list.some(({ node, inverse }) => node.isPointInFill(new DOMPoint(x, y).matrixTransform(inverse)));
       const face = shapes.filter(shape => skull.contains(shape.node)), body = shapes.filter(shape => !skull.contains(shape.node));
       const box = skull.getBoundingClientRect(), steps = 36;
@@ -150,7 +160,7 @@ async function review(browser, name, surface) {
       const drift = Math.max(...place.flatMap((_, i) => i % 6 === 4 ?
         [Math.hypot(place[i] - resting[i], place[i + 1] - resting[i + 1]) / size] : []));
       expect(drift < .03, `${who}, ${state}: his head is ${(drift * 100).toFixed(1)}% of the drawing away from its place`);
-      expect(overlap > .03, `${who}, ${state}: his head has come off his neck (${(overlap * 100).toFixed(1)}% of it meets his body)`);
+      expect(overlap > .03, `${who}, ${state}: detached head (${(overlap * 100).toFixed(1)}% overlaps the body)`);
       expect(!cancelled.length, `${who}, ${state}: a style cancels the transform that places ${cancelled.join(', ')}`);
       return place;
     };
