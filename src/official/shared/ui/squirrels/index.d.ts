@@ -28,8 +28,9 @@ export interface SquirrelOptions {
   mode?: 'bounce' | 'sides';
   /** 0 to 1, how strongly a tap shows on top of the act. */
   tap?: number;
-  /** 0 to 1, how much they glance at each other on top of the act. */
+  /** 0 to 1, how much they glance toward the dial on top of the act. */
   look?: number;
+  dial?: number;
   speaker?: 'steph' | 'carl' | 'both' | 'none';
   /** How a `broadcast` feels. Left out, they are simply on the air. */
   mood?: 'protest' | 'cheer' | 'dry';
@@ -53,4 +54,5 @@ export function squirrels(options?: SquirrelOptions): string;
 export function anchors(options?: SquirrelOptions): Partial<Record<'steph' | 'carl', SquirrelAnchors>>;
 /** The drawing and its landmarks together, for a host that needs both on each frame. */
 export function moment(options?: SquirrelOptions): { svg: string; anchors: Partial<Record<'steph' | 'carl', SquirrelAnchors>> };
+export const prize: string;
 export const durations: Readonly<Record<SquirrelAct, number>>;

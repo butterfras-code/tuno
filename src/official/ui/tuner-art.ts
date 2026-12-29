@@ -3,6 +3,7 @@
 // `tuner-glass` in tune, shows one of `tuner-tail` and `tuner-tail--happy`, and swings `tuner-paws--a` and
 // `tuner-paws--b` as the buddy walks. `tuner-nose` is the tip of the needle. `scene-` classes take their
 // colors from the theme in tuner.css.
+import { prize } from '../shared/ui/squirrels/index.js';
 import type { Buddy } from '../../shared/theme/buddy.ts';
 import { getTheme } from '../../shared/theme/state.ts';
 
@@ -201,4 +202,4 @@ export const hand = () => `<path d="M4-9C17-19 34-13 34 0S17 19 4 9" fill="none"
 /** One paw print, about 34 across, toes up. */
 export const print = () => '<path d="M0 0C7 0 14 6 12 12C10 17 5 14 0 14S-10 17-12 12C-14 6-7 0 0 0Z"/><ellipse cx="-12.5" cy="-2" rx="4" ry="5.6" transform="rotate(-24 -12.5 -2)"/><ellipse cx="-4.8" cy="-8.6" rx="4.2" ry="6"/><ellipse cx="4.8" cy="-8.6" rx="4.2" ry="6"/><ellipse cx="12.5" cy="-2" rx="4" ry="5.6" transform="rotate(24 12.5 -2)"/>';
 /** The reward waiting at the end of the bar, about 120 across. */
-export const treat = () => '<path d="M-31-11C-40-34-63-13-51 0C-63 15-40 35-31 12H31C40 35 63 15 51 0C63-13 40-34 31-11Z" fill="#e08c3a" stroke="#4b2015" stroke-width="4.5"/><path d="M-54 7C-54 22-38 25-31 9H31C38 25 54 22 54 7C52 24 40 28 31 12H-31C-40 28-52 24-54 7Z" fill="#a9571f"/><path d="M-53-9C-50-25-37-24-32-8H32C36-22 48-24 53-12C46-19 40-15 35-3H-35C-40-16-48-19-53-9Z" fill="#ffd98a"/>';
+export const treat = (buddy?: Buddy) => buddy === 'Squirrels' ? prize : '<path d="M-31-11C-40-34-63-13-51 0C-63 15-40 35-31 12H31C40 35 63 15 51 0C63-13 40-34 31-11Z" fill="#e08c3a" stroke="#4b2015" stroke-width="4.5"/><path d="M-54 7C-54 22-38 25-31 9H31C38 25 54 22 54 7C52 24 40 28 31 12H-31C-40 28-52 24-54 7Z" fill="#a9571f"/><path d="M-53-9C-50-25-37-24-32-8H32C36-22 48-24 53-12C46-19 40-15 35-3H-35C-40-16-48-19-53-9Z" fill="#ffd98a"/>';

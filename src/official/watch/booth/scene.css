@@ -10,6 +10,13 @@
   isolation: isolate;
   font-family: Nunito, sans-serif;
 }
+.broadcast-set::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('./oak.svg') center bottom / cover no-repeat;
+}
 .broadcast-frame {
   container-type: inline-size;
   position: relative;
@@ -27,8 +34,13 @@
 .broadcast-desk {
   position: absolute;
   inset: 0;
-  background: url('./desk.svg') center / contain no-repeat;
   pointer-events: none;
+}
+.broadcast-desk::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -100%;
+  background: url('./desk.svg') center / contain no-repeat;
 }
 .broadcast-banner {
   display: flex;
@@ -123,4 +135,9 @@
 .broadcast-line[data-speaker=carl]::after { left: 24%; }
 @container (max-width: 405px) {
   .broadcast-line { top: 0; }
+}
+/* On a tall portrait stage, bring the microphones up to eye level and
+   continue the wood under the sign to the bottom of the screen. */
+@container (max-aspect-ratio: 1/1) {
+  .broadcast-frame { align-self: center; }
 }

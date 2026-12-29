@@ -1,6 +1,17 @@
 // The body under the coat. `solve` places every joint, and both the artwork and the construction overlay are drawn from it.
 import { FORM } from './design.js';
 import { P, add, at, clamp, curve, dist, even, f1, ink, joint, mix, normals, poly, rad, shift, sweep, trace, turn } from './ink.js';
+export const GROUND = 735;
+const pawAngle = ({ wrist, elbow }, bend) => Math.atan2(wrist[1] - elbow[1], wrist[0] - elbow[0]) + rad(bend ?? 0);
+// The prop clears the palm by the same distance in the grip and on the first frame of flight.
+function heldAcorn(wrist, angle, scale) {
+  return [add(wrist, turn([42, -4], angle), scale), angle * 180 / Math.PI + 70];
+}
+export function release(pose) {
+  const limb = solve('steph', pose).limb.near;
+  const [point, angle] = heldAcorn(limb.wrist, pawAngle(limb, pose.near.bend), FORM.steph.paw);
+  return [...add([pose.x, GROUND + pose.y], point), angle];
+}
 /** Joints for one pose, facing right, with the ground at y = 0. */
 export function solve(who, p) {
   const F = FORM[who],
@@ -152,7 +163,7 @@ export function parts(who, p, look) {
       f = trace([l.elbow, [mix(l.elbow[0], l.wrist[0], 0.5), mix(l.elbow[1], l.wrist[1], 0.5)], l.wrist], false, 16),
       up = [A[0], mix(A[0], A[1], 0.6), A[1]],
       lo = [A[1], A[2], A[3]],
-      a = Math.atan2(l.wrist[1] - l.elbow[1], l.wrist[0] - l.elbow[0]) + rad(h.bend ?? 0),
+      a = pawAngle(l, h.bend),
       z = F.paw,
       palm = trace([l.wrist, add(l.wrist, [Math.cos(a), Math.sin(a)], 15 * z)], false, 12),
       pr = [11 * z, 13.5 * z],
@@ -175,8 +186,9 @@ export function parts(who, p, look) {
       uq = sweep(q, up),
       fq = sweep(f, lo),
       pq = sweep(palm, pr),
+      nut = (h.acorn ?? 0) > 0.5 ? acorn(...heldAcorn(l.wrist, a, z), true, look.lines, 1.45) : (look.lines ? blankInk : blank),
       paint = far ? [flat ? C.shade : C.coat, C.coat, C.shade] : [C.coat, C.lit, C.shade];
-    return `<g data-part="arm-${s}">` + under(sweep(q, up, up, look.lines ? [W, W] : [-6, W * 0.7, W])) + acorn(add(palm.at(-1), turn([27, -4], a), z), a * 57.3 + 70, (h.acorn ?? 0) > 0.5, look.lines, 1.45) + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
+    return `<g data-part="arm-${s}">` + under(sweep(q, up, up, look.lines ? [W, W] : [-6, W * 0.7, W])) + nut + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
       shaded(layer + 'upper' + s, uq, 4, 6, ...paint) + shaded(layer + 'fore' + s, fq, 0, 6, ...paint) + `<defs><path id="${id}${layer}palm${s}-line" d="${curve(pq)}"/></defs>` + use(layer + 'palm' + s, C.paw) + all.map((t) => digit(t, fr, C.paw)).join('') + (flat ? '' : fingers.map((t) => digit([add(t[0], turn([-1, -1.5], a)), add(t[1], turn([0, -1], a))], 2.8, C.pawLit)).join('')) +
       fingers.slice(1).map((t, i) => digit([add(t[0], turn([-1, -3.4], a)), [mix(fingers[i][1][0], t[1][0], 0.5), mix(fingers[i][1][1], t[1][1], 0.5)]], 2.2, C.ink)).join('') + '</g>';
   };
@@ -204,3 +216,6 @@ export const acorn = ([x, y], angle, shown, ink, size = 1) => {
   const [nut, lit, cup, tick, line] = ink ? ['#fff', '#fff', '#fff', '#141414', '#141414'] : ['#b9783a', '#dda45c', '#6e4531', '#a47350', '#3b2118'];
   return `<g data-part="acorn" display="${shown ? 'inline' : 'none'}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(angle)}) scale(${size})"><path d="M0 -17Q1 -25 6 -27" fill="none" stroke="${line}" stroke-width="5" stroke-linecap="round"/><path d="M-13 -4C-14 10 -7 18 0 24C7 18 14 10 13 -4Z" fill="${nut}" stroke="${line}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-7 1Q-7 9 -3 14" fill="none" stroke="${lit}" stroke-width="3" stroke-linecap="round"/><path d="M-17 -4C-17 -14 -8 -18 0 -18C8 -18 17 -14 17 -4C10 0 -10 0 -17 -4Z" fill="${cup}" stroke="${line}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-9 -8L-6 -11M-1 -7L2 -11M7 -8L10 -11" fill="none" stroke="${tick}" stroke-width="2.4" stroke-linecap="round"/></g>`;
 };
+// Keep every live arm's node order stable without moving invisible props on each frame.
+const blank = acorn([0, 0], 0, false, false);
+const blankInk = acorn([0, 0], 0, false, true);

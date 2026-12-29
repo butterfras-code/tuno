@@ -1,6 +1,6 @@
 // What they are doing at one moment. `stage` turns the options into a pose for each of them and a frame around them.
 // Everything is worked out from the options alone, so the same moment always gives the same drawing.
-import { solve } from './body.js';
+import { release, solve } from './body.js';
 import { add, blend, clamp, dist, ease, mix } from './ink.js';
 import { ICON, PORTRAIT, SOLO, TOGETHER, carl, merge, steph } from './poses.js';
 export const durations = Object.freeze({
@@ -106,7 +106,7 @@ ACTS.front = on(APART,
   { x: 320, square: 1, hip: [0, -66], chest: [0, -206], head: [0, -338], bow: 2, near: { hand: [-32, -172], bend: 50, curl: 0.5, foot: [-34, -13], sole: 172, knee: 1, elbow: 1 }, far: { hand: [32, -172], bend: -50, curl: 0.5, foot: [34, -13], sole: 8, knee: -1, elbow: -1 }, tail: [184, 226, 256, 272, 286, 262, 208], face: { yaw: 0, gaze: [0, 0], open: 0.1 } },
   { x: 690, square: 1, hip: [0, -86], chest: [0, -218], head: [0, -352], bow: 2, near: { hand: [-38, -172], bend: 50, curl: 0.5, foot: [-40, -15], sole: 172, knee: 1, elbow: 1 }, far: { hand: [38, -172], bend: -50, curl: 0.5, foot: [40, -15], sole: 8, knee: -1, elbow: -1 }, tail: [184, 226, 258, 276, 294, 326, 368], face: { yaw: 0, gaze: [0, 0] } });
 ACTS.threeQuarter = on(APART, { face: { yaw: 1, gaze: [0, 0] } }, { face: { yaw: 1, gaze: [0, 0] } });
-ACTS.profile = on(APART, { x: 322, square: 0, head: [64, -334], face: { yaw: 2, gaze: [0, 0] } }, { x: 692, square: 0, head: [26, -350], face: { yaw: 2, gaze: [0, 0] } });
+ACTS.profile = on(APART, { x: 300, square: 0, head: [58, -334], face: { yaw: 2, gaze: [0, 0] } }, { x: 704, square: 0, head: [18, -350], face: { yaw: 2, gaze: [0, 0] } });
 const DOZE = on(LEAN,
   { hip: [4, -62], chest: [88, -160], head: [126, -258], tilt: 16, bow: 34, near: { hand: [146, -120], bend: 10, curl: 0.7 }, far: { hand: [150, -112], curl: 0.7 }, tail: [184, 204, 232, 256, 280, 312, 342], face: { yaw: 0.7, open: 0.02, smile: 0.5, gaze: [0, 0.3], lids: [1, 1], brows: [0.1, 0.1], tilts: [-0.3, -0.3], ears: [15, -14] } },
   { tilt: -5, head: [-4, -366], face: { yaw: 0.12, gaze: [0.8, 0.5], lids: [0.46, 0.46], smile: -0.3 } });
@@ -270,11 +270,18 @@ const STARTLE = keyed(LEAN, [
 ]);
 const THROW = keyed(on(APART, { near: { acorn: 1, elbow: -1, hand: [74, -170] } }), [
   [420, { ...UP.steph, chest: [4, -240], head: [20, -370], tilt: -8, near: { acorn: 1, hand: [-104, -290], bend: 20, elbow: -1, curl: 0.4, foot: [8, -14] }, far: { hand: [128, -232], bend: -6, foot: [44, -13] }, tail: [190, 228, 260, 278, 280, 268, 246], face: { yaw: 0.95, tilts: [0.8, 0.8], brows: [0, 0], open: 0.2, gaze: [0.5, 0] } }, { face: { gaze: [0.9, -0.1], lids: [0.2, 0.2] } }],
-  [560, { chest: [62, -238], head: [44, -370], tilt: -3, near: { hand: [140, -326], bend: 14, curl: 0.3 }, far: { hand: [84, -168] }, tail: [194, 236, 268, 288, 290, 266, 226], face: { open: 0.7 } }, {}, into],
+  // Carl ducks under the throw, then checks where it went.
+  [560, { chest: [62, -238], head: [44, -370], tilt: -3, near: { hand: [140, -326], bend: 14, curl: 0.3 }, far: { hand: [84, -168] }, tail: [194, 236, 268, 288, 290, 266, 226], face: { open: 0.7 } },
+    { head: [-2, -330], chest: [8, -208], tilt: 5, face: { lids: [0.65, 0.7], ears: [18, 14], gaze: [0.9, -0.4] } }, into],
   [600, { near: { acorn: 0, hand: [160, -290], bend: 22, curl: 0.1, fan: 0.2 } }, {}, line],
-  [660, { near: { hand: [164, -238], bend: 30 } }, { tilt: 5 }, line],
-  [800, { chest: [60, -228], near: { hand: [140, -150], bend: 30, elbow: 1 } }, { head: [30, -364], face: { lids: [-0.2, -0.2], brows: [1, 1], gaze: [-0.6, -0.4], open: 0.3 } }, out],
+  [660, { near: { hand: [164, -238], bend: 30 } }, { tilt: 5, face: { gaze: [0.2, -0.8] } }, line],
+  [800, { chest: [60, -228], near: { hand: [140, -150], bend: 30, elbow: 1 } }, { head: [30, -364], chest: [16, -218], face: { ears: [0, 0], lids: [-0.2, -0.2], brows: [1, 1], gaze: [-0.6, -0.4], open: 0.3 } }, out],
 ]).concat([[1500, on(APART, { face: { gaze: [0.7, 0], open: 0.35 } }, { face: { gaze: [0.8, 0] } })]]);
+// Release on the rising stroke. The last attached frame and first free frame
+// share the same hand geometry, also when Steph takes the stage alone.
+const RELEASE = 548;
+const SOLO_SHIFT = 545 - LEAN.steph.x;
+const launch = release(play(RELEASE, THROW).steph);
 const once = { agree: AGREE, highFive: FIVE, chestBump: BUMP, startle: STARTLE, throw: THROW, rest: REST };
 const still = { idle: LEAN, listen: 800, agree: 1600, highFive: 560, chestBump: 1400, startle: 400, throw: 420, rest: 6000 };
 
@@ -328,10 +335,14 @@ function touch(pose, o) {
   if (!tap && !look) return pose;
   const s = pose.steph,
     c = pose.carl,
-    toward = (f, yaw) => ({ yaw: mix(f.yaw, yaw, look * 0.7), gaze: [mix(f.gaze[0], 0.85, look), mix(f.gaze[1], 0, look)] });
+    dial = clamp((o.dial ?? 0) / 60, -1, 1),
+    toward = (f, yaw, side) => ({
+      yaw: mix(f.yaw, yaw, look * 0.7),
+      gaze: [mix(f.gaze[0], 0.85 * side, look), mix(f.gaze[1], -0.75 * dial, look)],
+    });
   return on(pose,
-    { head: [s.head[0], s.head[1] + 13 * dip], tilt: s.tilt + 4 * dip, chest: [s.chest[0], s.chest[1] + 5 * dip], face: { ...toward(s.face, 1), brows: s.face.brows.map((v) => v + 0.5 * tap), ears: s.face.ears.map((v) => v - 7 * tap) } },
-    { head: [c.head[0], c.head[1] + 9 * dip], face: { ...toward(c.face, 0.9), ears: [c.face.ears[0], c.face.ears[1] + 16 * tap], brows: [c.face.brows[0], c.face.brows[1] + 0.6 * tap], lids: c.face.lids.map((v) => v - 0.18 * tap) } });
+    { head: [s.head[0], s.head[1] + 13 * dip], tilt: s.tilt + 4 * dip, chest: [s.chest[0], s.chest[1] + 5 * dip], face: { ...toward(s.face, -0.3, -1), brows: s.face.brows.map((v) => v + 0.5 * tap), ears: s.face.ears.map((v) => v - 7 * tap) } },
+    { head: [c.head[0], c.head[1] + 9 * dip], face: { ...toward(c.face, 0.9, 1), ears: [c.face.ears[0], c.face.ears[1] + 16 * tap], brows: [c.face.brows[0], c.face.brows[1] + 0.6 * tap], lids: c.face.lids.map((v) => v - 0.18 * tap) } });
 }
 const wrap = (t, d) => ((t % d) + d) % d;
 function acting(o) {
@@ -349,6 +360,7 @@ function acting(o) {
   if (act === 'rest') return play(time, REST);
   if (act === 'highFive') return highFive(time);
   if (act === 'chestBump') return chestBump(time);
+  if (act === 'throw') return on(play(time, THROW), { near: { acorn: time < RELEASE ? 1 : 0 } });
   if (once[act]) return play(time, once[act]);
   const t = wrap(time, d),
     p = looped[act] ? looped[act](t, o) : ACTS[act] ?? LEAN;
@@ -369,7 +381,6 @@ const FULL = '0 0 1000 800';
 /** Loose things in the air: [x, y, turn, shown, size]. They pass behind both squirrels, so none ever crosses a face:
  * the throw sails over Carl, and the bump shakes a few acorns down. */
 export function loose({ act, time, still, who }) {
-  const u = (time - 580) / 460;
   if (layered(act)) {
     const t = still ? 260 : time - 1360;
     return [[-2.1, -4.6, 0.55], [-1.1, -6.2, -0.7], [0.5, -6.8, 0.6], [1.5, -5.4, -0.5], [2.5, -4.2, 0.8]].map(([vx, vy, spin]) => {
@@ -381,7 +392,11 @@ export function loose({ act, time, still, who }) {
       return [510 + vx * 0.125 * s, y, spin * s, t > 0 && t < 1230 && who === 'pair', 0.85 * clamp((1240 - t) / 180)];
     });
   }
-  return [[mix(500, 1060, clamp(u)), 400 - 900 * clamp(u) + 800 * clamp(u) ** 2, 520 * clamp(u), act === 'throw' && !still && u > 0 && u < 1 && who !== 'carl', 1]];
+  if (act !== 'throw' || still || who === 'carl') return [[0, 0, 0, false, 1]];
+  const u = clamp((time - RELEASE) / 460);
+  const [x, y, tilt] = launch;
+  return [[x + (who === 'steph' ? SOLO_SHIFT : 0) + 600 * u, y - 1350 * u + 1450 * u * u,
+    tilt + 520 * u, time >= RELEASE && u < 1, 1.45 - .45 * clamp(u * 3)]];
 }
 /** Acts that move an arm behind the body are drawn with a place for it on both sides. */
 export const layered = (act) => act === 'chestBump';
@@ -426,7 +441,9 @@ export function stage(o) {
       const close = (p, k) => ({ face: { lids: p.face.lids.map((lid) => mix(lid, 1, k)) } });
       pose = on(pose, close(pose.steph, o.blink), close(pose.carl, o.blink ** 2));
     }
-    return { box: FULL, pose: o.who === 'pair' ? pose : both({ ...alone(pose.steph), x: pose.steph.x - LEAN.steph.x + 545 }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 430 }) };
+    if (o.who === 'pair') return { box: FULL, pose };
+    const solo = o.act === 'throw' ? pose.steph : alone(pose.steph);
+    return { box: FULL, pose: both({ ...solo, x: solo.x + SOLO_SHIFT }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 430 }) };
   }
   // Portraits keep their own staging and take the acting from the faces. A calm portrait keeps its own face too.
   const base = o.who !== 'pair' ? SOLO : o.crop === 'icon' ? ICON : PORTRAIT,

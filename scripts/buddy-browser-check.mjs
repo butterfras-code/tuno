@@ -73,9 +73,17 @@ try {
         const motion = await pair.evaluate(async svg => {
           const actors = ['steph','carl'].map(name => svg.querySelector(`[data-squirrel="${name}"]`));
           const frames = actors.map(() => new Set());
+          const headTap = svg.closest('.pet-tempo').querySelector('.pet-head');
           for (let start = performance.now(); performance.now() - start < 1050;) {
             await new Promise(requestAnimationFrame);
-            actors.forEach((actor, i) => frames[i].add(actor.outerHTML));
+            const tap = headTap.getBoundingClientRect();
+            actors.forEach((actor, i) => {
+              frames[i].add(actor.querySelector('[data-part=tail] path').getAttribute('d'));
+              const head = actor.querySelector('[data-part=head]').getBoundingClientRect();
+              const x = head.left + head.width / 2, y = head.top + head.height / 2;
+              if (x < tap.left || x > tap.right || y < tap.top || y > tap.bottom)
+                throw Error(actor.dataset.squirrel + ' moved out of the tap target');
+            });
           }
           return frames.map(set => set.size);
         });
@@ -259,6 +267,24 @@ try {
       await page.reload();
       await page.getByRole('button',{name:'Wake Squirrels!'}).waitFor();
       assert.equal(await page.locator('.pitch-dog[data-buddy=Squirrels] [data-squirrel]').count(), 2);
+      for (const width of [320, 360, 400, 390]) {
+        await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForFunction(() => {
+          const labels = [...document.querySelectorAll('.tuner-back text')].filter(n => n.textContent.startsWith('50 '));
+          const tails = [...document.querySelectorAll('.pitch-dog [data-part=tail]')];
+          return labels.length === 2 && tails.length === 2 && labels.every(label => {
+            const a = label.getBoundingClientRect();
+            return tails.every(tail => {
+              const b = tail.getBoundingClientRect();
+              return a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left;
+            });
+          });
+        });
+        const clipped = await page.locator('.tuner-options button').evaluateAll(nodes =>
+          nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent));
+        assert.deepEqual(clipped, [], `${width}: full tuner labels`);
+      }
     }
   }
   await pick(page,'Ollie');

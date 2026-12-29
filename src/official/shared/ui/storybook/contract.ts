@@ -88,6 +88,8 @@ export interface Call {
   /** There is time for the longer catch. */
   long?: boolean;
   tuner?: boolean;
+  /** The last live tuner cue, so an interruption can start at the visible pose. */
+  lean?: Lean;
   /** A treat he has already caught and may finish before he smiles. */
   carry?: { at: Performance['at']; end: number; offset: number };
 }

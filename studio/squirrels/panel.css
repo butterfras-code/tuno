@@ -93,11 +93,12 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(352px, 30vw, 4
   z-index: -1;
 }
 #stage.dark { background: #1b333d; }
-#stage.dark::before { filter: brightness(.52) saturate(.64) hue-rotate(84deg); opacity: .75; }
-#stage[data-family=classic]:not(:has(.broadcast-set:not([hidden])))::before {
+#stage.dark::before, #stage.dark .broadcast-set::before { filter: brightness(.52) saturate(.64) hue-rotate(84deg); opacity: .75; }
+#stage:has(.broadcast-set:not([hidden]))::before { display: none; }
+#stage[data-family=classic]::before {
   background: radial-gradient(ellipse at 55% 47%, #fff7e1 45%, #f9ebd5 86%);
 }
-#stage.displaying::before, #stage.bones::before { opacity: .17; }
+#stage.displaying::before, #stage.bones::before, #stage.bones .broadcast-set::before { opacity: .17; }
 #stage.ink { background: white; }
 #stage.ink::before { display: none; }
 .art-board { display: flex; align-items: end; justify-content: center; height: calc(100% - var(--floor)); }
@@ -290,8 +291,6 @@ figcaption { font-size: clamp(12px, 2cqw, 18px); margin-top: 6px; padding: 2px 9
   .programs button { min-height: 48px; padding-inline: 5px; }
   .handoff main { max-width: none; }
   .handoff #stage { height: calc(100dvh - 58px); }
-  .handoff .broadcast-set { align-items: center; }
-  .handoff .broadcast-frame::after { content: ""; position: absolute; top: 99.7%; left: 9%; width: 82%; height: 100vh; background: #a25631; border-inline: 3px solid #58342b; }
 }
 @media (min-width: 721px) and (max-width: 880px) and (orientation: landscape) {
   body { padding: 8px; }

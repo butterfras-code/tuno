@@ -6,23 +6,38 @@ import { classicDrummer, classicForeman, storyDrummer, storyForeman } from '../.
 import { toolSvg } from '../../src/official/apps/rhythm-craft/construction-buddy.ts';
 import { hardHat } from '../../src/official/shared/ui/hard-hat.ts';
 import { stroke } from '../../src/official/shared/ui/uno/story/drum.js';
+import { storyPair, classicPair } from '../../src/official/shared/ui/squirrel-performer.ts';
 import { durations } from '../../src/official/shared/ui/squirrels/index.js';
 import '../../src/shared/ui/celebration.css';
 import '../../src/official/shared/ui/uno.css';
 
 // Record cue changes from a steady synthetic note. Scrubbing backwards uses
 // the same decisions as playing forwards, without opening the microphone.
+export const sustainedDuration = TUNER_FEEDBACK.holdMs + durations.highFive + 750;
+const lean = { amount: 1, cents: 0, hearing: true, glad: 1 };
+const companion = storyPair.companion;
 const feedback = createTunerFeedback();
 const track = [];
-export const sustainedDuration = TUNER_FEEDBACK.holdMs + durations.highFive + 750;
 for (let time = 0; time <= sustainedDuration; time += 10) {
   const { pose } = feedback.update(time, { note: 69, cents: 0 }, false, TUNER_ACCURACIES[0]);
-  if (track.at(-1)?.pose !== pose) track.push({ pose, time });
+  const last = track.at(-1);
+  if (last?.pose === pose) continue;
+  const offset = last && time - last.time;
+  const from = last ? last.act.at(offset).pose : companion.asleep;
+  const carry = pose === 'happy' && offset < last.act.end ? { ...last.act, offset } : undefined;
+  const act = companion.perform({ value: pose, from, carry, lean, tuner: true, duration: 460, contact: 450, lead: 0 });
+  track.push({ pose, time, act });
 }
-const poses = { rest: 'pitch', wag: 'agree', beg: 'expectant', catch: 'highFive', happy: 'delight' };
+// Both styles use the live companion's poses. Construction and paper take the same joint targets.
 export function sustained(age, still) {
+  if (still) return companion.shown('catch');
   const cue = track.findLast(change => age >= change.time);
-  return { act: still ? 'highFive' : poses[cue.pose], time: age - cue.time, cents: 0 };
+  const { pose, flight } = cue.act.at(age - cue.time);
+  return companion.aim(companion.listen(pose, lean), flight);
+}
+export function practiceDrawing(family, pose) {
+  const buddy = family === 'classic' ? classicPair.companion : storyPair.companion;
+  return buddy.picture(pose, buddy.FRAME.practice);
 }
 
 export function onDuty({ family, act, time, still }, period) {

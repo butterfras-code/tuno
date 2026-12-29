@@ -1,0 +1,187 @@
+// Geometry in the artists' 1000 × 800 stage. Tests use the same joints as the painted limbs.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { anchors, durations, sample, squirrels } from '../src/official/shared/ui/squirrels/index.js';
+import { FORM } from '../src/official/shared/ui/squirrels/design.js';
+import { solve } from '../src/official/shared/ui/squirrels/body.js';
+import { dist } from '../src/official/shared/ui/squirrels/ink.js';
+import { hardHat } from '../src/official/shared/ui/hard-hat.ts';
+import { classicForeman, storyForeman } from '../src/official/shared/ui/squirrel-roles.ts';
+import { nose, walker } from '../src/official/ui/tuner-art.ts';
+import { cueAt, cueTimes, introductions } from '../src/official/watch/booth/cues.ts';
+import { drawings, sound } from './story-drawing.mjs';
+
+const names = ['steph', 'carl'];
+const jump = time => sample({ act: 'chestBump', time });
+const world = (who, pose, [x, y]) => [pose.x + (who === 'carl' ? -x : x), pose.y + y];
+
+test('four fixed limb segments and seven tail bones stay attached, including between contact poses', () => {
+  for (const act of Object.keys(durations)) {
+    const last = {};
+    for (let time = 0; time <= durations[act]; time += 4) {
+      const pose = sample({ act, time, fraction: time / 1000 });
+      for (const who of names) {
+        const p = pose[who], { limb, tail } = solve(who, p), form = FORM[who];
+        const length = (a, b, bone) => {
+          if (!(Math.abs(dist(a, b) - form[bone]) < 1e-6))
+            assert.fail(`${who} ${act} ${time} ms: ${bone} changed length`);
+        };
+        for (const [side, l] of Object.entries(limb)) {
+          length(l.shoulder, l.elbow, 'humerus');
+          length(l.elbow, l.wrist, 'ulna');
+          length(l.hip, l.knee, 'femur');
+          length(l.knee, l.heel, 'tibia');
+          const key = who + side, elbow = world(who, p, l.elbow);
+          if (time && dist(elbow, last[key]) > 19) assert.fail(`${key} elbow flipped in ${act} at ${time} ms`);
+          last[key] = elbow;
+        }
+        assert.equal(tail.length, 8);
+        for (let i = 1; i < tail.length; i++) length(tail[i - 1], tail[i], 'tail');
+      }
+    }
+  }
+});
+
+test('the four toes push on the same patch of ground until takeoff', () => {
+  const planted = {};
+  for (let ms = 890; ms <= 1040; ms += 2) {
+    const pose = jump(ms);
+    for (const who of names) {
+      for (const [side, { toe }] of Object.entries(solve(who, pose[who]).limb)) {
+        const point = world(who, pose[who], toe), key = who + side;
+        planted[key] ??= point;
+        assert.ok(dist(point, planted[key]) < .05, `${key} slid at ${ms} ms`);
+      }
+    }
+  }
+});
+
+test('ribs come together above the ground, faces stay apart, and Carl lands first', () => {
+  for (let time = 1320; time <= 1400; time += 4) {
+    const { steph, carl } = anchors({ act: 'chestBump', time });
+    assert.ok(dist(steph.chest, carl.chest) < 120);
+    assert.ok(dist(steph.nose, carl.nose) > 175);
+    assert.ok(names.every(who => jump(time)[who].y < -90));
+  }
+  const rebound = anchors({ act: 'chestBump', time: 1570 });
+  assert.ok(dist(rebound.steph.chest, rebound.carl.chest) > 270);
+  assert.ok(jump(1710).carl.y < -5 && Math.abs(jump(1720).carl.y) < .001);
+  assert.ok(jump(1750).steph.y < -5 && Math.abs(jump(1760).steph.y) < .001);
+});
+
+test('high five arrives together, holds briefly and releases', () => {
+  const gap = time => {
+    const { steph, carl } = anchors({ act: 'highFive', time });
+    return dist(steph.far, carl.far);
+  };
+  for (let t = 500; t <= 620; t += 4) assert.ok(gap(t) > 40 && gap(t) < 50);
+  assert.ok(gap(420) > 80 && gap(690) > 80);
+});
+
+test('reduced tap lifts ears without dipping either head', () => {
+  const a = sample({ act: 'idle', still: true }), b = sample({ act: 'tap', still: true });
+  for (const who of names) {
+    assert.deepEqual(a[who].head, b[who].head);
+    assert.equal(a[who].tilt, b[who].tilt);
+    assert.notDeepEqual(a[who].face.ears, b[who].face.ears);
+  }
+});
+
+test('only Carl’s near toes lift off the floor on either beat pattern', () => {
+  for (const mode of ['bounce', 'sides']) {
+    const planted = {};
+    let lift = 0;
+    for (let i = 0; i < 200; i++) {
+      const pose = sample({ act: 'beat', mode, index: Math.floor(i / 100), fraction: i / 100, accent: 1 });
+      for (const who of names) {
+        for (const [side, limb] of Object.entries(solve(who, pose[who]).limb)) {
+          for (const joint of ['heel', 'toe']) {
+            const key = who + side + joint, point = world(who, pose[who], limb[joint]);
+            planted[key] ??= point;
+            if (key === 'carlneartoe') lift = Math.max(lift, planted[key][1] - point[1]);
+            else assert.ok(dist(point, planted[key]) < .05, `${key} slid on ${mode}`);
+          }
+        }
+      }
+    }
+    assert.ok(lift > 40);
+  }
+});
+
+test('a single acorn leaves the moving paw on the upswing in both framings', () => {
+  for (const who of ['pair', 'steph']) {
+    const trajectory = [];
+    for (let time = 544; time < 553; time++) {
+      const svg = squirrels({ act: 'throw', who, time });
+      const nuts = [...svg.matchAll(/data-part="acorn" display="inline" transform="translate\(([-.\d]+) ([-.\d]+)\)/g)];
+      assert.equal(nuts.length, 1);
+      const [x, y] = nuts[0].slice(1).map(Number);
+      const [, ox, oy] = svg.match(/data-squirrel="steph" transform="translate\(([-.\d]+) ([-.\d]+)\)/);
+      // The prop moves from Steph's local coordinates to the stage at release.
+      trajectory.push(nuts[0].index < svg.indexOf('data-squirrel=') ? [x, y] : [x + Number(ox), y + Number(oy)]);
+    }
+    for (let i = 1; i < trajectory.length; i++) {
+      const a = trajectory[i - 1], b = trajectory[i];
+      assert.ok(b[0] > a[0] && b[1] < a[1] && dist(a, b) < 6, `${who}: ${a} to ${b}`);
+    }
+  }
+  assert.doesNotMatch(squirrels({ act: 'throw', who: 'carl', time: 630 }), /data-part="acorn" display="inline"/);
+});
+
+test('two hats and the grip stay on the same landmarks in all seven moods', () => {
+  const { steph, carl } = anchors({ act: 'front', still: true });
+  assert.ok(carl.crown[0] - steph.crown[0] > .78 * 284);
+  for (const actor of [storyForeman, classicForeman]) {
+    const seen = drawings(), faces = new Set();
+    for (const mood of ['idle', 'focused', 'anticipate', 'encourage', 'happy', 'excited', 'celebrate']) {
+      const svg = actor.foreman({ tool: '<path/>', helmet: hardHat(actor === classicForeman), mood,
+        pose: actor.attitude(mood), time: 210, bounce: actor.lively(mood) });
+      seen.see(svg, mood);
+      for (const { crown: [x, y] } of [steph, carl])
+        assert.ok(svg.includes(`translate(${x} ${y + 18}) scale(.78)`), mood);
+      assert.ok(svg.includes(`id="uno-tool" transform="translate(${steph.far.join(' ')})`));
+      assert.ok(svg.includes(`data-part="grip" transform="translate(${steph.far.join(' ')})`));
+      assert.ok(svg.includes('data-squirrel="steph" transform="translate(320 735)'));
+      faces.add(svg.split('data-part="head"')[1].split('data-squirrel')[0]);
+    }
+    assert.ok(faces.size >= 5);
+  }
+});
+
+test('Trail draws one needle tip and both walking states without the full practice illustration', () => {
+  const art = walker('Squirrels');
+  assert.equal((art.match(/class="tuner-nose"/g) ?? []).length, 1);
+  const [, x, rx] = art.match(/class="tuner-nose" cx="([\d.]+)" rx="([\d.]+)"/);
+  assert.equal(Number(x) + Number(rx), nose('Squirrels'));
+  for (const part of ['paws--a', 'paws--b', 'tail', 'tail--happy']) assert.ok(art.includes(`class="tuner-${part}"`));
+  assert.doesNotMatch(art, /<svg|<clipPath/);
+});
+
+test('booth introductions can be sought and interrupted, with one silent speaker at a time', () => {
+  assert.equal(Object.keys(introductions).length, 8);
+  assert.ok(cueTimes.carl - cueTimes.steph >= 2000 && cueTimes.out - cueTimes.carl >= 2000);
+  for (const [id, intro] of Object.entries(introductions)) {
+    assert.match(intro.href, /^\/(tune|tempo|notes|board|watch)\//);
+    const at = time => cueAt(id, time);
+    assert.equal(at(0).line, '');
+    assert.equal(at(cueTimes.steph).line, intro.steph);
+    assert.equal(at(cueTimes.carl).line, intro.carl);
+    assert.equal(at(cueTimes.out).line, '');
+    assert.ok(!at(cueTimes.duration - 1).done && at(cueTimes.duration).done);
+    assert.equal(at(cueTimes.steph).voice, 'steph');
+  }
+  assert.equal(cueAt('guard', 3100).mood, 'protest');
+  assert.equal(cueAt('relay', 3100).mood, 'cheer');
+  assert.equal(cueAt('relay', 4100).mood, 'dry');
+});
+
+test('every layer reference belongs to its own drawing, including tucked arms and headphones', () => {
+  for (const family of ['classic', 'storybook']) {
+    for (const act of ['idle', 'chestBump', 'broadcast']) {
+      const svg = squirrels({ act, family, headphones: act === 'broadcast', construction: true, time: 1360 });
+      sound(svg, family + act);
+      const ids = new Set([...svg.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
+      for (const [, target] of svg.matchAll(/ href="#([^"]+)"/g)) assert.ok(ids.has(target), target);
+    }
+  }
+});

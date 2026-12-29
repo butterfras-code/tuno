@@ -1,11 +1,12 @@
 // Steph and Carl: one buddy, two squirrels. `squirrels` returns a whole SVG for one moment.
 import { FORM, PAINT } from './design.js';
 import { head, marks } from './head.js';
-import { acorn, bones, parts, solve } from './body.js';
+import { GROUND, acorn, bones, parts, solve } from './body.js';
 import { layered, loose, stage } from './acts.js';
 import { add, clamp, f1, rad, turn } from './ink.js';
 export { durations } from './acts.js';
-const GROUND = 735;
+// The practice reward meets the two palms at their shared contact point.
+export const prize = acorn([0, 0], 12, true, false, 1.45);
 const defaults = { family: 'storybook', who: 'pair', crop: 'full', act: 'idle', time: 0, still: false, cents: 0, fraction: 0, accent: 0, index: 0, mode: 'bounce', tap: 0, look: 0, speaker: 'none', mood: '', headphones: false, construction: false, ink: false, prefix: 'squirrels-' };
 const PHONES = { steph: ['#a83c4b', '#d8737a'], carl: ['#355f63', '#5c8d8c'] };
 // Black line on white paper. Everything a student might color is left open.

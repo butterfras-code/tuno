@@ -86,7 +86,6 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
   prize.setAttribute('viewBox', '-66 -48 132 96');
   prize.setAttribute('class', 'hold-treat');
   prize.setAttribute('aria-hidden', 'true');
-  prize.innerHTML = treat();
   caption.append(holdStatus, hold, prize);
 
   // Aim somewhere other than the center of a note: a clarinet barrel wants a sharp F♯, and a third sits low in a chord.
@@ -134,6 +133,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     const key = [room.w, room.h, state.tunerView, state.tunerTarget, enterCents, leaveCents, state.showUno, who(), moving].join();
     if (key === drawn) return;
     drawn = key;
+    prize.innerHTML = treat(who());
     const setting = { enter: enterCents, leave: leaveCents, target: state.tunerTarget, moving };
     if (state.tunerView === 'trail') trail.draw(room, setting, state.showUno ? who() : null);
     else dial.draw(room, setting, state.showUno);
@@ -168,6 +168,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
       const at = dial.seat;
       floor = at.floor;
       size = at.r * (asleep ? shape.asleep * (room.wide ? 1 : 1.07) : shape.awake);
+      if (shape.labelReach) size = Math.min(size, Math.max(1, at.clearance - 4) / shape.labelReach);
       // A tall, narrow panel has room for the head but not always for a tail beside it.
       if (panel && !asleep && shape.reach) size = Math.min(size, (Math.min(at.x, room.w - at.x) - 3) / shape.reach);
       x = at.x - size * (asleep ? shape.ground : shape.head)[0]!;

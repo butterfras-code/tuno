@@ -8,7 +8,7 @@ import { pulseOptions } from '../../src/official/shared/ui/squirrel-performer.ts
 import { introductions, cueTimes } from '../../src/official/watch/booth/cues.ts';
 import { makeBooth } from '../../src/official/watch/booth/scene.ts';
 import { motion } from '../characters/clock.js';
-import { celebrate, onDuty, sustained, sustainedDuration } from './practice.js';
+import { celebrate, onDuty, practiceDrawing, sustained, sustainedDuration } from './practice.js';
 import { drawGallery, galleryNames, svgImage } from './gallery.js';
 import { icon } from './icons.js';
 
@@ -83,7 +83,14 @@ if (act === 'broadcast') page = 'radio';
 const working = () => act === 'drum' || act === 'crew';
 if (working()) who = 'pair';
 let age = 0, previous = 0, raf = 0, playing = false, leaving = false;
-let closeToast;
+let closeToast, reviewRate;
+const frozen = () => isOn('calm') && !['broadcast', 'beat'].includes(act);
+const savesBuddy = () => ['tune', 'tempo', 'notes'].includes(intro);
+function destination() {
+  const url = new URL(introductions[intro].href, location.origin);
+  url.searchParams.set('theme', document.documentElement.dataset.theme);
+  return url;
+}
 const board = $('frame'), stage = $('stage'), time = $('time');
 const art = actor(squirrels({ prefix: 'uno-stage-' }));
 $('performers').append(art.root);
@@ -111,7 +118,10 @@ function pose() {
   };
 }
 function picture(options) {
-  return working() ? onDuty(options, beatMs()) : squirrels(options);
+  if (working()) return onDuty(options, beatMs());
+  if (act === 'sustain' && !options.construction && !options.ink && who === 'pair')
+    return practiceDrawing(family, options);
+  return squirrels(options);
 }
 function draw() {
   const options = pose();
@@ -131,7 +141,7 @@ function draw() {
   $('timecode').textContent = (age / 1000).toFixed(2) + ' s';
 }
 function play(on) {
-  playing = on && !gallery && (!isOn('calm') || act === 'broadcast');
+  playing = on && !gallery && !frozen();
   previous = 0;
   cancelAnimationFrame(raf);
   icon($('play'), playing ? 'pause' : 'play');
@@ -152,7 +162,10 @@ function advance(now) {
       age = end;
       play(false);
       draw();
-      if (leaving) location.assign(introductions[intro].href);
+      if (leaving) {
+        if (savesBuddy()) chooseBuddy('Squirrels');
+        location.assign(destination());
+      }
       return;
     }
     if (loop) age %= end;
@@ -171,6 +184,7 @@ function switchPlay() {
   else play(!playing);
 }
 function cancelHandoff() {
+  if (leaving) $('rate').value = reviewRate;
   leaving = false;
   $('exit').hidden = true;
   document.body.classList.remove('handoff');
@@ -197,7 +211,7 @@ function updateUrl() {
   history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
 }
 function paint() {
-  const air = act === 'broadcast', still = isOn('calm') && !air;
+  const air = act === 'broadcast', still = frozen();
   stage.dataset.family = family;
   stage.classList.toggle('ink', !air && !working() && !gallery && isOn('ink'));
   stage.classList.toggle('bones', !working() && !gallery && isOn('joints'));
@@ -219,6 +233,9 @@ function paint() {
   selected('gallery', gallery);
   selected('crop', gallery ? '' : crop);
   selected('cents', act === 'pitch' ? $('pitch').value : '');
+  $('destination-note').textContent = savesBuddy()
+    ? 'Opening the activity saves Squirrels as your buddy. Press Escape to stay here.'
+    : 'Press Escape during the introduction to stay here.';
   $('handoff').textContent = 'Play intro & open ' + introductions[intro].title + ' ↗';
   const pitch = Number($('pitch').value);
   $('offset').textContent = pitch === 0 ? 'In tune' : Math.abs(pitch) + ' ¢ ' + (pitch < 0 ? 'flat' : 'sharp');
@@ -235,7 +252,7 @@ function paint() {
   $('pin').disabled = air || !!gallery;
   $('ink').disabled = air || !!gallery || working();
   $('joints').disabled = !!gallery || working();
-  $('save').disabled = !!gallery;
+  $('save').disabled = !!gallery || air;
   $('performers').ariaLabel = (who === 'pair' ? 'Steph and Carl' : who === 'steph' ? 'Steph' : 'Carl') + ' · ' + labels[act];
   $('caption').textContent = gallery ? galleryNames[gallery] : air ? 'Up next · ' + introductions[intro].title : labels[act];
   $('note').textContent = air ? 'Steph and Carl present Down with Dogs.' :
@@ -339,6 +356,8 @@ $('save').onclick = () => {
   link.click();
 };
 $('handoff').onclick = () => {
+  reviewRate = $('rate').value;
+  $('rate').value = '1';
   leaving = true;
   document.body.classList.add('handoff');
   $('exit').hidden = false;
@@ -366,4 +385,7 @@ document.addEventListener('visibilitychange', () => play(playing));
 window.addEventListener('pagehide', () => { closeToast?.(); cancelAnimationFrame(raf); cancelHandoff(); });
 window.addEventListener('pageshow', event => { if (event.persisted) { paint(); play(playing); } });
 paint();
-play(!gallery && crop === 'full');
+// A Workshop-only launch link is interruptible. updateUrl removes the launch
+// flag before leaving, so Back returns to the booth without starting it again.
+if (act === 'broadcast' && qs.get('launch') === '1') $('handoff').click();
+else play(!gallery && crop === 'full');

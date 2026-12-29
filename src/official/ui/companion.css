@@ -10,10 +10,15 @@ html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Percy"] + .pet-he
 html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Daisy"] + .pet-head { left: 16%; width: 78%; }
 html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Ollie"] + .pet-head { left: 9%; width: 71%; }
 html[data-theme="classic"] .pet-tempo > .pulse-dog ~ .pet-body { top: 57%; height: 43%; }
-html[data-theme] .pet-tempo > .pulse-dog[data-buddy="Squirrels"] + .pet-head {
-  top: 0; height: 56%; left: 8%; width: 84%;
+/* Their tails already reach the edge of the viewBox. The solo drawings' export
+   padding would put Steph over the dial and Carl outside a phone's card. */
+html[data-theme] #app .pet-tempo > .pulse-dog[data-buddy="Squirrels"] {
+  inset: -3% 0 auto; width: 100%; height: 100%;
 }
-html[data-theme] .pet-tempo > .pulse-dog[data-buddy="Squirrels"] ~ .pet-body { top: 56%; height: 44%; }
+html[data-theme] .pet-tempo > .pulse-dog[data-buddy="Squirrels"] + .pet-head {
+  top: 0; height: 60%; left: 8%; width: 84%;
+}
+html[data-theme] .pet-tempo > .pulse-dog[data-buddy="Squirrels"] ~ .pet-body { top: 60%; height: 40%; }
 /* Storybook Uno carries his head lower and a little to the left, so the boundary moves with it. */
 html:not([data-theme="classic"]) .pet-tempo > .pulse-dog[data-buddy="Uno"] + .pet-head {
   top: -3%; height: 59%; left: 14%; width: 66%;

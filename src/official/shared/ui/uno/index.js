@@ -160,7 +160,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, cast = {},
           ? 650
           : ({ beg: 460, wag: 690 }[value] ?? 390);
     const quiet = ['sleep', 'idle', 'rest'].includes(value) || introducing;
-    const call = { value, duration, reward, contact, lead, raised, quiet, tuner };
+    const call = { value, duration, reward, contact, lead, raised, quiet, tuner, lean };
     // A practice biscuit he has already caught is his to finish. Any later cue interrupts him.
     const since = performance.now() - start,
       before = tracks;

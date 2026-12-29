@@ -1,8 +1,7 @@
 // One practice buddy, two performers. The app's clocks supply every pose and pulse.
-import { anchors, durations, sample, squirrels, type Point, type SquirrelAct, type SquirrelOptions } from './squirrels/index.js';
+import { anchors, durations, prize, sample, squirrels, type Point, type SquirrelAct, type SquirrelOptions } from './squirrels/index.js';
 import type { Beat, Call, Companion, Pose } from './storybook/contract.ts';
 import { finish, toss } from './storybook/shared.js';
-import { treat } from '../../ui/tuner-art.ts';
 
 type Family = NonNullable<SquirrelOptions['family']>;
 type PairPose = Pose & SquirrelOptions & { act: SquirrelAct; time: number };
@@ -45,15 +44,14 @@ function contactPoint(family: Family, still: boolean): Point {
   const [x, y] = steph!.far, [u, v] = carl!.far;
   return [(x + u) / 2, (y + v) / 2];
 }
-const prize = treat();
 function reward([cx, cy]: Point, [x = 0, y = 0, turn = 0, size = 0]: number[]) {
   return `<g class="treat" display="${size > 0 ? 'inline' : 'none'}" transform="translate(${cx + x} ${cy + y}) rotate(${turn}) scale(${size})"><g>${prize}</g></g>`;
 }
 
 // Save the actual joint targets once, even when interrupted in the middle of another transition.
 // Catch may have a short musical deadline. Finish the approach well before contact.
-function startFrom(from: Pose) {
-  const first = sample(from as PairPose);
+function startFrom(from: Pose, visible: Pose) {
+  const first = sample(visible as PairPose);
   return (next: PairPose, ms: number, span = 260): Pose => {
     if (ms <= 0) return from;
     if (ms >= span) return next;
@@ -68,9 +66,19 @@ function startFrom(from: Pose) {
 }
 
 const smile = 720; // Both bounces of delight, through the landing.
-const perform: Companion['perform'] = ({ value, from, duration, lead, contact, reward, carry, long, tuner }) => {
+const listen: NonNullable<Companion['listen']> = (pose, { hearing, cents, amount }) => {
+  const current = pose as PairPose;
+  if (!amount || (current.act !== 'idle' && current.act !== 'listen')) return pose;
+  // The tuner's stabilized wag, beg and catch cues own recognition, anticipation and the high five.
+  const act = current.act === 'listen' ? 'agree' : hearing ? 'pitch' : 'listen';
+  const transition = amount < 1 ? { from: sample(current), progress: amount } : current.transition;
+  return { ...current, act, transition, cents: Math.min(50, Math.max(-50, cents)) };
+};
+
+const perform: Companion['perform'] = ({ value, from, duration, lead, contact, reward, carry, long, tuner, lean }) => {
   const next = state(value);
-  const enter = startFrom(carry ? carry.at(carry.end).pose : from);
+  const start = carry ? carry.at(carry.end).pose : from;
+  const enter = startFrom(start, tuner && lean ? listen(start, lean) : start);
   if (carry) return finish(carry, (_, t) => enter({ ...next, time: t * smile }, t * smile), smile);
   if (value === 'catch') {
     // Practice and the tuner own their contact deadlines. The standard toast plays at the authored speed.
@@ -111,8 +119,9 @@ const perform: Companion['perform'] = ({ value, from, duration, lead, contact, r
         return { pose: enter(rest, ms), flight: -1 };
       }
       const time = Math.min(ms, end);
-      const pose: PairPose = value !== 'sleep' ? { ...next, time }
-        : from.down >= .99 ? { ...next, time }
+      const pose: PairPose = value === 'rest' && !tuner ? next
+        : value !== 'sleep' ? { ...next, time }
+        : from.down >= .99 ? { ...next, time: time / end * durations.sleep }
         : ms < end ? { ...next, act: 'rest', down: ms / end, time }
         : next;
       return { pose: enter(pose, ms), flight: -1 };
@@ -138,14 +147,7 @@ function companion(family: Family): Companion {
     // The point between their paws belongs to the stage, outside either head.
     headMatrix: () => new DOMMatrix(),
     biteMatrix, ...toss(biteMatrix, 170, [-80, 200]),
-    listen(pose, { hearing, cents, amount }) {
-      const current = pose as PairPose;
-      if (!amount || (current.act !== 'idle' && current.act !== 'listen')) return pose;
-      // The tuner's stabilized wag, beg and catch cues own recognition, anticipation and the high five.
-      const act = current.act === 'listen' ? 'agree' : hearing ? 'pitch' : 'listen';
-      const transition = amount < 1 ? { from: sample(current), progress: amount } : current.transition;
-      return { ...current, act, transition, cents: Math.min(50, Math.max(-50, cents)) };
-    },
+    listen,
     picture(pose) {
       const { act, time, still, cents = 0, blink, transition } = pose as PairPose;
       return pair(family, scene, { act, time, still, cents, blink, transition }, reward(pose.treat[3] ? goal(pose) : [0, 0], pose.treat));
@@ -155,11 +157,12 @@ function companion(family: Family): Companion {
 
 // Reduced motion defaults to edges. A student can still explicitly select a beat visualization.
 export function pulseOptions({ playing, mode = 'bounce', fraction = 0, accent = 0, index = 0,
-  tap = 0, look = 0, still = false }: NonNullable<Parameters<Beat>[0]> = {}): SquirrelOptions {
+  tap = 0, look = 0, dial = 0, blink = 0, still = false }: NonNullable<Parameters<Beat>[0]> = {}): SquirrelOptions {
+  const face = still ? {} : { ...blink && { blink }, ...look && dial && { dial } };
   if (playing && mode !== 'edges')
-    return { act: 'beat', index, fraction, accent, mode, still, tap: still ? 0 : tap, look: still ? 0 : look };
+    return { act: 'beat', index, fraction, accent, mode, still, tap: still ? 0 : tap, look: still ? 0 : look, ...face };
   // tap and look are the host's eased gestures. Keep them on the same feet as the resting pose.
-  if (!still && (tap || look)) return { act: 'front', tap, look };
+  if (!still && (tap || look || blink)) return { act: 'front', tap, look, ...face };
   return { act: 'front', still: true };
 }
 

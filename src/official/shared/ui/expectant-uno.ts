@@ -77,8 +77,9 @@ export const hasFigure=(id:Buddy)=>getTheme()==='classic' || id in companions;
 // head and `ground` is under the feet, asleep. `rise` is how far sitting pretty lifts the head. `awake` and `asleep`
 // are sizes that bring every head and every nap close to Uno's.
 // `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
-type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number};
-const pairSeat:Seat={head:[.5,.46],ground:[.5,.835],rise:.02,awake:1.32,asleep:1.15,reach:.5};
+// A broad seated silhouette can also reach the cent labels below the arc.
+type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number;labelReach?:number};
+const pairSeat:Seat={head:[.5,.46],ground:[.5,.835],rise:.02,awake:1.32,asleep:1.15,reach:.5,labelReach:.49};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
  Squirrels:{storybook:pairSeat,classic:pairSeat},
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.453,.358],ground:[.5,.847],rise:.03,awake:2.1,asleep:1.35}},
