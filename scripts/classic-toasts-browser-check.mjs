@@ -1,4 +1,4 @@
-// The five Classic super toasts on the real board, with a controlled clock: whole on every screen, in from beyond the edge,
+// The six Classic super toasts on the real board, with a controlled clock: whole on every screen, in from beyond the edge,
 // one message at the right moment, nothing left running after an early exit, and one picture with reduced motion.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -15,13 +15,14 @@ const host = await hostBuild();
 const browser = await { chromium, firefox }[engine].launch();
 const errors = [];
 const stage = '.celebration';
-const names = ['uno', 'percy', 'trooper', 'daisy', 'ollie'];
+const names = ['uno', 'percy', 'trooper', 'daisy', 'ollie', 'squirrels'];
 /** Moments worth a look, and when each is over: its length and a short hold. */
 const films = {
   uno: { at: [250, 700, 2300, 5400], end: 9300 },
   percy: { at: [400, 1900, 4350, 6500], end: 7500 },
   trooper: { at: [400, 2700, 4980, 7300], end: 8300 },
   daisy: { at: [700, 1250, 3900, 7900], end: 8500 },
+  squirrels: { at: [300, 1400, 1950, 2600, 4300], end: 6300 },
   ollie: { at: [400, 3300, 4360, 5600, 7200], end: 9700, reveal: 8520 },
 };
 
@@ -70,10 +71,10 @@ try {
     const each = async (profile) => {
       const page = await open(profile);
       const seen = new Set();
-      // Super deals everyone once a round, so five presses meet all five.
-      for (let turn = 0; turn < 12 && seen.size < 5; turn++) {
+      // Super deals everyone once a round.
+      for (let turn = 0; turn < names.length; turn++) {
         const name = await press(page);
-        if (seen.has(name)) { await leave(page); continue; }
+        assert.ok(names.includes(name) && !seen.has(name), `unexpected or repeated performer ${name}`);
         seen.add(name);
         const film = films[name];
         let last = 0;
@@ -101,14 +102,14 @@ try {
         await page.clock.runFor(film.end + 100 - last);
         await page.locator(stage).waitFor({ state: 'detached' });
       }
-      assert.equal(seen.size, 5, `${profile.id}: everyone had a turn`);
+      assert.equal(seen.size, names.length, `${profile.id}: everyone had a turn`);
       await page.context().close();
     };
     await Promise.all(Array.from({ length: 6 }, async () => { while (profiles.length) await each(profiles.shift()); }));
 
     // Leaving in the middle ends it. The next one starts from its own beginning, without the first one's message.
     const page = await open(primaryViewports[1]);
-    for (let turn = 0; turn < 5; turn++) {
+    for (let turn = 0; turn < names.length; turn++) {
       await press(page);
       await page.clock.runFor(3000);
       await leave(page);
@@ -118,7 +119,7 @@ try {
     await page.context().close();
 
     const still = await open(primaryViewports[0], 'reduce');
-    for (let turn = 0; turn < 5; turn++) {
+    for (let turn = 0; turn < names.length; turn++) {
       const name = await press(still);
       await still.clock.runFor(400);
       assert.equal((await read(still)).message, 'visible', 'reduced motion has nothing to wait for');

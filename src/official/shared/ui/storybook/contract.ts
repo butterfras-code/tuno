@@ -32,7 +32,7 @@ export type StockAct = keyof typeof stock;
 export const stockActs = Object.keys(stock) as StockAct[];
 
 /** Acts beyond the stock set. Most belong to one buddy, and a few may share petting. A screen asks for them and is ready for a no. */
-export type Special = 'biscuit' | 'wiggle' | 'petting' | 'wrestle' | 'zoomies' | 'daydream';
+export type Special = 'biscuit' | 'wiggle' | 'petting' | 'wrestle' | 'zoomies' | 'daydream' | 'highFive' | 'chestBump';
 export const specials: Record<Buddy, readonly Special[]> = {
   // Catches a biscuit on his bed, shakes it, lies down with it and finishes it.
   Uno: ['biscuit'],
@@ -44,6 +44,7 @@ export const specials: Record<Buddy, readonly Special[]> = {
   Daisy: ['zoomies', 'petting'],
   // Turns into a tiger, roars, and is himself again before he has finished.
   Ollie: ['daydream'],
+  Squirrels: ['highFive', 'chestBump'],
 };
 
 /** Stock acts a buddy cannot do in Storybook yet. Take an act off this list when you draw it. */
@@ -52,9 +53,10 @@ export const gaps: Partial<Record<Buddy, readonly StockAct[]>> = {
   Percy: ['minute', 'watch', 'bark', 'bonk', 'leave'],
   Ollie: ['minute'],
 };
-/** Acts with no place for this buddy. Ollie is not in the Yard Guard pack. */
+/** Acts with no place for this buddy. The Yard Guard pack has its own fixed cast. */
 export const notApplicable: Partial<Record<Buddy, readonly StockAct[]>> = {
   Ollie: ['watch', 'bark', 'bonk', 'leave'],
+  Squirrels: ['watch', 'bark', 'bonk', 'leave'],
 };
 
 /** Whether a buddy has this act in Storybook. */
@@ -85,6 +87,7 @@ export interface Call {
   quiet: boolean;
   /** There is time for the longer catch. */
   long?: boolean;
+  tuner?: boolean;
   /** A treat he has already caught and may finish before he smiles. */
   carry?: { at: Performance['at']; end: number; offset: number };
 }
@@ -103,6 +106,8 @@ export interface Performance {
 export interface Lean {
   /** From -50 to 50. Sharp tips his head to the right of the screen. */
   cents: number;
+  /** Distinguishes a quiet microphone from a pitch exactly on target. */
+  hearing?: boolean;
   /** 0 to 1: how pleased he is that it is in tune. */
   glad: number;
   /** 0 to 1: how much of this pose to show over what he is doing. */
@@ -110,6 +115,8 @@ export interface Lean {
 }
 /** Tuner, tuNotes and Show & Tail. */
 export interface Companion {
+  /** Minimum interval between visual frames for a more expensive drawing. */
+  frameGap?: number;
   FRAME: { practice: string; bed: string };
   /** Where a nod turns his head, in the head's own space. */
   NECK?: string;
@@ -127,7 +134,7 @@ export interface Companion {
   picture(pose: Pose, frame: string, cushion?: string): string;
   /** Listening in the Tuner, with his head tipped the way the pitch leans. Without it, the host tips his head as in a nod. */
   listen?(pose: Pose, lean: Lean): Pose;
-  headMatrix(pose: Pose): DOMMatrix;
+  headMatrix(pose: Pose, root?: SVGSVGElement): DOMMatrix;
   biteMatrix(pose: Pose): DOMMatrix;
   /** Puts a flying treat between where it was thrown and his mouth. */
   aim(pose: Pose, flight: number, source?: DOMPoint): Pose;
@@ -135,7 +142,7 @@ export interface Companion {
   origin(pose: Pose, flight: number, center: DOMPoint): DOMPoint;
 }
 /** UnoMet. The sound owns the time: fraction 0 is the beat and index counts beats. */
-export type Beat = (pulse?: {
+export type Beat = ((pulse?: {
   playing?: boolean;
   still?: boolean;
   index?: number;
@@ -146,7 +153,7 @@ export type Beat = (pulse?: {
   look?: number;
   dial?: number;
   blink?: number;
-}) => string;
+}) => string) & { frameGap?: number };
 /** Uno234. Each stick is 1 when raised and 0 on the drum. */
 export type Drummer = (sticks?: { left?: number; right?: number; blink?: number }) => string;
 /** Rhythm Craft. */

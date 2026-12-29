@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createTunerFeedback } from '../src/practice/feedback.ts';
+import { can, specials } from '../src/official/shared/ui/storybook/contract.ts';
+import { companions } from '../src/official/shared/ui/storybook/companions.ts';
+import { beats } from '../src/official/shared/ui/storybook/beats.ts';
+import { pack } from '../src/official/shared/ui/classic-pack/index.ts';
+import { chestBump, pulseOptions } from '../src/official/shared/ui/squirrel-performer.ts';
+import { durations } from '../src/official/shared/ui/squirrels/index.js';
+import { drawings, run } from './story-drawing.mjs';
+
+test('Squirrels share one set of gestures and never join the Yard Guard pack', () => {
+  assert.deepEqual(specials.Squirrels, ['highFive', 'chestBump']);
+  for (const act of ['watch', 'bark', 'bonk', 'leave']) assert.equal(can('Squirrels', act), false);
+  for (const act of ['minute', 'beat', 'drum', 'moods', 'catch']) assert.ok(can('Squirrels', act));
+});
+
+const families = { storybook: { companion: companions.Squirrels, beat: beats.Squirrels }, classic: pack.Squirrels };
+for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
+  const call = { duration: 600, contact: 450, lead: 0, raised: 1, quiet: false, from: buddy.state('rest') };
+  const draw = (pose) => buddy.picture(pose, buddy.FRAME.practice);
+
+  test(`${family}: the tuner decides when to acknowledge, anticipate and celebrate`, () => {
+    const feedback = createTunerFeedback();
+    const lean = (pose, cents) => buddy.listen(buddy.state(pose), { cents: cents ?? 0, amount: 1, hearing: cents !== null });
+    assert.equal(lean('rest', null).act, 'listen');
+    for (const cents of [-32, -12, 0, 14, 36]) {
+      const pose = lean('rest', cents);
+      assert.equal(pose.act, 'pitch');
+      assert.equal(pose.cents, cents);
+    }
+    const acts = new Set();
+    for (let t = 0; t <= 4200; t += 50) {
+      const sample = t === 650 ? null : { note: 69, cents: t % 100 ? 3 : -2 };
+      const result = feedback.update(t, sample, false, { enterCents: 5, leaveCents: 8 });
+      const { act } = lean(result.pose, sample?.cents ?? null);
+      if (t === 650) assert.equal(act, 'agree', 'a brief dropout does not break the stabilized pose');
+      if (t < 2500) assert.notEqual(act, 'highFive');
+      assert.ok(result.reward <= 1);
+      acts.add(act);
+    }
+    assert.deepEqual([...acts], ['pitch', 'agree', 'expectant', 'highFive', 'delight']);
+  });
+
+  test(`${family}: catches honor both tuNotes deadlines, preview ownership and interruptions`, () => {
+    const score = buddy.perform({ ...call, value: 'catch', contact: 333, reward: { duration: 450, marker: {} } });
+    const preview = buddy.perform({ ...call, value: 'catch', contact: 750, reward: { duration: 750 } });
+    assert.equal(score.contact, 333);
+    assert.equal(score.at(166.5).flight, .5);
+    const caught = score.at(333);
+    assert.equal(caught.flight, 1);
+    assert.equal(caught.pose.act, 'highFive');
+    assert.equal(caught.pose.time, preview.at(750).pose.time);
+    assert.match(draw(caught.pose), /class="treat" display="inline"/);
+    assert.match(draw(preview.at(750).pose), /class="treat" display="none"/);
+    assert.match(draw(score.at(score.end).pose), /class="treat" display="none"/);
+    const interrupted = score.at(220).pose;
+    const next = buddy.perform({ ...call, from: interrupted, value: 'beg' });
+    assert.deepEqual(next.at(0).pose, interrupted);
+    assert.equal(next.at(100).flight, -1);
+    assert.equal(next.at(next.end).pose.act, 'expectant');
+    const carry = buddy.perform({ ...call, value: 'happy', carry: { ...score, offset: 450 } });
+    assert.deepEqual(carry.at(0), score.at(450));
+    assert.equal(carry.at(carry.end).pose.act, 'delight');
+  });
+
+  test(`${family}: pulse comes from the beat clock and edge mode stays quiet`, () => {
+    const pulse = { playing: true, mode: 'bounce', index: 3, accent: 1, fraction: 0 };
+    const down = beat(pulse);
+    assert.deepEqual(pulseOptions(pulse), { act: 'beat', mode: 'bounce', index: 3, fraction: 0, accent: 1, tap: 0, look: 0 });
+    assert.deepEqual(pulseOptions({ ...pulse, mode: 'sides', fraction: .5, tap: .75 }),
+      { act: 'beat', mode: 'sides', index: 3, fraction: .5, accent: 1, tap: .75, look: 0 });
+    assert.equal(down, beat(pulse));
+    const edges = { ...pulse, mode: 'edges', still: true };
+    assert.equal(beat(edges), beat({ ...edges, tap: .7, fraction: .5, index: 5 }));
+    assert.notEqual(beat({ tap: .7 }), beat());
+  });
+
+  test(`${family}: the two celebrations have distinct performances and motion-free poses`, () => {
+    const standard = buddy.perform({ ...call, value: 'catch' });
+    assert.equal(standard.end, durations.highFive);
+    assert.match(draw(standard.at(standard.contact).pose), /data-pair-act="highFive"/);
+    assert.match(draw(buddy.shown('catch')), /data-pair-act="highFive"/);
+    const film = chestBump(family);
+    const seen = drawings();
+    run(seen, 'chest bump', film.LENGTH, film.draw);
+    assert.match(film.draw(950 + durations.chestBump / 2), /data-pair-act="chestBump"/);
+    assert.equal(film.draw(0, undefined, true), film.draw(2000, undefined, true));
+    for (const who of ['steph', 'carl']) assert.match(film.draw(0, undefined, true), new RegExp(`data-squirrel="${who}"`));
+  });
+}

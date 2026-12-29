@@ -23,10 +23,17 @@ for (const [id, { companion: buddy, beat, guard }] of Object.entries(pack)) {
     for (const value of acts) seen.see(buddy.picture(buddy.shown(value), buddy.FRAME.practice), `still ${value}`);
     for (const mode of ['edges', 'sides', 'bounce'])
       for (let t = 0; t < 2; t += 0.05) seen.see(beat({ playing: true, mode, index: Math.floor(t), fraction: t % 1, tap: t / 2, look: t / 2 }), `beat ${mode}`);
+    if (id === 'Squirrels') {
+      assert.equal(guard, undefined, 'the pair never joins Yard Guard');
+      assert.deepEqual(seen.names(), ['squirrels/classic', 'squirrels/classic-beat']);
+      return;
+    }
     for (let t = 0; t <= 1; t += 0.05) seen.see(guard({ bark: t * 420, bonk: t * 900, tired: t, dizzy: 1 - t, joy: t / 2, clock: t * 4000 }), 'guard');
     const name = id.toLowerCase();
     assert.deepEqual(seen.names(), ['classic', 'classic-beat', 'classic-guard'].map((scene) => `${name}/${scene}`));
   });
+  // The original five use the single-tail film. The paired rig has its own pulse and interruption checks.
+  if (id === 'Squirrels') continue;
   test(`${id} shows the beat with the tail alone`, () => {
     const tail = (mode, index, fraction) => beat({ playing: true, still: true, mode, index, fraction }).split(`id="${id.toLowerCase()}-tail"`)[1].split(/id="[a-z]+-far-hind-leg"/)[0];
     const floor = tail('bounce', 0, 0);

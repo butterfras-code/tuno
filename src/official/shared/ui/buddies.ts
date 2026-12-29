@@ -10,9 +10,10 @@ import classicPercy from '../../assets/yard-pack/percy-beg.svg' with {type:'text
 import classicDaisy from '../../assets/yard-pack/daisy-beg.svg' with {type:'text'};
 import classicTrooper from '../../assets/yard-pack/trooper-beg.svg' with {type:'text'};
 
+import { squirrelPortrait } from './squirrel-performer.ts';
 import { ollie } from './ollie/index.js';
 
-export type Friend = Exclude<Buddy,'Uno'>;
+export type Friend = Exclude<Buddy,'Uno'|'Squirrels'>;
 type Drawing = ReturnType<typeof drawing>;
 const storybook = { Percy:percy };
 // These two have a live figure, and their portraits are taken from it.
@@ -70,13 +71,16 @@ export function welcome(id:Friend, flat:boolean):Drawing {
 }
 
 // Head and shoulders of each Classic buddy, for the picker.
-const busts:Record<Buddy,string> = {
+const busts:Record<Exclude<Buddy,'Squirrels'>,string> = {
   Uno:'36 14 220 220', Percy:'4 6 248 248', Trooper:'44 14 212 212', Daisy:'42 0 228 228', Ollie:'24 10 208 208',
 };
 export function portrait(id:Buddy, crop=false) {
   const family = buddyFamily(getTheme());
   const key = family+id+crop;
   if (!cache.has(key)) {
+    if(id==='Squirrels'){
+      const image=squirrelPortrait(family,crop); cache.set(key,image); return image;
+    }
     if(family==='classic'){
       const image=pack[id].portrait(crop?busts[id]:undefined); cache.set(key,image); return image;
     }

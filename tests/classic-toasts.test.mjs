@@ -1,14 +1,14 @@
-// The five Classic super toasts: whole at every moment, and the same buddy from the first frame to the last.
+// The six Classic super toasts: whole at every moment, and the same buddy from the first frame to the last.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-const names = ['uno', 'percy', 'trooper', 'daisy', 'ollie'];
+import { toasts } from '../src/official/shared/ui/classic-pack/toasts/index.ts';
 const tags = /<[a-zA-Z][^>]*>[^<]*(?:<\/[^<]*)*/g;
 const shape = (tag) => tag.replace(/(?<! id)="[^"]*"/g, '').replace(/>[^<]+/g, '>');
 const drawing = (svg) => svg.match(/^\s*<svg[^>]* data-drawing="([^"]+)"/)?.[1];
 
-for (const name of names) {
-  const film = await import(`../src/official/shared/ui/classic-pack/toasts/${name}.js`);
+for (const [id, film] of Object.entries(toasts)) {
+  const name = id.toLowerCase();
   // They are told how much floor shows. The default, a phone and a very wide board.
   const floors = [undefined, 200, 1600];
 

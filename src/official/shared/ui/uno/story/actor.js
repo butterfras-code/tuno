@@ -182,7 +182,7 @@ export function actor(markup, mounted = () => {}) {
   }
   const art = {
     root,
-    part: (name) => root.querySelector('#' + id + '-' + name),
+    part: (name) => root.querySelector('#' + id + '-' + name) ?? root.querySelector(`[data-part="${name}"]`),
     draw(next) {
       if (next === shown) return;
       shown = next;

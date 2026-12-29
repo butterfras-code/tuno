@@ -1,4 +1,5 @@
 import { getBuddy, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
+import { squirrelPortrait } from './squirrel-performer.ts';
 import { portrait } from './buddies.ts';
 import { pack as classicPack } from './classic-pack/index.ts';
 import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
@@ -21,6 +22,7 @@ const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
  if (classic) return classicPack[id].nap();
+ if (id==='Squirrels') return napImages[id] ??= squirrelPortrait('storybook',false,true);
  if (id==='Uno') return portraitUno(false,true);
  if (id==='Ollie') return sleepingOllie(false);
  const asleep = naps[id];
@@ -76,7 +78,9 @@ export const hasFigure=(id:Buddy)=>getTheme()==='classic' || id in companions;
 // are sizes that bring every head and every nap close to Uno's.
 // `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
 type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number};
+const pairSeat:Seat={head:[.5,.46],ground:[.5,.835],rise:.02,awake:1.32,asleep:1.15,reach:.5};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
+ Squirrels:{storybook:pairSeat,classic:pairSeat},
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.453,.358],ground:[.5,.847],rise:.03,awake:2.1,asleep:1.35}},
  Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2,reach:.545},classic:{head:[.41,.358],ground:[.5,.847],rise:.03,awake:2,asleep:1.35,reach:.5}},
  Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48,reach:.465},classic:{head:[.482,.358],ground:[.5,.847],rise:.02,awake:2.1,asleep:1.35}},
@@ -137,6 +141,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    who=id;
    stage.dataset.pose=current;
    if(scene==='guard'){
+     if (!('guard' in watch)) throw Error('Not in the Yard Guard cast');
      // They have their own watch pose, bark and way home. The game still sends the same cues.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
