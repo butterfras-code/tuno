@@ -65,7 +65,10 @@ export function curve(p, closed = true) {
       b = at(i),
       c = at(i + 1),
       e = at(i + 2);
-    d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(f1).join(' ');
+    // Matched Catmull–Rom tangents let SVG reflect the previous control point.
+    // Write the first tangent explicitly, then save two coordinates per segment.
+    d += i ? 'S' : 'C' + f1(b[0] + (c[0] - a[0]) / 6) + ' ' + f1(b[1] + (c[1] - a[1]) / 6) + ' ';
+    d += f1(c[0] - (e[0] - b[0]) / 6) + ' ' + f1(c[1] - (e[1] - b[1]) / 6) + ' ' + f1(c[0]) + ' ' + f1(c[1]);
   }
   return d + (closed ? 'Z' : '');
 }

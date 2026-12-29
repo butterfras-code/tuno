@@ -45,7 +45,11 @@ export function moment(options = {}) {
     scene = stage(o);
   return { svg: draw(o, scene), anchors: find(o, scene) };
 }
-export const squirrels = (options) => moment(options).svg;
+// Most live hosts only paint. Skip a second skeleton solve for unused landmarks.
+export function squirrels(options = {}) {
+  const o = { ...defaults, ...options };
+  return draw(o, stage(o));
+}
 export function anchors(options = {}) {
   const o = { ...defaults, ...options };
   return find(o, stage(o));

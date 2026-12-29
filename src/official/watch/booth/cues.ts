@@ -18,8 +18,21 @@ export const introductions = {
 export type Introduction = keyof typeof introductions;
 export const cueTimes = { steph: 240, carl: 2380, out: 4900, duration: 5230 } as const;
 
+// The joke is aimed at the dogs. In the relay Carl catches himself cheering.
+function response(id: Introduction, time: number) {
+  if (time < cueTimes.carl) return;
+  if (id === 'guard' || id === 'sweeper') return 'protest';
+  if (id === 'relay') return time < 3670 ? 'cheer' : 'dry';
+  if (id === 'tempo' || id === 'board') return 'dry';
+  if (id === 'watch') return 'cheer';
+}
+
 export function cueAt(id: Introduction, time: number) {
   const next = introductions[id];
   const speaker = time < cueTimes.steph || time >= cueTimes.out ? 'none' : time < cueTimes.carl ? 'steph' : 'carl';
-  return { speaker, line: speaker === 'none' ? '' : next[speaker], done: time >= cueTimes.duration } as const;
+  const talking = speaker === 'steph' && time < 1590 || speaker === 'carl' && time < 4180;
+  return {
+    speaker, line: speaker === 'none' ? '' : next[speaker],
+    voice: talking ? speaker : 'none', mood: response(id, time), done: time >= cueTimes.duration,
+  } as const;
 }
