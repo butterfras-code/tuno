@@ -15,6 +15,8 @@ import { placementName } from '../domain/string-practice.ts';
 import { explorerAudio } from './explorer-audio.ts';
 import { stringRegion } from './string-region.ts';
 import { explorerStaff } from './explorer-staff.ts';
+import { brassChoices, brassExplorer } from './brass-explorer.ts';
+import type { SlideLayouts } from './trombone.ts';
 import './fingering-explorer.css';
 
 /** A free instrument has one continuous input session. No Practice, prompt
@@ -26,7 +28,7 @@ export function mountExplorer(root: HTMLElement) {
   document.title = names.explorer + ' · ' + names.arcade;
   const header = createAppHeader(names.explorer, '');
   const paper = el('section', 'explorer-paper ui-controls');
-  const chooser = select(stringInstruments.map(i => ({ value:i.id, label:i.name })), change);
+  const chooser = select([...stringInstruments.map(i => ({ value:i.id, label:i.name })), ...brassChoices], change);
   chooser.setAttribute('aria-label', 'Instrument');
   chooser.className = 'ui-control';
   const staff = el('div','explorer-music');
@@ -42,6 +44,8 @@ export function mountExplorer(root: HTMLElement) {
   mountLandscape(header);
 
   const audio = explorerAudio();
+  const layouts: SlideLayouts = new Map();
+  let brass: ReturnType<typeof brassExplorer> | undefined;
   let surface: ReturnType<typeof stringSurface>;
   let fitting: ReturnType<typeof fitStrings> | undefined;
   function layout() {
@@ -50,6 +54,13 @@ export function mountExplorer(root: HTMLElement) {
     bounds.safe = { left:parseFloat(style.paddingLeft), right:parseFloat(style.paddingRight), bottom:parseFloat(style.paddingBottom) };
     bounds.sideNavigation = {top:header.getBoundingClientRect().bottom + 6, width:370};
     bounds.top = bounds.sideNavigation.top;
+    if (brass) {
+      const area = brass.dock(bounds);
+      stringRegion(home,area);
+      paper.toggleAttribute('data-wide',area.width >= 440 && area.height < 360);
+      home.removeAttribute('data-inline');
+      return;
+    }
     const g = surface.dock(bounds);
     stringRegion(home,g?.reading);
     paper.toggleAttribute('data-wide',!!g?.reading && g.reading.width >= 500 && g.reading.height < 360);
@@ -62,13 +73,22 @@ export function mountExplorer(root: HTMLElement) {
     home.toggleAttribute('data-inline', !g);
   }
   function change(id: string) {
-    const instrument = stringInstruments.find(i => i.id === id)!;
-    const chart = stringFingerings.find(c => c.instrument === id)!;
-    if (surface) {
+    const instrument = stringInstruments.find(i => i.id === id);
+    if (brass) {
+      brass.dispose();
+      brass = undefined;
+    } else if (surface) {
       surface.input.dispose();
       surface.input.node.remove();
       audio.stop();
     }
+    if (!instrument) {
+      brass = brassExplorer(id,home,staff,note,detail,audio,layouts,layout);
+      layout();
+      if (document.activeElement === chooser) brass.focus();
+      return;
+    }
+    const chart = stringFingerings.find(c => c.instrument === id)!;
     staff.replaceChildren(explorerStaff(instrument.clef));
     note.textContent = 'Play a string';
     detail.textContent = 'Hold a finger or string to see the other hand’s notes.';
@@ -151,10 +171,10 @@ export function mountExplorer(root: HTMLElement) {
   }
   change(chooser.value);
   const down = (e: KeyboardEvent) => {
-    if (!fitting && !e.defaultPrevented && !document.querySelector('dialog[open], :popover-open') && surface.input.keydown(e)) audio.enable();
+    if (!fitting && !e.defaultPrevented && !document.querySelector('dialog[open], :popover-open') && (brass ?? surface.input).keydown(e)) audio.enable();
   };
-  const up = (e: KeyboardEvent) => surface.input.keyup(e);
-  const hidden = () => { if (document.hidden) audio.stop(); };
+  const up = (e: KeyboardEvent) => (brass ?? surface.input).keyup(e);
+  const hidden = () => { if (document.hidden) { brass?.reset(); audio.stop(); } };
   window.addEventListener('keydown',down);
   window.addEventListener('keyup',up);
   window.addEventListener('resize',layout);
@@ -167,7 +187,8 @@ export function mountExplorer(root: HTMLElement) {
     window.removeEventListener('resize',layout);
     document.removeEventListener('visibilitychange',hidden);
     fitting?.close(false,false);
-    surface.input.dispose();
+    if (brass) brass.dispose();
+    else surface.input.dispose();
     audio.dispose();
     home.remove();
   }

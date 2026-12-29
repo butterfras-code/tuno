@@ -118,6 +118,78 @@ try {
   });
   assert.equal(paper[0],'under');
   assert.equal(paper[1],paper[2], 'the dark theme keeps ink on notation paper');
+  const current = () => page.locator('.explorer-reading strong').innerText();
+  const partial = () => page.locator('.partial-rail').getAttribute('aria-valuenow');
+  await instrument.selectOption('tuba-4');
+  assert.equal(await current(),'B♭1');
+  await keys.press('3');
+  assert.equal(await current(),'F2');
+  await keys.down('j'); await keys.down('l');
+  await keys.press('ArrowUp');
+  assert.equal(await current(),'F2');
+  await keys.up('j'); await keys.up('l');
+  await keys.down(';');
+  assert.equal(await current(),'F2');
+  await keys.up(';');
+  assert.equal(await partial(),'4');
+  await keys.press('ArrowDown');
+  assert.equal(await partial(),'3');
+  await keys.down('j');
+  await instrument.selectOption('trumpet-bb');
+  await keys.up('j');
+  assert.equal(await partial(),'2');
+  assert.equal(await current(),'C4');
+  await page.evaluate(() => { window.attacks.length = 0; });
+  await keys.press('Space');
+  await page.waitForFunction(() => window.attacks.length > 0);
+  assert.ok(Math.abs(await page.evaluate(() => window.attacks.at(-1))-233.08)<.01);
+  await instrument.selectOption('horn-f');
+  for (const [i,key] of [...'yuiop['].entries()) {
+    await keys.press(key);
+    assert.equal(await partial(),String(i+1));
+  }
+  await keys.press('i');
+  await keys.down('v');
+  assert.equal(await current(),'C4');
+  await keys.up('v');
+  assert.equal(await current(),'G3');
+  await instrument.selectOption('trombone');
+  await keys.press('6'); await keys.press('o');
+  assert.equal(await current(),'F3');
+  assert.equal(await partial(),'4');
+
+  // Real browser pointer capture, including a slide starting *after* the
+  // partial contact (a non-primary touch). Firefox has no CDP touch injector.
+  if (browser.browserType().name() === 'chromium') {
+    const session = await page.context().newCDPSession(page);
+    const point = async (selector,id) => {
+      const b = await page.locator(selector).boundingBox();
+      return {x:b.x+b.width/2,y:b.y+b.height/2,id};
+    };
+    const touch = (type,...touchPoints) => session.send('Input.dispatchTouchEvent',{type,touchPoints});
+    const stop = n => point('.partial-rail span:nth-child('+n+')',1);
+    const position = n => point('.slide-rail span:nth-child('+n+')',2);
+    await touch('touchStart',await stop(2));
+    await touch('touchStart',await stop(2),await position(1));
+    await touch('touchMove',await stop(3),await position(1));
+    await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'F3');
+    await touch('touchMove',await stop(3),await position(3));
+    await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'E♭3');
+    await touch('touchEnd');
+    await instrument.selectOption('tuba');
+    const valve = await point('.fingering-valve:first-child',2);
+    await touch('touchStart',valve);
+    await touch('touchStart',valve,await stop(3));
+    await touch('touchMove',valve,await stop(4));
+    await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'A♭2');
+    await touch('touchEnd');
+    assert.equal(await partial(),'4');
+    assert.equal(await current(),'B♭2');
+    await session.detach();
+  }
+  await instrument.selectOption('violin');
+  assert.deepEqual(await labels(),['G3','D4','A4','E5']);
+  assert.equal(await page.locator('.brass-input').count(),0);
   assert.deepEqual(errors,[]);
 } catch (error) {
   await captureFailure(browser,error); throw error;

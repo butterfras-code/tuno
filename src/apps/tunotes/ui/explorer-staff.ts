@@ -30,6 +30,7 @@ export function explorerStaff(clef: Clef, pitch?: SpelledPitch) {
     return svg;
   }
   const { position, noteY, ledgers } = staffGeometry(pitch, clef);
+  if (noteY > 190) svg.setAttribute('viewBox', `0 -26 300 ${noteY+56}`);
   svg.setAttribute('aria-label', `Written ${spokenPitch(pitch)}, ${clef} clef, ${positionDescription(position)}`);
   const [sign] = printedAccidentals([pitch], 0, 'prompts');
   if (sign !== undefined) svg.append(accidentalGlyph(sign, x - 38, noteY, 'note-accidental'));
