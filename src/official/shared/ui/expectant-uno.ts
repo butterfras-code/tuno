@@ -1,4 +1,4 @@
-import { getBuddy, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
+import { getBuddy, isPair, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
 import { squirrelPortrait } from './squirrel-performer.ts';
 import { portrait } from './buddies.ts';
 import { pack as classicPack } from './classic-pack/index.ts';
@@ -187,7 +187,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get live(){return !!uno},
    /** Told when the drawing was replaced in place, so whoever holds a part can take it again. */
    onRedraw(listener:()=>void){redrawn=listener},
-   mouth:()=>active().mouth(),
+   /** A pair catches on the shared stage. A solo catch is local to the head. */
+   mouth:()=>uno && isPair(who!) ? uno.mouth('stage') : active().mouth(),
    pose(value:UnoPose, instant=false, reward?:NoteReward){
      if(value===current && !reward)return;
      launch=performance.now();rewardInFlight=reward;

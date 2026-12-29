@@ -13,7 +13,7 @@ import {
   type Meter,
 } from '../music/tool-options.ts';
 import { validTicketPart, type TicketPart } from './ticket-parts.ts';
-import { buddies, type Buddy } from '../shared/theme/buddy.ts';
+import { buddyIds, type Buddy } from '../shared/theme/buddy.ts';
 
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
 export const penWidths = [1, 2, 3, 5, 10, 18];
@@ -348,7 +348,7 @@ function valid(d: Content) {
             !d.up && !d.since && d.bell && (!!d.alarm || d.elapsed === d.duration))) &&
         bool(d.up) &&
         bool(d.bell) &&
-        (d.buddy === undefined || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || buddyIds.includes(d.buddy)) &&
         (d.sound === undefined || alarmSounds.includes(d.sound)) &&
         (d.alarm === undefined ||
           (!d.up && d.elapsed === 0 && typeof d.alarm === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(d.alarm)))
@@ -386,7 +386,7 @@ function valid(d: Content) {
       );
     case 'tuner':
       return (
-        (d.buddy === undefined || d.buddy === 'off' || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || d.buddy === 'off' || buddyIds.includes(d.buddy)) &&
         (d.view === undefined || TUNER_VIEWS.some((v) => v.value === d.view)) &&
         range(d.a4, LIMITS.a4.min, LIMITS.a4.max) &&
         TUNER_ACCURACIES.some((t) => t.value === d.accuracy) &&
@@ -394,14 +394,14 @@ function valid(d: Content) {
       );
     case 'ticket':
       return (
-        (d.buddy === undefined || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || buddyIds.includes(d.buddy)) &&
         Array.isArray(d.parts) &&
         d.parts.every(validTicketPart) &&
         new Set(d.parts.map((part) => part.id)).size === d.parts.length
       );
     case 'metronome':
       return (
-        (d.buddy === undefined || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || buddyIds.includes(d.buddy)) &&
         integer(d.tempo, LIMITS.tempo.min, LIMITS.tempo.max) &&
         METERS.some((m) => m.value === d.meter) &&
         integer(d.subdivision, 1, 7) &&
@@ -478,8 +478,8 @@ export function validate(raw: unknown): Board {
     b.version !== 1 ||
     !bool(b.locked) ||
     !Array.isArray(b.cast) ||
-    b.cast.length > buddies.length ||
-    !b.cast.every((id) => buddies.includes(id)) ||
+    b.cast.length > buddyIds.length ||
+    !b.cast.every((id) => buddyIds.includes(id)) ||
     new Set(b.cast).size !== b.cast.length ||
     (b.spots !== undefined && !validSpots(b.spots, b.cast)) ||
     !Array.isArray(b.items) ||

@@ -247,9 +247,10 @@ export function performer(stage, flat, reduced, onBed, tuner = false, cast = {},
     },
     play,
     theme,
-    mouth() {
+    mouth(space = 'head') {
       const point = preview ?? bitePoint(pose);
-      return point.matrixTransform(story().headMatrix(pose, art.root).inverse());
+      // A shared catch between partners belongs to the stage, independent of either head.
+      return space === 'stage' ? point : point.matrixTransform(story().headMatrix(pose, art.root).inverse());
     },
     dispose() {
       cancel();

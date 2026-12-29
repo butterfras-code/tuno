@@ -2,6 +2,7 @@
 .board-dialog.board-menu {
   left: clamp(8px, var(--from), 100vw - 468px);
   width: min(460px, 100vw - 16px);
+  max-width: calc(100vw - 16px);
   gap: 16px;
   border-radius: 28px;
 }
@@ -129,11 +130,14 @@
 }
 .buddy-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
 }
-@media (max-width: 455px) {
-  .buddy-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.buddy-cards:has(> :only-child) {
+  grid-template-columns: minmax(0, 84px);
+}
+@media (max-width: 475px) {
+  .buddy-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 }
 .buddy-card {
   position: relative;
@@ -144,7 +148,7 @@
   padding: 7px 2px 6px;
   border: 1.5px solid var(--color-line);
   border-radius: 15px;
-  font: 800 clamp(12px, 3.3vw, 14px)/1.1 var(--font-heading);
+  font: 800 clamp(12px, 3.3vw, 13px)/1.1 var(--font-heading);
   overflow-wrap: normal;
   cursor: pointer;
 }
@@ -242,7 +246,10 @@
     height: 75px;
   }
   .buddy-cards {
-    grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+    gap: 8px;
+  }
+  .buddy-cards:has(> :only-child) {
+    grid-template-columns: minmax(0, 122px);
   }
   .buddy-card img {
     height: 80px;
