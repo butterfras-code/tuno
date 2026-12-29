@@ -77,6 +77,21 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
     assert.deepEqual(quiet, { act: 'beat', still: true, mode: 'bounce', index: 3, fraction: 0, accent: 1, tap: 0, look: 0 });
     const edges = { ...pulse, mode: 'edges', still: true };
     assert.equal(beat(edges), beat({ ...edges, tap: .7, fraction: .5, index: 5 }));
+    const at = pulse => anchors({ family, ...pulseOptions(pulse) });
+    const seated = at(edges);
+    for (const mode of ['bounce', 'sides']) {
+      const downbeat = { ...edges, mode };
+      const midway = { ...downbeat, fraction: .5 };
+      assert.ok(beat(downbeat) !== beat(midway), 'explicit pulse remains visible with reduced motion');
+      for (const who of ['steph', 'carl']) {
+        for (const pose of [at(downbeat), at(midway)]) {
+          assert.deepEqual(pose[who].crown, seated[who].crown);
+          assert.deepEqual(pose[who].nose, seated[who].nose);
+        }
+        assert.notDeepEqual(at(pulse)[who].crown, at({ ...pulse, fraction: .5 })[who].crown);
+        assert.notDeepEqual(at({ tap: 1 })[who].crown, seated[who].crown);
+      }
+    }
     assert.notEqual(beat({ tap: .7 }), beat());
   });
 

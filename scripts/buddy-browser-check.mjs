@@ -254,6 +254,12 @@ try {
     await pick(page,id);
     assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),id);
     await page.getByRole('button',{name:'Wake '+id+'!'}).waitFor();
+    if (id === 'Squirrels') {
+      assert.equal(await page.evaluate(() => localStorage.getItem('tuno.buddy.v1')), id);
+      await page.reload();
+      await page.getByRole('button',{name:'Wake Squirrels!'}).waitFor();
+      assert.equal(await page.locator('.pitch-dog[data-buddy=Squirrels] [data-squirrel]').count(), 2);
+    }
   }
   await pick(page,'Ollie');
   // Exercise the visible sleeper, not the seated SVG hidden behind it.

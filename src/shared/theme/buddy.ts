@@ -1,4 +1,4 @@
-import { community, companionNames } from '../brand/names.ts';
+import { community, companionNames, names } from '../brand/names.ts';
 
 const original = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'] as const;
 export type Buddy = typeof original[number] | 'Squirrels';
@@ -26,7 +26,7 @@ if (!community && typeof window !== 'undefined') {
   });
 }
 export const getBuddy = () => selected;
-export const buddyName = () => companionNames[selected];
+export const buddyName = (id: Buddy = selected) => companionNames[id] ?? names.character;
 export const buddyForm = (singular: string, plural: string) => !community && selected === 'Squirrels' ? plural : singular;
 export function chooseBuddy(id: Buddy) {
   if (community) return;

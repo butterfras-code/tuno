@@ -21,5 +21,5 @@ export const names = community ? communityNames : officialNames;
 
 // Simulation keys and saved state keep the original member IDs.
 export const companionNames = community
-  ? { Uno: names.character, Daisy: 'Dot', Trooper: 'Dash', Percy: 'Pulse', Ollie: 'Echo', Squirrels: names.character }
+  ? { Uno: names.character, Daisy: 'Dot', Trooper: 'Dash', Percy: 'Pulse', Ollie: 'Echo' }
   : { Uno: names.character, Daisy: 'Daisy', Trooper: 'Trooper', Percy: 'Percy', Ollie: 'Ollie', Squirrels: 'Squirrels' };
