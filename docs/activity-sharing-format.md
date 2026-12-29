@@ -74,7 +74,7 @@ Version-one compatibility samples live in [`activity-sharing-v1.json`](../tests/
 
 ## Validation
 
-See [feature validation results](validation/activity-sharing.md) for the completed checks and remaining release validation.
+See [feature validation results](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/validation/activity-sharing.md) for the completed checks and remaining release validation.
 
 Run `npm run check` and `npm run test:sharing:browser`. Set `TUNO_BROWSER=firefox` for the second browser engine. The sharing browser check exercises fresh contexts, direct loads, re-sharing, gameplay/results, custom ranges, all multiplayer formats, both rhythm panels, persistence, malformed links, clipboard feedback, and narrow layout. Existing suite, configurator, multiplayer, and counting checks cover surrounding behavior.
 

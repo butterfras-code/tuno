@@ -3,6 +3,7 @@ import { resolveBindConfig } from './verifyd/network.mjs';
 import { releaseDesk } from './verifyd/release.mjs';
 import { loadPages, parsePages } from './verifyd/pages.mjs';
 import { createVerifydServer } from './verifyd/server.mjs';
+import { askCloudflare } from './verifyd/cloudflare.mjs';
 import { resolveEvidenceStore, resolveVerifydHome } from './verifyd/store.mjs';
 import { createVerifydWorker, resolveWorkerHome } from './verifyd/worker.mjs';
 
@@ -145,6 +146,7 @@ if (values.worker) {
     token,
     watchDev: values['watch-dev'],
     desk: values['watch-dev'] ? releaseDesk({ repoPath }) : null,
+    cloudflare: values['watch-dev'] ? sha => askCloudflare(repoPath, sha) : null,
     watchIntervalMs: Math.max(5, watchIntervalSeconds) * 1000,
     leaseMs,
     ghStatus,
