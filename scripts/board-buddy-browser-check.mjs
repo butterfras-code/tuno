@@ -101,6 +101,21 @@ const fits = (h, kind) => h.widget(kind).evaluate(widget => {
 });
 
 try {
+  await scenario('cast-menu', {}, async h => {
+    for (const width of [390, 455, 456, 475, 476, 1366, 2300]) {
+      await h.page.setViewportSize({ width, height: 800 });
+      await h.press('Board menu');
+      const cards = await h.page.locator('.board-menu[open] .buddy-card').evaluateAll(nodes => nodes.map(node => {
+        const { width, height, top } = node.getBoundingClientRect();
+        return { label: node.textContent, width, height, top, overflow: node.scrollWidth - node.clientWidth };
+      }));
+      assert.deepEqual(cards.map(c => c.label), community ? ['Pip'] : buddies);
+      assert.ok(cards.every(c => c.width >= 44 && c.height >= 44 && c.overflow <= 1), `${width}: ${JSON.stringify(cards)}`);
+      if (community) assert.ok(cards[0].width <= 122, 'Pip keeps a compact card');
+      else assert.equal(new Set(cards.map(c => c.top)).size, width <= 475 ? 2 : 1, `${width}: full rows of buddies`);
+      await h.page.keyboard.press('Escape');
+    }
+  });
   if (community) {
     await scenario('one-buddy', {}, async h => {
       for (const kind of ['timer', 'metronome']) {
@@ -154,6 +169,11 @@ try {
     // Three timers came due while nobody was there, and an alarm rings on top of them.
     await scenario('missed', { time: new Date(2026, 8, 8, 10, 0, 0) }, async h => {
       const { page } = h, alert = page.locator('.alarm-alert'), hour = 3600000;
+      // Advancing the page clock triggers autosave, but IndexedDB commits on its own clock.
+      // The menu keeps its status node when closed, including behind a pending alert.
+      const saved = () => page.locator('.save-state').filter({ hasText: 'Saved in this browser on this device' }).waitFor({ state: 'attached' });
+      await h.press('Board menu');
+      await page.keyboard.press('Escape');
       const timer = n => page.locator('[data-kind=timer]').nth(n);
       const shows = async (buddy, title, action) => {
         await alert.getByRole('button', { name: action, exact: true }).waitFor();
@@ -196,6 +216,7 @@ try {
       await h.press('Dismiss');
       await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
       await page.clock.fastForward(1000);
+      await saved();
       await page.reload();
       await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
       await page.keyboard.press('Escape');
@@ -203,6 +224,9 @@ try {
       await h.press('Dismiss');
       await alert.waitFor({ state: 'detached' });
       await page.clock.fastForward(1000);
+      await h.press('Board menu');
+      await saved();
+      await page.keyboard.press('Escape');
       await page.reload(); await h.ready();
       assert.equal(await alert.count(), 0);
     });
@@ -242,7 +266,8 @@ try {
       const problems = [];
       for (const kind of Object.keys(names)) {
         await h.press(names[kind]);
-        for (const [w, ht] of sizes[kind]) {
+        const boundaries = kind === 'tuner' ? [409, 411, 456, 479, 480] : [409, 411];
+        for (const [w, ht] of [...sizes[kind], ...boundaries.map(width => [width, 300])]) {
           await h.size(kind, w, ht);
           await h.open(kind);
           problems.push(...(await fits(h, kind)).map(issue => `${kind} ${w}x${ht}: ${issue}`));

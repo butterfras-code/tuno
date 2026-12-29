@@ -2,12 +2,34 @@ import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
-import { notesMode } from './notes-setup-helpers.mjs';
+import { notesMode, openIntro } from './notes-setup-helpers.mjs';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
 
 const browser = await ({chromium, firefox})[process.env.TUNO_BROWSER || 'chromium'].launch();
 const host = await hostBuild();
+// Check the visible palms against the landing point in drawing units, independent of screen scale.
+async function atPaws(dog, preview = false) {
+  const distances = await dog.evaluate((node, preview) => {
+    const svg = node.querySelector('svg[data-pair-act=highFive]');
+    const stage = svg.getScreenCTM().inverse();
+    const center = element => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return new DOMPoint(left + width / 2, top + height / 2).matrixTransform(stage);
+    };
+    const palms = ['steph', 'carl'].map(who =>
+      center(svg.querySelector(`[data-squirrel="${who}"] [data-part=arm-far] use[href$="palmfar-line"]:not([stroke])`)));
+    // The preview owns its toy. Finish only its flight, while the shared clock holds the hands together.
+    if (preview) node.querySelector('.preview-toy').getAnimations()[0].finish();
+    const hit = preview ? center(node.querySelector('.toy-ball'))
+      : new DOMPoint().matrixTransform(svg.querySelector('.treat > g').getScreenCTM()).matrixTransform(stage);
+    const middle = { x: (palms[0].x + palms[1].x) / 2, y: (palms[0].y + palms[1].y) / 2 };
+    return [...palms, middle].map(p => Math.hypot(hit.x - p.x, hit.y - p.y));
+  }, preview);
+  assert.ok(distances[0] < 40 && distances[1] < 40 && distances[2] < 16,
+    `${preview ? 'toy' : 'treat'} lands between the palms: ${distances}`);
+}
+
 async function exercise(theme) {
   const context = await browser.newContext({viewport:{width:1366,height:650}});
   const page = await context.newPage();
@@ -239,17 +261,7 @@ async function exercise(theme) {
     if (buddy === 'Squirrels') {
       // Contact is between the two raised paws, not at either mouth.
       await tick(245);
-      const caught = await dog.evaluate(node => {
-        const svg = node.querySelector('svg[data-pair-act=highFive]');
-        const { x, y } = new DOMPoint().matrixTransform(svg.querySelector('.treat > g').getScreenCTM());
-        const arms = [...svg.querySelectorAll('[data-squirrel] [data-part=arm-far]')];
-        const slack = svg.getBoundingClientRect().width * .04;
-        return arms.map(arm => {
-          const r = arm.getBoundingClientRect();
-          return x >= r.left - slack && x <= r.right + slack && y >= r.top - slack && y <= r.bottom + slack;
-        });
-      });
-      assert.deepEqual(caught, [true, true], 'both paws meet at the reward');
+      await atPaws(dog);
       await tick(90);
       assert.equal(await dog.getAttribute('data-pose'),'happy');
       await tick(1200);
@@ -293,6 +305,40 @@ async function exercise(theme) {
     assert.equal(await dog.locator('.treat').isVisible(),false);
     await choose('Uno');
   }
+  // The early look and nod milestones belong to both heads. Start a fresh first round.
+  const pair = await browser.newPage({ viewport: { width: 1366, height: 650 }, reducedMotion: 'no-preference' });
+  pair.on('pageerror', error => errors.push(error.message));
+  await pair.addInitScript(({ data, theme }) => {
+    localStorage.setItem('tunotes:data:v1', JSON.stringify(data));
+    localStorage.setItem('tuno.buddy.v1', 'Squirrels');
+    localStorage.setItem('tuno.theme.v1', theme);
+  }, { data, theme });
+  const pairStart = Date.now();
+  await pair.clock.install({ time: pairStart });
+  await pair.clock.pauseAt(pairStart + 1000);
+  await pair.goto(new URL('/notes/', host.url).href);
+  await pair.getByRole('button', { name: 'Start Practice', exact: true }).click();
+  const heads = pair.locator('.practice-companion .notes-dog [data-part=head] > .notes-gesture');
+  await pair.clock.runFor(700);
+  for (let i = 1; i <= 5; i++) {
+    await pair.keyboard.press('e');
+    if (i === 2) assert.deepEqual(await heads.evaluateAll(nodes => nodes.map(n => n.style.rotate)), ['-8deg', '-8deg']);
+    if (i === 5) assert.deepEqual(await heads.evaluateAll(nodes => nodes.map(n =>
+      n.getAnimations().some(a => a.effect.getTiming().duration === 260))), [true, true]);
+    await pair.clock.runFor(90);
+  }
+
+  await openIntro(pair, host.url, 'treble-spaces');
+  const intro = pair.locator('.note-preview .notes-dog');
+  await pair.clock.runFor(4 * 1500 - 100);
+  // Make the launch sensitive to measuring in either head's space.
+  assert.equal(await intro.locator('.notes-gesture').evaluateAll(nodes => {
+    for (const n of nodes) { n.style.transition = 'none'; n.style.rotate = '-18deg'; }
+    return nodes.length;
+  }), 2);
+  await pair.clock.runFor(100 + 730);
+  await atPaws(intro, true);
+  await pair.context().close();
   assert.deepEqual(errors,[]);
   await context.close();
   console.log(theme,'Notes pose continuity, reward contact, interruption, recovery, reduced motion and re-entry passed.');

@@ -1785,13 +1785,14 @@ button:disabled {
     left: 6px;
     grid-template-columns: repeat(var(--choices), minmax(0, 1fr));
   }
-}
-/* Keep six buddies and the optional None choice on at most two rows. */
-@container (width < 410px) {
   .faces.many {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+/* A seventh choice (None) needs more room before the row can expand. */
+@container (width < 480px) {
   .faces.many:has(> :nth-child(7)) {
+    left: 6px;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

@@ -1,8 +1,11 @@
 import { community, companionNames, names } from '../brand/names.ts';
 
 const original = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'] as const;
-export type Buddy = typeof original[number] | 'Squirrels';
-export const buddies: readonly Buddy[] = community ? original : [...original, 'Squirrels'];
+// Boards travel between editions. An unavailable buddy is still a valid saved choice.
+export const buddyIds = [...original, 'Squirrels'] as const;
+export type Buddy = typeof buddyIds[number];
+export const buddies: readonly Buddy[] = community ? original : buddyIds;
+export const isPair = (id: Buddy) => id === 'Squirrels';
 export const BUDDY_KEY = 'tuno.buddy.v1';
 export function resolveBuddy(value: unknown): Buddy {
   return buddies.find(id => id === value) ?? 'Uno';
@@ -27,7 +30,7 @@ if (!community && typeof window !== 'undefined') {
 }
 export const getBuddy = () => selected;
 export const buddyName = (id: Buddy = selected) => companionNames[id] ?? names.character;
-export const buddyForm = (singular: string, plural: string) => !community && selected === 'Squirrels' ? plural : singular;
+export const buddyForm = (singular: string, plural: string) => isPair(selected) ? plural : singular;
 export function chooseBuddy(id: Buddy) {
   if (community) return;
   apply(id);
