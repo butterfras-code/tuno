@@ -77,3 +77,24 @@ test('sticky chooses a single stop for one attack and bass position is captured 
   tap('2'); tap('2'); tap('D'); settle();
   assert.deepEqual(answers, ['1:D:4@half', '1:D:0', '1:D:1@first', '1:D:0']);
 });
+
+test('previews follow the sounding stop without submitting or clearing a sticky finger', t => {
+  const { hand, tap, answers, settle } = setup(t);
+  hand.position = 'half';
+  assert.equal(hand.preview('D'), 'D:0');
+  hand.down('key:f','1');
+  hand.down('key:d','2');
+  assert.equal(hand.preview('G'), 'G:2@half');
+  hand.up('key:d');
+  hand.position = 'first';
+  assert.equal(hand.preview('D'), 'D:1@first');
+  hand.reset(); hand.sticky = true;
+  tap('4');
+  const preview = hand.preview('A');
+  assert.equal(preview, 'A:4@first');
+  assert.deepEqual(answers, []);
+  tap('A');
+  assert.equal(hand.preview('A'), 'A:0');
+  settle();
+  assert.deepEqual(answers, ['1:' + preview]);
+});

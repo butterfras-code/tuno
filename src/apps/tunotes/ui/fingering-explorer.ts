@@ -46,6 +46,7 @@ export function mountExplorer(root: HTMLElement) {
     const style = getComputedStyle(insets);
     const bounds = openBounds(device());
     bounds.safe = { left:parseFloat(style.paddingLeft), right:parseFloat(style.paddingRight), bottom:parseFloat(style.paddingBottom) };
+    bounds.sideNavigation = {top:header.getBoundingClientRect().bottom + 6, width:370};
     const g = surface.dock(bounds);
     home.style.setProperty('--explorer-right', (g?.edge === 'right' ? g.depth : g?.rightInset ?? 0) + 'px');
     home.style.setProperty('--explorer-bottom', (g?.edge === 'bottom' ? g.depth : 0) + 'px');
@@ -78,10 +79,14 @@ export function mountExplorer(root: HTMLElement) {
       if (!pitch || !stop) return;
       audio.play(pitch, instrument.transpose, stop.string);
       staff.replaceChildren(explorerStaff(instrument.clef, pitch));
-      const held = stop.finger ? placementName(stop.placement) : 'Open';
+      const held = placementName(stop.placement);
       const position = stop.position ? ' · ' + stop.position + ' position' : '';
       note.textContent = pitchLabel(pitch);
       detail.textContent = (stop.finger ? held + ' on ' : 'Open ') + stop.string + ' string' + position;
+      if (instrument.transpose) {
+        const sounding = pitchLabel({...pitch, octave:pitch.octave-instrument.transpose/12});
+        detail.append(el('small', '', 'Sounds ' + sounding));
+      }
       surface.input.strings.querySelectorAll('button').forEach(pad =>
         pad.toggleAttribute('data-played', pad.dataset.string === stop.string));
       reading.dataset.code = code;
@@ -91,6 +96,7 @@ export function mountExplorer(root: HTMLElement) {
       }
     }, fit, layout);
     const input = surface.input;
+    if (instrument.transpose) input.actions.querySelector('.string-tip')!.textContent = 'Sounds one octave lower';
     home.append(input.node);
     input.node.addEventListener('pointerdown', audio.enable, true);
     input.node.addEventListener('pointerup', audio.enable, true);

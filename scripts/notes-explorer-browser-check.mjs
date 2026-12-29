@@ -48,6 +48,7 @@ try {
   assert.deepEqual(await labels(),['F2','B♭2','E♭3','A♭3']);
   await play('j','E:1@half',5); await keys.up('f');
   assert.equal(await page.locator('.explorer-reading strong').innerText(),'F2');
+  assert.equal(await page.locator('.explorer-reading small').innerText(),'Sounds F1');
   assert.ok(Math.abs(await page.evaluate(() => window.attacks.at(-1))-43.65)<.01);
   await instrument.selectOption('violin');
   await page.locator('.string-sticky').tap();

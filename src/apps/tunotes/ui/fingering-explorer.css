@@ -17,6 +17,7 @@
     line-height: 1.2; gap: 4px; font-size: clamp(14px, 5cqi, 21px); font-weight: 700;
     min-height: clamp(76px, 24cqh, 144px);
     & strong { color: var(--color-teal); font: 900 clamp(20px,8cqi,36px)/1 var(--font-heading); }
+    & small { display: block; font-weight: 600; }
     &[data-code] strong { font-size: clamp(26px, min(16cqi,14cqh), 80px); }
   }
   & > .string-input[data-docked] { position: absolute; }
