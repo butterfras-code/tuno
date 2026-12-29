@@ -64,9 +64,21 @@ for (const size of ['phone320', 'fold', 'wide', 'tall']) scene('Practice violin,
   const original = await pads(playing);
   assert.equal(original.length, 13);
   assert.equal(order(await h.pads(playing + ' [data-shift=normal]'), 1), 'up', 'index at the top (B04)');
-  await fit(); await dialog.getByRole('slider', { name: 'Pad size' }).press('Home');
+  await fit();
+  if (size === 'tall') {
+    await h.down(1,350,480); await h.cancel();
+    assert.equal(await dialog.locator('.string-print i').count(), 0);
+    await h.rest([[340,613],[352,481],[348,682],[336,545]]);
+    await h.lift();
+    assert.match(await dialog.locator('.string-fit-status').textContent(), /Fitted/);
+  }
+  await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Pad size' }).press('Home');
   await h.shot('violin-fingers-' + size); await act('Next');
-  await dialog.getByRole('slider', { name: 'Spacing' }).press('Home');
+  if (size === 'tall') {
+    for (const x of [76,146,220,300]) await h.page.mouse.click(x,790);
+    assert.match(await dialog.locator('.string-fit-status').textContent(), /Fitted/);
+  }
+  await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Spacing' }).press('Home');
   await h.shot('violin-strings-' + size);
   const shown = await pads('.string-fit');
   assert.notDeepEqual(shown, original); await act('Done'); await h.frames();

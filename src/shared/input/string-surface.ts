@@ -3,7 +3,7 @@ import { markHandControl } from './hand-icon.ts';
 import { device } from './hand-stage.ts';
 import { markHandStep, openBounds, type Bounds, type Point } from './hand-geometry.ts';
 import type { HandChart } from './fingering-layout.ts';
-import { defaultGrip, readGrip, saveGrip, stringLayout, type StringGrip } from './string-geometry.ts';
+import { defaultGrip, measureStringHand, readGrip, saveGrip, stringLayout, type StringGrip } from './string-geometry.ts';
 import { stringInput } from './string-input.ts';
 
 type Surface = ReturnType<typeof stringInput>;
@@ -38,7 +38,7 @@ export function stringSurface(chart: HandChart, submit: Parameters<typeof string
     dock(b?: Bounds) {
       if (b && input.contact && layout) return layout;
       bounds = b;
-      layout = b && stringLayout(b, readGrip(chart, b));
+      layout = b && stringLayout(b, readGrip(chart, b), chart.placements);
       if (layout) paint(input, layout);
       else {
         input.node.removeAttribute('data-docked');
@@ -90,24 +90,52 @@ export function fitStrings(chart: HandChart, options: {
     const control = button(text, run); control.className = 'ui-control'; return control;
   }
   const back = ordinary('Back', () => step('fingers'));
-  const reset = ordinary('Reset', () => change(defaultGrip(bounds())[hand]));
+  const reset = ordinary('Reset', () => { draft()[hand] = defaultGrip(bounds())[hand]; step(hand); });
   const leave = ordinary(options.first ? 'Skip' : 'Cancel', () => close(false));
   const next = actionButton('cta', 'Next', () => hand === 'fingers' ? step('strings') : close(true));
   controls.append(leave, back, reset, next);
+  const fine = el('details'), summary = el('summary', '', 'Fine tune');
+  fine.append(summary, form);
+  const status = el('p','string-fit-status');
+  status.setAttribute('role','status');
+  const guide = el('div','string-print');
+  guide.setAttribute('aria-hidden','true');
+  const tips = Array.from({length:4}, () => el('span','string-tip-guide'));
+  guide.append(...tips);
   const editor = el('div', 'string-editor');
-  editor.append(heading, hint, form, controls); dialog.append(editor, preview.node);
+  editor.append(heading, hint, status, fine, controls); dialog.append(editor, preview.node, guide);
+  const taps: Point[] = [];
+  const active = new Set<number>();
+  function clearPrint() {
+    taps.length = 0;
+    active.clear();
+    status.textContent = '';
+    guide.replaceChildren(...tips);
+  }
   function change(values: Partial<StringGrip['fingers']>) {
     const grip = draft();
+    clearPrint();
     grip[hand] = { ...grip[hand], ...values };
+    if (values.along !== undefined) delete grip[hand].at;
     refit();
   }
   function refit() {
     if (closed) return;
-    const grip = draft(), g = stringLayout(bounds(), grip);
+    const grip = draft(), g = stringLayout(bounds(), grip, chart.placements);
     if (g) {
       paint(preview, g);
-      editor.style.right = g.edge === 'right' ? g.depth + 'px' : '0';
-      editor.style.bottom = g.edge === 'bottom' ? g.depth + 'px' : '0';
+      const fingers = hand === 'fingers', b = bounds();
+      const fitted = !!grip[hand].shape || fine.open;
+      dialog.toggleAttribute('data-preview', fitted);
+      guide.hidden = fitted && !taps.length;
+      editor.style.right = g.edge === 'right' ? g.depth + 'px' : !fitted && fingers ? '84px' : '0';
+      editor.style.bottom = g.edge === 'right' ? '0' : fitted ? g.depth + 'px' : fingers ? '0' : '114px';
+      tips.forEach((tip, i) => {
+        const [x,y] = fingers ? g.stop(String(i+1)) : g.attack(i);
+        tip.style.left = (fingers ? b.width-b.safe.right-36 : x)+'px';
+        tip.style.top = (fingers ? y : b.height-b.safe.bottom-38)+'px';
+        tip.textContent = fingers ? String(i+1) : chart.strings![i]!;
+      });
     }
     for (const { key, slider, value } of sliders) {
       slider.value = String(grip[hand][key]);
@@ -117,49 +145,65 @@ export function fitStrings(chart: HandChart, options: {
     }
   }
   function step(which: keyof StringGrip) {
-    drag = undefined; hand = which;
+    clearPrint(); hand = which; fine.open = false;
     const fingers = hand === 'fingers';
     dialog.dataset.step = hand;
     heading.textContent = fingers ? '1 of 2 · Fit your fingers' : '2 of 2 · Fit your strings';
-    hint.textContent = fingers ? 'Drag the finger pads to your left hand. Keep 1 under your index finger.' :
-      'Drag the strings where your right hand can tap. Tap a string alone for open.';
+    hint.textContent = fingers ? 'Hold your phone like a fingerboard. Tap four left fingertips along the right edge, index at the top.' :
+      'Tap four right fingertips along the bottom edge, index on the left.';
+    status.textContent = 'Tap together or one at a time.';
     next.textContent = fingers ? 'Next' : options.first ? 'Play' : 'Done';
     back.hidden = fingers;
     refit(); heading.focus({ preventScroll: true }); editor.scrollTop = 0;
   }
 
-  // Drag the row as a unit. This preserves clearance for every neighboring
-  // low/high placement even when the student rests a second finger.
-  let drag: { id: number; x: number; y: number; travel: number; along: number; reach: number } | undefined;
-  preview.node.addEventListener('pointerdown', e => {
+  fine.addEventListener('toggle', refit);
+  // Collect a chord or four separate taps. Wait for the last lift so an
+  // interrupted gesture never saves a partial print or presses a button.
+  dialog.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || (e.target as Element).closest('.string-editor :is(button,details)')) return;
+    const fingers = hand === 'fingers';
+    if (fingers ? e.clientX < innerWidth - 170 : e.clientY < innerHeight - 150) return;
     e.preventDefault(); e.stopPropagation();
-    if (drag || e.button !== 0) return;
-    preview.node.setPointerCapture(e.pointerId);
-    const grip = draft(), g = stringLayout(bounds(), grip);
-    if (!g) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: g[hand].travel, along: grip[hand].along, reach: grip[hand].reach };
+    if (taps.length >= 4) return;
+    if (e.isTrusted) dialog.setPointerCapture(e.pointerId);
+    active.add(e.pointerId);
+    const point: Point = [e.clientX,e.clientY];
+    taps.push(point);
+    const mark = el('i');
+    mark.style.left = point[0]+'px'; mark.style.top = point[1]+'px';
+    guide.hidden = false; guide.append(mark);
+    status.textContent = taps.length + ' of 4 fingertips';
   }, true);
-  preview.node.addEventListener('pointermove', e => {
-    if (drag?.id !== e.pointerId) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, fingers = hand === 'fingers';
-    const shift = drag.travel ? (fingers ? dy : dx) * 100 / drag.travel : 0;
-    change({ along: Math.round(Math.max(0, Math.min(100, drag.along + shift))),
-      reach: Math.round(Math.max(8, Math.min(90, drag.reach - (fingers ? dx : dy)))) });
-  });
-  preview.node.addEventListener('lostpointercapture', e => { if (drag?.id === e.pointerId) drag = undefined; });
+  dialog.onpointerup = e => {
+    if (!active.delete(e.pointerId) || active.size || taps.length !== 4) return;
+    const fit = measureStringHand(bounds(), hand, taps);
+    clearPrint();
+    if (fit) { draft()[hand] = fit; fine.open = false; }
+    refit();
+    status.textContent = fit ? 'Fitted. Tap four again to retry.' : 'Spread your fingers a little and try again.';
+  };
+  function interrupt() {
+    if (!taps.length) return;
+    clearPrint(); refit();
+    status.textContent = 'Try all four fingers again.';
+  }
+  dialog.onpointercancel = dialog.onlostpointercapture = e => { if (active.has(e.pointerId)) interrupt(); };
+  window.addEventListener('blur', interrupt);
 
   function close(keep: boolean, tell = true) {
     if (closed) return;
     closed = true;
     if (keep) for (const { b, grip } of drafts.values()) saveGrip(chart, b, grip);
     if (keep || options.first && tell) markHandStep(chart, [...drafts.keys()]);
+    window.removeEventListener('blur', interrupt);
     window.removeEventListener('resize', resize);
     window.removeEventListener('keydown', isolate, true);
     window.removeEventListener('keyup', isolate, true);
     preview.dispose(); dialog.close(); dialog.remove();
     if (tell) options.finish();
   }
-  function resize() { drag = undefined; refit(); }
+  function resize() { interrupt(); refit(); }
   function isolate(e: KeyboardEvent) { e.stopPropagation(); }
   window.addEventListener('resize', resize);
   window.addEventListener('keydown', isolate, true);

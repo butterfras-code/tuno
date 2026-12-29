@@ -82,11 +82,11 @@ async function splitHands(h, game, where) {
   const waiting = await game.clock(h), dialog = stage(h);
   const act = name => dialog.getByRole('button', { name, exact: true }).click();
   await h.page.locator('.string-fit[data-step=fingers]').waitFor();
-  if (where === 'high') await dialog.getByRole('slider', { name: 'Position' }).press('Home');
+  if (where === 'high') { await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Position' }).press('Home'); }
   await h.shot(h.name + '-fingers');
   await act('Next');
   await h.page.locator('.string-fit[data-step=strings]').waitFor();
-  if (where === 'left' || where === 'right') await dialog.getByRole('slider', { name: 'Position' }).press(where === 'left' ? 'Home' : 'End');
+  if (where === 'left' || where === 'right') { await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Position' }).press(where === 'left' ? 'Home' : 'End'); }
   const shown = await h.pads('.string-fit ' + stringPads);
   assert.equal(shown.length, 13);
   await h.wait(300); assert.deepEqual(await game.clock(h), waiting, 'the clock waits for both hands');

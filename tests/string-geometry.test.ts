@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultGrip, readGrip, saveGrip, stringLayout } from '../src/shared/input/string-geometry.ts';
+import { defaultGrip, measureStringHand, readGrip, saveGrip, stringLayout } from '../src/shared/input/string-geometry.ts';
 import { openBounds, readFit } from '../src/shared/input/hand-geometry.ts';
 import { stringFingerings } from '../src/apps/tunotes/domain/string-fingering.ts';
 
@@ -47,4 +47,20 @@ test('split fit restores both stages independently by instrument, device and ori
     assert.deepEqual(readGrip(violin, other), defaultGrip(other));
   }
   assert.deepEqual(readGrip(violin, phone), grip);
+});
+
+test('four taps keep uneven fingertip spacing and reach independent of contact order', () => {
+  const fingers = measureStringHand(phone, 'fingers', [[346,610],[350,480],[343,680],[338,540]])!;
+  const strings = measureStringHand(phone, 'strings', [[302,794],[80,800],[216,790],[146,786]])!;
+  const grip = { fingers, strings };
+  const g = stringLayout(phone, grip, violin.placements)!;
+  assert.deepEqual([1,2,3,4].map(n => g.stop(String(n)).map(Math.round)),
+    [[350,480],[338,540],[346,610],[343,680]]);
+  assert.deepEqual([0,1,2,3].map(i => g.attack(i).map(Math.round)),
+    [[80,800],[146,786],[216,790],[302,794]]);
+  assert.ok(g.stop('4+')[0] < g.stop('4-')[0] && g.stop('4-')[0] < g.stop('4')[0]);
+  saveGrip(violin, phone, grip);
+  assert.deepEqual(readGrip(violin, phone), grip);
+  assert.equal(measureStringHand(phone, 'strings', [[20,810],[80,810],[200,810]]), undefined);
+  assert.equal(measureStringHand(phone, 'fingers', [[350,400],[360,401],[350,460],[350,530]]), undefined);
 });

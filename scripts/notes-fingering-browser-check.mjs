@@ -296,7 +296,7 @@ async function checkStringFit(screen) {
   const preview = [];
   for (const step of ['fingers','strings']) {
     assert.equal(await dialog.getAttribute('data-step'), step);
-    await dialog.getByRole('slider',{name:'Pad size'}).press('Home');
+    await dialog.locator('summary').click(); await dialog.getByRole('slider',{name:'Pad size'}).press('Home');
     await reviewScreenshot(screen, { path: `dist/validation/violin-fit-${step}-${name}.png` });
     if (step === 'strings') {
       preview.push(...await dialog.locator(stringPads).evaluateAll(buttons => buttons.map(b => {
