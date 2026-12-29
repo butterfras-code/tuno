@@ -538,6 +538,8 @@ async function checkArcadeStringLayout(game, profile) {
     await dialog.getByRole('button', {name:'Next', exact:true}).click();
     await dialog.getByRole('button', {name:'Play', exact:true}).click();
     await stimulus.locator(game === 'yard-guard' ? '.queue-note--active' : '.notehead').first().waitFor();
+    // While Uno is demonstrating, the response controls are intentionally inert.
+    if (game === 'memory') await screen.locator('.memory-view[data-phase="response"]').waitFor();
     const pads = await checkStringPads(screen, game + ' ' + profile.id);
     const music = await stimulus.locator({memory:'.memory-stage', 'hot-dog':'.relay-stage', 'yard-guard':'.yard-queue-panel'}[game]).boundingBox();
     for (const [x,y,size] of pads) {

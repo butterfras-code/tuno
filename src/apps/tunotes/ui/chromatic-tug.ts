@@ -893,7 +893,10 @@ export function chromaticTug(
     const sameRange = selected === p;
     selected = p;
     lastInput = inputMethod();
-    opening = { focus: sameRange && fingeringFor(lastInput)?.placements && answers?.stringFocus && p.pool.every(note => onString(fingeringFor(lastInput)!, note, answers.stringFocus)) ? answers.stringFocus : undefined, source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
+    const chart = fingeringFor(lastInput);
+    const focus = sameRange && chart?.placements && answers?.stringFocus && p.pool.every(note => onString(chart, note, answers.stringFocus))
+      ? answers.stringFocus : undefined;
+    opening = { focus, source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
     history.length = 0;
     closeGrid();
     load(initial ? { ...opening, source: ownSource(initial.preset), signature: initial.signature } : opening, false);

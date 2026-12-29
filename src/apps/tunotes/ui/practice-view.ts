@@ -197,6 +197,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       });
     },
     onPlacementCue: label => outro?.placement(label),
+    priorityPitch: () => session?.earlyNext && session.state === 'running' ? session.pitch : undefined,
     currentPitch: () => session?.inputPitch, chosenRange: () => setup.hidden ? session?.preset : undefined,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),

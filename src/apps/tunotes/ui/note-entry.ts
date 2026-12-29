@@ -71,6 +71,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   beforeFit?: () => () => void;
   onMethodChange?: () => void;
   onPlacementCue?: (label: string) => void;
+  /** An unanswered Auto Every note has priority during the lookahead window. */
+  priorityPitch?: () => SpelledPitch | undefined;
   guidance: () => boolean;
   showKeySignature: () => boolean | undefined;
   disableGuidance: () => void;
@@ -260,13 +262,18 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     submit(code, token) {
       const pitch = options.currentPitch?.();
       if (pitch && configuration?.placements && configuration.strings) {
-        const target = coach.correction(token, configuration, pitch, code);
+        const priority = options.priorityPitch?.();
+        const matchesCurrent = priority && configuration.pitches[chromatic(priority)]?.includes(code);
+        const target = !matchesCurrent && coach.correction(token, configuration, pitch, code);
         if (target) {
           const key = placementKey(target.placement).toUpperCase();
           const attack = stringKeys[configuration.strings.indexOf(target.string)]!.toUpperCase();
           const position = target.position ? (target.position === 'half' ? 'Half' : 'First') + ' position. ' : '';
           correction.hidden = false;
-          correction.textContent = position + placementName(target.placement) + ' (' + key + '), then ' + target.string + ' (' + attack + ').';
+          const keys = !matchMedia('(pointer: coarse)').matches;
+          const label = placementName(target.placement);
+          correction.textContent = position + (keys ? label + ' (' + key + '), then ' + target.string + ' (' + attack + ').'
+            : label + '. Tap ' + target.placement.replace('-', '−') + ', then ' + target.string + '.');
           options.onPlacementCue?.(position + placementName(target.placement) + ' on ' + target.string);
           return;
         }

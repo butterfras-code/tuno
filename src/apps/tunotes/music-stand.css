@@ -338,3 +338,9 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 @media (max-height: 700px) and (max-width: 560px) {
   #home.is-playing.music-stand:has(.practice-view:not(.challenge-active,.class-practice) .practice-play > .staff-panel:not([hidden])) > .app-header:not(:has([role=alert]:not(:empty))) { display: none; }
 }
+
+/* A two-line score must not collapse behind the staff on a short string layout. */
+#home.music-stand[data-tight]:has(.string-input[data-docked]) .practice-play > .counts {
+  min-height: min-content;
+  line-height: 1.15;
+}
