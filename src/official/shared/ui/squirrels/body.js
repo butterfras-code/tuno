@@ -19,9 +19,9 @@ export function solve(who, p) {
     hip = { near: on(H, [mix(-8, -34, side) * broad, 2]), far: on(H, [mix(24, 34, side) * broad, 0]) },
     limb = {};
   for (const s of ['near', 'far']) {
-    const a = joint(shoulder[s], p[s].hand, F.humerus, F.ulna, p[s].elbow ?? 1);
+    const a = joint(shoulder[s], p[s].hand, F.humerus, F.ulna, (p[s].elbow ?? 1) < 0 ? -1 : 1);
     limb[s] = { shoulder: shoulder[s], elbow: a.mid, wrist: a.end };
-    const l = joint(hip[s], p[s].foot, F.femur, F.tibia, p[s].knee ?? -1),
+    const l = joint(hip[s], p[s].foot, F.femur, F.tibia, (p[s].knee ?? -1) < 0 ? -1 : 1),
       t = rad(p[s].sole ?? 0),
       heel = l.end;
     limb[s].hip = hip[s];
@@ -172,7 +172,7 @@ export function parts(who, p, look) {
       fq = sweep(f, lo),
       pq = sweep(palm, pr),
       paint = far ? [flat ? C.shade : C.coat, C.coat, C.shade] : [C.coat, C.lit, C.shade];
-    return `<g data-part="arm-${s}">` + under(sweep(q, up, up, look.lines ? [W, W] : [-6, W * 0.7, W])) + (far ? acorn(add(palm.at(-1), turn([25, -7], a), z), a * 57.3 + 70, (h.acorn ?? 0) > 0.5, look.lines, 1.1) : '') + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
+    return `<g data-part="arm-${s}">` + under(sweep(q, up, up, look.lines ? [W, W] : [-6, W * 0.7, W])) + acorn(add(palm.at(-1), turn([27, -4], a), z), a * 57.3 + 70, (h.acorn ?? 0) > 0.5, look.lines, 1.45) + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
       shaded(layer + 'upper' + s, uq, 4, 6, ...paint) + shaded(layer + 'fore' + s, fq, 0, 6, ...paint) + `<clipPath id="${id}${layer}palm${s}"><path id="${id}${layer}palm${s}-line" d="${curve(pq)}"/></clipPath>` + use(layer + 'palm' + s, C.paw) + all.map((t) => digit(t, fr, C.paw)).join('') + (flat ? '' : fingers.map((t) => digit([add(t[0], turn([-1, -1.5], a)), add(t[1], turn([0, -1], a))], 2.8, C.pawLit)).join('')) +
       fingers.slice(1).map((t, i) => digit([add(t[0], turn([-1, -3.4], a)), [mix(fingers[i][1][0], t[1][0], 0.5), mix(fingers[i][1][1], t[1][1], 0.5)]], 2.2, C.ink)).join('') + '</g>';
   };
