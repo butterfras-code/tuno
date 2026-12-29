@@ -193,7 +193,7 @@ try {
         const page = await open(options); await start(page); await toPractice(page); await page.waitForTimeout(150);
         assert.equal(await warmUp(page).count(), 0, what); return page;
       };
-      await Promise.all([
+      const checks = [
         async () => { // Skipping is seen: no second warm-up and no hand step, now or after a reload.
           const page = await open({ stored: saved });
           await start(page); await button(page, 'Skip').click(); await toPractice(page);
@@ -223,7 +223,9 @@ try {
           assert.equal(await warmUp(page).count(), 0); assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:fingering-warm-up')), null);
           await page.context().close();
         },
-      ].map(run => run()));
+      ];
+      if (engine === 'firefox') { for (const check of checks) await check(); }
+      else await Promise.all(checks.map(run => run()));
     }),
     scene('placement evidence on a shared violin range', async () => {
       const preset = normalizePreset({ id:'custom-shared', name:'F', clef:'treble', instrument:'violin',
@@ -377,8 +379,9 @@ try {
       await page.context().close();
     })),
   ];
-  // A few scenes at a time. Each has its own browser context.
-  await Promise.all(Array.from({ length: 4 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  // Firefox contexts can take focus mid-slide or during the transition to Practice.
+  // Keep real blur cancellation enabled and give each scene the foreground.
+  await Promise.all(Array.from({ length: engine === 'firefox' ? 1 : 4 }, async () => { while (scenes.length) await scenes.shift()(); }));
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];
 } catch (error) {
