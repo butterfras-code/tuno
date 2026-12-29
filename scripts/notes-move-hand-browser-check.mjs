@@ -74,6 +74,7 @@ for (const size of ['phone320', 'fold', 'wide', 'tall','tablet']) scene('Practic
     const left = [[355,579],[275,542],[187,555],[102,599]];
     const right = [[645,574],[726,538],[813,555],[902,608]];
     await h.rest(left); await h.lift();
+    await dialog.locator('summary').click();
     await act('Reverse order');
     close((await pads('.string-fit')).slice(0,4),[...left].reverse());
     await act('Reverse order'); await act('Next');
@@ -129,7 +130,11 @@ for (const size of ['phone320', 'fold', 'wide', 'tall','tablet']) scene('Practic
   close(await pads(playing), shown); await h.shot('violin-play-' + size);
   assert.equal(await prompt(h), before); assert.match(await counts(h), /0 attempts/);
   assert.equal((await handFits(h.page)).length, 2);
-  await fit(); await act('Reset'); await act('Next'); await act('Reset'); await act('Cancel'); await h.frames();
+  await fit();
+  assert.equal(await dialog.getByRole('slider').count(),0);
+  await dialog.locator('summary').click(); await act('Reset'); await act('Next');
+  await dialog.locator('summary').click(); await act('Reset');
+  await act('Back'); await act('Cancel'); await h.frames();
   close(await pads(playing), shown);
   await h.page.reload(); await practice(h); close(await pads(playing), shown);
 }, { instrument:'violin', stored:{

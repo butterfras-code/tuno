@@ -48,17 +48,22 @@ export function fitStrings(chart: HandChart, options: {
   const reset = ordinary('Reset', () => { draft()[hand] = defaultGrip(bounds())[hand]; step(hand); });
   const leave = ordinary(options.first ? 'Skip' : 'Cancel', () => close(false));
   const next = actionButton('cta', 'Next', () => hand === 'fingers' ? step('strings') : close(true));
-  const fine = el('details'), summary = el('summary', 'ui-control', 'Fine tune');
+  const fine = el('details'), summary = el('summary', 'ui-control', '•••');
+  summary.title = 'Adjust hand placement';
+  summary.setAttribute('aria-label',summary.title);
   fine.append(summary, form);
-  controls.append(leave, back, reset, fine, next);
+  controls.append(leave, fine, next);
   const reverse = ordinary('Reverse order', () => change({ flip: !draft()[hand].flip }));
+  const adjustments = el('div','string-adjust-actions');
+  adjustments.append(reverse, reset);
+  form.prepend(adjustments);
   const status = el('p','string-fit-status'), adjustment = el('p','string-fit-adjustment');
   status.setAttribute('role','status');
   adjustment.setAttribute('role','status');
   const guide = el('div','string-print');
   guide.setAttribute('aria-hidden','true');
   const editor = el('div', 'string-editor');
-  editor.append(heading, hint, status, adjustment, reverse);
+  editor.append(heading, hint, status, adjustment);
   dialog.append(controls, editor, preview.node, guide);
 
   const taps: Point[] = [];
@@ -90,6 +95,7 @@ export function fitStrings(chart: HandChart, options: {
     reverse.setAttribute('aria-pressed', String(fit.flip));
     const visible = fitted || fine.open || hand === 'strings';
     dialog.toggleAttribute('data-preview', visible);
+    dialog.toggleAttribute('data-show-strings', hand === 'strings' && (fitted || fine.open));
     if (!g) {
       editor.removeAttribute('style');
       form.removeAttribute('style');
@@ -129,11 +135,19 @@ export function fitStrings(chart: HandChart, options: {
     const fingers = hand === 'fingers';
     dialog.dataset.step = hand;
     heading.textContent = fingers ? '1 of 2 · Left hand' : '2 of 2 · Right hand';
+    hint.hidden = false;
     hint.textContent = fingers ? "Place your left fingertips where you'd like to finger the notes." :
       "Place your right fingertips where you'd like to pluck the strings.";
-    status.textContent = 'Tap four fingers together or one at a time.';
+    status.textContent = 'Four fingers, together or one at a time.';
     next.textContent = fingers ? 'Next' : options.first ? 'Play' : 'Done';
-    back.hidden = fingers;
+    // Only the current way back and the next step occupy the playing area.
+    if (fingers) {
+      back.remove();
+      controls.prepend(leave);
+    } else {
+      controls.prepend(back);
+      adjustments.append(leave);
+    }
     refit(); heading.focus({ preventScroll: true }); editor.scrollTop = 0;
   }
 
@@ -173,7 +187,8 @@ export function fitStrings(chart: HandChart, options: {
     clearPrint();
     if (fit) draft()[hand] = fit;
     refit();
-    status.textContent = fit ? 'Fitted. Tap four again to retry.' : 'Spread your fingers a little and try again.';
+    hint.hidden = !!fit;
+    status.textContent = fit ? 'Fitted. Tap four again to move them.' : 'Spread your fingers a little and try again.';
   };
   function interrupt() {
     if (!taps.length) return;

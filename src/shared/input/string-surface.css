@@ -55,7 +55,8 @@ dialog.string-fit[open] {
   & .string-input { pointer-events: none; }
   & .string-input:not([data-docked]) { display: none; }
   &:not([data-preview]) .string-input { opacity: 0; }
-  &[data-step=fingers] .string-attack, &[data-step=strings] .string-stop { opacity: .55; }
+  &:not([data-show-strings]) .string-attack { visibility: hidden; }
+  &[data-step=strings] .string-stop { opacity: .55; }
   &[data-capturing] .string-input { opacity: .22; }
   &:has(details[open]) .string-editor { visibility: hidden; }
 }
@@ -71,8 +72,7 @@ dialog.string-fit[open] {
   & > p { margin: 0; font: 600 16px/1.2 var(--font-body); text-wrap: balance; }
   & .string-fit-status { color: var(--color-teal); font-weight: 800; }
   & .string-fit-adjustment:empty { display: none; }
-  &:has(.string-fit-adjustment:not(:empty)) > p:first-of-type { display: none; }
-  & button { align-self: center; min-height: 44px; }
+  & .string-fit-adjustment { font-size: 14px; }
 }
 .string-adjust {
   touch-action: pan-y; gap: 0;
@@ -85,16 +85,21 @@ dialog.string-fit[open] {
 }
 .string-fit-actions {
   position: absolute; top: env(safe-area-inset-top); left: env(safe-area-inset-left); right: env(safe-area-inset-right);
-  display: flex; gap: 6px; padding: 3px 5px 5px; max-width: 36rem; margin-inline: auto;
-  & .ui-control { min-height: 48px; padding: 2px 8px; }
-  & summary { display: grid; place-items: center; cursor: pointer; }
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+  & .ui-control { min-height: 46px; padding: 4px 12px; }
+  & > button:first-child, & summary {
+    border: 0; background: transparent; box-shadow: none; color: var(--color-ink);
+    font-weight: 700;
+  }
+  & details { margin-left: auto; }
+  & summary { display: grid; place-items: center; cursor: pointer; min-width: 46px; letter-spacing: 2px; }
   & summary::-webkit-details-marker { display: none; }
   & details[open] summary { background: var(--color-teal); color: var(--color-on-teal); }
-  & button:last-child { flex: 1; }
+  & > button:last-child { min-width: 90px; }
 }
-@media (max-width: 420px) {
-  .string-fit-actions { gap: 4px; }
-  .string-fit-actions .ui-control { padding-inline: 4px; font-size: 14px; }
+.string-adjust-actions {
+  display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;
+  & .ui-control { font-size: 14px; padding: 4px 8px; }
 }
 .string-print {
   position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none;
