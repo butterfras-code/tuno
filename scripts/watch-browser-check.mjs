@@ -283,6 +283,7 @@ const sections = {
     const before = await settledIn(page);
     await page.evaluate(() => { localStorage.setItem('tuno.theme.v1', 'sunny'); sessionStorage.clear(); for (const key of Object.keys(localStorage)) if (key.includes('.seat.')) localStorage.removeItem(key); });
     const own = before.databases['tunotes-progress'].stores.meta;
+    const local = await page.evaluate(() => ({ ...localStorage }));
     const arrives = {
       'chromatic-tug': () => page.locator('.tug-inline:visible').first().waitFor(),
       'note-names': () => page.getByRole('button', { name: 'Start Practice', exact: true }).first().waitFor(),
@@ -302,7 +303,9 @@ const sections = {
       await arrives[journey.id]().catch(error => { throw Error(`Your turn for ${journey.id}: ${error.message}`); });
       await reviewScreenshot(page, { path: `${evidence}/turn-${journey.id}.png` });
       await page.goto(home + 'notes/');
-      assert.deepEqual((await saved(page)).databases['tunotes-progress'].stores.meta, own, `${journey.id} leaves the saved setup alone`);
+      const now = await saved(page);
+      assert.deepEqual(now.databases['tunotes-progress'].stores.meta, own, `${journey.id} leaves the saved setup alone`);
+      for (const [key, value] of Object.entries(now.local)) assert.equal(value, local[key], `${journey.id} saves ${key}`);
     }
     await watch.close();
   },
