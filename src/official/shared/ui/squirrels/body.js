@@ -12,10 +12,10 @@ export function solve(who, p) {
     mid = add([mix(H[0], C[0], 0.5), mix(H[1], C[1], 0.5)], back, p.bow ?? 16),
     up = lean + Math.PI / 2,
     on = (o, v) => add(o, turn(v, up)),
-    neck = [mix(C[0], p.head[0], 0.5), mix(C[1], p.head[1], 0.5)],
+    neck = [mix(C[0], p.head[0], 0.6) - 5, mix(C[1], p.head[1], 0.6)],
     side = p.square ?? 0,
     broad = who === 'carl' ? 1.25 : 1,
-    shoulder = { near: on(C, [mix(-24, -42, side) * broad, 10]), far: on(C, [mix(36, 42, side) * (who === 'carl' ? 1.65 : 1), 8]) },
+    shoulder = { near: on(C, [mix(-24, -42, side) * broad, 16]), far: on(C, [mix(36, 42, side) * (who === 'carl' ? 1.55 : 1), 15]) },
     hip = { near: on(H, [mix(-8, -34, side) * broad, 2]), far: on(H, [mix(24, 34, side) * broad, 0]) },
     limb = {};
   for (const s of ['near', 'far']) {
@@ -30,7 +30,7 @@ export function solve(who, p) {
     limb[s].toe = add(heel, [Math.cos(t), Math.sin(t)], F.foot * (p[s].point ?? 1));
   }
   // The tail starts at the end of the spine. Its bones keep their length however it curls.
-  const root = on(H, who === 'carl' ? [-46, 46] : [-34, 40]),
+  const root = on(H, who === 'carl' ? [-38, 42] : [-26, 37]),
     tail = [root];
   p.tail.forEach((a) => tail.push(add(tail.at(-1), [Math.cos(rad(a)), Math.sin(rad(a))], F.tail)));
   return { H, C, mid, neck, head: p.head, limb, tail, root, squash: Math.sqrt(F.trunk / span) };
@@ -136,7 +136,7 @@ export function parts(who, p, look) {
     return `<g data-part="leg-${s}">` + line('shin' + s) + line('foot' + s) + digits(toes, tr) +
       shaded('shin' + s, ss, 3, 6, ...paint) + shaded('foot' + s, sf, 3, 5, C.paw, C.pawLit, C.deep) + toes.map((t) => digit(t, tr, C.paw) + (flat ? '' : digit([add(t[0], [6, -3]), add(t[1], [0, -3])], 3, C.pawLit))).join('') +
       toes.slice(0, 3).map((t) => digit([add(t[0], turn([9, 5], a)), add(t[1], turn([3, 4], a))], 2.4, C.ink)).join('') +
-      under(sweep(thigh, th, th, [-2, W, W])) + shaded('thigh' + s, st, 7, 9, ...paint, far || flat ? '' : ink([add(l.knee, [-26, -14]), add(l.knee, [-9, -17]), add(l.knee, [4, -10])], [0, 6, 0], C.lit)) + '</g>';
+      under(sweep(thigh, th, th, look.lines ? [W, W] : [-2, W, W])) + shaded('thigh' + s, st, 7, 9, ...paint, far || flat ? '' : ink([add(l.knee, [-26, -14]), add(l.knee, [-9, -17]), add(l.knee, [4, -10])], [0, 6, 0], C.lit)) + '</g>';
   };
   // ---- forelimb. Four fingers and a thumb pad.
   const arm = (s, layer = '') => {
@@ -172,8 +172,8 @@ export function parts(who, p, look) {
       fq = sweep(f, lo),
       pq = sweep(palm, pr),
       paint = far ? [flat ? C.shade : C.coat, C.coat, C.shade] : [C.coat, C.lit, C.shade];
-    return `<g data-part="arm-${s}">` + under(sweep(q, up, up, [-6, W * 0.7, W])) + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
-      shaded(layer + 'upper' + s, uq, 5, 7, ...paint) + shaded(layer + 'fore' + s, fq, 4, 6, ...paint) + `<clipPath id="${id}${layer}palm${s}"><path id="${id}${layer}palm${s}-line" d="${curve(pq)}"/></clipPath>` + use(layer + 'palm' + s, C.paw) + all.map((t) => digit(t, fr, C.paw)).join('') + (flat ? '' : fingers.map((t) => digit([add(t[0], turn([-1, -1.5], a)), add(t[1], turn([0, -1], a))], 2.8, C.pawLit)).join('')) +
+    return `<g data-part="arm-${s}">` + under(sweep(q, up, up, look.lines ? [W, W] : [-6, W * 0.7, W])) + (far ? acorn(add(palm.at(-1), turn([25, -7], a), z), a * 57.3 + 70, (h.acorn ?? 0) > 0.5, look.lines, 1.1) : '') + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
+      shaded(layer + 'upper' + s, uq, 4, 6, ...paint) + shaded(layer + 'fore' + s, fq, 0, 6, ...paint) + `<clipPath id="${id}${layer}palm${s}"><path id="${id}${layer}palm${s}-line" d="${curve(pq)}"/></clipPath>` + use(layer + 'palm' + s, C.paw) + all.map((t) => digit(t, fr, C.paw)).join('') + (flat ? '' : fingers.map((t) => digit([add(t[0], turn([-1, -1.5], a)), add(t[1], turn([0, -1], a))], 2.8, C.pawLit)).join('')) +
       fingers.slice(1).map((t, i) => digit([add(t[0], turn([-1, -3.4], a)), [mix(fingers[i][1][0], t[1][0], 0.5), mix(fingers[i][1][1], t[1][1], 0.5)]], 2.2, C.ink)).join('') + '</g>';
   };
   return { J, tail, trunk: trunkArt, leg, arm };
@@ -194,3 +194,9 @@ export function bones(who, p, scale) {
     `<circle cx="${f1(J.head[0])}" cy="${f1(J.head[1])}" r="${f1(94 * scale)}" fill="none" stroke="#0b6bd3" stroke-width="3" stroke-dasharray="8 7"/>` + bone([J.root, J.H, J.mid, J.C, J.neck, J.head], '#0b6bd3') + bone(J.tail, '#3b9a4a') + limbs +
     [['tail-root', J.root], ['pelvis', J.H], ['spine', J.mid], ['chest', J.C], ['neck', J.neck], ['skull', J.head]].map(([n, v]) => dot(n, v, 7)).join('') + '</g>';
 }
+
+/** An oak acorn, point down, about 40 units tall. */
+export const acorn = ([x, y], angle, shown, ink, size = 1) => {
+  const [nut, lit, cup, tick, line] = ink ? ['#fff', '#fff', '#fff', '#141414', '#141414'] : ['#b9783a', '#dda45c', '#6e4531', '#a47350', '#3b2118'];
+  return `<g data-part="acorn" display="${shown ? 'inline' : 'none'}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(angle)}) scale(${size})"><path d="M0 -17Q1 -25 6 -27" fill="none" stroke="${line}" stroke-width="5" stroke-linecap="round"/><path d="M-13 -4C-14 10 -7 18 0 24C7 18 14 10 13 -4Z" fill="${nut}" stroke="${line}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-7 1Q-7 9 -3 14" fill="none" stroke="${lit}" stroke-width="3" stroke-linecap="round"/><path d="M-17 -4C-17 -14 -8 -18 0 -18C8 -18 17 -14 17 -4C10 0 -10 0 -17 -4Z" fill="${cup}" stroke="${line}" stroke-width="3.4" stroke-linejoin="round"/><path d="M-9 -8L-6 -11M-1 -7L2 -11M7 -8L10 -11" fill="none" stroke="${tick}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+};

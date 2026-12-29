@@ -18,18 +18,18 @@ export const BASE = {
   },
   carl: {
     x: 0, y: 0, hip: [0, -84], chest: [16, -218], head: [30, -350], tilt: 0, bow: 18, square: 0.35, puff: 1,
-    near: { hand: [40, -126], bend: -14, curl: 0.55, fan: 0.06, foot: [14, -16], sole: 0, elbow: 1 },
-    far: { hand: [62, -134], bend: 14, curl: 0.55, fan: 0.06, foot: [56, -15], sole: 0, elbow: -1 },
+    near: { hand: [46, -168], bend: 58, curl: 0.5, fan: 0.06, foot: [14, -16], sole: 0, elbow: 1 },
+    far: { hand: [108, -178], bend: 62, curl: 0.5, fan: 0.06, foot: [56, -15], sole: 0, elbow: 1 },
     tail: [188, 218, 254, 276, 298, 332, 376],
-    face: { ...face, smile: -0.5, lids: [0.4, 0.4], brows: [-0.3, 0.8], tilts: [0.5, -0.1] },
+    face: { ...face, smile: 0.05, lids: [0.3, 0.33], under: [0.14, 0.14], brows: [0.15, 0.85], tilts: [0.1, -0.15] },
   },
 };
 export const steph = (p = {}) => merge(BASE.steph, p);
 export const carl = (p = {}) => merge(BASE.carl, p);
 // The pair at rest: she leans in with a paw on his shoulder, and he looks sideways at her.
 export const TOGETHER = {
-  steph: steph({ x: 356, chest: [76, -196], head: [100, -330], tilt: 7, near: { hand: [184, -222], bend: 40, curl: 0.25, fan: 0.1, elbow: 1 }, far: { hand: [104, -138], elbow: 1 },
-    tail: [186, 214, 246, 274, 290, 262, 196], face: { yaw: 0.62, open: 0.42, smile: 0.9, gaze: [0.2, 0] } }),
+  steph: steph({ x: 356, chest: [76, -196], head: [100, -330], tilt: 7, near: { hand: [184, -222], bend: 40, curl: 0.25, fan: 0.1, elbow: 1 }, far: { hand: [110, -104], bend: 24, curl: 0.4, elbow: 1 },
+    tail: [186, 214, 246, 274, 290, 262, 196], face: { yaw: 0.62, open: 0.42, smile: 0.9, gaze: [0.5, 0] } }),
   carl: carl({ x: 664, tilt: 3, face: { yaw: 0.35, gaze: [0.95, 0.05] } }),
 };
 
@@ -41,7 +41,7 @@ export const PORTRAIT = {
 };
 export const ICON = {
   box: '236 200 416 416',
-  steph: merge(PORTRAIT.steph, { x: 256, head: [104, -318], tilt: 8, tail: [204, 236, 264, 284, 306, 330, 360], face: { yaw: 0.5, open: 0.55, gaze: [0.1, 0] } }),
+  steph: merge(PORTRAIT.steph, { x: 256, head: [104, -318], tilt: 8, tail: [204, 236, 264, 284, 306, 330, 360], face: { yaw: 0.5, open: 0.55, gaze: [0.4, 0] } }),
   carl: merge(PORTRAIT.carl, { x: 584, head: [40, -372], face: { yaw: 0.3 } }),
 };
 export const SOLO = {

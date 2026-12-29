@@ -16,12 +16,12 @@ export const PAINT = {
 // Bone lengths, in the drawing's own units. Fore and hind limbs are about two thirds and nine tenths of the trunk, as in the animal.
 export const FORM = {
   steph: {
-    trunk: 146, back: [52, 60, 48, 30], belly: [54, 60, 46, 32], humerus: 60, ulna: 62, femur: 76, tibia: 84, foot: 76, paw: 1,
-    arm: [24, 18, 14, 11.5], thigh: [54, 54, 32], shin: [26, 17, 13], tail: 80, plume: [14, 36, 52, 60, 62, 60, 48, 10], head: 0.92,
+    trunk: 146, back: [50, 60, 52, 46], belly: [54, 60, 47, 40], humerus: 60, ulna: 62, femur: 76, tibia: 84, foot: 76, paw: 1,
+    arm: [24, 18, 14, 11.5], thigh: [54, 54, 32], shin: [26, 17, 13], tail: 80, plume: [9, 21, 45, 60, 64, 61, 48, 10], head: 0.92,
   },
   carl: {
-    trunk: 140, back: [72, 86, 66, 44], belly: [76, 90, 68, 46], humerus: 62, ulna: 62, femur: 80, tibia: 86, foot: 84, paw: 1.14,
-    arm: [31, 24, 19, 15], thigh: [70, 70, 42], shin: [32, 21, 16], tail: 84, plume: [20, 44, 68, 80, 82, 74, 56, 12], head: 0.95,
+    trunk: 140, back: [70, 86, 71, 62], belly: [76, 90, 69, 54], humerus: 62, ulna: 62, femur: 80, tibia: 86, foot: 84, paw: 1.14,
+    arm: [31, 24, 19, 15], thigh: [70, 70, 42], shin: [32, 21, 16], tail: 84, plume: [13, 28, 60, 80, 84, 76, 57, 12], head: 0.95,
   },
 };
 const sym = (half) => [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
