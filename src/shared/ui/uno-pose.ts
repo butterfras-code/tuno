@@ -13,4 +13,6 @@ export interface BuddySeat {
   asleep: number;
   reach?: number;
   labelReach?: number;
+  /** Fraction of the dial radius to leave clear around the pivot, under the drawing. */
+  needleInset?: number;
 }

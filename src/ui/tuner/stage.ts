@@ -136,7 +136,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     prize.innerHTML = treat(who());
     const setting = { enter: enterCents, leave: leaveCents, target: state.tunerTarget, moving };
     if (state.tunerView === 'trail') trail.draw(room, setting, state.showUno ? who() : null);
-    else dial.draw(room, setting, state.showUno);
+    else dial.draw(room, setting, state.showUno ? dog.seat : null);
     node.dataset.view = state.tunerView;
     const { x, y } = gauge().grip;
     grip.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;

@@ -8,6 +8,7 @@ import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
+import { near, steady } from './tuner-measure.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { reviewScreenshot } from './verification-screenshots.mjs';
 
@@ -68,6 +69,22 @@ async function look(h, kind, step, problems) {
   if (kind === 'tuner' && words < 4) problems.push(`${kind} ${step}: only ${words} labels`);
   for (const [side, by] of Object.entries(cut)) problems.push(`${kind} ${step}: ${by}px cut off at the ${side}`);
   if (covered.length) problems.push(`${kind} ${step}: covers ${covered.join(' and ')}`);
+}
+// The dial can crop a torso, but both faces must clear the progress bar.
+async function checkHuddle(h, step, cents) {
+  const { needle, pitch } = await steady(h.page, cents, step);
+  near(needle, pitch, .3, `${step} needle points at the marker`);
+  const margins = await h.widget('tuner').evaluate(panel => {
+    const friend = panel.querySelector('.tuner-friend');
+    const floor = friend.getBoundingClientRect().bottom;
+    const bar = panel.querySelector('.hold-caption').getBoundingClientRect();
+    return [...friend.querySelectorAll('[data-squirrel] [data-part=mouth]')].map(part => {
+      const { left, right, bottom } = part.getBoundingClientRect();
+      return (right > bar.left && left < bar.right ? Math.min(bar.top, floor) : floor) - bottom;
+    });
+  });
+  assert.equal(margins.length, 2, `${step} shows both faces`);
+  assert.ok(margins.every(gap => gap > 0), `${step} cuts off a smile (${margins})`);
 }
 // A pitch for the tuner, so that the buddy is awake and turns to it.
 const singer = page => page.evaluate(() => {
@@ -297,7 +314,13 @@ try {
       await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}.png` }); });
       await h.press('Start mic'); await page.waitForFunction(() => window.sing, null, { timeout: 30000 });
       await sized('tuner', async at => {
-        for (const cents of [-45, 45, 0]) { await page.evaluate(cents => window.sing(cents), cents); await page.waitForTimeout(700); await look(h, 'tuner', `${at} at ${cents}`, problems); }
+        for (const cents of [-45, 45, 0]) {
+          const step = `${at} at ${cents}`;
+          await page.evaluate(cents => window.sing(cents), cents);
+          await page.waitForTimeout(700);
+          if (who === 'Squirrels') await checkHuddle(h, step, cents);
+          await look(h, 'tuner', step, problems);
+        }
         await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}-awake.png` });
       });
       assert.deepEqual(problems, []);

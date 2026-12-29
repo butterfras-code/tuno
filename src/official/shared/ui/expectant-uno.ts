@@ -78,7 +78,9 @@ export const hasFigure=(id:Buddy)=>getTheme()==='classic' || id in companions;
 // are sizes that bring every head and every nap close to Uno's.
 // `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
 // A broad seated silhouette can also reach the cent labels below the arc.
-const pairSeat:Seat={head:[.5,.46],ground:[.5,.835],rise:.02,awake:1.32,asleep:1.15,reach:.5,labelReach:.49};
+// Keep both smiles above the hold bar. The needle ends behind the huddle
+// and clears the meeting paws when they pull apart.
+const pairSeat:Seat={head:[.5,.58],ground:[.5,.835],rise:.01,awake:1.32,asleep:1.15,reach:.5,labelReach:.49,needleInset:.54};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
  Squirrels:{storybook:pairSeat,classic:pairSeat},
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.453,.358],ground:[.5,.847],rise:.03,awake:2.1,asleep:1.35}},

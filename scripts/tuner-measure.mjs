@@ -6,6 +6,12 @@ import assert from 'node:assert/strict';
 export const measure = page => page.evaluate(() => {
   const stage = document.querySelector('.tuner-stage'), dial = stage.dataset.view === 'dial';
   const point = (path, at) => { const p = path.getPointAtLength(at * path.getTotalLength()); return new DOMPoint(p.x, p.y).matrixTransform(path.getScreenCTM()); };
+  // The needle is a tapered, closed path. Halfway around its perimeter
+  // is on one edge. Read the tip's center before applying the rotation.
+  const tip = path => {
+    const { x, y, width } = path.getBBox();
+    return new DOMPoint(x + width / 2, y).matrixTransform(path.getScreenCTM());
+  };
   const tick = cents => { const path = stage.querySelector(`.tuner-tick[data-cents="${cents}"]`), a = point(path, 0), b = point(path, 1); return { a, b }; };
   let read;
   if (dial) {
@@ -32,7 +38,7 @@ export const measure = page => page.evaluate(() => {
     // With no pitch the stage hides its marker, so the other numbers mean nothing until it is drawn again.
     drawn: Boolean(visible(mark)), shown: document.querySelector('.pitch-cents').textContent, tuned: stage.dataset.tuned,
     pitch: read(middle(mark)),
-    needle: dial ? read(point(stage.querySelector('.tuner-needle'), .5)) : null,
+    needle: dial ? read(tip(stage.querySelector('.tuner-needle'))) : null,
     enter: band(dial ? '.tuner-enter' : '.tuner-walk'), stay: band(dial ? '.tuner-stay' : '.tuner-walk-edge'),
     target: read(middle(stage.querySelector('.tuner-plate'))),
     check: visible(stage.querySelector('.tuner-coin-check')), words: document.querySelector('.pitch-unit').textContent,

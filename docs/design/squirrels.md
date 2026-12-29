@@ -23,7 +23,7 @@ The [renderer](../../src/official/shared/ui/squirrels/index.js) samples an [act]
 
 | Cue | What to look for |
 | --- | --- |
-| Pitch | On the dial, both eyes follow the needle. The pair glance at each other at center. The view pulls back in time to catch the acorn. |
+| Pitch | Both squirrels follow the needle and glance at each other at center. The view pulls back in time to catch the acorn. In the 260 × 212 board tuner, both smiles should clear the hold bar and the needle should end above the high five. |
 | Sway | The pair lean the same way over planted feet. Steph travels farther and Carl marks the pulse with his toes. |
 | Patty-cake | Both pat their knees on ordinary beats. They reach up on the final beat of the bar and meet palms on one. The metronome sends the bar position separately from click accents. In Free pulse every beat is a knee pat. |
 | High five | The palms meet from 500 to 620 ms. The ordinary toast aims at 560 ms. The tuner and score use their own deadlines, aiming between the palms in stage coordinates. |

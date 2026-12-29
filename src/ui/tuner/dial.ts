@@ -1,4 +1,5 @@
 import { home, print } from '../../official/ui/tuner-art.ts';
+import type { BuddySeat } from '../../shared/ui/uno-pose.ts';
 import { clamp, label, marker, n, place, plate, textWidth, type Grip, type Room, type Setting, type Sound } from './room.ts';
 
 // Degrees of the arc for each cent.
@@ -17,7 +18,7 @@ export function createDial(back: SVGGElement, front: SVGGElement) {
     get grip() { return grip; },
     /** Where the buddy sits: the line of his eyes, the floor, and the dial's radius to size him by. */
     get seat() { return seat; },
-    draw(room: Room, setting: Setting, showBuddy: boolean) {
+    draw(room: Room, setting: Setting, buddy: BuddySeat | null) {
       const { wide, roomy, short } = room, { target, enter, leave } = setting;
       const thick = wide ? short ? 24 : 34 : roomy ? 27 : 23, size = wide ? short ? 13 : 17 : 13;
       const house = wide ? short ? 44 : 60 : roomy ? 46 : 42;
@@ -54,9 +55,9 @@ export function createDial(back: SVGGElement, front: SVGGElement) {
           o += label(edge, below + 9, size, words, { anchor: side < 0 ? 'start' : 'end' });
         }
       }
-      const half = wide ? 6 : 5;
-      o += `<path class="tuner-needle" d="M${n(cx - half)} ${n(cy)}L${n(cx - 1.5)} ${n(cy - r + thick / 2)}H${n(cx + 1.5)}L${n(cx + half)} ${n(cy)}Z"/>`;
-      if (!showBuddy) o += `<circle class="tuner-pivot" cx="${n(cx)}" cy="${n(Math.min(cy, floor - 18))}" r="${wide ? 17 : 13}"/>`;
+      const half = wide ? 6 : 5, base = n(cy - r * (buddy?.needleInset ?? 0));
+      o += `<path class="tuner-needle" d="M${n(cx - half)} ${base}L${n(cx - 1.5)} ${n(cy - r + thick / 2)}H${n(cx + 1.5)}L${n(cx + half)} ${base}Z"/>`;
+      if (!buddy) o += `<circle class="tuner-pivot" cx="${n(cx)}" cy="${n(Math.min(cy, floor - 18))}" r="${wide ? 17 : 13}"/>`;
       back.innerHTML = o;
       const [hx, hy] = polar(cx, cy, r + thick / 2 + (wide ? short ? 15 : 20 : 15), target * SPREAD);
       front.innerHTML = place(hx, hy + house * .33, house / 150, home(), ' class="tuner-home"') +
