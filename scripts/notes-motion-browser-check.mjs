@@ -230,12 +230,34 @@ async function exercise(theme) {
     const drawn = node.querySelector('[id$="-far-back-place"], g[id$="-far-foreleg"]');
     return { attached:true, shoulder:[], toes:drawn.getBoundingClientRect().bottom };
   });
-  for (const buddy of ['Percy','Trooper','Daisy','Ollie']) {
+  for (const buddy of ['Percy','Trooper','Daisy','Ollie','Squirrels']) {
     await nextTreat(16); await tick(130);
     const point = await bone();
     await choose(buddy);
     const switched = await bone();
     assert.ok(Math.hypot(switched.x-point.x,switched.y-point.y)<1,buddy+' switch moved the treat');
+    if (buddy === 'Squirrels') {
+      // Contact is between the two raised paws, not at either mouth.
+      await tick(245);
+      const caught = await dog.evaluate(node => {
+        const svg = node.querySelector('svg[data-pair-act=highFive]');
+        const { x, y } = new DOMPoint().matrixTransform(svg.querySelector('.treat > g').getScreenCTM());
+        const arms = [...svg.querySelectorAll('[data-squirrel] [data-part=arm-far]')];
+        const slack = svg.getBoundingClientRect().width * .04;
+        return arms.map(arm => {
+          const r = arm.getBoundingClientRect();
+          return x >= r.left - slack && x <= r.right + slack && y >= r.top - slack && y <= r.bottom + slack;
+        });
+      });
+      assert.deepEqual(caught, [true, true], 'both paws meet at the reward');
+      await tick(90);
+      assert.equal(await dog.getAttribute('data-pose'),'happy');
+      await tick(1200);
+      assert.equal(await dog.locator('.treat').isVisible(),false);
+      assert.equal(await dog.locator('svg').getAttribute('data-pair-act'),'delight');
+      await choose('Uno');
+      continue;
+    }
     const tracking = await expression();
     assert.equal(tracking.gaze.length,2);
     await tick(230);

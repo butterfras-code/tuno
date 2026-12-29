@@ -12,11 +12,16 @@ const stills = new Map<string, string>();
 
 // actor() makes the uno- prefix private to each mounted drawing, even across simultaneous lanes.
 export function pair(family: Family, scene: string, options: SquirrelOptions, props = '') {
-  const key = options.still && options.act !== 'pitch' ? scene + '/' + options.act : undefined;
+  const key = options.still && options.act !== 'pitch' && options.act !== 'beat' ? scene + '/' + options.act : undefined;
   let svg = key && stills.get(key);
   if (!svg) {
     svg = squirrels({ family, who: 'pair', crop: 'full', prefix: 'uno-pair-', ...options })
-      .replace(/data-drawing="[^"]+"/, `data-drawing="${scene}" data-pair-act="${options.act}"`);
+      .replace(/data-drawing="([^"]+)"/, (_, drawing: string) => {
+        // Keep the artist's cuts. A change of layers needs a fresh set of parts in actor().
+        const base = `squirrels/${family}/pair/full`;
+        const name = drawing.replace(base, scene);
+        return `data-drawing="${name}" data-pair-act="${options.act}"`;
+      });
     if (key) stills.set(key, svg);
   }
   return props ? svg.replace(/<\/svg>\s*$/, () => props + '</svg>') : svg;
@@ -33,10 +38,10 @@ function state(value: Call['value']): PairPose {
 }
 
 // The score and preview arrive between the raised paws. The preview brings its own toy.
-const highFiveContact = durations.highFive * .48;
+const highFiveContact = 560; // Middle of the artist's 500–620 ms contact hold.
 function contactPoint(family: Family, still: boolean): Point {
   const { steph, carl } = anchors({ family, act: 'highFive', time: highFiveContact, still });
-  const [x, y] = steph!.near, [u, v] = carl!.near;
+  const [x, y] = steph!.far, [u, v] = carl!.far;
   return [(x + u) / 2, (y + v) / 2];
 }
 const prize = treat();
@@ -67,7 +72,8 @@ const perform: Companion['perform'] = ({ value, from, duration, lead, contact, r
     };
   }
   const idle = value === 'idle';
-  const end = idle ? Infinity : value === 'sleep' ? durations.rest : tuner && value === 'rest' ? durations.listen : duration;
+  const end = idle ? Infinity : value === 'sleep' ? durations.rest
+    : tuner && value === 'rest' ? durations.listen : tuner && value === 'wag' ? durations.agree : duration;
   return {
     end,
     at(ms) {
@@ -129,9 +135,10 @@ function companion(family: Family): Companion {
 export function pulseOptions({ playing, mode = 'bounce', fraction = 0, accent = 0, index = 0,
   tap = 0, look = 0, still = false }: NonNullable<Parameters<Beat>[0]> = {}): SquirrelOptions {
   if (playing && mode !== 'edges')
-    return { act: 'beat', index, fraction, accent, mode, tap: still ? 0 : tap, look: still ? 0 : look };
-  if (!still && tap) return { act: 'tap', time: durations.tap * tap * .5 };
-  return { act: look && !still ? 'listen' : 'front', still: true };
+    return { act: 'beat', index, fraction, accent, mode, still, tap: still ? 0 : tap, look: still ? 0 : look };
+  // tap and look are the host's eased gestures. Keep them on the same feet as the resting pose.
+  if (!still && (tap || look)) return { act: 'front', tap, look };
+  return { act: 'front', still: true };
 }
 
 function beat(family: Family): Beat {
@@ -152,6 +159,7 @@ export function chestBump(family: Family) {
   return {
     // Leave time to recognize each other first and settle afterward. Super lasts longer than a standard toast.
     LENGTH: 6000,
+    frameGap: 32,
     HELD: 0, // The artist supplies a separate still.
     draw(time: number, _half?: number, still = false) {
       const jump = time - 950;

@@ -230,6 +230,8 @@ try {
       // A new buddy joins in without stopping the beat.
       await h.press('Start');
       await h.pick('metronome', 'Ollie');
+      await h.pick('metronome', 'Squirrels');
+      assert.equal(await h.page.locator(drawn.metronome + ' [data-squirrel]').count(), 2);
       await h.press('Stop');
       // The row works on a locked board.
       await pressInTray(h.page, 'Lock layout');

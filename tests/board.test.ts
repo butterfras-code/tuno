@@ -213,6 +213,20 @@ test('a placed buddy is saved, and a board without one reads and writes as befor
     assert.throws(() => validate({ ...b, spots }));
 });
 
+test('a mixed yard keeps the pair as one buddy alongside independent widget choices', () => {
+  const board = sample();
+  board.cast = ['Squirrels', 'Ollie', 'Uno', 'Percy', 'Trooper', 'Daisy'];
+  board.spots = { Squirrels: { x: .3, y: .4 }, Percy: { x: .5, y: .8 } };
+  for (const { data } of board.items) {
+    if (data.kind === 'timer' || data.kind === 'metronome') data.buddy = 'Squirrels';
+    if (data.kind === 'tuner') data.buddy = 'Daisy';
+  }
+  const file = JSON.parse(JSON.stringify(portable(board, false)));
+  assert.deepEqual(validate(file), board);
+  assert.throws(() => validate({ ...file, cast: [...file.cast, 'Squirrels'] }));
+  assert.throws(() => validate({ ...file, cast: ['Steph', 'Carl'] }));
+});
+
 test('a buddy goes to the nearest free place and comes home when the way is clear', () => {
   const spot = { x: 0.5, y: 0.5 },
     home = homeRect(spot, 1320, 600);

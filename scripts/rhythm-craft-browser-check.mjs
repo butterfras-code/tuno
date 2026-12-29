@@ -1057,13 +1057,13 @@ try {
   await legacyPage.locator('.rc-configurator').waitFor();
   await legacyCtx.close();
 
-  // Construction buddy framing & accessory placement regression check (all 5 buddies x Storybook & Classic)
+  // Construction buddy framing & accessory placement regression check (each buddy in Storybook & Classic)
   const buddyCtx = await browser.newContext({ viewport: { width: 1366, height: 650 } });
   const buddyPage = await buddyCtx.newPage();
   buddyPage.on('pageerror', e => errors.push(`buddy-check: ${e.message}`));
   await buddyPage.goto(page.url());
   for (const theme of ['yard', 'classic']) {
-    for (const buddy of ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie']) {
+    for (const buddy of ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels']) {
       await buddyPage.evaluate(([t, b]) => {
         localStorage.setItem('tuno.theme.v1', t);
         localStorage.setItem('tuno.buddy.v1', b);
@@ -1072,6 +1072,30 @@ try {
       await buddyPage.reload();
       await buddyPage.getByRole('button', { name: 'Start building', exact: true }).click();
       await buddyPage.locator('.rc-buddy-svg').waitFor();
+      if (buddy === 'Squirrels') {
+        // Each partner has a helmet. Steph carries the tool in a paw instead of a muzzle.
+        const fits = await buddyPage.locator('.rc-buddy-svg').evaluate(svg => {
+          const frame = svg.getBoundingClientRect();
+          const inside = r => r.width > 0 && r.height > 0 && r.left >= frame.left - 2 && r.top >= frame.top - 2 &&
+            r.right <= frame.right + 2 && r.bottom <= frame.bottom + 2;
+          const hats = svg.querySelectorAll('.rcb-hat-mount > g');
+          const helmets = ['steph', 'carl'].map((who, i) => {
+            const actor = svg.querySelector(`[data-squirrel="${who}"]`);
+            const head = actor.querySelector('[data-part=head]').getBoundingClientRect();
+            const hat = hats[i].getBoundingClientRect();
+            const eyes = [...actor.querySelectorAll('[data-part^=eye-]')].map(node => node.getBoundingClientRect());
+            return inside(hat) && hat.left < head.right && hat.right > head.left && hat.width >= head.width * .3 &&
+              eyes.length === 2 && eyes.every(eye => inside(eye) && hat.bottom < eye.top + eye.height / 2);
+          });
+          const arm = svg.querySelector('[data-squirrel=steph] [data-part=arm-far]').getBoundingClientRect();
+          const tool = svg.querySelector('.rcb-tool').getBoundingClientRect();
+          const grip = new DOMPoint().matrixTransform(svg.querySelector('.rcb-tool').getScreenCTM());
+          return { helmets, tool: inside(tool) && grip.x >= arm.left - 2 && grip.x <= arm.right + 2 &&
+            grip.y >= arm.top - 2 && grip.y <= arm.bottom + 2 };
+        });
+        assert.deepEqual(fits, { helmets: [true, true], tool: true }, `${theme}: both hats clear the eyes and Steph grips the tool`);
+        continue;
+      }
       const geom = await buddyPage.evaluate(() => {
         const svg = document.querySelector('.rc-buddy-svg');
         const head = svg?.querySelector('.rcb-head');

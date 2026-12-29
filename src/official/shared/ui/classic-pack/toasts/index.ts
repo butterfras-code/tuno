@@ -14,6 +14,7 @@ export interface Toast {
   HELD: number;
   /** When the message may come, for a toast with an ending to wait for. */
   REVEAL?: number;
+  frameGap?: number;
   /** The whole drawing at a time in ms. `half` is how much floor shows each side of the middle, in its own units. */
   draw(ms: number, half?: number, still?: boolean): string;
 }

@@ -21,7 +21,7 @@ function drummer(family: Family): Drummer {
   let wrists: ReturnType<typeof anchors>;
   return ({ left = 1, right = 1 } = {}) => {
     wrists ??= anchors(options);
-    const a = wrists.steph!.far, b = wrists.carl!.near, center = (a[0] + b[0]) / 2;
+    const a = wrists.steph!.far, b = wrists.carl!.far, center = (a[0] + b[0]) / 2;
     // The shared kit's head is at (160,130). Leave room below the feet for the base of the drum.
     const drum = `<g transform="translate(${center} 705) scale(2.5) translate(-160 -130)">${snare}</g>`;
     const props = drum + stroke(a, center - 24, 1, left) + stroke(b, center + 24, -1, right);

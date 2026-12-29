@@ -92,7 +92,7 @@ const portraits = new Map<string,string>();
 export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
   const classic = getTheme()==='classic';
   const id = getBuddy();
-  if (id!=='Uno' && (classic || !hasFigure(id)) && pose==='happy') return portrait(id);
+  if (id!=='Uno' && id!=='Squirrels' && (classic || !hasFigure(id)) && pose==='happy') return portrait(id);
   if (pose === 'rest') return restPortrait(id);
   const value = pose === 'treat' ? 'catch' : 'happy';
   const key = id + (classic ? 'classic-'+value : value);
