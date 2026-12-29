@@ -60,7 +60,7 @@ profiles. Screens must adapt between targets as well as at their exact sizes.
   controls remain reachable. Ordinary page scrolling is allowed.
 - Preserve the existing 48px control-height design guidance for primary touch
   controls. Keep visible keyboard focus and equivalent keyboard actions; do not
-  depend on hover. See [design handoff](design-handoff.md).
+  depend on hover. See [design handoff](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/design-handoff.md).
 - Keep exercise and primary response controls visible together where feasible;
   short screens must not require repeatedly scrolling between stimulus and input.
   Do not shrink notation or text until it becomes unreadable to force a fit.

@@ -174,7 +174,7 @@ Run the relevant rehearsals for the changed flow. These scripts default to Chrom
 
 The lobby greets the student with the room nickname. The existing room bar keeps it visible during activities. The lobby and independent practice open the shared Appearance picker. Theme and buddy choices stay on the device. A teacher launch still replaces the warm-up while the picker is open.
 
-Private note practice starts with **Note labels** on. Toggling the labels keeps the current prompt. Warm-up and Normal practice move on after a miss, so “That was …” describes the previous note. Correct Only and relay practice keep the same prompt and say “Try … again.” Auto Every offers a retry until the beat advances, then identifies the previous note. Challenge and live class scoring keep their existing rules. See the [student practice review sheet](../docs/evidence/student-practice/README.md).
+Private note practice starts with **Note labels** on. Toggling the labels keeps the current prompt. Warm-up and Normal practice move on after a miss, so “That was …” describes the previous note. Correct Only and relay practice keep the same prompt and say “Try … again.” Auto Every offers a retry until the beat advances, then identifies the previous note. Challenge and live class scoring keep their existing rules. See the [student practice review sheet](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/evidence/student-practice/README.md).
 
 For live layout, recovery and sleep checks run `node classroom/hot-dog-browser-test.mjs --devices`. For the five-clef reference charts run `node classroom/doghouse-staff-browser-test.mjs` after building. See [the Doghouse guide](../docs/doghouse.md).
 
@@ -228,7 +228,7 @@ The Worker maps each six-character code to one named Durable Object. SQLite stor
 
 **Cost of a change.** Run `node classroom/scale-check.mjs` and compare with [what a class costs](../docs/architecture/class-scale.md).
 
-**Pilot sizing.** See the [December rehearsal matrix](../docs/evidence/classroom-december/README.md) and [capacity assessment](../docs/evidence/classroom-december/capacity.md) for the local five-room test, daily budget estimates, limits and assumptions. Six rounds with two submissions from 30 students generate 360 answer messages plus readiness, teacher and session traffic. Every accepted answer can trigger a full roster read.
+**Pilot sizing.** See the [December rehearsal matrix](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/evidence/classroom-december/README.md) and [capacity assessment](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/evidence/classroom-december/capacity.md) for the local five-room test, daily budget estimates, limits and assumptions. Six rounds with two submissions from 30 students generate 360 answer messages plus readiness, teacher and session traffic. Every accepted answer can trigger a full roster read.
 
 ## Local verification
 

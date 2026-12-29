@@ -92,7 +92,7 @@ Import and clear replace data in one transaction and change a storage generation
 
 Backups stay within 5 MiB. Database writes prune oldest contexts/results in the affected profiles when needed; if they cannot make sufficient room, the transaction fails safely. Export bounds a detached copy, including when storage is unavailable. Full snapshot validation happens at load/import/export boundaries; saving validates only affected profiles. Reading and saving treat unreadable rows differently: see the list above. `fake-indexeddb` is a test-only dependency; browsers use native IndexedDB.
 
-Regression checks: `tests/tunotes-storage.test.ts` and `scripts/notes-storage-browser-check.mjs` (Chromium and Firefox, included in `verify`). See [multi-tab storage validation](validation/tunotes-storage.md). Synthetic lifecycle events do not establish physical mobile suspension or BFCache support.
+Regression checks: `tests/tunotes-storage.test.ts` and `scripts/notes-storage-browser-check.mjs` (Chromium and Firefox, included in `verify`). See [multi-tab storage validation](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/validation/tunotes-storage.md). Synthetic lifecycle events do not establish physical mobile suspension or BFCache support.
 
 ### Graphical preset configuration
 
@@ -112,4 +112,4 @@ For local integration, build the site and run Wrangler from `classroom/` to serv
 
 ## Activity sharing
 
-The suite uses a common versioned link transport and share control with app-owned activity adapters. Links open a validated activity in an isolated session and preserve legacy counting-only links. See the [activity sharing specification](activity-sharing-spec.md) and [wire format and integration contract](activity-sharing-format.md).
+The suite uses a common versioned link transport and share control with app-owned activity adapters. Links open a validated activity in an isolated session and preserve legacy counting-only links. See the [activity sharing specification](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/activity-sharing-spec.md) and [wire format and integration contract](activity-sharing-format.md).

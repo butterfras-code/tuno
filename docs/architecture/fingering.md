@@ -93,7 +93,7 @@ Wherever fingering controls show, Fit my hand shows with them. A student is neve
 
 Each activity lays itself out in plain CSS from the reserved edges. There is no general layout engine.
 
-See [browser evidence and hardware checklist](../evidence/music-stand/README.md) and [musical behavior](../validation/tunotes-fingering.md).
+See [browser evidence and hardware checklist](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/evidence/music-stand/README.md) and [musical behavior](../validation/tunotes-fingering.md).
 
 ## Fingering Explorer
 
