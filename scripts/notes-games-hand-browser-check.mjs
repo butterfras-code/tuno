@@ -88,7 +88,7 @@ async function splitHands(h, game, where) {
   await h.page.locator('.string-fit[data-step=strings]').waitFor();
   if (where === 'left' || where === 'right') { await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Position' }).press(where === 'left' ? 'Home' : 'End'); }
   const shown = await h.pads('.string-fit ' + stringPads);
-  assert.equal(shown.length, 13);
+  assert.equal(shown.length, 8);
   await h.wait(300); assert.deepEqual(await game.clock(h), waiting, 'the clock waits for both hands');
   await h.shot(h.name + '-strings');
   await act('Play'); await playing(h, game);
@@ -200,7 +200,7 @@ scene('two players, two instruments, both before the first beat', 'tall', async 
   await stage(h).getByRole('button', { name: 'Play', exact: true }).click();
   await playing(h, { ...game, playing: '.relay-play :is(.fingering-valve,.string-attack):enabled' });
   const pads = await h.pads('.fingering-panel:not([hidden]) :is(.fingering-valve,.string-attack,.string-stop)');
-  same(pads, shown[pads.length === 13 ? 1 : 0]);
+  same(pads, shown[pads.length === 8 ? 1 : 0]);
 }, { path: games.relay.path });
 
 try {

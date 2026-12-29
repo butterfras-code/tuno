@@ -97,3 +97,26 @@ dialog.string-fit[open] {
   & i { background: var(--color-teal); border: 3px solid var(--color-surface); box-shadow: 0 0 0 2px var(--color-teal); }
 }
 .string-fit[data-step=strings] .string-print span::before { inset: -4px -4px -90px; border-radius: 26px 26px 0 0; }
+
+/* One visible stop per finger. Alternate activations remain available to
+   screen readers and switch users without another column of targets. */
+.string-input .string-alternate {
+  position: absolute; width: 1px; height: 1px; padding: 0; border: 0;
+  clip-path: inset(50%); overflow: hidden; pointer-events: none;
+}
+.string-input .string-alternate:focus-visible {
+  position: fixed; top: 12px; left: 12px; width: auto; height: auto; padding: 10px; clip-path: none; z-index: 9;
+}
+.string-input[data-docked] :is(.string-stop,.string-attack)::before {
+  content: ''; position: absolute; inset: var(--above) var(--end) var(--below) var(--start); touch-action: none;
+}
+.string-input[data-docked=bottom] .string-actions:not([hidden]) {
+  max-width: none; grid-template: 48px / minmax(0,1fr) 74px 48px;
+  & .string-sticky { grid-area: 1 / 2; }
+  & .move-hand { grid-area: 1 / 3; }
+  & :is(.string-position,.string-tip,.string-correction,.string-focus) { grid-area: 1 / 1; }
+  & .string-position { font-size: 12px; }
+  & :is(.string-tip,.string-correction,.string-focus) { font-size: 12px; padding: 2px; }
+  &:has(.string-position) :is(.string-tip,.string-focus) { display: none; }
+  &:has(.string-position) .string-correction { position: absolute; bottom: 100%; width: 100%; }
+}

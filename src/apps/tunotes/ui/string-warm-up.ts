@@ -41,6 +41,7 @@ export function stringWarmUp(lesson: WarmUpLesson, options: Parameters<typeof fi
   function layout() {
     const g = hand.dock({ ...device(), top: 0, safe: { bottom: 0, left: 0, right: 0 }, reading: { width: 196, height: 128 } }, layout);
     area.style.inset = '0';
+    if (g && 'rightInset' in g) area.style.right = g.rightInset+'px';
     if (g) area.style.setProperty(g.edge, g.depth + 'px');
   }
   function draw(missed = false) {

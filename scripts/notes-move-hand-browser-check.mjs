@@ -62,9 +62,25 @@ for (const size of ['phone320', 'fold', 'wide', 'tall']) scene('Practice violin,
   const pads = where => h.pads(where + ' :is(.string-stop,.string-attack)');
   const playing = '.fingering-panel:not([hidden])';
   const original = await pads(playing);
-  assert.equal(original.length, 13);
+  assert.equal(original.length, 8);
   assert.equal(order(await h.pads(playing + ' [data-shift=normal]'), 1), 'up', 'index at the top (B04)');
   await fit();
+  if (size === 'fold') {
+    const stops = [[361,207],[354,280],[356,356],[364,429]];
+    const attacks = [[64,591],[155,581],[245,586],[331,600]];
+    await h.rest(stops); await h.lift(); await act('Next');
+    await h.rest(attacks); await h.lift();
+    close(await pads('.string-fit'), [...stops,...attacks]);
+    await act('Done'); await h.frames();
+    close(await pads(playing), [...stops,...attacks]);
+    for (const [y, label] of [[180,'1−'],[207,'1'],[253,'2−'],[280,'2'],[383,'3+'],[404,'4−'],[456,'4+']]) {
+      await h.down(1,394,y);
+      assert.equal(await h.page.locator(playing+' .string-stop[aria-pressed=true] span').innerText(), label);
+      await h.lift();
+    }
+    assert.match(await counts(h), /0 attempts/);
+    await fit();
+  }
   if (size === 'tall') {
     await h.down(1,350,480); await h.cancel();
     assert.equal(await dialog.locator('.string-print i').count(), 0);

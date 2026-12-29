@@ -145,7 +145,7 @@ try {
       if (lesson.chart.placements) {
         await page.locator('.practice-play .string-attack').first().waitFor();
         assert.equal(await page.locator('.practice-play .string-attack').count(), 4);
-        assert.equal(await page.locator('.practice-play .string-stop').count(), lesson.chart.placements.length);
+        assert.equal(await page.locator('.practice-play .string-stop').count(), lesson.chart.placements.filter(p => p.length === 1).length);
         await reviewScreenshot(page, { path: `${output}/${lesson.value}-practice.png` });
       } else assert.equal(await page.locator('.practice-play .fingering-valve').count(), lesson.chart.fingers.length);
       assert.equal(await handStep(page).count(), 0, 'the hand step does not follow');
@@ -288,7 +288,7 @@ try {
           await page.setViewportSize(viewport);
           await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
           const pads = await warmUp(page).locator('.string-stop, .string-attack').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
-          assert.equal(pads.length, lesson.chart.placements.length + 4);
+          assert.equal(pads.length, lesson.chart.placements.filter(p => p.length === 1).length + 4);
           for (const [i, a] of pads.entries()) {
             assert.ok(a.left >= 0 && a.top >= 0 && a.right <= viewport.width + 1 && a.bottom <= viewport.height + 1 && a.width >= 47.5 && a.height >= 47.5, id);
             for (const b of pads.slice(i + 1)) assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, id);

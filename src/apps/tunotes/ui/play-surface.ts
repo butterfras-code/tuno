@@ -97,7 +97,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
         reading:{width:196,height:118}},schedule,challenge);
       home.toggleAttribute('data-hand',!!hand);
       for (const edge of ['bottom','left','right'] as const) {
-        home.style.setProperty('--reserve-'+edge,(hand?.edge === edge ? hand.depth : 0)+'px');
+        home.style.setProperty('--reserve-'+edge,(hand?.edge === edge ? hand.depth : edge === 'right' && hand && 'rightInset' in hand ? hand.rightInset : 0)+'px');
       }
       home.style.setProperty('--tools-top',top+'px');
       const width = viewport.clientWidth, height = viewport.clientHeight;

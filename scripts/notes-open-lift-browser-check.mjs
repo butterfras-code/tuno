@@ -134,17 +134,22 @@ async function playStrings(page, instrument, notes) {
     const note = await printedNote(page);
     const [string, stop] = primary(chart, note).split(':');
     const attack = page.locator(`.string-attack[data-string="${string}"]`);
-    const finger = page.locator(`.string-stop[data-placement="${stop}"]`);
+    const finger = page.locator(`.string-stop[data-placement="${stop[0]}"]`);
+    const offset = stop.endsWith('-') ? -1 : stop.endsWith('+') ? 1 : 0;
+    const contact = async pad => {
+      const box = await pad.boundingBox();
+      const span = Number(await pad.getAttribute(offset < 0 ? 'data-above' : 'data-below'));
+      return { x:box.x + box.width/2, y:box.y + box.height/2 + (pad === finger ? offset*span*.39 : 0) };
+    };
     if (cdp) {
       const points = [];
       for (const pad of stop === '0' ? [attack] : [finger, attack]) {
-        const box = await pad.boundingBox();
-        points.push({ x: box.x + box.width / 2, y: box.y + box.height / 2, id: points.length });
+        points.push({ ...await contact(pad), id: points.length });
       }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } else {
-      if (stop !== '0') await finger.tap();
+      if (stop !== '0') { const {x,y} = await contact(finger); await page.touchscreen.tap(x,y); }
       await attack.tap();
     }
     await attempted(page, i);

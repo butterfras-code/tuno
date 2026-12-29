@@ -933,8 +933,10 @@ async function checkShared() {
   await page.locator('.string-stop[data-placement="2"]').click();
   await page.locator('.string-attack[data-string="D"]').click(); await settle();
   assert.equal(await attempts(),1);
-  assert.match(await page.locator('.string-correction').textContent(), /Low 2.*Select 2−, tap D/);
-  await page.locator('.string-stop[data-placement="2-"]').click();
+  assert.match(await page.locator('.string-correction').textContent(), /Low 2.*Select above 2, tap D/);
+  const second = page.locator('.string-stop[data-placement="2"]');
+  const box = await second.boundingBox();
+  await page.mouse.click(box.x + box.width/2, box.y + box.height/2 - (Number(await second.getAttribute('data-above')) || box.height)*.39);
   await page.locator('.string-attack[data-string="D"]').click(); await settle();
   assert.equal(await correct(),1); assert.equal(await page.locator('.string-stop[aria-pressed="true"]').count(),0);
   // The shared piano submits once per physical press, including a repeated target.

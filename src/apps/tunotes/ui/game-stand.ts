@@ -34,8 +34,9 @@ export function gameStand(play: HTMLElement, entry: Pick<ReturnType<typeof noteE
     if (!hand) return leave();
     if (!home) { home = here; home.classList.add('game-stand'); scrollTo(0,0); }
     home.style.setProperty('--stand-top',home.offsetTop+'px');
-    for (const edge of ['bottom','left','right'] as const) home.style.setProperty('--reserve-'+edge,(hand.edge === edge ? hand.depth : 0)+'px');
-    const w = width-(hand.edge === 'bottom' ? safe.left+safe.right : hand.depth), h = height-home.offsetTop-(hand.edge === 'bottom' ? hand.depth : safe.bottom);
+    const rightInset = 'rightInset' in hand ? hand.rightInset : 0;
+    for (const edge of ['bottom','left','right'] as const) home.style.setProperty('--reserve-'+edge,(hand.edge === edge ? hand.depth : edge === 'right' ? rightInset : 0)+'px');
+    const w = width-(hand.edge === 'bottom' ? safe.left+Math.max(safe.right,rightInset) : hand.depth), h = height-home.offsetTop-(hand.edge === 'bottom' ? hand.depth : safe.bottom);
     home.toggleAttribute('data-fold',small || h < 560);
     home.toggleAttribute('data-wide',w >= 440 && w > h*1.15);
     home.toggleAttribute('data-slim',w < 300);

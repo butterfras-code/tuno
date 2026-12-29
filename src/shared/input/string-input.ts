@@ -1,3 +1,4 @@
+import { touchedStop } from './string-geometry.ts';
 import { button, el, select } from '../ui/components.ts';
 import type { HandChart } from './fingering-layout.ts';
 import type { PromptToken } from './fingering-policy.ts';
@@ -118,7 +119,15 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
   let enabled = false;
 
   function draw() {
-    for (const [b, pad] of pads) b.setAttribute('aria-pressed', String(gestures.pressed(pad)));
+    for (const [b, pad] of pads) {
+      const active = b.classList.contains('string-stop')
+        ? chart.placements?.find(p => p[0] === pad && gestures.pressed(p)) : undefined;
+      b.setAttribute('aria-pressed', String(!!active || gestures.pressed(pad)));
+      if (b.classList.contains('string-stop')) {
+        b.firstElementChild!.textContent = (active ?? pad).replace('-', '−');
+        b.lastElementChild!.textContent = placementKey(active ?? pad).toUpperCase();
+      }
+    }
   }
   function reset() {
     gestures.reset();
@@ -141,7 +150,10 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, b);
-      gestures.down('pointer:' + e.pointerId, pad);
+      const rect = b.getBoundingClientRect();
+      const dy = e.clientY - rect.top - rect.height/2;
+      const value = group === stops ? touchedStop(pad, dy, Number(dy < 0 ? b.dataset.above : b.dataset.below) || rect.height, chart.placements!) : pad;
+      gestures.down('pointer:' + e.pointerId, value);
       draw();
     });
     const release = (e: PointerEvent) => {
@@ -168,10 +180,18 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
     group.append(b);
     return b;
   }
-  for (const pad of chart.placements ?? []) {
+  // Focus the ordinary stops first when returning from calibration.
+  const ordered = [...chart.placements ?? []].sort((a,b) => a.length-b.length);
+  for (const pad of ordered) {
     const shift = pad.endsWith('-') ? 'low' : pad.endsWith('+') ? 'high' : 'normal';
     const b = addPad(stops, pad, placementKey(pad), 'Finger ' + pad[0] + ', ' + shift);
     Object.assign(b.dataset, { placement: pad, finger: pad[0], shift });
+    if (shift !== 'normal') b.className = 'string-alternate';
+    else {
+      const variants = chart.placements!.filter(p => p[0] === pad && p !== pad);
+      b.setAttribute('aria-description', variants.map(p => (p.endsWith('-') ? 'Low above' : 'High below') +
+        ' (' + placementKey(p).toUpperCase() + ')').join('. '));
+    }
   }
   chart.strings?.forEach((pad, i) => {
     addPad(strings, pad, stringKeys[i]!, 'Play ' + pad + ' string').dataset.string = pad;

@@ -275,8 +275,9 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
           correction.hidden = false;
           const verb = action === 'sticky' ? 'Select ' : 'Hold ';
           const label = placementName(target.placement);
+          const spot = (target.placement.endsWith('-') ? 'above ' : target.placement.endsWith('+') ? 'below ' : '') + target.finger;
           correction.textContent = position + (action === 'keys' ? label + ' (' + key + '), then ' + target.string + ' (' + attack + ').'
-            : label + '. ' + verb + target.placement.replace('-', '−') + ', tap ' + target.string + '.');
+            : label + '. ' + verb + spot + ', tap ' + target.string + '.');
           options.onPlacementCue?.(position + placementName(target.placement) + ' on ' + target.string);
           return;
         }

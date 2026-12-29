@@ -11,7 +11,7 @@ function part(chart: HandChart, hand: keyof StringGrip) {
 export function defaultGrip(b: Bounds): StringGrip {
   const small = Math.min(b.width, b.height) < 500;
   return {
-    fingers: { edge: 'right', pitch: small ? 64 : 78, size: small ? 56 : 68, reach: 12, along: 100, flip: false },
+    fingers: { edge: 'right', pitch: small ? 64 : 78, size: small ? 56 : 68, reach: 12, along: 50, flip: false },
     strings: { edge: 'bottom', pitch: small ? 76 : 90, size: small ? 64 : 74, reach: 14, along: 50, flip: false },
   };
 }
@@ -39,16 +39,16 @@ export function measureStringHand(b: Bounds, hand: keyof StringGrip, points: rea
   const gaps = spots.slice(1).map(([u],i) => u-spots[i]![0]);
   const closest = Math.min(...gaps);
   if (closest < 24) return;
-  const size = clamp(closest-gap,48,68), pitch = clamp((spots[3]![0]-spots[0]![0])/3,52,124);
+  const size = clamp(Math.min(closest-gap,2*Math.min(...spots.map(p => p[1]))-4),48,68), pitch = clamp((spots[3]![0]-spots[0]![0])/3,52,124);
   const length = fingers ? b.height : b.width, middle = (spots[0]![0]+spots[3]![0])/2;
   const near = Math.min(...spots.map(p => p[1]));
-  return { edge: fingers ? 'right' : 'bottom', flip: false, size, pitch, reach: clamp(near-size/2,inset,90),
+  return { edge: fingers ? 'right' : 'bottom', flip: false, size, pitch, reach: clamp(near-size/2,0,110),
     at: { middle, length }, along: clamp(middle/length*100,0,100),
     shape: spots.map(([u,v]) => [(u-middle)/pitch,(v-near)/pitch]) };
 }
 
 function strip(fit: Fit, length: number, ceiling: number, start: number, extent: number) {
-  const size = clamp(fit.size, 48, Math.min(ceiling, (length - 3 * gap) / 4));
+  const size = clamp(fit.size, 48, Math.floor(Math.min(ceiling, (length - 3 * gap) / 4)));
   const pitch = clamp(fit.pitch, size + gap, (length - size) / 3);
   const travel = Math.max(0, length - size - pitch * 3);
   const middle = fit.at && fit.at.length === extent ? fit.at.middle : undefined;
@@ -64,40 +64,46 @@ function strip(fit: Fit, length: number, ceiling: number, start: number, extent:
   return { size, pitch, travel, offset, positions, inward };
 }
 
-/** The editor and every game lay out the same two strips in viewport CSS
- * pixels. Protect the music, the actions, and a full 48 px square per pad.
- * Hand order stays anatomical even when the selected range changes. */
-export function stringLayout(b: Bounds, grip: StringGrip, placements?: readonly string[]) {
+/** The staff shares the height of the stopping hand. Only the string
+ * attacks and the toolbar below the staff need a bottom reservation. */
+export function stringLayout(b: Bounds, grip: StringGrip) {
   const { width, height, safe } = b;
   const side = width > height && width >= 660;
   const edge = side ? 'right' : 'bottom';
   const right = width - safe.right, bottom = height - safe.bottom;
   const left = side ? Math.max(b.sideNavigation?.width ?? 370, right - clamp(width * .38, 308, 530)) : safe.left;
-  const top = side ? b.sideNavigation?.top ?? 0 : Math.min(bottom - 276, Math.max(b.top + b.reading.height, Math.min(368, height * .56)));
-  const room = right - left - 2 * inset;
-  const available = bottom - top - 3 * inset;
-  if (room < 280 || available < 252) return;
-  const maxGap = Math.min(90, inset + (available - 252) * .3);
-  const stringGap = clamp(grip.strings.reach, inset, maxGap);
-  const strings = strip(grip.strings, room, Math.min(96, 48 + (available - 252) * .25), left + inset, width);
-  const stringInset = (i: number) => Math.min(maxGap, stringGap + strings.inward(i));
-  const y = bottom - Math.max(...[0,1,2,3].map(stringInset)) - strings.size;
-  // Hold a lane for low and high variants even when a row uses just one.
-  const fingers = strip(grip.fingers, y - top - 2 * inset, Math.min(88, (room - 124 - 2 * gap) / 3), top + inset, height);
-  const fingerGap = clamp(grip.fingers.reach, inset, Math.min(90, room - 124 - 2 * gap - 3 * fingers.size + inset));
-  // After tapping the right edge, keep the ordinary stops under the fingers.
-  // Altered stops occupy the two lanes toward the palm.
-  const measured = !!grip.fingers.shape;
-  const padX = (i: number) => right - fingers.size/2 - Math.min(room - 124 - 2*gap - 3*fingers.size + inset, fingerGap + fingers.inward(i));
-  const x = Math.min(...[0,1,2,3].map(padX)) - fingers.size - gap;
-  const fingerTop = top + inset + fingers.offset;
-  const actions = { left: left + inset, top: fingerTop, width: x - 1.5 * fingers.size - gap - 2 * inset - left, height: 3 * fingers.pitch + fingers.size };
+  const top = side ? b.sideNavigation?.top ?? 0 : 120;
+  const room = right - left;
+  if (room < 280 || bottom-top < 260) return;
+  const strings = strip(grip.strings, room, Math.min(88, (bottom-top-208)*.55), left, width);
+  const stringGap = Math.min(grip.strings.reach, 100);
+  const depthAt = (fit: Fit, size: number, gap: number, inward: number) =>
+    Math.max(size/2, gap + (fit.shape ? fit.size : size)/2 + inward);
+  const attack = (i: number): Point => [
+    left + strings.offset + strings.size/2 + strings.positions[grip.strings.flip ? 3-i : i]!,
+    bottom - Math.min(bottom-top-208-strings.size/2, depthAt(grip.strings, strings.size, stringGap, strings.inward(i))),
+  ];
+  const floor = Math.min(...[0,1,2,3].map(i => attack(i)[1])) - strings.size/2 - gap;
+  const fingers = strip(grip.fingers, floor-top, Math.min(84,Math.floor(room*.21)), top, height);
+  const fingerGap = Math.min(grip.fingers.reach, 90);
   const stop = (placement: string): Point => {
     const row = Number(placement[0]) - 1;
-    const shift = placement.endsWith('-') ? -1 : placement.endsWith('+') ? 1 : 0;
-    const lane = measured ? (shift === 0 ? 0 : shift === 1 && (placements ? placements.includes(placement[0] + '-') : row === 3) ? 2 : 1) : 1-shift;
-    return [padX(row) - lane*(fingers.size+gap), fingerTop + fingers.size / 2 + fingers.positions[grip.fingers.flip ? 3-row : row]!];
+    return [right - Math.min(room - (side ? 150 : 224) - fingers.size/2,
+      depthAt(grip.fingers, fingers.size, fingerGap, fingers.inward(row))),
+      top + fingers.offset + fingers.size/2 + fingers.positions[grip.fingers.flip ? 3-row : row]!];
   };
-  const attack = (i: number): Point => [left + inset + strings.offset + strings.size / 2 + strings.positions[grip.strings.flip ? 3-i : i]!, bottom - stringInset(i) - strings.size/2];
-  return { edge, depth: Math.ceil(side ? width - left : height - fingerTop + inset), actions, fingers: { ...fingers, reach: fingerGap }, strings: { ...strings, reach: stringGap }, stop, attack } as const;
+  const inside = Math.min(...['1','2','3','4'].map(n => stop(n)[0])) - fingers.size/2 - gap;
+  const rail = Math.min(inside, right - clamp(width*.2,64,112));
+  const actions = { left:left+inset, top:side ? top+inset : floor-48, width:rail-left-inset-gap,
+    height:side ? floor-top-inset : 48 };
+  const depth = Math.ceil(side ? width-left : Math.max(height-actions.top+gap, Math.min(height*.2,180)));
+  return { edge, depth, rail, floor, rightInset: side ? 0 : Math.ceil(width-rail), actions,
+    fingers: { ...fingers, reach: fingerGap }, strings: { ...strings, reach: stringGap }, stop, attack } as const;
+}
+
+/** Split the interval at its midpoint. Keep the middle half of each finger's
+ * reach ordinary. Toward the nut is low, toward the bridge is high. */
+export function touchedStop(finger: string, delta: number, span: number, placements: readonly string[]) {
+  const altered = finger + (delta < 0 ? '-' : '+');
+  return Math.abs(delta) > clamp(span*.26,14,24) && placements.includes(altered) ? altered : finger;
 }

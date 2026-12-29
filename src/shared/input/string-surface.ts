@@ -18,8 +18,28 @@ function paint(surface: Surface, g: Layout) {
     pad.style.top = y - size / 2 + 'px';
     pad.style.width = pad.style.height = size + 'px';
   }
-  stops.querySelectorAll('button').forEach(pad => position(pad, g.stop(pad.dataset.placement!), g.fingers.size));
-  strings.querySelectorAll('button').forEach((pad, i) => position(pad, g.attack(i), g.strings.size));
+  stops.querySelectorAll<HTMLButtonElement>('.string-stop').forEach(pad => {
+    const finger = Number(pad.dataset.finger), point = g.stop(String(finger));
+    position(pad, point, g.fingers.size);
+    const above = finger === 1 ? g.fingers.pitch : point[1]-g.stop(String(finger-1))[1];
+    const below = finger === 4 ? g.fingers.pitch : g.stop(String(finger+1))[1]-point[1];
+    pad.dataset.above = String(above); pad.dataset.below = String(below);
+    const half = g.fingers.size/2;
+    pad.style.setProperty('--start', g.rail-point[0]+half-2+'px');
+    pad.style.setProperty('--end', point[0]+half-innerWidth-2+'px');
+    pad.style.setProperty('--above', half-above/2-2+'px');
+    pad.style.setProperty('--below', half-Math.min(g.floor-point[1], below/2)-2+'px');
+  });
+  strings.querySelectorAll('button').forEach((pad, i) => {
+    const center = g.attack(i), half = g.strings.size/2;
+    position(pad, center, g.strings.size);
+    const start = i ? (g.attack(i-1)[0]+center[0])/2 : Math.max(0,center[0]-g.strings.pitch/2);
+    const end = i < 3 ? (g.attack(i+1)[0]+center[0])/2 : Math.min(innerWidth,center[0]+g.strings.pitch/2);
+    pad.style.setProperty('--start', start-center[0]+half-2+'px');
+    pad.style.setProperty('--end', center[0]+half-end-2+'px');
+    pad.style.setProperty('--above', g.floor-center[1]+half-2+'px');
+    pad.style.setProperty('--below', center[1]+half-innerHeight-2+'px');
+  });
   for (const [key, value] of Object.entries(g.actions)) actions.style.setProperty(key, value + 'px');
 }
 
@@ -30,7 +50,7 @@ export function stringSurface(chart: HandChart, submit: Parameters<typeof string
   move.className = 'ui-control control--icon move-hand';
   markHandControl(move);
   move.addEventListener('pointerdown', input.reset);
-  input.actions.prepend(el('p', 'string-tip', 'Hold a finger, then tap a string. Tap a string alone for open.'));
+  input.actions.prepend(el('p', 'string-tip', 'Low above · High below'));
   input.actions.append(move);
   let bounds: Bounds | undefined, layout: Layout | undefined;
   return {
@@ -38,7 +58,7 @@ export function stringSurface(chart: HandChart, submit: Parameters<typeof string
     dock(b?: Bounds) {
       if (b && input.contact && layout) return layout;
       bounds = b;
-      layout = b && stringLayout(b, readGrip(chart, b), chart.placements);
+      layout = b && stringLayout(b, readGrip(chart, b));
       if (layout) paint(input, layout);
       else {
         input.node.removeAttribute('data-docked');
@@ -121,14 +141,14 @@ export function fitStrings(chart: HandChart, options: {
   }
   function refit() {
     if (closed) return;
-    const grip = draft(), g = stringLayout(bounds(), grip, chart.placements);
+    const grip = draft(), g = stringLayout(bounds(), grip);
     if (g) {
       paint(preview, g);
       const fingers = hand === 'fingers', b = bounds();
       const fitted = !!grip[hand].shape || fine.open;
       dialog.toggleAttribute('data-preview', fitted);
       guide.hidden = fitted && !taps.length;
-      editor.style.right = g.edge === 'right' ? g.depth + 'px' : !fitted && fingers ? '84px' : '0';
+      editor.style.right = g.edge === 'right' ? g.depth + 'px' : fitted ? g.rightInset+'px' : fingers ? '84px' : '0';
       editor.style.bottom = g.edge === 'right' ? '0' : fitted ? g.depth + 'px' : fingers ? '0' : '114px';
       tips.forEach((tip, i) => {
         const [x,y] = fingers ? g.stop(String(i+1)) : g.attack(i);
