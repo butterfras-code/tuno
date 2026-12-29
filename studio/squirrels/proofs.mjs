@@ -18,7 +18,7 @@ const sheets = {
   idle: [0, 2355, 3100, 3620, 4450, 5660, 6500, 7780, 8500, 9600, 10300, 11975],
   rest: [0, 840, 1700, 2440, 3300, 4190, 5080, 6000],
   startle: [0, 50, 110, 182, 245, 470, 1230, 1500],
-  throw: [0, 240, 420, 495, 550, 580, 610, 640, 690, 800, 1000, 1500],
+  throw: [0, 240, 420, 506, 548, 568, 600, 660, 720, 800, 1000, 1500],
   beat: [0, 70, 160, 270, 340, 460, 550, 624, 625, 750, 937, 1100],
 };
 const moods = ['front', 'threeQuarter', 'profile', 'idle', 'expectant', 'listen', 'skeptical', 'concern', 'delight', 'mischief', 'startle', 'sleep', 'broadcast', 'guard', 'highFive', 'chestBump'];

@@ -267,13 +267,16 @@ const STARTLE = keyed(LEAN, [
   // Neither will mention it.
   [1500, { puff: 1.06, near: { hand: [70, -152], bend: 0, curl: 0.6, fan: 0.05 }, far: { hand: [98, -160], bend: 0, curl: 0.6, fan: 0.05 }, face: { yaw: 0.8, gaze: [0.8, 0], pupil: 1, lids: [0, 0], brows: [0.6, 0.6], open: 0, ears: [0, 0] } }, { puff: 1, near: { hand: [46, -168], bend: 58, curl: 0.5 }, far: { hand: [108, -178], bend: 62, curl: 0.5, elbow: 1 }, face: { yaw: 0.6, gaze: [0.8, 0], pupil: 1, lids: [0.4, 0.4], brows: [0, 0.6], tilts: [0.3, 0], open: 0, ears: [0, 0] } }],
 ]);
-const THROW = keyed(on(APART, { near: { acorn: 1, elbow: -1, hand: [74, -170] } }), [
-  [420, { ...UP.steph, chest: [4, -240], head: [20, -370], tilt: -8, near: { acorn: 1, hand: [-104, -290], bend: 20, elbow: -1, curl: 0.4, foot: [8, -14] }, far: { hand: [128, -232], bend: -6, foot: [44, -13] }, tail: [198, 231, 252, 266, 282, 333, 424], face: { yaw: 0.95, tilts: [0.8, 0.8], brows: [0, 0], open: 0.2, gaze: [0.5, 0] } }, { face: { gaze: [0.9, -0.1], lids: [0.2, 0.2] } }],
-  // Carl ducks under the throw, then checks where it went.
-  [560, { chest: [62, -238], head: [44, -370], tilt: -3, near: { hand: [140, -326], bend: 14, curl: 0.3 }, far: { hand: [84, -168] }, tail: [203, 239, 258, 277, 291, 347, 431], face: { open: 0.7 } },
-    { head: [-2, -330], chest: [8, -208], tilt: 5, face: { lids: [0.65, 0.7], ears: [18, 14], gaze: [0.9, -0.4] } }, into],
-  [600, { near: { acorn: 0, hand: [160, -290], bend: 22, curl: 0.1, fan: 0.2 } }, {}, line],
-  [660, { near: { hand: [164, -238], bend: 30 } }, { tilt: 5, face: { gaze: [0.2, -0.8] } }, line],
+// Swing past the knee and scoop up from below. The near paw and the
+// acorn stay in front of the coat and clear of Steph's lowered cheek.
+const THROW = keyed(on(APART, { near: { acorn: 1, hand: [72, -150], bend: 2 } }), [
+  [420, { ...UP.steph, chest: [4, -240], head: [20, -370], tilt: -8, near: { acorn: 1, hand: [-93, -134], bend: -8, elbow: 1, curl: 0.4, foot: [8, -14] }, far: { hand: [119, -174], bend: 8, foot: [44, -13] }, tail: [198, 231, 252, 266, 282, 333, 424], face: { yaw: 0.95, tilts: [0.8, 0.8], brows: [0, 0], open: 0.2, gaze: [0.5, 0] } }, { face: { gaze: [0.9, -0.1], lids: [0.2, 0.2] } }],
+  [506, { chest: [26, -239], head: [29, -370], near: { hand: [54, -142], bend: 4 } }, {}, into],
+  // Carl ducks, then peeks with one eye before he risks the other.
+  [560, { chest: [62, -238], head: [44, -370], tilt: -3, near: { hand: [139, -225], bend: -14, curl: 0.3 }, far: { hand: [84, -168] }, tail: [203, 239, 258, 277, 291, 347, 431], face: { open: 0.7 } },
+    { head: [-27, -292], chest: [3, -184], tilt: 8, face: { lids: [1, 1], ears: [22, 16], gaze: [0.9, -0.4] } }, line],
+  [600, { near: { acorn: 0, hand: [143, -229], bend: -21, curl: 0.1, fan: 0.2 }, face: { gaze: [0.9, -0.45] } }, {}, line],
+  [660, { near: { hand: [142, -198], bend: -11 }, face: { gaze: [0.65, -0.92] } }, { tilt: 5, face: { lids: [0.1, 1], gaze: [0.35, -0.98] } }, line],
   [800, { chest: [60, -228], near: { hand: [140, -150], bend: 30, elbow: 1 } }, { head: [30, -364], chest: [16, -218], face: { ears: [0, 0], lids: [-0.2, -0.2], brows: [1, 1], gaze: [-0.6, -0.4], open: 0.3 } }, out],
 ]).concat([[1500, on(APART, { face: { gaze: [0.7, 0], open: 0.35 } }, { face: { gaze: [0.8, 0] } })]]);
 // Release on the rising stroke. The last attached frame and first free frame
@@ -449,7 +452,7 @@ export function loose({ act, time, still, who }) {
   if (act !== 'throw' || still || who === 'carl') return [[0, 0, 0, false, 1]];
   const u = clamp((time - RELEASE) / 460);
   const [x, y, tilt] = launch;
-  return [[x + (who === 'steph' ? SOLO_SHIFT : 0) + 600 * u, y - 1350 * u + 1450 * u * u,
+  return [[x + (who === 'steph' ? SOLO_SHIFT : 0) + 560 * u, y - 1610 * u + 1590 * u * u,
     tilt + 520 * u, time >= RELEASE && u < 1, 1.45 - .45 * clamp(u * 3)]];
 }
 /** The chest bump includes a shower of acorns, a separate set of layers. */

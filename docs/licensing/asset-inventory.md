@@ -95,6 +95,7 @@ cheek-to-cheek tuner pose and the Sway and Patty-cake motions, and supplied
 Gemini’s written suggestions on anatomy and silhouette. Codex redrew the skulls,
 ears, eyes, tails, forepaws and seated legs in the editable vectors, revised
 the choreography and changed the view from the oak to look down on the yard.
+Steph now tosses the acorn underhand and Carl peeks as it passes.
 The Workshop dial is original SVG. The marked screenshots remain private
 review material. No new third-party artwork or license terms were added.
 

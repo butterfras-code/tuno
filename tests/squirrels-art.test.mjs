@@ -178,6 +178,14 @@ test('only Carl’s near toes lift off the floor on either beat pattern', () => 
   }
 });
 
+test('the throwing arm clears Steph’s cheek from the backswing through the follow-through', () => {
+  for (let time = 0; time <= 800; time += 4) {
+    const { steph } = sample({ act: 'throw', time });
+    const { elbow, wrist } = solve('steph', steph).limb.near;
+    assert.ok(Math.min(elbow[1], wrist[1]) - steph.head[1] >= 90, `paw behind cheek at ${time} ms`);
+  }
+});
+
 test('a single acorn leaves the moving paw on the upswing in both framings', () => {
   for (const who of ['pair', 'steph']) {
     const trajectory = [];
