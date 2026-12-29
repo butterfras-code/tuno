@@ -138,7 +138,9 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
       if (b.classList.contains('string-stop')) {
         preview?.(b, gestures.previewFinger(active ?? pad));
         b.firstElementChild!.textContent = (active ?? pad).replace('-', '−');
-        b.lastElementChild!.textContent = placementKey(active ?? pad).toUpperCase();
+        // Explorer shows every variant on the pad, so its central key stays fixed.
+        if (preview) b.dataset.active = active ?? '';
+        else b.lastElementChild!.textContent = placementKey(active ?? pad).toUpperCase();
       }
     }
   }

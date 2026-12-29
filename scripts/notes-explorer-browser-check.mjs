@@ -24,6 +24,10 @@ try {
   const instrument = page.getByLabel('Instrument',{exact:true});
   await instrument.waitFor();
   assert.deepEqual(await labels(),['G3','D4','A4','E5']);
+  const hints = selector => page.locator(selector).allTextContents();
+  assert.deepEqual(await hints('.string-attack kbd'),['J','K','L',';']);
+  assert.deepEqual(await hints('.string-stop .key-low'),['V','C','Z']);
+  assert.deepEqual(await hints('.string-stop .key-high'),['W','Q']);
   const play = async (key,code,number) => {
     await keys.press(key);
     await page.waitForFunction(([c,n]) => document.querySelector('.explorer-reading').dataset.code === c && window.attacks.length === n,[code,number]);
@@ -31,6 +35,7 @@ try {
   await keys.down('f'); await keys.down('c');
   assert.deepEqual(await labels(),['B♭3','F4','C5','G5']);
   assert.equal(await page.locator('.explorer-reading').getAttribute('data-code'),null);
+  assert.deepEqual(await hints('.string-stop kbd:last-child'),['F','D','S','A']);
   const fingers = () => page.locator('.explorer-finger-pitch').allTextContents();
   await keys.down('k');
   assert.deepEqual(await fingers(),['E4','F4','G4','A4']);
@@ -50,6 +55,7 @@ try {
     await instrument.selectOption(id);
     assert.match(await page.locator('.explorer-staff').getAttribute('aria-label'),new RegExp(clef));
   }
+  assert.deepEqual(await hints('.string-stop kbd'),['F','D','A']);
   await keys.down('f');
   assert.deepEqual(await labels(),['F♯2','B2','E3','A3']);
   await page.getByLabel('Bass hand position').selectOption('half');

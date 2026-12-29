@@ -1,6 +1,6 @@
 import { names } from '../../../shared/brand/names.ts';
 import { stringStop } from '../../../shared/input/fingering-code.ts';
-import { placementKey, stringKeys } from '../../../shared/input/string-input.ts';
+import { placementKey } from '../../../shared/input/string-input.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
 import { openBounds } from '../../../shared/input/hand-geometry.ts';
 import { fitStrings, stringSurface } from '../../../shared/input/string-surface.ts';
@@ -34,16 +34,7 @@ export function mountExplorer(root: HTMLElement) {
   reading.setAttribute('aria-atomic','true');
   const note = el('strong'), detail = el('span');
   reading.append(note, detail);
-  const tools = el('div','explorer-tools'), keys = el('button','ui-control','Keys');
-  const guide = el('div','explorer-keys');
-  guide.hidden = true;
-  keys.setAttribute('aria-expanded','false');
-  keys.onclick = () => {
-    guide.hidden = !guide.hidden;
-    keys.setAttribute('aria-expanded', String(!guide.hidden));
-  };
-  tools.append(chooser, keys, guide);
-  paper.append(tools, staff, reading);
+  paper.append(chooser, staff, reading);
   const insets = el('div','stand-insets');
   home.append(header, paper, insets);
   root.append(home);
@@ -70,23 +61,6 @@ export function mountExplorer(root: HTMLElement) {
       surface.input.node.remove();
       audio.stop();
     }
-    guide.replaceChildren();
-    function row(label: string, pairs: [string,string][]) {
-      const line = el('div');
-      line.append(el('b','',label));
-      for (const [pad,key] of pairs) {
-        const pair = el('span','',pad);
-        if (/^[1-4]$/.test(pad)) pair.style.gridColumn = String(Number(pad)+1);
-        pair.append(el('kbd','',key.toUpperCase()));
-        line.append(pair);
-      }
-      guide.append(line);
-    }
-    for (const [label,suffix] of [['High','+'],['Finger',''],['Low','-']] as const) {
-      const stops = chart.placements!.filter(p => p.slice(1) === suffix);
-      if (stops.length) row(label,stops.map(p => [p[0]!,placementKey(p)]));
-    }
-    row('String',chart.strings!.map((s,i) => [s,stringKeys[i]!]));
     staff.replaceChildren(explorerStaff(instrument.clef));
     note.textContent = 'Play a string';
     detail.textContent = 'Hold a finger or string to see the other hand’s notes.';
@@ -123,7 +97,9 @@ export function mountExplorer(root: HTMLElement) {
       }
     }, fit, layout);
     const input = surface.input;
-    if (instrument.transpose) input.actions.querySelector('.string-tip')!.textContent = 'Sounds one octave lower';
+    const tip = input.actions.querySelector('.string-tip')!;
+    if (instrument.transpose) tip.textContent = 'Sounds one octave lower';
+    else if (matchMedia('(pointer: fine)').matches) tip.textContent = 'High keys above · Low keys below';
     home.append(input.node);
     input.node.addEventListener('pointerdown', audio.enable, true);
     input.node.addEventListener('pointerup', audio.enable, true);
@@ -131,7 +107,13 @@ export function mountExplorer(root: HTMLElement) {
     input.strings.querySelectorAll('button').forEach(b => {
       b.prepend(el('strong','explorer-pitch'));
     });
-    input.stops.querySelectorAll('.string-stop').forEach(b => {
+    input.stops.querySelectorAll<HTMLButtonElement>('.string-stop').forEach(b => {
+      for (const placement of chart.placements!) {
+        if (placement.length === 1 || placement[0] !== b.dataset.finger) continue;
+        const key = el('kbd',placement.endsWith('-') ? 'key-low' : 'key-high',placementKey(placement).toUpperCase());
+        key.setAttribute('aria-hidden','true');
+        b.lastElementChild!.before(key);
+      }
       b.lastElementChild!.before(el('strong','explorer-finger-pitch'));
     });
     input.showPitches((pad, code) => {
