@@ -42,8 +42,8 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     cursor.getBoundingClientRect(); // Settle where it was, so that it travels from there.
   };
   const find = <T extends Element>(what: string, pick: () => T | undefined) => until(stage, what, async () => pick());
-  const button = (name: string) => find('press ' + name, () => Array.from(document.querySelectorAll('button')).find(node =>
-    !node.disabled && node.ariaDisabled !== 'true' && usable(node) && nameOf(node) === name));
+  const button = (name: string, within = '*') => find('press ' + name, () => Array.from(document.querySelectorAll('button')).find(node =>
+    !node.disabled && node.ariaDisabled !== 'true' && usable(node) && nameOf(node) === name && node.closest(within)));
 
   const stage: Stage = {
     setting: name => settings[name] ?? '',
@@ -57,10 +57,10 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     },
     async rush(times) { tell.rush(times); },
     see: async selector => describe([...document.querySelectorAll(selector)]),
-    async press(name, { quiet } = {}) {
+    async press(name, { quiet, within } = {}) {
       tell.step('press ' + name);
       tell.press();
-      const node = await button(name);
+      const node = await button(name, within);
       node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (!open || quiet) { node.click(); return; }
       target = node;
@@ -130,7 +130,7 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     },
     async hands(names) {
       tell.step('rest a hand');
-      const pads = await Promise.all(names.map(button));
+      const pads = await Promise.all(names.map(name => button(name)));
       for (const pad of pads) pad.classList.add('watch-finger');
       const parentOfPads = pads[0]!.parentElement!;
       const align = () => {

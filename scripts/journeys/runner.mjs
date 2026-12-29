@@ -20,7 +20,7 @@ export function requireComplete(journey, reached) {
 }
 
 function browserStage(page, variant, { trail, look, reached }) {
-  const button = name => page.getByRole('button', { name, exact: true, disabled: false }).filter({ visible: true }).first();
+  const button = (name, within) => (within ? page.locator(within) : page).getByRole('button', { name, exact: true, disabled: false }).filter({ visible: true }).first();
   const step = (words, act) => { trail.push(words); return act(); };
   /** A step that presses once, however many tries the browser needs. */
   const pressing = (words, act) => step(words, async () => { await page.evaluate(() => window.watchPress()); return act(); });
@@ -31,8 +31,8 @@ function browserStage(page, variant, { trail, look, reached }) {
     open: () => step('open', async () => { if (rate !== 1) await pace(1); }),
     rush: pace,
     see: selector => page.locator(selector).evaluateAll(describe),
-    press: name => pressing('press ' + name, async () => {
-      const target = button(name);
+    press: (name, { within } = {}) => pressing('press ' + name, async () => {
+      const target = button(name, within);
       // A pointer arrives before it presses, and the board brings its faded controls back for it.
       await target.hover({ force: true });
       await target.click();

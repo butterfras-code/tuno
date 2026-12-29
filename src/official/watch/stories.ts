@@ -24,7 +24,7 @@ export const stories: readonly Journey[] = [
     experience: 'celebrate', energy: 'exciting',
     interstitial: true, storybook: true, sound: true, patience: 25_000,
     // Buddies take turns at this, and the seed gives him the first one.
-    variants: [{ id: 'super', seed: 36, settings: {} }],
+    variants: [{ id: 'super', seed: 19, settings: {} }],
     milestones: [{ id: 'roar' }, { id: 'message' }, { id: 'finished' }],
     thumbnail: 'roar', viewports: ['chromebook', 'phone'],
   },
