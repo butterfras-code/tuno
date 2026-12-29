@@ -47,6 +47,32 @@ test('different poses, pixels and viewport sizes never reopen an old note as the
   assert.ok(!await sameView(note, { ...note, viewport: { width: 600, height: 800 } }));
 });
 
+test('a browser that refuses Blob writes can reopen old and new marks without reviving deleted notes', async t => {
+  const db = await openNotebook('byte-fallback');
+  const first = example('1');
+  await db.write(first);
+  const put = IDBObjectStore.prototype.put;
+  t.mock.method(IDBObjectStore.prototype, 'put', function (entry) {
+    if (entry.image instanceof Blob) throw new DOMException('Cannot store Blob', 'UnknownError');
+    return put.call(this, entry);
+  });
+  const second = example('2');
+  const third = example('3');
+  const writes = [db.write(second), db.write(third)];
+  second.marks.push({ tool: 'arrow', points: [[0, 0], [.8, .9]] });
+  writes.push(db.write(second), db.write({ ...third, text: '' }));
+  await Promise.all(writes);
+  await db.close();
+  const reopened = await openNotebook('byte-fallback');
+  const notes = await reopened.read();
+  assert.deepEqual(notes.map(note => note.id), ['1', '2']);
+  assert.ok(await sameView(notes[0], first));
+  assert.ok(await sameView(notes[1], second));
+  assert.deepEqual(notes[1].marks, second.marks);
+  assert.equal(notes[1].image.type, 'image/png');
+  await reopened.close();
+});
+
 test('chat summary locates marks. ZIP links images and keeps context and text-only notes', async () => {
   const note = example('1');
   const marked = { ...note, marks: [{ tool: 'arrow', points: [[.05, .1], [.8, .75]] }] };

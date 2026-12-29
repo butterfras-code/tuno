@@ -16,13 +16,44 @@ export async function openNotebook(project) {
       const tx = db.transaction('notes', mode);
       const request = action(tx.objectStore('notes'));
       tx.oncomplete = () => resolve(request.result);
-      tx.onabort = reject;
+      tx.onabort = () => reject(tx.error);
     });
   }
+  // Some private WebKit sessions allow IndexedDB, but refuse Blob records.
+  // Retain the native Blob path elsewhere and keep existing notebooks readable.
+  let storeBytes = false;
+  const buffers = new WeakMap();
+  async function persist(note) {
+    if (!hasContent(note)) return run('readwrite', store => store.delete(note.id));
+    if (!storeBytes || !note.image) {
+      try {
+        return await run('readwrite', store => store.put(note));
+      } catch (error) {
+        if (!note.image || !['UnknownError', 'DataCloneError'].includes(error?.name)) throw error;
+        storeBytes = true;
+      }
+    }
+    if (!buffers.has(note.image)) buffers.set(note.image, await note.image.arrayBuffer());
+    return run('readwrite', store => store.put({ ...note, image: buffers.get(note.image) }));
+  }
+  // Finish an older conversion before applying a later edit or deletion.
+  let pending = Promise.resolve();
   return {
-    read: async () => (await run('readonly', store => store.getAll())).sort((a,b) => a.created.localeCompare(b.created)),
-    write: note => run('readwrite', store => hasContent(note) ? store.put(note) : store.delete(note.id)),
-    close: () => db.close(),
+    async read() {
+      await pending;
+      const notes = await run('readonly', store => store.getAll());
+      for (const note of notes) {
+        if (note.image instanceof ArrayBuffer) note.image = new Blob([note.image], { type: 'image/png' });
+      }
+      return notes.sort((a,b) => a.created.localeCompare(b.created));
+    },
+    write(note) {
+      const entry = { ...note, marks: [...note.marks] };
+      const saved = pending.then(() => persist(entry));
+      pending = saved.catch(() => {});
+      return saved;
+    },
+    close: () => pending.then(() => db.close()),
   };
 }
 

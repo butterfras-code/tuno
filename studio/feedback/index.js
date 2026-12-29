@@ -43,7 +43,7 @@ export function mountFeedback({ project, trigger, view }) {
   const dialog = root.querySelector('dialog');
   const canvas = root.querySelector('canvas');
   const notes = new Map();
-  let db, current, fresh, bitmap, stroke, cursor, opening;
+  let db, current, fresh, bitmap, stroke, cursor, opening, latestSave;
   let tool = 'pen';
 
   function badge() {
@@ -97,7 +97,8 @@ export function mountFeedback({ project, trigger, view }) {
     list();
     if (db) {
       $('local').textContent = 'Saving…';
-      db.write(current).then(saved).catch(temporary);
+      const write = latestSave = db.write(current);
+      write.then(() => { if (write === latestSave) saved(); }).catch(temporary);
     }
   }
   function redraw() {
