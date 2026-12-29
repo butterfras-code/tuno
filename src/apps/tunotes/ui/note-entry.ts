@@ -261,7 +261,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     beforeFit: options.beforeFit, enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
     active: () => supported && method === 'fingering' && !sliding(), paused: () => inputPaused,
     locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
-    submit(code, token) {
+    submit(code, token, action) {
       const pitch = options.currentPitch?.();
       if (pitch && configuration?.placements && configuration.strings) {
         const priority = options.priorityPitch?.();
@@ -273,10 +273,10 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
           const attack = stringKeys[configuration.strings.indexOf(target.string)]!.toUpperCase();
           const position = target.position ? (target.position === 'half' ? 'Half' : 'First') + ' position. ' : '';
           correction.hidden = false;
-          const keys = !matchMedia('(pointer: coarse)').matches;
+          const verb = action === 'sticky' ? 'Select ' : 'Hold ';
           const label = placementName(target.placement);
-          correction.textContent = position + (keys ? label + ' (' + key + '), then ' + target.string + ' (' + attack + ').'
-            : label + '. Tap ' + target.placement.replace('-', '−') + ', then ' + target.string + '.');
+          correction.textContent = position + (action === 'keys' ? label + ' (' + key + '), then ' + target.string + ' (' + attack + ').'
+            : label + '. ' + verb + target.placement.replace('-', '−') + ', tap ' + target.string + '.');
           options.onPlacementCue?.(position + placementName(target.placement) + ' on ' + target.string);
           return;
         }

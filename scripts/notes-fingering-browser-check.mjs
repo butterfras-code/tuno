@@ -930,6 +930,10 @@ async function checkShared() {
   await page.keyboard.press('k'); await settle(); await page.keyboard.up('d');
   assert.equal(await attempts(),1); assert.equal(await correct(),0);
   await page.locator('.string-sticky').click();
+  await page.locator('.string-stop[data-placement="2"]').click();
+  await page.locator('.string-attack[data-string="D"]').click(); await settle();
+  assert.equal(await attempts(),1);
+  assert.match(await page.locator('.string-correction').textContent(), /Low 2.*Select 2−, tap D/);
   await page.locator('.string-stop[data-placement="2-"]').click();
   await page.locator('.string-attack[data-string="D"]').click(); await settle();
   assert.equal(await correct(),1); assert.equal(await page.locator('.string-stop[aria-pressed="true"]').count(),0);

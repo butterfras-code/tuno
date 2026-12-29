@@ -14,10 +14,12 @@ export function placementKey(placement: string) {
 // Same settling allowance as the timed arcade fingering controls. Only the
 // string starts the clock. A late finger cannot extend it or start another note.
 export const STRING_SETTLE_MS = 120;
-type Submit = (code: string, token: PromptToken) => void;
+export type StringAction = 'keys' | 'pads' | 'sticky';
+type Submit = (code: string, token: PromptToken, action: StringAction) => void;
 type Position = 'half' | 'first';
 interface Attack {
   token: PromptToken;
+  action: StringAction;
   string: string;
   stop: string;
   position?: Position;
@@ -73,7 +75,7 @@ export class StringGestures {
     this.pending = undefined;
     const suffix = attack.stop !== '0' && attack.position ? '@' + attack.position : '';
     // Relay games read the physical onset synchronously during submission.
-    this.submit(attack.string + ':' + attack.stop + suffix, attack.token);
+    this.submit(attack.string + ':' + attack.stop + suffix, attack.token, attack.action);
     this.attackStart = undefined;
   }
   down(source: string, pad: string) {
@@ -91,7 +93,8 @@ export class StringGestures {
     this.commit();
     if (this.locked || token.session !== this.token?.session || token.prompt !== this.token.prompt || !this.held.has(source)) return;
     this.attackStart = performance.now();
-    this.pending = { token, string: pad, stop: this.effective(), position: this.position,
+    const action = source.startsWith('key:') ? 'keys' : this.sticky ? 'sticky' : 'pads';
+    this.pending = { token, action, string: pad, stop: this.effective(), position: this.position,
       timer: setTimeout(() => this.commit(), STRING_SETTLE_MS) };
     this.selected = undefined;
   }

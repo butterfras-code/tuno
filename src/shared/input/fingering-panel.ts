@@ -1,3 +1,4 @@
+import type { StringAction } from './string-input.ts';
 import { fitStrings, stringSurface } from './string-surface.ts';
 import { markHandControl } from './hand-icon.ts';
 import { handDock } from './hand-dock.ts';
@@ -22,7 +23,7 @@ export function createFingeringPanel(node: HTMLElement, options: {
   paused(): boolean;
   locked(): boolean;
   instrument(): string;
-  submit(code: FingeringCode, token: PromptToken): void;
+  submit(code: FingeringCode, token: PromptToken, action?: StringAction): void;
   timing?: FingeringTiming;
   openWait?: OpenWait;
   /** Hold the activity while a hand is being placed. Returns the way back. */
