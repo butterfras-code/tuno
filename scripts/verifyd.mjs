@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { resolveBindConfig } from './verifyd/network.mjs';
+import { releaseDesk } from './verifyd/release.mjs';
 import { loadPages, parsePages } from './verifyd/pages.mjs';
 import { createVerifydServer } from './verifyd/server.mjs';
 import { resolveEvidenceStore, resolveVerifydHome } from './verifyd/store.mjs';
@@ -143,6 +144,7 @@ if (values.worker) {
     repoPath,
     token,
     watchDev: values['watch-dev'],
+    desk: values['watch-dev'] ? releaseDesk({ repoPath }) : null,
     watchIntervalMs: Math.max(5, watchIntervalSeconds) * 1000,
     leaseMs,
     ghStatus,

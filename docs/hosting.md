@@ -33,7 +33,7 @@ Manage the domain under the Pages project's **Custom domains** settings. Since t
 
 Every push to `main`, including a merged pull request, triggers the production build. A successful deployment updates `https://tuno.cc`; a failed build leaves the previous successful deployment live. Documentation-only pushes can also trigger a build.
 
-Use `dev` for staging and review before promoting to `main`. Fetch first and merge `origin/main` into `dev` when needed, preserving commits unique to `dev`. Push `dev` only when requested for staging. A release PR from `dev` into `main` may be used for review, but production promotion must fast-forward `main` to the validated `dev` commit after explicit publication authorization; do not use a PR merge commit, squash or rebase merge. See [AGENTS.md](../AGENTS.md) for the branching and publication rules.
+Use `dev` for staging and review before promoting to `main`. Fetch first and merge `origin/main` into `dev` when needed, preserving commits unique to `dev`. Push `dev` only when requested for staging. A release PR from `dev` into `main` may be used for review, but production promotion must fast-forward `main` to the validated `dev` commit after explicit publication authorization, by an agent or with [Promote to main](verification-daemon.md#promote-to-main) in the daemon's dashboard; do not use a PR merge commit, squash or rebase merge. See [AGENTS.md](../AGENTS.md) for the branching and publication rules.
 
 Cloudflare Pages can build non-production branches and provide preview URLs when preview deployments are enabled. Use the deployment URL reported by Cloudflare to review changes before merging; a preview does not update `tuno.cc`.
 
