@@ -1,14 +1,16 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { createServer as httpServer } from 'node:http';
 import { availableParallelism, hostname, totalmem } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, isNightlyRun, keepStumbling, knownFix, launchT3Thread, mergedIntoDev, mergesSince } from './fixes.mjs';
+import { createCloudflareWatch } from './cloudflare.mjs';
 import { formatBaseUrl } from './network.mjs';
 import { closePages, pageFor, switcher } from './pages.mjs';
+import { createPreviewLane } from './preview-lane.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { ownFolder, refuseOtherSites, safeRef, safeSha } from './guard.mjs';
 import { packCommit } from './handover.mjs';
@@ -220,6 +222,8 @@ export function createVerifydServer({
   localWorkerName = hostname(),
   previewHub,
   runner,
+  previewRunner, // Without one, a test's own runner also builds the previews, in turn.
+  cloudflare = null, // Asks what Cloudflare has built of a commit. Without it there are no links to it.
   gitPollDev = defaultGitPollDev,
   isPublished = commitIsPublished,
   isMerged = mergedIntoDev,
@@ -310,6 +314,39 @@ export function createVerifydServer({
     passing: true,
   });
 
+  const buildPreview = previewRunner ?? (runner ? null : createDefaultRunner({ repoPath, home, evidenceStore, previewHub: hub, previewLane: true }));
+  const lane = buildPreview && createPreviewLane({
+    hub,
+    build: ({ slug, branch, sha, repoPath: from }, signal) => {
+      const id = `preview-${slug}`; // One log for each branch, about its newest build.
+      rmSync(join(dirs.logs, `${id}.log`), { force: true });
+      return buildPreview({ id, kind: 'preview', slug, branch, sha, repoPath: from }, { signal });
+    },
+    takeJob: () => {
+      const job = inTurn(state.jobs).find(item => item.kind === 'preview');
+      if (!job) return null;
+      const { slug, sha } = job;
+      return async () => {
+        await hub.mark(slug, sha, 'building');
+        await runHere(job, { lane: 'preview' });
+        await hub.mark(slug, sha, job.status === 'failed' ? 'failed' : null);
+        if (job.status === 'cancelled') await hub.releaseIfUnpublished(slug);
+      };
+    },
+  });
+  const cloud = cloudflare && createCloudflareWatch({ ask: cloudflare, links: state.cloudflare, now, onUpdate: link => { if (!closing) { persist(); broadcast('cloudflare:updated', link); } } });
+
+  /** Has a commit's previews made: here at once, and Cloudflare's as soon as it is there. */
+  async function showPreviews({ kind, slug, branch, sha, repoPath: from }) {
+    if (['releases', 'classroom-only'].includes(kind)) return;
+    const whole = /^[a-f0-9]{40}$/.test(sha ?? '') ? sha : null;
+    try {
+      if (lane && whole && kind !== 'preview') await lane.want({ slug, branch, sha: whole, repoPath: from });
+      else if (lane) await hub.want(slug, { branch, sha: whole });
+    } catch (error) { console.error(`No preview of ${slug}: ${error.message}`); }
+    if (cloud && branch && whole && !isNightlyRun({ branch })) cloud.watch(branch, whole);
+  }
+
   function getWorkersList() {
     const localWorker = {
       id: 'local',
@@ -371,6 +408,7 @@ export function createVerifydServer({
       queuedJobs: inTurn(state.jobs),
       recentJobs: state.jobs.slice(0, 50),
       previews: hub.list(),
+      cloudflare: Object.values(state.cloudflare),
       workers: getWorkersList(),
     };
   };
@@ -587,6 +625,7 @@ export function createVerifydServer({
       tsIso,
       supersedeRunning,
     });
+    await showPreviews({ kind, slug, branch, sha, repoPath: repoOverride });
 
     const fetchable = !sha || isPublished(repoPath, sha);
     const canSplit = (kind === 'full' || kind === 'dev-train') && fetchable && hasAvailableRemoteWorker();
@@ -729,6 +768,7 @@ export function createVerifydServer({
     let shortestWait = null;
 
     for (const job of inTurn(state.jobs)) {
+      if (lane && job.kind === 'preview') continue;
       const held = holdMs(job, state.jobs, computers(), ts);
       if (held > 0) {
         shortestWait = shortestWait === null ? held : Math.min(shortestWait, held);
@@ -776,11 +816,12 @@ export function createVerifydServer({
       passingTimer.unref?.();
     }
     if (!job) return;
-    await runHere(job, { passing: true });
+    await runHere(job, { lane: 'passing' });
     setImmediate(() => { void processQueue(); });
   }
 
   async function processQueue() {
+    void lane?.pump();
     void startPassing();
     if (pumping || closing) return;
     pumping = true;
@@ -800,14 +841,15 @@ export function createVerifydServer({
     }
   }
 
-  async function runHere(next, { passing = false } = {}) {
-    const controller = new AbortController();
+  async function runHere(next, { lane: place = 'main' } = {}) {
+    const controller = new AbortController(), passing = place === 'passing';
     const leave = () => {
       controllers.delete(next.id);
-      if (passing) { if (passingJob === next) passingJob = null; } else if (activeJob === next) activeJob = null;
+      if (passingJob === next) passingJob = null;
+      else if (activeJob === next) activeJob = null;
     };
     controllers.set(next.id, controller);
-    if (passing) passingJob = next; else activeJob = next;
+    if (passing) passingJob = next; else if (place === 'main') activeJob = next;
     try {
       next.base = lastPassedSha(next, state.jobs);
       next.status = 'running';
@@ -824,7 +866,7 @@ export function createVerifydServer({
       const startedMs = now();
       let outcome;
       try {
-        outcome = await (passing ? passingRunner : jobRunner)(next, {
+        outcome = await (passing ? passingRunner : place === 'preview' ? buildPreview : jobRunner)(next, {
           signal: controller.signal,
           onPhase: phase => {
             if (next.status !== 'running') return;
@@ -1224,6 +1266,15 @@ export function createVerifydServer({
         return;
       }
 
+      const previewLog = /^\/api\/previews\/([a-z0-9][a-z0-9._-]*)\/log$/.exec(rawPathname);
+      if (method === 'GET' && previewLog) {
+        const file = safeResolveWithin(dirs.logs, `preview-${previewLog[1]}.log`);
+        if (!file || !existsSync(file)) { sendJson(res, 404, { error: 'No log' }); return; }
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        res.end(readTail(file, 64 * 1024).text);
+        return;
+      }
+
       if (method === 'GET' && rawPathname === '/api/workers') {
         sendJson(res, 200, { workers: getWorkersList(), leaseMs: effectiveLeaseMs });
         return;
@@ -1550,6 +1601,7 @@ export function createVerifydServer({
           job.finishedAt = new Date(now()).toISOString();
           job.leaseExpiresAt = null;
           job.error = 'Cancelled by user';
+          if (job.kind === 'preview') await hub.mark(job.slug, job.sha, null);
           await hub.releaseIfUnpublished(job.slug);
           persist();
           broadcast('job:cancelled', job);
@@ -1762,6 +1814,16 @@ export function createVerifydServer({
     for (const job of state.jobs) if (job.status === 'running') job.leaseExpiresAt = now() + effectiveLeaseMs;
     if (state.jobs.some(job => job.status === 'queued')) setImmediate(() => { void processQueue(); });
 
+    // What a restart interrupted, and what an update of the daemon has not shown yet.
+    const seen = new Set(), day = now() - 86_400_000;
+    for (const job of state.jobs) {
+      if (!job.branch || seen.has(job.branch) || job.status === 'cancelled' || ['releases', 'classroom-only'].includes(job.kind) || Date.parse(job.queuedAt) < day) continue;
+      seen.add(job.branch);
+      const shown = hub.get(job.slug);
+      if (['queued', 'running'].includes(job.status) || (shown?.wanted === job.sha && shown.sha !== job.sha && shown.build !== 'failed')) void showPreviews(job);
+      else if (cloud && /^[a-f0-9]{40}$/.test(job.sha ?? '') && !isNightlyRun(job)) cloud.watch(job.branch, job.sha);
+    }
+
     if (watchDev) {
       watchTimer = setInterval(() => { void pollDevOnce().finally(noteMerged); }, watchIntervalMs);
       void noteMerged();
@@ -1787,6 +1849,8 @@ export function createVerifydServer({
     if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null; }
     if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
     if (passingTimer) { clearTimeout(passingTimer); passingTimer = null; }
+    lane?.close();
+    cloud?.close();
     for (const controller of controllers.values()) controller.abort();
     for (const client of sseClients) {
       try { client.end(); } catch { /* ignore */ }
