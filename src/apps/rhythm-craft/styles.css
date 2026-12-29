@@ -3331,8 +3331,16 @@ html[data-theme='under'] .rc-beat-ruler {
     font-size: 11px;
     line-height: 1.15;
   }
-  .rhythm-craft-shell .rc-app .rc-workspace-main .rc-goal-bar {
+  /* There is no room for the build bar. Its button still comes out when the build is paid for. */
+  .rhythm-craft-shell .rc-app .rc-workspace-main .rc-goal-bar:not([data-ready='true']),
+  .rc-workspace-main .rc-goal-bar > :not(.rc-goal-actions) {
     display: none;
+  }
+  .rhythm-craft-shell .rc-app .rc-workspace-main .rc-goal-bar[data-ready='true'] {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
   }
   .rc-workspace-main .rc-dock {
     order: 0;
