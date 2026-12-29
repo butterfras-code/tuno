@@ -166,14 +166,12 @@ function widths(row: Cell[], W: number, h: number) {
   }
   return ws;
 }
+const misfit = (c: Cell, w: number, h: number, area: number) =>
+  Math.log(w / h / c.ratio) ** 2 * (c.item.data.kind === 'qr' ? 2 : 1) +
+  0.48 * Math.log((w * h) / (area * c.grow)) ** 2;
 function cost(row: Cell[], ws: number[], h: number, area: number) {
   return row.reduce((v, c, i) => {
-    const w = ws[i]!;
-    return (
-      v +
-      Math.log(w / h / c.ratio) ** 2 * (c.item.data.kind === 'qr' ? 2 : 1) +
-      0.48 * Math.log((w * h) / (area * c.grow)) ** 2
-    );
+    return v + misfit(c, ws[i]!, h, area);
   }, 0);
 }
 // Compare contiguous reading-order rows. Keep the best partition per row
@@ -235,6 +233,71 @@ function plan(items: Item[], W: number, H: number, content = true) {
 
 // On a constrained display prepare a useful freeform arrangement for the
 // next larger display. Keep the reading surface usable in the meantime.
-export function arrange(items: Item[], W: number, H: number): Map<Item, Rect> {
-  return plan(items, W, H) ?? arrange(items, Math.max(1320, W), Math.max(600, H * 1.3));
+// `keep` answers with places to leave clear on a display of that size, the most wanted first.
+export function arrange(
+  items: Item[],
+  W: number,
+  H: number,
+  keep: (W: number, H: number) => Rect[] = () => [],
+): Map<Item, Rect> {
+  const usual = plan(items, W, H);
+  if (!usual) return arrange(items, Math.max(1320, W), Math.max(600, H * 1.3), keep);
+  const clear = keep(W, H);
+  // With no room for everyone, the tools come first and then as many places as fit.
+  for (let n = clear.length; n; n--) {
+    const result = around(items, W, H, clear.slice(0, n));
+    if (result) return result;
+  }
+  return usual;
+}
+
+/** The free rectangles inside `bounds`, each reaching as far as it can. */
+function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
+  const near = clear.filter((r) => intersects(bounds, r, gutter));
+  const found: Rect[] = [];
+  for (const x of [bounds.x, ...near.map((r) => right(r) + gutter)])
+    for (const y of [bounds.y, ...near.map((r) => bottom(r) + gutter)])
+      for (const x2 of [right(bounds), ...near.map((r) => r.x - gutter)])
+        for (const y2 of [bottom(bounds), ...near.map((r) => r.y - gutter)]) {
+          const r = { x, y, w: x2 - x, h: y2 - y };
+          if (x < bounds.x || y < bounds.y || x2 > right(bounds) || y2 > bottom(bounds)) continue;
+          if (r.w >= minW && r.h >= minH && !near.some((b) => intersects(r, b, gutter))) found.push(r);
+        }
+  const holds = (a: Rect, b: Rect) => a.x <= b.x && a.y <= b.y && right(a) >= right(b) && bottom(a) >= bottom(b);
+  return found.filter((r, i) => !found.some((b, j) => i !== j && holds(b, r) && (!holds(r, b) || j < i)));
+}
+// Compare trimming the usual rows around the kept places with fitting every tool beside them.
+function around(items: Item[], W: number, H: number, clear: Rect[]) {
+  const cells = items.map((item) => ({ item, ...preference(item, true) }));
+  const area = (W * H) / sum(cells, (c) => c.grow),
+    board = { x: 0, y: 0, w: W, h: H };
+  let best: Map<Item, Rect> | undefined,
+    least = Infinity;
+  for (const part of [board, ...clearings(board, clear, 1, 1)]) {
+    const rows = plan(items, part.w, part.h);
+    if (!rows) continue;
+    const result = new Map<Item, Rect>();
+    let score = 0;
+    for (const c of cells) {
+      const { x, y, w, h } = rows.get(c.item)!;
+      const slot = { x: part.x + x * part.w, y: part.y + y * part.h, w: w * part.w, h: h * part.h };
+      let room: Rect | undefined,
+        poor = Infinity;
+      for (const r of clearings(slot, clear, c.minW - 1e-6, c.minH - 1e-6)) {
+        const fault = misfit(c, r.w, r.h, area);
+        if (fault < poor) {
+          poor = fault;
+          room = r;
+        }
+      }
+      if (!room) break;
+      score += poor;
+      result.set(c.item, relative(room, W, H));
+    }
+    if (result.size === cells.length && score < least) {
+      least = score;
+      best = result;
+    }
+  }
+  return best;
 }

@@ -87,8 +87,9 @@ try {
     assert.equal(await eyelid(), '1', 'he does not mind the pointer');
     await p.mouse.down();
     for (let i = 0; i < 24; i++) await p.mouse.move(x + 8 * Math.sin(i), y + 2 * Math.cos(i), { steps: 3 });
-    await p.waitForTimeout(600);
-    assert.equal(await eyelid(), '0', 'his eyes close under a hand');
+    // His eyes close under a hand. They open again soon after it stops moving, so look for the moment.
+    await p.waitForFunction((n) => n.getAttribute('opacity') === '0',
+      await trooper.locator('[id$="-catchlight-near"]').first().elementHandle(), { timeout: 3000 });
     await shot(p, 'petting');
     await p.mouse.up();
     await p.waitForTimeout(100);
