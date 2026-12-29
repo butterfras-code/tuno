@@ -247,8 +247,8 @@ try {
         await oldNote.waitForElementState('hidden');
       }
       await button(page,'Finish').click();
-      await page.locator('.practice-result-details summary').click();
-      assert.match(await page.locator('.practice-result-details').innerText(),/Low 2 on D.*2 reminders.*twice/);
+      await page.locator('.practice-results:visible .practice-result-details summary').click();
+      assert.match(await page.locator('.practice-results:visible .practice-result-details').innerText(),/Low 2 on D.*2 reminders.*twice/);
       await page.context().close();
     }),
     scene('changing input in the middle of a round', async () => {

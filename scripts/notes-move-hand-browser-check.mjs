@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { adjustHand, handFits, handPage, handSizes, spots } from './hand-stage-helpers.mjs';
+import { captureRange } from '../src/apps/tunotes/sharing.ts';
+import { presets } from '../src/apps/tunotes/domain/presets.ts';
 import { hostBuild } from './test-host.mjs';
 
 // "Fit my hand" in the middle of every activity with fingering pads. The hand decides where the pads go, the activity
@@ -38,10 +40,9 @@ scene('Setup fits the selected instrument before starting', 'tablet', async h =>
 
 // ---- Practice
 const practice = async h => {
-  // Starting this round commits the range. Avoid a throwaway round and
-  // a second Finish transition while testing calibration and reload.
   const { page } = h;
-  await h.choose({commit:false});
+  // Violin starts from its stored range so reload actually tests restoration.
+  if (h.instrument !== 'violin') await h.choose();
   await page.locator('#notes-practice .start-split-main').click();
   await page.locator('.practice-play:visible, .preview-start:visible').first().waitFor(); if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
   await page.locator('.practice-play :is(.fingering-input[data-docked],.string-input[data-docked] .string-attack)').first().waitFor(); await h.frames();
@@ -131,7 +132,11 @@ for (const size of ['phone320', 'fold', 'wide', 'tall','tablet']) scene('Practic
   await fit(); await act('Reset'); await act('Next'); await act('Reset'); await act('Cancel'); await h.frames();
   close(await pads(playing), shown);
   await h.page.reload(); await practice(h); close(await pads(playing), shown);
-}, { instrument: 'violin' });
+}, { instrument:'violin', stored:{
+  'tunotes:instrument-ranges:v1': JSON.stringify(['violin-starter']),
+  'tunotes:class-personal-range': JSON.stringify(captureRange(presets.find(p => p.id === 'violin-starter'),false,true)),
+  'tunotes:fingering-warm-up': 'seen',
+} });
 scene('Practice, Swap', 'tall', async h => { await practice(h); const preview = await h.place(); await h.tap('Swap 1 and 3'); await h.wait(100); const swapped = await h.pads('.hand-valve'); close(swapped, [...preview].reverse()); await h.done(); close(await h.valves(), swapped); });
 scene('Practice, Cancel and Back change nothing', 'tall', async h => {
   await practice(h); const before = await h.valves(); await h.place(); await h.done('Cancel'); close(await h.valves(), before); assert.deepEqual(await handFits(h.page), []);
