@@ -12,6 +12,7 @@ export function metronome(draw?: Beat): {
     index: number | null,
     mode: 'bounce' | 'sides' | 'edges',
     fraction: number,
+    barEdge?: 'first' | 'last',
   ): void;
   reset(): void;
 };

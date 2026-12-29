@@ -12,7 +12,7 @@ const stills = new Map<string, string>();
 // actor() makes the uno- prefix private to each mounted drawing, even across simultaneous lanes.
 export function pair(family: Family, scene: string, options: SquirrelOptions, props = '') {
   const key = options.still && !options.blink && !options.transition && options.act !== 'pitch' && options.act !== 'beat'
-    ? scene + '/' + options.act : undefined;
+    ? scene + '/' + options.act + (options.huddle ? '/huddle' : '') : undefined;
   let svg = key && stills.get(key);
   if (!svg) {
     svg = squirrels({ family, who: 'pair', crop: 'full', prefix: 'uno-pair-', ...options })
@@ -69,11 +69,12 @@ function startFrom(from: Pose, visible: Pose) {
 const smile = 720; // Both bounces of delight, through the landing.
 const listen: NonNullable<Companion['listen']> = (pose, { hearing, cents, amount }) => {
   const current = pose as PairPose;
+  if (current.act === 'expectant') return { ...current, huddle: true };
   if (!amount || (current.act !== 'idle' && current.act !== 'listen')) return pose;
   // The tuner's stabilized wag, beg and catch cues own recognition, anticipation and the high five.
   const act = current.act === 'listen' ? 'agree' : hearing ? 'pitch' : 'listen';
   const transition = amount < 1 ? { from: sample(current), progress: amount } : current.transition;
-  return { ...current, act, transition, cents: Math.min(50, Math.max(-50, cents)) };
+  return { ...current, act, huddle: true, transition, cents: Math.min(50, Math.max(-50, cents)) };
 };
 
 const perform: Companion['perform'] = ({ value, from, duration, lead, contact, reward, carry, long, tuner, lean }) => {
@@ -150,18 +151,18 @@ function companion(family: Family): Companion {
     biteMatrix, ...toss(biteMatrix, 170, [-80, 200]),
     listen,
     picture(pose) {
-      const { act, time, still, cents = 0, blink, transition } = pose as PairPose;
-      return pair(family, scene, { act, time, still, cents, blink, transition }, reward(pose.treat[3] ? goal(pose) : [0, 0], pose.treat));
+      const { act, time, still, huddle, cents = 0, blink, transition } = pose as PairPose;
+      return pair(family, scene, { act, time, still, huddle, cents, blink, transition }, reward(pose.treat[3] ? goal(pose) : [0, 0], pose.treat));
     },
   };
 }
 
 // Reduced motion defaults to edges. A student can still explicitly select a beat visualization.
-export function pulseOptions({ playing, mode = 'bounce', fraction = 0, accent = 0, index = 0,
+export function pulseOptions({ playing, mode = 'bounce', fraction = 0, accent = 0, index = 0, barEdge,
   tap = 0, look = 0, dial = 0, blink = 0, still = false }: NonNullable<Parameters<Beat>[0]> = {}): SquirrelOptions {
   const face = still ? {} : { ...blink && { blink }, ...look && dial && { dial } };
   if (playing && mode !== 'edges')
-    return { act: 'beat', index, fraction, accent, mode, still, tap: still ? 0 : tap, look: still ? 0 : look, ...face };
+    return { act: 'beat', index, fraction, accent, mode, still, ...barEdge && { barEdge }, tap: still ? 0 : tap, look: still ? 0 : look, ...face };
   // tap and look are the host's eased gestures. Keep them on the same feet as the resting pose.
   if (!still && (tap || look || blink)) return { act: 'front', tap, look, ...face };
   return { act: 'front', still: true };

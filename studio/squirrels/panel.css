@@ -92,6 +92,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(352px, 30vw, 4
   background: url('../../src/official/watch/booth/oak.svg') center bottom / max(100%, 141cqh) 100% no-repeat;
   z-index: -1;
 }
+/* The snare sits in front of both sets of feet. Bring the bough closer
+   to the viewer so the back of its top plane reaches their heels. */
+#stage.drumming::before { background-size: max(100%, 164cqh) 155%; }
 #stage.dark { background: #1b333d; }
 #stage.dark::before, #stage.dark .broadcast-set::before { filter: brightness(.52) saturate(.64) hue-rotate(84deg); opacity: .75; }
 #stage:has(.broadcast-set:not([hidden]))::before { display: none; }

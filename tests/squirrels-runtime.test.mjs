@@ -57,6 +57,36 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
     assert.deepEqual([...acts], ['pitch', 'agree', 'expectant', 'highFive', 'delight']);
   });
 
+  test(`${family}: the pair watches the needle cheek to cheek until the catch`, () => {
+    const seen = drawings();
+    for (const still of [false, true]) {
+      for (const value of ['rest', 'wag', 'beg']) {
+        const at = cents => buddy.listen({ ...buddy.state(value), still }, { amount: 1, cents, hearing: true });
+        for (const cents of [-50, 0, 50]) {
+          const pose = at(cents);
+          const svg = draw(pose);
+          seen.see(svg, value + cents);
+          assert.ok(svg.includes('/huddle"'));
+          assert.equal(svg.match(/data-part="head"/g).length, 2);
+          assert.ok(!svg.includes('data-part="arm-') && !svg.includes('data-part="leg-'));
+          const { steph, carl } = anchors(pose);
+          assert.ok(steph.nose[0] < carl.nose[0]);
+        }
+        if (value === 'rest') {
+          const flat = sample(at(-50)), sharp = sample(at(50));
+          assert.ok(flat.steph.face.gaze[0] < sharp.steph.face.gaze[0]);
+          assert.ok(flat.carl.face.gaze[0] > sharp.carl.face.gaze[0]);
+        }
+      }
+    }
+    const lean = { amount: 1, hearing: true, cents: 0 };
+    const catchIt = buddy.perform({ ...call, value: 'catch', from: buddy.state('beg'), tuner: true, lean });
+    for (let t = 16; t <= 480; t += 16) seen.see(draw(catchIt.at(t).pose), 'catch ' + t);
+    const contact = draw(catchIt.at(catchIt.contact).pose);
+    assert.ok(contact.includes('data-part="paw-far"') && !contact.includes('/huddle"'));
+    assert.ok(draw(buddy.state('idle')).includes('data-part="tail"'));
+  });
+
   test(`${family}: catches honor both tuNotes deadlines, preview ownership and interruptions`, () => {
     const score = buddy.perform({ ...call, value: 'catch', contact: 333, reward: { duration: 450, marker: {} } });
     const preview = buddy.perform({ ...call, value: 'catch', contact: 750, reward: { duration: 750 } });
@@ -110,6 +140,9 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
     assert.deepEqual(pulseOptions({ ...pulse, mode: 'sides', fraction: .5, tap: .75 }),
       { act: 'beat', still: false, mode: 'sides', index: 3, fraction: .5, accent: 1, tap: .75, look: 0 });
     assert.equal(down, beat(pulse));
+    const clap = { ...pulse, barEdge: 'first', mode: 'sides', accent: 0 };
+    assert.equal(pulseOptions(clap).barEdge, 'first');
+    assert.ok(beat(clap) !== beat({ ...clap, barEdge: undefined }));
     const quiet = pulseOptions({ ...pulse, still: true, tap: .8, look: .5 });
     assert.deepEqual(quiet, { act: 'beat', still: true, mode: 'bounce', index: 3, fraction: 0, accent: 1, tap: 0, look: 0 });
     const edges = { ...pulse, mode: 'edges', still: true };

@@ -137,7 +137,7 @@ export function beatDog(who:()=>Buddy=getBuddy){
      }
      uno?.accent(strength);
    },
-   tail(angle:number,playing:boolean,index:number|null,mode:'bounce'|'sides'|'edges',fraction:number){
+   tail(angle:number,playing:boolean,index:number|null,mode:'bounce'|'sides'|'edges',fraction:number,barEdge?:'first'|'last'){
      node.classList.toggle('uno-playing',playing);
      node.classList.toggle('uno-tail-motion',mode!=='edges');
      const sides=mode==='sides'&&playing;
@@ -147,7 +147,7 @@ export function beatDog(who:()=>Buddy=getBuddy){
        if(!settling)lastBeat=(index??0)+fraction;
        return percy(lastBeat,Number(!settling),sides,settling&&reduced.matches);
      }
-     uno?.pulse(angle,playing,index,mode,fraction);
+     uno?.pulse(angle,playing,index,mode,fraction,barEdge);
    },
    dispose(){stopIdle?.();stopBuddy();stopTheme();reset();uno?.dispose();reduced.removeEventListener('change',reset)}
  };

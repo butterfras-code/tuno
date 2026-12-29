@@ -9,7 +9,7 @@ import { introductions, cueTimes } from '../../src/official/watch/booth/cues.ts'
 import { makeBooth } from '../../src/official/watch/booth/scene.ts';
 import { motion } from '../characters/clock.js';
 import { mountFeedback } from '../feedback/index.js';
-import { celebrate, onDuty, practiceDrawing, sustained, sustainedDuration } from './practice.js';
+import { celebrate, onDuty, practiceDrawing, sustained, sustainedDuration, withNeedle } from './practice.js';
 import { drawGallery, galleryNames, svgImage } from './gallery.js';
 import { icon } from './icons.js';
 
@@ -38,8 +38,8 @@ const hints = {
   highFive: 'Standard celebration · Use the arrows to check the paws.',
   chestBump: 'Super celebration · Slow down the landing with the speed menu.',
   sustain: 'A steady note earns a high five after 2.5 seconds.',
-  pitch: 'The slider moves from flat through center to sharp.',
-  beat: 'Four beats to the bar. The first beat is accented.',
+  pitch: 'Move the needle. Watch their eyes when they find the center.',
+  beat: 'Sway together or pat knees on beats two, three and four. High five on one.',
   drum: 'One stick each. Adjust the tempo to change their stroke rate.',
   crew: 'Four tools, one for each building project.',
   lineup: 'The six practice buddies in the selected style.',
@@ -68,6 +68,8 @@ pressed($('dark'), qs.get('light') === 'dark');
 pressed($('joints'), qs.get('joints') === '1');
 $('tempo').min = LIMITS.tempo.min;
 $('tempo').max = LIMITS.tempo.max;
+if (qs.has('cents')) $('pitch').value = qs.get('cents');
+if (qs.has('bpm')) $('tempo').value = qs.get('bpm');
 let family = read('family', ['classic', 'storybook'], 'storybook');
 let who = read('who', ['steph', 'carl', 'pair'], 'pair');
 let crop = read('crop', ['icon', 'portrait', 'full'], 'full');
@@ -115,14 +117,17 @@ function pose() {
     construction: isOn('joints') && !working(), still, ink: isOn('ink') && !working(),
     cents: Number($('pitch').value), index,
     ...act === 'sustain' && sustained(age, still),
-    ...act === 'beat' && pulseOptions({ playing: true, mode: pattern, still, index, fraction: beat - index, accent: index % 4 ? .3 : 1 }),
+    ...act === 'beat' && pulseOptions({ playing: true, mode: pattern, still, index, fraction: beat - index,
+      barEdge: index % 4 === 0 ? 'first' : index % 4 === 3 ? 'last' : undefined, accent: index % 4 ? 0 : 1 }),
   };
 }
 function picture(options) {
   if (working()) return onDuty(options, beatMs());
   if (act === 'sustain' && !options.construction && !options.ink && who === 'pair')
     return practiceDrawing(family, options);
-  return squirrels(options);
+  const svg = squirrels(options);
+  return options.act === 'pitch' && who === 'pair' && crop === 'full'
+    ? withNeedle(svg, options.cents, options.ink) : svg;
 }
 function draw() {
   const options = pose();
@@ -202,6 +207,8 @@ function updateUrl() {
   if (isOn('dark')) params.set('light', 'dark');
   if (isOn('joints')) params.set('joints', '1');
   if (pattern !== 'bounce') params.set('pattern', pattern);
+  if (act === 'pitch' && $('pitch').value !== '0') params.set('cents', $('pitch').value);
+  if (['beat', 'drum'].includes(act) && $('tempo').value !== '96') params.set('bpm', $('tempo').value);
   if (page !== 'acts') params.set('page', page);
   if (act === 'broadcast') params.set('intro', intro);
   else {
@@ -215,6 +222,7 @@ function updateUrl() {
 function paint() {
   const air = act === 'broadcast', still = frozen();
   stage.dataset.family = family;
+  stage.classList.toggle('drumming', !gallery && act === 'drum');
   stage.classList.toggle('ink', !air && !working() && !gallery && isOn('ink'));
   stage.classList.toggle('bones', !working() && !gallery && isOn('joints'));
   stage.classList.toggle('dark', isOn('dark'));
@@ -332,6 +340,7 @@ $('tempo').oninput = () => {
   $('bpm').textContent = $('tempo').value + ' BPM';
   draw();
 };
+$('pitch').onchange = $('tempo').onchange = updateUrl;
 $('down').onclick = () => choose('beat');
 for (const id of ['standard', 'super']) $(id).onclick = () => {
   if (closeToast) return;
@@ -351,7 +360,7 @@ function reviewView() {
     !gallery && crop !== 'full' && crop,
     act === 'pitch' && $('offset').textContent,
     ['beat','drum'].includes(act) && $('bpm').textContent,
-    act === 'beat' && pattern,
+    act === 'beat' && (pattern === 'sides' ? 'Patty-cake' : 'Sway'),
     act === 'broadcast' && !isOn('phones') && 'Headsets off',
     stage.classList.contains('bones') && 'Anatomy',
     stage.classList.contains('ink') && 'Line art',

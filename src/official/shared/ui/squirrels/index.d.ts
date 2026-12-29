@@ -12,17 +12,21 @@ export interface SquirrelOptions {
   still?: boolean;
   /** Blend out of a single interrupted frame. No host timers or earlier performances are retained. */
   transition?: { from: SquirrelFrame; progress: number };
-  /** Keep the chest bump's arm layers mounted during its opening and recovery. */
+  /** Keep the chest bump's acorn layers mounted during its opening and recovery. */
   jumpLayers?: boolean;
   /** Keep the paws and hat rests planted while the faces act. */
   working?: 'crew' | 'drum';
+  /** Follow the needle together with just the two heads in frame. */
+  huddle?: boolean;
   /** A blink supplied by a host when holding a pose. */
   blink?: number;
   /** -50 to 50, for `pitch`. */
   cents?: number;
   /** 0 on the beat, up to 1, for `beat`. */
   fraction?: number;
-  /** 0 to 1, where 1 is the downbeat. */
+  /** The first or last beat of a measured bar. Free pulse has neither. */
+  barEdge?: 'first' | 'last';
+  /** 0 to 1, the current strength of the accent gesture. */
   accent?: number;
   index?: number;
   mode?: 'bounce' | 'sides';

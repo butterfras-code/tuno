@@ -49,6 +49,11 @@ function frames(act, times) {
 }
 for (const [act, times] of Object.entries(sheets)) await sheet(act, frames(act, times));
 await sheet('poses', moods.map(act => ({ act, still: true, headphones: act === 'broadcast', label: act })));
+const bar = [0, 92, 210, 355, 625, 938, 1250, 1563, 1875, 2188, 2335, 2470];
+await sheet('patty-cake', frames('beat', bar).map(frame => ({
+  ...frame, mode: 'sides', barEdge: frame.index === 0 ? 'first' : frame.index === 3 ? 'last' : undefined,
+  label: 'Beat ' + (frame.index + 1) + ' · ' + frame.label,
+})));
 await sheet('tuner', [-50, -30, -10, -3, 0, 8, 24, 50].map(cents => ({ act: 'pitch', cents, label: cents + ' cents' })));
 await sheet('construction', frames('chestBump', [0, 820, 1040, 1320, 1400, 1740, 1890, 2400]).map(f => ({ ...f, construction: true })), 2, 620);
 if (dense) {

@@ -21,13 +21,14 @@ export function petTempo(store: PracticeStore, audio: AudioController) {
   node.append(dog.node, head, body);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const motions = ['bounce', 'sides', 'edges'] as const;
-  const labels = { bounce: 'Vertical wag', sides: 'Horizontal wag', edges: 'Green edges' };
+  const solo = { bounce: 'Vertical wag', sides: 'Horizontal wag', edges: 'Green edges' };
   let motion: typeof motions[number] = reduced.matches ? 'edges' : 'bounce';
   let chosen = false;
   let looking = false;
   let lastTap: { time: number; x: number; y: number } | undefined;
   let contact: { id: number; x: number; y: number; moved: boolean } | undefined;
   const updateMotion = () => {
+    const labels = { bounce: buddyForm(solo.bounce, 'Sway'), sides: buddyForm(solo.sides, 'Patty-cake'), edges: solo.edges };
     node.dataset.tailMotion = motion;
     body.setAttribute('aria-label', `${labels[motion]}. ${switchLabel()} or press Enter or Space to switch visualization`);
   };
@@ -93,9 +94,9 @@ export function petTempo(store: PracticeStore, audio: AudioController) {
   document.addEventListener('visibilitychange', visibilityChanged);
   const unsubscribe = store.subscribe(state => { if (state.focus !== 'metronome' || !state.showUno) cancel(); });
   const untap = audio.onTap(() => { if (!looking && store.get().showUno && store.get().focus === 'metronome') dog.nod(); });
-  const unpulse = audio.onPulseFrame((angle, playing, index, accent, fraction) => {
+  const unpulse = audio.onPulseFrame((angle, playing, index, accent, fraction, barEdge) => {
     dog.accent(motion === 'edges' ? 0 : accent);
-    dog.tail(angle,playing,index,motion,fraction);
+    dog.tail(angle,playing,index,motion,fraction,barEdge);
     const side = index === null ? '' : index % 2 === 0 ? 'left' : 'right';
     if (node.dataset.beat !== side) node.dataset.beat = side;
   });

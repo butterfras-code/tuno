@@ -150,6 +150,8 @@ export type Beat = ((pulse?: {
   index?: number;
   fraction?: number;
   mode?: 'bounce' | 'sides' | 'edges';
+  /** Omitted in the middle of a bar and throughout free pulse. */
+  barEdge?: 'first' | 'last';
   accent?: number;
   tap?: number;
   look?: number;

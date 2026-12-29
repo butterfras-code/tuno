@@ -90,6 +90,14 @@ Earlier project references include the squirrel badge, Eyes Up
 art, *Meanwhile Upstairs*, the two existing art families and Daisy’s drawing helpers.
 Keep the studies, photos and review sheets outside both builds and the source archive.
 
+In the December 29 revision, Justin annotated the Workshop frames, chose the
+cheek-to-cheek tuner pose and the Sway and Patty-cake motions, and supplied
+Gemini’s written suggestions on anatomy and silhouette. Codex redrew the skulls,
+ears, eyes, tails, forepaws and seated legs in the editable vectors, revised
+the choreography and changed the view from the oak to look down on the yard.
+The Workshop dial is original SVG. The marked screenshots remain private
+review material. No new third-party artwork or license terms were added.
+
 Posture, face, paw and movement references only, with no tracing or embedded photos:
 [Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
 [Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),

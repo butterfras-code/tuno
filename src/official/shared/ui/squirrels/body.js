@@ -1,11 +1,11 @@
 // The body under the coat. `solve` places every joint, and both the artwork and the construction overlay are drawn from it.
 import { FORM } from './design.js';
-import { P, add, at, clamp, curve, dist, even, f1, ink, joint, mix, normals, poly, rad, shift, sweep, trace, turn } from './ink.js';
+import { P, add, clamp, curve, dist, f1, ink, joint, mix, normals, rad, armOutline, turn } from './ink.js';
 export const GROUND = 735;
 const pawAngle = ({ wrist, elbow }, bend) => Math.atan2(wrist[1] - elbow[1], wrist[0] - elbow[0]) + rad(bend ?? 0);
 // The prop clears the palm by the same distance in the grip and on the first frame of flight.
 function heldAcorn(wrist, angle, scale) {
-  return [add(wrist, turn([42, -4], angle), scale), angle * 180 / Math.PI + 70];
+  return [add(wrist, turn([42, -4], angle), scale), (angle * 180) / Math.PI + 70];
 }
 export function release(pose) {
   const limb = solve('steph', pose).limb.near;
@@ -25,9 +25,13 @@ export function solve(who, p) {
     on = (o, v) => add(o, turn(v, up)),
     neck = [mix(C[0], p.head[0], 0.6) - 5, mix(C[1], p.head[1], 0.6)],
     side = p.square ?? 0,
+    front = clamp((side - 0.4) / 0.6),
     broad = who === 'carl' ? 1.25 : 1,
-    shoulder = { near: on(C, [mix(-24, -42, side) * broad, 16]), far: on(C, [mix(36, 42, side) * (who === 'carl' ? 1.55 : 1), 15]) },
-    hip = { near: on(H, [mix(-8, -34, side) * broad, 2]), far: on(H, [mix(24, 34, side) * broad, 0]) },
+    shoulder = {
+      near: on(C, [mix(-24 - 15 * side, -32, front) * broad, 16 - 6 * front]),
+      far: on(C, [mix(mix(who === 'carl' ? 55.8 : 36, 39 * broad, side), 32 * broad, front), 15 - 5 * front]),
+    },
+    hip = { near: on(H, [mix(-6 - 8 * side, -22, front) * broad, 2]), far: on(H, [mix(22 - 8 * side, 22, front) * broad, 2 * front]) },
     limb = {};
   for (const s of ['near', 'far']) {
     const a = joint(shoulder[s], p[s].hand, F.humerus, F.ulna, (p[s].elbow ?? 1) < 0 ? -1 : 1);
@@ -49,166 +53,231 @@ export function solve(who, p) {
 export function parts(who, p, look) {
   const F = FORM[who],
     J = solve(who, p),
-    { C, id, light, flat, W } = look,
-    edge = (d, q, x, y, fill) => P(d + curve(shift(q, x, y)), fill, 'fill-rule="evenodd"'),
-    under = (q) => P(curve(shift(q, 1.2 * light, 1.6)), C.ink),
-    // Each outline is written once. Its line, coat and light all refer back to it.
-    use = (n, fill, extra = '') => `<use href="#${id}${n}-line" fill="${fill}"${extra && ' ' + extra}/>`,
-    line = (n) => use(n, C.ink, `stroke="${C.ink}" stroke-width="${f1(W * 2)}" transform="translate(${1.2 * light} 1.6)"`),
-    shaded = (n, q, hi, lo, fill = C.coat, lit = C.lit, shade = C.shade, more = '') => {
-      const d = curve(q);
-      if (flat && !more) return `<defs><path id="${id}${n}-line" d="${d}"/></defs>` + use(n, fill);
-      return `<clipPath id="${id}${n}"><path id="${id}${n}-line" d="${d}"/></clipPath>` + use(n, flat ? fill : lit) + `<g clip-path="url(#${id}${n})">` + (flat ? '' : use(n, fill, `transform="translate(${f1(hi * light)} ${f1(hi * 1.1)})"`)) + more + edge(d, q, -lo * light, -lo * 0.8, shade) + '</g>';
-    },
-    // Fingers and toes are round strokes.
-    digit = (p, w, fill, extra = '') => `<path d="M${p.map((v) => v.map(f1).join(' ')).join('L')}" fill="none" stroke="${fill}" stroke-width="${f1(w)}" stroke-linecap="round" stroke-linejoin="round"${extra && ' ' + extra}/>`,
-    digits = (l, w) => l.map((t) => digit(t, w + W * 1.8, C.ink, `transform="translate(${1.2 * light} 1.6)"`)).join('');
-  // ---- tail
+    { C, id, flat, W } = look,
+    outline = `stroke="${C.ink}" stroke-width="${W}" stroke-linejoin="round" stroke-linecap="round"`,
+    point = (v) => v.map(f1).join(' '),
+    // The shin narrows towards the heel, behind the folded haunch.
+    shin = (a, b) => {
+      const [r0, r1] = F.shin,
+        bow = 3;
+      const d = dist(a, b),
+        theta = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const pos = (x, y) => point(add(a, turn([x, y], theta)));
+      const line = `M${pos(0, -r0)} Q${pos(d * 0.48, -r0 + bow)} ${pos(d, -r1)} C${pos(d + 1.32 * r1, -r1)} ${pos(d + 1.32 * r1, r1)} ${pos(d, r1)} Q${pos(d * 0.44, r0 + bow)} ${pos(0, r0)}`;
+      return line + `C${pos(-1.32 * r0, r0)} ${pos(-1.32 * r0, -r0)} ${pos(0, -r0)}Z`;
+    };
+  // The brush follows the seven tail bones. Four long curves roll its tip
+  // forward and leave an opening under the curl, even without interior paint.
   const tail = (() => {
-    const N = 49,
-      q = even(trace(J.tail, false, 8), N),
-      nn = normals(q),
-      w = F.plume.map((v) => v * (p.puff ?? 1)),
-      // Locks of fur, each from its root to its tip as parts of the tail, and how far the tip stands off. No two neighbors match, and
-      // the two sides differ, so the edge flows instead of repeating.
-      LOCKS = who === 'carl'
-        ? [[[0, 0.2, 5], [0.15, 0.31, 13], [0.27, 0.53, 9], [0.47, 0.6, 17], [0.57, 0.82, 10], [0.77, 0.93, 16]], [[0.02, 0.27, 6], [0.22, 0.38, 14], [0.35, 0.66, 10], [0.6, 0.75, 16], [0.71, 0.95, 9]]]
-        : [[[0, 0.24, 4], [0.19, 0.36, 12], [0.32, 0.6, 8], [0.54, 0.7, 15], [0.66, 0.92, 9]], [[0.03, 0.18, 5], [0.15, 0.42, 9], [0.37, 0.5, 14], [0.47, 0.75, 8], [0.7, 0.88, 13]]],
-      place = (u, side, off) => {
-        const s = clamp(u) * (N - 1),
-          i = Math.min(N - 2, Math.floor(s)),
-          c = [mix(q[i][0], q[i + 1][0], s - i), mix(q[i][1], q[i + 1][1], s - i)];
-        return add(c, nn[i], side * off);
-      },
-      // Every lock follows the bend of the tail while it lifts away, then tucks under the next one.
-      shape = (k, long, late = 0) => {
-        const l = [1, -1].map((side, j) => LOCKS[j].map(([a, b, h]) => [0, 0.3, 0.6, 0.85, 1].map((t) => {
-          const u = mix(a + late * (1 - a), b + late * 0.5 * (1 - b), t);
-          return place(u, side, at(w, u) * k + h * long * t * t);
-        })));
-        const end = add(q[N - 1], [nn[N - 1][1], -nn[N - 1][0]], 30 * k),
-          tip = (side) => [place(0.9, side, at(w, 0.9) * k), place(0.97, side, at(w, 0.97) * k), end];
-        return [...l[0], tip(1), tip(-1).reverse(), ...l[1].reverse().map((r) => r.reverse())];
-      },
-      flow = (runs, x = 0, z = 0) => runs.map((r, i) => (i ? 'L' : 'M') + curve(shift(r, x, z), false).slice(1)).join('') + 'Z',
-      outer = shape(0.94, 1.1),
-      d = flow(outer),
-      inner = shape(0.68, 1.1, 0.05),
-      core = flat ? null : shape(0.28, 0.8, 0.12),
-      streak = (o, a, b, fill, width) => ink(q.slice(a, b).map((v, i) => add(v, nn[a + i], at(w, (a + i) / (N - 1)) * o)).filter((_, i, l) => i % 4 === 0 || i === l.length - 1), [0, width, width, 0], fill);
-    return `<g data-part="tail"><clipPath id="${id}tail"><path id="${id}tail-line" d="${d}"/></clipPath>` +
-      use('tail', C.ink, `stroke="${C.ink}" stroke-width="${W * 2}" stroke-linejoin="round" transform="translate(${1.2 * light} 1.6)"`) +
-      use('tail', C.fringe) + `<g clip-path="url(#${id}tail)">` + P(flow(inner), C.coat, look.lines) +
-      (flat ? '' : P(flow(core), C.core) + streak(0.52 * light, 5, 27, C.lit, 7) + streak(0.5 * light, 25, 42, C.lit, 6) +
-        streak(-0.55 * light, 9, 30, C.shade, 7) + streak(-0.5 * light, 28, 43, C.shade, 5) + streak(0.12, 10, 30, C.shade, 5)) +
-      P(d + flow(outer, -8 * light, -7), flat ? C.fringe : who === 'carl' ? C.wash : C.lit, 'fill-rule="evenodd"') + '</g></g>';
+    const t = J.tail,
+      size = (p.puff ?? 1) * (who === 'carl' ? 1.09 : 1);
+    const angle = Math.atan2(t[5][1] - t[3][1], t[5][0] - t[3][0]) + Math.PI / 2;
+    const at = (i, x = 0, y = 0) =>
+      add(t[i], turn([x, y], angle), size)
+        .map(f1)
+        .join(' ');
+    const d = `M${at(0, 20, 5)}
+      C${at(1, -28, 18)} ${at(3, -83, 20)} ${at(4, -69, -13)}
+      S${at(6, -91, -78)} ${at(6, -10, -70)}
+      C${at(6, 74, -62)} ${at(7, 57, -18)} ${at(7, 18, 0)}
+      Q${at(7, 1, 8)} ${at(7, -11, 3)}
+      C${at(7, 12, -37)} ${at(5, 28, -24)} ${at(5, 26, 10)}
+      C${at(5, 23, 72)} ${at(3, 64, -17)} ${at(2, 49, -41)}
+      C${at(2, 65, 2)} ${at(1, 23, -16)} ${at(0, 20, -20)}Z`.replace(/\s+/g, ' ');
+    const coat = who === 'carl' ? C.fringe : C.coat;
+    const inner = `M${at(0)} C${at(2, -9, 3)} ${at(4, -73, -24)} ${at(5, 1, -31)}
+      S${at(6, 44, -50)} ${at(7, 34, -32)}
+      Q${at(6, 14, -24)} ${at(5, 70, 13)}
+      C${at(4, 90, -2)} ${at(2, 58, -30)} ${at(0)}Z`.replace(/\s+/g, ' ');
+    const shade = `M${at(1, 23, -4)}C${at(2, -21, -35)} ${at(4, -22, -8)} ${at(5, 28, 16)}
+      C${at(4, 29, 2)} ${at(2, 51, -6)} ${at(1, 23, -4)}Z`.replace(/\s+/g, ' ');
+    const paint = flat
+      ? ''
+      : `<clipPath id="${id}tail"><path d="${d}"/></clipPath><g clip-path="url(#${id}tail)">` +
+        P(inner, who === 'carl' ? C.coat : C.shade) +
+        P(shade, C.core) +
+        ink(
+          [
+            [4, -59, -7],
+            [5, -29, -24],
+            [6, -27, -55],
+          ].map(([i, x, y]) => add(t[i], turn([x, y], angle), size)),
+          [0, 13, 0],
+          who === 'carl' ? C.cream : C.lit,
+        ) +
+        '</g>';
+    return `<g data-part="tail">` + P(d, flat ? C.coat : coat) + paint + P(d, 'none', `stroke="${C.ink}" stroke-width="${W}" stroke-linejoin="round"`) + '</g>';
   })();
-  // ---- trunk
+  // The flank and bib are long, continuous curves from the hip to the nape.
+  // The far shoulder lives behind these curves even when the wrist comes forward.
   const k = clamp(J.squash, 0.86, 1.14),
-    spine = trace([add(J.H, [0, 6]), J.mid, J.C, J.neck], false, 16),
-    L = F.back.map((v) => v * k),
-    R = F.belly.map((v) => v * k),
-    // The line runs from rump to neck, so its left-hand side is the back.
-    trunk = sweep(spine, R, L),
-    td = poly(trunk),
-    sn = normals(spine),
-    m = spine.length - 1,
-    along = (o, a = 0, b = 1) => spine.map((v, i) => add(v, sn[i], (o > 0 ? at(R, i / m) : at(L, i / m)) * o)).slice(Math.round(a * m), Math.round(b * m) + 1),
-    square = p.square ?? 0,
-    lo = mix(-0.06, -0.52, square),
-    hi = mix(1.2, 0.56, square),
-    // The pale front, with fur along the edge where it meets the coat.
-    rim = along(lo),
-    bib = 'M' + rim.map((v, i) => (i ? 'Q' + [mix(rim[i - 1][0], v[0], 0.5) - 9, mix(rim[i - 1][1], v[1], 0.5) + 2, v[0], v[1]].map(f1).join(' ') : v.map(f1).join(' '))).join('') + 'L' + along(hi).reverse().map((v) => v.map(f1).join(' ')).join('L') + 'Z',
-    trunkArt = line('trunk') + shaded('trunk', trunk, 8, 10, C.coat, C.lit, C.shade, P(bib, C.cream) + (look.lines ? P(curve(rim, false), 'none', look.lines) + P(curve(along(hi), false), 'none', look.lines + ` display="${square > 0.5 ? 'inline' : 'none'}"`) : '') + (flat ? '' : P(poly([...along(0.42).slice(0, -3), ...along(1.3).slice(0, -3).reverse()]), C.creamShade, `opacity="${f1((1 - square) * 7) / 10}"`))) +
-      // Chest fur below the chin.
-      ink([add(J.C, [6, -4]), add(J.C, [12, 12]), add(J.C, [8, 25])], [0, 5, 0], C.creamShade) + ink([add(J.C, [22, 6]), add(J.C, [27, 19]), add(J.C, [22, 30])], [0, 5, 0], C.creamShade);
-  // ---- hind limb. The heel is off the knee, and the long foot reaches forward from it.
+    square = p.square;
+  const spine = [add(J.H, [0, 6]), J.mid, J.C, J.neck];
+  const sn = normals(spine);
+  const along = (widths) => spine.map((v, i) => add(v, sn[i], widths[i] * k));
+  const back = along(F.back.map((x) => -x)),
+    front = along(F.belly);
+  const bottom = add(J.H, [0, Math.min(-J.H[1] - 8, F.back[0] * 0.78)]);
+  const trunk = curve([...back, ...front.slice().reverse(), bottom]);
+  const bib = curve([
+    add(bottom, [0, -3]),
+    ...along(F.belly.map((v, i) => v * mix([0.17, 0.08, 0.12, -0.16][i], -0.56, square))),
+    ...along(F.belly.map((v) => v * mix(1.4, 0.56, square))).reverse(),
+  ]);
+  const outside = `<clipPath id="${id}flank"><path clip-rule="evenodd" d="M-400 -700H400V200H-400Z${trunk}"/></clipPath>`;
+  const coat = `<use href="#${id}trunk-line" fill="${C.coat}"/>`;
+  const trunkArt =
+    outside +
+    `<clipPath id="${id}trunk"><path id="${id}trunk-line" d="${trunk}"/></clipPath>` +
+    coat +
+    `<g clip-path="url(#${id}trunk)">` +
+    (flat ? '' : P(curve([...back, ...back.map((v) => add(v, [22, 6])).reverse()]), C.shade)) +
+    P(bib, C.cream, look.lines) +
+    (flat ? '' : P(curve([add(J.neck, [-81, 20]), add(J.neck, [96, -4]), add(J.C, [50, 24]), add(J.C, [-20, 8])]), C.deep, 'opacity=".24"')) +
+    '</g>' +
+    P(trunk, 'none', outline);
+
+  // Fold a single round haunch over the shin. Keep the foot underneath it,
+  // with a straight weight-bearing edge. The toe clefts rise from that edge.
   const leg = (s) => {
-    const l = J.limb[s],
-      far = s === 'far',
-      fold = clamp(1 - (dist(l.hip, l.heel) - 40) / 100),
-      thigh = trace([add(l.hip, [12 * fold, -5]), [mix(l.hip[0], l.knee[0], 0.55), mix(l.hip[1], l.knee[1], 0.55)], l.knee], false, 17),
-      shin = trace([l.knee, [mix(l.knee[0], l.heel[0], 0.5), mix(l.knee[1], l.heel[1], 0.5)], l.heel], false, 17),
-      a = Math.atan2(l.toe[1] - l.heel[1], l.toe[0] - l.heel[0]),
-      size = who === 'carl' ? 1.12 : 1,
-      flex = rad(p[s].flex ?? 0),
-      ball = add(l.heel, [Math.cos(a), Math.sin(a)], dist(l.heel, l.toe) * 0.62),
-      foot = trace([l.heel, [mix(l.heel[0], ball[0], 0.5) + Math.sin(a) * 4, mix(l.heel[1], ball[1], 0.5) - Math.cos(a) * 4], ball], false, 8),
-      fr = [12, 13, 14].map((v) => v * size),
-      toes = [-1, 0, 1, 2].map((i) => {
-        const g = a + flex + i * 0.07 - 0.1,
-          b = add(ball, turn([(i === -1 ? -2 : 2), i * 5.2 - 4], a)),
-          e = add(b, [Math.cos(g), Math.sin(g)], (i === -1 || i === 2 ? 21 : 27) * size);
-        return [b, e];
-      }),
-      tr = 16 * size,
-      th = F.thigh.map((v, i) => v * mix(0.8, 1, fold) * (far ? 0.9 : 1) * [0.88, 1, 1][i]),
-      st = sweep(thigh, th),
-      ss = sweep(shin, F.shin),
-      sf = sweep(foot, fr),
-      paint = far ? [C.shade, C.coat, C.deep] : [C.coat, C.lit, C.shade];
-    return `<g data-part="leg-${s}">` + line('shin' + s) + line('foot' + s) + digits(toes, tr) +
-      shaded('shin' + s, ss, 3, 6, ...paint) + shaded('foot' + s, sf, 3, 5, C.paw, C.pawLit, C.deep) + toes.map((t) => digit(t, tr, C.paw) + (flat ? '' : digit([add(t[0], [6, -3]), add(t[1], [0, -3])], 3, C.pawLit))).join('') +
-      toes.slice(0, 3).map((t) => digit([add(t[0], turn([9, 5], a)), add(t[1], turn([3, 4], a))], 2.4, C.ink)).join('') +
-      under(sweep(thigh, th, th, look.lines ? [W, W] : [-2, W, W])) + shaded('thigh' + s, st, 7, 9, ...paint, far || flat ? '' : ink([add(l.knee, [-26, -14]), add(l.knee, [-9, -17]), add(l.knee, [4, -10])], [0, 6, 0], C.lit)) + '</g>';
+    const { hip, knee, heel, toe } = J.limb[s];
+    const far = s === 'far',
+      left = !far && square > 0.7;
+    const base = far && square < 0.7 ? C.shade : C.coat;
+    const size = who === 'carl' ? 1.12 : 1;
+    const fold = clamp((165 - dist(hip, heel)) / 110);
+    const legAngle = Math.atan2(knee[1] - hip[1], knee[0] - hip[0]);
+    const L = F.femur,
+      r = size * mix(0.69, 1, fold) * (far ? 0.89 : 1);
+    const a = (u, v) => point(add(hip, turn([u, v * r], legAngle)));
+    const q = (u, v) => point([u * (left ? -1 : 1) * size, v * size]);
+    const frontal = square > 0.7;
+    const thigh = frontal
+      ? `M${q(36, -85)} C${q(57, -117)} ${q(106, -121)} ${q(111, -80)} Q${q(115, -48)} ${q(63, -17)}`
+      : `M${a(-24, -28)} C${a(5, -62)} ${a(L + 20, -60)} ${a(L + 25, -8)} C${a(L + 29, 34)} ${a(13, 59)} ${a(-27, 40)}`;
+    const edge = frontal ? ` Q${q(7, -8)} ${q(36, -85)}` : ` Q${a(-64, 23)} ${a(-24, -28)}`;
+    const shade = frontal
+      ? `M${q(111, -80)} Q${q(115, -48)} ${q(63, -17)} L${q(33, -18)} Q${q(104, -53)} ${q(111, -80)}Z`
+      : `M${a(L + 25, -8)} C${a(L + 29, 34)} ${a(13, 59)} ${a(-27, 40)} Q${a(53, 44)} ${a(L + 25, -8)}Z`;
+    const shine = frontal
+      ? `M${q(39, -78)} Q${q(57, -106)} ${q(85, -102)} Q${q(67, -101)} ${q(39, -78)}Z`
+      : `M${a(-4, -44)} Q${a(60, -72)} ${a(86, -34)} Q${a(38, -56)} ${a(-4, -44)}Z`;
+    const hipArt =
+      P(thigh + edge + 'Z', base) +
+      (flat ? '' : `<g opacity="${far && !frontal ? 0 : 1}">` + P(shade, C.shade) + P(shine, C.lit) + '</g>') +
+      P(thigh, 'none', outline) +
+      P(`M${frontal ? q(63, -17) : a(-27, 40)}${edge}`, 'none', outline + ` clip-path="url(#${id}flank)" opacity="${frontal ? 0 : 1}"`);
+    // x points from heel through the toes, -y is the top of the foot.
+    const angle = Math.atan2(toe[1] - heel[1], toe[0] - heel[0]),
+      sizeX = dist(heel, toe) / 76;
+    const foot =
+      `<g transform="translate(${point(heel)}) rotate(${f1((angle * 180) / Math.PI)}) scale(${f1(100 * sizeX) / 100} ${(left ? -1 : 1) * size})">` +
+      P('M-9 -12 Q-1 -22 15 -14 Q29 -6 54 -9 Q74 -13 82 -1 C89 12 77 12 70 12 H1 Q-21 12 -9 -12Z', far && square < 0.7 ? C.shade : C.paw, outline) +
+      (flat ? '' : P('M-6 -5Q5 9 33 7L70 8Q79 9 81 5Q78 12 67 11H-1Q-12 8 -6 -5Z', C.deep, 'opacity=".5"')) +
+      P('M74 12Q76 3 69 -2 M63 12Q65 4 59 0 M52 12Q54 7 50 3', 'none', `stroke="${C.ink}" stroke-width="2.5" stroke-linecap="round"`) +
+      '</g>';
+    return (
+      `<g data-part="leg-${s}" id="${id}leg-${s}">` +
+      P(shin(knee, heel), far ? C.deep : C.shade, outline + ` opacity="${f1(1 - clamp((square - 0.45) * 2))}"`) +
+      hipArt +
+      foot +
+      '</g>'
+    );
   };
-  // ---- forelimb. Four fingers and a thumb pad.
-  const arm = (s, layer = '') => {
+
+  const arm = (s) => {
     const l = J.limb[s],
       far = s === 'far',
-      h = p[s],
-      A = F.arm.map((v) => v * (far ? 0.92 : 1)),
-      q = trace([l.shoulder, [mix(l.shoulder[0], l.elbow[0], 0.5), mix(l.shoulder[1], l.elbow[1], 0.5)], l.elbow], false, 16),
-      f = trace([l.elbow, [mix(l.elbow[0], l.wrist[0], 0.5), mix(l.elbow[1], l.wrist[1], 0.5)], l.wrist], false, 16),
-      up = [A[0], mix(A[0], A[1], 0.6), A[1]],
-      lo = [A[1], A[2], A[3]],
-      a = pawAngle(l, h.bend),
-      z = F.paw,
-      palm = trace([l.wrist, add(l.wrist, [Math.cos(a), Math.sin(a)], 15 * z)], false, 12),
-      pr = [11 * z, 13.5 * z],
-      curl = h.curl ?? 0.6,
-      fan = h.fan ?? 0.12,
-      // A prop in this paw carries the four fingers in front of its handle. Otherwise, slim toes of four lengths. The outer ones start further back, and curling tucks each tip over.
-      fingers = far && look.grip ? [] : [-1.5, -0.5, 0.5, 1.5].map((i, n) => {
-        const b = add(palm.at(-1), turn([6 - Math.abs(i) * 4, i * 6.9], a), z),
-          g = a + i * fan * 1.5 + curl * 0.35,
-          long = [15, 22, 24, 17][n] * z * mix(1, 0.5, curl),
-          m = add(b, [Math.cos(g), Math.sin(g)], long * 0.58),
-          h = g + mix(0.12, 0.95, curl);
-        return [b, m, add(m, [Math.cos(h), Math.sin(h)], long * 0.5)];
-      }),
-      tb = add(l.wrist, turn([7, -9.5 * (h.thumb ?? 1)], a), z),
-      tg = a - (h.thumb ?? 1) * mix(0.35, 0.8, clamp(fan * 2)),
-      thumb = [tb, add(tb, [Math.cos(tg), Math.sin(tg)], 7 * z)],
-      fr = 11 * z,
-      all = [...fingers, thumb],
-      uq = sweep(q, up),
-      fq = sweep(f, lo),
-      pq = sweep(palm, pr),
-      nut = (h.acorn ?? 0) > 0.5 ? acorn(...heldAcorn(l.wrist, a, z), true, look.lines, 1.45) : (look.lines ? blankInk : blank),
-      paint = far ? [flat ? C.shade : C.coat, C.coat, C.shade] : [C.coat, C.lit, C.shade];
-    return `<g data-part="arm-${s}">` + under(sweep(q, up, up, look.lines ? [W, W] : [-6, W * 0.7, W])) + nut + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
-      shaded(layer + 'upper' + s, uq, 4, 6, ...paint) + shaded(layer + 'fore' + s, fq, 0, 6, ...paint) + `<defs><path id="${id}${layer}palm${s}-line" d="${curve(pq)}"/></defs>` + use(layer + 'palm' + s, C.paw) + all.map((t) => digit(t, fr, C.paw)).join('') + (flat ? '' : fingers.map((t) => digit([add(t[0], turn([-1, -1.5], a)), add(t[1], turn([0, -1], a))], 2.8, C.pawLit)).join('')) +
-      fingers.slice(1).map((t, i) => digit([add(t[0], turn([-1, -3.4], a)), [mix(fingers[i][1][0], t[1][0], 0.5), mix(fingers[i][1][1], t[1][1], 0.5)]], 2.2, C.ink)).join('') + '</g>';
+      h = p[s];
+    const [upper, elbow, wrist] = F.arm.map((v) => v * (far ? 0.93 : 1));
+    // Ease the point of the elbow into a soft bend, using two arcs over
+    // the joint. The open end runs under the coat at the shoulder.
+    const elbowIn = l.elbow.map((v, i) => 0.73 * v + 0.27 * l.shoulder[i]);
+    const elbowOut = l.elbow.map((v, i) => 0.73 * v + 0.27 * l.wrist[i]);
+    const line = [l.shoulder, elbowIn, l.elbow.map((v, i) => 0.5 * v + 0.25 * (elbowIn[i] + elbowOut[i])), elbowOut, l.wrist];
+    const { seam, solid } = armOutline(line, [upper, elbow + 2, elbow, elbow - 1, wrist], h.elbow < 0 ? -1 : 1);
+    const fill = far && square < 0.7 ? C.shade : C.coat;
+    const a = pawAngle(l, h.bend),
+      z = F.paw;
+    const nut = h.acorn > 0.5 ? acorn(...heldAcorn(l.wrist, a, z), true, look.lines, 1.45) : look.lines ? blankInk : blank;
+    const hand = digits(h, far && look.grip, C, W, flat, id + 'palm' + s + '-line');
+
+    return (
+      `<g data-part="arm-${s}" id="${id}arm-${s}">` +
+      nut +
+      P(solid, fill) +
+      P(far && square < 0.7 ? solid : seam, 'none', outline) +
+      `<g data-part="paw-${s}" transform="translate(${point(l.wrist)}) rotate(${f1((a * 180) / Math.PI)}) scale(${z})">${hand}</g></g>`
+    );
   };
   return { J, tail, trunk: trunkArt, leg, arm };
 }
 
+// Four slim digits, each with a rounded tip. The gaps run to open air.
+// A tool gets a separate grip on top of the handle in the host's drawing.
+function digits(h, hold, C, W, flat, id) {
+  const curl = h.curl ?? 0.6,
+    fan = h.fan ?? 0.12;
+  const line = `stroke="${C.ink}" stroke-width="${f1(W * 0.77)}" stroke-linejoin="round" stroke-linecap="round"`;
+  const thumb = 'M3 -7q4 -8 10 -6q4 3 0 7';
+  const finger = (i) => {
+    const s = i - 1.5;
+    const x = 9 - Math.abs(s) * 1.8,
+      y = s * 5.9;
+    const length = [18, 24, 25, 19][i] * mix(1, 0.61, curl);
+    const point = (dx, dy) =>
+      add([x, y], turn([dx, dy], fan * s * 1.45))
+        .map(f1)
+        .join(' ');
+    const v = 5 * curl,
+      d = `M${point(0, -3.4)}Q${point(length * 0.8, -4.7)} ${point(length + 2, v - 3)}Q${point(length + 6, v)} ${point(length + 1, v + 3)}Q${point(length * 0.55, 2.5)} ${point(0, 3.5)}Z`;
+    return P(d, C.paw, line);
+  };
+  const palm = 'M-4 -9 Q5 -13 15 -11 Q23 0 14 11 Q4 14 -4 9Z';
+  return (
+    P(thumb, C.paw, line) +
+    `<defs>${P(palm, 'inherit', `id="${id}"`)}</defs><use href="#${id}" fill="${C.paw}" ${line}/>` +
+    (hold ? '' : [3, 2, 1, 0].map(finger).join('')) +
+    `<use href="#${id}" fill="${C.paw}"/>` +
+    (flat ? '' : P('M-3 -7 Q4 -11 12 -7 Q6 -8 3 -2Z', C.pawLit))
+  );
+}
 /** The skeleton of one pose, from the joints the coat is drawn over. Each mark is named for the overlay in the workshop. */
 export function bones(who, p, scale) {
   const J = solve(who, p),
     F = FORM[who],
     dot = (n, [x, y], r = 6) => `<circle data-anchor="${n}" cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#fff" stroke="#0b6bd3" stroke-width="3"/>`,
-    bone = (l, c) => `<path d="M${l.map((v) => v.map(f1).join(' ')).join('L')}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
-    limbs = ['far', 'near'].map((s) => {
-      const l = J.limb[s],
-        c = s === 'near' ? '#e2366f' : '#f08a24';
-      return bone([l.shoulder, l.elbow, l.wrist], c) + bone([l.hip, l.knee, l.heel, l.toe], c) + ['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'heel', 'toe'].map((n) => dot(s + '-' + n, l[n])).join('');
-    }).join('');
-  return `<g data-part="construction"><ellipse cx="${f1(J.C[0])}" cy="${f1(J.C[1] + 24)}" rx="${F.back[2]}" ry="${F.back[2] * 1.2}" fill="none" stroke="#0b6bd3" stroke-width="3" stroke-dasharray="8 7"/><ellipse cx="${f1(J.H[0])}" cy="${f1(J.H[1])}" rx="${F.back[1] * 0.8}" ry="${F.back[1] * 0.62}" fill="none" stroke="#0b6bd3" stroke-width="3" stroke-dasharray="8 7"/>` +
-    `<circle cx="${f1(J.head[0])}" cy="${f1(J.head[1])}" r="${f1(94 * scale)}" fill="none" stroke="#0b6bd3" stroke-width="3" stroke-dasharray="8 7"/>` + bone([J.root, J.H, J.mid, J.C, J.neck, J.head], '#0b6bd3') + bone(J.tail, '#3b9a4a') + limbs +
-    [['tail-root', J.root], ['pelvis', J.H], ['spine', J.mid], ['chest', J.C], ['neck', J.neck], ['skull', J.head]].map(([n, v]) => dot(n, v, 7)).join('') + '</g>';
+    bone = (l, c) =>
+      `<path d="M${l.map((v) => v.map(f1).join(' ')).join('L')}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+    limbs = ['far', 'near']
+      .map((s) => {
+        const l = J.limb[s],
+          c = s === 'near' ? '#e2366f' : '#f08a24';
+        return (
+          bone([l.shoulder, l.elbow, l.wrist], c) +
+          bone([l.hip, l.knee, l.heel, l.toe], c) +
+          ['shoulder', 'elbow', 'wrist', 'hip', 'knee', 'heel', 'toe'].map((n) => dot(s + '-' + n, l[n])).join('')
+        );
+      })
+      .join('');
+  return (
+    `<g data-part="construction"><ellipse cx="${f1(J.C[0])}" cy="${f1(J.C[1] + 24)}" rx="${F.back[2]}" ry="${F.back[2] * 1.2}" fill="none" stroke="#0b6bd3" stroke-width="3" stroke-dasharray="8 7"/><ellipse cx="${f1(J.H[0])}" cy="${f1(J.H[1])}" rx="${F.back[1] * 0.8}" ry="${F.back[1] * 0.62}" fill="none" stroke="#0b6bd3" stroke-width="3" stroke-dasharray="8 7"/>` +
+    `<circle cx="${f1(J.head[0])}" cy="${f1(J.head[1])}" r="${f1(94 * scale)}" fill="none" stroke="#0b6bd3" stroke-width="3" stroke-dasharray="8 7"/>` +
+    bone([J.root, J.H, J.mid, J.C, J.neck, J.head], '#0b6bd3') +
+    bone(J.tail, '#3b9a4a') +
+    limbs +
+    [
+      ['tail-root', J.root],
+      ['pelvis', J.H],
+      ['spine', J.mid],
+      ['chest', J.C],
+      ['neck', J.neck],
+      ['skull', J.head],
+    ]
+      .map(([n, v]) => dot(n, v, 7))
+      .join('') +
+    '</g>'
+  );
 }
 
 /** An oak acorn, point down, about 40 units tall. */

@@ -77,9 +77,9 @@ export function metronome(beat = uno) {
       if (reduced.matches) draw();
       else clock.request();
     },
-    pulse(_angle, playing, index, mode, fraction) {
+    pulse(_angle, playing, index, mode, fraction, barEdge) {
       const changed = pulse.index !== index || pulse.mode !== mode || pulse.playing !== playing;
-      Object.assign(pulse, { playing, index: index ?? 0, mode, fraction });
+      Object.assign(pulse, { playing, index: index ?? 0, mode, fraction, barEdge });
       const t = now();
       if (!playing || (beat.frameGap && changed) || t - drawn > (beat.frameGap ?? 7)) draw(t);
     },

@@ -74,8 +74,78 @@ test('high five arrives together, holds briefly and releases', () => {
     const { steph, carl } = anchors({ act: 'highFive', time });
     return dist(steph.far, carl.far);
   };
-  for (let t = 500; t <= 620; t += 4) assert.ok(gap(t) > 40 && gap(t) < 50);
+  // Each splayed paw is now about 26 units wide. Their rims meet,
+  // with both wrists vertical and the two palms at the same height.
+  for (let t = 500; t <= 620; t += 4) {
+    const { steph, carl } = anchors({ act: 'highFive', time: t });
+    assert.ok(gap(t) > 23 && gap(t) < 28);
+    assert.ok(Math.abs(steph.far[1] - carl.far[1]) < 1);
+  }
   assert.ok(gap(420) > 80 && gap(690) > 80);
+});
+
+test('short necks, forward-facing soles and separate digits survive both looks', () => {
+  for (const act of ['front', 'threeQuarter', 'profile', 'listen', 'sleep', 'rest']) {
+    const pose = sample({ act, time: durations[act] });
+    for (const who of names) {
+      const p = pose[who], { C, limb } = solve(who, p);
+      assert.ok(C[1] - p.head[1] < 103, `${who} ${act}: skull above shoulders`);
+      for (const [side, { heel, toe }] of Object.entries(limb)) {
+        assert.ok(Math.abs(heel[1] - toe[1]) < .05, `${who} ${act}: sole not level`);
+        const left = act === 'front' && side === 'near';
+        assert.equal(Math.sign(toe[0] - heel[0]), left ? -1 : 1);
+      }
+    }
+  }
+  for (const family of ['classic', 'storybook']) {
+    const svg = squirrels({ family, act: 'threeQuarter', still: true });
+    assert.equal(svg.match(/data-part="paw-/g).length, 4);
+    assert.equal(svg.match(/<use href="#[^"]+palm(near|far)-line" fill="[^"]+"\/>/g).length, 4);
+  }
+});
+
+test('patty-cake anticipates beat one, strikes all four knees and keeps wrists continuous', () => {
+  const pose = (barEdge, fraction) => ({ act: 'beat', mode: 'sides', fraction, barEdge });
+  const clap = anchors(pose('first', 0));
+  assert.ok(dist(clap.steph.far, clap.carl.far) < 28);
+  const last = anchors(pose('last', 1));
+  const up = anchors(pose(undefined, .5));
+  const pat = anchors({ ...pose(undefined, 0), accent: 1 });
+  for (const who of names) {
+    const p = sample(pose(undefined, 0))[who];
+    for (const [side, limb] of Object.entries(solve(who, p).limb)) {
+      const [x, y] = world(who, p, limb.knee);
+      assert.ok(Math.abs(pat[who][side][0] - x) < 16);
+      assert.ok(Math.abs(pat[who][side][1] - (735 + y - 41)) < 11);
+      assert.ok(up[who][side][1] + 35 < pat[who][side][1]);
+      assert.ok(dist(last[who][side], clap[who][side]) < .1);
+    }
+  }
+  const planted = {}, previous = {};
+  for (const barEdge of ['first', undefined, 'last', 'first']) {
+    for (let i = 0; i <= 100; i++) {
+      const frame = sample(pose(barEdge, i / 100));
+      for (const who of names) {
+        const p = frame[who], { limb } = solve(who, p);
+        for (const [side, l] of Object.entries(limb)) {
+          const key = who + side;
+          const wrist = world(who, p, l.wrist);
+          if (previous[key]) assert.ok(dist(wrist, previous[key]) < 10, `${key} jumped at ${barEdge} ${i}`);
+          previous[key] = wrist;
+          const heel = world(who, p, l.heel);
+          planted[key] ??= heel;
+          assert.ok(dist(heel, planted[key]) < .05, `${key} heel slid`);
+        }
+      }
+    }
+  }
+});
+
+test('the default beat sways in the same direction, with Carl following more gently', () => {
+  const side = index => anchors({ act: 'beat', index, mode: 'bounce' });
+  const a = side(0), b = side(1);
+  const travel = who => b[who].crown[0] - a[who].crown[0];
+  assert.ok(travel('steph') > travel('carl') && travel('carl') > 48);
 });
 
 test('reduced tap lifts ears without dipping either head', () => {

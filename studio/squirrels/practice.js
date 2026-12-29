@@ -35,6 +35,24 @@ export function sustained(age, still) {
   const { pose, flight } = cue.act.at(age - cue.time);
   return companion.aim(companion.listen(pose, lean), flight);
 }
+// The real tuner supplies its own gauge. In the Workshop this small dial
+// sits in the same SVG as the faces, so it also travels with pins and notes.
+export function withNeedle(svg, cents, ink) {
+  const stroke = ink ? '#141414' : '#24524a';
+  const paper = ink ? '#fff' : '#fffae9';
+  const marks = Array.from({ length: 11 }, (_, i) =>
+    `<path d="M0 -402v${i % 5 ? 18 : 29}" transform="rotate(${(i - 5) * 11})"/>`).join('');
+  return svg.replace(/data-drawing="([^"]+)">/, (_, name) =>
+    `data-drawing="${name}/dial"><g data-part="pitch-dial" transform="translate(500 445) scale(1.16 1)" fill="none" stroke="${stroke}" stroke-linecap="round">
+      <path d="M-319 -224A390 390 0 0 1 319 -224" stroke-width="60" opacity=".78"/>
+      <path d="M-319 -224A390 390 0 0 1 319 -224" stroke-width="51" stroke="${paper}"/>
+      <path d="M-38 -388A390 390 0 0 1 38 -388" stroke="${ink ? '#ccc' : '#90ce84'}" stroke-width="49" stroke-linecap="butt"/>
+      <g stroke-width="6">${marks}</g>
+      <g data-part="needle" transform="rotate(${cents * 11 / 10})">
+        <path d="M-12 0L-5 -384H5L12 0Z" fill="${stroke}"/>
+        <circle cy="-390" r="14" fill="${ink ? '#fff' : '#ffca51'}" stroke-width="6"/>
+      </g></g>`);
+}
 export function practiceDrawing(family, pose) {
   const buddy = family === 'classic' ? classicPair.companion : storyPair.companion;
   return buddy.picture(pose, buddy.FRAME.practice);

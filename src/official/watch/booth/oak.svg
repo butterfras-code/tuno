@@ -1,11 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" preserveAspectRatio="none">
   <title>Over the yard, from the fork of the old oak</title>
   <defs>
-    <linearGradient id="sky" x2="0" y2="1">
-      <stop stop-color="#9ed7d6"/><stop offset=".56" stop-color="#f6f2c7"/><stop offset="1" stop-color="#f4d680"/>
-    </linearGradient>
-    <linearGradient id="yard" x2=".1" y2="1">
-      <stop stop-color="#c4cf79"/><stop offset=".45" stop-color="#b1bf66"/><stop offset="1" stop-color="#5e945d"/>
+    <linearGradient id="yard" x2=".35" y2="1">
+      <stop stop-color="#76a774"/><stop offset=".48" stop-color="#c4cf77"/><stop offset="1" stop-color="#79a861"/>
     </linearGradient>
     <linearGradient id="branch" x2="0" y2="1">
       <stop stop-color="#e9ad64"/><stop offset=".3" stop-color="#bd743e"/><stop offset=".52" stop-color="#985536"/><stop offset="1" stop-color="#653d32"/>
@@ -22,62 +19,80 @@
       <path d="M0 0Q-4 -19 -24 -33C-32 -41 -26 -49 -12 -45C-24 -61 -15 -69 -8 -67C-8 -82 4 -98 11 -92C20 -87 18 -76 17 -69C34 -81 40 -63 26 -48C43 -57 49 -38 35 -29Q8 -16 0 0Z" fill="currentColor"/>
       <path d="M-2 8Q4 -16 10 -82L6 -44L23 -58L5 -39L3 -22L-17 -40L2 -18Z" fill="#fdf1a5" opacity=".47"/>
     </g>
-    <g id="clump">
-      <path fill="currentColor" d="M-120 37Q-133 0 -94 -1Q-93 -40 -60 -31C-48 -57 -18 -63 5 -37C33 -56 57 -44 60 -22Q86 -30 97 2Q126 2 124 40Z"/>
-      <path fill="#f9f2a3" opacity=".24" d="M-91 -2Q-91 -37 -59 -28Q-28 -64 5 -34Q29 -52 51 -30Q32 -36 30 -18Q-8 -37 -27 -12Q-51 -19 -56 4Q-70 -13 -91 -2"/>
+    <g id="crown">
+      <path fill="#315e47" opacity=".4" d="M-56 11C-16 -34 66 -45 119 1Q151 32 102 57Q40 82 -57 52Q-92 33 -56 11Z"/>
+      <path fill="currentColor" d="M-91 0Q-103 -24 -79 -29Q-79 -60 -46 -56Q-34 -84 0 -69Q34 -81 48 -51Q84 -55 82 -26Q108 2 72 20Q59 56 17 47Q-12 65 -42 38Q-81 43 -83 15Z"/>
+      <path fill="#fff3a1" opacity=".45" d="M-82 -6Q-96 -24 -73 -27Q-69 -58 -45 -50Q-26 -78 0 -62Q28 -73 42 -50Q21 -52 8 -39Q-14 -55 -30 -29Q-57 -34 -52 -7Q-65 -19 -82 -6"/>
     </g>
-    <g id="bird" fill="#63857b">
-      <path d="M-26 -9Q-5 -14 2 2Q11 -11 28 -6Q10 -5 2 9Q-8 -5 -26 -9Z"/>
-    </g>
-    <pattern id="fence" width="42" height="144" patternUnits="userSpaceOnUse" y="516">
-      <path fill="#b4a570" d="M0 11L10 2L32 0L40 9V144H0Z"/>
-      <path fill="#c5b07a" d="M2 14L15 2L29 3L31 144H2Z"/>
-      <path d="M8 45L9 101M21 13L22 78" stroke="#e3c588" stroke-width="3"/>
-      <circle cx="21" cy="36" r="3" fill="#827760"/>
+    <pattern id="boards" width="24" height="65" patternUnits="userSpaceOnUse">
+      <path fill="#b79d68" d="M0 7L11 0L22 4L24 65H0Z"/>
+      <path fill="#d6bd7f" d="M1 8L12 1L16 5V59H1Z"/>
     </pattern>
-    <g id="window">
-      <path d="M0 0H59V93H0Z" fill="#f5e4ba"/>
-      <path d="M6 7H53V84H6Z" fill="#597c86"/>
-      <path d="M6 63L52 29V72L29 84H6Z" fill="#80a4a5"/>
-      <path d="M30 4V86M5 46H56" fill="none" stroke="#e4debd" stroke-width="5"/>
+    <g id="rail">
+      <path fill="#507c50" d="M-8 47H1240L1313 98H57Z" opacity=".5"/>
+      <path fill="#836e53" d="M0 29H1246V49H0Z"/>
+      <path fill="url(#boards)" d="M0 0H1248V57H0Z"/>
+      <path stroke="#e4c488" stroke-width="7" d="M0 17H1248"/>
+    </g>
+    <g id="stone">
+      <path d="M-32 0Q-34 -15 -6 -16Q35 -20 31 0Q28 14 -12 13Q-30 11 -32 0" fill="#a6a978"/>
+      <path d="M-32 -4Q-34 -18 -6 -19Q32 -21 29 -4Q27 9 -12 8Q-30 8 -32 -4" fill="#f7e6ad"/>
     </g>
   </defs>
-  <path fill="url(#sky)" d="M0 0H1600V900H0Z"/>
-  <path fill="#fff8d9" opacity=".73" d="M223 289Q205 263 272 259Q283 217 338 232Q341 192 403 195Q462 195 471 238Q512 214 531 254Q585 248 597 275ZM922 197Q932 173 972 184Q1013 139 1055 184Q1112 178 1110 204Z"/>
-  <use xlink:href="#bird" transform="translate(1104 242) rotate(-8) scale(.91)"/>
-  <use xlink:href="#bird" transform="translate(1159 217) rotate(12) scale(.55)"/>
-  <use xlink:href="#bird" transform="translate(1126 192) rotate(-6) scale(.45)"/>
-  <g opacity=".82">
-    <path fill="#95b883" d="M0 410Q160 266 405 383T805 409Q988 373 1219 363T1600 315V700H0Z"/>
-    <use xlink:href="#clump" color="#8cad7f" transform="translate(194 355) scale(2 2.4)"/>
-    <use xlink:href="#clump" color="#a4bc75" transform="translate(500 434) scale(1.8 2.2)"/>
-    <use xlink:href="#clump" color="#91b378" transform="translate(1091 385) scale(2.2 2.3)"/>
-    <use xlink:href="#clump" color="#81a77a" transform="translate(1405 330) scale(2.7 2.8)"/>
-    <path fill="url(#yard)" d="M0 551H1600V900H0Z"/>
-    <path fill="#88915e" d="M0 555H1600V651H0Z"/>
-    <path fill="url(#fence)" d="M0 515H1600V636H0Z"/>
-    <!-- The pale shed at left, blue house at right. -->
-    <g transform="translate(55 377) rotate(2)">
-      <path fill="#dacba0" d="M0 84L141 8L299 105V246H0Z"/>
-      <path fill="#baad82" d="M299 105L400 81V211L299 246Z"/>
-      <path fill="#8a7e62" d="M-20 91L139 -6L264 -13L424 83L296 113L139 17L-16 106Z"/>
-      <path fill="#eedfae" d="M-15 102L141 5L304 101L300 112L141 21L-15 116Z"/>
-      <path d="M75 244V112H196V246" fill="#a0936e" stroke="#f6e8b6" stroke-width="11"/>
-      <path d="M79 117L189 237M189 117L79 237M136 116V246" stroke="#e1d09f" stroke-width="7"/>
-      <use xlink:href="#window" transform="translate(225 116) scale(.72)"/>
-    </g>
-    <g transform="translate(1227 287) rotate(-2)">
-      <path d="M0 101H399V342H0Z" fill="#7a9ca7"/>
-      <path stroke="#658991" stroke-width="5" d="M0 157H400M0 190H400M0 223H400M0 256H400M0 289H400M0 322H400"/>
-      <path fill="#5e7779" d="M-34 115L75 15H389L455 115Z"/>
-      <path fill="#eee5bf" d="M-28 110H438V129H-28Z"/>
-      <use xlink:href="#window" x="39" y="168"/><use xlink:href="#window" x="137" y="168"/><use xlink:href="#window" x="245" y="168"/>
-    </g>
-    <path fill="#e5d690" d="M185 620Q370 634 385 703Q390 766 761 728L781 776Q301 808 330 710Q356 667 152 620Z"/>
-    <use xlink:href="#clump" color="#91b160" transform="translate(207 670) scale(1.7 1.65)"/>
-    <use xlink:href="#clump" color="#699661" transform="translate(1451 650) scale(2 1.6)"/>
+  <!-- Looking down past the eaves. Keep the grass in the middle quiet
+       and the miniature yard well below the sunlit branch. -->
+  <path fill="url(#yard)" d="M0 0H1600V900H0Z"/>
+  <path fill="#669762" d="M0 0H1600V85L1340 259L374 90L0 530Z"/>
+  <g opacity=".9">
+    <use xlink:href="#rail" transform="translate(310 12) rotate(10) scale(.84)"/>
+    <use xlink:href="#rail" transform="translate(1336 192) rotate(-46) scale(.75)"/>
+    <path d="M-45 584Q89 518 249 537T543 437Q680 153 1057 268T1670 176"
+        fill="none" stroke="#e8cf90" stroke-width="84"/>
+    <path d="M-45 574Q89 508 249 527T543 427Q680 143 1057 258T1670 166"
+        fill="none" stroke="#f2dc9e" stroke-width="64"/>
+    <use xlink:href="#crown" color="#5a984e" transform="translate(553 62) scale(.92)"/>
+    <use xlink:href="#crown" color="#89ae50" transform="translate(1000 144) scale(.97)"/>
+    <use xlink:href="#crown" color="#609c59" transform="translate(1098 160) scale(.72)"/>
+    <use xlink:href="#crown" color="#86ab54" transform="translate(1399 193) scale(1.5)"/>
+    <use xlink:href="#crown" color="#9cba5a" transform="translate(1198 603) scale(1.32)"/>
+    <use xlink:href="#crown" color="#74a45e" transform="translate(1341 618) scale(1.02)"/>
+    <use xlink:href="#crown" color="#79a256" transform="translate(304 644) scale(1.32)"/>
   </g>
-  <ellipse fill="url(#light)" cx="756" cy="475" rx="785" ry="575"/>
+  <!-- Sun on the slates, the chimney pot and the little porch. -->
+  <g transform="translate(36 159) rotate(-15)">
+    <path fill="#567b50" opacity=".58" d="M32 223H419L528 443L157 466Z"/>
+    <path fill="#e8d397" d="M39 233H367V382H39Z"/>
+    <path fill="#b39167" d="M367 239L405 185V311L367 382Z"/>
+    <path fill="#66837d" d="M213 324H266V382H213ZM62 319H148V359H62ZM284 319H337V359H284Z"/>
+    <path fill="#456b70" d="M-21 173L66 53H361L443 166L384 293H10Z"/>
+    <path fill="#91b1a3" d="M-21 173L66 53H361L307 162Z"/>
+    <path fill="#658d88" d="M-21 173L307 162L384 293H10Z"/>
+    <path fill="none" stroke="#bfd0b5" stroke-width="7" opacity=".46" d="M8 210L311 201M19 253L346 246"/>
+    <path fill="none" stroke="#e4dcaa" stroke-width="12" d="M6 295H386L441 167M-21 173L308 162L384 293"/>
+    <path fill="#496970" d="M190 143L281 128L313 162L237 171Z"/>
+    <path fill="#ab6551" d="M185 76H224V150H185Z"/>
+    <path fill="#744c45" d="M224 76L249 59V136L224 150Z"/>
+    <path fill="#ebaa77" d="M176 71L201 51H257L228 75Z"/>
+    <path fill="#754c44" d="M193 65L204 57H236L224 66Z"/>
+  </g>
+  <g transform="translate(1450 414) rotate(22) scale(.9)">
+    <path fill="#507a4f" opacity=".5" d="M-282 35H0L120 155H-258Z"/>
+    <path fill="#debb7b" d="M-279 -39H-133V119H-279Z"/>
+    <path fill="#855e49" d="M-133 0L-13 -69V43L-133 119Z"/>
+    <path fill="#6f5143" d="M-245 119V73Q-207 10 -173 73V119Z"/>
+    <path fill="#be7150" d="M-304 -11L-208 -105L-94 -151L13 -66L-116 24L-208 -59L-300 25Z"/>
+    <path fill="#df9161" d="M-208 -105L-94 -151L13 -66L-116 24Z"/>
+    <path d="M-303 17L-208 -76L-115 18L12 -66" fill="none" stroke="#ffe3a2" stroke-linejoin="round" stroke-width="11"/>
+  </g>
+  <use xlink:href="#stone" transform="translate(1154 478) rotate(-20)"/>
+  <use xlink:href="#stone" transform="translate(1103 518) rotate(7)"/>
+  <use xlink:href="#stone" transform="translate(1029 541) rotate(-12)"/>
+  <use xlink:href="#stone" transform="translate(956 577) rotate(-23)"/>
+  <ellipse cx="542" cy="609" rx="33" ry="13" fill="#5e8a55"/>
+  <circle cx="524" cy="590" r="21" fill="#c56549"/>
+  <path d="M506 595Q531 589 528 571" fill="none" stroke="#fff2b5" stroke-width="4"/>
+  <ellipse fill="url(#light)" cx="779" cy="419" rx="811" ry="591"/>
+  <path fill="#fff5d3" opacity=".18" d="M0 0H1600V811H0Z"/>
   <!-- The window in the canopy. -->
   <path fill="#638b52" d="M0 0H740Q681 65 614 37Q554 103 454 80Q424 136 364 115Q274 215 179 183Q135 266 0 260ZM1600 0H982Q1039 68 1159 48Q1185 110 1289 99Q1408 215 1502 179Q1539 219 1600 219Z"/>
   <path fill="#3c724c" d="M0 0H583Q524 65 468 41Q398 99 348 62Q285 122 233 113Q150 186 0 193ZM1600 0H1152Q1223 56 1289 42Q1365 107 1439 84Q1497 149 1600 139Z"/>

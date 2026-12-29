@@ -5,7 +5,9 @@ import type { ClickSound } from '../music/click-sounds.ts';
 
 export type MetronomeSettings = Rhythm & Readonly<{ clickSound: ClickSound; clickVolume: number; beatAccents: readonly boolean[] }>;
 export type ClickSamples = Record<ClickSound, Readonly<{ accent: Float32Array; beat: Float32Array; part: Float32Array }>>;
-export type VisualPulse = Pulse & Readonly<{ duration: number; index: number; accented: boolean }>;
+/** The scheduled bar boundary, independent of any accents the player edits. */
+export type BarEdge = 'first' | 'last';
+export type VisualPulse = Pulse & Readonly<{ duration: number; index: number; accented: boolean; barEdge?: BarEdge }>;
 
 /** Seconds of quiet before the first click, so the audio clock can settle. */
 export const METRONOME_LEAD = 0.05;
@@ -60,7 +62,9 @@ export class MetronomeRenderer {
           : data.length;
         this.voices.push({ data, offset: 0, release });
         if (pulse.part === 0) { this.beatIndex++; this.beatDuration = 60 / this.settings.tempo; }
-        this.history.push({ ...pulse, index: this.beatIndex, duration: this.beatDuration, accented });
+        const barEdge = pulse.downbeat ? 'first'
+          : pulse.part === 0 && pulse.beat + 1 === this.settings.beats ? 'last' : undefined;
+        this.history.push({ ...pulse, index: this.beatIndex, duration: this.beatDuration, accented, barEdge });
         // Even with the main thread frozen, memory use stays constant.
         if (this.history.length > 64) this.history.shift();
       }
