@@ -284,6 +284,7 @@ function showGallery(kind) {
   play(false);
   page = 'cast'; gallery = kind; act = 'idle'; age = 0; crop = 'full';
   paint();
+  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start' });
 }
 for (const node of all('[data-page]')) node.onclick = () => tab(node.dataset.page);
 for (const node of all('[data-act]')) node.onclick = () => choose(node.dataset.act);

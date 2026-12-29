@@ -126,6 +126,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(352px, 30vw, 4
 .screen:has(#gallery:not([hidden])) .scene-note { display: none; }
 #patterns { margin-top: 9px; }
 .celebration h2 { text-transform: none; margin: 0; color: inherit; }
+/* The real dialog is viewport-wide. Hide the Workshop's document scrollbar while it is open. */
+:root:has(.celebration[open]) { overflow: hidden; }
 .celebration .uno > svg { width: 100%; height: 100%; display: block; }
 body:has(#calm[aria-pressed=true]) .celebration,
 body:has(#calm[aria-pressed=true]) .celebration * { animation: none; }
@@ -260,8 +262,9 @@ figcaption { font-size: clamp(12px, 2cqw, 18px); margin-top: 6px; padding: 2px 9
   main { display: flex; flex-direction: column; gap: 12px; }
   .screen, .controls { width: 100%; }
   .screen { position: static; }
+  body { --stage-height: min(74vw, 43dvh, 490px); }
   .theater { position: relative; border-radius: 18px; }
-  #stage { height: min(74vw, 43dvh, 490px); border-radius: 15px 15px 0 0; }
+  #stage { height: var(--stage-height); border-radius: 15px 15px 0 0; }
   #stage:has(#gallery[data-gallery-kind=sizes]:not([hidden])) { height: 445px; }
   #gallery[data-gallery-kind=sizes] { grid-template-columns: minmax(128px, 1fr) minmax(160px, 1fr); grid-template-rows: 75px 128px 190px; align-content: center; gap: 5px; padding: 4px; }
   #gallery[data-gallery-kind=sizes] figure img { max-height: none; }
@@ -291,6 +294,18 @@ figcaption { font-size: clamp(12px, 2cqw, 18px); margin-top: 6px; padding: 2px 9
   .programs button { min-height: 48px; padding-inline: 5px; }
   .handoff main { max-width: none; }
   .handoff #stage { height: calc(100dvh - 58px); }
+  /* Leave the controls in the page's scroll flow. The life-size gallery is
+     taller than a short phone, so let that sheet scroll with them too. */
+  @media (min-height: 500px) {
+    body:not(.handoff) .screen:not(:has(#gallery[data-gallery-kind=sizes]:not([hidden]))) {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f7f4e7;
+      box-shadow: 0 6px 0 #f7f4e7;
+    }
+    .controls :is(button,input,a,select) { scroll-margin-top: calc(var(--stage-height) + 128px); }
+  }
 }
 @media (min-width: 721px) and (max-width: 880px) and (orientation: landscape) {
   body { padding: 8px; }

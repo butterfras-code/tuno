@@ -253,7 +253,9 @@ async function exercise(theme) {
     return { attached:true, shoulder:[], toes:drawn.getBoundingClientRect().bottom };
   });
   for (const buddy of ['Percy','Trooper','Daisy','Ollie','Squirrels']) {
-    await nextTreat(16); await tick(130);
+    // On the fifth switch this uninterrupted streak goes from 69 to 87.
+    // NotesProgress spaces those two rewards 18 correct answers apart.
+    await nextTreat(18); await tick(130);
     const point = await bone();
     await choose(buddy);
     const switched = await bone();
