@@ -196,9 +196,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         showHandStep();
       });
     },
-    onPlacementCue: label => outro?.placement(label),
+    onStringAttack: evidence => outro?.stringAttack(evidence),
     retainedQuestion: () => session?.continueAfter === 'correct' ? session.correct : undefined,
-    priorityPitch: () => session?.earlyNext && session.state === 'running' ? session.pitch : undefined,
+    priorityQuestion: () => session?.earlyNext && session.state === 'running' ? { pitch: session.pitch, token: session.token } : undefined,
     currentPitch: () => session?.inputPitch, chosenRange: () => setup.hidden ? session?.preset : undefined,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),

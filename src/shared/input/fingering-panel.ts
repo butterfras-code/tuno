@@ -282,6 +282,10 @@ export function createFingeringPanel(node: HTMLElement, options: {
       if (strings) strings.input.update(args[0], args[1]);
       else policy.update(...args);
     },
+    stringPreview(string: string) { return strings?.input.preview(string); },
+    observeStrings(callback: () => void) { strings?.input.observe(callback); },
+    stringDirection(placement: string) { return strings?.direction(placement); },
+    stringExercise(placements: readonly string[]) { strings?.exercise(placements); },
     get stringActions() { return strings?.input.actions; },
     get attackStart() { return strings ? strings.input.attackStart : policy.attackStart; },
     sync() {

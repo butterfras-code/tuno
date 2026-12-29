@@ -1,3 +1,4 @@
+import { direction, fingerAxis, projectedStop } from '../src/shared/input/string-direction.ts';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { STRING_SETTLE_MS, StringGestures, placementKey, stringKeys } from '../src/shared/input/string-input.ts';
@@ -111,4 +112,37 @@ test('finger previews follow held strings without creating attacks', t => {
   hand.reset();
   assert.equal(hand.previewFinger('1'), undefined);
   assert.deepEqual(answers,['1:D:0','1:A:0']);
+});
+
+test('rotated stops ignore sideways drift and slide without a fresh attack', t => {
+  const { hand, answers, settle } = setup(t);
+  const axis = fingerAxis([325,580],[95,580]);
+  const stop = (x: number, previous?: string) =>
+    projectedStop('2',x,23,axis,64,['2','2-'],previous);
+  assert.equal(direction(axis,'2-'),'right of');
+  assert.equal(direction(axis,'3+'),'left of');
+  assert.equal(stop(10),'2');
+  assert.equal(stop(-25),'2');
+  assert.equal(stop(24),'2-');
+  assert.equal(stop(15,'2-'),'2-');
+  assert.equal(stop(11,'2-'),'2');
+  hand.down('pointer:1','2');
+  hand.down('pointer:2','D');
+  hand.move('pointer:1',stop(23)); settle();
+  hand.move('pointer:1','2'); settle();
+  assert.deepEqual(answers,['1:D:2-']);
+  assert.equal(hand.preview('D'),'D:2');
+  hand.up('pointer:2'); hand.down('pointer:2','D');
+  hand.reset(); settle();
+  assert.equal(hand.move('pointer:1','2-'),false);
+  assert.deepEqual(answers,['1:D:2-']);
+});
+
+test('sliding a sticky finger prepares only the next string and never resurrects it', t => {
+  const { hand, tap, settle, answers } = setup(t);
+  hand.sticky = true;
+  hand.down('pointer:1','2'); hand.move('pointer:1','2-');
+  tap('D'); hand.move('pointer:1','2'); settle();
+  tap('D'); settle();
+  assert.deepEqual(answers,['1:D:2-','1:D:0']);
 });

@@ -13,6 +13,7 @@ import { stringInstruments } from '../domain/presets.ts';
 import { stringFingerings, writtenStringPitch } from '../domain/string-fingering.ts';
 import { placementName } from '../domain/string-practice.ts';
 import { explorerAudio } from './explorer-audio.ts';
+import { stringRegion } from './string-region.ts';
 import { explorerStaff } from './explorer-staff.ts';
 import './fingering-explorer.css';
 
@@ -48,7 +49,14 @@ export function mountExplorer(root: HTMLElement) {
     const bounds = openBounds(device());
     bounds.safe = { left:parseFloat(style.paddingLeft), right:parseFloat(style.paddingRight), bottom:parseFloat(style.paddingBottom) };
     bounds.sideNavigation = {top:header.getBoundingClientRect().bottom + 6, width:370};
+    bounds.top = bounds.sideNavigation.top;
     const g = surface.dock(bounds);
+    stringRegion(home,g?.reading);
+    paper.toggleAttribute('data-wide',!!g?.reading && g.reading.width >= 500 && g.reading.height < 360);
+    // On touch the shared surface names the calibrated directions instead.
+    if (matchMedia('(pointer: fine)').matches && !surface.input.actions.querySelector('.string-position')) {
+      surface.input.actions.querySelector('.string-tip')!.textContent = 'High keys above · Low keys below';
+    }
     home.style.setProperty('--explorer-right', (g?.edge === 'right' ? g.depth : g?.rightInset ?? 0) + 'px');
     home.style.setProperty('--explorer-bottom', (g?.edge === 'bottom' ? g.depth : 0) + 'px');
     home.toggleAttribute('data-inline', !g);
@@ -99,7 +107,7 @@ export function mountExplorer(root: HTMLElement) {
     const input = surface.input;
     const tip = input.actions.querySelector('.string-tip')!;
     if (instrument.transpose) tip.textContent = 'Sounds one octave lower';
-    else if (matchMedia('(pointer: fine)').matches) tip.textContent = 'High keys above · Low keys below';
+
     home.append(input.node);
     input.node.addEventListener('pointerdown', audio.enable, true);
     input.node.addEventListener('pointerup', audio.enable, true);

@@ -55,3 +55,31 @@
 @container (height < 290px) {
   #home.explorer .explorer-reading { min-height: 46px; gap: 1px; font-size: 13px; }
 }
+
+#home.explorer[data-string-region] .explorer-paper {
+  position: fixed; margin: 0; box-sizing: border-box;
+  left: var(--string-left); top: var(--string-top);
+  width: var(--string-width); height: var(--string-height);
+}
+@container (height < 240px) {
+  #home.explorer .explorer-paper select { min-height: 40px; margin: 0; }
+  #home.explorer .explorer-reading { min-height: 38px; font-size: 12px; }
+  #home.explorer .explorer-reading[data-code] strong { font-size: 20px; }
+}
+#home.explorer .explorer-paper[data-wide] {
+  grid-template: auto minmax(0,1fr) / minmax(0,1fr) clamp(174px,26%,340px);
+  & .explorer-music { grid-area: 1 / 1 / -1 / 2; }
+  & select { grid-column: 2; }
+  & .explorer-reading { grid-column: 2; min-height: 0; font-size: clamp(14px,2cqi,20px); }
+}
+@media (pointer: fine) {
+  #home.explorer .string-input[data-docked] .string-stop, #home.explorer .string-input[data-docked] .string-attack {
+    container-type: size;
+  }
+  @container (height < 52px) {
+    #home.explorer .string-input :is(.string-stop,.string-attack) kbd {
+      min-width: 14px; font-size: 10px; line-height: 12px;
+    }
+    #home.explorer .string-input :is(.string-stop,.string-attack) strong { font-size: 15px; }
+  }
+}

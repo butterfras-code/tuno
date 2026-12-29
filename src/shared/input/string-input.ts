@@ -1,4 +1,5 @@
-import { touchedStop } from './string-geometry.ts';
+import { projectedStop } from './string-direction.ts';
+import type { Point } from './hand-geometry.ts';
 import { button, el, select } from '../ui/components.ts';
 import type { HandChart } from './fingering-layout.ts';
 import type { PromptToken } from './fingering-policy.ts';
@@ -61,6 +62,21 @@ export class StringGestures {
   pressed(pad: string) {
     if (this.sticky && /^\d/.test(pad)) return this.selected === pad;
     return [...this.held.values()].includes(pad);
+  }
+  placement(finger: string) {
+    if (this.sticky) return this.selected?.startsWith(finger) ? this.selected : undefined;
+    let value: string | undefined;
+    for (const pad of this.held.values()) if (pad.startsWith(finger)) value = pad;
+    return value;
+  }
+  move(source: string, pad: string) {
+    const old = this.held.get(source);
+    if (!old || old === pad || old[0] !== pad[0] || !/^\d/.test(old)) return false;
+    this.held.set(source, pad);
+    if (this.sticky) {
+      if (this.selected === old) this.selected = pad;
+    } else if (this.pending) this.pending.stop = this.effective();
+    return true;
   }
   private effective() {
     if (this.sticky) return this.selected ?? '0';
@@ -127,22 +143,25 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
   const shortcuts = new Map<string, string>();
   const pointers = new Map<number, HTMLButtonElement>();
   let enabled = false;
+  let observer: (() => void) | undefined;
+  let axis: Point = [0,1];
   let preview: ((button: HTMLButtonElement, code: string | undefined) => void) | undefined;
 
   function draw() {
     for (const [b, pad] of pads) {
       if (preview && b.parentNode === strings) preview(b, gestures.preview(pad));
       const active = b.classList.contains('string-stop')
-        ? chart.placements?.find(p => p[0] === pad && gestures.pressed(p)) : undefined;
+        ? gestures.placement(pad) : undefined;
       b.setAttribute('aria-pressed', String(!!active || gestures.pressed(pad)));
       if (b.classList.contains('string-stop')) {
         preview?.(b, gestures.previewFinger(active ?? pad));
         b.firstElementChild!.textContent = (active ?? pad).replace('-', '−');
         // Explorer shows every variant on the pad, so its central key stays fixed.
-        if (preview) b.dataset.active = active ?? '';
-        else b.lastElementChild!.textContent = placementKey(active ?? pad).toUpperCase();
+        b.dataset.active = active ?? '';
+        if (!preview) b.lastElementChild!.textContent = placementKey(active ?? pad).toUpperCase();
       }
     }
+    observer?.();
   }
   function reset() {
     gestures.reset();
@@ -160,15 +179,23 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
     b.setAttribute('aria-label', label);
     b.setAttribute('aria-keyshortcuts', key.toUpperCase());
     b.addEventListener('contextmenu', e => e.preventDefault());
+    function locate(e: PointerEvent, previous?: string) {
+      if (group !== stops || pad.length !== 1) return pad;
+      const rect = b.getBoundingClientRect();
+      return projectedStop(pad,e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2,
+        axis,rect.height,chart.placements!,previous);
+    }
+    b.addEventListener('pointermove', e => {
+      if (pointers.get(e.pointerId) !== b || group !== stops) return;
+      const value = locate(e, gestures.placement(pad));
+      if (gestures.move('pointer:' + e.pointerId,value)) draw();
+    });
     b.addEventListener('pointerdown', e => {
       if (!enabled || e.button !== 0) return;
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, b);
-      const rect = b.getBoundingClientRect();
-      const dy = e.clientY - rect.top - rect.height/2;
-      const value = group === stops ? touchedStop(pad, dy, Number(dy < 0 ? b.dataset.above : b.dataset.below) || rect.height, chart.placements!) : pad;
-      gestures.down('pointer:' + e.pointerId, value);
+      gestures.down('pointer:' + e.pointerId, locate(e));
       draw();
     });
     const release = (e: PointerEvent) => {
@@ -212,9 +239,9 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
     addPad(strings, pad, stringKeys[i]!, 'Play ' + pad + ' string').dataset.string = pad;
   });
   const sticky = button('Sticky fingers', () => {
-    reset();
     gestures.sticky = !gestures.sticky;
     sticky.setAttribute('aria-pressed', String(gestures.sticky));
+    reset();
   });
   sticky.className = 'ui-control string-sticky';
   sticky.setAttribute('aria-pressed', 'false');
@@ -236,8 +263,12 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
   const visibility = () => { if (document.hidden) reset(); };
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('blur', reset);
+  window.addEventListener('resize', reset);
   return {
     node, stops, strings, actions, reset,
+    orient(value: Point) { axis = value; },
+    observe(callback: () => void) { observer = callback; },
+    preview(string: string) { return gestures.preview(string); },
     showPitches(render: NonNullable<typeof preview>) { preview = render; draw(); },
     get contact() { return pointers.size > 0; },
     get attackStart() { return gestures.attackStart; },
@@ -262,6 +293,8 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
     keyup(e: KeyboardEvent) { gestures.up('key:' + (e.code || e.key)); draw(); },
     dispose() {
       window.removeEventListener('blur', reset);
+      window.removeEventListener('resize', reset);
+      observer = undefined;
       document.removeEventListener('visibilitychange', visibility);
       reset();
     },

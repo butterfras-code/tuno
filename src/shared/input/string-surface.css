@@ -49,54 +49,61 @@
 
 dialog.string-fit[open] {
   position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
-  box-sizing: border-box; padding: 0; margin: 0; border: 0; color: var(--color-ink); background: var(--color-canvas); zoom: 1;
+  box-sizing: border-box; padding: 0; margin: 0; border: 0; overflow: hidden;
+  color: var(--color-ink); background: var(--color-canvas); zoom: 1;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   & .string-input { pointer-events: none; }
+  & .string-input:not([data-docked]) { display: none; }
   &:not([data-preview]) .string-input { opacity: 0; }
-  &[data-step=fingers] .string-attack, &[data-step=strings] .string-stop { opacity: .45; pointer-events: none; }
+  &[data-step=fingers] .string-attack, &[data-step=strings] .string-stop { opacity: .55; }
+  &[data-capturing] .string-input { opacity: .22; }
+  &:has(details[open]) .string-editor { visibility: hidden; }
+}
+.string-editor, .string-adjust {
+  position: fixed; inset: 56px 0 0; max-width: 32rem; z-index: 6;
+  margin-inline: auto; padding: 8px; box-sizing: border-box; overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: safe center; gap: 6px;
+  & > * { flex: none; }
 }
 .string-editor {
-  position: absolute; left: env(safe-area-inset-left); top: env(safe-area-inset-top); max-width: 32rem;
-  margin: auto; padding: 10px 12px; box-sizing: border-box; overflow-y: auto;
-  display: flex; flex-direction: column; justify-content: safe center; gap: 8px;
-  & > * { flex: none; }
+  text-align: center; touch-action: none;
   & > h2 { margin: 0; font: 800 clamp(20px,4vw,28px)/1.1 var(--font-heading); }
-  & > p { margin: 0; font: 600 15px/1.2 var(--font-body); }
+  & > p { margin: 0; font: 600 16px/1.2 var(--font-body); text-wrap: balance; }
+  & .string-fit-status { color: var(--color-teal); font-weight: 800; }
+  & .string-fit-adjustment:empty { display: none; }
+  &:has(.string-fit-adjustment:not(:empty)) > p:first-of-type { display: none; }
+  & button { align-self: center; min-height: 44px; }
 }
-.string-adjust label {
-  display: grid; grid-template-columns: 5em minmax(0,1fr) 4em; align-items: center;
-  font: 700 15px var(--font-body);
+.string-adjust {
+  touch-action: pan-y; gap: 0;
+  & label {
+    display: grid; grid-template-columns: 5em minmax(0,1fr) 4em; align-items: center;
+    font: 700 14px var(--font-body);
+  }
   & output { text-align: right; }
-  & input { width: 100%; min-height: 44px; margin: 0; accent-color: var(--color-teal); }
+  & input { width: 100%; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--color-teal); touch-action: none; }
 }
 .string-fit-actions {
-  display: flex; gap: 6px; flex-wrap: wrap; padding-block: 6px; background: var(--color-canvas);
-  position: sticky; bottom: -10px;
-  & > button { min-height: 44px; padding: 4px 10px; }
-  & > button:last-child { flex: 1; }
+  position: absolute; top: env(safe-area-inset-top); left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+  display: flex; gap: 6px; padding: 3px 5px 5px; max-width: 36rem; margin-inline: auto;
+  & .ui-control { min-height: 48px; padding: 2px 8px; }
+  & summary { display: grid; place-items: center; cursor: pointer; }
+  & summary::-webkit-details-marker { display: none; }
+  & details[open] summary { background: var(--color-teal); color: var(--color-on-teal); }
+  & button:last-child { flex: 1; }
 }
-@media (max-width: 360px) { .string-fit-actions > button { padding-inline: 6px; font-size: 14px; } }
-
-.string-fit {
-  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  & .string-editor { z-index: 6; }
-  & details { touch-action: pan-y; }
-  & summary { cursor: pointer; font-weight: 700; padding: 12px 0; }
-  & .string-fit-status { color: var(--color-teal); font-weight: 800; }
+@media (max-width: 420px) {
+  .string-fit-actions { gap: 4px; }
+  .string-fit-actions .ui-control { padding-inline: 4px; font-size: 14px; }
 }
 .string-print {
-  position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7;
-  & > * {
-    display: grid; place-items: center; position: absolute; transform: translate(-50%,-50%);
+  position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none;
+  & i {
+    position: absolute; transform: translate(-50%,-50%);
     width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%;
-    border: 2px dashed var(--color-teal); color: var(--color-ink); font: 800 20px var(--font-heading);
+    background: var(--color-teal); border: 3px solid var(--color-surface); box-shadow: 0 0 0 2px var(--color-teal);
   }
-  & span::before {
-    content: ''; position: absolute; inset: -4px -90px -4px -4px; border-radius: 26px 0 0 26px;
-    background: var(--color-teal); opacity: .16;
-  }
-  & i { background: var(--color-teal); border: 3px solid var(--color-surface); box-shadow: 0 0 0 2px var(--color-teal); }
 }
-.string-fit[data-step=strings] .string-print span::before { inset: -4px -4px -90px; border-radius: 26px 26px 0 0; }
 
 /* One visible stop per finger. Alternate activations remain available to
    screen readers and switch users without another column of targets. */

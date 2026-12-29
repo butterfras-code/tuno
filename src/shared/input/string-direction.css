@@ -1,0 +1,11 @@
+/* A short arc marks only the part of the stop used in this exercise.
+   The arc has no hit box. The full center always plays the normal stop. */
+.string-input[data-docked] .string-stop:is([data-low],[data-high])::after {
+  content: ''; position: absolute; inset: 1px; border-radius: 50%; pointer-events: none;
+  transform: rotate(var(--finger-axis)); border: 3px solid transparent;
+}
+.string-input[data-docked] .string-stop[data-low]::after { border-top-color: var(--color-teal); }
+.string-input[data-docked] .string-stop[data-high]::after { border-bottom-color: var(--color-teal); }
+.string-input[data-docked] .string-stop[data-active$="-"]::after { border-top-color: currentColor; }
+.string-input[data-docked] .string-stop[data-active$="+"]::after { border-bottom-color: currentColor; }
+.string-actions:has(.string-focus:not([hidden])) .string-tip { display: none; }

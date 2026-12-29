@@ -50,6 +50,16 @@ Try written E3 (sounding E2) with `D:2@half` and `D:1@first`. Repeat for written
 
 **For review** — Is a persistent half/first selector easy to check before each attack? Should a supported fourth be illustrated? Do local classes use another bass fingering system?
 
+## Two-hand device trial
+
+Try both a supported grip and a flat desk. Compare the two calibration previews with the first four notes. Check which way the index finger is assigned and use Reverse order if necessary. On bass, place four fingertips even though only 1, 2 and 4 stop notes independently.
+
+1. On the Fold8 cover and inner screen, can the student reach each string while holding two fingers down without bracing the device awkwardly?
+2. On a tablet, rest two curved rows like typing. Can the student see the staff and the selected low or high stop past their hands? Try a slight slide along the finger axis as well as landing on the marked edge.
+3. On a laptop, try the same passage using the keyboard. Check simultaneous key registration and a repeated attack. Does a correction cue help without revealing the next answer?
+
+The earlier edge-only layout caused discomfort in the maintainer's Fold8 trial. New viewport simulations check layout and events. They cannot measure grip effort, weight, real palm coverage, digitizer limits or keyboard rollover.
+
 ## Evidence and limits
 
 * Vienna Symphonic Library documents tuning, range and notation for [violin](https://www.vsl.co.at/academy/strings/violin), [viola](https://www.vsl.co.at/academy/strings/viola), [cello](https://www.vsl.co.at/academy/strings/cello) and [double bass](https://www.vsl.co.at/academy/strings/double-bass).

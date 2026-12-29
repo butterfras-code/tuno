@@ -83,6 +83,27 @@ try {
       nodes.filter(n => {const b = n.getBoundingClientRect(); return !n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}).map(n => n.outerHTML));
     assert.deepEqual(blocked,[],id);
   }
+  // A flat desk is independent of both preset edges. The music must stay
+  // above the hands, and the same shape must survive a round trip to cello.
+  await page.setViewportSize({width:1024,height:768});
+  await page.getByRole('button',{name:'Fit my hand'}).click();
+  const left = [[355,579],[275,542],[187,555],[102,599]];
+  const right = [[645,574],[726,538],[813,555],[902,608]];
+  for (const [x,y] of left) await page.mouse.click(x,y);
+  await fit.getByText('Next',{exact:true}).click();
+  for (const [x,y] of right) await page.mouse.click(x,y);
+  await fit.getByText('Done',{exact:true}).click();
+  for (const id of ['violin','cello','violin']) {
+    await instrument.selectOption(id);
+    if (id !== 'violin') continue;
+    const pads = await page.locator('.string-stop,.string-attack').evaluateAll(nodes => nodes.map(n => {
+      const b = n.getBoundingClientRect();
+      return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)];
+    }));
+    assert.deepEqual(pads,[...left,...right]);
+    const paper = await page.locator('.explorer-paper').boundingBox();
+    assert.ok(paper.y+paper.height <= 538);
+  }
   await page.goto(new URL('/notes/?game=fingering-explorer&theme=under',host.url).href);
   await page.locator('.string-attack[data-string=D]').click();
   await page.locator('.explorer-staff .notehead').waitFor();

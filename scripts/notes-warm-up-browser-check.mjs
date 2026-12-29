@@ -89,7 +89,11 @@ async function playAll(page, lesson, touch, seen = async () => {}) {
     for (const [i, note] of lesson.notes.entries()) {
       await seen(i);
       const stop = stringStop(lessonAttack(lesson.chart, note));
+      const cue = page.locator('.string-lesson .hand-prompt');
+      if (i === 0) assert.match(await cue.innerText(),/Hold finger/);
+      if (i === 1) assert.match(await cue.innerText(),/Change to finger/);
       if (stop.finger) await page.keyboard.down(placementKey(stop.placement));
+      assert.match(await cue.innerText(),stop.finger ? /Pluck / : /Pluck open /);
       await page.keyboard.press(stringKeys[lesson.chart.strings.indexOf(stop.string)]);
       await page.waitForFunction(n => document.querySelectorAll('.warm-up-note.is-done').length === n, i + 1);
       if (stop.finger) await page.keyboard.up(placementKey(stop.placement));

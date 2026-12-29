@@ -149,7 +149,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   &[data-tools][data-fold] footer.suite-footer { top: calc(var(--tools-top) + 64px); }
 }
 @media (orientation:portrait) and (min-width:730px) {
-  #home.is-playing.music-stand[data-hand]:not([data-compact]) .play-stage.practice-view {
+  #home.is-playing.music-stand[data-hand]:not([data-compact],[data-string-region][data-short]) .play-stage.practice-view {
     grid-template-columns: minmax(0,1fr) 30%;
     grid-template-rows: auto auto minmax(50px,auto) minmax(170px,1fr) auto auto;
     grid-template-areas: 'title friend' 'counts friend' 'actions friend' 'paper paper' 'feedback feedback' 'entry entry';
@@ -343,4 +343,16 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 #home.music-stand[data-tight]:has(.string-input[data-docked]) .practice-play > .counts {
   min-height: min-content;
   line-height: 1.15;
+}
+
+/* Freeform hands may leave the playable window on any side of the screen. */
+#home.is-playing.music-stand[data-string-region] .notes-workspace > .play-viewport,
+.string-lesson[data-string-region] .string-lesson-area {
+  position: fixed; box-sizing: border-box; margin: 0;
+  left: var(--string-left) !important; top: var(--string-top) !important;
+  width: var(--string-width); height: var(--string-height);
+}
+#home.is-playing.music-stand[data-string-region] .notes-workspace { background: transparent; }
+#home.is-playing.music-stand[data-string-region] .play-stage.practice-view {
+  background: var(--color-surface); border-radius: 16px;
 }

@@ -1,3 +1,4 @@
+import { stringRegion } from './string-region.ts';
 import type { createFingeringPanel } from '../../../shared/input/fingering-panel.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
 import { button, el } from '../../../shared/ui/components.ts';
@@ -56,6 +57,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
   const clear = () => {
     closeTools(); dock?.(); readyBounds = undefined;
     home.classList.remove('music-stand');
+    stringRegion(home);
     for (const name of ['short','hand','compact','display','fold','slim','tight']) home.removeAttribute('data-'+name);
     stage?.classList.remove('play-stage','play-stage--compact','play-stage--short','play-stage--turn-wide');
     stage?.style.removeProperty('width'); stage?.style.removeProperty('height'); stage?.style.removeProperty('transform'); stage?.style.removeProperty('top');
@@ -95,6 +97,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       const hand = dock({...screen,height:home.offsetTop+home.clientHeight,safe,top:readyBounds.top,
         sideNavigation:innerWidth >= 560 ? {top:home.offsetTop+parseFloat(getComputedStyle(home).paddingTop),width:370} : undefined,
         reading:{width:196,height:118}},schedule,challenge);
+      stringRegion(home,hand && 'reading' in hand ? hand.reading : undefined);
       home.toggleAttribute('data-hand',!!hand);
       for (const edge of ['bottom','left','right'] as const) {
         home.style.setProperty('--reserve-'+edge,(hand?.edge === edge ? hand.depth : edge === 'right' && hand && 'rightInset' in hand ? hand.rightInset : 0)+'px');
