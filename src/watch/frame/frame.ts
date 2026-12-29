@@ -26,11 +26,12 @@ async function play() {
   addEventListener('message', event => {
     // An opaque frame has no origin of its own. Its address still names the site that holds it.
     if (event.source !== parent || event.origin !== new URL(location.href).origin) return;
-    const { watch, on } = event.data as ToFrame;
+    const { watch, on, rate } = event.data as ToFrame;
     if (watch === 'begin') begin();
     if (watch === 'pause') { clock.stop(); output?.stop(); }
     // Audio restarts first, so the beat and the picture leave together.
     if (watch === 'resume') void Promise.resolve(output?.go()).then(() => clock.go());
+    if (watch === 'speed' && rate) { clock.speed(rate); output?.speed(rate); }
     if (watch === 'sound') output?.volume(Boolean(on));
   });
   const stage = watchStage(variant.settings, { pace: asked.get('pace') === 'slow' ? 1.8 : 1, still: Boolean(journey.interstitial) }, {

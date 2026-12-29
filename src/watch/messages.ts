@@ -5,4 +5,4 @@ export type FromFrame =
   | { watch: 'reached'; milestone: string }
   | { watch: 'done' }
   | { watch: 'failed'; reason: string; steps: string[] };
-export interface ToFrame { watch: 'begin' | 'pause' | 'resume' | 'sound'; on?: boolean }
+export interface ToFrame { watch: 'begin' | 'pause' | 'resume' | 'sound' | 'speed'; on?: boolean; rate?: number }

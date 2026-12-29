@@ -7,7 +7,7 @@ import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
 import { areas, catalog, journeyById } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
-import { modes, neighbor, playlist, readAddress, variantFor, writeAddress } from '../src/watch/program.ts';
+import { modes, neighbor, nextSpeed, playlist, readAddress, speeds, variantFor, writeAddress } from '../src/watch/program.ts';
 import { turns } from '../src/watch/turns.ts';
 
 const named = (label: string) => { const note = readStaff(label); return spoken(note) + ' ' + note.octave; };
@@ -58,14 +58,15 @@ test('every journey is complete and can be told apart', () => {
 
 test('an address survives a round trip and anything unknown finds the nearest thing that works', () => {
   for (const mode of modes) for (const journey of [undefined, ...playlist(mode)]) for (const variant of [undefined, ...journey?.variants.slice(1) ?? []]) {
-    const address = { mode, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase' };
+    const address = { mode, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase', speed: variant ? 1.5 as const : 1 as const };
     // A journey with no mode is one to explore, so the Tour names only itself.
     if (mode === 'tour' && journey) assert.equal(readAddress(writeAddress(address)).journey, journey);
     else assert.deepEqual(readAddress(writeAddress(address)), address);
   }
-  const plain = { mode: 'tour', locked: false };
-  for (const search of ['', '?mode=party', '?journey=', '?journey=__proto__', '?journey=%3Cscript%3E', '?lock=1', '?variant=g-major']) assert.deepEqual(readAddress(search), plain, search);
-  assert.deepEqual(readAddress('?journey=chromatic-tug&variant=h-major'), { mode: 'explore', journey: journeyById('chromatic-tug'), locked: false });
+  const plain = { mode: 'tour', locked: false, speed: 1 };
+  for (const search of ['', '?mode=party', '?journey=', '?journey=__proto__', '?journey=%3Cscript%3E', '?lock=1', '?variant=g-major', '?speed=99', '?speed=0', '?speed=']) assert.deepEqual(readAddress(search), plain, search);
+  assert.deepEqual(readAddress('?journey=chromatic-tug&variant=h-major'), { mode: 'explore', journey: journeyById('chromatic-tug'), locked: false, speed: 1 });
+  assert.deepEqual(speeds.map(nextSpeed), [1, 1.5, 2, .5], 'The button goes round');
   assert.equal(readAddress('?mode=tour&journey=bass-fixed-do').mode, 'explore', 'The Tour leaves this one out');
   assert.equal(readAddress('?mode=explore&lock=1').locked, false, 'Only a Showcase locks');
 });

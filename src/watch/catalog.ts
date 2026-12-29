@@ -44,6 +44,8 @@ export interface Journey {
   viewports: readonly string[];
   /** The app makes a sound of its own here when the viewer turns sound on. */
   sound: boolean;
+  /** Its music is planned ahead. With sound on, a new speed starts it again. */
+  beat?: boolean;
   /** Turning the screen moves what the hand is holding, so the demonstration starts again. */
   replayOnTurn?: boolean;
   /** Milliseconds before the player gives up on a frame that has stopped answering. */
@@ -105,7 +107,7 @@ export const catalog: readonly Journey[] = [
   },
   {
     id: 'count-then-play', area: 'rhythm', title: 'Count, then play', about: 'Write the counts under a rhythm, then tap the same one in time.',
-    tour: true, sound: true, patience: 60_000,
+    tour: true, sound: true, beat: true, patience: 60_000,
     variants: [{ id: 'first-layer', seed: 2, settings: {} }, { id: 'another-rhythm', seed: 13, settings: {} }],
     milestones: [{ id: 'counted' }, { id: 'checked' }, { id: 'counting-in', caption: 'Now play the same rhythm' }, { id: 'played' }],
     thumbnail: 'checked', viewports: ['chromebook', 'phone', 'phone-landscape'],

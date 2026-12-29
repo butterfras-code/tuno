@@ -41,11 +41,34 @@ iframe.ready { opacity: 1; }
 #fallback .ui-row { justify-content: center; }
 #fallback a { text-decoration: none; }
 
+#dock { position: fixed; z-index: 2; inset: auto 0 0; pointer-events: none; }
+#dock > * { pointer-events: auto; }
+/* It sticks up from the edge of the controls, and stays at the edge of the screen when they are put away. */
+#tab {
+  display: grid;
+  place-items: end center;
+  width: 72px;
+  height: 44px;
+  margin: 0 auto -1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  position: relative;
+  z-index: 1;
+}
+#tab svg {
+  box-sizing: border-box;
+  width: 60px;
+  height: 28px;
+  padding: 4px 18px 2px;
+  border: var(--rim);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--color-surface);
+}
+#tab[aria-expanded=false] path { transform: rotate(180deg); transform-origin: 12px 12px; }
 #controls {
   --shot: 148px;
-  position: fixed;
-  z-index: 2;
-  inset: auto 0 0;
   padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: var(--color-surface);
   border-top: var(--rim);
@@ -56,7 +79,8 @@ iframe.ready { opacity: 1; }
 #title { min-width: 0; font: 900 1.25rem/1.15 var(--font-heading); text-wrap: balance; }
 #title span { color: var(--color-muted); font-weight: 700; font-size: .8em; white-space: nowrap; }
 #transport { display: flex; gap: 2px; }
-#transport > * {
+#leave { display: flex; align-items: center; justify-self: end; gap: 6px; }
+#transport > *, #exit {
   display: grid;
   place-items: center;
   width: 46px;
@@ -67,10 +91,11 @@ iframe.ready { opacity: 1; }
   background: none;
   color: var(--color-ink);
 }
-#transport svg { width: 24px; height: 24px; }
+#speed { font: 900 1.05rem/1 var(--font-heading); }
+#transport svg, #exit svg { width: 24px; height: 24px; }
 #transport #play { background: var(--color-tint); }
-@media (hover: hover) { #transport > :hover, .shot:hover .still { background: var(--color-tint); } }
-#turn { display: grid; place-items: center; justify-self: end; padding-inline: 22px; text-decoration: none; white-space: nowrap; font-weight: 800; }
+@media (hover: hover) { #transport > :hover, #exit:hover, .shot:hover .still { background: var(--color-tint); } }
+#turn { display: grid; place-items: center; padding-inline: 22px; text-decoration: none; white-space: nowrap; font-weight: 800; }
 
 #film {
   display: flex;
@@ -107,9 +132,9 @@ iframe.ready { opacity: 1; }
 .shot i::after { content: ''; position: absolute; inset: 0; background: var(--color-accent); transform-origin: 0 0; transform: scaleX(var(--seen, 0)); }
 
 /* Away, but still in reach of the keyboard. */
-#controls, #locked, #caption { opacity: 1; }
-.away #controls, .away #locked { opacity: 0; pointer-events: none; }
-.away #controls:not(:focus-within), .away #locked:not(:focus) { visibility: hidden; }
+#dock, #locked, #caption { opacity: 1; }
+.away #dock, .away #dock > *, .away #locked { opacity: 0; pointer-events: none; }
+.away #dock:not(:focus-within), .away #locked:not(:focus) { visibility: hidden; }
 #locked { position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); box-shadow: var(--lift); background: var(--color-surface); }
 
 dialog {
@@ -147,7 +172,8 @@ dialog::backdrop { background: var(--color-backdrop); }
 @media (max-width: 700px) {
   #controls { --shot: 118px; padding-inline: 10px; }
   #heading { grid-template-columns: 1fr auto; gap: 8px; }
-  #turn { grid-area: 1 / 2; }
+  #leave { grid-area: 1 / 2; gap: 2px; }
+  #turn { padding-inline: 16px; }
   #transport { grid-column: 1 / -1; order: 3; justify-content: space-between; }
   #title span { display: block; }
   #film { margin-inline: -10px; padding-inline: 10px; }
@@ -164,8 +190,8 @@ dialog::backdrop { background: var(--color-backdrop); }
 }
 @media (prefers-reduced-motion: no-preference) {
   iframe { transition: opacity .25s; }
-  #controls { transition: opacity .3s, transform .35s cubic-bezier(.2, .8, .3, 1), visibility .35s; }
-  .away #controls { transform: translateY(40%); }
+  #dock { transition: opacity .3s, transform .35s cubic-bezier(.2, .8, .3, 1), visibility .35s; }
+  .away #dock { transform: translateY(40%); }
   #locked { transition: opacity .3s, visibility .3s; }
   .shot i::after { transition: transform .8s ease-out; }
   .shot[aria-current=true] .still { transition: background .25s; }

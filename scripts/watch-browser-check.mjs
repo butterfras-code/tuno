@@ -252,6 +252,76 @@ const sections = {
     await watch.close();
   },
 
+  /** Put away, the controls stay away until someone asks, whatever plays next. */
+  async dismissing(browser) {
+    const watch = await viewer(browser), { page } = watch, controls = page.locator('#controls'), tab = page.locator('#tab');
+    await page.goto(home + '?journey=note-names');
+    await onScreen(page, 'note-names');
+    await press(page, 'Pause');
+    await press(page, 'Hide the controls');
+    assert.equal(await controls.isVisible(), false, 'Also while paused');
+    await settles(page, true);
+    await reviewScreenshot(page, { path: `${evidence}/dismissed.png` });
+    await stir(page);
+    await settles(page, false);
+    assert.equal(await controls.isVisible(), false, 'A moving mouse shows only the tab');
+    assert.equal(await tab.getAttribute('aria-expanded'), 'false');
+    await page.locator('body').focus();
+    await page.keyboard.press('ArrowRight');
+    await onScreen(page, 'trumpet-warm-up');
+    assert.equal(await controls.isVisible(), false, 'The next one leaves them away');
+    await press(page, 'Show the controls');
+    assert.ok(await controls.isVisible());
+    await press(page, 'Hide the controls');
+    await page.mouse.click(300, 300);
+    assert.ok(await controls.isVisible(), 'A press on the picture brings them back');
+    await watch.close();
+  },
+
+  /** Everything keeps its place at another speed: time, animation, and a rhythm tapped against the beat. */
+  async speed(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    const pass = async () => {
+      const frame = page.frames().at(-1), read = () => frame.evaluate(() => [performance.now(), Date.now()]);
+      const before = await read(), began = performance.now();
+      await wait(1500);
+      const after = await read(), real = performance.now() - began;
+      return after.map((time, index) => (time - before[index]) / real);
+    };
+    const near = (rates, wanted) => { for (const rate of rates) assert.ok(Math.abs(rate - wanted) < wanted * .08, `${rate} is not ${wanted}`); };
+    await page.goto(home + '?journey=note-names');
+    await onScreen(page, 'note-names');
+    near(await pass(), 1);
+    await press(page, 'Speed 1×. Change to 1.5×');
+    await press(page, 'Speed 1.5×. Change to 2×');
+    assert.equal(new URL(page.url()).search, '?mode=explore&journey=note-names&speed=2');
+    near(await pass(), 2);
+    assert.ok(await page.frames().at(-1).evaluate(() => document.getAnimations().every(item => item.playbackRate === 2)), 'Animation keeps up');
+    await press(page, 'Speed 2×. Change to 0.5×');
+    near(await pass(), .5);
+    // Slow and fast performances are both in time with the app's beat.
+    await page.goto(home + '?journey=count-then-play&speed=2');
+    await heard(page, 'count-then-play', 'done', 40_000);
+    assert.match(await page.frameLocator('iframe.ready').locator('.performance-guide').textContent(), /Rhythm accuracy 100%/);
+    await watch.close();
+  },
+  /** With sound, the notes the app planned ahead come at the new speed too. */
+  async 'beat with sound'(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    await page.goto(home + '?journey=count-then-play&speed=1.5');
+    await onScreen(page, 'count-then-play');
+    await press(page, 'Turn sound on');
+    await page.evaluate(() => { window.heard = []; });
+    await heard(page, 'count-then-play', 'ready');
+    await heard(page, 'count-then-play', 'counting-in', 40_000);
+    await press(page, 'Speed 1.5×. Change to 2×');
+    await page.evaluate(() => { window.heard = []; });
+    await heard(page, 'count-then-play', 'ready');
+    await heard(page, 'count-then-play', 'done', 40_000);
+    assert.match(await page.frameLocator('iframe.ready').locator('.performance-guide').textContent(), /Rhythm accuracy 100%/);
+    await watch.close();
+  },
+
   async addresses(browser) {
     const watch = await viewer(browser), { page } = watch;
     for (const [search, journey, title] of [
@@ -405,7 +475,7 @@ const sections = {
     await heard(page, 'chromatic-tug', 'colored', 25_000);
     const frame = page.frameLocator('iframe.ready');
     assert.equal(await frame.locator('#watch-cursor').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
-    assert.equal(await page.locator('#controls').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
+    assert.equal(await page.locator('#dock').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
     await page.goto(home + '?journey=big-dream');
     await heard(page, 'big-dream', 'message');
     await watch.close();
@@ -498,11 +568,11 @@ const sections = {
       await page.setViewportSize(viewport);
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
       assert.deepEqual(await page.evaluate(() => {
-        const problems = [], sheet = document.querySelector('#controls').getBoundingClientRect(), frame = document.querySelector('iframe').getBoundingClientRect();
+        const problems = [], sheet = document.querySelector('#dock').getBoundingClientRect(), frame = document.querySelector('iframe').getBoundingClientRect();
         if (document.documentElement.scrollWidth > innerWidth) problems.push('scrolls sideways');
         if (frame.width !== innerWidth || frame.height !== innerHeight) problems.push('the app gave up room');
-        if (sheet.height > innerHeight * .56) problems.push(`the controls take ${Math.round(sheet.height)} of ${innerHeight}`);
-        for (const node of document.querySelectorAll('#transport > *, #turn')) {
+        if (sheet.height > innerHeight * .62) problems.push(`the controls take ${Math.round(sheet.height)} of ${innerHeight}`);
+        for (const node of document.querySelectorAll('#transport > *, #turn, #exit, #tab')) {
           const box = node.getBoundingClientRect();
           if (box.width < 44 || box.height < 44) problems.push(`${node.id} is ${box.width} × ${box.height}`);
           if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight) problems.push(node.id + ' is cut off');
@@ -554,7 +624,7 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   const real = await app.locator(selector).evaluateAll(drawn);
   const shown = await frame.locator(selector).evaluateAll(drawn);
   await reviewScreenshot(app, { path: `${evidence}/parity-${id}-${size}-${theme}-app.png` });
-  await page.evaluate(() => { document.querySelector('#controls').style.display = 'none'; });
+  await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
   await reviewScreenshot(page, { path: `${evidence}/parity-${id}-${size}-${theme}-watch.png` });
   assert.ok(real.length);
   assert.deepEqual(shown, real);

@@ -3,7 +3,11 @@ import { catalog, journeyById, type Journey, type Variant } from './catalog.ts';
 /** `howto` plays the same journeys slowly. It has an address and no button until it has lessons of its own. */
 export const modes = ['tour', 'explore', 'showcase', 'howto'] as const;
 export type Mode = typeof modes[number];
-export interface Address { mode: Mode; journey?: Journey; variant?: Variant; locked: boolean }
+/** The button goes round these. */
+export const speeds = [.5, 1, 1.5, 2] as const;
+export type Speed = typeof speeds[number];
+export const nextSpeed = (speed: Speed): Speed => speeds[(speeds.indexOf(speed) + 1) % speeds.length]!;
+export interface Address { mode: Mode; journey?: Journey; variant?: Variant; locked: boolean; speed: Speed }
 
 export const playlist = (mode: Mode): readonly Journey[] => mode === 'tour' ? catalog.filter(item => item.tour) : catalog;
 
@@ -15,13 +19,15 @@ export function readAddress(search: string): Address {
   let mode = modes.find(item => item === wanted) ?? (journey ? 'explore' : 'tour');
   // The Tour leaves some out. A direct link still opens them.
   if (journey && !playlist(mode).includes(journey)) mode = 'explore';
-  return { mode, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase' && asked.get('lock') === '1' };
+  const speed = speeds.find(item => String(item) === asked.get('speed')) ?? 1;
+  return { mode, speed, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase' && asked.get('lock') === '1' };
 }
-export function writeAddress({ mode, journey, variant, locked }: Address): string {
+export function writeAddress({ mode, journey, variant, locked, speed }: Address): string {
   const search = new URLSearchParams();
   if (mode !== 'tour') search.set('mode', mode);
   if (journey) search.set('journey', journey.id);
   if (variant && variant !== journey?.variants[0]) search.set('variant', variant.id);
+  if (speed !== 1) search.set('speed', String(speed));
   if (locked) search.set('lock', '1');
   return search.size ? '?' + search : '';
 }

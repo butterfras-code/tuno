@@ -1,13 +1,13 @@
 import { getTheme, initTheme } from '../shared/theme/state.ts';
 import { areas, catalog, type Area, type Journey, type Variant } from './catalog.ts';
 import type { FromFrame, ToFrame } from './messages.ts';
-import { neighbor, playlist, readAddress, variantFor, writeAddress, type Mode } from './program.ts';
+import { neighbor, nextSpeed, playlist, readAddress, variantFor, writeAddress, type Address, type Mode } from './program.ts';
 
 /** Where “Your turn” goes. The build works these out from turns.ts. */
 declare const WATCH_TURNS: Record<string, string>;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const stage = $('stage'), controls = $('controls'), film = $('film'), caption = $('caption'), locked = $('locked');
+const stage = $('stage'), dock = $('dock'), controls = $('controls'), tab = $('tab'), film = $('film'), caption = $('caption'), locked = $('locked');
 const browse = $<HTMLDialogElement>('browse'), unlock = $<HTMLDialogElement>('unlock');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -15,8 +15,12 @@ const LOAD = 12_000, RESULTS = 3000, IDLE = 30_000, LOOK = 3600, AGAIN = 60_000;
 
 initTheme();
 const asked = readAddress(location.search);
-let mode: Mode = asked.mode, isLocked = asked.locked;
+let mode: Mode = asked.mode, isLocked = asked.locked, speed = asked.speed;
 let paused = false, sound = false, failures = 0, away = false;
+/** Put away by the viewer. The controls then stay away until someone asks for them. */
+let dismissed = false;
+/** The address follows what the viewer chose, so it can be kept or sent. */
+const address = (more: Partial<Address> = {}) => history.replaceState(null, '', location.pathname + writeAddress({ mode, speed, locked: isLocked, ...more }));
 
 /** One frame and the journey in it. A frame that is replaced is removed, and nothing it says is heard again. */
 interface Slot { frame: HTMLIFrameElement; journey: Journey; variant: Variant; state: 'loading' | 'ready' | 'playing' | 'finished' | 'failed'; sound: boolean; chosen: boolean; seen: number }
@@ -73,12 +77,13 @@ function raise() {
 }
 function begin(slot: Slot) {
   slot.state = 'playing';
+  tell(slot, { watch: 'speed', rate: speed });
   tell(slot, { watch: 'begin' });
   // Its first action waits this long too, so the controls never cover it.
-  after('settle', slot.journey.interstitial ? 0 : 1100, () => { between = false; sync(); });
+  after('settle', slot.journey.interstitial ? 0 : 1100 / speed, () => { between = false; sync(); });
   watchdog(slot);
 }
-function watchdog(slot: Slot) { after('patience', slot.journey.patience, () => fail(slot, 'the frame stopped answering', [])); }
+function watchdog(slot: Slot) { after('patience', slot.journey.patience / Math.min(1, speed), () => fail(slot, 'the frame stopped answering', [])); }
 
 function fail(slot: Slot, reason: string, steps: readonly string[]) {
   if (slot !== live && slot !== coming) return;
@@ -120,7 +125,7 @@ function select(journey: Journey, variant?: Variant) {
   resultsUntil = 0;
   cue(journey, { ...(variant ? { variant } : {}), chosen: true });
   show(journey);
-  history.replaceState(null, '', location.pathname + writeAddress({ mode, journey, ...(variant ? { variant } : {}), locked: isLocked }));
+  address({ journey, ...(variant ? { variant } : {}) });
 }
 const step = (by: 1 | -1) => select(neighbor(playlist(mode), shownJourney, by));
 
@@ -160,7 +165,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     stopTimer('patience');
     failures = 0;
     slot.state = 'finished';
-    const next = neighbor(playlist(mode), slot.journey, 1), rest = slot.journey.interstitial ? 0 : RESULTS;
+    const next = neighbor(playlist(mode), slot.journey, 1), rest = slot.journey.interstitial ? 0 : RESULTS / speed;
     resultsUntil = performance.now() + rest;
     if (!coming) cue(next);
     // Leave the results alone for a moment, then bring in the filmstrip with the next one marked.
@@ -273,8 +278,11 @@ let between = true, until = 0;
 function sync() {
   const now = performance.now();
   const working = between || paused || browse.open || unlock.open || !$('fallback').hidden;
-  const wanted = isLocked ? now < until || unlock.open : working || now < until;
-  controls.hidden = isLocked;
+  const wanted = isLocked ? now < until || unlock.open : working && !dismissed || now < until;
+  dock.hidden = isLocked;
+  controls.hidden = dismissed;
+  tab.ariaExpanded = String(!dismissed);
+  tab.ariaLabel = dismissed ? 'Show the controls' : 'Hide the controls';
   locked.hidden = !isLocked;
   if (away === wanted) {
     away = !wanted;
@@ -309,12 +317,13 @@ addEventListener('pointermove', event => {
 stage.addEventListener('click', event => {
   if ((event.target as Element).closest('#fallback')) return;
   // A tap brings the controls or sends them away. It never leaves Watch.
+  if (dismissed && !isLocked) { dismissed = false; reveal(); return; }
   if (tappedOpen && !paused && !between) { until = 0; sync(); } else reveal();
 });
 let tappedOpen = false;
 addEventListener('pointerdown', event => { tappedOpen = !away && event.pointerType !== 'mouse'; awake(); }, true);
-controls.addEventListener('pointerdown', () => reveal(10_000));
-controls.addEventListener('pointerleave', () => reveal());
+dock.addEventListener('pointerdown', () => reveal(10_000));
+dock.addEventListener('pointerleave', () => reveal());
 film.addEventListener('scroll', () => { if (performance.now() - browsed < 5000) reveal(); }, { passive: true });
 addEventListener('keydown', event => {
   awake();
@@ -346,6 +355,11 @@ addEventListener('blur', () => setTimeout(() => {
   back?.focus({ preventScroll: true });
 }));
 
+tab.onclick = () => {
+  dismissed = !dismissed;
+  // Just the tab stays for a moment, to show where they went.
+  reveal(dismissed ? 1200 : LOOK);
+};
 $('previous').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('play').onclick = () => setPaused(!paused);
@@ -362,6 +376,20 @@ $('sound').onclick = () => {
   if (live?.sound) tell(live, { watch: 'sound', on: sound });
   // A silent demonstration has no speakers to turn on, so it starts again with them.
   else if (sound && live) select(live.journey, live.variant);
+};
+
+function drawSpeed() {
+  $('speed').textContent = speed + '×';
+  $('speed').ariaLabel = `Speed ${speed}×. Change to ${nextSpeed(speed)}×`;
+}
+$('speed').onclick = () => {
+  speed = nextSpeed(speed);
+  drawSpeed();
+  address({ ...readAddress(location.search), mode, speed, locked: isLocked });
+  if (!live || live.state === 'ready') return;
+  if (live.sound && live.journey.beat && live.state === 'playing') { select(live.journey, live.variant); return; }
+  tell(live, { watch: 'speed', rate: speed });
+  if (live.state === 'playing' && !paused) watchdog(live);
 };
 
 let wasPlaying = false;
@@ -382,12 +410,12 @@ for (const button of browse.querySelectorAll<HTMLElement>('[data-mode]')) button
   fillFilm();
   browse.close();
   select(playlist(mode)[0]!);
-  history.replaceState(null, '', location.pathname + writeAddress({ mode, locked: false }));
+  address();
   awake();
 };
 function setLocked(value: boolean) {
   isLocked = value;
-  history.replaceState(null, '', location.pathname + writeAddress({ mode, locked: value }));
+  address();
   reveal();
 }
 $('lock').onclick = () => { setLocked(true); browse.close(); say('The controls are locked'); };
@@ -408,6 +436,8 @@ function draw(id: string, icon: keyof typeof icons) {
 for (const id of ['previous', 'next', 'replay', 'all', 'exit'] as const) draw(id, id);
 draw('play', 'pause');
 draw('sound', 'silent');
+drawSpeed();
+tab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>';
 
 $('shelves').append(...shelves(catalog, true));
 fillFilm();

@@ -16,9 +16,13 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 Journey and variant names in links are permanent. An unknown variant opens the journey, an unknown journey opens the mode, and an unknown mode is the Tour. A journey that the Tour leaves out opens in Explore.
 
-The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
+The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. The tab on their edge puts them away for good, also while paused. Then only the tab answers a moving mouse, and a tap on the picture or the tab brings them back. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
 
 **Showcase** looks after itself. If someone pauses it, opens the shelves or leaves a mouse on the controls, it carries on 30 seconds after the last touch. The lock keeps passers-by from pausing or leaving: only **Controls are locked** answers, and it asks before it unlocks. It is a courtesy for a public screen and not security. Browser and system keys always work, so a venue that needs more should use its device's kiosk mode.
+
+### Speed
+
+The speed button goes round 0.5×, 1×, 1.5× and 2×, and `&speed=1.5` in the address does the same. The whole demonstration changes: the pointer, the app's timers and animation, and the beat it taps to. Pitch stays. Setup behind the curtain always runs at the usual speed. With sound on, a new speed starts **Count, then play** again, because the app plans its clicks ahead.
 
 ### Sound
 
@@ -53,7 +57,7 @@ The [player](../src/watch/watch.ts) owns everything around the app: what plays, 
 - **The real app in a frame, not a video.** It cannot go out of date and looks right at every size. It costs a few hundred kilobytes for each frame, and a changed button name stops a journey. The check exists to notice that first.
 - **The app has the whole screen, and the controls lie over it.** Nothing in the app moves when they come and go. While they are up, they cover the bottom of the app, so they leave before the first action.
 - **Chance is seeded for each variant**, and starts again from the seed at every press. The same questions come up everywhere, whatever an idle character draws from chance in between.
-- **A pause stops time inside the frame:** timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
+- **Time inside the frame belongs to the player.** It can run faster, slower or not at all: timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
 - **The next frame loads behind the results.** Two frames exist for a moment and never more. Replaced frames are removed and ignored.
 - **Failures move on.** A journey that fails gives way to the next and leaves its name, variant and last steps in the console. When a whole round fails, the page offers the apps and **Try again**. The Showcase also tries again every minute.
 - **Show & Tail shows only its celebration.** The [board frame](../src/watch/frame/celebration.ts) runs the real celebration without the rest of the board. A journey about the board itself needs a frame for it.
