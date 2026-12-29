@@ -113,6 +113,14 @@ test('a good dev reaches main only from the dashboard, with the PIN, and only as
   assert.ok(!readFileSync(pin, 'utf8').includes(PIN));
 });
 
+test('looking at the release never collides with the daemon fetching dev', async t => {
+  const repo = await practice(t), desk = releaseDesk({ repoPath: repo.hub }), before = await git(repo.hub, 'rev-parse', 'origin/dev');
+  const third = await repo.merge('Newer');
+  const looks = await Promise.all(Array.from({ length: 8 }, () => desk.branches(third)));
+  for (const look of looks) assert.deepEqual([look.dev, look.main, look.forward], [third, repo.first, true]);
+  assert.equal(await git(repo.hub, 'rev-parse', 'origin/dev'), before, 'the branches here are left alone');
+});
+
 test('main is never overwritten', async t => {
   const repo = await practice(t), { daemon, pin, promote, says } = await hub(t, repo);
   savePin(pin, PIN);

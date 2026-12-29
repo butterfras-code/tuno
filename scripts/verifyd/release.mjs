@@ -52,8 +52,12 @@ export function releaseDesk({ repoPath, live = LIVE, beta = BETA, pin = pinFile(
   return {
     pin, live, beta,
     async branches(sha) {
-      await git(repoPath, ['fetch', '--quiet', 'origin', '+refs/heads/dev:refs/remotes/origin/dev', '+refs/heads/main:refs/remotes/origin/main']);
-      const [dev, main] = (await git(repoPath, ['rev-parse', 'origin/dev', 'origin/main'])).split('\n');
+      // The daemon fetches dev on its own schedule, and git refuses two fetches that move the same branch at once. So
+      // this one brings the commits and leaves every branch here alone.
+      const heads = await git(repoPath, ['ls-remote', 'origin', 'refs/heads/dev', 'refs/heads/main']);
+      const [dev, main] = ['dev', 'main'].map(name => new RegExp(`^([a-f0-9]{40})\\trefs/heads/${name}$`, 'm').exec(heads)?.[1]);
+      if (!dev || !main) throw new Error('GitHub did not show both dev and main');
+      await git(repoPath, ['fetch', '--quiet', '--refmap=', '--no-write-fetch-head', 'origin', 'refs/heads/dev', 'refs/heads/main']);
       const forward = await git(repoPath, ['merge-base', '--is-ancestor', main, sha]).then(() => true, () => false);
       const changes = forward && main !== sha ? (await git(repoPath, ['log', '--first-parent', '--format=%h %s%x09%b%x1e', `${main}..${sha}`])).split('\x1e').map(readChange).filter(Boolean) : [];
       return { dev, main, forward, changes };
