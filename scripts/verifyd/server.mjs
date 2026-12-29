@@ -6,7 +6,7 @@ import { availableParallelism, hostname, totalmem } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, keepStumbling, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
+import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, isNightlyRun, keepStumbling, knownFix, launchT3Thread, mergedIntoDev, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
 import { closePages, pageFor, switcher } from './pages.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
@@ -222,6 +222,7 @@ export function createVerifydServer({
   runner,
   gitPollDev = defaultGitPollDev,
   isPublished = commitIsPublished,
+  isMerged = mergedIntoDev,
   estimateMinutes = estimateSmartMinutes,
   launchThread = launchT3Thread,
   newestCommit = pushedCommit,
@@ -248,6 +249,7 @@ export function createVerifydServer({
   let pumping = false;
   let closing = false;
   let pollingDev = false;
+  let notingMerged = false;
   let watchTimer = null;
   let keepaliveTimer = null;
   let leaseTimer = null;
@@ -919,6 +921,24 @@ export function createVerifydServer({
   /** The failed parts of the run this job belongs to. */
   const failedParts = job => state.jobs.filter(item => item.status === 'failed' && (item === job || (job.groupId && item.groupId === job.groupId))).sort((a, b) => (b === job) - (a === job));
 
+  /** Marks a branch's failure as past once the branch is in dev, whose own full check covers it from then on. */
+  async function noteMerged() {
+    if (closing || notingMerged) return;
+    notingMerged = true;
+    try {
+      const newest = new Map();
+      for (const job of state.jobs) if (job.branch && job.kind !== 'preview' && job.status !== 'cancelled' && !newest.has(job.branch)) newest.set(job.branch, job);
+      for (const job of newest.values()) {
+        // A run can be shared by two computers, and either part can be the one that failed.
+        const parts = failedParts(job).filter(part => !part.merged);
+        if (!parts.length || !job.sha || job.branch === 'dev' || isNightlyRun(job) || !await isMerged(repoPath, job.sha)) continue;
+        if (closing) return;
+        for (const part of parts) { part.merged = true; broadcast('job:finished', part); }
+        persist();
+      }
+    } finally { notingMerged = false; }
+  }
+
   async function promptFor(job) {
     const merges = isDevRun(job) ? await mergesSince(repoPath, state.lastGreenDev?.sha, job.sha) : [];
     return fixPrompt(failedParts(job), { baseUrl, lastGreenDev: state.lastGreenDev, merges, often: keepStumbling(state.secondTries, now()) });
@@ -926,13 +946,13 @@ export function createVerifydServer({
 
   async function startFixThread(job) {
     const refuse = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
-    if (job.status !== 'failed' || !isDevRun(job)) throw refuse('Only a failed check of dev can start a fix thread');
+    if (job.status !== 'failed' || !(isDevRun(job) || isNightlyRun(job))) throw refuse('Only a failed check of dev or a nightly one can start a fix thread');
     const starting = job.fix?.status === 'starting' && now() - Date.parse(job.fix.startedAt) < 180_000;
     if (starting) throw refuse('A thread is already starting');
     if (job.fix?.status === 'started') return job.fix;
     const parts = failedParts(job), checks = parts.flatMap(failedChecks);
-    const branch = `fix/dev-${(job.sha ?? 'unknown').slice(0, 8)}-${randomUUID().slice(0, 4)}`;
-    const title = `Fix dev ${(job.sha ?? '').slice(0, 8)}: ${checks.length ? `${checks.length} failed check${checks.length === 1 ? '' : 's'}` : 'failed run'}`;
+    const name = isNightlyRun(job) ? 'nightly' : 'dev', branch = `fix/${name}-${(job.sha ?? 'unknown').slice(0, 8)}-${randomUUID().slice(0, 4)}`;
+    const title = `Fix ${name} ${(job.sha ?? '').slice(0, 8)}: ${checks.length ? `${checks.length} failed check${checks.length === 1 ? '' : 's'}` : 'failed run'}`;
     const set = fix => {
       for (const part of parts) { part.fix = fix; broadcast('job:finished', part); }
       persist();
@@ -1743,7 +1763,8 @@ export function createVerifydServer({
     if (state.jobs.some(job => job.status === 'queued')) setImmediate(() => { void processQueue(); });
 
     if (watchDev) {
-      watchTimer = setInterval(() => { void pollDevOnce(); }, watchIntervalMs);
+      watchTimer = setInterval(() => { void pollDevOnce().finally(noteMerged); }, watchIntervalMs);
+      void noteMerged();
       watchTimer.unref?.();
     }
     if (desk) {

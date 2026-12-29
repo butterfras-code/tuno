@@ -82,6 +82,8 @@
     .says .good, .run .good { color: var(--good); }
     .says .busy, .run .busy { color: var(--busy-ink); }
     .strung { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .row-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .row-acts:empty { display: none; }
     .string { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; min-height: 44px; overflow: hidden; justify-content: flex-end; }
     .string::before { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; margin-top: -1px; background: var(--line); }
     .bead { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -153,7 +155,9 @@
       .find select { flex: 1 1 auto; min-width: 0; padding-inline: 6px 0; font-size: 15px; }
       .find input[type=search] { flex-basis: 100%; }
       .open { margin-inline: -6px; padding: 14px; }
-      .strung { gap: 6px; }
+      .strung { gap: 6px; flex-wrap: wrap; }
+      .string { flex-basis: 200px; }
+      .row-acts { margin-left: auto; }
     }
     @media (max-height: 520px) { .find { position: static; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -268,6 +272,7 @@
       for (const job of state.jobs.values()) { const key = job.groupId || job.id; groups.set(key, [...(groups.get(key) || []), job]); }
       return [...groups.values()].map(parts => toRun(parts.sort((a, b) => (b.leg === 'verify') - (a.leg === 'verify')))).sort((a, b) => b.queued - a.queued);
     }
+    const nightly = name => /^nightly(-without-offline)?$/.test(name);
     const lengthOf = run => run.started ? (run.ended || Date.now()) - run.started : 0;
     function allBranches(runs) {
       const branches = new Map();
@@ -276,9 +281,12 @@
       return [...branches].map(([name, own]) => {
         // A replaced run, or a preview, says nothing about whether the branch is all right.
         // Only a full run speaks for dev: a quick pass there must not hide a full one that failed.
-        const telling = own.filter(run => run.status !== 'cancelled' && (name === 'dev' ? ['full', 'dev-train'].includes(run.kind) : run.kind !== 'preview')), done = telling.find(run => !run.live), live = telling.find(run => run.live);
+        const telling = own.filter(run => run.status !== 'cancelled' && (name === 'dev' ? ['full', 'dev-train'].includes(run.kind) : run.kind !== 'preview')), over = telling.filter(run => !run.live), live = telling.find(run => run.live);
+        // A night's checks are separate runs of one commit, so a pass of one must not hide that another failed.
+        const night = nightly(name) ? over.filter((run, i) => run.sha === over[0].sha && over.findIndex(item => item.kind === run.kind) === i) : [];
+        const done = night.find(run => run.status === 'failed') ?? over[0], merged = Boolean(done?.bad?.merged);
         const smart = telling.find(run => ['smart', 'full', 'dev-train'].includes(run.kind) && run.status === 'passed');
-        return { name, runs: own, done, live, latest: own[0]?.queued || 0, needs: done?.status === 'failed', covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name)?.url };
+        return { name, runs: own, done, live, latest: own[0]?.queued || 0, merged, needs: done?.status === 'failed' && !merged, covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name)?.url };
       });
     }
 
@@ -307,7 +315,7 @@
     function fixActs(run) {
       const job = run.bad;
       if (!job) return '';
-      const fix = job.fix, dev = job.branch === 'dev' && (job.kind === 'releases' || [job.kind, job.groupKind].includes('dev-train')), note = state.notes.get(job.id);
+      const fix = job.fix, dev = job.branch === 'dev' && (job.kind === 'releases' || [job.kind, job.groupKind].includes('dev-train')) || nightly(job.branch), note = state.notes.get(job.id);
       const thread = !dev ? '' : fix?.status === 'started' ? (fix.link ? link(fix.link, 'Open fix thread', 'main') : `<span>Started: ${esc(fix.title)}</span>`) : button('fix-thread', job.id, fix ? 'Starting…' : 'Start fix thread', 'main', fix ? 'disabled' : '');
       return thread + button('copy-prompt', job.id, 'Copy prompt', dev ? '' : 'main') + (note ? `<span class="note" role="status">${esc(note)}</span>` : '');
     }
@@ -377,9 +385,11 @@
       const beads = runs.slice(0, room).concat(opened.filter(run => !runs.slice(0, room).includes(run))).reverse();
       const line = !now ? (branch.runs.length ? 'No finished checks' : 'Preview only') : `${esc(now.name)} <b class="${tone(now)}">${esc(says(now))}</b> ${now.live ? (branch.needs ? '<span>after a failed one</span>' : '') : agoTag(now.ended) + '.'}`;
       // Before a merge into dev, the whole branch should have passed.
-      const merge = branch.name === 'dev' || !branch.done || branch.live || branch.needs ? '' : branch.covered ? ' <span class="good">Smart-checked on its newest version.</span>' : ' Not smart-checked on its newest version.';
+      const merge = branch.merged ? ' <span class="good">Merged into dev since.</span>' : branch.name === 'dev' || nightly(branch.name) || !branch.done || branch.live || branch.needs ? '' : branch.covered ? ' <span class="good">Smart-checked on its newest version.</span>' : ' Not smart-checked on its newest version.';
+      const { done } = branch, shown = done && state.open.has(done.id);
+      const what = done?.status === 'failed' && runs.includes(done) ? button('open', done.id, shown ? 'Hide what failed' : 'See what failed', '', `aria-expanded="${shown}"`) : '';
       return `<article class="branch"><div class="who"><h3>${esc(branch.name)}</h3><p class="says">${line}${merge}</p></div>
-        <div class="strung"><div class="string">${beads.map(run => bead(run)).join('')}</div>${branch.preview ? link(branch.preview, 'Preview') : ''}</div>
+        <div class="strung"><div class="string">${beads.map(run => bead(run)).join('')}</div><div class="row-acts">${what}${branch.preview ? link(branch.preview, 'Preview') : ''}</div></div>
         ${opened.map(drawRun).join('')}</article>`;
     }
     const drawLine = run => `<article class="run"><button type="button" class="line" data-act="open" data-id="${esc(run.id)}" data-key="line ${esc(run.id)}" aria-expanded="${state.open.has(run.id)}">
