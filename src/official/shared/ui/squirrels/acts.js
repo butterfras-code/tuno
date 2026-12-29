@@ -63,7 +63,7 @@ ACTS.expectant = on(LEAN,
   { head: [30, -358], tilt: 1, face: { yaw: 0.25, gaze: [-0.05, -0.2], lids: [0.12, 0.12], brows: [0.4, 0.5], tilts: [0, 0], smile: -0.1, ears: [-3, -3] } });
 ACTS.skeptical = on(LEAN,
   { chest: [56, -204], head: [72, -338], tilt: -7, near: { hand: [70, -152], bend: 0, curl: 0.7 }, far: { hand: [106, -226], bend: -46, curl: 0.65 }, face: { yaw: 0.5, open: 0, smile: -0.2, gaze: [0.25, 0.1], lids: [0.2, 0.05], brows: [-0.3, 1.1], tilts: [0.5, -0.3] } },
-  { tilt: -4, near: { hand: [70, -152], bend: 6, curl: 0.8 }, far: { hand: [34, -160], bend: -6, curl: 0.8 }, face: { yaw: 0.3, gaze: [0.9, 0.05], lids: [0.5, 0.42], brows: [-0.6, 1], tilts: [0.8, 0], smile: -0.9 } });
+  { tilt: -4, near: { hand: [70, -152], bend: 6, curl: 0.8 }, far: { hand: [34, -160], bend: -6, curl: 0.8 }, face: { yaw: 0.3, gaze: [0.9, 0.05], lids: [0.45, 0.36], brows: [-0.2, 1.1], tilts: [0.35, -0.1], smile: -0.6 } });
 ACTS.concern = on(LEAN,
   { chest: [58, -198], head: [84, -326], tilt: 6, near: { hand: [92, -190], bend: -26, curl: 0.6 }, far: { hand: [114, -196], bend: -30, curl: 0.6 }, face: { yaw: 0.4, open: 0.06, smile: -0.7, gaze: [0, 0.05], lids: [0, 0], brows: [0.5, 0.5], tilts: [-1.3, -1.3], ears: [16, 16] } },
   { tilt: 6, head: [40, -346], face: { yaw: 0.3, gaze: [0.05, 0.05], lids: [0.16, 0.16], brows: [0.3, 0.3], tilts: [-1.2, -1.2], smile: -0.6, ears: [14, 14] } });
@@ -75,15 +75,15 @@ ACTS.mischief = on(LEAN,
   { tilt: 8, head: [46, -338], face: { yaw: 0.6, gaze: [0.8, 0.1], lids: [0.42, 0.42], under: [0.3, 0.3], brows: [0, 0.6], tilts: [0.8, 0.5], smile: 0.6 } });
 ACTS.guard = on(APART,
   { ...UP.steph, chest: [50, -238], head: [84, -362], tilt: 6, near: { ...UP.steph.near, hand: [4, -152], bend: 24, elbow: -1 }, far: { ...UP.steph.far, hand: [168, -246], bend: 6, curl: 0.5 }, tail: [194, 240, 272, 292, 280, 246, 206], puff: 1.12, face: { yaw: 0.9, open: 0.55, smile: -0.5, gaze: [0.4, 0.2], lids: [0.18, 0.18], brows: [-0.7, -0.7], tilts: [1.2, 1.2], ears: [8, 8] } },
-  { near: { hand: [70, -152], bend: 6, curl: 0.8 }, far: { hand: [34, -160], bend: -6, curl: 0.8 }, puff: 1.08, face: { yaw: 0.7, gaze: [-0.4, 0.1], lids: [0.45, 0.45], brows: [-0.7, -0.3], tilts: [1.1, 0.8], smile: -0.9 } });
+  { near: { hand: [70, -152], bend: 6, curl: 0.8 }, far: { hand: [34, -160], bend: -6, curl: 0.8 }, puff: 1.08, face: { yaw: 0.7, gaze: [-0.4, 0.1], lids: [0.4, 0.4], brows: [-0.4, 0.1], tilts: [0.7, 0.4], smile: -0.7 } });
 const SEAT = on(APART,
   { x: 322, chest: [30, -206], head: [52, -340], near: { hand: [54, -170], bend: -20 }, far: { hand: [112, -178], bend: -20 }, face: { yaw: 0.62, open: 0.05, smile: 0.7, gaze: [0.1, 0] } },
-  { x: 684, head: [32, -352], near: { hand: [40, -132] }, far: { hand: [70, -140] }, face: { yaw: 0.55, gaze: [0.2, 0], smile: -0.3 } });
+  { x: 684, head: [32, -352], face: { yaw: 0.55, gaze: [0.2, 0], smile: -0.3 } });
 ACTS.broadcast = SEAT;
 // Splayed feet, square shoulders and the tail rising from behind: the drummer and the foreman start here.
 ACTS.front = on(APART,
-  { x: 320, square: 1, hip: [0, -66], chest: [0, -206], head: [0, -338], bow: 2, near: { hand: [-30, -140], bend: -14, foot: [-34, -13], sole: 172, knee: 1, elbow: 1, thumb: 1 }, far: { hand: [30, -140], bend: 14, foot: [34, -13], sole: 8, knee: -1, elbow: -1 }, tail: [184, 226, 256, 272, 286, 262, 208], face: { yaw: 0, gaze: [0, 0], open: 0.1 } },
-  { x: 690, square: 1, hip: [0, -86], chest: [0, -218], head: [0, -352], bow: 2, near: { hand: [-34, -132], bend: -14, foot: [-40, -15], sole: 172, knee: 1, elbow: 1 }, far: { hand: [34, -132], bend: 14, foot: [40, -15], sole: 8, knee: -1, elbow: -1 }, tail: [184, 226, 258, 276, 294, 326, 368], face: { yaw: 0, gaze: [0, 0] } });
+  { x: 320, square: 1, hip: [0, -66], chest: [0, -206], head: [0, -338], bow: 2, near: { hand: [-32, -172], bend: 50, curl: 0.5, foot: [-34, -13], sole: 172, knee: 1, elbow: 1 }, far: { hand: [32, -172], bend: -50, curl: 0.5, foot: [34, -13], sole: 8, knee: -1, elbow: -1 }, tail: [184, 226, 256, 272, 286, 262, 208], face: { yaw: 0, gaze: [0, 0], open: 0.1 } },
+  { x: 690, square: 1, hip: [0, -86], chest: [0, -218], head: [0, -352], bow: 2, near: { hand: [-38, -172], bend: 50, curl: 0.5, foot: [-40, -15], sole: 172, knee: 1, elbow: 1 }, far: { hand: [38, -172], bend: -50, curl: 0.5, foot: [40, -15], sole: 8, knee: -1, elbow: -1 }, tail: [184, 226, 258, 276, 294, 326, 368], face: { yaw: 0, gaze: [0, 0] } });
 ACTS.threeQuarter = on(APART, { face: { yaw: 1, gaze: [0, 0] } }, { face: { yaw: 1, gaze: [0, 0] } });
 ACTS.profile = on(APART, { x: 322, square: 0, head: [64, -334], face: { yaw: 2, gaze: [0, 0] } }, { x: 692, square: 0, head: [26, -350], face: { yaw: 2, gaze: [0, 0] } });
 const DOZE = on(LEAN,
@@ -133,14 +133,14 @@ const FACE_S = { yaw: 1.05, gaze: [0.7, 0] },
 const FIVE = keyed(LEAN, [
   [150, { head: [82, -340], tilt: 0, near: { hand: [110, -170], bend: 0 }, face: { ...FACE_S, open: 0.2 } }, { face: { ...FACE_C, lids: [0.15, 0.15], brows: [0.7, 0.9], smile: 0.1 } }],
   [330, { x: 344, hip: [0, -60], chest: [14, -188], head: [18, -318], tilt: -6, tail: TALL.steph, near: { hand: [40, -140] }, far: { hand: [84, -122], bend: 0, curl: 0.3, fan: 0.12, elbow: 1 }, face: { ...glee, open: 0.3 } }, { x: 690, hip: [0, -84], chest: [4, -206], head: [6, -334], tilt: -4, tail: TALL.carl, far: { hand: [94, -130], bend: 0, curl: 0.3, fan: 0.12, elbow: 1 }, face: { lids: [-0.1, -0.1], brows: [0.8, 0.8], tilts: [0, 0], smile: 0.6 } }],
-  [500, { hip: [6, -112], chest: [42, -252], head: [38, -384], tilt: 2, near: { hand: [44, -188], foot: [8, -13] }, far: { hand: [161, -322], bend: -45, curl: 0.03, fan: 0.17, foot: [50, -12] }, face: { open: 0.8 } }, { hip: [6, -122], chest: [24, -258], head: [16, -392], tilt: 2, near: { hand: [40, -176] }, far: { hand: [156, -322], bend: -45, curl: 0.03, fan: 0.17 }, face: { open: 0.55, smile: 0.9, lids: [-0.3, -0.3] } }, into],
+  [500, { x: 352, hip: [6, -112], chest: [42, -252], head: [38, -384], tilt: 2, near: { hand: [44, -188], foot: [8, -13] }, far: { hand: [161, -322], bend: -45, curl: 0.03, fan: 0.17, foot: [50, -12] }, face: { open: 0.8 } }, { x: 681, hip: [6, -122], chest: [24, -258], head: [16, -392], tilt: 2, near: { hand: [40, -176] }, far: { hand: [156, -322], bend: -45, curl: 0.03, fan: 0.17 }, face: { open: 0.55, smile: 0.9, lids: [-0.3, -0.3] } }, into],
   [620, { chest: [46, -250], head: [42, -380], tilt: 5 }, { chest: [28, -256], head: [20, -388], tilt: 5 }, line],
   [800, { hip: [0, -84], chest: [30, -224], head: [40, -354], tilt: -3, far: { hand: [140, -214], bend: -10, curl: 0.3 } }, { hip: [0, -98], chest: [16, -234], head: [22, -366], tilt: -3, far: { hand: [134, -214], bend: -10, curl: 0.3 } }, out],
 ]).concat([[1250, LEAN]]);
 export const FIVE_AT = { from: 500, to: 620 };
 // ---- the chest bump
 const CROUCH_S = { hip: [-14, -62], chest: [62, -146], head: [98, -250], tilt: 8, bow: 38, near: { hand: [4, -92], bend: 0, curl: 0.5, elbow: -1 }, far: { hand: [24, -84], curl: 0.5, elbow: -1, back: 1 }, tail: [190, 218, 252, 276, 290, 298, 300] },
-  CROUCH_C = { hip: [-12, -86], chest: [54, -170], head: [80, -278], tilt: 8, bow: 40, near: { hand: [0, -98], bend: 0, curl: 0.5, elbow: -1 }, far: { hand: [30, -92], curl: 0.5, elbow: -1, back: 1 }, tail: [190, 244, 276, 292, 306, 322, 336] };
+  CROUCH_C = { hip: [-12, -86], chest: [54, -170], head: [80, -278], tilt: 8, bow: 40, near: { hand: [0, -98], bend: 0, curl: 0.5, elbow: -1 }, far: { hand: [30, -92], curl: 0.5, elbow: -1, back: 1 }, tail: [190, 246, 280, 296, 310, 326, 340] };
 const BUMP = (() => {
   return keyed(LEAN, [
     // They look at each other, and both have the same idea.
@@ -160,10 +160,10 @@ const BUMP = (() => {
     // Carl is heavier, so he is down first and deeper.
     [1740, { x: 346, y: -10, hip: [6, -116], chest: [40, -240], head: [48, -366], near: { hand: [0, -200], foot: [18, -16], sole: 4, curl: 0.3 }, far: { hand: [120, -210], foot: [44, -15], sole: 4, curl: 0.3 }, tail: [192, 230, 258, 274, 276, 264, 250] }, { x: 684, y: 0, hip: [4, -108], chest: [32, -232], head: [36, -356], near: { hand: [0, -186], foot: [14, -16], sole: 0, curl: 0.3 }, far: { hand: [104, -200], foot: [56, -15], sole: 0, curl: 0.3 }, tail: [194, 234, 266, 286, 296, 300, 304] }, into],
     [1890, { x: 342, y: 0, hip: [-6, -62], chest: [44, -168], head: [72, -286], tilt: 6, bow: 30, near: { hand: [44, -110], foot: [8, -14], sole: 0, elbow: -1 }, far: { hand: [98, -112], foot: [44, -13], sole: 0, elbow: -1 }, tail: [192, 218, 248, 270, 284, 288, 284], face: { open: 0.7 } }, { x: 690, hip: [-4, -85], chest: [30, -184], head: [52, -304], tilt: 7, bow: 34, near: { hand: [32, -108], elbow: 1 }, far: { hand: [88, -112], elbow: -1 }, tail: [194, 224, 258, 288, 314, 340, 356], face: { open: 0.4, under: [0.3, 0.3] } }, out],
-    [2130, { hip: [0, -62], chest: [38, -212], head: [58, -344], tilt: 0, bow: 18, near: { hand: [66, -168], elbow: 1, curl: 0.6, fan: 0.06 }, far: { hand: [96, -174], elbow: 1, curl: 0.6, fan: 0.06 }, x: 352, tail: [186, 214, 246, 272, 286, 264, 204], face: { open: 0.6 } }, { hip: [0, -86], chest: [16, -222], head: [28, -356], tilt: 0, bow: 16, near: { hand: [40, -150], curl: 0.5, fan: 0.06 }, far: { hand: [70, -158], curl: 0.5, fan: 0.06 }, x: 670, tail: [188, 218, 254, 276, 298, 332, 374], face: { open: 0.08, smile: 0.7, yaw: 0.9, gaze: [0.6, 0], under: [0, 0] } }],
+    [2130, { hip: [0, -62], chest: [38, -212], head: [58, -344], tilt: 0, bow: 18, near: { hand: [66, -168], elbow: 1, curl: 0.6, fan: 0.06 }, far: { hand: [96, -174], elbow: 1, curl: 0.6, fan: 0.06 }, x: 352, tail: [186, 214, 246, 272, 286, 264, 204], face: { open: 0.6 } }, { hip: [0, -86], chest: [16, -222], head: [28, -356], tilt: 0, bow: 16, near: { hand: [46, -166], bend: 58, curl: 0.5, fan: 0.06 }, far: { hand: [108, -176], bend: 62, curl: 0.5, fan: 0.06, elbow: 1 }, x: 670, tail: [188, 218, 254, 276, 298, 332, 374], face: { open: 0.08, smile: 0.7, yaw: 0.9, gaze: [0.6, 0], under: [0, 0] } }],
     // He remembers himself: chest smoothed, eyes elsewhere. She is not fooled.
-    [2400, { tilt: 4, face: { gaze: [0.85, 0], open: 0.3 } }, { tilt: -4, near: { hand: [46, -186], bend: -10 }, face: { yaw: 0.2, gaze: [-0.7, -0.35], lids: [0.5, 0.5], brows: [0.5, 0.8], tilts: [0, 0], smile: -0.3, open: 0 } }],
-    [2600, { head: [62, -340] }, { near: { hand: [44, -168] } }],
+    [2400, { tilt: 4, face: { gaze: [0.85, 0], open: 0.3 } }, { tilt: -4, near: { hand: [46, -196], bend: 10 }, face: { yaw: 0.2, gaze: [-0.7, -0.35], lids: [0.5, 0.5], brows: [0.5, 0.8], tilts: [0, 0], smile: -0.3, open: 0 } }],
+    [2600, { head: [62, -340] }, { near: { hand: [46, -172], bend: 40 } }],
   ]);
 })();
 const AGREE = [[0, LEAN], [350, on(LEAN, { head: [90, -338], tilt: 3, face: { ...FACE_S, open: 0.25, brows: [1, 1] } }, { face: { ...FACE_C, lids: [0.12, 0.12], brows: [0.5, 0.8], tilts: [0, 0], smile: 0.4 } })]];
@@ -175,7 +175,7 @@ const STARTLE = keyed(LEAN, [
   [360, { hip: [0, -62], chest: [22, -204], head: [24, -334] }, { hip: [0, -84], chest: [10, -218], head: [10, -350] }],
   [1000, { puff: 1.2 }, { puff: 1.14 }],
   // Neither will mention it.
-  [1500, { puff: 1.06, near: { hand: [70, -152], bend: 0, curl: 0.6, fan: 0.05 }, far: { hand: [98, -160], bend: 0, curl: 0.6, fan: 0.05 }, face: { yaw: 0.8, gaze: [0.8, 0], pupil: 1, lids: [0, 0], brows: [0.6, 0.6], open: 0, ears: [0, 0] } }, { puff: 1, near: { hand: [40, -126], bend: -14, curl: 0.55 }, far: { hand: [62, -134], bend: 14, curl: 0.55 }, face: { yaw: 0.6, gaze: [0.8, 0], pupil: 1, lids: [0.4, 0.4], brows: [0, 0.6], tilts: [0.3, 0], open: 0, ears: [0, 0] } }],
+  [1500, { puff: 1.06, near: { hand: [70, -152], bend: 0, curl: 0.6, fan: 0.05 }, far: { hand: [98, -160], bend: 0, curl: 0.6, fan: 0.05 }, face: { yaw: 0.8, gaze: [0.8, 0], pupil: 1, lids: [0, 0], brows: [0.6, 0.6], open: 0, ears: [0, 0] } }, { puff: 1, near: { hand: [46, -168], bend: 58, curl: 0.5 }, far: { hand: [108, -178], bend: 62, curl: 0.5, elbow: 1 }, face: { yaw: 0.6, gaze: [0.8, 0], pupil: 1, lids: [0.4, 0.4], brows: [0, 0.6], tilts: [0.3, 0], open: 0, ears: [0, 0] } }],
 ]);
 const THROW = keyed(on(APART, { far: { acorn: 1, hand: [100, -170] } }), [
   [420, { ...UP.steph, chest: [4, -240], head: [16, -368], tilt: -8, near: { hand: [92, -236], bend: -10, foot: [-8, -13] }, far: { acorn: 1, hand: [-30, -308], bend: -30, elbow: 1, foot: [54, -12] }, tail: [190, 222, 256, 282, 288, 264, 222], face: { yaw: 1, tilts: [0.8, 0.8], brows: [0, 0], open: 0.2, gaze: [0.5, 0] } }, { face: { gaze: [0.9, -0.1], lids: [0.2, 0.2] } }],
@@ -192,13 +192,13 @@ function pitch({ cents, time }) {
     // Low is to the left. He faces the other way, so his side is reversed.
     lost = on(LEAN,
       { chest: [66, -198], head: [92 + c * 8, -328], tilt: 4 + c * 7, near: { hand: [172, -218] }, face: { yaw: 0.3 + c * 0.25, open: 0, smile: 0.1, gaze: [c * 0.8, -0.15], lids: [0.12, 0.12], under: [0.12, 0.12], brows: [-0.1, 0.6], tilts: [0.3, 0] } },
-      { tilt: 2 - c * 2, face: { yaw: 0.3, gaze: [-c * 0.8, -0.1], lids: [0.46, 0.46], brows: [-0.3, 0.5], tilts: [0.5, 0], smile: -0.55, ears: [5, 5] } }),
+      { tilt: 2 - c * 2, face: { yaw: 0.3, gaze: [-c * 0.8, -0.1], lids: [0.4, 0.4], brows: [0, 0.6], tilts: [0.1, -0.1], smile: -0.3, ears: [5, 5] } }),
     found = on(LEAN,
       { chest: [72, -204], head: [96, -342], tilt: 4, face: { yaw: 0.4, open: 0.22, smile: 0.9, gaze: [0, -0.1], lids: [-0.4, -0.4], brows: [0.9, 0.9], ears: [-6, -6], pupil: 1.08 } },
       { head: [30, -360], tilt: 1, face: { yaw: 0.28, gaze: [0, -0.1], lids: [0.06, 0.06], brows: [0.6, 0.7], tilts: [0, 0], smile: 0.15, ears: [-5, -5] } });
   return alive(blend(lost, found, near), time % durations.pitch, durations.pitch, 0.5);
 }
-function beat({ fraction, accent, index, mode }) {
+function beat({ fraction, accent, index, mode, still }) {
   const f = clamp(fraction),
     hit = (1 - f) ** 3,
     strong = mix(0.55, 1, clamp(accent)),
@@ -207,34 +207,42 @@ function beat({ fraction, accent, index, mode }) {
     side = index % 2 ? 1 : -1,
     sway = mode === 'sides' ? side * Math.cos(Math.PI * f) : 0,
     arrive = Math.min(1, f / 0.45),
-    down = hit * strong,
-    base = on(APART, { x: 350, near: { hand: [66, -150] }, face: { yaw: 0.5, gaze: [0.1, 0], open: 0.15 } }, { x: 680, face: { yaw: 0.45, gaze: [0.2, 0] } });
+    down = hit * strong;
+  // Reduced motion: heads, faces and bodies are exactly the still front view. Only paws and tail tips keep the pulse.
+  if (still) {
+    const f0 = ACTS.front,
+      tail = (t, amp) => t.map((v, i) => v + (i / 6) ** 1.5 * (mode === 'sides' ? sway * amp : -amp * down));
+    return on(f0, { far: { hand: [32, -172 + 12 * down] }, tail: tail(f0.steph.tail, 14) }, { near: { hand: [-38, -172 + 9 * down] }, tail: tail(f0.carl.tail, 10) });
+  }
+  const base = on(APART, { x: 350, near: { hand: [66, -150] }, face: { yaw: 0.5, gaze: [0.1, 0], open: 0.15 } }, { x: 680, face: { yaw: 0.45, gaze: [0.2, 0] } });
   return on(base,
     { hip: [sway * 5, -62], chest: [34 + sway * 14, -204 + 7 * down], head: [58 + sway * 22, -336 + 13 * down], tilt: 2 + 4 * down + sway * 4,
       far: { hand: [120 + 12 * lift, -184 - 62 * lift * strong], bend: -20 - 20 * lift, curl: 0.45 }, tail: base.steph.tail.map((v, i) => v + (i / 6) * (12 * Math.sin(TAU * f - i * 0.5) * strong + sway * 9)),
       face: { brows: [0.6 + 0.5 * accent * hit, 0.6 + 0.5 * accent * hit], open: 0.15 + 0.5 * accent * hit, smile: 0.8 } },
-    { chest: [16 - sway * 7, -218 + 2 * down], head: [30 - sway * 12, -350 + 5 * down], tilt: -sway * 2, near: { hand: [40, -126 - 9 * lift * strong] },
+    { chest: [16 - sway * 7, -218 + 2 * down], head: [30 - sway * 12, -350 + 5 * down], tilt: -sway * 2, near: { hand: [46, -166 - 10 * lift * strong] },
       tail: base.carl.tail.map((v, i) => v + (i > 3 ? (i - 3) / 3 : 0) * (22 * Math.exp(-3 * f) * Math.cos(5 * f) * strong) - (i / 6) * sway * 8),
       face: { ears: [0, 18 * (1 - arrive) * strong], brows: [-0.3 + 1.1 * accent * hit, 0.8 + 0.4 * accent * hit], lids: [0.4 - 0.2 * accent * hit, 0.4 - 0.2 * accent * hit] } });
 }
 // ---- on top of anything else
 function touch(pose, o) {
+  // With reduced motion a tap shows in the ears and brows, and heads stay where they are.
   const tap = clamp(o.tap),
+    dip = o.still ? 0 : tap,
     look = clamp(o.look);
   if (!tap && !look) return pose;
   const s = pose.steph,
     c = pose.carl,
     toward = (f, yaw) => ({ yaw: mix(f.yaw, yaw, look * 0.7), gaze: [mix(f.gaze[0], 0.85, look), mix(f.gaze[1], 0, look)] });
   return on(pose,
-    { head: [s.head[0], s.head[1] + 9 * tap], tilt: s.tilt + 4 * tap, chest: [s.chest[0], s.chest[1] + 4 * tap], face: { ...toward(s.face, 1), brows: s.face.brows.map((v) => v + 0.5 * tap), ears: s.face.ears.map((v) => v - 7 * tap) } },
-    { head: [c.head[0], c.head[1] + 5 * tap], face: { ...toward(c.face, 0.9), ears: [c.face.ears[0], c.face.ears[1] + 16 * tap], brows: [c.face.brows[0], c.face.brows[1] + 0.6 * tap], lids: c.face.lids.map((v) => v - 0.18 * tap) } });
+    { head: [s.head[0], s.head[1] + 13 * dip], tilt: s.tilt + 4 * dip, chest: [s.chest[0], s.chest[1] + 5 * dip], face: { ...toward(s.face, 1), brows: s.face.brows.map((v) => v + 0.5 * tap), ears: s.face.ears.map((v) => v - 7 * tap) } },
+    { head: [c.head[0], c.head[1] + 9 * dip], face: { ...toward(c.face, 0.9), ears: [c.face.ears[0], c.face.ears[1] + 16 * tap], brows: [c.face.brows[0], c.face.brows[1] + 0.6 * tap], lids: c.face.lids.map((v) => v - 0.18 * tap) } });
 }
 const wrap = (t, d) => ((t % d) + d) % d;
 function acting(o) {
   const { act, time } = o,
     d = durations[act] ?? durations.idle;
   if (act === 'pitch') return o.still ? pitch({ ...o, time: 0 }) : pitch(o);
-  if (act === 'beat') return beat(o.still ? { ...o, fraction: 0.35 } : o);
+  if (act === 'beat') return beat(o);
   if (act === 'tap') return touch(LEAN, { tap: o.still ? 1 : pulse(time, 0, d), look: 0 });
   if (o.still) {
     const s = still[act];
@@ -256,15 +264,32 @@ function acting(o) {
   }
   return alive(p, t, d);
 }
-const ALONE = { steph: { portrait: '372 214 400 400', icon: '410 226 300 300' }, carl: { portrait: '260 222 420 420', icon: '340 240 300 300' } };
+const ALONE = { steph: { portrait: '366 196 420 420', icon: '404 214 312 312' }, carl: { portrait: '260 222 420 420', icon: '340 240 300 300' } };
 const FULL = '0 0 1000 800';
+/** Loose things in the air: [x, y, turn, shown, size]. The throw clears Carl's ears, and the bump shakes a few acorns
+ * down behind them, clear of both faces. */
+export function loose({ act, time, still, who }) {
+  const u = (time - 600) / 330;
+  if (layered(act)) {
+    const t = still ? 260 : time - 1360;
+    return [[-2.1, -4.6, 0.55], [-1.1, -6.2, -0.7], [0.5, -6.8, 0.6], [1.5, -5.4, -0.5], [2.5, -4.2, 0.8]].map(([vx, vy, spin]) => {
+      // They fall under one gravity and come to rest on the ground.
+      const v = vy * 0.115,
+        land = (-v + Math.sqrt(v * v + 4 * 0.00098 * 335)) / (2 * 0.00098),
+        s = clamp(t, 0, land),
+        y = 384 + v * s + 0.00098 * s * s;
+      return [510 + vx * 0.125 * s, y, spin * s, t > 0 && t < 1230 && who === 'pair', 0.85 * clamp((1240 - t) / 180)];
+    });
+  }
+  return [[mix(520, 1060, clamp(u)), 420 - 640 * clamp(u) + 330 * clamp(u) ** 2, 520 * clamp(u), act === 'throw' && !still && u > 0 && u < 1 && who !== 'carl', 1]];
+}
 /** Acts that move an arm behind the body are drawn with a place for it on both sides. */
 export const layered = (act) => act === 'chestBump';
 export function stage(o) {
   const act = acting(o);
   if (o.crop === 'full') {
     const pose = touch(act, o);
-    return { box: FULL, pose: o.who === 'pair' ? pose : both({ ...pose.steph, x: pose.steph.x - LEAN.steph.x + 460 }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 540 }) };
+    return { box: FULL, pose: o.who === 'pair' ? pose : both({ ...pose.steph, x: pose.steph.x - LEAN.steph.x + 545 }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 430 }) };
   }
   // Portraits keep their own staging and take the acting from the faces. A calm portrait keeps its own face too.
   const base = o.who !== 'pair' ? SOLO : o.crop === 'icon' ? ICON : PORTRAIT,

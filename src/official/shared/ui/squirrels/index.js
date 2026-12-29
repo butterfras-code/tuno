@@ -1,8 +1,8 @@
 // Steph and Carl: one buddy, two squirrels. `squirrels` returns a whole SVG for one moment.
 import { FORM, PAINT } from './design.js';
 import { head, marks } from './head.js';
-import { bones, parts, solve } from './body.js';
-import { layered, stage } from './acts.js';
+import { acorn, bones, parts, solve } from './body.js';
+import { layered, loose, stage } from './acts.js';
 import { add, f1, rad, turn } from './ink.js';
 export { durations } from './acts.js';
 const GROUND = 735;
@@ -57,5 +57,6 @@ function draw(o, { pose, box }) {
       const k = Math.max(0.45, 1 + pose[w].y / 400);
       return `<ellipse cx="${f1(pose[w].x)}" cy="${GROUND + 4}" rx="${f1((w === 'carl' ? 150 : 125) * k)}" ry="${f1(11 * k)}" fill="#3b2a2a"${o.ink ? ' display="none"' : ''} opacity="${f1(k * 1.4) / 10}"/>`;
     }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}${layered(o.act) ? '/bump' : ''}${o.construction ? '/construction' : ''}${o.ink ? '/ink' : ''}">${shadow}${who.map((w) => actor(w, pose[w], o)).join('')}</svg>`;
+  const props = loose(o).map(([x, y, a, on, size]) => acorn([x, y], a, on && o.crop === 'full', o.ink, f1(size * 100) / 100)).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}${layered(o.act) ? '/bump' : ''}${o.construction ? '/construction' : ''}${o.ink ? '/ink' : ''}">${shadow}${layered(o.act) ? props : ''}${who.map((w) => actor(w, pose[w], o)).join('')}${layered(o.act) ? '' : props}</svg>`;
 }
