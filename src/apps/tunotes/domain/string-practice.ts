@@ -19,6 +19,16 @@ export function exercisePlacements(chart: FingeringConfiguration, pool: readonly
   return [...placements];
 }
 
+/** Only teach a new movement when some pitch needs it. An ordinary
+ * equivalent on an available string makes the altered stop optional. */
+export function requiredPlacement(chart: FingeringConfiguration, pool: readonly SpelledPitch[], focus?: string) {
+  for (const pitch of pool) {
+    const choices = (chart.pitches[chromatic(pitch)] ?? []).map(stringStop)
+      .filter(stop => stop && (!focus || focus === stop.string));
+    if (choices.length && choices.every(stop => stop!.placement.length > 1)) return choices[0]!.placement;
+  }
+}
+
 type Stop = NonNullable<ReturnType<typeof stringStop>>;
 type Result = 'correct' | 'alternate' | 'wrong-string' | 'wrong-finger' | 'wrong-placement';
 export interface StringEvidence {

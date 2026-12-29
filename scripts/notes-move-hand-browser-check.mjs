@@ -74,12 +74,16 @@ for (const size of ['phone320', 'fold', 'wide', 'tall','tablet']) scene('Practic
     const left = [[355,579],[275,542],[187,555],[102,599]];
     const right = [[645,574],[726,538],[813,555],[902,608]];
     await h.rest(left); await h.lift();
+    await act('Reverse order');
+    close((await pads('.string-fit')).slice(0,4),[...left].reverse());
+    await act('Undo');
     await dialog.locator('summary').click();
     await act('Reverse order');
     close((await pads('.string-fit')).slice(0,4),[...left].reverse());
     await act('Reverse order'); await act('Next');
     for (const [x,y] of right) await h.page.mouse.click(x,y);
     close(await pads('.string-fit'),[...left,...right]);
+    assert.ok(await dialog.locator('.string-reverse').isVisible());
     await act('Done'); await h.frames();
     close(await pads(playing),[...left,...right]);
     const second = h.page.locator(playing+' .string-stop[data-finger="2"]');

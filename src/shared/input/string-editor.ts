@@ -63,7 +63,30 @@ export function fitStrings(chart: HandChart, options: {
   const guide = el('div','string-print');
   guide.setAttribute('aria-hidden','true');
   const editor = el('div', 'string-editor');
-  editor.append(heading, hint, status, adjustment);
+  const offer = el('p','string-invert'), question = el('span');
+  let timeout = 0;
+  const invert = button('Reverse order', () => {
+    change({ flip: !draft()[hand].flip });
+    showOffer(invert.textContent !== 'Undo');
+  });
+  invert.className = 'string-reverse';
+  offer.append(question, invert);
+  offer.hidden = true;
+  function hideOffer() {
+    clearTimeout(timeout);
+    offer.hidden = true;
+  }
+  function showOffer(reversed = false) {
+    question.textContent = reversed ? 'Order reversed. ' : 'Fingers backwards? ';
+    invert.textContent = reversed ? 'Undo' : 'Reverse order';
+    offer.hidden = false;
+    clearTimeout(timeout);
+    timeout = window.setTimeout(() => {
+      if (document.activeElement !== invert) hideOffer();
+    }, 8000);
+  }
+  invert.onblur = () => { if (!offer.matches(':hover')) hideOffer(); };
+  editor.append(heading, hint, status, offer, adjustment);
   dialog.append(controls, editor, preview.node, guide);
 
   const taps: Point[] = [];
@@ -131,7 +154,7 @@ export function fitStrings(chart: HandChart, options: {
     }
   }
   function step(which: keyof StringGrip) {
-    clearPrint(); hand = which; fine.open = false;
+    hideOffer(); clearPrint(); hand = which; fine.open = false;
     const fingers = hand === 'fingers';
     dialog.dataset.step = hand;
     heading.textContent = fingers ? '1 of 2 · Left hand' : '2 of 2 · Right hand';
@@ -151,7 +174,7 @@ export function fitStrings(chart: HandChart, options: {
     refit(); heading.focus({ preventScroll: true }); editor.scrollTop = 0;
   }
 
-  fine.addEventListener('toggle', refit);
+  fine.addEventListener('toggle', () => { if (fine.open) hideOffer(); refit(); });
   // The text is part of the usable surface. Only the toolbar and its open
   // controls consume taps. Wait for the final lift before replacing a fit.
   dialog.addEventListener('pointerdown', e => {
@@ -161,6 +184,7 @@ export function fitStrings(chart: HandChart, options: {
     if (taps.length >= 4) return interrupt();
     if (e.isTrusted) dialog.setPointerCapture(e.pointerId);
     if (fine.open) fine.open = false;
+    hideOffer();
     active.add(e.pointerId);
     taps.push([e.clientX,e.clientY]);
     const mark = el('i');
@@ -188,6 +212,7 @@ export function fitStrings(chart: HandChart, options: {
     if (fit) draft()[hand] = fit;
     refit();
     hint.hidden = !!fit;
+    if (fit) showOffer();
     status.textContent = fit ? 'Fitted. Tap four again to move them.' : 'Spread your fingers a little and try again.';
   };
   function interrupt() {
@@ -200,7 +225,7 @@ export function fitStrings(chart: HandChart, options: {
 
   function close(keep: boolean, tell = true) {
     if (closed) return;
-    closed = true;
+    closed = true; hideOffer();
     if (keep) for (const { b, grip } of drafts.values()) saveGrip(chart, b, grip);
     if (keep || options.first && tell) markHandStep(chart, [...drafts.keys()]);
     window.removeEventListener('blur', interrupt);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
-import { exercisePlacements, onString, placementCorrection, StringCoach } from '../src/apps/tunotes/domain/string-practice.ts';
+import { requiredPlacement, exercisePlacements, onString, placementCorrection, StringCoach } from '../src/apps/tunotes/domain/string-practice.ts';
 import { stringFingerings } from '../src/apps/tunotes/domain/string-fingering.ts';
 import { stringRange } from '../src/apps/tunotes/domain/tug-range.ts';
 import { sequenceProblem, targetChoices } from '../src/apps/tunotes/domain/playability.ts';
@@ -122,4 +122,14 @@ test('B03 Auto Every keeps the visible and lookahead reminders distinct even on 
   assert.equal(play(1,'D:2-'), undefined);
   assert.equal(play(2,'D:2-'), undefined);
   assert.equal(tally.corrections.get('Low 2 on D'), 2);
+});
+
+test('discovery uses required movements across the range, respecting alternatives and focus', () => {
+  const violin = fingeringFor('violin')!;
+  const notes = (...names: string[]) => names.map(name => parsePitch(name));
+  assert.equal(requiredPlacement(violin, notes('A4','D4','E4')), undefined);
+  assert.equal(requiredPlacement(violin, notes('D4','F4')), '2-');
+  assert.equal(requiredPlacement(violin, notes('Eb4'), 'G'), '4+');
+  assert.equal(requiredPlacement(violin, notes('Eb4'), 'D'), '1-');
+  assert.equal(requiredPlacement(fingeringFor('double-bass')!, notes('Eb3')), undefined);
 });
