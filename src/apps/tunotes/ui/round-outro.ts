@@ -6,8 +6,7 @@ import { pitchLabel, type SpelledPitch } from '../domain/notation.ts';
 import type { InputMode } from '../domain/input.ts';
 import { describeRound, inOrder, type FinishedRound, type NextRound, type RoundContext } from '../engine/next-round.ts';
 import type { Observation } from '../engine/practice.ts';
-import type { StringEvidence } from '../domain/string-practice.ts';
-import { aboutNote, nextCheer, nextSentence, plain, RoundTally, slippedLine, type Words } from '../engine/round-outro.ts';
+import { aboutNote, nextCheer, nextSentence, plain, type RoundTally, slippedLine, type Words } from '../engine/round-outro.ts';
 import { outroScore } from './outro-score.ts';
 import { control } from './preset-picker.ts';
 import { tugScene } from './tug-scene.ts';
@@ -244,8 +243,7 @@ export function roundOutro(actions: { retry: () => void; practice: (next: NextRo
     get open() { return dialog.open; },
     /** False for a round that began before this screen was ready. */
     get ready() { return !!tally; },
-    begin() { tally = new RoundTally(); },
-    stringAttack(evidence: StringEvidence) { tally?.stringAttack(evidence); },
+    begin(round: RoundTally) { tally = round; },
     record(observation: Observation, mode: InputMode) { tally?.record(observation, mode); },
     show(context: RoundContext) {
       const finished = describeRound(context, tally!);
