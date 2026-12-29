@@ -25,6 +25,8 @@ export function createFingeringPanel(node: HTMLElement, options: {
   locked(): boolean;
   instrument(): string;
   submit(code: FingeringCode, token: PromptToken, action?: StringAction): void;
+  /** Unscored hosts can follow the physical hand without arming a prompt. */
+  live?: (code: FingeringCode, intentional: boolean) => void;
   timing?: FingeringTiming;
   openWait?: OpenWait;
   /** Hold the activity while a hand is being placed. Returns the way back. */
@@ -42,7 +44,12 @@ export function createFingeringPanel(node: HTMLElement, options: {
   const open = el('button', 'control fingering-open', 'Open (Space)'); open.type = 'button'; open.setAttribute('aria-keyshortcuts','Space');
   open.setAttribute('aria-label','Open (Space)');
   open.replaceChildren('Open',el('small','','Space'));
-  open.addEventListener('click', () => policy.open());
+  function playOpen() {
+    if (!options.live) return policy.open();
+    fingers.reset();
+    options.live(fingers.code,true);
+  }
+  open.addEventListener('click', playOpen);
   open.addEventListener('keydown', e => { if (e.repeat && (e.key === ' ' || e.key === 'Enter')) e.preventDefault(); });
   const side = el('p','muted horn-side','F side'); side.hidden = true;
   let invalidate: (() => void) | undefined;
@@ -245,7 +252,8 @@ export function createFingeringPanel(node: HTMLElement, options: {
         return;
       }
       fingers = fingeringInput(config?.fingers ?? [], (code, intentional) => {
-        policy.change(code,intentional);
+        if (options.live) options.live(code,intentional);
+        else policy.change(code,intentional);
         side.textContent = fingerHeld(code, 'leftThumb') ? 'B♭ side — trigger held' : 'F side';
       }, config?.thumb, () => {
         invalidate?.();
@@ -312,7 +320,7 @@ export function createFingeringPanel(node: HTMLElement, options: {
       const button = event.target instanceof HTMLElement ? event.target.closest('button') : null;
       if (event.key === ' ' && (!button || button === open || fingers.node.contains(button))) {
         event.preventDefault();
-        if (!event.repeat) policy.open();
+        if (!event.repeat) playOpen();
         return true;
       }
       return fingers.keydown(event);

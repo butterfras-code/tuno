@@ -1,6 +1,6 @@
 import type { FingerName } from '../../../shared/input/fingering-code.ts';
 import type { FingeringConfiguration } from './fingering.ts';
-import { chromatic, parsePitch } from './notation.ts';
+import { chromatic, parsePitch, type WrittenPitch } from './notation.ts';
 
 // One row per stop, written pitches from lowest string to highest. The open
 // row also names the four strings. Sources and limits in docs/validation/orchestral-strings.md.
@@ -60,35 +60,43 @@ const fingers = ['f','d','s','a'].map((key, position) => ({
   position: positions[position]!, key, label: String(position + 1), accessibleLabel: `Finger ${position + 1}`,
 }));
 
+// Preserve the authored spelling of each stop, including enharmonic alternatives.
+const written = new WeakMap<FingeringConfiguration, Map<string, WrittenPitch>>();
+
 function chart(instrument: string, table: Table<Stop | BassStop>): FingeringConfiguration {
   const strings = table[0].slice(1).map(note => parsePitch(note).letter);
   const placements = new Set<string>();
+  const notes = new Map<string, WrittenPitch>();
   const pitches: Record<number, string[]> = {};
   for (const [stop, ...row] of table) {
     if (stop !== '0') placements.add(stop.split('@')[0]!);
     row.forEach((name, i) => {
-      const pitch = chromatic(parsePitch(name));
-      (pitches[pitch] ??= []).push(`${strings[i]}:${stop}`);
+      const pitch = parsePitch(name), code = `${strings[i]}:${stop}`;
+      (pitches[chromatic(pitch)] ??= []).push(code);
+      notes.set(code, pitch);
     });
   }
-  return { instrument, strings, placements: [...placements], fingers, pitches, hand: 'left', control: 'finger' };
+  const result: FingeringConfiguration = { instrument, strings, placements: [...placements], fingers, pitches, hand: 'left', control: 'finger' };
+  written.set(result, notes);
+  return result;
 }
 
 export const stringFingerings = [
   chart('violin', violin), chart('viola', viola), chart('cello', cello), chart('double-bass', bass),
 ] as const;
 
-const indexes = new WeakMap<FingeringConfiguration, Map<string, number>>();
+export function writtenStringPitch(chart: FingeringConfiguration, code: string) {
+  return written.get(chart)?.get(code);
+}
+
 /** Written MIDI for one complete attack, or undefined outside this chart. */
 export function stringPitch(chart: FingeringConfiguration, code: string): number | undefined {
   if (!chart.placements) return;
-  let index = indexes.get(chart);
-  if (!index) {
-    index = new Map();
-    for (const [pitch, choices] of Object.entries(chart.pitches)) {
-      for (const choice of choices) index.set(choice, Number(pitch));
-    }
-    indexes.set(chart, index);
+  const note = writtenStringPitch(chart, code);
+  if (note) return chromatic(note);
+  if (written.has(chart)) return;
+  // An externally supplied chart can carry MIDI entries without authored spellings.
+  for (const [midi, choices] of Object.entries(chart.pitches)) {
+    if (choices.includes(code)) return Number(midi);
   }
-  return index.get(code);
 }

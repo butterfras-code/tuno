@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { acceptsFingering, validFingering, validInstrumentFingering } from '../src/apps/tunotes/domain/fingering.ts';
 import { parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { instruments, writtenToConcert } from '../src/apps/tunotes/domain/presets.ts';
-import { stringFingerings, stringPitch } from '../src/apps/tunotes/domain/string-fingering.ts';
+import { stringFingerings, stringPitch, writtenStringPitch } from '../src/apps/tunotes/domain/string-fingering.ts';
 
 // Independent check on the written note names. Start from concert MIDI, then
 // add the interval from the nut and the catalog transposition exactly once.
@@ -58,4 +58,11 @@ test('open, stopped, extended and overlapping placements are checked by pitch an
   }
   assert.equal(cello.pitches[64], undefined); // E4 requires a shift.
   assert.equal(bass.pitches[60], undefined); // Written C4 requires a shift.
+});
+
+test('Explorer keeps the authored spelling for enharmonic placements', () => {
+  const [violin] = stringFingerings;
+  assert.deepEqual(writtenStringPitch(violin,'D:3+'),parsePitch('G#4'));
+  assert.deepEqual(writtenStringPitch(violin,'D:4-'),parsePitch('Ab4'));
+  assert.equal(writtenStringPitch(violin,'D:0@first'),undefined);
 });

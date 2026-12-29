@@ -69,6 +69,17 @@ main>.launcher-brand p{align-self:start}
  [data-page=arcade] .launcher-card p{margin:0;font-size:15px;text-wrap:pretty}
  [data-page=arcade] .launcher-arrow{display:none}
 }
+/* Free play gets one horizontal invitation below the game grid. */
+@media(min-width:701px){
+ [data-page=arcade] .launcher-card.sandbox{
+   grid-column:1/-1;display:grid;grid-template-columns:78px minmax(0,1fr) auto;
+   gap:0 16px;padding:10px 20px;text-align:left;
+ }
+ .launcher-card.sandbox .art{grid-row:1/3;width:100%;margin:0}
+ .launcher-card.sandbox h2{align-self:end;font-size:23px;padding:0}
+ .launcher-card.sandbox p{grid-column:2;align-self:start;margin:0;font-size:16px}
+ .launcher-card.sandbox .launcher-arrow{grid-column:3;grid-row:1/3;display:grid;margin:0}
+}
 @media(max-width:980px){
  .launcher-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  .launcher-heading-row .suite-entry{display:grid;margin-right:5vw}
