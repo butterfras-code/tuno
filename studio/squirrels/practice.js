@@ -1,0 +1,52 @@
+import { TUNER_ACCURACIES } from '../../src/music/tool-options.ts';
+import { createTunerFeedback, TUNER_FEEDBACK } from '../../src/practice/feedback.ts';
+import { showCelebration } from '../../src/shared/ui/celebration.ts';
+import { signature } from '../../src/official/shared/ui/signature.ts';
+import { classicDrummer, classicForeman, storyDrummer, storyForeman } from '../../src/official/shared/ui/squirrel-roles.ts';
+import { toolSvg } from '../../src/official/apps/rhythm-craft/construction-buddy.ts';
+import { hardHat } from '../../src/official/shared/ui/hard-hat.ts';
+import { stroke } from '../../src/official/shared/ui/uno/story/drum.js';
+import { durations } from '../../src/official/shared/ui/squirrels/index.js';
+import '../../src/shared/ui/celebration.css';
+import '../../src/official/shared/ui/uno.css';
+
+// Record cue changes from a steady synthetic note. Scrubbing backwards uses
+// the same decisions as playing forwards, without opening the microphone.
+const feedback = createTunerFeedback();
+const track = [];
+export const sustainedDuration = TUNER_FEEDBACK.holdMs + durations.highFive + 750;
+for (let time = 0; time <= sustainedDuration; time += 10) {
+  const { pose } = feedback.update(time, { note: 69, cents: 0 }, false, TUNER_ACCURACIES[0]);
+  if (track.at(-1)?.pose !== pose) track.push({ pose, time });
+}
+const poses = { rest: 'pitch', wag: 'agree', beg: 'expectant', catch: 'highFive', happy: 'delight' };
+export function sustained(age, still) {
+  const cue = track.findLast(change => age >= change.time);
+  return { act: still ? 'highFive' : poses[cue.pose], time: age - cue.time, cents: 0 };
+}
+
+export function onDuty({ family, act, time, still }, period) {
+  const classic = family === 'classic';
+  if (act === 'drum') {
+    const drummer = classic ? classicDrummer : storyDrummer;
+    const since = time % (2 * period);
+    return drummer(still ? {} : { left: stroke(since), right: stroke(since - period) });
+  }
+  const builder = classic ? classicForeman : storyForeman;
+  const scenes = [['house', 'idle'], ['toy', 'focused'], ['bed', 'anticipate'], ['food', 'celebrate']];
+  const [tool, mood] = scenes[still ? 0 : Math.min(3, Math.floor(time / 1500))];
+  return builder.foreman({
+    tool: toolSvg(tool, classic), helmet: hardHat(classic),
+    mood, time, pose: builder.attitude(mood), bounce: builder.lively(mood),
+  }).replace(/data-drawing="([^"]+)"/, 'data-drawing="$1/' + tool + '"');
+}
+
+export function celebrate(big, complete) {
+  if (document.querySelector('.celebration')) return;
+  const close = document.createElement('button');
+  close.className = 'symbol';
+  close.textContent = 'Close';
+  return showCelebration('Squirrels', big ? 'Encore!' : 'Bravo!', close, undefined, {
+    act: big ? signature('Squirrels') : undefined, complete,
+  });
+}

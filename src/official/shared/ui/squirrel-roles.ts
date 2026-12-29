@@ -11,7 +11,8 @@ function stroke([x, y]: Point, target: number, direction: number, lift: number) 
   const dx = target - x, dy = 705 - y;
   const scale = Math.hypot(dx, dy) / 63;
   const down = Math.atan2(dy, dx) * 180 / Math.PI;
-  const ready = direction > 0 ? -108 : 288;
+  // Lift into the space between the two faces. Keep the tips apart at rest.
+  const ready = direction > 0 ? -54 : 234;
   const angle = down + (ready - down) * lift;
   return `<g transform="translate(${x} ${y}) scale(${scale})">${stick(0, 0, angle)}</g>`;
 }

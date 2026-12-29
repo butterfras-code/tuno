@@ -29,7 +29,7 @@ export type BuddyMood =
  * The upper muzzle/lips are layered in front of this group, and the gripped lower jaw
  * is layered behind it so the tool passes physically through the mouth.
  */
-function toolSvg(pathId: CraftPathId, classic: boolean): string {
+export function toolSvg(pathId: CraftPathId, classic: boolean): string {
   const stroke = classic ? '#231820' : '#2b1810';
   const sw = classic ? '4.8' : '4.4';
 

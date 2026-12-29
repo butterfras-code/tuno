@@ -21,7 +21,7 @@ export function drawGallery(host, kind, options) {
     figure.append(image, el('figcaption', '', title));
     host.append(figure);
   }
-  const picture = overrides => svgImage(squirrels({ ...options, ...overrides }));
+  const picture = overrides => svgImage(squirrels({ ...options, construction: false, ink: false, still: true, ...overrides }));
   switch (kind) {
     case 'lineup':
     case 'portraits': {
@@ -42,6 +42,7 @@ export function drawGallery(host, kind, options) {
       if (!LOCAL_STUDIES) return;
       show('./study-a.png', 'A · Shoulder to shoulder');
       show('./study-b.png', 'B · In cahoots');
+      for (const id of buddies) if (id !== 'Squirrels') show(portrait(id), id);
       break;
     case 'model':
       for (const [act, label] of [['front', 'Front'], ['threeQuarter', 'Three-quarter'], ['profile', 'Profile']]) {
