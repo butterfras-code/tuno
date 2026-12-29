@@ -132,7 +132,7 @@ Commit first, because the daemon tests commits. Then queue with `--wait` as a ba
 
 ## The dashboard
 
-The panel at the top says whether `dev` needs a fix; only full runs of `dev` count for it. Below it is what each computer is doing, then every branch with its runs in order, newest on the right: a circle passed, a diamond failed, a small dot was stopped or replaced, and the large ones are `smart` and full checks. Press one for its failures, logs and actions. Each branch also says whether `smart` has passed on its newest version that the daemon has seen, which a merge into `dev` needs.
+The panel at the top says whether `dev` needs a fix; only full runs of `dev` count for it. Below it is what each computer is doing, then every branch with its runs in order, newest on the right: a circle passed, a diamond failed, a small dot was stopped or replaced, and the large ones are `smart` and full checks. Press one for its failures, logs and actions. A branch whose newest result failed also has **See what failed**. Once `dev` contains that branch, also after a squash merge, the row says so and no longer counts under **Needs a fix**. Each branch also says whether `smart` has passed on its newest version that the daemon has seen, which a merge into `dev` needs.
 
 Search takes a branch, commit or check name. Filters, sorting and **Every run** are remembered in that browser. Branches without a run in the last day are folded away until a filter finds them.
 
@@ -162,6 +162,7 @@ It moves `main` on GitHub only. Your local `main` stays where it was until you p
 - **On a branch**: the agent that queued the job fixes it. `--wait` gives it the end of the failed check's log.
 - **On `dev`**: the failed checks run once more by themselves, reusing the passes. A check that passes the second time is listed as unsteady and does not fail the job. One that needed a second try more than once in two weeks is named on the dashboard and in `verify:status`, because that can be a real fault that shows now and then. More than 20 failures are reported straight away.
 - **What still fails** has two buttons in the dashboard. **Start fix thread** starts a T3 thread on a new `fix/dev-…` branch from `dev`, with the failures, the merges since `dev` last passed and the commands that repeat them. It may open a draft pull request and must not merge. **Copy prompt** copies the same text, for a thread that already knows the work.
+- **In the nightly check**: the same two buttons. Its commit is `dev` with changed check scripts, on no branch, so the thread starts from `dev` on a `fix/nightly-…` branch and the prompt says how to see the difference. Only a nightly pass ends that thread's claim, because daytime runs leave out what the nightly check adds.
 - **One thread per problem**: a started thread's link replaces its button, also on later `dev` runs with the same failures, until `dev` passes.
 
 Starting a thread needs T3 running on the hub's computer, with this repository as a project. `TUNO_VERIFYD_T3` and `TUNO_VERIFYD_T3_PROJECT` override where to find them. The thread uses the model in `TUNO_VERIFYD_T3_MODEL` (`provider/model`), or T3's default for the project, or else the one that most of the project's latest 20 threads used. Without a daemon token, any device that can open the dashboard can start one.
@@ -196,7 +197,7 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 | `GET` | `/api/jobs/:id` | Single job details |
 | `POST` | `/api/jobs/:id/cancel` | Cancel queued or running job (auth if token set) |
 | `GET` | `/api/jobs/:id/fix-prompt` | A failed run as a prompt for an agent |
-| `POST` | `/api/jobs/:id/fix-thread` | Start a T3 thread on a failed `dev` run; same-origin JSON requests only (auth if token set) |
+| `POST` | `/api/jobs/:id/fix-thread` | Start a T3 thread on a failed `dev` or nightly run; same-origin JSON requests only (auth if token set) |
 | `POST` | `/api/release/promote` | Move `main` to `{ sha, pin, seen }` when [everything it needs](#promote-to-main) is true; from the dashboard only (auth if token set) |
 | `GET` | `/api/jobs/:id/commit` | A commit that is not on GitHub, as a git pack, while another computer checks it (auth if token set) |
 | `GET` | `/api/jobs/:id/log` | Log tail (`?tail=<bytes>`) |
