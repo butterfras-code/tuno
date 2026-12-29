@@ -8,6 +8,16 @@ const keyed = (list, k) => {
     b = list[i + 1];
   return typeof a === 'number' ? mix(a, b, t) : typeof a[0] === 'number' ? a.map((v, j) => mix(v, b[j], t)) : a.map((v, j) => v.map((w, m) => mix(w, b[j][m], t)));
 };
+/** Where the mouth, nose and crown are for a face, without drawing it. */
+export function marks(who, face) {
+  const D = HEAD[who],
+    way = face.yaw < 0 ? -1 : 1,
+    k = clamp(Math.abs(face.yaw), 0, 2),
+    lip = keyed(D.lip, k),
+    nose = keyed(D.nose, k),
+    top = keyed(D.skull, k)[0];
+  return { mouth: [lip[0] * way, lip[1] + clamp(face.open) * 16], nose: [nose[0] * way, nose[1]], crown: [top[0] * way, top[1]] };
+}
 export function head(who, face, look) {
   const D = HEAD[who],
     { C, id, light, flat, W } = look,
@@ -41,10 +51,11 @@ export function head(who, face, look) {
         e = D.ear.map(([u, v]) => [u * (i ? -1 : 1), v]),
         t = D.tuft.map(([u, v]) => [u * (i ? -1 : 1), v]),
         d = curve(e),
-        inner = e.map(([u, v]) => [u * 0.62 + s * -3, v * 0.76 - 6]);
+        inner = e.map(([u, v]) => [u * 0.62 + s * -3, v * 0.76 - 6]),
+        lobe = curve(inner);
       return `<g data-part="ear-${n}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a + s * swing[i])}) scale(${i ? f1(mix(1, 0.94, clamp(k)) * 100) / 100 : 1} 1)">` +
         `<path d="${d}${fur(t)}" fill="${C.ink}" stroke="${C.ink}" stroke-width="${W * 2}" stroke-linejoin="round"/>` + P(fur(t), C.deep) + P(d, C.coat) +
-        cut('ear' + i, d, P(curve(inner), C.earIn) + P(curve(inner.map(([u, v]) => [u * 0.7 + s * 5, v * 0.72 + 12])), C.earDeep) + edge(d, e, 5 * lx, 3, C.shade) + (flat ? '' : ink([[-9, 6], [-6, -16], [-1, -32]], [9, 4, 0], C.creamShade))) + '</g>';
+        cut('ear' + i, d, P(lobe, C.earIn, look.lines) + P(curve(inner.map(([u, v]) => [u * 0.7 + s * 5, v * 0.72 + 12])), C.earDeep) + edge(d, e, 5 * lx, 3, C.shade) + (flat ? '' : ink([[-9, 6], [-6, -16], [-1, -32]], [9, 4, 0], C.creamShade))) + '</g>';
     };
   // ---- skull and coat
   const sk = skull,
@@ -59,7 +70,7 @@ export function head(who, face, look) {
     (flat ? '' : edge(sd, sk, 9 * lx, 11, C.lit)) +
     // Brow ridge and the darker top of the nose, which model the skull.
     P(curve([[mid[0] - 3, -78], [mid[0] + 3, -78], [mid[0] + 11, -34], [mid[0] + 19, 14], [mid[0], 24], [mid[0] - 19, 14], [mid[0] - 11, -34]]), flat ? C.coat : C.wash) +
-    P(bib, C.cream) + P(curve([[e0[0] - 66, 8], [e0[0] - 30, 22], [e0[0] - 4, 40], [e0[0] - 30, 60], [e0[0] - 74, 52]]), C.wash, `opacity="${flat ? 0 : 0.62}"`) +
+    P(bib, who === 'carl' && !flat ? C.cheek : C.cream, look.lines) + P(curve([[e0[0] - 66, 8], [e0[0] - 30, 22], [e0[0] - 4, 40], [e0[0] - 30, 60], [e0[0] - 74, 52]]), C.wash, `opacity="${flat ? 0 : 0.62}"`) +
     P(curve([[-90, 120], [-60, 80], [cx - 40, 90], [cx + 40, 90], [100, 70], [130, 130]]), C.creamShade, `opacity="${flat ? 0 : 0.8}"`) +
     edge(sd, sk, -8 * lx, -7, flat ? C.coat : C.shade));
   // Cheek fur breaks the outline on the side nearest us.
@@ -70,7 +81,7 @@ export function head(who, face, look) {
     ruffs = ruff.map((q) => fur(q, false, 0.8) + 'Z').join('');
   // ---- mouth. The lips hide it when it is shut.
   const wide = mix(1, 0.56, clamp(k - 1)) * mix(1, 0.94, clamp(k)),
-    mw = (who === 'carl' ? 40 : 35) * wide * (1 + 0.12 * smile),
+    mw = (who === 'carl' ? 33 : 34) * wide * (1 + 0.12 * smile),
     lift = smile * 9,
     [px, py] = lip,
     drop = open * (who === 'carl' ? 40 : 42),
@@ -90,7 +101,7 @@ export function head(who, face, look) {
   const lips = muzzle.map((v, i) => [v[0], v[1] - (i === 3 || i === 7 ? lift * 0.7 : i === 4 || i === 6 ? lift * 0.15 : 0)]),
     ld = curve(lips),
     lq = lips,
-    snout = P(ld, C.cream) + cut('lips', ld, edge(md, lq, -5 * lx, -8, flat ? C.cream : C.creamShade)) +
+    snout = P(ld, C.cream) + cut('lips', ld, edge(md, lq, -6 * lx, -9, flat ? C.cream : C.creamShade) + (flat ? '' : P(curve([[lips[5][0] - 26 * wide, lips[0][1] + 13], [lips[5][0], lips[0][1] + 7], [lips[5][0] + 20 * wide, lips[0][1] + 14], [lips[5][0] - 2, lips[0][1] + 27]]), C.white, 'opacity=".55"'))) +
       ink([lips[3], lips[4], lips[5]], [0, W * 0.9, W * 0.8], C.ink) + ink([lips[5], lips[6], lips[7]], [W * 0.8, W * 0.9, 0], C.ink) +
       ink([lips[7], [lips[7][0] - 9, lips[7][1] - 1 - lift * 0.9]], [2, W * 0.7], C.ink) + ink([lips[3], [lips[3][0] + 6 * (1 - clamp(k - 1)), lips[3][1] - 1 - lift * 0.8]], [2, W * 0.6], C.ink) +
       ink([[nose[0] + (px - nose[0]) * 0.2, nose[1] + 12], [px, lips[5][1]]], [W * 0.7, W * 0.7], C.ink),
@@ -118,13 +129,13 @@ export function head(who, face, look) {
         d = curve(o),
         gx = clamp(face.gaze[0] * way, -1, 1) * rx * 0.44,
         gy = clamp(face.gaze[1], -1, 1) * ry * 0.34,
-        r = rx * 0.71 * face.pupil,
+        r = rx * 0.76 * face.pupil,
         top = -ry * 1.12 + lid * ry * 1.72,
         slope = -s * tilts[i] * 7,
         ring = curve(o.map(([a, b]) => [a * 1.23, b * 1.18 + 1]));
       return `<g data-part="eye-${n}" transform="translate(${f1(x)} ${f1(y)}) scale(${f1(w * 100) / 100} 1)" opacity="${w0 > 0.1 ? 1 : 0}">` + P(ring, who === 'steph' ? C.fringe : C.fringe, `opacity="${flat ? 0 : 0.9}"`) +
         `<g opacity="${shut ? 0 : 1}">` + P(d, C.white, `stroke="${C.ink}" stroke-width="${f1(W * 0.8)}"`) + cut('eye' + i, d,
-          `<g transform="translate(${f1(gx)} ${f1(gy)}) scale(${f1(Math.min(1.22, 1 / Math.sqrt(Math.max(w, 0.4))) * 100) / 100} 1)"><ellipse rx="${f1(r)}" ry="${f1(r * 1.14)}" fill="${C.iris}"/>` + P(`M${f1(-r * 0.74)} ${f1(r * 0.3)}Q0 ${f1(r * 1.6)} ${f1(r * 0.74)} ${f1(r * 0.3)}Q0 ${f1(r * 0.82)} ${f1(-r * 0.74)} ${f1(r * 0.3)}Z`, C.irisLit) +
+          `<g transform="translate(${f1(gx)} ${f1(gy)}) scale(${f1(Math.min(1.22, 1 / Math.sqrt(Math.max(w, 0.4))) * 100) / 100} 1)"><ellipse rx="${f1(r)}" ry="${f1(r * 1.14)}" fill="${C.iris}"${look.lines && ' ' + look.lines}/>` + P(`M${f1(-r * 0.74)} ${f1(r * 0.3)}Q0 ${f1(r * 1.6)} ${f1(r * 0.74)} ${f1(r * 0.3)}Q0 ${f1(r * 0.82)} ${f1(-r * 0.74)} ${f1(r * 0.3)}Z`, C.irisLit) +
           `<ellipse rx="${f1(r * 0.64)}" ry="${f1(r * 0.76)}" fill="#150c10"/><circle cx="${f1(-r * 0.36 * lx)}" cy="${f1(-r * 0.46)}" r="${f1(r * 0.33)}" fill="#fffdf6"/><circle cx="${f1(r * 0.38 * lx)}" cy="${f1(r * 0.42)}" r="${f1(r * 0.14)}" fill="#fffdf6" opacity=".8"/></g>` +
           // Shade from the lid, then the lids themselves.
           P(`M${-rx * 1.5} ${-ry * 1.5}H${rx * 1.5}V${f1(top - slope + 6)}Q0 ${f1(top + 9 + lid * 4)} ${-rx * 1.5} ${f1(top + slope + 6)}Z`, C.ink, 'opacity=".28"') +
@@ -139,7 +150,7 @@ export function head(who, face, look) {
         h = D.brow[1] - 1 - brows[i] * 13 + Math.max(0, lids[i] - 0.3) * 5,
         t = tilts[i] * 10,
         q = [[-s * 20 * w, h + t], [s * 3 * w, h - 6], [s * 25 * w, h + 5 - t * 0.5]].map((v) => add(v, [x, y + 6]));
-      return `<g data-part="brow-${i ? 'far' : 'near'}" opacity="${w > 0.1 ? 1 : 0}">` + ink(q, who === 'carl' ? [9, 14, 4] : [5, 8.5, 2], C.brow) + '</g>';
+      return `<g data-part="brow-${i ? 'far' : 'near'}" opacity="${w > 0.1 ? 1 : 0}">` + ink(q, who === 'carl' ? [9, 14, 4] : [5, 8.5, 2], C.brow, 7) + '</g>';
     };
   // ---- headphones hang from the crown and cover the lower ear, clear of the pinna.
   const on = look.headphones ? 'inline' : 'none',
@@ -150,12 +161,9 @@ export function head(who, face, look) {
       ink([[c0[0], c0[1] - 26], [mix(c0[0], skull[0][0], 0.22), mix(c0[1], top, 0.72)], [skull[0][0], top], [mix(c1[0], skull[0][0], 0.22), mix(c1[1], top, 0.72)], [c1[0], c1[1] - 26]], [8, 9, 9, 9, 8], look.phones[0]);
   // Loose fur on the crown, a little different on each of them.
   const tuft = [[-14, 6], [-13, -9], [-4, -4], [2, -17], [7, -3], [16, -8], [16, 6]].map(([x, y]) => [x * (who === 'carl' ? 1.2 : 1) + skull[0][0], y * (who === 'carl' ? 0.8 : 1) + skull[0][1] + 4]),
-    art = `<g data-part="phone-far" display="${on}">` + (k > 0.5 ? cup(c1, 'cup-far', 0.55) : '') + '</g>' + ear(1) + ear(0) +
+    art = `<g data-part="phone-far" display="${on}">` + cup(c1, 'cup-far', k > 0.5 ? 0.55 : 0.05) + '</g>' + ear(1) + ear(0) +
       `<path d="${sd}${fur(tuft)}${ruffs}" fill="${C.ink}" stroke="${C.ink}" stroke-width="${W * 2}" stroke-linejoin="round" transform="translate(${1.2 * lx} 1.4)"/>` + P(fur(tuft), C.coat) + P(ruffs, C.coat) + ruff.map((q) => P(fur(q.slice(2), false, 0.8) + 'Z', C.cream)).join('') + coat + mouth + snout + dots + whiskers +
       `<g data-part="muzzle-ink" opacity="${f1(clamp(k * 1.6 - 1.4) * 10) / 10}">` + ink([[nose[0] - 34, nose[1] - 26], [nose[0] - 14, nose[1] - 16], [nose[0] - 2, nose[1] - 13]], [0, W * 0.9, W], C.ink) + ink([[muzzle[2][0] - 14, muzzle[1][1] + 1], muzzle[2], muzzle[3], [muzzle[4][0] + 3, muzzle[4][1]]], [W, W, W, W * 0.6], C.ink) + '</g>' +
-      snoot + eye(1) + eye(0) + brow(1) + brow(0) + `<g data-part="band" display="${on}">${band}</g>` + cup(c0, 'cup-near', mix(0.7, 1, clamp(k))) + (k > 0.5 ? '' : cup(c1, 'cup-other', 0.7));
-  return {
-    art: `<g data-part="head-turn" transform="scale(${way} 1)">${art}</g>`,
-    marks: { mouth: [px * way, py + drop * 0.4], nose: [nose[0] * way, nose[1]], crown: [skull[0][0] * way, skull[0][1]], eyeNear: [e0[0] * way, e0[1]], eyeFar: [e1[0] * way, e1[1]], earNear: [ears[0][0] * way, ears[0][1]], earFar: [ears[1][0] * way, ears[1][1]] },
-  };
+      snoot + eye(1) + eye(0) + brow(1) + brow(0) + `<g data-part="band" display="${on}">${band}</g>` + cup(c0, 'cup-near', mix(0.7, 1, clamp(k))) + `<g data-part="cup-side" opacity="${k > 0.5 ? 0 : 1}">${cup(c1, 'cup-other', 0.7)}</g>`;
+  return `<g data-part="head-turn" transform="scale(${way} 1)">${art}</g>`;
 }

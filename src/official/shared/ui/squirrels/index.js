@@ -1,20 +1,23 @@
 // Steph and Carl: one buddy, two squirrels. `squirrels` returns a whole SVG for one moment.
 import { FORM, PAINT } from './design.js';
-import { head } from './head.js';
-import { parts, solve } from './body.js';
-import { stage } from './acts.js';
+import { head, marks } from './head.js';
+import { bones, parts, solve } from './body.js';
+import { layered, stage } from './acts.js';
 import { add, f1, rad, turn } from './ink.js';
 export { durations } from './acts.js';
 const GROUND = 735;
 const defaults = { family: 'storybook', who: 'pair', crop: 'full', act: 'idle', time: 0, still: false, cents: 0, fraction: 0, accent: 0, index: 0, mode: 'bounce', tap: 0, look: 0, speaker: 'none', headphones: false, construction: false, ink: false, prefix: 'squirrels-' };
 const PHONES = { steph: ['#a83c4b', '#d8737a'], carl: ['#355f63', '#5c8d8c'] };
+// Black line on white paper. Everything a student might color is left open.
+const PAPER = { ...Object.fromEntries(Object.keys(PAINT.carl).map((k) => [k, '#fff'])), ink: '#141414', nose: '#141414', brow: '#141414' };
 const looking = (who, o) => {
-  const flat = o.family === 'classic';
-  return { C: PAINT[who], id: o.prefix + who + '-', light: who === 'carl' ? -1 : 1, flat, W: flat ? 5.4 : 4.6, headphones: o.headphones, phones: PHONES[who] };
+  const flat = o.family === 'classic' || o.ink;
+  return { C: o.ink ? PAPER : PAINT[who], lines: o.ink ? 'stroke="#141414" stroke-width="3"' : '', id: o.prefix + who + '-', light: who === 'carl' ? -1 : 1, flat, W: flat ? 5.4 : 4.6, headphones: o.headphones, phones: o.ink ? ['#fff', '#fff'] : PHONES[who] };
 };
 // Landmarks come from the same joints as the drawing.
-function landmarks(who, pose, J, marks) {
-  const way = who === 'carl' ? -1 : 1,
+function landmarks(who, pose, J) {
+  const seen = marks(who, pose.face),
+    way = who === 'carl' ? -1 : 1,
     out = ([x, y]) => [f1(pose.x + x * way), f1(GROUND + pose.y + y)],
     onHead = ([x, y]) => out(add(pose.head, turn([x * FORM[who].head, y * FORM[who].head], rad(pose.tilt)))),
     palm = (s) => {
@@ -22,30 +25,37 @@ function landmarks(who, pose, J, marks) {
         a = Math.atan2(wrist[1] - elbow[1], wrist[0] - elbow[0]) + rad(pose[s].bend ?? 0);
       return out(add(wrist, [Math.cos(a), Math.sin(a)], 18 * FORM[who].paw));
     };
-  return { mouth: onHead(marks.mouth), nose: onHead(marks.nose), crown: onHead(marks.crown), near: palm('near'), far: palm('far'), chest: out(J.C), hip: out(J.H), tail: out(J.root) };
+  return { mouth: onHead(seen.mouth), nose: onHead(seen.nose), crown: onHead(seen.crown), near: palm('near'), far: palm('far'), chest: out(J.C), hip: out(J.H), tail: out(J.root) };
 }
 function actor(who, pose, o) {
   const look = looking(who, o),
     b = parts(who, pose, look),
     h = head(who, pose.face, look),
-    [hx, hy] = pose.head;
-  return `<g data-squirrel="${who}" transform="translate(${f1(pose.x)} ${f1(GROUND + pose.y)}) scale(${look.light} 1)">` + b.tail + b.leg('far') + b.trunk + b.arm('far') + b.leg('near') + (pose.over ? '' : b.arm('near')) +
-    `<g data-part="head" transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(pose.tilt)}) scale(${FORM[who].head})">${h.art}</g>` + (pose.over ? b.arm('near') : '') + '</g>';
+    [hx, hy] = pose.head,
+    two = layered(o.act),
+    tucked = pose.far.back > 0.5;
+  return `<g data-squirrel="${who}" transform="translate(${f1(pose.x)} ${f1(GROUND + pose.y)}) scale(${look.light} 1)">` + b.tail + b.leg('far') + (two ? `<g display="${tucked ? 'inline' : 'none'}">${b.arm('far', 'tucked-')}</g>` : '') + b.trunk + (two ? `<g display="${tucked ? 'none' : 'inline'}">${b.arm('far')}</g>` : b.arm('far')) + b.leg('near') + b.arm('near') +
+    `<g data-part="head" transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(pose.tilt)}) scale(${FORM[who].head})">${h}</g>${o.construction ? bones(who, pose, FORM[who].head) : ''}</g>`;
 }
 const cast = (o) => (o.who === 'pair' ? ['carl', 'steph'] : [o.who]);
-export function anchors(options = {}) {
+/** One moment as both a drawing and its landmarks, worked out together. */
+export function moment(options = {}) {
   const o = { ...defaults, ...options },
-    { pose } = stage(o);
-  return Object.fromEntries(cast(o).map((w) => [w, landmarks(w, pose[w], solve(w, pose[w]), head(w, pose[w].face, looking(w, o)).marks)]));
+    scene = stage(o);
+  return { svg: draw(o, scene), anchors: find(o, scene) };
 }
-export function squirrels(options = {}) {
-  const o = { ...defaults, ...options },
-    { pose, box } = stage(o),
-    who = cast(o),
+export const squirrels = (options) => moment(options).svg;
+export function anchors(options = {}) {
+  const o = { ...defaults, ...options };
+  return find(o, stage(o));
+}
+const find = (o, { pose }) => Object.fromEntries(cast(o).map((w) => [w, landmarks(w, pose[w], solve(w, pose[w]))]));
+function draw(o, { pose, box }) {
+  const who = cast(o),
     // A shadow stays on the ground and shrinks under a jump.
     shadow = who.map((w) => {
       const k = Math.max(0.45, 1 + pose[w].y / 400);
-      return `<ellipse cx="${f1(pose[w].x)}" cy="${GROUND + 4}" rx="${f1((w === 'carl' ? 150 : 125) * k)}" ry="${f1(11 * k)}" fill="#3b2a2a" opacity="${f1(k * 1.4) / 10}"/>`;
+      return `<ellipse cx="${f1(pose[w].x)}" cy="${GROUND + 4}" rx="${f1((w === 'carl' ? 150 : 125) * k)}" ry="${f1(11 * k)}" fill="#3b2a2a"${o.ink ? ' display="none"' : ''} opacity="${f1(k * 1.4) / 10}"/>`;
     }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}">${shadow}${who.map((w) => actor(w, pose[w], o)).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}${layered(o.act) ? '/bump' : ''}${o.construction ? '/construction' : ''}${o.ink ? '/ink' : ''}">${shadow}${who.map((w) => actor(w, pose[w], o)).join('')}</svg>`;
 }
