@@ -18,7 +18,7 @@ try {
   for (const { width, height } of sizes) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await page.goto(new URL('/rhythm/', host.url).href);
+    await page.goto(new URL('/rhythm/?testing=1', host.url).href);
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1')).generation);
     let original = await read();
     await page.locator('.count-slot').first().focus(); await page.keyboard.press('1');

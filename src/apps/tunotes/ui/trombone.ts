@@ -45,7 +45,7 @@ function horn() {
 }
 
 export type SlideLayouts = Map<string, Swipe | undefined>;
-export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void) {
+export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void, live?: (code: string) => void) {
   const node = el('div','slide-input'), track = rail(), picture = horn(), label = el('b','','1–7');
   const move = button('Fit my hand', () => place(beforeFit?.() ?? (() => {})));
   markHandControl(move);
@@ -59,7 +59,12 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
   track.node.setAttribute('aria-label','Hold a slide position. Use keys 1 to 7 or arrows.');
   track.node.setAttribute('aria-valuemin','1'); track.node.setAttribute('aria-valuemax','7');
   track.node.setAttribute('aria-valuenow','1');
+  let selected = 1;
   const input = new Slide((n,token) => submit(slideCodes[n-1]!,token), n => {
+    if (live) {
+      if (n) { selected = n; live(slideCodes[n-1]!); }
+      else n = selected;
+    }
     track.pads.forEach((pad,i) => pad.classList.toggle('held',i+1===n));
     if (n) {
       picture.style.setProperty('--travel', (n-1)*12+'px');
@@ -67,6 +72,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     }
     label.textContent = n ? ordinal(n) : '1–7';
   });
+  if (live) input.reset();
   let contact: number | undefined, anchor: Point | undefined;
   let bounds: Bounds | undefined, fit: ReturnType<typeof fitSlide> | undefined;
   let invalidate: (() => void) | undefined;
@@ -88,7 +94,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     input.select(n,moving);
   }
   track.node.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0 || contact !== undefined || dialog || !fit) return;
+    if ((!live && !e.isPrimary) || e.button !== 0 || contact !== undefined || dialog || !fit) return;
     e.preventDefault(); input.reset(); contact = e.pointerId;
     track.node.setPointerCapture(contact); follow(e);
   };

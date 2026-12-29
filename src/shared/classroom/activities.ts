@@ -13,6 +13,8 @@ const rhythmCraftActivity = {
 } as const;
 export const arcadeActivities = {
   zoomies: { name: brandNames.zoomies, path: '/notes/?game=zoomies', kind: 'solo', personalRanges: true },
+  // Free play is an Arcade destination without a class round or a game adapter.
+  'fingering-explorer': { name: brandNames.explorer, path: '/notes/?game=fingering-explorer', kind: 'sandbox', personalRanges: false },
   ...notesArcadeActivities,
   ...rhythmCraftActivity,
 } as const;

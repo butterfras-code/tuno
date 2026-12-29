@@ -19,9 +19,11 @@ export class SilentClock extends EventTarget {
 export async function rhythm() {
   // Focus stays on the outer link. The player discards the frame when hidden.
   document.hasFocus = () => !document.hidden;
-  for (const name of ['Choose rhythms', names.character + '’s Choice', names.character + '1', 'Use these rhythms', 'Start practice']) {
-    (await button(name)).click();
-  }
+  // The page opens at the dig. Uno hops up to the first layer before Start.
+  const first = names.character + '1';
+  (await button('Dig to ' + first)).click();
+  await until('the first layer', () => document.querySelector('.dig-sentence strong')?.textContent === first);
+  (await button('Start Practice')).click();
   document.body.classList.add('watch-passage');
   const { cursor, press } = pointer();
   const bars = document.querySelectorAll('.notation');

@@ -53,6 +53,7 @@ import type { RhythmMeasure } from '../../music/measure.ts';
 import { renderPassageTies } from './shared/notation.ts';
 import { chosenMeter, levelLabel, shortLevelLabel } from './shared/teaching-presets.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
+import { openTheDig } from './dig/entry.ts';
 import { keepCountingDockClear } from './counting-dock.ts';
 
 import { classroomEntry, openClassroom, preparing, pendingKey } from './classroom.ts';
@@ -136,7 +137,7 @@ let currentMeasures: readonly RhythmMeasure[] = [];
 const app = document.querySelector<HTMLElement>('#app')!;
 const main = el('main', 'rhythm-app'); main.id = 'editor';
 const roomEntry = classroomEntry(() => {
-  const exercise = captureRhythm(activity);
+  const exercise = capture();
   if (preparing) {
     const issue = generationIssue(generation);
     if (issue) throw Error(issue);
@@ -322,7 +323,7 @@ function newExercise() {
   fixtureId = 'generated'; picker.value = '';
   activity.preferences.generation = generation; activity.next();
   loadExercise(activity.exercise.score, true, false);
-  if (customDialog.open) customDialog.close();
+  if (chooser?.customDialog.open) chooser.customDialog.close();
   practiceView.dataset.phase = 'input';
   refreshClassLaunch();
 }
@@ -350,14 +351,14 @@ keepCountingDockClear(playArea, passage, interaction);
 practiceView.append(playArea, writeResponse);
 const settings = createSettingsPage({
   initialGeneration: generation, levelMeters: true,
-  back: () => setCountingStep(false),
+  back: () => chooser?.setCountingStep(false),
   dismiss: () => dialogs.style.dismiss(),
   start: value => {
     preferenceSession.confirmRhythms();
     settings.finishPresetSelection(true);
     preferences.counting = value;
-    customDialog.close();
-    setCountingStep(false);
+    chooser?.customDialog.close();
+    chooser?.setCountingStep(false);
     newExercise();
   },
   initialCounting: preferences.counting,
@@ -380,9 +381,11 @@ const settings = createSettingsPage({
     updateExerciseSummary();
   },
 });
-const { customDialog, setCountingStep } = exerciseDialog(settings, () => dialogs.style.dialog);
+// Class Mode, lessons and testing keep the dialog. Solo and shared practice go through the dig.
+const dug = solo && !testing.enabled;
+const chooser = dug ? null : exerciseDialog(settings, () => dialogs.style.dialog);
 if (room?.role !== 'teacher') settings.levelField.classList.add('ui-controls');
-settings.presetTrigger.append(rhythmDetail);
+if (!dug) settings.presetTrigger.append(rhythmDetail);
 settings.presetTrigger.setAttribute('aria-describedby', exerciseSummary.id);
 const exerciseRow = el('div', 'exercise-overview-row');
 exerciseRow.append(settings.levelField);
@@ -390,10 +393,10 @@ practiceView.prepend(exerciseRow);
 if (testing.enabled) {
   const fixtures = el('details', 'testing-fixtures');
   fixtures.append(el('summary', '', 'Developer / testing fixtures'), el('p', 'setting-hint', 'Testing access enabled. Selecting a fixed fixture replaces the exercise and clears both responses. Next Exercise returns to generated practice.'), field('Testing fixture', picker));
-  customDialog.append(fixtures);
+  chooser!.customDialog.append(fixtures);
 }
 practiceView.append(exerciseSummary, notices);
-const sharing = shareControl(rhythmAdapter,() => captureRhythm(activity),() => 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''),
+const sharing = shareControl(rhythmAdapter,() => capture(),() => dig?.isOpen() ? 'This link opens a new rhythm made from these choices, with blank responses.' : 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''),
 solo ? { choice: {
   label: `Let ${brandNames.character} invite them to tap it`,
   detail: 'After they get every count right.',
@@ -424,7 +427,23 @@ addActivityShare(header, sharing);
 activitySurface.append(sharedActivityNotice(sent && room?.role === 'teacher' ? {kind:'none'} : linked,rhythmAdapter), pageTitle, practiceView);
 const footer = createAppFooter({ app: { id: 'rhythm', name: brandNames.rhythm }, status: offlineStatus });
 if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);
-main.append(header, activitySurface, footer, customDialog, dialogs.style.dialog, dialogs.guide.dialog); app.append(main);
+main.append(header, activitySurface, footer, ...(chooser ? [chooser.customDialog] : []), dialogs.style.dialog, dialogs.guide.dialog); app.append(main);
+const dig = dug ? openTheDig({
+  activity, surface: activitySurface, practice: practiceView, trigger: settings.presetTrigger,
+  current: () => ({ generation, counting: preferences.counting, mode: responsePanel === 'perform' ? 'tap' : 'write' }),
+  land: linked.kind === 'none' && !preferenceSession.dug(), chosen: preferenceSession.rhythmsChosen(),
+  leaving: () => { performance.cancel('Changing rhythms'); editors.forEach(editor => editor.suspend()); },
+  shown: open => { main.dataset.view = open ? 'dig' : 'practice'; tieNotation?.refresh(); refreshClassLaunch(); },
+  start: ({ settings: chosen, choice }) => {
+    preferenceSession.finishDig();
+    generation = chosen; settings.adoptGeneration(chosen);
+    preferences.counting = choice.counting;
+    selectResponsePanel(choice.mode === 'tap' ? 'perform' : 'counts');
+    newExercise();
+    if (choice.mode === 'tap') performance.pad.focus({ preventScroll: true });
+  },
+}) : null;
+function capture() { return dig?.isOpen() ? dig.capture() : captureRhythm(activity); }
 if (!room) {
   main.classList.add('standalone-practice');
   mountLandscape(header);
@@ -490,6 +509,7 @@ function updateExerciseSummary() {
   // A chosen time signature is part of the level's name. Otherwise it describes only this exercise.
   rhythmDetail.textContent = chosen ? `${shortName} · ${length}` : `${shortName} · ${length} · ${meter}`;
   settings.presetTrigger.dataset.compact = chosen ? shortName : `${length} · ${meter}`;
+  dig?.rename(source);
   const counting = activity.countingPlan.preferences;
   styleDetail.textContent = countingSummary(activity.countingPlan);
   exerciseSummary.textContent = `Current exercise: ${fixtureId === 'generated' ? label : `Testing fixture · ${activity.exercise.label}`} · ${currentMeasures.length} ${currentMeasures.length === 1 ? 'measure' : 'measures'} · ${meter}.`;
@@ -508,8 +528,8 @@ function updateEditors() {
 }
 function startPractice() {
   next.textContent = room?.role === 'teacher' ? 'Generate preview' : 'Next Exercise';
-  main.dataset.view = 'practice';
-  setClassActivity('rhythm', () => captureRhythm(activity), { host: activitySurface, prepare: () => {
+  main.dataset.view = dig?.isOpen() ? 'dig' : 'practice';
+  setClassActivity('rhythm', capture, { host: activitySurface, prepare: () => {
     if (!room || preparing !== room.code || room.state?.classMode?.mode !== 'rhythm') return;
     const exercise = captureRhythm(activity);
     exercise.preferences.generation = generation;
@@ -522,11 +542,11 @@ function startPractice() {
       score: generateExercise(generation), preferences: exercise.preferences,
     } }));
   } });
-  if (responsePanel === 'counts') focusCounts();
+  if (responsePanel === 'counts' && !dig?.isOpen()) focusCounts();
   dialogs.sync();
 }
 document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.repeat || main.querySelector('dialog[open]') || responsePanel === 'perform' || performing || feedbackOpen) return;
+  if (event.defaultPrevented || event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.repeat || main.querySelector('dialog[open]') || responsePanel === 'perform' || performing || feedbackOpen || dig?.isOpen()) return;
   if ((event.target as Element).closest('button, a, input, select, textarea, [role="button"], [contenteditable], .count-popover')) return;
   event.preventDefault(); evaluateAnswer();
 });
@@ -609,6 +629,7 @@ function decoratePerformance(record: AttemptRecord | null) {
   });
 }
 loadExercise(activity.exercise.score, false, false);
+dig?.land();
 startPractice();
 }
 startWithClass(startRhythm);

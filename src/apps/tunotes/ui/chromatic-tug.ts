@@ -1,4 +1,5 @@
-import { slideRestriction } from '../domain/fingering.ts';
+import { onString } from '../domain/string-practice.ts';
+import { slideRestriction, fingeringFor } from '../domain/fingering.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
@@ -48,7 +49,7 @@ import {
   rangeSource,
   shift,
   stepKey as nextKey,
-  startingPreset,
+  startingPreset, stringRange,
   starts,
   type Span,
 } from '../domain/tug-range.ts';
@@ -102,7 +103,7 @@ function stepper(field: HTMLElement, name: Target, step: (d: number) => void) {
   };
   return box;
 }
-type Draft = { source: PresetSource; signature: boolean; method: string; adaptive?: boolean };
+type Draft = { focus?: string; source: PresetSource; signature: boolean; method: string; adaptive?: boolean };
 export function chromaticTug(
   setup: ReturnType<typeof presetSetup>,
   host: {
@@ -180,7 +181,13 @@ export function chromaticTug(
     reset = signed('↻', 'Reset', () => load(fresh()));
   const mode = select('Activity'),
     part = select('Part'),
-    method = select('Answer method');
+    method = select('Answer method'),
+    string = select('String focus');
+  string.onchange = () => {
+    const focus = string.value || undefined;
+    if (!focus) load({ ...draft, focus });
+    else load({ ...draft, focus, source: stringRange(activeMethod(), focus) });
+  };
   for (const id of ['play', 'sing', 'read']) mode.add(new Option(id, id));
   const context = () => parts[mode.value as keyof typeof parts];
   const subject = (id: string) => {
@@ -195,7 +202,7 @@ export function chromaticTug(
   part.onchange = () => subject(part.value);
   method.onchange = () => {
     remember();
-    draft = { ...draft, method: method.value };
+    draft = { ...draft, method: method.value, focus: undefined };
     render();
   };
   const toolbox = control('', () => {
@@ -510,7 +517,7 @@ export function chromaticTug(
   naming.onclose = () => {
     if (dialog.open) render(), store.focus({ preventScroll: true });
   };
-  const methodRow = row('method', 'I’ll answer with', method, '.');
+  const methodRow = row('method', 'I’ll answer with', method, string, '.');
   methodRow.hidden = !answers;
   const title = el('strong');
   const top = row('top', title, last, undo, reset, store, message);
@@ -542,7 +549,7 @@ export function chromaticTug(
     lastInput = next;
     if (draft.method !== next) {
       remember();
-      draft = { ...draft, method: next };
+      draft = { ...draft, method: next, focus: undefined };
       render();
     }
   });
@@ -697,6 +704,14 @@ export function chromaticTug(
     title.title = title.textContent;
     const unsupported = !answers && !!p && !fitsStorage(p);
     allowed = !!p && !unsupported && (!answers || methods.has(activeMethod()));
+    const chart = fingeringFor(activeMethod());
+    string.hidden = !chart?.placements;
+    if (chart?.strings) {
+      string.replaceChildren(new Option('All strings', ''), ...chart.strings.map(name => new Option(name + ' string', name)));
+      string.value = draft.focus ?? '';
+    }
+    const outside = !!(p && chart?.placements && draft.focus && p.pool.some(note => !onString(chart, note, draft.focus)));
+    if (outside) allowed = false;
     if (!allowed && activeMethod() === draft.method)
       methods.set(
         draft.method,
@@ -713,6 +728,7 @@ export function chromaticTug(
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
     method.value = activeMethod();
     message.textContent = !p ? reason : unsupported ? 'This spelling is available in Practice and Challenge only. Undo or choose another key.'
+        : outside ? 'Choose notes on the ' + draft.focus + ' string or select All strings.'
         : note?.draft === draft ? note.text
         : !allowed && draft.method === 'trombone' ? (slideRestriction(p.pool) || 'Choose Trombone to use slide positions.') + ' Or choose another answer method.'
         : allowed ? setup.unrecorded(source.id) ? 'Your list of saved ranges is full. You can play this one, but its score won’t be kept.' : ''
@@ -820,6 +836,7 @@ export function chromaticTug(
     syncing = true;
     try {
       if (answers && current) {
+        answers.setStringFocus(activeMethod(), draft.focus);
         answers.syncPreset(current);
         if (allowed && inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
         lastInput = inputMethod();
@@ -873,9 +890,13 @@ export function chromaticTug(
     // Challenge temporarily answers by name. Returning from its results
     // must not erase the slide choice for this same Practice range.
     const resumeSlide = selected === p && draft.method === 'trombone' && practiceMode === false && inputMethod() === 'names';
+    const sameRange = selected === p;
     selected = p;
     lastInput = inputMethod();
-    opening = { source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
+    const chart = fingeringFor(lastInput);
+    const focus = sameRange && chart?.placements && answers?.stringFocus && p.pool.every(note => onString(chart, note, answers.stringFocus))
+      ? answers.stringFocus : undefined;
+    opening = { focus, source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
     history.length = 0;
     closeGrid();
     load(initial ? { ...opening, source: ownSource(initial.preset), signature: initial.signature } : opening, false);

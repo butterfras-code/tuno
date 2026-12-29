@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -17,6 +18,7 @@ const theme = page => page.evaluate(() => document.documentElement.dataset.theme
 const ids = ['sunny','under','wonderland','classic'];
 try {
   const context = await browser.newContext({ colorScheme:'dark' });
+  await pastDig(context);
   const page = await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(8000);
@@ -42,11 +44,11 @@ try {
     return image.currentSrc;
   })));
   const sunnyBadges = await badgeSources();
-  assert.equal(new Set(sunnyBadges).size, 6, 'Each game has a distinct badge');
+  assert.equal(new Set(sunnyBadges).size, 7, 'Each Arcade activity has a distinct badge');
   await toggle.click();
   await choices.nth(2).click();
   const holidayBadges = await badgeSources();
-  assert.equal(holidayBadges.length, 6);
+  assert.equal(holidayBadges.length, 7);
   assert.ok(holidayBadges.every((src, i) => src !== sunnyBadges[i]), 'All badges switch to seasonal art');
   await toggle.click();
   await choices.nth(1).click();
@@ -92,6 +94,7 @@ try {
   const profiles=[...primaryViewports,...viewportProfiles.filter(v=>['narrow','phone-landscape'].includes(v.id))];
   for(const profile of profiles){
     const ctx=await browser.newContext({viewport:profile.viewport,hasTouch:profile.hasTouch,reducedMotion:'reduce'});
+    await pastDig(ctx);
     const p=await ctx.newPage();
     p.on('pageerror',e=>errors.push(e.message));
     p.setDefaultTimeout(7000);

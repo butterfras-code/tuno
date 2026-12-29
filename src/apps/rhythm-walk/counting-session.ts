@@ -9,9 +9,12 @@ export function createPreferenceSession(raw: string | null, search: string, full
   // Loading a page also saves preferences. Only an accepted picker or
   // non-default legacy material establishes the local choice.
   let confirmed = false;
+  // The dig opens once for everyone. Afterwards a visit goes straight to the music.
+  let dug = false;
   try {
     const saved = JSON.parse(raw ?? 'null');
     confirmed = saved?.version === 1 && saved.rhythmsChosen === true;
+    dug = saved?.version === 1 && saved.dug === true;
   } catch { /* Invalid preferences use defaults. */ }
   confirmed ||= JSON.stringify(preferences.generation) !== JSON.stringify(defaultPreferences().generation);
   const baseline = structuredClone(preferences);
@@ -21,12 +24,14 @@ export function createPreferenceSession(raw: string | null, search: string, full
   if (link.counting) preferences.counting = link.counting;
   if (fullActivity) Object.assign(preferences,fullActivity);
   function serialize(counting = linked || fullActivity ? savedCounting : preferences.counting) {
-    return JSON.stringify({ ...(fullActivity ? baseline : preferences), rhythmsChosen: confirmed || undefined, counting, countingSystem: undefined, offbeat: undefined, presentation: undefined, convention: undefined });
+    return JSON.stringify({ ...(fullActivity ? baseline : preferences), rhythmsChosen: confirmed || undefined, dug: dug || undefined, counting, countingSystem: undefined, offbeat: undefined, presentation: undefined, convention: undefined });
   }
   return {
     preferences,
     rhythmsChosen: () => confirmed || !!fullActivity,
     confirmRhythms() { if (!fullActivity) confirmed = true; },
+    dug: () => dug,
+    finishDig() { if (!fullActivity) confirmed = dug = true; },
     notice: link.notice,
     isLinked: () => linked || Boolean(fullActivity),
     serialize: () => serialize(),

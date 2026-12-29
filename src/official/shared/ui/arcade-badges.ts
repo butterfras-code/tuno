@@ -206,6 +206,22 @@ const colorSheet = (classic:boolean) => `
       <path d="M-9 8V-61L0-79L9-61V8Z"/><path d="M-9-54H9M-9-46H9M-9-16H9"/>
     </g>`).join('')}`;
 
+const explorer = (classic:boolean) => `
+  <circle cx="78" cy="79" r="61" fill="#b6efdb"/>
+  ${portrait(73,78,.23,'listen',classic)}
+  <g transform="translate(117 128) rotate(34)" stroke="#502531" stroke-width="4">
+    <path d="M-15-70H15M-15-81H15" stroke-width="7"/>
+    <path d="M-7-58V-87a10 10 0 1 1 14 0V-58Z" fill="#dd6731"/>
+    <path d="M0-41C-22-41-30-29-25-14Q-12-6-29 3C-49 23-32 49 0 49S49 23 29 3Q12-6 25-14C30-29 22-41 0-41Z" fill="#f59236"/>
+    <path d="M-23 11Q-38 28-9 39M-18-22Q-16-30-9-30" stroke="#ffdb78" fill="none"/>
+    <path d="M-7-62H7L10-5H-10Z" fill="#392434"/>
+    <path d="M-17-8Q-13-3-19 5T-21 16M17-8Q13-3 19 5T21 16" fill="none"/>
+    <path d="M-12 7H12" stroke="#ffefb0" stroke-width="6"/>
+    <path d="M-9 17H9L3 44H-3Z" fill="#392434"/>
+    <path d="M-4-61L-6 18M-1-61L-2 18M1-61L2 18M4-61L6 18" stroke="#fffad9" stroke-width="1.25"/>
+  </g>
+  ${shine(44,125,.85)}${shine(155,107,.72)}`;
+
 const badges = {
   zoomies: ['#73c9d0', (classic:boolean) => `
     <path d="M0 124L200 98V200H0" fill="#db704d"/>
@@ -227,6 +243,7 @@ const badges = {
   'double-whole': ['#86559b', merge],
   'yard-sweeper': ['#c0df77', sweeper],
   'rhythm-craft': ['#277db1', craft],
+  'fingering-explorer': ['#299b91', explorer],
 } as const;
 
 export type Badge = keyof typeof badges;

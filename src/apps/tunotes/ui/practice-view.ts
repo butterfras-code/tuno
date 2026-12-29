@@ -27,6 +27,7 @@ import { movableReady, referenceDo } from '../domain/solfege.ts';
 import { activePool, expansionPlan, recommendation, strongRound } from '../engine/adaptive.ts';
 import { broaderPreset, invitations, type Invitation } from '../engine/invitation.ts';
 import type { NextRound } from '../engine/next-round.ts';
+import { RoundTally } from '../engine/round-outro.ts';
 import type { roundOutro } from './round-outro.ts';
 import { resultInvitation } from './result-invitation.ts';
 import { practiceInstruments as inputInstruments, instrumentAvailability, encodeInput } from '../domain/input.ts';
@@ -204,6 +205,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         showHandStep();
       });
     },
+    onStringAttack: evidence => tally.stringAttack(evidence),
+    retainedQuestion: () => session?.continueAfter === 'correct' ? session.correct : undefined,
+    priorityQuestion: () => session?.earlyNext && session.state === 'running' ? { pitch: session.pitch, token: session.token } : undefined,
     currentPitch: () => session?.inputPitch, chosenRange: () => setup.hidden ? session?.preset : undefined,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),
@@ -343,6 +347,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   });
   // The Chromatic Tug result screen. Only the same switch as Chromatic Tug loads it.
   let outro: ReturnType<typeof roundOutro> | undefined;
+  // Shared links and class rounds use the classic results, without the Tug overlay.
+  let tally = new RoundTally();
   /** A personal Practice round only. Classes, shared links, Challenge and games keep their own way to answer. */
   function invite(finished: Practice) {
     const offered = personal && !activeRoom() && !(finished instanceof Challenge) && strongRound(finished.attempts,finished.correct);
@@ -466,6 +472,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const average = session.attempts ? `${(session.responseTotalMs / session.attempts / 1000).toFixed(1)} s` : '—';
     const timing = session.auto ? `${session.beats} ${session.beats === 1 ? 'beat' : 'beats'} per note at ${session.auto.bpm} BPM` : `Average response ${average}`;
     resultTiming.textContent = `${(session.activeMs / 1000).toFixed(1)} s active practice. ${session.attempts ? timing + '.' : 'No answers recorded.'}${session.interrupted ? ' Pauses excluded.' : ''}`;
+    const reminders = tally.placementDetails();
+    for (const [placement,summary] of reminders) resultTiming.append(el('br'),el('strong','',placement + ' · '),summary);
     resultHeading.textContent = 'Practice results';
     rewardSummary.update(progress.treats,session.attempts ? 'treat' : 'rest');
     const celebrate = outro?.ready && personal && !activeRoom() &&
@@ -473,7 +481,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (session instanceof Challenge) {
       answers.paused(false);
       play.hidden = !!celebrate; result.hidden = true;
-      if (!celebrate) scene.finish(session,progress.treats,profileId ? store.data.profiles.find(p => p.id === profileId)?.name : undefined);
+      if (!celebrate) scene.finish(session,progress.treats,profileId ? store.data.profiles.find(p => p.id === profileId)?.name : undefined, reminders);
       answers.node.hidden = true; keyboardHelp.hidden = true; feedback.hidden = true; controls.hidden = true;
     }
     coaching.textContent = session.attempts ? recommendation(session.attempts,session.correct,session.learning.notes,session.misses) : 'Ready to try again?';
@@ -774,7 +782,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       }
       if (session.auto && reference) autoClock.listen(session.pulseMs);
       store.beginRound(session, profileId);
-      outro?.begin();
+      tally = new RoundTally();
+      outro?.begin(tally);
       session.preview = exposure;
       progress = new NotesProgress(rules ? store.challengeBenchmark(preset,useAdaptive,rules) : store.benchmark(preset,useAdaptive)); resetGestures();
       node.classList.toggle('challenge-active', Boolean(rules));
@@ -942,7 +951,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   const slideHelp = 'Hold a key from 1 to 7 or slide to a number and stay there. First is in. One position can play several notes. The spacing is only a guide to the order.';
-  const otherHelp = 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
+  const otherHelp = 'Strings: hold F/D/S/A for 1–4, use the key below for low or above for high, then tap J/K/L/; from lowest to highest string. Tap a string alone for open. Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
   const helpCopy = el('p','muted keyboard-help',otherHelp);
   keyboardHelp.append(el('summary','','How to answer'),helpCopy);
   const doubleHelp = el('p','muted keyboard-help','Double sharps and flats: hold Shift + ↑ + letter = 𝄪 · hold Shift + ↓ + letter = 𝄫. If your keyboard misses one of the three keys, answer with the note that sounds the same.');

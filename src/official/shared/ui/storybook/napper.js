@@ -115,7 +115,7 @@ export function napper({ states, bite, reaching, look: toy, dozing, live }) {
       dog = live(napping),
       wake = !napping && from.down > 0.001;
     let seen = 0,
-      hand = null;
+      hand = false;
     return {
       end: Infinity,
       at(time) {
@@ -131,8 +131,8 @@ export function napper({ states, bite, reaching, look: toy, dozing, live }) {
         return { pose: { ...pose, ...gulp(from, time) }, flight: -1 };
       },
       touch(point) {
-        hand = point && [point.x, point.y];
-        return dog.feels(hand);
+        hand = Boolean(point);
+        return hand;
       },
     };
   }

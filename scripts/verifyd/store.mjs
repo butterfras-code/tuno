@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 
 export const MAX_JOB_HISTORY = 200;
+const MOST_CRASHES = 3;
 
 export function resolveVerifydHome(env = process.env) {
   return env.TUNO_VERIFYD_HOME || join(env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tuno-verifyd');
@@ -95,11 +96,11 @@ export function validateEvidenceSegment(segment) {
 /**
  * Writes arbitrary bytes atomically via a temporary sibling file and rename.
  */
-export function atomicWriteFile(filePath, data) {
+export function atomicWriteFile(filePath, data, mode) {
   const parent = resolve(filePath, '..');
   mkdirSync(parent, { recursive: true });
   const tmp = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  writeFileSync(tmp, data);
+  writeFileSync(tmp, data, { mode });
   renameSync(tmp, filePath);
 }
 
@@ -113,8 +114,8 @@ export function atomicWriteJson(filePath, value) {
 export function createEmptyState() {
   return {
     version: 1,
-    lastGreenDev: null,
-    previews: [],
+    lastGreenDev: null, secondTries: {}, release: { tries: [], promotion: null },
+    previews: [], cloudflare: {},
     jobs: [],
   };
 }
@@ -135,6 +136,8 @@ export function loadState(home) {
   const jobs = Array.isArray(parsed.jobs) ? parsed.jobs : [];
   let recovered = false;
   for (const job of jobs) {
+    // Whoever was starting this thread is gone. The button must work again.
+    if (job?.fix?.status === 'starting') { job.fix = null; recovered = true; }
     if (job?.status === 'running' && (!job.workerId || job.workerId === 'local')) {
       job.status = 'queued';
       job.phase = 'requeued';
@@ -143,13 +146,21 @@ export function loadState(home) {
       job.startedAt = null;
       job.attempts = Math.max(0, (job.attempts || 1) - 1);
       job.failoverReason = 'Daemon restarted before job completed';
+      // A planned restart says so first. A job that takes the daemon down with it must not do that for ever.
+      job.crashes = job.interrupted ? (job.crashes || 0) : (job.crashes || 0) + 1;
+      if (job.crashes >= MOST_CRASHES) Object.assign(job, { status: 'failed', phase: 'failed', finishedAt: new Date().toISOString(), error: `The daemon stopped unexpectedly ${job.crashes} times while this job ran, so it was not started again.` });
       recovered = true;
     }
+    if (job) delete job.interrupted;
   }
   const state = {
     version: 1,
     lastGreenDev: parsed.lastGreenDev ?? null,
+    release: { tries: parsed.release?.tries ?? [], promotion: parsed.release?.promotion ?? null },
+    secondTries: parsed.secondTries && typeof parsed.secondTries === 'object' ? parsed.secondTries : {},
     previews: Array.isArray(parsed.previews) ? parsed.previews : [],
+    // Links to branches that nothing has asked about for long go with their jobs.
+    cloudflare: Object.fromEntries(Object.entries(parsed.cloudflare ?? {}).filter(([branch]) => jobs.some(job => job?.branch === branch))),
     jobs: jobs.slice(0, MAX_JOB_HISTORY),
   };
   if (recovered) atomicWriteJson(stateFile, state);
@@ -161,7 +172,10 @@ export function saveState(home, state) {
   const trimmed = {
     version: 1,
     lastGreenDev: state.lastGreenDev ?? null,
+    release: state.release,
+    secondTries: state.secondTries ?? {},
     previews: Array.isArray(state.previews) ? state.previews : [],
+    cloudflare: state.cloudflare ?? {},
     jobs: Array.isArray(state.jobs) ? state.jobs.slice(0, MAX_JOB_HISTORY) : [],
   };
   atomicWriteJson(stateFile, trimmed);

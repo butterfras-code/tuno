@@ -1,4 +1,5 @@
 // Test setup and the surrounding frame separately from arcade-fit's active targets.
+import { pastDig } from './rhythm-browser-controls.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -11,6 +12,7 @@ const failures = [];
 try {
   for (const theme of ['sunny','wonderland','classic','under']) {
     const page = await browser.newPage({reducedMotion:'reduce'});
+    await pastDig(page);
     const routes = {
       tune:'/tune/', tempo:'/tempo/', rhythm:'/rhythm/',
       relay:'/notes/?game=hot-dog', craft:'/rhythm/?game=rhythm-craft', guard:'/notes/?game=yard-guard',
@@ -58,6 +60,8 @@ try {
         await check('playing');
       }
       if (name === 'rhythm') {
+        // Class Mode and testing keep the dialog.
+        const testing = new URL(url); testing.searchParams.set('testing','1'); await page.goto(testing.href);
         await page.setViewportSize({width:400,height:550});
         await page.getByRole('button',{name:'Choose rhythms'}).press('Enter');
         const dialog = page.locator('#custom-exercise');

@@ -7,7 +7,7 @@ import { pitchLabel, type SpelledPitch } from '../domain/notation.ts';
 import type { InputMode } from '../domain/input.ts';
 import { describeRound, inOrder, type FinishedRound, type NextRound, type RoundContext } from '../engine/next-round.ts';
 import type { Observation } from '../engine/practice.ts';
-import { aboutNote, nextCheer, nextSentence, plain, RoundTally, slippedLine, type Words } from '../engine/round-outro.ts';
+import { aboutNote, nextCheer, nextSentence, plain, type RoundTally, slippedLine, type Words } from '../engine/round-outro.ts';
 import { outroScore } from './outro-score.ts';
 import { control } from './preset-picker.ts';
 import { tugScene } from './tug-scene.ts';
@@ -244,7 +244,7 @@ export function roundOutro(actions: { retry: () => void; practice: (next: NextRo
     get open() { return dialog.open; },
     /** False for a round that began before this screen was ready. */
     get ready() { return !!tally; },
-    begin() { tally = new RoundTally(); },
+    begin(round: RoundTally) { tally = round; },
     record(observation: Observation, mode: InputMode) { tally?.record(observation, mode); },
     show(context: RoundContext) {
       const finished = describeRound(context, tally!);
@@ -257,9 +257,10 @@ export function roundOutro(actions: { retry: () => void; practice: (next: NextRo
       retry.textContent = context.session instanceof Zoomies ? 'Race Again' : 'Play again';
       change.textContent = finished.challenge ? 'Change setup' : 'Change notes';
       praise.textContent = finished.praise; say(sentence, finished.sentence);
-      more.hidden = !finished.details.length; toggleDetails(false);
+      const rows = [...finished.details, ...finished.tally.placementDetails()];
+      more.hidden = !rows.length; toggleDetails(false);
       const facts = el('dl');
-      for (const [term, value] of finished.details) facts.append(el('dt', '', term), el('dd', '', value));
+      for (const [term, value] of rows) facts.append(el('dt', '', term), el('dd', '', value));
       details.replaceChildren(facts);
       score.clear(); say(told, slippedLine(pool, finished.tally)); delete told.dataset.hidden;
       micNote.textContent = finished.micNote ?? ''; micNote.hidden = !finished.micNote;

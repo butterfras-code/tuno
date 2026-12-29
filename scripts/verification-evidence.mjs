@@ -97,7 +97,9 @@ export class Evidence {
     const same = this.records(job).filter(record => record.check === job.check && record.setup === this.setup
       && this.now() - record.finishedAt < MAX_AGE_DAYS * 86_400_000
       && Object.entries(record.files).every(([path, print]) => this.prints.of(path) === print));
-    return { pass: this.reuse ? same.find(record => record.result === 'passed') : undefined, failures: same.filter(record => record.result === 'failed').length };
+    const failed = same.filter(record => record.result === 'failed'), lastFailure = Math.max(0, ...failed.map(record => record.finishedAt));
+    // A pass from before the latest failure is out of date, so that a second try really tries.
+    return { pass: this.reuse ? same.find(record => record.result === 'passed' && record.finishedAt > lastFailure) : undefined, failures: failed.length };
   }
   /** The settings that make a check write down what it uses. */
   env(directory) {

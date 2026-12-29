@@ -100,10 +100,13 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     if (praise) feedback.replaceChildren(...reinforcementLine(praise), '  ' + count);
     else feedback.textContent = (phase === 'response' && index ? 'Correct!  ' : '') + count;
   }
+  function pendingOnset(): number | undefined {
+    return useMic ? entry.micAttackStart : entry.inputFingering?.placements ? entry.fingeringAttackStart : undefined;
+  }
   const entry = noteEntry((answer, captured) => {
     if (captured.session !== generation || captured.prompt !== prompt) return;
     keys.finishLetter(); // A tap or focused-button activation follows any earlier typed letter.
-    scoreAnswer(answer, useMic ? entry.micAttackStart : undefined);
+    scoreAnswer(answer, pendingOnset());
   }, { shared: !!assigned, fingering: true, submitOnPress: true,
     beforeFit() {
       if (!game || game.phase === 'setup') return () => {};
@@ -212,6 +215,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
       return answer.matchOctave ? name : name.replace(/-?\d+$/, '');
     }
     if (answer.kind === 'solfege') return answer.syllable;
+    if (entry.inputFingering?.placements) return answer.code.replace(':', ' string · ').replace('@', ' in ') + (answer.code.includes('@') ? ' position' : '');
     const held = parseFingering(answer.code);
     const labels = entry.inputFingering?.fingers.filter(f => held.fingers[f.position].length).map(f => f.label) ?? [];
     return labels.length ? 'fingering ' + labels.join(' + ') : 'open fingering';
@@ -294,7 +298,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     const phase = game.phase;
     if (useMic && !entry.micState().live) { showSetup(entry.micState().error || 'Microphone disconnected. Start again when ready.'); return; }
     // A letter pressed in time gets its full spelling window at the deadline.
-    if (keys.onset === undefined) game.advance(now, useMic ? entry.micAttackStart : undefined);
+    if (keys.onset === undefined) game.advance(now, pendingOnset());
     if (game.phase !== phase) render();
     else if (phase === 'response') updateClock(now);
     if (game) frame = requestAnimationFrame(tick);

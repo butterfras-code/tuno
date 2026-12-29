@@ -34,6 +34,8 @@ node scripts/chromatic-tug-dev-rehearsal.mjs
 node scripts/round-outro-rehearsal.mjs
 ```
 
+Where Start sits, and how it steps aside for the rope, is in `tug-start-browser-check.mjs`, which releases run.
+
 `TUNO_BROWSER=firefox` runs them in Firefox, except the `dev` one. `TUNO_HOSTED=<folder>` uses another build, and `TUNO_URL=http://127.0.0.1:5173` a running dev server.
 
 ## Saving

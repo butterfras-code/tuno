@@ -252,7 +252,7 @@ export async function runClient(argv = [], {
         stdout(`  Group:     ${data.groupId} (${data.legs.map(l => `${l.leg}:${l.jobId}`).join(', ')})`);
       }
       stdout(`  Dashboard: ${data.dashboardUrl}`);
-      stdout(`  Preview:   ${data.previewUrl}`);
+      stdout(`  Preview:   ${data.previewUrl} (built at once, before the checks finish)`);
       if (data.supersededJobIds?.length) stdout(`  Superseded: ${data.supersededJobIds.join(', ')}`);
     }
     if (values.wait) data.passed = await waitForJobs(data.jobIds ?? [data.jobId], { baseUrl, token, fetchImpl, stdout, pollMs });
@@ -273,6 +273,7 @@ export async function runClient(argv = [], {
       const g = data.lastGreenDev;
       stdout(`tuno-verifyd @ ${data.daemon?.url || baseUrl}`);
       stdout(`  Last green dev: ${g ? `${g.sha?.slice(0, 10)} (${g.verifiedAt})` : 'none'}`);
+      for (const { check, times } of data.stumbling ?? []) stdout(`  Keeps needing a second try: ${check} (${times} times in two weeks)`);
       stdout(`  Active: ${data.activeJob ? `${data.activeJob.id} (${data.activeJob.kind} ${data.activeJob.branch || data.activeJob.slug}, ${data.activeJob.phase})` : 'idle'}`);
       stdout(`  Queued: ${data.queuedJobs?.length ?? 0}`);
       const workers = data.workers || [];
@@ -283,7 +284,7 @@ export async function runClient(argv = [], {
       }
       stdout(`  Previews: ${(data.previews || []).length}`);
       for (const p of data.previews || []) {
-        stdout(`    - ${p.branch || p.slug}: ${p.url} [${p.status}]`);
+        stdout(`    - ${p.branch || p.slug}: ${p.url} [${p.status}${p.sha ? ` ${p.sha.slice(0, 10)}` : ''}${p.build ? `, ${p.wanted.slice(0, 10)} ${p.build}` : ''}]`);
       }
     }
     return data;

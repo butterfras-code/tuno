@@ -56,6 +56,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   let session: NotesSession | undefined;
   let unloading = false;
   const arcadeParam = new URLSearchParams(location.search).get('game');
+  if (arcadeParam === 'fingering-explorer' && !mountingRound) {
+    const { mountExplorer } = await import('./ui/fingering-explorer.ts');
+    return root.isConnected ? mountExplorer(root) : () => {};
+  }
   // The setup is drawn once, with Tug in it. Fetch it now, so the older setup never shows first and then jumps.
   const zoomies = arcadeParam === 'zoomies' && !mountingRoom && linked.kind === 'none';
   const tugSetup = CHROMATIC_TUG_OPEN && (!arcadeParam || zoomies) ? tugParts().catch(console.error) : undefined;
@@ -377,6 +381,6 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
 }
 startWithClass(async ()=>{
   const game = new URLSearchParams(location.search).get('game') ?? '';
-  const arcade = isNotesArcadeActivity(game);
+  const arcade = game === 'fingering-explorer' || isNotesArcadeActivity(game);
   await mountNotes(document.querySelector<HTMLElement>('#app')!,arcade ? {kind:'none'} : await readActivityLink(location.href,notesAdapter));
 });

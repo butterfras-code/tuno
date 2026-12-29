@@ -3,6 +3,7 @@
 //
 //   npm run build:official
 //   node classroom/mixed-version-rehearsal.mjs --previous <SHA> [--candidate <ref>] [--case <text>]
+//   node classroom/mixed-version-rehearsal.mjs --releases   Lists the releases it knows.
 //
 // The named previous release is built once, outside the checkout.
 // The candidate is this checkout's dist/ and class server unless you name a ref. TUNO_BROWSER=firefox selects Firefox.
@@ -31,7 +32,7 @@ import { captureRhythm } from '../src/apps/rhythm-walk/sharing.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const baseline = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/classroom/baseline-82e9a5a.json'), 'utf8'));
-const { values: options } = parseArgs({ options: { previous: { type: 'string' }, candidate: { type: 'string' }, case: { type: 'string', default: '' } } });
+const { values: options } = parseArgs({ options: { previous: { type: 'string' }, candidate: { type: 'string' }, case: { type: 'string', default: '' }, releases: { type: 'boolean' } } });
 const run = (command, args, cwd = root) => execFileSync(command, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28 });
 
 // Pin expectations independently of what the pages or server actually send during the test.
@@ -42,14 +43,19 @@ const releases = new Map([
   ['81ce5cad2840a948a6f3b630c97d7d0d03f322d0', ['range-collection-1', 'team-survival-1', 'uncommon-names-1', 'level-meter-1']],
   // The same file there. This class server still took E♯, B♯, C♭ and F♭ out of tuNotes launches and refused note choices.
   ['5da12f43c13c26e350f92e6ba7bd716269339823', ['range-collection-1', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1']],
+  // The same file there. It also reads version 2 ranges, and is the first with sending.ts.
+  ['5fbe8726e868d3005f652fa246ed944ad99997ab', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1']],
 ]);
-// Neither release before sending.ts names what it sends. All of them shortened F♯ major.
+if (options.releases) { console.log(JSON.stringify([...releases.keys()])); process.exit(); }
+// These have sending.ts: their pages and class servers pass a whole key on. All the ones before shortened F♯ major.
+const sendWhole = new Set(['5fbe8726e868d3005f652fa246ed944ad99997ab']);
 if (!/^[0-9a-f]{8,40}$/i.test(options.previous ?? '')) throw Error('Pass --previous <release SHA> (8–40 hex digits), never a branch name.');
 const matches = [...releases.keys()].filter(sha => sha.startsWith(options.previous.toLowerCase()));
 if (matches.length !== 1) throw Error('Unknown or ambiguous previous release ' + options.previous + '. Check its class formats and add evidence to the releases table.');
 const [previous] = matches;
 const reads = format => releases.get(previous).includes(format);
 const teamSurvival = reads('team-survival-1');
+const sentWhole = sendWhole.has(previous);
 
 /** Builds a release from its commit. The folder is reused, because a commit never changes. */
 function release(ref) {
@@ -76,7 +82,7 @@ function stoppedRelease(source) {
   execFileSync('tar', ['x', '-C', work], { input: run('tar', ['c', ...['node_modules', 'dist', '.git', '.wrangler'].map(name => '--exclude=' + name), '.'], source) });
   for (const part of ['', 'classroom']) symlinkSync(path.join(root, part, 'node_modules'), path.join(work, part, 'node_modules'));
   const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices)): true,$/gm, '$1: false,');
-  assert.equal(off.match(/: false,$/gm).length, 3); writeFileSync(file, off);
+  assert.equal(off.match(/: false,$/gm).length, 4); writeFileSync(file, off);
   run('npm', ['run', 'build:official'], work); return work;
 }
 const freePort = () => new Promise(resolve => { const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
@@ -390,7 +396,7 @@ const cases = {
     // The baseline has no E♯ in Practice, so this is the whole range as that page builds it.
     else { await teacher.waitForFunction(() => window.view?.roster); const own = captureRange(fSharp, false, true); assert.equal(await launch(teacher, { ...practice, collective: true, settings: { ...settings('practice'), ranges: [{ ...own, pool: own.pool.filter(note => note !== 'E♯5') }] } }), undefined); }
     const pool = await student.waitForFunction(() => window.view?.classMode?.notes?.ranges[0].pool.join(' ')).then(handle => handle.jsonValue());
-    assert.equal(pool, 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 F♯5', 'these pages left E♯ out themselves');
+    assert.equal(pool, sentWhole ? 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 E♯5 F♯5' : 'F♯4 G♯4 A♯4 B4 C♯5 D♯5 F♯5', 'the range as that release sends it');
     await student.locator('.class-staff .staff').waitFor();
     // The candidate's page replaces it and sends the key whole.
     await teacher.gets('candidate'); await teacher.reload(); await teacher.waitForFunction(() => window.view?.roster);
@@ -401,8 +407,14 @@ const cases = {
     const { teacher, join } = await room('candidate'), student = await person('candidate'); await join(student);
     await teacher.evaluate(local => { for (const [key, value] of Object.entries(local)) localStorage.setItem(key, value); }, teaching(fSharp)); await teacher.goto(host(teacher) + '/notes/');
     await btn(teacher, 'Live together').click();
-    await teacher.locator('.teacher-launch-summary').filter({ hasText: 'Class Mode is updating, so this range can’t be sent right now.' }).waitFor();
-    assert.equal(await btn(teacher, 'Start with class').isDisabled(), true);
+    // Only a server that would shorten the range has to be waited for.
+    if (sentWhole) {
+      await btn(teacher, 'Start with class').click(); await btn(teacher, 'Start round').click();
+      await student.waitForFunction(() => window.view?.classMode?.notes?.ranges[0].pool.includes('E♯5'));
+    } else {
+      await teacher.locator('.teacher-launch-summary').filter({ hasText: 'Class Mode is updating, so this range can’t be sent right now.' }).waitFor();
+      assert.equal(await btn(teacher, 'Start with class').isDisabled(), true);
+    }
     assert.equal(await launch(teacher, practice), undefined); await plays(student); // Ordinary ranges go on.
     await swap('candidate'); await teacher.waitForFunction(() => socket.readyState === 1 && view.classMode?.sends, undefined, { timeout: 25_000 });
     assert.equal(await launch(teacher, { ...practice, settings: { ...settings('practice'), ranges: [captureRange(fSharp, false, true)] } }), undefined);

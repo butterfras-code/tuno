@@ -131,10 +131,9 @@ async function exercise(page, theme, touch) {
   await inspect('.multiplayer-start', 'cta');
 
   await open('rhythm');
-  await inspect('.rhythm-preset-trigger', 'cta');
-  await inspect('.count-check', 'alternative');
+  await activate(await inspect('.dig-start', 'cta'));
+  await inspect('.count-check', 'cta');
   await page.reload();
-  await inspect('.rhythm-preset-trigger', 'cta');
   const next = await inspect('.exercise-next', 'alternative');
   await activate(next);
   await page.getByRole('button', { name: 'Feedback', exact: true }).click();

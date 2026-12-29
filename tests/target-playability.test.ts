@@ -5,7 +5,7 @@ import test from 'node:test';
 import { practiceInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
 import { chromatic, pitchLabel, type SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { instruments, presets, writtenToConcert } from '../src/apps/tunotes/domain/presets.ts';
-import { trumpetFingering, type FingeringConfiguration } from '../src/apps/tunotes/domain/fingering.ts';
+import { acceptsFingering, trumpetFingering, type FingeringConfiguration } from '../src/apps/tunotes/domain/fingering.ts';
 import { Practice } from '../src/apps/tunotes/engine/practice.ts';
 import { Challenge, defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { YardGuard } from '../src/apps/tunotes/engine/yard-guard.ts';
@@ -19,7 +19,13 @@ const rules = relayPresetRules('Zoomies', 2);
 function check(chart: FingeringConfiguration, notes: readonly SpelledPitch[], context: string) {
   let previous = [OPEN_FINGERING];
   for (const note of notes) {
-    const shapes = chart.pitches[chromatic(note)]!.map(handCode);
+    const choices = chart.pitches[chromatic(note)];
+    assert.ok(choices?.length, context + ' ' + pitchLabel(note));
+    if (chart.placements) {
+      assert.ok(choices.every(code => acceptsFingering(chart, note, code)), context + ' ' + pitchLabel(note));
+      continue;
+    }
+    const shapes = choices.map(handCode);
     assert.ok(shapes.every(shape => !previous.includes(shape)), context + ' ' + pitchLabel(note));
     previous = shapes;
   }

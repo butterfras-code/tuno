@@ -225,7 +225,7 @@ try {
       if (await page.locator('.tug-inline').count()) {
         await rangeDialog(page).getByRole('button',{name:'Accept',exact:true}).click();
         assert.ok(await start.isDisabled());
-        assert.equal(await page.locator('.tug-method select').inputValue(),'movable-do');
+        assert.equal(await page.locator('.tug-method').getByLabel('Answer method', { exact: true }).inputValue(),'movable-do');
         assert.match(await page.locator('.tug-message:visible').innerText(),/Movable do needs a key/);
       } else {
         await useRange(page);

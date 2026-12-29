@@ -1,3 +1,4 @@
+import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { community, names } from './built-brand.mjs';
@@ -9,6 +10,7 @@ const host = await hostBuild();
 const browser = await (process.env.TUNO_BROWSER === 'firefox' ? firefox : chromium).launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 650 }, reducedMotion: 'reduce' });
+  await pastDig(page);
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -43,7 +45,7 @@ try {
   await page.locator('[data-choice=classic]').click();
   await visit('/arcade/');
   const games = { zoomies: names.zoomies, memory: names.memory, 'hot-dog': names.relay, 'mutt-merge': names.merge,
-    'yard-sweeper': names.sweeper, 'yard-guard': names.guard, 'rhythm-craft': names.craft };
+    'yard-sweeper': names.sweeper, 'yard-guard': names.guard, 'rhythm-craft': names.craft, 'fingering-explorer': names.explorer };
   for (const [id, label] of Object.entries(games)) {
     const path = arcadeActivities[id].path;
     assert.equal(await page.getByRole('link', { name: 'Play ' + label, exact: true }).getAttribute('href'), path);
@@ -65,7 +67,7 @@ try {
         names.rhythm + ' performance control outside ' + viewport.width + '×' + viewport.height);
     }
   }
-  console.log('Launcher, install source, metronome, six game entries and compact rhythm controls passed.');
+  console.log('Launcher, install source, metronome, eight Arcade entries and compact rhythm controls passed.');
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

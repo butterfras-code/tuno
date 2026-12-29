@@ -49,7 +49,8 @@ In an opted-in group, use `actionButton('cta', ...)` for the recommended action 
 | Restored explicit guest range in Practice | Continue | Change notes |
 | Hot Dog | Choose Notes for all, then Start Relay after either editor commits | Per-player editor stays available |
 | Multi Player | Choose for the current unconfigured player, then Start round | Start round opens the first remaining player's picker until everyone is configured |
-| Fresh Counts | Choose rhythms | Check or advance |
+| Choosing rhythms in the dig | Start Practice | — |
+| Fresh Counts | Choose rhythms for a teacher preparing a class | Check or advance |
 | Writing, including Rest or Connect | Check, then Check Again after a submission | Next Exercise |
 | Counts feedback | Fix next/last count while unresolved, Check Again for pending corrections, Next exercise after success | Toolbar Next Exercise stays softer |
 | Correct counts reopened without edits | Toolbar Next Exercise | Check Again |

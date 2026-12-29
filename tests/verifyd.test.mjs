@@ -1,24 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import http from 'node:http';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fixPrompt, fromDashboard, launchT3Thread } from '../scripts/verifyd/fixes.mjs';
+import { fixPrompt, fromDashboard, launchT3Thread, mergedIntoDev } from '../scripts/verifyd/fixes.mjs';
+import { ownFolder, safeRef, safeSha } from '../scripts/verifyd/guard.mjs';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
+import { loadPages, pageFor, parsePages, switcher } from '../scripts/verifyd/pages.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
-import { changedSince, quickChecks } from '../scripts/verifyd/quick.mjs';
+import { VerificationPool } from '../scripts/verification-runner.mjs';
+import { canMovePool, movePool } from '../scripts/verifyd/more-runners.mjs';
+import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mjs';
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
+import { countSecondTries, keepStumbling } from '../scripts/verifyd/fixes.mjs';
 
 const execFileAsync = promisify(execFile);
+// The daemon runs these tests too. Its own password must not reach the ones started here.
+delete process.env.TUNO_VERIFYD_TOKEN;
 
 function makeTempDir(t, prefix = 'tuno-verifyd-test-') {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -1036,6 +1043,49 @@ test('dev is queued while other jobs run, waits its turn, and keeps one run at a
   assert.deepEqual(order, ['1', 'a', '2', 'b'].map(letter => letter.repeat(40)));
 });
 
+test('a web page cannot queue a job, and nothing in a request reaches git as an option', async t => {
+  const dir = makeTempDir(t), repo = join(dir, 'repo'), ran = [];
+  const git = (cwd, ...args) => execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd });
+  await git(dir, 'init', '-q', 'repo');
+  await git(repo, 'commit', '-q', '--allow-empty', '-m', 'one');
+  await git(repo, 'worktree', 'add', '-q', '--detach', join(dir, 'tree'));
+  await git(dir, 'init', '-q', 'other');
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, repoPath: repo, estimateMinutes: async () => null,
+    runner: async job => { ran.push(job.branch); return { status: 'passed', sha: job.sha }; },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const send = (path, { method = 'POST', headers = {}, body } = {}) => new Promise((resolve, reject) => {
+    const req = http.request(new URL(path, srv.dashboardUrl), { method, headers }, res => { let text = ''; res.on('data', chunk => { text += chunk; }); res.on('end', () => resolve([res.statusCode, text])); });
+    req.on('error', reject);
+    req.end(body && JSON.stringify(body));
+  });
+  const job = { kind: 'quick', branch: 'feature/x', sha: '1'.repeat(40) }, host = new URL(srv.dashboardUrl).host;
+  for (const headers of [{ origin: 'https://evil.example' }, { origin: 'null' }, { origin: `http://127.0.0.1:1` }, { host: 'evil.example', origin: 'http://evil.example' }])
+    assert.equal((await send('api/jobs', { headers: { 'content-type': 'text/plain', ...headers }, body: job }))[0], 403, JSON.stringify(headers));
+  assert.equal((await send('api/state', { method: 'GET', headers: { host: 'evil.example' } }))[0], 403, 'a name pointed at this computer');
+  assert.equal((await send('api/state', { method: 'GET', headers: { host: 'desk.tail1.ts.net:7777' } }))[0], 200);
+
+  for (const bad of [{ branch: '--upload-pack=touch x' }, { ref: '--upload-pack=x' }, { sha: '--upload-pack=x' }, { branch: 'a:refs/heads/main' }, { branch: '+main' }, { ref: 'a b' }, { ref: 'a..b' }, { repoPath: join(dir, 'other') }, { repoPath: '/' }])
+    assert.equal((await send('api/jobs', { body: { ...job, ...bad } }))[0], 400, JSON.stringify(bad));
+  assert.deepEqual(ran, []);
+  assert.equal((await send('api/jobs', { headers: { origin: `http://${host}` }, body: { ...job, repoPath: join(dir, 'tree') } }))[0], 202, 'the dashboard');
+  assert.equal((await send('api/jobs', { body: { ...job, branch: 'laptop', repoPath: '/home/someone/on-another-computer' } }))[0], 202, 'another computer');
+  await waitFor(() => ran.length === 2);
+
+  assert.equal(ownFolder(join(dir, 'tree'), repo), realpathSync(join(dir, 'tree')));
+  assert.equal(ownFolder('/not/here', repo), null);
+  for (const name of ['origin/dev', 'claude/fix-#12', 'HEAD', 't3/ünï', 'v1.0+build']) assert.equal(safeRef(name, 'branch'), name);
+  assert.equal(safeSha('ABCDEF1'), 'abcdef1');
+
+  // A job saved by an older daemon meets the same wall in the runner.
+  const mark = join(dir, 'ran');
+  const run = createDefaultRunner({ repoPath: repo, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-') });
+  assert.equal((await run({ id: 'old', kind: 'preview', branch: `--upload-pack=touch ${mark}; git-upload-pack`, repoPath: join(dir, 'other'), slug: 'x' })).status, 'failed');
+  assert.equal(existsSync(mark), false);
+});
+
 test('only commits that origin has go to another computer', async t => {
   const repo = makeTempDir(t);
   const git = async (...args) => (await execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo })).stdout.trim();
@@ -1406,6 +1456,135 @@ test('failed dev checks run once more, and what fails twice can be handed to one
   assert.equal((await press(branch.jobId)).status, 409);
 });
 
+test('a failed nightly check gets one thread from dev, which a dev pass does not end', async t => {
+  const launched = [], outcomes = [];
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), repoPath: makeTempDir(t), previewPortStart: 0, isMerged: async () => true,
+    launchThread: async options => { launched.push(options); return { threadId: 't1', link: 'https://example.com/night' }; },
+    runner: async job => { const names = outcomes.shift(); return { status: names.length ? 'failed' : 'passed', sha: job.sha, progress: { failures: names.map(check => ({ check })) } }; },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const finish = async (sha, names, kind = 'verify-only', branch = 'nightly') => {
+    outcomes.push(names);
+    const { jobId } = await daemon.enqueueJob({ kind, branch, sha: sha.repeat(40) });
+    const found = () => daemon.getState().recentJobs.find(item => item.id === jobId && item.finishedAt);
+    await waitFor(found);
+    return found();
+  };
+  const hang = part => `offline update, repeated (${part} of 12)`;
+  const first = await finish('a', [hang(6)]);
+  const res = await fetch(`${srv.dashboardUrl}api/jobs/${first.id}/fix-thread`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(res.status, 200);
+  assert.match(launched[0].branch, /^fix\/nightly-a{8}-/);
+  assert.match(launched[0].prompt, /git show a{10}\./);
+  assert.match(launched[0].prompt, /Work on a branch that is up to date with dev/);
+  assert.match(launched[0].prompt, /node scripts\/offline-check\.mjs/);
+  await finish('b', [], 'dev-train', 'dev');
+  assert.equal((await finish('c', [hang(2)])).fix?.link, 'https://example.com/night', 'the same hang in another part, on another night');
+  assert.equal((await finish('d', [hang(2), 'firefox: one.mjs'])).fix, null, 'something new failed too');
+  await finish('e', []);
+  assert.equal((await finish('f', [hang(1)])).fix, null, 'a night has passed since');
+});
+
+test('a branch counts as merged after a merge or a squash, even when dev changed the same lines later', async t => {
+  const repo = makeTempDir(t), git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const commit = text => { writeFileSync(join(repo, 'a.txt'), text); git('add', '.'); git('commit', '-q', '-m', text); return git('rev-parse', 'HEAD'); };
+  const publish = () => git('update-ref', 'refs/remotes/origin/dev', 'dev');
+  git('init', '-q', '-b', 'dev');
+  commit('one'); publish();
+  git('switch', '-q', '-c', 'squashed'); commit('two'); const squashed = commit('three');
+  git('switch', '-q', '-c', 'open', 'dev'); const open = commit('never merged');
+  assert.equal(await mergedIntoDev(repo, squashed), false);
+  git('switch', '-q', 'dev'); git('merge', '-q', '--squash', 'squashed'); git('commit', '-q', '-m', 'squash'); commit('four'); publish();
+  assert.equal(await mergedIntoDev(repo, squashed), true);
+  git('switch', '-q', '-c', 'plain'); const plain = commit('five');
+  git('switch', '-q', 'dev'); git('merge', '-q', '--no-ff', '--no-edit', 'plain'); publish();
+  assert.equal(await mergedIntoDev(repo, plain), true);
+  assert.equal(await mergedIntoDev(repo, open), false);
+  assert.equal(await mergedIntoDev(repo, 'f'.repeat(40)), false, 'a commit that is not here');
+
+  // The hub marks only a branch whose newest result failed.
+  // A run in two parts, of which the older one failed.
+  const shared = [['one', 'passed'], ['two', 'failed']].map(([id, status]) => ({ id, status, kind: 'verify-only', groupId: 'g', branch: 'plain', sha: plain, queuedAt: new Date().toISOString() }));
+  const home = makeTempDir(t);
+  writeFileSync(join(home, 'state.json'), JSON.stringify({ ...loadState(home), jobs: shared }));
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), repoPath: repo, previewPortStart: 0, watchDev: true, watchIntervalMs: 30, gitPollDev: async () => null,
+    runner: async job => ({ status: 'failed', sha: job.sha, progress: { failures: [{ check: 'chromium: one.mjs' }] } }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  await daemon.enqueueJob({ kind: 'quick', branch: 'open', sha: open });
+  await daemon.enqueueJob({ kind: 'quick', branch: 'squashed', sha: squashed });
+  const job = branch => daemon.getState().recentJobs.find(item => item.branch === branch);
+  await waitFor(() => job('squashed').merged && job('open').finishedAt);
+  assert.equal(job('open').merged ?? false, false);
+  assert.equal(daemon.getState().recentJobs.find(item => item.id === 'two').merged, true);
+});
+
+test('a later failure withdraws the pass of the same commit, and checks that keep stumbling are named', async t => {
+  const outcomes = [];
+  const home = makeTempDir(t), options = { host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), repoPath: makeTempDir(t), previewPortStart: 0, estimateMinutes: async () => null };
+  const daemon = createVerifydServer({
+    ...options, runner: async job => { const names = outcomes.shift() ?? []; return { status: names.length ? 'failed' : 'passed', sha: job.sha, progress: { failures: names.map(check => ({ check })) } }; },
+  });
+  const srv = await daemon.start();
+  const green = () => daemon.getState().lastGreenDev?.sha[0];
+  const finish = async (sha, results, kind = 'dev-train') => {
+    outcomes.push(...results);
+    const { jobId } = await daemon.enqueueJob({ kind, branch: 'dev', sha: sha.repeat(40), fresh: true });
+    await waitFor(() => daemon.getState().recentJobs.some(item => item.id === jobId && item.finishedAt));
+    return daemon.getState().recentJobs.find(item => item.id === jobId);
+  };
+  await finish('a', [[]]);
+  await finish('b', [[]]);
+  assert.equal(green(), 'b');
+  await finish('b', [['x.mjs']], 'quick');
+  assert.equal(green(), 'b', 'a quick check says nothing about a release');
+  await finish('c', [['x.mjs'], ['x.mjs']]);
+  assert.equal(green(), 'b', 'another commit failed');
+  await finish('b', [['x.mjs'], ['x.mjs']]);
+  assert.equal(green(), 'a', 'back to the pass before it');
+  await finish('b', [['firefox: hand.mjs (1 of 2)'], []]);
+  assert.equal(green(), 'b', 'a full pass counts again');
+  assert.deepEqual(daemon.getState().stumbling, [], 'once can happen');
+  const again = await finish('d', [['firefox: hand.mjs (2 of 2)', 'y.mjs'], ['y.mjs']]);
+  assert.deepEqual(daemon.getState().stumbling, [{ check: 'firefox: hand.mjs', times: 2 }]);
+  const { prompt } = await (await fetch(`${srv.dashboardUrl}api/jobs/${again.id}/fix-prompt`)).json();
+  assert.match(prompt, /keep needing one: firefox: hand\.mjs \(2 of 2\)/);
+  assert.doesNotMatch(prompt, /Leave these alone/);
+  await srv.close();
+  const later = loadState(home);
+  assert.deepEqual([Object.keys(later.secondTries), later.lastGreenDev.sha[0], later.lastGreenDev.previous.previous], [['firefox: hand.mjs'], 'b', undefined], 'both survive a restart, and old passes do not pile up');
+
+  const tally = {};
+  countSecondTries(tally, ['one.mjs'], Date.UTC(2026, 0, 1));
+  countSecondTries(tally, ['two.mjs'], Date.UTC(2026, 0, 20));
+  assert.deepEqual([Object.keys(tally), keepStumbling(tally, Date.UTC(2026, 0, 20))], [['two.mjs'], []]);
+});
+
+test('a job that keeps taking the daemon down is given up, and a planned restart does not count', async t => {
+  const home = makeTempDir(t), file = join(home, 'state.json');
+  loadState(home);
+  const job = more => ({ id: 'j', kind: 'quick', status: 'running', workerId: 'local', attempts: 1, ...more });
+  const restart = item => { writeFileSync(file, JSON.stringify({ jobs: [item] })); return loadState(home).jobs[0]; };
+  let item = job();
+  for (const status of ['queued', 'queued', 'failed']) { item = restart({ ...item, status: 'running', workerId: 'local' }); assert.equal(item.status, status); }
+  assert.match(item.error, /stopped unexpectedly 3 times/);
+  item = job();
+  for (let i = 0; i < 5; i++) { item = restart({ ...item, status: 'running', workerId: 'local', interrupted: true }); assert.equal(item.status, 'queued'); }
+  assert.equal(restart({ id: 'f', kind: 'dev-train', status: 'failed', fix: { status: 'starting' } }).fix, null, 'the button works again');
+
+  const daemon = createVerifydServer({ host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, estimateMinutes: async () => null, isPublished: () => true, runner: (_, { signal }) => new Promise(resolve => signal.addEventListener('abort', () => resolve({ status: 'cancelled' }))) });
+  const srv = await daemon.start();
+  await daemon.enqueueJob({ kind: 'quick', branch: 'x', sha: '1'.repeat(40) });
+  await waitFor(() => daemon.getState().activeJob);
+  await srv.close();
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).jobs[0].interrupted, true);
+  assert.equal(loadState(home).jobs[0].crashes, 0);
+});
+
 test('another computer’s failed dev checks also run once more', async t => {
   const daemon = createVerifydServer({
     host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true,
@@ -1459,4 +1638,189 @@ test('T3 gets the prompt on stdin, and its own reason when it refuses', async t 
   process.env.REFUSE = '1';
   t.after(() => { delete process.env.REFUSE; });
   await assert.rejects(launchT3Thread(options), /No server is running/);
+});
+
+test('a thread gets a model when the T3 project has no default one', async t => {
+  const dir = makeTempDir(t), t3 = join(dir, 't3'), args = () => readFileSync(join(dir, 'args'), 'utf8').trim().split('\n');
+  await execFileAsync('git', ['init', '-q'], { cwd: dir });
+  const threads = [['codex', 'astra'], ['claudeAgent', 'opus'], ['codex', 'astra'], ['hub', 'maker/model'], [null, null]].map(([providerInstanceId, model], i) => ({ threadId: `t${i}`, providerInstanceId, model, link: `https://example.com/t${i}` }));
+  const install = list => {
+    writeFileSync(join(dir, 'threads.json'), JSON.stringify(list));
+    writeFileSync(t3, `#!/bin/sh
+if [ "$2" = list ]; then cat '${dir}/threads.json'; exit; fi
+printf '%s ' "$@" >> args; echo >> args; cat > stdin
+case "$*" in *--model*) echo '{"threadId":"t1"}';; *) echo "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models." >&2; exit 1;; esac
+`);
+    chmodSync(t3, 0o755);
+    rmSync(join(dir, 'args'), { force: true });
+  };
+  const options = { title: 'Fix', branch: 'fix/x', prompt: 'the prompt', repoPath: dir, env: { TUNO_VERIFYD_T3: t3 } };
+  install(threads);
+  assert.equal((await launchT3Thread(options)).link, 'https://example.com/t1');
+  assert.equal(args().length, 2);
+  assert.match(args()[1], /--provider codex --model astra --worktree origin\/dev/);
+  assert.equal(readFileSync(join(dir, 'stdin'), 'utf8'), 'the prompt');
+
+  install(threads);
+  await launchT3Thread({ ...options, env: { ...options.env, TUNO_VERIFYD_T3_MODEL: 'hub/maker/model' } });
+  assert.equal(args().length, 1);
+  assert.match(args()[0], /--provider hub --model maker\/model /);
+  await assert.rejects(launchT3Thread({ ...options, env: { ...options.env, TUNO_VERIFYD_T3_MODEL: 'astra' } }), /must be provider\/model/);
+
+  install([]);
+  await assert.rejects(launchT3Thread(options), /no default model/, 'nothing to go by');
+});
+
+test('a quick check passes a longer job on the hub, one at a time, once no other computer is free', async t => {
+  const gates = new Map(), signals = new Map();
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null, remoteClaimGraceMs: 300,
+    runner: (job, { signal }) => new Promise(resolve => {
+      gates.set(job.branch, () => resolve({ status: 'passed', sha: job.sha }));
+      signals.set(job.branch, signal);
+      signal.addEventListener('abort', () => resolve({ status: 'cancelled' }));
+    }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const post = async (path, body) => (await fetch(new URL(path, srv.dashboardUrl), { method: 'POST', body: JSON.stringify(body ?? {}) })).json();
+  const job = branch => daemon.getState().recentJobs.find(item => item.branch === branch);
+  const settle = () => new Promise(resolve => setTimeout(resolve, 60));
+
+  await daemon.enqueueJob({ kind: 'full', branch: 'long', sha: '1'.repeat(40) });
+  await waitFor(() => gates.has('long'));
+  await daemon.enqueueJob({ kind: 'smart', branch: 'smart', sha: '2'.repeat(40) });
+  await daemon.enqueueJob({ kind: 'quick', branch: 'one', sha: '3'.repeat(40) });
+  await waitFor(() => gates.has('one'));
+  assert.equal(job('one').passing, true);
+  assert.equal(job('one').workerId, 'local');
+  assert.equal(job('long').status, 'running', 'the longer job goes on');
+  const two = await daemon.enqueueJob({ kind: 'quick', branch: 'two', sha: '4'.repeat(40) });
+  await settle();
+  assert.equal(gates.has('two'), false, 'one at a time');
+  assert.equal(gates.has('smart'), false, 'only quick checks pass');
+  gates.get('one')();
+  await waitFor(() => gates.has('two'));
+  await post(`api/jobs/${two.jobId}/cancel`);
+  await waitFor(() => job('two').status === 'cancelled');
+  assert.equal(signals.get('long').aborted, false, 'stopping the passing job leaves the longer one alone');
+  assert.equal(daemon.getState().activeJob.branch, 'long');
+
+  await post('api/workers/heartbeat', { id: 'lap' });
+  await daemon.enqueueJob({ kind: 'quick', branch: 'three', sha: '5'.repeat(40) });
+  await settle();
+  assert.equal(job('three').status, 'queued', 'a free computer gets the first chance');
+  assert.equal((await post('api/workers/claim', { workerId: 'lap', kinds: ['quick'], handover: true })).job.branch, 'three');
+  await daemon.enqueueJob({ kind: 'quick', branch: 'four', sha: '6'.repeat(40) });
+  await waitFor(() => gates.has('four'));
+  assert.equal(job('four').passing, true, 'the other computer is busy');
+  for (const branch of ['four', 'long']) gates.get(branch)();
+  await waitFor(() => gates.has('smart'));
+  gates.get('smart')();
+  await waitFor(() => job('smart').status === 'passed');
+});
+
+test('a commit that is not on GitHub reaches another computer through the hub', async t => {
+  const folder = makeTempDir(t), at = name => join(folder, name);
+  const git = async (cwd, ...args) => (await execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd })).stdout.trim();
+  await git(folder, 'init', '-q', '-b', 'dev', 'desktop');
+  writeFileSync(at('desktop/a.txt'), 'dev');
+  await git(at('desktop'), 'add', '.');
+  await git(at('desktop'), 'commit', '-q', '-m', 'dev');
+  await git(folder, 'clone', '-q', '--bare', 'desktop', 'github');
+  await git(at('desktop'), 'remote', 'add', 'origin', at('github'));
+  await git(at('desktop'), 'fetch', '-q', 'origin');
+  await git(folder, 'clone', '-q', 'github', 'laptop');
+  writeFileSync(at('desktop/a.txt'), 'not pushed');
+  await git(at('desktop'), 'commit', '-q', '-am', 'local');
+  const sha = await git(at('desktop'), 'rev-parse', 'HEAD');
+
+  let release;
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, repoPath: at('desktop'), token: 'secret',
+    runner: job => new Promise(resolve => { release = () => resolve({ status: 'passed', sha: job.sha }); }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  await daemon.enqueueJob({ kind: 'verify-only', branch: 'long', sha: await git(at('desktop'), 'rev-parse', 'origin/dev') });
+  await waitFor(() => release);
+  const seen = [];
+  const worker = createVerifydWorker({
+    hubUrl: srv.dashboardUrl, id: 'lap', token: 'secret', home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), repoPath: at('laptop'),
+    checkAcPower: () => true, syncCache: async () => {},
+    runner: async job => { seen.push(await git(at('laptop'), 'show', `${job.sha}:a.txt`)); return { status: 'passed', sha: job.sha }; },
+  });
+  assert.equal((await worker.pollOnce()).claimed, false); // The hub now knows what it can do.
+  const claim = body => fetch(new URL('api/workers/claim', srv.dashboardUrl), { method: 'POST', headers: { Authorization: 'Bearer secret' }, body: JSON.stringify(body) }).then(res => res.json());
+  const { jobId } = await daemon.enqueueJob({ kind: 'quick', branch: 'local', sha });
+  assert.equal((await claim({ workerId: 'old', kinds: ['quick'] })).job, null, 'a computer that cannot take it over is not offered it');
+  assert.equal((await worker.pollOnce()).status, 'passed');
+  assert.deepEqual(seen, ['not pushed']);
+  assert.equal((await fetch(new URL(`api/jobs/${jobId}/commit`, srv.dashboardUrl))).status, 401);
+
+  const failing = createVerifydWorker({
+    hubUrl: srv.dashboardUrl, id: 'lap', token: 'secret', home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), repoPath: at('laptop'),
+    checkAcPower: () => true, syncCache: async () => {}, unpack: async () => { throw new Error('bad pack'); }, runner: async () => assert.fail('must not run'),
+  });
+  await git(at('desktop'), 'commit', '-q', '--allow-empty', '-m', 'again');
+  const again = await daemon.enqueueJob({ kind: 'quick', branch: 'local', sha: await git(at('desktop'), 'rev-parse', 'HEAD') });
+  await failing.pollOnce();
+  const taken = daemon.getState().recentJobs.find(item => item.id === again.jobId);
+  assert.equal(taken.pinnedToHub, true, 'the hub takes it back');
+  await waitFor(() => taken.status === 'running');
+  assert.equal(taken.passing, true);
+  release();
+});
+
+test('work beside a longer job waits for a check that must run alone', async t => {
+  const directory = makeTempDir(t), order = join(directory, 'order');
+  const say = (word, seconds) => ['-c', `echo ${word}-start >> ${order}; sleep ${seconds}; echo ${word}-end >> ${order}`];
+  const alone = new VerificationPool({ directory }).run({ command: 'sh', args: say('alone', 0.6), exclusive: true }, join(directory, 'log'), join(directory, 'marker'));
+  await waitFor(() => existsSync(order));
+  assert.equal(await takeTurn('sh', say('quick', 0), { pool: { directory } }), 'passed');
+  await alone;
+  assert.deepEqual(readFileSync(order, 'utf8').trim().split('\n'), ['alone-start', 'alone-end', 'quick-start', 'quick-end']);
+  assert.equal(await takeTurn('false', [], { pool: { directory } }), 'failed');
+  assert.equal(await takeTurn('sleep', ['20'], { pool: { directory, timeoutMs: 200 } }), 'out of time');
+  assert.equal(await takeTurn('sh', ['-c', `test "$TUNO_VERIFYD_POOL" != '${directory}' && test -n "$TUNO_VERIFYD_POOL"`], { pool: { directory } }), 'passed');
+  const source = readFileSync(new URL('../scripts/verification-runner.mjs', import.meta.url), 'utf8');
+  assert.ok(canMovePool(source), 'a passing quick check must find the line that names the shared folder');
+  assert.match(movePool(source, '/own'), /\nexport const defaultPool = "\/own";\n/);
+});
+
+test('extra pages are read from one setting, and a mistake in it is refused', () => {
+  assert.deepEqual(parsePages(''), []);
+  assert.deepEqual(parsePages(undefined), []);
+  assert.deepEqual(parsePages('/yard=/srv/yard.mjs, /notes=/srv/notes.mjs'), [{ prefix: '/yard', file: '/srv/yard.mjs' }, { prefix: '/notes', file: '/srv/notes.mjs' }]);
+  for (const bad of ['yard=/srv/yard.mjs', '/yard=yard.mjs', '/api=/srv/a.mjs', '/=/srv/a.mjs', '/a/b=/srv/a.mjs', '/yard', '/a=/x.mjs,/a=/y.mjs']) assert.throws(() => parsePages(bad), undefined, bad);
+  const pages = [{ prefix: '/yard' }];
+  assert.equal(pageFor(pages, '/yard'), pages[0]);
+  assert.equal(pageFor(pages, '/yard/app.js'), pages[0]);
+  assert.equal(pageFor(pages, '/yardstick'), null);
+});
+
+test('the hub serves an extra page behind its own guard, and one that cannot load leaves the rest running', async t => {
+  const home = makeTempDir(t), logged = [];
+  const good = join(home, 'good.mjs'), broken = join(home, 'broken.mjs'), closed = join(home, 'closed');
+  writeFileSync(good, `import { writeFileSync } from 'node:fs';
+export default ({ prefix }) => ({ title: 'Good $& page', handle(req, res, pathname) { if (pathname === prefix + '/fails') throw new Error('no luck'); res.end(req.method + ' ' + pathname); }, close() { writeFileSync(${JSON.stringify(closed)}, 'yes'); } });`);
+  writeFileSync(broken, 'throw new Error("not today");');
+  const pages = await loadPages(parsePages(`/good=${good},/broken=${broken}`), { repoPath: home, log: line => logged.push(line) });
+  const daemon = createVerifydServer({ host: '127.0.0.1', port: 0, home: join(home, 'state'), repoPath: home, pages, runner: async () => ({ ok: true }) });
+  const started = await daemon.start(), base = started.dashboardUrl.replace(/\/$/, '');
+  const read = async (path, options) => { const res = await fetch(base + path, options); return [res.status, await res.text()]; };
+  try {
+    assert.deepEqual(await read('/good/a.js'), [200, 'GET /good/a.js']);
+    assert.deepEqual(await read('/good/send', { method: 'POST' }), [200, 'POST /good/send']);
+    assert.equal((await read('/good/send', { method: 'POST', headers: { origin: 'https://elsewhere.example' } }))[0], 403);
+    assert.match((await read('/'))[1], /<script src="\/switcher\.js">/);
+    assert.ok((await read('/switcher.js'))[1].includes('const places = [{"href":"/","title":"Checks"},{"href":"/good/","title":"Good $& page"},{"href":"/broken/","title":"broken"}];'));
+    assert.ok(switcher([]).includes('const places = [{"href":"/","title":"Checks"}];'));
+    assert.equal((await read('/good/fails'))[0], 500);
+    assert.equal((await read('/broken/'))[0], 503);
+    assert.match(logged.join(), /\/broken did not load: not today/);
+    assert.equal((await read('/api/health'))[0], 200);
+    assert.equal((await read('/goodness'))[0], 404);
+  } finally { await started.close(); }
+  assert.equal(readFileSync(closed, 'utf8'), 'yes');
 });

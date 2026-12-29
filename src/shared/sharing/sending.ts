@@ -12,8 +12,11 @@ export const sending = {
   /** Version 2: double sharps and flats, and keys past seven signs. Turn it on only after a release that reads
    * `range-collection-2` is live on tuno.cc and its class server. */
   doubles: false,
+  /** Two of a UIL level's three time signatures. Released pages turn that into a customized level or refuse it. Turn it on
+   * only after a release that reads it is live, and after `format-needs.ts` gives it a name of its own for classes. */
+  someLevelMeters: false,
 };
-/** Refuses a range that may not be sent, before it leaves the page. It looks at the data, not at a label. */
+/** Refuses a range or level that may not be sent, before it leaves the page. It looks at the data, not at a label. */
 export function requireSendable(value: unknown): void {
   if (!value || typeof value !== 'object') return;
   if (Object.hasOwn(value, 'collection')) {
@@ -21,5 +24,7 @@ export function requireSendable(value: unknown): void {
     if (rule?.version !== 1 && !(rule?.version === 2 && sending.doubles)) throw new Error('These notes can’t be shared yet. Choose a range without double sharps or flats.');
     if (!sending.noteChoices) throw new Error('Ranges with individual note choices can’t be sent right now. Choose another range.');
   }
+  const { figureProfile, meters } = value as { figureProfile?: unknown; meters?: unknown };
+  if (figureProfile && Array.isArray(meters) && meters.length === 2 && !sending.someLevelMeters) throw new Error('Two UIL time signatures together can’t be shared yet. Choose one, or all three.');
   for (const child of Object.values(value)) requireSendable(child);
 }

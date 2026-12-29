@@ -9,7 +9,7 @@ import { countAt } from './vocabulary.ts';
 import type { CountToken } from './vocabulary.ts';
 export type CountId = `count:${number}:${number}/${number}`;
 export type UnitId = `unit:${string}`;
-export type CountReason = 'attack' | 'rest-onset' | 'long-note' | 'written-dot' | 'tied-eighths';
+export type CountReason = 'attack' | 'rest-onset' | 'long-note' | 'written-dot' | 'tied-eighths' | 'tied-sixteenth';
 export interface CountPosition {
   readonly id: CountId;
   readonly position: Fraction;
@@ -63,14 +63,18 @@ function assertCountingCapability(source: RhythmScore, symbols: readonly ScoreSy
 }
 /**
  * Teaching choices, not a formula to extend (counting-schemes-spec.md, decision 6): in simple meters, on a beat,
- * quarters and eighths tied to a dotted quarter's length, and a dotted quarter tied to an eighth.
+ * quarters and eighths tied to a dotted quarter's length, a dotted quarter tied to an eighth, and a dotted eighth
+ * tied to a sixteenth.
  */
-function taughtTie(members: readonly ScoreSymbol[], compound: boolean) {
+function taughtTie(members: readonly ScoreSymbol[], compound: boolean): 'tied-eighths' | 'tied-sixteenth' | null {
   const first = members[0]!, notes = members.map(s => s.source);
-  if (compound || notes.length < 2 || divide(first.localStart, fraction(1, 4))[1] !== 1) return false;
-  if (notes.length === 2 && notes[0]!.type === 'quarter' && notes[0]!.dots === 1 && notes[1]!.type === 'eighth' && !notes[1]!.dots) return true;
+  if (compound || notes.length < 2 || divide(first.localStart, fraction(1, 4))[1] !== 1) return null;
+  if (notes.length === 2 && notes[0]!.dots === 1 && !notes[1]!.dots) {
+    if (notes[0]!.type === 'quarter' && notes[1]!.type === 'eighth') return 'tied-eighths';
+    if (notes[0]!.type === 'eighth' && notes[1]!.type === '16th') return 'tied-sixteenth';
+  }
   return notes.every(n => !n.dots && (n.type === 'quarter' || n.type === 'eighth')) &&
-    compare(subtract(members.at(-1)!.end, first.start), fraction(3, 8)) === 0;
+    compare(subtract(members.at(-1)!.end, first.start), fraction(3, 8)) === 0 ? 'tied-eighths' : null;
 }
 /** Only rule interpreter. Single bars are simply one-element passages. */
 export function buildCountingPlan(input: RhythmScore, preferences: CountingPreferences = defaultCountingPreferences): CountingPlan {
@@ -103,13 +107,15 @@ export function buildCountingPlan(input: RhythmScore, preferences: CountingPrefe
       for (let p = member.start; compare(p, member.end) < 0; p = add(p, step)) include(p, 'written-dot');
     }
     const taught = taughtTie(members, source.measures[first.measure]!.meter[1] === 8);
-    // Without dotted subdivision each tied note shows its own count.
+    // Without dotted subdivision each tied note shows its own count. The dotted eighth and sixteenth fill one beat,
+    // so they show its two halves, 1 &.
     if (taught && !prefs.dotted && prefs.longNotes) {
-      members.forEach(s => include(s.start, 'tied-eighths'));
+      if (taught === 'tied-sixteenth') include(add(first.start, fraction(1, 8)), taught);
+      else members.forEach(s => include(s.start, taught));
     }
     if (taught && prefs.dotted) {
       members.forEach(s => marked.add(s.source.id));
-      for (let p = first.start; compare(p, last.end) < 0; p = add(p, fraction(1, 8))) include(p, 'tied-eighths');
+      for (let p = first.start; compare(p, last.end) < 0; p = add(p, fraction(1, taught === 'tied-sixteenth' ? 16 : 8))) include(p, taught);
     }
     if (prefs.longNotes && compare(duration, multiply(pulse, fraction(2))) >= 0) {
       for (let p = add(first.start, pulse); compare(p, last.end) < 0; p = add(p, pulse)) {

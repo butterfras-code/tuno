@@ -58,6 +58,9 @@ test('a failure is never reused and stays on record beside a later pass', async 
   assert.equal((await run({ env: { FAIL_ONCE: '1' } })).result, 'failed');
   const retry = await run(); assert.equal(retry.reused, undefined); assert.equal(retry.result, 'passed'); assert.equal(retry.earlierFailures, 1);
   const kept = await run(); assert.ok(kept.reused); assert.equal(kept.earlierFailures, 1);
+  assert.equal((await run({ reuse: false, env: { FAIL_ONCE: '1' } })).result, 'failed');
+  const later = await run(); assert.equal(later.reused, undefined, 'a pass from before the latest failure is not enough'); assert.equal(later.result, 'passed');
+  assert.ok((await run()).reused);
 });
 
 test('old results, other packages and special settings do not count', async t => {

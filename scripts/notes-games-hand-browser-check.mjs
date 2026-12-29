@@ -38,14 +38,17 @@ const games = {
     clock: h => text(h, '#challenge-status'), async ready(h) { await click(h, 'Ready'); }, playing: '.challenge-scene[data-phase="playing"]',
     over: ['.challenge-notation .staff', '.challenge-hud', '.practice-play > .feedback', '.practice-play > .control-row .control', '.fingering-actions button'], see: { '.challenge-notation .staff': [150, 84], '#challenge-status': [40, 12], '.fingering-open': [44, 44], '.move-hand': [44, 44] } },
 };
-const stage = h => h.page.locator('.hand-first');
+const stage = h => h.page.locator('.hand-first, .string-fit');
+const split = '.fingering-panel:not([hidden]) .string-input';
+const stringPads = ':is(.string-stop,.string-attack)';
+const playingSelector = (game, h) => h.instrument === 'violin' ? game.playing.replace('.fingering-valve','.string-attack') : game.playing;
 /** From a fresh setup screen to the full-screen hand step. */
 async function begin(h, game, choose = true) {
   if (choose) { await h.choose(); await game.setup?.(h); }
   await game.start(h);
   await stage(h).waitFor(); await h.frames();
 }
-async function playing(h, game) { await stage(h).waitFor({ state: 'detached' }); await game.ready?.(h); await h.page.locator(game.playing).first().waitFor(); await h.frames(); await h.wait(120); }
+async function playing(h, game) { await stage(h).waitFor({ state: 'detached' }); await game.ready?.(h); await h.page.locator(playingSelector(game, h)).first().waitFor(); await h.frames(); await h.wait(120); }
 /** Centers within 2 px and the same size. */
 function same(now, shown) {
   assert.equal(now.length, shown.length);
@@ -63,7 +66,7 @@ async function readable(h, game) {
       const top = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
       if (getComputedStyle(node).pointerEvents !== 'none' && top && !node.contains(top) && !top.contains(node)) out.push(`${selector} is under ${top.className || top.tagName}`);
       // Viewport-fixed controls escape overflow clipping. The hit test above still checks their actual target.
-      if (getComputedStyle(node).position === 'fixed') continue;
+      if (getComputedStyle(node).position === 'fixed' || node.closest('.string-input[data-docked]')) continue;
       for (let p = node.parentElement; p; p = p.parentElement) if (['auto', 'hidden', 'scroll', 'clip'].includes(getComputedStyle(p).overflowY)) { const c = p.getBoundingClientRect(); if (b.bottom > c.bottom + 2 || b.top < c.top - 2 || b.right > c.right + 2 || b.left < c.left - 2) out.push(`${selector} is cut off by ${p.className || p.id}`); }
     }
     // The music starts at its clef: no staff is wider than its frame.
@@ -74,9 +77,33 @@ async function readable(h, game) {
 }
 async function good(h, game, shown) { same(await h.valves(), shown); await h.fits(game.over); await readable(h, game); }
 
+/** Two independent reaches, with the game held until the second stage ends. */
+async function splitHands(h, game, where) {
+  const waiting = await game.clock(h), dialog = stage(h);
+  const act = name => dialog.getByRole('button', { name, exact: true }).click();
+  await h.page.locator('.string-fit[data-step=fingers]').waitFor();
+  if (where === 'high') { await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Position' }).press('Home'); }
+  await h.shot(h.name + '-fingers');
+  await act('Next');
+  await h.page.locator('.string-fit[data-step=strings]').waitFor();
+  if (where === 'left' || where === 'right') { await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Position' }).press(where === 'left' ? 'Home' : 'End'); }
+  const shown = await h.pads('.string-fit ' + stringPads);
+  assert.equal(shown.length, 8);
+  await h.wait(300); assert.deepEqual(await game.clock(h), waiting, 'the clock waits for both hands');
+  await h.shot(h.name + '-strings');
+  await act('Play'); await playing(h, game);
+  same(await h.pads(split + ' ' + stringPads), shown);
+  const see = { ...game.see, '.string-attack': [47.9, 47.9], '.string-stop': [47.9, 47.9], '.string-sticky': [44, 44] };
+  delete see['.fingering-open'];
+  assert.equal(await h.page.locator('.fingering-open:visible').count(), 0);
+  await readable(h, { see }); await h.shot(h.name + '-play');
+  if (where === 'auto') { await again(h, game); same(await h.pads(split + ' ' + stringPads), shown); }
+}
+
 /** Rest a hand before the clock starts, then play with exactly those pads. */
 const first = (id, where, extra = '') => async h => {
   const game = games[id]; h.name = `${id}-${h.instrument}-${h.size.join('x')}-${where}${extra}`; await begin(h, game);
+  if (h.instrument === 'violin') return splitHands(h, game, where);
   const waiting = await game.clock(h); await h.phase('rest'); await h.says(/^Rest your/); await h.wait(300); assert.deepEqual(await game.clock(h), waiting, 'the clock waits');
   const wanted = where === 'high' ? spots(h.instrument, h.size).map(([x, y]) => [x, y - h.size[1] * .36]) : spots(h.instrument, h.size, where); await h.hand(wanted); const shown = await h.pads('.hand-valve'); await h.shot(`${h.name}-1-hand`);
   const moved = shown.some(([x, y]) => wanted.every(spot => Math.hypot(x - spot[0], y - spot[1]) > 6));
@@ -104,7 +131,7 @@ for (const id of Object.keys(games)) for (const [size, instrument, where] of [['
 // ---- One onboarding
 const move = h => h.page.locator('.fingering-panel:visible').getByRole('button', { name: 'Fit my hand', exact: true });
 /** Starting over, with whatever the browser remembers by now. */
-async function again(h, game) { await h.page.reload(); await game.setup?.(h); await game.start(h); await game.ready?.(h); await h.page.locator(game.playing).first().waitFor(); await h.frames(); assert.equal(await stage(h).count(), 0, 'it asks only once'); assert.ok(await move(h).isVisible()); }
+async function again(h, game) { await h.page.reload(); await game.setup?.(h); await game.start(h); await game.ready?.(h); await h.page.locator(playingSelector(game, h)).first().waitFor(); await h.frames(); assert.equal(await stage(h).count(), 0, 'it asks only once'); assert.ok(await move(h).isVisible()); }
 /** Comfortable without a hand: 64 px, not crowded, and along the bottom of an upright screen. */
 function comfortable(h, pads) {
   assert.ok(pads.every(pad => pad[2] >= 63 && pad[2] <= (Math.min(...h.size) < 600 ? 65 : 80)), `64 px: ${JSON.stringify(pads)}`); pads.slice(1, 3).forEach((pad, i) => assert.ok(Math.hypot(pad[0] - pads[i][0], pad[1] - pads[i][1]) >= 68, `apart: ${JSON.stringify(pads)}`));
@@ -113,13 +140,13 @@ function comfortable(h, pads) {
 for (const id of Object.keys(games)) {
   const game = games[id], { path } = game;
   for (const [size, instrument] of [['tall', 'trumpet-bb'], ['small', 'violin'], ['mid', 'euphonium-4'], ['short', 'trumpet-bb'], ['tablet', 'horn-f']]) scene(`${id} ${instrument} placed for me`, size, async h => {
-    h.name = `${id}-${instrument}-${h.size.join('x')}-auto`; await begin(h, game); await h.tap('Place them for me'); await h.says(/^Try your/); await h.sound(); const shown = await h.pads('.hand-valve'); comfortable(h, shown);
+    h.name = `${id}-${instrument}-${h.size.join('x')}-auto`; await begin(h, game); if (instrument === 'violin') return splitHands(h, game, 'auto'); await h.tap('Place them for me'); await h.says(/^Try your/); await h.sound(); const shown = await h.pads('.hand-valve'); comfortable(h, shown);
     await h.tap('Play'); await playing(h, game); await h.shot(`${h.name}-2-play`); await good(h, game, shown); await again(h, game); same(await h.valves(), shown);
   }, { instrument, path });
   for (const [size, instrument] of [['tall', 'horn-f'], ['wide', 'trumpet-bb']]) scene(`${id} ${instrument} skipped`, size, async h => {
     await begin(h, game); await h.tap('Skip'); await playing(h, game); const pads = await h.valves(); comfortable(h, pads); await good(h, game, pads); await again(h, game); same(await h.valves(), pads);
   }, { instrument, path });
-  scene(`${id} after the old tip`, 'tall', async h => { await h.choose(); await game.setup?.(h); await game.start(h); await game.ready?.(h); await h.page.locator(game.playing).first().waitFor(); assert.equal(await stage(h).count(), 0, 'no second introduction'); await h.frames(); comfortable(h, await h.valves()); assert.ok(await move(h).isVisible()); }, { path, stored: { 'tunotes:fingering-tip-dismissed': 'true' } });
+  scene(`${id} after the old tip`, 'tall', async h => { await h.choose(); await game.setup?.(h); await game.start(h); await game.ready?.(h); await h.page.locator(playingSelector(game, h)).first().waitFor(); assert.equal(await stage(h).count(), 0, 'no second introduction'); await h.frames(); comfortable(h, await h.valves()); assert.ok(await move(h).isVisible()); }, { path, stored: { 'tunotes:fingering-tip-dismissed': 'true' } });
   scene(`${id} by keyboard alone`, 'keys', async h => {
     await begin(h, game); await h.phase('play'); await h.says(/Press J, K, L or click/); const shown = await h.pads('.hand-valve'); await h.page.getByRole('button', { name: 'Play', exact: true }).focus(); await h.page.keyboard.press('Enter');
     await playing(h, game); await good(h, game, shown); await h.page.keyboard.down('j'); assert.equal(await h.page.locator('.fingering-valve:visible').first().getAttribute('aria-pressed'), 'true'); await h.page.keyboard.up('j'); await again(h, game);
@@ -166,10 +193,14 @@ scene('two players, two instruments, both before the first beat', 'tall', async 
     await picker.getByRole('button', { name: `${group} instruments`, exact: true }).click(); await picker.getByRole('button', { name, exact: true }).click(); await picker.locator(`[data-preset-id="${id}"]`).click(); await editor.getByLabel('Input method').selectOption(instrument);
   }
   await editor.getByRole('button', { name: 'Use notes', exact: true }).click(); await game.start(h); const waiting = await game.clock(h), shown = [];
-  for (const instrument of ['trumpet-bb', 'violin']) {
-    await page.getByText(`Rest your ${instrument === 'violin' ? 'four' : 'three'} fingers`).waitFor(); await h.phase('rest'); await h.hand(spots(instrument, h.size, 'left')); shown.push(await h.pads('.hand-valve')); assert.deepEqual(await game.clock(h), waiting); await h.tap('Play');
-  }
-  await playing(h, game); const pads = await h.valves(); same(pads, shown[pads.length === 4 ? 1 : 0]);
+  await page.getByText('Rest your three fingers').waitFor(); await h.phase('rest'); await h.hand(spots('trumpet-bb', h.size, 'left'));
+  shown.push(await h.pads('.hand-valve')); assert.deepEqual(await game.clock(h), waiting); await h.tap('Play');
+  await stage(h).getByRole('button', { name: 'Next', exact: true }).click();
+  shown.push(await h.pads('.string-fit ' + stringPads)); assert.deepEqual(await game.clock(h), waiting);
+  await stage(h).getByRole('button', { name: 'Play', exact: true }).click();
+  await playing(h, { ...game, playing: '.relay-play :is(.fingering-valve,.string-attack):enabled' });
+  const pads = await h.pads('.fingering-panel:not([hidden]) :is(.fingering-valve,.string-attack,.string-stop)');
+  same(pads, shown[pads.length === 8 ? 1 : 0]);
 }, { path: games.relay.path });
 
 try {

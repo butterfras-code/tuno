@@ -370,6 +370,11 @@ export function createSettingsPage(callbacks: {
       else { updateGenerationStatus(); renderTeachingPreset(); }
     },
     levelField: teachingField,
+    /** Rhythms chosen outside this page. The counting example follows them. */
+    adoptGeneration(value: GenerationSettings) {
+      generation = structuredClone(value); generation.sixteenthPatterns = selectedSixteenthPatterns(generation);
+      syncGenerationControls(); updateGenerationStatus(); renderTeachingPreset();
+    },
     levelDetails: teachingDetails,
     setLocked: (active: boolean) => {
       page.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input, select, button').forEach(control => { control.disabled = active; });

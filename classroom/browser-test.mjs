@@ -50,12 +50,10 @@ try {
   await privacy.getByText(/eight hours after it was created/).waitFor();
   await btn(privacy,'Close').click();
   await host.goto(base + '/rhythm/');
-  await btn(host,'Choose rhythms').click();
-  await host.getByRole('tab',{name:'Custom',exact:true}).click();
-  await host.locator('[data-ingredient=eighth]').check();
-  for (const other of await host.locator('[data-ingredient]:not([data-ingredient=eighth])').all()) await other.uncheck();
-  await btn(host,'Use these rhythms').click();
-  await btn(host,'Start practice').click();
+  // Only eighths: a custom mix made in the dig, then buried down to one note.
+  const dig = host.locator('#rhythm-dig'), out = '[data-key^="ingredient:"][aria-pressed=true]:not([data-key="ingredient:eighth"])';
+  while (await dig.locator(out).count()) await dig.locator(out).first().click();
+  await btn(host,'Start Practice').click();
   await btn(host, 'Class').click();
   await btn(host, 'Start class').click();
   await wait(host, () => window.roomView?.role === 'teacher');
@@ -295,6 +293,7 @@ try {
   await solo.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
   await solo.context().setOffline(true);
   await solo.reload();
+  await btn(solo, 'Start Practice').click();
   await btn(solo, 'Next Exercise').click();
   await enter(solo, '1');
   await btn(solo, 'Check').click();

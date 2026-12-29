@@ -17,6 +17,7 @@ const q: RhythmEvent = note('quarter'), e: RhythmEvent = note('eighth'), h: Rhyt
 const dotQ: RhythmEvent = note('quarter', { dots: 1 });
 const tq: RhythmEvent = note('quarter', { tieNext: true });
 const te: RhythmEvent = note('eighth', { tieNext: true }), th: RhythmEvent = note('half', { tieNext: true });
+const tde: RhythmEvent = note('eighth', { dots: 1, tieNext: true }), s: RhythmEvent = note('16th'), ts: RhythmEvent = note('16th', { tieNext: true });
 const tdq: RhythmEvent = note('quarter', { dots: 1, tieNext: true });
 const examples: { name: string; music: readonly RhythmMeasure[]; long: boolean; dotted: boolean; expected: string; unit?: number }[] = [
   { name: 'half off', music: [bar([h, h])], long: false, dotted: false, expected: '1' },
@@ -35,6 +36,14 @@ const examples: { name: string; music: readonly RhythmMeasure[]; long: boolean; 
   { name: 'three tied eighths without dotted subdivision', music: [bar([te, te, e, e, h])], long: true, dotted: false, expected: '1 & 2' },
   { name: 'eighth tied quarter without dotted subdivision', music: [bar([te, q, e, h])], long: true, dotted: false, expected: '1 &' },
   { name: 'eighth tied quarter without either rule', music: [bar([te, q, e, h])], long: false, dotted: false, expected: '1' },
+  { name: 'dotted eighth tied sixteenth counts every sixteenth', music: [bar([tde, s, q, h])], long: true, dotted: true, expected: '1 e & a' },
+  { name: 'dotted eighth tied sixteenth with long notes off', music: [bar([tde, s, q, h])], long: false, dotted: true, expected: '1 e & a' },
+  { name: 'dotted eighth tied sixteenth without dotted subdivision', music: [bar([tde, s, q, h])], long: true, dotted: false, expected: '1 &' },
+  { name: 'dotted eighth tied sixteenth without either rule', music: [bar([tde, s, q, h])], long: false, dotted: false, expected: '1' },
+  { name: 'untied dotted eighth without dotted subdivision', music: [bar([note('eighth', { dots: 1 }), s, q, h])], long: true, dotted: false, expected: '1' },
+  { name: 'sixteenth tied dotted eighth stays one count', music: [bar([ts, note('eighth', { dots: 1 }), q, h])], long: true, dotted: false, expected: '1' },
+  { name: 'dotted eighth tied sixteenth tied on is not the taught pair', music: [bar([tde, ts, q, h])], long: true, dotted: false, expected: '1 2' },
+  { name: 'offbeat dotted eighth tied sixteenth stays one count', music: [bar([e, tde, s, e, h])], long: true, dotted: false, expected: '&', unit: 1 },
   { name: 'half tied eighth without dotted subdivision', music: [bar([th, e, e, q])], long: true, dotted: false, expected: '1 2 3' },
   { name: 'quarter tied eighth without either rule', music: [bar([tq, e, e, h])], long: false, dotted: false, expected: '1' },
   { name: 'three tied eighths without either rule', music: [bar([te, te, e, e, h])], long: false, dotted: false, expected: '1' },
@@ -211,4 +220,21 @@ test('dotted tied members do not acquire unrelated long-note pulse counts', () =
   const p = plan(music, { longNotes: true, dotted: true });
   assert.equal(p.counts.map(c => c.expectedToken).join(' '), '1 e & a e a e a');
   assert.ok(!p.counts.some(c => c.expectedToken === '2' || c.expectedToken === '3'));
+});
+
+test('a dotted eighth tied to a sixteenth uses the chosen symbols and connector', () => {
+  const music = [bar([q, tde, s, h])];
+  assert.equal(labels(plan(music, { dotted: true, vocabulary: 'syllables' }), 1), '2 ti te ta');
+  assert.equal(labels(plan(music, { vocabulary: 'syllables' }), 1), '2 te');
+  const plain = plan(music, { showDurationLine: false, internalAppearance: 'unchanged' });
+  assert.equal(plain.units[1]!.durationApplicable, false, 'A connector switched off stays off');
+  for (const dotted of [true, false]) {
+    const p = plan(music, { dotted });
+    let answer = initializeAnswer(p);
+    for (const c of p.counts) answer = enterToken(p, answer, c.id, c.expectedToken);
+    assert.equal(evaluateAnswer(p, answer).tokens.verdict, 'correct');
+    assert.equal(evaluateAnswer(p, answer).duration.verdict, 'incorrect');
+    for (const u of p.units.filter(u => u.durationApplicable)) answer = toggleUnit(p, answer, u.counts[0]!.id, 'durationIndicated');
+    assert.equal(evaluateAnswer(p, answer).duration.verdict, 'correct');
+  }
 });
