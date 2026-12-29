@@ -1,5 +1,5 @@
 import { concertToWritten, noteName } from '../../../music/pitch.ts';
-import { parsePitch, type SpelledPitch } from '../../../music/spelling.ts';
+import { parseSpelledPitch, type SpelledPitch } from './notation.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
 import { fingeringFor, slideCodes, validInstrumentFingering } from './fingering.ts';
 import { bandInstruments } from './presets.ts';
@@ -11,7 +11,7 @@ export const brassInstruments = bandInstruments.filter(i => i.id in roots);
 
 function spell(midi: number): SpelledPitch {
   // The lowest four-valve pedal reaches B−1, outside stored exercise ranges.
-  return { ...parsePitch(noteName(60 + midi % 12)), octave:Math.floor(midi/12)-1 };
+  return { ...parseSpelledPitch(noteName(60 + midi % 12)), octave:Math.floor(midi/12)-1 };
 }
 
 /** Ideal valve intervals, without compensation or tuning adjustments. Round
