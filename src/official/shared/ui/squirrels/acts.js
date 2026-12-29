@@ -264,7 +264,7 @@ function acting(o) {
   }
   return alive(p, t, d);
 }
-const ALONE = { steph: { portrait: '366 196 420 420', icon: '404 214 312 312' }, carl: { portrait: '260 222 420 420', icon: '340 240 300 300' } };
+const ALONE = { steph: { portrait: '384 196 420 420', icon: '404 214 312 312' }, carl: { portrait: '260 222 420 420', icon: '340 240 300 300' } };
 const FULL = '0 0 1000 800';
 /** Loose things in the air: [x, y, turn, shown, size]. The throw clears Carl's ears, and the bump shakes a few acorns
  * down behind them, clear of both faces. */
@@ -285,11 +285,16 @@ export function loose({ act, time, still, who }) {
 }
 /** Acts that move an arm behind the body are drawn with a place for it on both sides. */
 export const layered = (act) => act === 'chestBump';
+// Alone, Steph has no shoulder to lean on, so the paw she would rest there comes back to her chest.
+function alone(s) {
+  const k = clamp((s.near.hand[0] - 84) / 60);
+  return { ...s, near: { ...s.near, hand: blend(s.near.hand, [70, -156], k), bend: mix(s.near.bend, 30, k), curl: mix(s.near.curl, 0.6, k) } };
+}
 export function stage(o) {
   const act = acting(o);
   if (o.crop === 'full') {
     const pose = touch(act, o);
-    return { box: FULL, pose: o.who === 'pair' ? pose : both({ ...pose.steph, x: pose.steph.x - LEAN.steph.x + 545 }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 430 }) };
+    return { box: FULL, pose: o.who === 'pair' ? pose : both({ ...alone(pose.steph), x: pose.steph.x - LEAN.steph.x + 545 }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 430 }) };
   }
   // Portraits keep their own staging and take the acting from the faces. A calm portrait keeps its own face too.
   const base = o.who !== 'pair' ? SOLO : o.crop === 'icon' ? ICON : PORTRAIT,
