@@ -15,7 +15,7 @@ import { napping as daisyNapping } from './daisy/acting.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
-import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
+import type {BuddySeat as Seat, NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
 const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping,Daisy:daisyNapping};
 const napImages:Partial<Record<Buddy,string>> = {};
@@ -78,7 +78,6 @@ export const hasFigure=(id:Buddy)=>getTheme()==='classic' || id in companions;
 // are sizes that bring every head and every nap close to Uno's.
 // `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
 // A broad seated silhouette can also reach the cent labels below the arc.
-type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number;labelReach?:number};
 const pairSeat:Seat={head:[.5,.46],ground:[.5,.835],rise:.02,awake:1.32,asleep:1.15,reach:.5,labelReach:.49};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
  Squirrels:{storybook:pairSeat,classic:pairSeat},
