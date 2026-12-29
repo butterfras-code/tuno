@@ -1,0 +1,39 @@
+#home.explorer {
+  display: grid; grid-template-rows: auto minmax(0,1fr); gap: 6px;
+  max-width: none; padding: 0 8px; height: 100dvh;
+  & .explorer-paper {
+    margin: 0 var(--explorer-right) var(--explorer-bottom) 0;
+    display: grid; grid-template-rows: auto minmax(0,1fr) auto;
+    min-width: 0; min-height: 0; padding: clamp(8px, 2vmin, 24px);
+    background: var(--color-surface); color: var(--color-ink); border: var(--rim);
+    border-radius: var(--radius-surface); box-shadow: var(--lift);
+    container-type: size;
+  }
+  & .explorer-paper select { justify-self: center; font-weight: 800; min-height: 44px; margin-bottom: 6px; max-width: 100%; }
+  & .explorer-music { min-height: 0; }
+  & .explorer-staff { width: 100%; height: 100%; max-height: none; background: transparent; }
+  & .explorer-reading {
+    display: grid; text-align: center; justify-items: center; align-content: center;
+    line-height: 1.2; gap: 4px; font-size: clamp(14px, 5cqi, 21px); font-weight: 700;
+    min-height: clamp(76px, 24cqh, 144px);
+    & strong { color: var(--color-teal); font: 900 clamp(20px,8cqi,36px)/1 var(--font-heading); }
+    &[data-code] strong { font-size: clamp(26px, min(16cqi,14cqh), 80px); }
+  }
+  & > .string-input[data-docked] { position: absolute; }
+  & > .string-input .string-attack {
+    grid-template-columns: auto auto; justify-content: center; column-gap: 4px;
+    & strong { grid-column: 1/-1; font-size: clamp(16px,4.8vw,21px); }
+    & span, & kbd { font-size: 12px; }
+    & span { background: var(--color-teal); color: var(--color-on-teal); min-width: 16px; line-height: 16px; border-radius: 50%; }
+    @media (pointer: coarse) { & span { grid-column: 1/-1; } }
+  }
+  & > .string-input .string-attack:nth-child(2n) { background: var(--color-surface); }
+  & > .string-input .string-attack[data-played] {
+    background: var(--cta); color: #253128; border-color: #b57b29;
+  }
+  & > .string-input .string-attack[aria-pressed=true] { background: var(--color-teal); color: var(--color-on-teal); }
+  &[data-inline] { height: auto; grid-template-rows: auto 260px auto; }
+}
+@container (height < 290px) {
+  #home.explorer .explorer-reading { min-height: 46px; gap: 1px; font-size: 13px; }
+}

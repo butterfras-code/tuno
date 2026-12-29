@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { captureFailure } from './verification-screenshots.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
+const host = await hostBuild();
+try {
+  const page = await browser.newPage({ viewport:{width:400,height:650}, hasTouch:true, serviceWorkers:'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    window.attacks = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function(...args) {
+      window.attacks.push(this.frequency.value);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto(new URL('/notes/?game=fingering-explorer',host.url).href);
+  page.setDefaultTimeout(6000);
+  const keys = page.keyboard, labels = () => page.locator('.explorer-pitch').allTextContents();
+  const instrument = page.getByLabel('Instrument',{exact:true});
+  await instrument.waitFor();
+  assert.deepEqual(await labels(),['G3','D4','A4','E5']);
+  const play = async (key,code,number) => {
+    await keys.press(key);
+    await page.waitForFunction(([c,n]) => document.querySelector('.explorer-reading').dataset.code === c && window.attacks.length === n,[code,number]);
+  };
+  await keys.down('f'); await keys.down('c');
+  assert.deepEqual(await labels(),['B♭3','F4','C5','G5']);
+  assert.equal(await page.locator('.explorer-reading').getAttribute('data-code'),null);
+  await play('k','D:2-',1);
+  await play('k','D:2-',2);
+  await keys.up('c'); await keys.up('f');
+  await keys.down('a'); await play('k','D:4',3); await keys.up('a');
+  await play('l','A:0',4);
+  const attacks = await page.evaluate(() => window.attacks);
+  assert.deepEqual(attacks.slice(-2),[440,440]);
+  for (const [id,clef] of [['viola','alto'], ['cello','bass'], ['double-bass','bass']]) {
+    await instrument.selectOption(id);
+    assert.match(await page.locator('.explorer-staff').getAttribute('aria-label'),new RegExp(clef));
+  }
+  await keys.down('f');
+  assert.deepEqual(await labels(),['F♯2','B2','E3','A3']);
+  await page.getByLabel('Bass hand position').selectOption('half');
+  assert.deepEqual(await labels(),['F2','B♭2','E♭3','A♭3']);
+  await play('j','E:1@half',5); await keys.up('f');
+  assert.equal(await page.locator('.explorer-reading strong').innerText(),'F2');
+  assert.ok(Math.abs(await page.evaluate(() => window.attacks.at(-1))-43.65)<.01);
+  await instrument.selectOption('violin');
+  await page.locator('.string-sticky').tap();
+  await page.locator('.string-stop[data-finger="2"]').tap();
+  assert.equal((await labels())[1],'F♯4');
+  await page.locator('.string-attack[data-string=D]').tap();
+  await page.waitForFunction(() => window.attacks.length === 6);
+  assert.equal((await labels())[1],'D4');
+  assert.equal(await page.locator('.explorer-reading strong').innerText(),'F♯4');
+  await page.getByRole('button',{name:'Fit my hand'}).click();
+  const fit = page.locator('.string-fit');
+  await fit.getByText('Next',{exact:true}).click();
+  await fit.getByText('Done',{exact:true}).click();
+  for (const {viewport,id} of viewportProfiles) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const blocked = await page.locator('.string-stop,.string-attack,.move-hand,.string-sticky,.explorer-paper select').evaluateAll(nodes =>
+      nodes.filter(n => {const b = n.getBoundingClientRect(); return !n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}).map(n => n.outerHTML));
+    assert.deepEqual(blocked,[],id);
+  }
+  assert.deepEqual(errors,[]);
+} catch (error) {
+  await captureFailure(browser,error); throw error;
+} finally {
+  await browser.close(); await host.close();
+}

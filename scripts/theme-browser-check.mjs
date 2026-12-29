@@ -44,11 +44,11 @@ try {
     return image.currentSrc;
   })));
   const sunnyBadges = await badgeSources();
-  assert.equal(new Set(sunnyBadges).size, 6, 'Each game has a distinct badge');
+  assert.equal(new Set(sunnyBadges).size, 7, 'Each Arcade activity has a distinct badge');
   await toggle.click();
   await choices.nth(2).click();
   const holidayBadges = await badgeSources();
-  assert.equal(holidayBadges.length, 6);
+  assert.equal(holidayBadges.length, 7);
   assert.ok(holidayBadges.every((src, i) => src !== sunnyBadges[i]), 'All badges switch to seasonal art');
   await toggle.click();
   await choices.nth(1).click();

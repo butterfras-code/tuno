@@ -45,7 +45,7 @@ try {
   await page.locator('[data-choice=classic]').click();
   await visit('/arcade/');
   const games = { memory: names.memory, 'hot-dog': names.relay, 'mutt-merge': names.merge,
-    'yard-sweeper': names.sweeper, 'yard-guard': names.guard, 'rhythm-craft': names.craft };
+    'yard-sweeper': names.sweeper, 'yard-guard': names.guard, 'rhythm-craft': names.craft, 'fingering-explorer': names.explorer };
   for (const [id, label] of Object.entries(games)) {
     const path = arcadeActivities[id].path;
     assert.equal(await page.getByRole('link', { name: 'Play ' + label, exact: true }).getAttribute('href'), path);
@@ -67,7 +67,7 @@ try {
         names.rhythm + ' performance control outside ' + viewport.width + '×' + viewport.height);
     }
   }
-  console.log('Launcher, install source, metronome, six game entries and compact rhythm controls passed.');
+  console.log('Launcher, install source, metronome, seven Arcade entries and compact rhythm controls passed.');
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

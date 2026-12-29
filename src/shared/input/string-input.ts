@@ -18,6 +18,9 @@ export const STRING_SETTLE_MS = 120;
 export type StringAction = 'keys' | 'pads' | 'sticky';
 type Submit = (code: string, token: PromptToken, action: StringAction) => void;
 type Position = 'half' | 'first';
+function stopCode(string: string, stop: string, position?: Position) {
+  return string + ':' + stop + (stop !== '0' && position ? '@' + position : '');
+}
 interface Attack {
   token: PromptToken;
   action: StringAction;
@@ -69,14 +72,15 @@ export class StringGestures {
     }
     return stop;
   }
+  /** Prospective attack, without opening or consuming the settling window. */
+  preview(string: string) { return stopCode(string, this.effective(), this.position); }
   private commit() {
     const attack = this.pending;
     if (!attack) return;
     clearTimeout(attack.timer);
     this.pending = undefined;
-    const suffix = attack.stop !== '0' && attack.position ? '@' + attack.position : '';
     // Relay games read the physical onset synchronously during submission.
-    this.submit(attack.string + ':' + attack.stop + suffix, attack.token, attack.action);
+    this.submit(stopCode(attack.string, attack.stop, attack.position), attack.token, attack.action);
     this.attackStart = undefined;
   }
   down(source: string, pad: string) {
@@ -117,9 +121,11 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
   const shortcuts = new Map<string, string>();
   const pointers = new Map<number, HTMLButtonElement>();
   let enabled = false;
+  let preview: ((button: HTMLButtonElement, code: string) => void) | undefined;
 
   function draw() {
     for (const [b, pad] of pads) {
+      if (preview && b.parentNode === strings) preview(b, gestures.preview(pad));
       const active = b.classList.contains('string-stop')
         ? chart.placements?.find(p => p[0] === pad && gestures.pressed(p)) : undefined;
       b.setAttribute('aria-pressed', String(!!active || gestures.pressed(pad)));
@@ -209,6 +215,7 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
     gestures.position = 'first';
     const position = select([{value: 'first', label: 'First position'}, {value: 'half', label: 'Half position'}], value => {
       gestures.position = value === 'half' ? 'half' : 'first';
+      draw();
       // Letter shortcuts are suppressed on native selects while they have focus.
       stops.querySelector('button')?.focus({ preventScroll: true });
     });
@@ -222,6 +229,7 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
   window.addEventListener('blur', reset);
   return {
     node, stops, strings, actions, reset,
+    showPitches(render: NonNullable<typeof preview>) { preview = render; draw(); },
     get contact() { return pointers.size > 0; },
     get attackStart() { return gestures.attackStart; },
     update(token: PromptToken, locked: boolean) { gestures.update(token, locked); draw(); },

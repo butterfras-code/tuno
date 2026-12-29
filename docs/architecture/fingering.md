@@ -89,3 +89,9 @@ Wherever fingering controls show, Fit my hand shows with them. A student is neve
 Each activity lays itself out in plain CSS from the reserved edges. There is no general layout engine.
 
 See [browser evidence and hardware checklist](../evidence/music-stand/README.md) and [musical behavior](../validation/tunotes-fingering.md).
+
+## Fingering Explorer
+
+The [solo Arcade sandbox](../../src/apps/tunotes/ui/fingering-explorer.ts) mounts before the student store. It has no round, target or score. Each string button keeps its string letter and shows the written pitch of a prospective attack. The shared gesture engine supplies this code from the same effective stop, sticky selection and bass position it uses when playing. A new attack settles as in tuNotes. Until then, hand changes update only the buttons. The staff keeps the last played note, even after lifting or clearing a sticky finger.
+
+The chart builds its written reverse lookup from the original spellings. This preserves different names for the same pitch, such as high 3 and low 4 on violin. The selected part supplies the clef and transposition. Playback converts to concert pitch once and lets different strings ring independently. Fit my hand reads and saves the same two placements as Practice. A future wind explorer could offer several playable partials for one shape. The single-note lookup is specific to stopped strings.

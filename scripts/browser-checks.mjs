@@ -45,6 +45,7 @@ export const browserChecks = [
   { file: 'notes-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-stage2-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-storage-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'notes-explorer-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-fingering-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-slide-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'notes-warm-up-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
