@@ -74,9 +74,12 @@ for (const size of ['phone320', 'fold', 'wide', 'tall']) scene('Practice violin,
     await act('Done'); await h.frames();
     close(await pads(playing), [...stops,...attacks]);
     for (const [y, label] of [[180,'1−'],[207,'1'],[253,'2−'],[280,'2'],[383,'3+'],[404,'4−'],[456,'4+']]) {
-      await h.down(1,394,y);
+      // Firefox cannot capture synthetic pointer IDs. Use a real pointer for the edge hit test.
+      if (engine === 'firefox') { await h.page.mouse.move(394,y); await h.page.mouse.down(); }
+      else await h.down(1,394,y);
       assert.equal(await h.page.locator(playing+' .string-stop[aria-pressed=true] span').innerText(), label);
-      await h.lift();
+      if (engine === 'firefox') await h.page.mouse.up();
+      else await h.lift();
     }
     assert.match(await counts(h), /0 attempts/);
     await fit();
