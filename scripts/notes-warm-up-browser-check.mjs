@@ -9,7 +9,7 @@ import { viewportProfiles, primaryViewports } from './viewport-profiles.mjs';
 import { activityUrl } from '../src/shared/sharing/activity-link.ts';
 import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
-import { presets } from '../src/apps/tunotes/domain/presets.ts';
+import { normalizePreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { inputInstruments } from '../src/apps/tunotes/domain/input.ts';
 import { stringStop } from '../src/shared/input/fingering-code.ts';
 import { placementKey, stringKeys } from '../src/shared/input/string-input.ts';
@@ -224,6 +224,32 @@ try {
           await page.context().close();
         },
       ].map(run => run()));
+    }),
+    scene('placement evidence on a shared violin range', async () => {
+      const preset = normalizePreset({ id:'custom-shared', name:'F', clef:'treble', instrument:'violin',
+        range:['F4','F4'], content:'lines-and-spaces', exactRange:true, accidentals:'key-only',
+        key:{tonic:{letter:'C',accidental:0,octave:4},fifths:0,mode:'major'} });
+      const url = await activityUrl(new URL('/notes/',host.url).href,notesAdapter,{
+        mode:'practice', ranges:[captureRange(preset,false,true)], pace:'instant', intro:false, rules:defaultTimed, format:'turns',
+      });
+      const page = await open({url,stored:{'tunotes:fingering-tip-dismissed':'true'}});
+      await pick(page,'violin'); await start(page); await playing(page);
+      const attack = async key => {
+        await page.keyboard.down(key); await page.keyboard.press('k'); await page.keyboard.up(key);
+      };
+      for (const n of [0,1]) {
+        await attack('d'); await page.locator('.string-correction:visible').waitFor();
+        assert.match(await counts(page),new RegExp(n+' attempts'));
+        const oldNote = await page.locator('.practice-play .staff-panel > svg').first().elementHandle();
+        await attack('c');
+        await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(n+' correct'),n+1);
+        await page.locator('.string-correction:visible').waitFor({state:'hidden'});
+        await oldNote.waitForElementState('hidden');
+      }
+      await button(page,'Finish').click();
+      await page.locator('.practice-result-details summary').click();
+      assert.match(await page.locator('.practice-result-details').innerText(),/Low 2 on D.*2 reminders.*twice/);
+      await page.context().close();
     }),
     scene('changing input in the middle of a round', async () => {
       const page = await open(); await choosePreset(page, 'trumpet-bb-starter'); await start(page); await toPractice(page);

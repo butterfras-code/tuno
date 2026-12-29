@@ -38,7 +38,11 @@ scene('Setup fits the selected instrument before starting', 'tablet', async h =>
 
 // ---- Practice
 const practice = async h => {
-  const { page } = h; await h.choose(); await page.locator('#notes-practice .start-split-main').click();
+  // Starting this round commits the range. Avoid a throwaway round and
+  // a second Finish transition while testing calibration and reload.
+  const { page } = h;
+  await h.choose({commit:false});
+  await page.locator('#notes-practice .start-split-main').click();
   await page.locator('.practice-play:visible, .preview-start:visible').first().waitFor(); if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
   await page.locator('.practice-play :is(.fingering-input[data-docked],.string-input[data-docked] .string-attack)').first().waitFor(); await h.frames();
 };

@@ -111,10 +111,10 @@ return async function open(size, { instrument = 'trumpet-bb', touch = size !== '
   await page.goto(new URL(path, host.url).href);
   const h = await hand(page, warmUpLesson(instrument), touch, engine, output);
   h.size = sizes[size]; h.instrument = instrument;
-  h.choose = async () => { // Notes this instrument can finger.
+  h.choose = async ({commit = true} = {}) => { // Notes this instrument can finger.
     if (['trumpet-bb', 'horn-f'].includes(instrument)) return empty ? chooseInput() : undefined;
     const strings = instrument === 'violin', id = `${strings ? 'violin' : 'euphonium'}-starter`;
-    if (!path.includes('game=')) { await choosePreset(page, id); return chooseInput(); }
+    if (!path.includes('game=')) { await choosePreset(page,id,false,{commit}); return chooseInput(); }
     const relay = path.includes('hot-dog'); await page.getByRole('button', { name: relay ? 'Choose Notes for all' : 'Choose notes', exact: true }).click();
     const editor = page.getByRole('dialog', { name: 'Choose Notes for All' }); if (relay) await editor.getByRole('button', { name: 'Choose range', exact: true }).click();
     const picker = page.locator('.range-picker-dialog[open]');
