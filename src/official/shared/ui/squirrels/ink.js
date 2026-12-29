@@ -113,7 +113,7 @@ export function sweep(q, l, r = l, grow = [0, 0]) {
   return [...left, ...cap(n, 1), ...right.reverse(), ...cap(0, -1)];
 }
 /** A line that swells and tapers. */
-export function ink(p, w, fill, step = 8) {
+export function ink(p, w, fill, step = 13) {
   const q = trace(p, false, step),
     N = normals(q),
     n = q.length - 1,

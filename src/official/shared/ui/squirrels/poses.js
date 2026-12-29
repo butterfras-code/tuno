@@ -1,5 +1,6 @@
 // Poses are plain numbers, so any two can be blended. x runs forward from the hips, y is 0 on the ground and minus above it.
-// Hands and feet are targets for wrists and heels. Tail angles are for each of its seven bones, where 0 is forward and -90 is up.
+// Hands and feet are targets for wrists and heels. Tail angles are for each of its seven bones, where 180 is
+// straight back, 270 is up and 360 is forward. They never wrap, so a blend cannot twist the tail.
 const merge = (a, b) => {
   const out = { ...a };
   for (const k in b) out[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k] ?? {}, b[k]) : b[k];
@@ -10,16 +11,16 @@ const face = { yaw: 1, open: 0, smile: 0.4, gaze: [0, 0], lids: [0, 0], under: [
 export const BASE = {
   steph: {
     x: 0, y: 0, hip: [0, -62], chest: [30, -204], head: [58, -334], tilt: 0, bow: 20, square: 0.25, puff: 1,
-    near: { hand: [66, -158], bend: 0, curl: 0.75, fan: 0.05, foot: [16, -14], sole: 0, elbow: 1 },
-    far: { hand: [96, -170], bend: 0, curl: 0.75, fan: 0.05, foot: [58, -13], sole: 0, elbow: 1 },
+    near: { hand: [66, -158], bend: 0, curl: 0.75, fan: 0.05, foot: [8, -14], sole: 0, elbow: 1 },
+    far: { hand: [96, -170], bend: 0, curl: 0.75, fan: 0.05, foot: [44, -13], sole: 0, elbow: 1 },
     tail: [184, 214, 246, 268, 284, 268, 214],
-    face: { ...face, smile: 0.7, lids: [-0.4, -0.4], brows: [0.6, 0.6], tilts: [-0.2, -0.2] },
+    face: { ...face, smile: 0.7, lids: [0.02, 0.1], brows: [0.3, 0.8], tilts: [-0.1, -0.2] },
   },
   carl: {
     x: 0, y: 0, hip: [0, -84], chest: [16, -218], head: [30, -350], tilt: 0, bow: 18, square: 0.35, puff: 1,
-    near: { hand: [40, -126], bend: -14, curl: 0.55, fan: 0.06, foot: [22, -16], sole: 0, elbow: 1 },
-    far: { hand: [62, -134], bend: 14, curl: 0.55, fan: 0.06, foot: [72, -15], sole: 0, elbow: -1 },
-    tail: [188, 214, 250, 274, 296, 330, 14],
+    near: { hand: [40, -126], bend: -14, curl: 0.55, fan: 0.06, foot: [14, -16], sole: 0, elbow: 1 },
+    far: { hand: [62, -134], bend: 14, curl: 0.55, fan: 0.06, foot: [56, -15], sole: 0, elbow: -1 },
+    tail: [188, 218, 254, 276, 298, 332, 376],
     face: { ...face, smile: -0.5, lids: [0.4, 0.4], brows: [-0.3, 0.8], tilts: [0.5, -0.1] },
   },
 };
@@ -27,8 +28,8 @@ export const steph = (p = {}) => merge(BASE.steph, p);
 export const carl = (p = {}) => merge(BASE.carl, p);
 // The pair at rest: she leans in with a paw on his shoulder, and he looks sideways at her.
 export const TOGETHER = {
-  steph: steph({ x: 372, chest: [76, -196], head: [100, -330], tilt: 7, near: { hand: [184, -222], bend: 40, curl: 0.25, fan: 0.1, elbow: 1 }, far: { hand: [104, -138], elbow: 1 },
-    tail: [186, 212, 240, 264, 282, 272, 222], face: { yaw: 0.62, open: 0.42, smile: 0.9, gaze: [0.2, 0] } }),
+  steph: steph({ x: 356, chest: [76, -196], head: [100, -330], tilt: 7, near: { hand: [184, -222], bend: 40, curl: 0.25, fan: 0.1, elbow: 1 }, far: { hand: [104, -138], elbow: 1 },
+    tail: [186, 214, 246, 274, 290, 262, 196], face: { yaw: 0.62, open: 0.42, smile: 0.9, gaze: [0.2, 0] } }),
   carl: carl({ x: 664, tilt: 3, face: { yaw: 0.35, gaze: [0.95, 0.05] } }),
 };
 
@@ -36,11 +37,11 @@ export const TOGETHER = {
 export const PORTRAIT = {
   box: '152 172 590 590',
   steph: merge(TOGETHER.steph, { x: 296, tail: [200, 232, 262, 276, 292, 318, 350], puff: 1 }),
-  carl: merge(TOGETHER.carl, { x: 594, tail: [208, 238, 262, 282, 306, 338, 20] }),
+  carl: merge(TOGETHER.carl, { x: 594, tail: [208, 238, 262, 282, 306, 338, 380] }),
 };
 export const ICON = {
   box: '236 200 416 416',
-  steph: merge(PORTRAIT.steph, { x: 256, head: [104, -318], tilt: 8, tail: [204, 236, 264, 284, 306, 330, 0], face: { yaw: 0.5, open: 0.55, gaze: [0.1, 0] } }),
+  steph: merge(PORTRAIT.steph, { x: 256, head: [104, -318], tilt: 8, tail: [204, 236, 264, 284, 306, 330, 360], face: { yaw: 0.5, open: 0.55, gaze: [0.1, 0] } }),
   carl: merge(PORTRAIT.carl, { x: 584, head: [40, -372], face: { yaw: 0.3 } }),
 };
 export const SOLO = {

@@ -38,4 +38,6 @@ export interface SquirrelAnchors {
 export function squirrels(options?: SquirrelOptions): string;
 /** The same moment's landmarks, in the drawing's own units. `near` and `far` are palms. */
 export function anchors(options?: SquirrelOptions): Partial<Record<'steph' | 'carl', SquirrelAnchors>>;
+/** The drawing and its landmarks together, for a host that needs both on each frame. */
+export function moment(options?: SquirrelOptions): { svg: string; anchors: Partial<Record<'steph' | 'carl', SquirrelAnchors>> };
 export const durations: Readonly<Record<SquirrelAct, number>>;
