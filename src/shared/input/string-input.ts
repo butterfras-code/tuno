@@ -1,3 +1,4 @@
+import { PALM_PX } from './hand-sensor.ts';
 import { projectedStop } from './string-direction.ts';
 import type { Point } from './hand-geometry.ts';
 import { button, el, select } from '../ui/components.ts';
@@ -191,7 +192,7 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
       if (gestures.move('pointer:' + e.pointerId,value)) draw();
     });
     b.addEventListener('pointerdown', e => {
-      if (!enabled || e.button !== 0) return;
+      if (!enabled || e.button !== 0 || e.pointerType === 'touch' && Math.max(e.width,e.height) >= PALM_PX) return;
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, b);
