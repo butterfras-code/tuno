@@ -31,7 +31,7 @@ export function beatDog(_who?: () => string) {
       face.style.rotate = active && !reduced.matches ? angle + 'deg' : '';
     },
     accent(amount: number) { indicator.setAttribute('fill', amount > .5 ? '#fff' : '#ffc45c'); },
-    tail(angle: number, playing: boolean, index: number | null, mode: string, fraction: number) {
+    tail(angle: number, playing: boolean, index: number | null, mode: string, fraction: number, _barEdge?: 'first' | 'last') {
       const move = playing && !reduced.matches;
       const x = move && mode === 'sides' ? 22 * Math.cos(Math.PI * ((index ?? 0) + fraction)) : 0;
       const y = move && mode === 'bounce' ? angle * .4 : 0;
