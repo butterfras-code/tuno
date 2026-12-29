@@ -12,7 +12,7 @@ The seated SVG stays visible at rest. In the tuner and in Yard Guard almost ever
 
 ## Drawing and timing
 
-This section covers Storybook Ollie's older adapter and the timing everyone shares. Storybook Uno, Trooper, Percy and Daisy follow the same pose, reward and interruption rules through their own figures, and so do all five [Classic buddies](classic.md) ([Uno](uno.md#the-storybook-figure), [Trooper](trooper.md), [Percy](percy.md), [Daisy](daisy.md)).
+This section covers Storybook Ollie's older adapter and the timing everyone shares. Storybook Uno, Trooper, Percy, Daisy and [Squirrels](squirrels.md) follow the same pose, reward and interruption rules through their own figures, and so do all six [Classic buddies](classic.md) ([Uno](uno.md#the-storybook-figure), [Trooper](trooper.md), [Percy](percy.md), [Daisy](daisy.md)).
 
 The existing `pose(value, instant = false)` accepts an optional third [NoteReward](../../src/shared/ui/uno-pose.ts) argument for catch. Its duration is visual time in milliseconds. A marker identifies the score element. With no marker the note preview supplies its own toy and raises the paws before measuring the muzzle. With no reward argument the tuner follows its detector and longer catch. Instant poses remain useful for serialized result portraits. The community renderer can display its static star.
 
@@ -35,6 +35,8 @@ In the tuner, tuNotes and Show & Tail Percy is now [his own figure](percy.md). T
 - Future revisions can keep the shared reward, gesture, phase and interruption code. Give each drawing explicit local pivots, a contact point and a private instance of every paint server and clip. Reuse an elbow or tail model only when the anatomy matches. Check both mounted practice tools and simultaneous tuNotes lanes.
 
 ### Local character Workshop
+
+For the pair, see [Steph and Carl](squirrels.md) for frame inspection, simultaneous gestures, contact timing, the podcast booth and paired portraits.
 
 Start `npm run dev:official`, then run `node studio/characters/build.mjs` in another terminal. Open [Storybook companions](http://127.0.0.1:5173/studio/characters/). Rebuild the panel after edits. The [Workshop entry](../../studio/characters/panel.js) bundles the practice renderer with an isolated clock and fixed buddy choice. No preferences are saved. Normal builds recreate the output directory and omit the panel. Keep this tooling separate from production entry points.
 

@@ -252,7 +252,7 @@ function paint() {
   $('pin').disabled = air || !!gallery;
   $('ink').disabled = air || !!gallery || working();
   $('joints').disabled = !!gallery || working();
-  $('save').disabled = !!gallery || air;
+  $('save').hidden = !!gallery || air;
   $('performers').ariaLabel = (who === 'pair' ? 'Steph and Carl' : who === 'steph' ? 'Steph' : 'Carl') + ' · ' + labels[act];
   $('caption').textContent = gallery ? galleryNames[gallery] : air ? 'Up next · ' + introductions[intro].title : labels[act];
   $('note').textContent = air ? 'Steph and Carl present Down with Dogs.' :
@@ -353,7 +353,7 @@ $('pin').onclick = () => {
 $('save').onclick = () => {
   const link = document.createElement('a');
   link.href = svgImage(picture(pose()));
-  link.download = [who, family, crop, isOn('ink') ? 'line' : 'color'].join('-') + '.svg';
+  link.download = [who, family, crop, act, Math.round(age) + 'ms', isOn('ink') && !working() ? 'line' : 'color'].join('-') + '.svg';
   link.click();
 };
 $('handoff').onclick = () => {

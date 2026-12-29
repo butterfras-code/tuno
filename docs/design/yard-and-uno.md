@@ -111,27 +111,29 @@ The integrated pass covers the launcher, tUno, tuNotes and Uno234. The Arcade ba
 
 Review the continuous landscapes and card spacing before considering any further card decoration. Keep any proposed Arcade hero poses separate for review before replacing the current art. Preserve the landing poses. Inventory each interaction before replacing an illustration. Keep shared game behavior and class flows intact. Check everyday use with a real instrument and touch input when available.
 
-Keep the design Workshop separate from student builds. The character review tools are in `studio/characters` on `dev` (see [companion motion](companion-motion.md)); other Workshop studies remain on `design/studio`. The runtime art and code are on `dev`. Avoid importing Workshop routes, other Workshop tooling or private review files into the student build. For a new thread, start with this document and the current branch diff against `origin/dev`. Review the running screens before proposing another art pass.
+Keep the design Workshop separate from student builds. For character review, see [companion motion](companion-motion.md) and [Steph and Carl](squirrels.md). Avoid importing Workshop routes, other Workshop tooling or private review files into the student build. For a new thread, start with this document and the current branch diff against `origin/dev`. Review the running screens before proposing another art pass.
 
 ## Selectable practice buddies
 
-In the official edition, open **Appearance → Choose your practice buddy**. Each named portrait is a button. Tab or use the left and right arrows, then press Enter or Space. The check mark and pressed state identify the choice. Selecting closes the dialog and returns focus. The two arrows beside a tuNotes companion open the same picker at the current buddy. The metronome head remains a tempo input.
+In the official edition, open **Appearance → Choose your practice buddy**. Each named portrait is a button. Tab or use the left and right arrows, then press Enter or Space. The check mark and pressed state identify the choice. Selecting closes the dialog and returns focus. The two arrows beside a tuNotes companion open the same picker at the current buddy. The metronome head remains a tempo input. Either squirrel’s head works. Steph and Carl are a single saved choice, **Squirrels**.
 
 | Surface | Coverage | Character behavior |
 | --- | --- | --- |
 | Appearance | Complete | Uno by default. Sunny Yard, Under the Shed and Christmas Blanket use Storybook. Classic uses grounded portraits including the seated Ollie rig. |
 | tuNotes | Complete in existing companion slots | Setup, preview, practice, Challenge, Pass and Play handoff and lanes, score treats and results. Short screens reserve space beside the title. Input layouts with no companion keep the controls first. |
-| Tune | Partial artwork | Pitch, anticipation and catch use the chosen buddy. Uno and Ollie have resting art in both families. Other idle Storybook friends use Welcome until individual sleeping poses exist. Classic has rest drawings. |
+| Tune | Complete in existing slots | Pitch, anticipation, catch and rest use the chosen buddy. The pair shares an acorn and a single needle tip on Trail. |
 | Tone | Partial layout | A buddy portrait where space permits, with the selected name in the listening display. |
 | UnoMet | Complete | Beat-driven tail, downward beat, side changes, edge mode, head taps, tempo tracking and body gestures. |
 | Uno234 | Complete in existing drummer slots | The Perform drummer keeps alternating strokes, drum contact and the existing feedback timing. Treat text follows the selection. |
-| Arcade and branding | Intentionally excluded | Uno Says, Hot Dog, Yard Guard recruitment and results, Rhythm Craft's fixed crew, logos, hero scenes and environmental cameos keep their cast. No new mascot in games or class views without a companion slot. |
+| Rhythm Craft | Foreman | Steph holds the selected tool. Both wear hard hats. The rest of the crew keeps its existing roles. |
+| Show & Tail | Yard, widgets and celebrations | The pair shares a draggable spot and performs in both toast levels. A widget selection stays local to its tool. |
+| Arcade and branding | Fixed roles | Uno Says, Hot Dog, Yard Guard recruitment and results, logos, hero scenes and environmental cameos keep their cast. No new mascot in games or class views without a companion slot. |
 
 See [Uno’s drawing, role map and validation](uno.md) for his figure and the specialized exceptions.
 
-Use the existing anticipation cue for Uno's sit-pretty, Percy's paw, Trooper's [small hop](trooper.md), Daisy's listening tilt and Ollie’s grounded [attention sequence](ollie.md). Do not interpolate between illustration families. The next artwork pass could add dedicated Storybook sleeping poses, then separate relaxed-to-attentive limb drawings if needed. Supply their local pivots and mouth anchors to the existing motion controller. Coordinate transitions and interruption work with #153 and #170.
+Use the existing anticipation cue for Uno's sit-pretty, Percy's paw, Trooper's [small hop](trooper.md), Daisy's listening tilt, Ollie’s grounded [attention sequence](ollie.md) and the squirrels’ expectant pose. Do not interpolate between illustration families. Supply local pivots and contact anchors to the existing motion controller. Coordinate transitions and interruption work with #153 and #170.
 
-After an official build, run `node scripts/buddy-browser-check.mjs` and repeat with `TUNO_BROWSER=firefox`. Inspect the picker captures under `dist/validation/buddies-*`. Check that the fifth note and the four correct answers remain in place when changing buddy and appearance. Run the drummer and notes viewport checks, then the [class rehearsal](../../classroom/README.md) for student isolation.
+Use the [verification daemon](../verification-daemon.md) to cover `scripts/buddy-browser-check.mjs` on the maintainer’s machines. Inspect the picker captures under `dist/validation/buddies-*`. Check that the fifth note and the four correct answers remain in place when changing buddy and appearance. Run the drummer and notes viewport checks, then the [class rehearsal](../../classroom/README.md) for student isolation.
 
 ## Active music practice
 
