@@ -1,0 +1,97 @@
+/** What a journey can do. Two stages exist: the Watch frame acts it out for a person, and a browser check performs it
+ * in the ordinary app. A journey cannot tell which one it has, so it uses real controls and reads real results. */
+export interface Stage {
+  /** One detail of the chosen variant. */
+  setting(name: string): string;
+  /** Raise the curtain. Everything before this is setup that nobody needs to watch. */
+  open(): Promise<void>;
+  /** What the page shows now, one entry for every match. */
+  see(selector: string): Promise<Seen[]>;
+  /** Press a visible button by its accessible name. Quiet means without showing a pointer. */
+  press(name: string, how?: { quiet?: boolean }): Promise<void>;
+  /** Pick an option from a labelled menu. */
+  choose(label: string, option: string): Promise<void>;
+  /** Take hold of something that can be dragged. */
+  grab(selector: string): Promise<Grip>;
+  /** Rest a hand on these buttons. The keys below play them. */
+  hands(names: readonly string[]): Promise<void>;
+  hold(key: Key): Promise<void>;
+  release(key: Key): Promise<void>;
+  /** Time for a person to look. A check skips it. */
+  linger(ms: number): Promise<void>;
+  /** Time that the app itself needs, such as a beat. */
+  pass(ms: number): Promise<void>;
+  now(): number;
+  /** A named moment in the catalog. The app has already shown that it happened. */
+  reach(milestone: string): Promise<void>;
+}
+export type Script = (stage: Stage) => Promise<void>;
+export type Key = 'j' | 'k' | 'l' | 'Space';
+export interface Grip {
+  /** Move to this far from where it was picked up, in CSS pixels. */
+  move(x: number, y: number, ms: number): Promise<void>;
+  drop(): Promise<void>;
+}
+export interface Seen {
+  text: string;
+  label: string;
+  shown: boolean;
+  enabled: boolean;
+  value: string;
+  pressed: boolean;
+  classes: string[];
+  data: Record<string, string>;
+  x: number;
+  y: number;
+}
+
+/** Runs inside the page for both stages, so it may not use anything outside itself. */
+export function describe(nodes: readonly Element[]): Seen[] {
+  return nodes.map(node => {
+    const box = node.getBoundingClientRect();
+    return {
+      text: node.textContent.trim(),
+      label: node.getAttribute('aria-label') ?? '',
+      shown: node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible',
+      enabled: !(node as HTMLButtonElement).disabled,
+      value: String((node as HTMLInputElement).value ?? ''),
+      pressed: node.getAttribute('aria-pressed') === 'true',
+      classes: [...node.classList],
+      data: { ...(node as HTMLElement).dataset } as Record<string, string>,
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    };
+  });
+}
+
+/** Replaces chance in one page. Runs inside the page for both stages. Idle characters use chance too, at moments that
+ * depend on the computer, so drawing has a sequence of its own. Every press starts the app's sequence again from the
+ * variant's number, before the app hears of the press. */
+export function seedChance(seed: number) {
+  let app = seed >>> 0, art = ~seed >>> 0, presses = 0, down = false, drawing = false;
+  const next = (state: number) => Math.imul(state, 1664525) + 1013904223 >>> 0;
+  const restart = () => { app = Math.imul(seed + presses * 7919, 2654435761) >>> 0; };
+  Math.random = () => (drawing ? art = next(art) : app = next(app)) / 2 ** 32;
+  const frame = requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = draw => frame(time => {
+    drawing = true;
+    try { draw(time); } finally { drawing = false; }
+  });
+  // One press is a pointer and its click, or a click alone.
+  addEventListener('pointerdown', () => { presses++; down = true; restart(); }, true);
+  addEventListener('pointerup', restart, true);
+  addEventListener('click', () => { if (!down) presses++; down = false; restart(); }, true);
+}
+
+/** Wait for something the app shows. The name says what was missing if it never comes. */
+export async function until<T>(stage: Stage, what: string, find: () => Promise<T | false | null | undefined | ''>, timeout = 4000): Promise<T> {
+  const end = stage.now() + timeout;
+  for (;;) {
+    const found = await find();
+    if (found) return found;
+    if (stage.now() > end) throw Error(what);
+    await stage.pass(30);
+  }
+}
+export const shown = (stage: Stage, what: string, selector: string, timeout?: number) =>
+  until(stage, what, async () => (await stage.see(selector)).find(item => item.shown), timeout);

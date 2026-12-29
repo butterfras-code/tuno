@@ -100,6 +100,7 @@ test('cold-cache fallback rules cover every major application area', () => {
       ['src/board/main.ts', 'board-browser-check.mjs'],
       ['src/worksheets/pdf.ts', 'worksheets-browser-check.mjs'],
       ['src/watch/watch.ts', 'watch-browser-check.mjs'],
+      ['src/watch/journeys/tug.ts', 'journeys-browser-check.mjs'],
       ['src/audio/metronome.ts', 'audio-render-check.mjs'],
       ['src/official/site/yard.ts', 'brand-browser-check.mjs'],
       ['src/shared/classroom/formats.ts', 'suite-browser-check.mjs'],

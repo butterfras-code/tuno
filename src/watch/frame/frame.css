@@ -1,5 +1,15 @@
 #offline-status, .notes-saving-notice { display: none !important }
+/* A paused demonstration. See clock.ts for the parts that CSS cannot hold. */
+.watch-held, .watch-held *, .watch-held ::before, .watch-held ::after, .watch-held ::backdrop { animation-play-state: paused !important }
 #watch-cursor {
+  /* A popover, so that it can sit above the app's own dialogs and menus. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  width: auto;
+  height: auto;
   position: fixed;
   inset: 0 auto auto 0;
   pointer-events: none;
@@ -25,11 +35,13 @@
 }
 #watch-cursor.down { filter: drop-shadow(0 0 5px white) }
 #watch-cursor.down::after { background: white }
+/* A dragged thing sets the pace itself. */
+#watch-cursor.holding { transition: none }
 @media (prefers-reduced-motion: reduce) {
   #watch-cursor { transition: none }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #watch-cursor.down span {
+  #watch-cursor.down:not(.holding) span {
     position: absolute;
     inset: -12px auto auto -12px;
     width: 18px;
@@ -62,18 +74,14 @@
 @media (prefers-reduced-motion: no-preference) {
   .watch-finger::after { transition: top 180ms, left 180ms, opacity 180ms }
 }
-.watch-side .watch-finger::after {
+.watch-finger.watch-side::after {
   top: 50%;
   left: 92%;
   transform-origin: 50% 0;
   transform: translateX(-50%) rotate(-90deg);
 }
-.watch-side .watch-finger[aria-pressed=true]::after { left: 52% }
+.watch-finger.watch-side[aria-pressed=true]::after { left: 52% }
 @media (prefers-reduced-motion: reduce) {
   .watch-finger::after { top: 64% }
-  .watch-side .watch-finger::after { left: 64% }
-}
-/* Leave room for the count palette and performance pad below the Watch bar. */
-@media (max-height: 580px) and (max-width: 620px) {
-  .watch-passage .rhythm-app :is(.app-header, .level-configuration) { display: none }
+  .watch-finger.watch-side::after { left: 64% }
 }

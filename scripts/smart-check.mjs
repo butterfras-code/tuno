@@ -335,6 +335,7 @@ function addFallbackChecksForFile(file, activeList, add) {
   }
   if (file.startsWith('src/watch/')) {
     add('watch-browser-check.mjs');
+    add('journeys-browser-check.mjs');
     return;
   }
   if (file.startsWith('src/labs/mic/')) {

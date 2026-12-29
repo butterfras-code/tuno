@@ -1,217 +1,586 @@
+/** The Watch player: every journey as a viewer sees it, and everything a viewer can do about it.
+ * scripts/journeys-browser-check.mjs performs the same journeys in the ordinary apps. WATCH=sound,layouts runs some sections. */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createServer, get } from 'node:http';
+import { areas, catalog, journeyById } from '../src/watch/catalog.ts';
+import { neighbor, playlist } from '../src/watch/program.ts';
+import { community } from './built-brand.mjs';
+import { performJourney } from './journeys/runner.mjs';
+import { workers } from './journeys/workers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
-import { hostBuild } from './test-host.mjs';
-import { names, chromaticTug } from './built-brand.mjs';
+import { hostBuild, hostedFolder } from './test-host.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
-import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 
-if (!chromaticTug) throw Error('Chromatic Tug is closed in this build. Run npm run build:official before checking Watch.');
-const engine = process.env.TUNO_BROWSER || 'chromium';
-const browser = await ({ chromium, firefox })[engine].launch();
+const engine = process.env.TUNO_BROWSER || 'chromium', only = process.env.WATCH?.split(',');
+const evidence = `dist/validation/watch-${engine}`;
+await mkdir(evidence, { recursive: true });
+const usual = { viewport: { width: 1366, height: 768 } };
+const profile = id => { const { viewport, hasTouch } = viewportProfiles.find(item => item.id === id); return { viewport, hasTouch }; };
+// The headers that Cloudflare sends with this page decide what its frames may do. The test host leaves headers out, and a
+// browser distrusts a page whose answer was rewritten on the way, so a server in front of the test host adds them.
+const headers = (await readFile(new URL('_headers', hostedFolder()), 'utf8')).split(/\n(?=\/)/)
+  .find(rule => rule.startsWith('/watch/*')).split('\n').slice(1).filter(Boolean).map(line => line.trim().split(/:\s*(.*)/s).slice(0, 2));
 const host = await hostBuild();
-const origin = new URL(host.url).origin;
-const watch = origin + '/watch/';
-const notes = origin + '/notes/';
-const { fonts } = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));
-const sharedFonts = `${origin}/${fonts.path}`;
-const errors = [];
-
-// Compare every row and key, including profile history and any unrelated databases.
-async function snapshot(page) {
-  return page.evaluate(async () => {
-    const request = r => new Promise((resolve, reject) => {
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error);
-    });
-    const databases = {};
-    for (const { name, version } of await indexedDB.databases()) {
-      const db = await request(indexedDB.open(name));
-      const stores = {};
-      for (const store of db.objectStoreNames) {
-        const rows = db.transaction(store).objectStore(store);
-        stores[store] = await Promise.all([request(rows.getAllKeys()), request(rows.getAll())]);
-      }
-      databases[name] = { version, stores };
-      db.close();
-    }
-    return { databases, local: { ...localStorage }, session: { ...sessionStorage },
-      workers: (await navigator.serviceWorker.getRegistrations()).map(r => r.scope).sort() };
+const front = createServer((request, response) => {
+  const ask = get(new URL(request.url, host.url), { headers: request.headers }, answer => {
+    if (request.url.startsWith('/watch/')) for (const [name, value] of headers) response.setHeader(name, value);
+    response.writeHead(answer.statusCode, answer.headers);
+    answer.pipe(response);
   });
-}
+  ask.on('error', () => response.destroy());
+});
+await new Promise(done => front.listen(0, '127.0.0.1', done));
+const origin = `http://127.0.0.1:${front.address().port}`, home = origin + '/watch/';
 
-try {
-  const page = await browser.newPage();
-  page.setDefaultTimeout(6000);
-  page.on('pageerror', e => errors.push(e.message));
-  const requests = [];
-  page.on('request', r => requests.push(r));
-  page.on('websocket', ws => errors.push(ws.url()));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(notes);
-  const start = page.getByRole('button', { name: 'Start Practice', exact: true });
-  await page.locator('.tug-inline:visible').first().waitFor();
-  await start.click();
-  await page.locator('.practice-play .staff').waitFor();
-  assert.ok(!requests.some(r => r.url().startsWith(watch)));
-  await page.getByText('Offline ready', { exact: true }).waitFor({ state: 'attached', timeout: 15000 });
-  // Seed the seat on an inert document so the real app cannot reconnect during setup.
-  await page.goto(watch + 'notes/');
+/** A viewer's page. It hears what the frames tell the player and notes which journey said it. */
+async function viewer(browser, options = usual, { expectErrors = false } = {}) {
+  const context = await browser.newContext(options), page = await context.newPage();
+  const errors = [], requests = [];
+  page.setDefaultTimeout(8000);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('websocket', socket => errors.push('A socket opened: ' + socket.url()));
+  page.on('request', request => requests.push(request));
+  await page.addInitScript(() => {
+    if (self !== parent) return;
+    window.heard = [];
+    addEventListener('message', event => {
+      const frame = [...document.querySelectorAll('iframe')].find(item => item.contentWindow === event.source);
+      const journey = frame ? new URL(frame.src).searchParams.get('journey') : 'a frame that is gone';
+      window.heard.push({ journey, ...event.data, said: event.data.milestone ?? event.data.watch });
+      // Hold the picture exactly where it is when a comparison asks for it.
+      if (window.holdAt === event.data.milestone && window.holdAt) document.querySelector('#play').click();
+    });
+  });
+  return { context, page, errors, requests, async close() { if (!expectErrors) assert.deepEqual(errors, []); await context.close(); } };
+}
+const heard = (page, journey, said, timeout = 12_000) => page.waitForFunction(([journey, said]) =>
+  window.heard.some(item => item.journey === journey && item.said === said), [journey, said], { timeout }).catch(async error => {
+  throw Error(`${journey} never said ${said}: ${JSON.stringify((await page.evaluate(() => window.heard)).slice(-6))}`, { cause: error });
+});
+const onScreen = (page, journey, timeout = 12_000) => page.waitForFunction(id => {
+  const frame = document.querySelector('iframe.ready');
+  return frame && new URL(frame.src).searchParams.get('journey') === id;
+}, journey, { timeout });
+const marked = page => page.locator('#film .shot[aria-current=true]').getAttribute('data-journey');
+const away = page => page.evaluate(() => document.body.classList.contains('away'));
+const settles = (page, value, timeout = 9000) => page.waitForFunction(value => document.body.classList.contains('away') === value, value, { timeout });
+let nudge = 0;
+/** Someone who wants the controls moves the mouse first. */
+const stir = async page => { await page.mouse.move(140, 200 + nudge++ % 2 * 9); await page.mouse.move(150, 210 + nudge++ % 2 * 9); };
+const press = async (page, name) => { await stir(page); await page.getByRole('button', { name, exact: true }).click(); };
+const wait = ms => new Promise(done => setTimeout(done, ms));
+/** What a viewer already has in this browser. */
+const saved = page => page.evaluate(async () => {
+  const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+  const databases = {};
+  for (const { name, version } of await indexedDB.databases()) {
+    const db = await request(indexedDB.open(name)), stores = {};
+    for (const store of db.objectStoreNames) {
+      const rows = db.transaction(store).objectStore(store);
+      stores[store] = await Promise.all([request(rows.getAllKeys()), request(rows.getAll())]);
+    }
+    databases[name] = { version, stores };
+    db.close();
+  }
+  return { databases, local: { ...localStorage }, session: { ...sessionStorage } };
+});
+/** Practice in the ordinary app first, then take a class seat, so there is something to disturb. */
+async function settledIn(page) {
+  await page.goto(origin + '/notes/');
+  await page.getByRole('button', { name: 'Start Practice', exact: true }).click();
+  await page.locator('.practice-play .staff:visible').first().waitFor();
+  // The frame's own page is inert on a direct visit, so no app reconnects to the seat while it is set up.
+  await page.goto(home + 'notes/');
   assert.equal(await page.locator('#app').innerHTML(), '');
   await page.evaluate(() => {
     localStorage.setItem('tuno.theme.v1', 'under');
-    localStorage.setItem('uno234.seat.uno234.room.ABCDEF.student', (Date.now()+60000) + '/fixture');
-    sessionStorage.setItem('tuno.class.seat', JSON.stringify({ code:'ABCDEF', role:'student' }));
+    localStorage.setItem('uno234.seat.uno234.room.ABCDEF.student', Date.now() + 600_000 + '/fixture');
+    sessionStorage.setItem('tuno.class.seat', JSON.stringify({ code: 'ABCDEF', role: 'student' }));
     sessionStorage.setItem('uno234.room.ABCDEF.student', 'fixture');
   });
-  const before = await snapshot(page);
-  assert.ok(before.databases['tunotes-progress'].stores.meta[1].length);
-  requests.length = 0;
-  const began = Date.now();
-  await page.goto(watch);
-  assert.equal(await page.locator('strong').textContent(), names.tunotes + ' · 1 tap to play');
-  const frame = page.frameLocator('iframe.ready');
-  const counts = frame.locator('#practice-counts');
-  const score = (correct, total) => counts.filter({ hasText: new RegExp('^' + correct + ' correct / ' + total + ' attempts') }).waitFor();
-  await page.mouse.move(200,300);
-  await score(1,1);
-  console.log(engine, '1 tap, first answer at', Date.now()-began, 'ms');
-  assert.equal(await frame.locator('#offline-status').isVisible(), false);
-  assert.equal(await frame.locator('html').evaluate(() => self.origin), 'null');
-  assert.ok(await frame.locator('html').evaluate(() => !indexedDB && !navigator.locks && !navigator.mediaDevices &&
-    !window.AudioContext && !window.WebSocket && !window.fetch && !('serviceWorker' in navigator) &&
-    !sessionStorage.getItem('tuno.class.seat') && document.documentElement.dataset.theme !== 'under'));
-  await score(3,3);
-  await score(3,4);
-  assert.match(await counts.textContent(), /Streak 0/);
-  await score(4,5);
-  for (let i=6; i<=11; i++) await score(i-1,i);
-  await frame.locator('.answer-feedback').filter({hasText:'A treat for'}).waitFor();
-  const rope = frame.locator('.tug-outro[open] .tug-yard svg[aria-label$="pulling the rope"]');
-  await rope.waitFor();
-  await page.getByRole('link', { name: 'Your turn!', exact: true }).waitFor();
-  assert.ok(await rope.isVisible());
-  await reviewScreenshot(page, {path:`dist/validation/watch-${engine}/rope.png`});
-  const caption = text => page.locator('strong b').filter({ hasText:text }).waitFor({ timeout:9000 });
-  await caption('B♭ Trumpet');
-  const held = frame.locator('.watch-finger[aria-pressed=true]');
-  await held.nth(1).waitFor();
-  assert.deepEqual(await held.evaluateAll(nodes => nodes.map(n => n.ariaLabel)), ['Valve 1','Valve 2']);
-  await held.first().waitFor({ state:'hidden' });
-  await frame.locator('.warm-up-note.is-done').nth(2).waitFor();
-  await frame.locator('.warm-up-note.is-done').nth(3).waitFor();
-  await caption('Counts');
-  const passage = frame.locator('.passage');
-  const exercise = await passage.getAttribute('data-exercise-id');
-  assert.ok(exercise);
-  const rhythm = origin + '/rhythm/';
-  for (const link of ['#start','.control--cta']) assert.equal(await page.locator(link).getAttribute('href'), '/rhythm/');
-  await frame.locator('.counting-totals').filter({hasText:'100%'}).waitFor({state:'attached', timeout:14000});
-  await caption('Perform');
-  assert.equal(await passage.getAttribute('data-exercise-id'), exercise);
-  // A tap lasts only 145 ms. Observe every animation frame instead of sampling
-  // the pad at Playwright’s increasingly spaced locator retries.
-  const performanceFrame = page.frame({url:watch + 'rhythm/'});
-  await performanceFrame.waitForFunction(() => document.querySelector('.pad[aria-pressed=true]'), null,
-    { polling:'raf', timeout:12000 });
-  await frame.locator('#performance-results-heading').filter({hasText:'Performance results'}).waitFor({state:'attached',timeout:12000});
-  assert.equal(await passage.getAttribute('data-exercise-id'), exercise);
-  await caption('Bass · Fixed Do');
-  await score(1,1);
-  assert.match(await frame.locator('.staff-panel > .staff:visible').getAttribute('aria-label'), /^bass clef, .* line from bottom/);
-  await frame.getByRole('button', {name:'Fa', exact:true}).waitFor();
-  await reviewScreenshot(page, {path:`dist/validation/watch-${engine}/bass.png`});
-  await score(3,4);
-  await counts.filter({hasText:'10 correct / 11 attempts'}).waitFor({timeout:15000});
-  await rope.waitFor();
-  await caption('Piano Challenge');
-  await frame.getByRole('button', {name:'Answer F 4', exact:true}).waitFor();
-  const stats = frame.locator('#challenge-stats');
-  await stats.filter({hasText:'1 / 10 correct'}).waitFor();
-  assert.match(await frame.locator('.staff-panel > .staff:visible').getAttribute('aria-label'), /^treble clef, .* space from bottom/);
-  await reviewScreenshot(page, {path:`dist/validation/watch-${engine}/piano.png`});
-  await stats.filter({hasText:'3 / 10 correct · 0 in a row'}).waitFor();
-  await frame.locator('.challenge-outro[open] .outro-said').filter({hasText:/10 of 10.*91%/}).waitFor({timeout:15000});
-  await caption('1 tap to play');
-  await score(1,1);
-  console.log('Second loop answering at', Date.now()-began, 'ms');
-  assert.deepEqual(errors, []);
-  assert.deepEqual(await snapshot(page), before);
-  // The rhythm clip opens the real selector, including its character sheet.
-  const sheet = rhythm + 'dig.webp';
-  const images = requests.filter(r => r.url() === sheet);
-  assert.ok(images.length, 'Watch requested the Dig artwork');
-  for (const image of images) {
-    assert.equal(image.resourceType(), 'image');
-    assert.ok((await image.response())?.ok(), 'The Dig artwork loaded');
-  }
-  const assets = [notes+'app.js', notes+'app.css', rhythm+'app.js', rhythm+'app.css', sheet, sharedFonts];
-  assert.deepEqual(requests.map(r => r.url()).filter(url => !url.startsWith(watch) && !assets.includes(url)), []);
-  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY');
-
-  await page.emulateMedia({ reducedMotion:'reduce' });
-  await page.evaluate(() => {
-    Object.defineProperty(document,'hidden',{ value:true, configurable:true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  assert.equal(await page.locator('iframe').count(), 0);
-  await page.evaluate(() => {
-    delete document.hidden;
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await score(1,1);
-  assert.equal(await frame.locator('#watch-cursor').evaluate(n => getComputedStyle(n).transitionDuration), '0s');
-  for (const { id, viewport } of viewportProfiles) {
-    await page.setViewportSize(viewport);
-    await frame.locator('.practice-play').evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-    const targets = frame.locator('.practice-play :is(.staff, .answer):visible');
-    assert.deepEqual(await targets.evaluateAll(nodes => {
-      if (nodes.length < 8) return ['missing answers'];
-      return nodes.filter(n => {
-        const r = n.getBoundingClientRect();
-        return r.left < -1 || r.top < -1 || r.right > innerWidth+1 || r.bottom > innerHeight+1;
-      }).map(n => n.outerHTML.slice(0,100));
-    }), [], id);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
-      Array.from(document.links).every(link => link.offsetHeight >= 44 && link.offsetWidth >= 44)), id);
-    await reviewScreenshot(page, {path:`dist/validation/watch-${engine}/${id}.png`});
-  }
-  assert.deepEqual(errors, []);
-  await page.evaluate(() => sessionStorage.clear());
-  for (const [action, url] of [['Space',notes],['Enter',notes],['#start',notes],['.control--cta',notes],['Escape',origin+'/'],['[href="/"]',origin+'/']]) {
-    await page.goto(watch);
-    if (['Space','Enter','Escape'].includes(action)) {
-      await page.focus('#start');
-      await page.keyboard.press(action);
-    } else await page.click(action);
-    await page.waitForURL(url);
-  }
-  assert.deepEqual(errors, []);
-
-  // Simulate a renamed button in every new frame, including each retry.
-  await page.addInitScript(() => {
-    if (location.pathname !== '/watch/notes/') return;
-    new MutationObserver(() => {
-      for (const b of document.querySelectorAll('button')) if (b.textContent.trim() === 'Start Practice') b.ariaLabel = 'Changed';
-    }).observe(document, { childList:true, subtree:true });
-  });
-  await page.goto(watch);
-  await page.waitForSelector('iframe');
-  for (let retry = 0; retry < 3; retry++) {
-    await page.waitForEvent('console', { predicate: message => message.text().includes('Autoplay stopped at') });
-  }
-  await page.waitForTimeout(500);
-  assert.equal(errors.length,3,errors.join('\n'));
-  assert.ok(errors.every(e => e.includes('button Start Practice')));
-  assert.equal(await page.locator('iframe').count(),0);
-  await page.getByText('Try ' + names.tunotes).click();
-  await page.waitForURL(notes);
-  console.log('Watch passed',engine);
-} catch (error) {
-  console.error(errors);
-  await captureFailure(browser,error);
-  throw error;
-} finally {
-  await browser.close();
-  await host.close();
+  const before = await saved(page);
+  assert.ok(before.databases['tunotes-progress'].stores.meta[1].length, 'The visitor has a saved setup');
+  return before;
 }
+
+/** Each journey from its own link to the end, and on to the next one in the Showcase. */
+const views = { 'note-names': 'phone', 'trumpet-warm-up': 'phone-landscape', 'bass-fixed-do': 'chromebook', 'piano-challenge': 'classroom', 'big-dream': 'phone', 'count-then-play': 'chromebook' };
+const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
+  const watch = await viewer(browser, views[journey.id] ? profile(views[journey.id]) : usual), { page, requests } = watch;
+  const before = await settledIn(page);
+  requests.length = 0;
+  await page.goto(`${home}?mode=showcase&journey=${journey.id}`);
+  await onScreen(page, journey.id);
+  assert.equal(await marked(page), journey.id);
+  const frame = page.frameLocator('iframe.ready');
+  assert.ok(await frame.locator('html').evaluate(() => self.origin === 'null' && !indexedDB && !navigator.locks && !navigator.mediaDevices &&
+    !window.WebSocket && !window.fetch && !('serviceWorker' in navigator) && !sessionStorage.getItem('tuno.class.seat')), 'The frame is cut off');
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'The app never takes the keyboard');
+  await heard(page, journey.id, journey.milestones[0].id, 20_000);
+  assert.ok(await away(page), 'The controls leave before the first action');
+  if (journey.id === 'count-then-play') {
+    // Tapping in time goes on exactly where it stopped.
+    await heard(page, journey.id, 'counting-in', 40_000);
+    await wait(1700);
+    await page.keyboard.press('Space');
+    await wait(100);
+    const held = await frame.locator('html').evaluate(() => performance.now());
+    await wait(1600);
+    assert.equal(await frame.locator('html').evaluate(() => performance.now()), held, 'Time stands still in a paused demonstration');
+    await page.keyboard.press('Space');
+  }
+  await heard(page, journey.id, journey.thumbnail, journey.patience);
+  await reviewScreenshot(page, { path: `${evidence}/${journey.id}.png` });
+  if (journey.interstitial && !community) assert.equal(await frame.locator('.celebration [data-drawing="ollie/daydream"]').count(), 1);
+  await heard(page, journey.id, 'done', journey.patience);
+  assert.deepEqual(await page.evaluate(id => window.heard.filter(item => item.journey === id && item.milestone).map(item => item.milestone), journey.id),
+    journey.milestones.map(item => item.id), 'Every milestone, in order');
+  if (journey.id === 'count-then-play') assert.match(await frame.locator('.performance-guide').textContent(), /Rhythm accuracy 100%/, 'A pause costs the performer nothing');
+  const next = neighbor(catalog, journey, 1);
+  await onScreen(page, next.id);
+  assert.equal(await marked(page), next.id);
+  assert.equal(await page.locator('iframe').count(), 1);
+  await page.goto('about:blank');
+  // Only the apps' own public files, read once each time a frame opens.
+  const other = requests.filter(request => request.method() !== 'GET' || ![home, origin + '/fonts/'].some(path => request.url().startsWith(path)))
+    .map(request => request.url()).filter(url => !/^about:|\/(notes|rhythm|board)\/(app\.css|styles\.css|[\w-]+\.webp)$/.test(url));
+  assert.deepEqual([...new Set(other)], [], 'Watch asks for nothing else');
+  await page.goto(home + 'notes/');
+  assert.deepEqual(await saved(page), before, 'Nothing the viewer has is changed');
+  await watch.close();
+} });
+
+const sections = {
+  /** Choosing, skipping and going back, also while something is loading. */
+  async filmstrip(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    await page.goto(home);
+    assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), playlist('tour').map(item => item.id));
+    assert.ok(await page.locator('#film img').evaluateAll(async images => { await Promise.all(images.map(image => image.decode())); return images.every(image => image.naturalWidth === 400); }), 'Real pictures');
+    assert.equal(new URL(page.url()).search, '', 'The Tour needs no address of its own');
+    await heard(page, 'chromatic-tug', 'pulled');
+    await stir(page);
+    await settles(page, false);
+    await page.locator('#film [data-journey=note-names]').click();
+    assert.equal(await marked(page), 'note-names', 'The choice shows at once');
+    // Three more while that one loads. Only the last may ever play.
+    const from = await page.evaluate(() => {
+      const from = window.heard.length;
+      for (const id of ['big-dream', 'piano-challenge', 'trumpet-warm-up']) document.querySelector(`#film [data-journey=${id}]`).click();
+      return from;
+    });
+    assert.ok(await page.locator('iframe').count() <= 2);
+    await heard(page, 'trumpet-warm-up', 'first-valve');
+    const said = await page.evaluate(from => window.heard.slice(from), from);
+    assert.deepEqual([...new Set(said.map(item => item.journey))], ['trumpet-warm-up'], 'A replaced frame is never heard again');
+    assert.equal(await page.locator('iframe').count(), 1);
+    assert.equal(new URL(page.url()).search, '?journey=trumpet-warm-up', 'The address follows the choice');
+    const seen = await page.locator('#film [aria-current=true]').evaluate(node => Number(node.style.getPropertyValue('--seen')));
+    assert.ok(seen > 0 && seen < 1, 'Progress shows');
+
+    // Previous, next, replay and pause from the keyboard and the buttons.
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await marked(page), 'note-names');
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+    assert.equal(await marked(page), 'piano-challenge');
+    await press(page, 'Previous demonstration');
+    await press(page, 'Next demonstration');
+    await press(page, 'Next demonstration');
+    assert.equal(await marked(page), 'big-dream');
+    await press(page, 'Previous demonstration');
+    await onScreen(page, 'piano-challenge');
+    await heard(page, 'piano-challenge', 'first-answer', 20_000);
+    await page.evaluate(() => { window.heard = []; });
+    await press(page, 'Play this one again');
+    await heard(page, 'piano-challenge', 'ready');
+    await heard(page, 'piano-challenge', 'first-answer', 20_000);
+    await press(page, 'Pause');
+    await page.evaluate(() => { window.heard = []; });
+    await wait(1500);
+    assert.deepEqual(await page.evaluate(() => window.heard), [], 'A paused demonstration waits');
+    assert.equal(await away(page), false, 'and its controls stay');
+    await page.locator('body').focus();
+    await page.keyboard.press('Space');
+    await heard(page, 'piano-challenge', 'miss');
+
+    // Moving along the strip with the keyboard looks without choosing.
+    await page.locator('#film [aria-current=true]').focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.journey), 'trumpet-warm-up');
+    assert.equal(await marked(page), 'piano-challenge');
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'Focus is visible');
+    await page.keyboard.press('Enter');
+    assert.equal(await marked(page), 'trumpet-warm-up');
+    await onScreen(page, 'trumpet-warm-up');
+
+    // A long evening of impatience leaves nothing behind.
+    for (let i = 0; i < 25; i++) { await page.keyboard.press('ArrowRight'); if (i % 5 === 0) await wait(120); }
+    assert.ok(page.frames().length <= 3, `${page.frames().length - 1} frames`);
+    const last = await marked(page);
+    await onScreen(page, last);
+    assert.equal(await page.locator('iframe').count(), 1);
+    await page.keyboard.press('Escape');
+    await page.waitForURL(origin + '/');
+    await watch.close();
+  },
+
+  /** A finger never leaves Watch by accident, and looking around never changes what plays. */
+  async touch(browser) {
+    const watch = await viewer(browser, profile('phone')), { page } = watch;
+    await page.goto(home + '?mode=showcase&journey=count-then-play');
+    await heard(page, 'count-then-play', 'counted', 25_000);
+    assert.ok(await away(page));
+    await page.touchscreen.tap(195, 300);
+    await settles(page, false);
+    assert.equal(page.url(), home + '?mode=showcase&journey=count-then-play');
+    const film = page.locator('#film');
+    const inView = () => film.evaluate(node => { const box = node.querySelector('[aria-current]').getBoundingClientRect(); return box.left >= -1 && box.right <= innerWidth + 1; });
+    await page.waitForFunction(() => { const box = document.querySelector('#film [aria-current]').getBoundingClientRect(); return box.left >= -1 && box.right <= innerWidth + 1; });
+    await film.dispatchEvent('pointerdown', { pointerType: 'touch' });
+    await film.evaluate(node => { node.scrollLeft = 0; });
+    await wait(400);
+    assert.equal(await inView(), false, 'The strip stays where the viewer left it');
+    assert.equal(await marked(page), 'count-then-play');
+    await page.touchscreen.tap(195, 200);
+    await settles(page, true);
+    await page.touchscreen.tap(195, 200);
+    await settles(page, false);
+    await settles(page, true, 6000);
+    await watch.close();
+  },
+
+  async addresses(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    for (const [search, journey, title] of [
+      ['?journey=bass-fixed-do', 'bass-fixed-do'], ['?journey=nothing', 'chromatic-tug'], ['?mode=nothing&journey=<b>', 'chromatic-tug'],
+      ['?mode=tour&journey=bass-fixed-do', 'bass-fixed-do'], ['?mode=howto&journey=note-names', 'note-names'],
+      ['?journey=chromatic-tug&variant=d-major', 'chromatic-tug', 'd-major'], ['?journey=chromatic-tug&variant=nothing', 'chromatic-tug', 'g-major'],
+    ]) {
+      await page.goto(home + search);
+      await onScreen(page, journey);
+      if (title) assert.equal(await page.locator('iframe.ready').evaluate(node => new URL(node.src).searchParams.get('variant')), title, search);
+    }
+    // Explore opens on the shelves with everything in them, and a choice plays.
+    await page.goto(home + '?mode=explore');
+    const browse = page.locator('#browse[open]');
+    await browse.waitFor();
+    assert.deepEqual((await browse.locator('.shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey))).sort(), catalog.map(item => item.id).sort());
+    await reviewScreenshot(page, { path: `${evidence}/browse.png` });
+    await browse.locator('[data-journey=bass-fixed-do]').click();
+    await onScreen(page, 'bass-fixed-do');
+    assert.equal(new URL(page.url()).search, '?mode=explore&journey=bass-fixed-do');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await marked(page), 'piano-challenge', 'Watching goes on from there');
+    await watch.close();
+  },
+
+  /** Your turn opens what was shown, for this visit, and keeps the visitor's own setup. */
+  async turns(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    const before = await settledIn(page);
+    await page.evaluate(() => { localStorage.setItem('tuno.theme.v1', 'sunny'); sessionStorage.clear(); for (const key of Object.keys(localStorage)) if (key.includes('.seat.')) localStorage.removeItem(key); });
+    const own = before.databases['tunotes-progress'].stores.meta;
+    const arrives = {
+      'chromatic-tug': () => page.locator('.tug-inline:visible').first().waitFor(),
+      'note-names': () => page.getByRole('button', { name: 'Start Practice', exact: true }).first().waitFor(),
+      'trumpet-warm-up': () => page.getByText(/trumpet/i).filter({ visible: true }).first().waitFor(),
+      'bass-fixed-do': () => page.getByText(/Fixed do/i).filter({ visible: true }).first().waitFor(),
+      'piano-challenge': () => page.getByRole('button', { name: /^Start .*Challenge|^Start Challenge|^Start$/ }).first().waitFor(),
+      'big-dream': () => page.locator('[aria-label="Super celebration"], button[title="Super celebration"]').first().waitFor(),
+      'count-then-play': () => page.locator('.notation:visible').first().waitFor(),
+    };
+    for (const journey of catalog) {
+      await page.goto(home + '?journey=' + journey.id);
+      const link = page.locator('#turn');
+      assert.equal(await link.getAttribute('aria-label'), `Your turn: ${journey.title} in ${areas[journey.area].name}`);
+      await stir(page);
+      await link.click();
+      await page.waitForURL(url => url.pathname === areas[journey.area].page);
+      await arrives[journey.id]().catch(error => { throw Error(`Your turn for ${journey.id}: ${error.message}`); });
+      await reviewScreenshot(page, { path: `${evidence}/turn-${journey.id}.png` });
+      await page.goto(home + 'notes/');
+      assert.deepEqual((await saved(page)).databases['tunotes-progress'].stores.meta, own, `${journey.id} leaves the saved setup alone`);
+    }
+    await watch.close();
+  },
+
+  /** An unattended screen: locked, recovering by itself, and never a trap. */
+  async showcase(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    await page.goto(home);
+    await onScreen(page, 'chromatic-tug');
+    await press(page, 'All demonstrations');
+    assert.equal(await page.getByRole('button', { name: /^Lock the controls/ }).isVisible(), false);
+    await page.getByRole('button', { name: /^Showcase/ }).click();
+    assert.equal(new URL(page.url()).search, '?mode=showcase');
+    await page.keyboard.press('Tab');
+    await press(page, 'All demonstrations');
+    await page.getByRole('button', { name: /^Lock the controls/ }).click();
+    assert.equal(new URL(page.url()).search, '?mode=showcase&lock=1');
+    assert.equal(await page.locator('#controls').isVisible(), false);
+    const pill = page.getByRole('button', { name: 'Controls are locked' });
+    await pill.waitFor();
+    await reviewScreenshot(page, { path: `${evidence}/locked.png` });
+    // The keys that drive the player do nothing now.
+    const playing = await page.locator('iframe').first().getAttribute('src');
+    for (const key of ['Space', 'ArrowRight', 'Escape']) await page.keyboard.press(key);
+    assert.equal(await page.locator('iframe').first().getAttribute('src'), playing);
+    assert.equal(new URL(page.url()).pathname, '/watch/');
+    // It survives a restart of the screen, and anyone can open it on purpose, also with a keyboard.
+    await page.reload();
+    await onScreen(page, 'chromatic-tug');
+    assert.equal(await page.locator('#controls').isVisible(), false);
+    await settles(page, true);
+    await stir(page);
+    await pill.click();
+    await page.locator('#unlock[open]').waitFor();
+    await reviewScreenshot(page, { path: `${evidence}/unlock.png` });
+    await press(page, 'Keep locked');
+    assert.equal(await page.locator('#controls').isVisible(), false);
+    await settles(page, true);
+    await page.keyboard.press('Tab');
+    await pill.waitFor();
+    if (await page.evaluate(() => document.activeElement.id) !== 'locked') await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await page.locator('#controls').waitFor();
+    assert.equal(new URL(page.url()).search, '?mode=showcase');
+  },
+  /** Someone pauses the booth, opens the shelves and walks off. */
+  async idle(browser) {
+    const paused = await viewer(browser), browsing = await viewer(browser), tour = await viewer(browser);
+    await Promise.all([paused, browsing].map(({ page }) => page.goto(home + '?mode=showcase&journey=note-names')));
+    await tour.page.goto(home + '?journey=note-names');
+    for (const { page } of [paused, browsing, tour]) await onScreen(page, 'note-names');
+    await press(browsing.page, 'All demonstrations');
+    await press(paused.page, 'Pause'); await press(tour.page, 'Pause');
+    const left = Date.now();
+    await wait(26_000);
+    assert.equal(await browsing.page.locator('#browse[open]').count(), 1, 'There is time to look around');
+    assert.equal(await paused.page.locator('#play').getAttribute('aria-label'), 'Play');
+    await browsing.page.locator('#browse').waitFor({ state: 'hidden' });
+    await paused.page.locator('#play[aria-label=Pause]').waitFor({ state: 'attached' });
+    assert.ok(Date.now() - left < 34_000);
+    for (const { page } of [paused, browsing]) { await settles(page, true); await heard(page, 'note-names', 'first-answer'); }
+    assert.equal(await tour.page.locator('#play').getAttribute('aria-label'), 'Play', 'Elsewhere a pause is the viewer’s to end');
+    for (const watch of [paused, browsing, tour]) await watch.close();
+  },
+
+  async returning(browser) {
+    const watch = await viewer(browser, profile('phone')), { page } = watch;
+    const hidden = value => page.evaluate(value => {
+      if (value) Object.defineProperty(document, 'hidden', { value: true, configurable: true }); else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, value);
+    await page.goto(home + '?journey=trumpet-warm-up');
+    await heard(page, 'trumpet-warm-up', 'first-valve');
+    await hidden(true);
+    assert.equal(await page.locator('iframe').count(), 0, 'Nothing runs behind another tab');
+    await wait(300);
+    await page.evaluate(() => { window.heard = []; });
+    await hidden(false);
+    assert.equal(await marked(page), 'trumpet-warm-up');
+    await heard(page, 'trumpet-warm-up', 'first-valve');
+    // Turning the phone starts a demonstration with a resting hand again. Others only make room.
+    await page.evaluate(() => { window.heard = []; });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await heard(page, 'trumpet-warm-up', 'ready');
+    await heard(page, 'trumpet-warm-up', 'two-valves');
+    await reviewScreenshot(page, { path: `${evidence}/turned.png` });
+    await page.goto(home + '?journey=note-names');
+    await heard(page, 'note-names', 'first-answer');
+    await page.evaluate(() => { window.heard = []; });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await heard(page, 'note-names', 'miss');
+    assert.ok(await page.evaluate(() => !window.heard.some(item => item.said === 'ready')));
+    // Reduced motion: the pointer appears where it is going, and the rope is simply in its new place.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(home + '?journey=chromatic-tug');
+    await heard(page, 'chromatic-tug', 'colored', 25_000);
+    const frame = page.frameLocator('iframe.ready');
+    assert.equal(await frame.locator('#watch-cursor').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
+    assert.equal(await page.locator('#controls').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
+    await page.goto(home + '?journey=big-dream');
+    await heard(page, 'big-dream', 'message');
+    await watch.close();
+  },
+
+  /** One bad journey is skipped. When none will play, the page says so and still leads somewhere. */
+  async failures(browser) {
+    const watch = await viewer(browser, usual, { expectErrors: true }), { context, page, errors } = watch;
+    await page.addInitScript(() => {
+      if (self === parent || !location.search.includes('journey=note-names')) return;
+      new MutationObserver(() => {
+        for (const node of document.querySelectorAll('button')) if (node.textContent.trim() === 'Start Practice') node.ariaLabel = 'Changed';
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto(home + '?mode=showcase&journey=note-names');
+    await onScreen(page, 'trumpet-warm-up', 20_000);
+    assert.ok(errors.some(error => /note-names \(treble\) stopped: .*press Start Practice/.test(error)), errors.join('\n'));
+    assert.match(await page.locator('#caption').textContent(), /^$|couldn’t play/);
+    await heard(page, 'trumpet-warm-up', 'first-valve');
+
+    await context.route(/watch\/(notes|rhythm|board)-app\.js/, route => route.abort());
+    await page.goto(home);
+    await page.getByRole('heading', { name: 'The demonstrations aren’t playing right now' }).waitFor({ timeout: 15_000 });
+    assert.equal(await page.locator('iframe').count(), 0);
+    const count = errors.length;
+    await wait(1500);
+    assert.equal(errors.length, count, 'It stops trying');
+    await reviewScreenshot(page, { path: `${evidence}/fallback.png` });
+    assert.equal(await page.locator('#fallback a[href="/notes/"]').isVisible(), true);
+    await context.unroute(/watch\/(notes|rhythm|board)-app\.js/);
+    await press(page, 'Try again');
+    await heard(page, 'chromatic-tug', 'pulled');
+    assert.equal(await page.locator('#fallback').isVisible(), false);
+    await watch.close();
+  },
+  /** A frame that never answers gives way too. */
+  async silence(browser) {
+    const watch = await viewer(browser, usual, { expectErrors: true }), { context, page } = watch;
+    await context.route(/watch\/frame\.js/, route => page.frames().length > 1 && route.request().frame().url().includes('note-names') ? route.fulfill({ body: '', contentType: 'text/javascript' }) : route.fallback());
+    await page.goto(home + '?journey=note-names');
+    await onScreen(page, 'trumpet-warm-up', 20_000);
+    assert.equal(await page.locator('iframe').count(), 1);
+    await watch.close();
+  },
+
+  /** Silent until asked. Then the app's own sound, without its microphone. */
+  async sound(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    await page.addInitScript(() => {
+      if (self === parent) return;
+      const Real = window.AudioContext, start = OscillatorNode.prototype.start;
+      window.contexts = 0; window.notes = 0;
+      window.AudioContext = class extends Real { constructor(...rest) { super(...rest); window.contexts++; } };
+      OscillatorNode.prototype.start = function (...rest) { window.notes++; return start.apply(this, rest); };
+    });
+    await page.goto(home + '?journey=note-names');
+    await heard(page, 'note-names', 'first-answer');
+    const count = () => page.frames().at(-1).evaluate(() => [window.contexts, window.notes]);
+    assert.deepEqual(await count(), [0, 0], 'Silent from the start');
+    assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false);
+    await press(page, 'Turn sound on');
+    await page.evaluate(() => { window.heard = []; });
+    await heard(page, 'note-names', 'ready');
+    assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), true, 'This browser allows it after a press');
+    await heard(page, 'note-names', 'first-answer');
+    const [contexts, notes] = await count();
+    assert.ok(contexts && notes, 'The app plays its own notes');
+    const frame = page.frames().at(-1);
+    assert.equal(await frame.evaluate(() => navigator.mediaDevices), undefined, 'No microphone');
+    // Sound off again keeps the demonstration going.
+    const src = await page.locator('iframe').getAttribute('src');
+    await press(page, 'Turn sound off');
+    await heard(page, 'note-names', 'miss');
+    assert.equal(await page.locator('iframe').getAttribute('src'), src);
+    await page.reload();
+    await heard(page, 'note-names', 'first-answer');
+    assert.deepEqual(await count(), [0, 0], 'A new visit is silent again');
+    await watch.close();
+  },
+
+  async layouts(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    // Smooth scrolling would still be on its way when the picture is measured.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(home + '?mode=showcase&journey=piano-challenge');
+    await heard(page, 'piano-challenge', 'first-answer', 20_000);
+    await press(page, 'Pause');
+    const seen = page.frames().at(-1);
+    for (const { id, viewport } of [...viewportProfiles, { id: '1366x768', ...usual }]) {
+      await page.setViewportSize(viewport);
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      assert.deepEqual(await page.evaluate(() => {
+        const problems = [], sheet = document.querySelector('#controls').getBoundingClientRect(), frame = document.querySelector('iframe').getBoundingClientRect();
+        if (document.documentElement.scrollWidth > innerWidth) problems.push('scrolls sideways');
+        if (frame.width !== innerWidth || frame.height !== innerHeight) problems.push('the app gave up room');
+        if (sheet.height > innerHeight * .56) problems.push(`the controls take ${Math.round(sheet.height)} of ${innerHeight}`);
+        for (const node of document.querySelectorAll('#transport > *, #turn')) {
+          const box = node.getBoundingClientRect();
+          if (box.width < 44 || box.height < 44) problems.push(`${node.id} is ${box.width} × ${box.height}`);
+          if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight) problems.push(node.id + ' is cut off');
+        }
+        const shot = document.querySelector('#film [aria-current]').getBoundingClientRect();
+        if (shot.left < -1 || shot.right > innerWidth + 1) problems.push('the picture of this one is out of view');
+        for (const node of document.querySelectorAll('.shot .still')) if (node.closest('#film') && node.getBoundingClientRect().height < 44) problems.push('small picture');
+        return problems;
+      }), [], id);
+      await reviewScreenshot(page, { path: `${evidence}/layout-${id}.png` });
+      await press(page, 'All demonstrations');
+      assert.ok(await page.locator('#browse').evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth), id);
+      if (['phone', 'phone-landscape'].includes(id)) await reviewScreenshot(page, { path: `${evidence}/browse-${id}.png` });
+      await press(page, 'Close');
+    }
+    assert.ok(seen);
+    await watch.close();
+  },
+};
+
+/** The app in Watch is the app. Compare what is drawn, at the same moment, in both. */
+const parts = {
+  'note-names': ['first-answer', '.shell-area, .practice-play :is(.staff, .answer)'],
+  'piano-challenge': ['first-answer', '.practice-play :is(.staff, .piano-key)'],
+  'chromatic-tug': ['colored', '.tug-inline :is(.tug-yard, .tug-stats, .tug-marks, button)'],
+  // Watch rests three fingertips on the valves, so those look different on purpose.
+  'trumpet-warm-up': ['two-valves', '.warm-up :is(.staff, .warm-up-note)'],
+  'count-then-play': ['checked', '.shell-area, .passage, .notation svg, .counting-totals'],
+};
+const drawn = nodes => nodes.filter(node => node.getClientRects().length).map(node => {
+  const box = node.getBoundingClientRect(), style = getComputedStyle(node);
+  return [node.ariaLabel ?? node.className.baseVal ?? node.className, [box.x, box.y, box.width, box.height].map(Math.round).join(' '),
+    ...['color', 'backgroundColor', 'backgroundImage', 'borderColor', 'borderRadius', 'opacity', 'fontFamily', 'fontSize', 'fontWeight'].map(name => style[name])].join(' | ');
+});
+const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in ${theme}`, async run(browser) {
+  const options = size === '1366x768' ? usual : profile(size), [milestone, selector] = parts[id];
+  // The rope and the notes bob and breathe, so compare them at rest.
+  const calm = { ...options, reducedMotion: 'reduce' };
+  const ordinary = await browser.newContext({ ...calm, serviceWorkers: 'block' });
+  // Watch leaves out the line about offline use, which has nothing to say in a demonstration.
+  await ordinary.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '#offline-status { display: none !important }' }))));
+  const { page: app } = await performJourney(ordinary, origin, id, { stopAt: milestone, theme });
+  const watch = await viewer(browser, calm), { page } = watch;
+  await page.addInitScript(([milestone, theme]) => { if (self === parent) { window.holdAt = milestone; localStorage.setItem('tuno.theme.v1', theme); } }, [milestone, theme]);
+  await page.goto(home + '?journey=' + id);
+  await heard(page, id, milestone, 30_000);
+  const frame = page.frames().at(-1);
+  await app.bringToFront();
+  const real = await app.locator(selector).evaluateAll(drawn);
+  const shown = await frame.locator(selector).evaluateAll(drawn);
+  await reviewScreenshot(app, { path: `${evidence}/parity-${id}-${size}-${theme}-app.png` });
+  await page.evaluate(() => { document.querySelector('#controls').style.display = 'none'; });
+  await reviewScreenshot(page, { path: `${evidence}/parity-${id}-${size}-${theme}-watch.png` });
+  assert.ok(real.length);
+  assert.deepEqual(shown, real);
+  await watch.close(); await ordinary.close();
+} });
+
+try {
+  assert.ok(journeyById('big-dream').interstitial);
+  const jobs = [
+    { name: 'idle', run: sections.idle },
+    ...['count-then-play', 'chromatic-tug', 'piano-challenge', 'note-names', 'bass-fixed-do', 'trumpet-warm-up', 'big-dream'].map(id => playing(journeyById(id))),
+    ...Object.entries(sections).filter(([name]) => name !== 'idle').map(([name, run]) => ({ name, run })),
+    ...Object.keys(parts).map(id => parity(id, '1366x768', 'sunny')),
+    parity('piano-challenge', 'phone', 'under'), parity('note-names', 'phone-landscape', 'classic'), parity('chromatic-tug', 'phone', 'sunny'),
+  ].filter(job => !only || only.some(name => job.name.includes(name)));
+  assert.equal(catalog.length, 7, 'Give a new journey a place in this list and in views');
+  const slow = [];
+  await workers(jobs.map(job => ({ ...job, async run(browser) {
+    const began = Date.now();
+    try { await job.run(browser); }
+    catch (error) {
+      await Promise.all(browser.contexts().flatMap(context => context.pages()).map((page, index) =>
+        page.screenshot({ path: `${evidence}/failed-${job.name.replaceAll(' ', '-')}-${index}.png` }).catch(() => {})));
+      throw error;
+    } finally {
+      slow.push([Date.now() - began, job.name]);
+      await Promise.all(browser.contexts().map(context => context.close()));
+    }
+  } })), () => ({ chromium, firefox })[engine].launch(), { size: 6 });
+  console.log(slow.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([ms, name]) => `${name} ${(ms / 1000).toFixed(0)} s`).join(', '));
+  console.log(`Watch passed in ${engine}: ${jobs.length} sections`);
+} finally { front.closeAllConnections(); front.close(); await host.close(); }

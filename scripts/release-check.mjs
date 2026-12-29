@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { communityDeclarations } from './community-source.mjs';
 import { replacement } from './brand.mjs';
+import { catalog } from '../src/watch/catalog.ts';
 import { browserBanner } from './browser-notices.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -15,7 +16,7 @@ const archive = manifestRelease.dirty ? '/source.zip' : `/source-${manifestRelea
 const source = community ? archive : `https://github.com/butterfras-code/tuno/tree/${manifestRelease.revision}`;
 if (community) {
   const files = unzipSync(await readFile(new URL('hosted' + source, dist)));
-  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/watch/index.html', 'src/watch/notes.ts', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
+  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/watch/index.html', 'src/watch/turns.ts', 'src/watch/frame/frame.ts', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
     assert.ok(files[file], `Missing community source: ${file}`);
   }
   const declarations = communityDeclarations();
@@ -72,7 +73,11 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
 }
 
 // Watch has no manifest or offline worker. Its artifacts are separate from the installed apps.
-for (const file of ['index.html', 'watch.js', 'watch.css', 'notes/index.html', 'rhythm/index.html', 'notes.js', 'notes.css', 'notes-app.js', 'rhythm-app.js']) {
+const watchFiles = Object.keys(manifestRelease.watch.checksums);
+for (const file of ['index.html', 'watch.js', 'watch.css', 'frame.js', 'frame.css', 'board.css',
+  ...['notes', 'rhythm', 'board'].map(app => app + '-app.js'), ...['notes', 'rhythm', 'stage'].map(app => app + '/index.html'),
+  ...catalog.map(journey => `thumbnails/${journey.id}.webp`)]) assert.ok(watchFiles.includes(file), `Missing from Watch: ${file}`);
+for (const file of watchFiles) {
   const bytes = await readFile(new URL('hosted/watch/' + file, dist));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), manifestRelease.watch.checksums[file], file);
 }

@@ -193,11 +193,11 @@ test('sound-based answers accept F𝄪 as G when the note arrives', () => {
   assert.ok(acceptsNote(doubleSharp, { letter: 'G', accidental: 0 }), 'B08: the everyday partner'); assert.ok(!acceptsNote(doubleSharp, { letter: 'F', accidental: 1 }));
 });
 
-test('the module stays independent, and only the shared accidental rule, the notation adapter, staff drawings, worksheet transposition and Entry Ticket parts use it', () => {
+test('the module stays independent, and only the shared accidental rule, the notation adapter, staff drawings, worksheet transposition, Entry Ticket parts and the Watch staff reader use it', () => {
   const root = new URL('../src/', import.meta.url), source = readFileSync(new URL('music/spelling.ts', root), 'utf8');
   assert.doesNotMatch(source, /^\s*(import|export .* from)\b|\bimport\(|\b(document|window|localStorage)\b/m);
   const users = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(file => /\.[jt]s$/.test(file) && /music\/spelling|\.\/spelling\.ts/.test(readFileSync(new URL(file, root), 'utf8')));
   // A new user can bring double accidentals into a screen or a data format.
   // Add it here only with the slice that opens that boundary, after its reader and tests exist.
-  assert.deepEqual(users.map(file => file.replaceAll('\\', '/')).sort(), ['apps/tunotes/domain/notation.ts', 'apps/tunotes/ui/staff.ts', 'apps/tunotes/ui/tug-score.ts', 'board/ticket-parts.ts', 'music/accidentals.ts', 'worksheets/engraving.ts', 'worksheets/ensemble.ts']);
+  assert.deepEqual(users.map(file => file.replaceAll('\\', '/')).sort(), ['apps/tunotes/domain/notation.ts', 'apps/tunotes/ui/staff.ts', 'apps/tunotes/ui/tug-score.ts', 'board/ticket-parts.ts', 'music/accidentals.ts', 'watch/journeys/staff.ts', 'worksheets/engraving.ts', 'worksheets/ensemble.ts']);
 });

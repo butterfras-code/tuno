@@ -8,7 +8,7 @@ import { chooseClassRange, personalRange } from './ui/class-range.ts';
 import { readActivityLink, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
 import { rangeSpan } from './domain/presets.ts';
-import { notesAdapter, resolveSharedPreset, validateRange } from './sharing.ts';
+import { linkedInstrument, notesAdapter, resolveSharedPreset, validateRange } from './sharing.ts';
 import type { ActivityLink } from '../../shared/sharing/activity-link.ts';
 import type { NotesActivity, RangeSelection } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
@@ -359,6 +359,8 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     } else {
       if (value.mode === 'challenge') links[1]!.click();
       practice.loadActivity(value);
+      const instrument = value.solfege ? undefined : linkedInstrument(location.href);
+      if (instrument) practice.applyInput(instrument);
     }
   }
   root.append(home);

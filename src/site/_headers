@@ -37,4 +37,4 @@
 /watch/*
   Cache-Control: no-cache
   X-Robots-Tag: noindex
-  Permissions-Policy: microphone=(), autoplay=()
+  Permissions-Policy: microphone=()

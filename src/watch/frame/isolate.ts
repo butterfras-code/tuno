@@ -1,0 +1,26 @@
+/** Cut the page off before any app code loads. A direct visit, or a frame without the sandbox, never gets this far. */
+export function isolate(audio: unknown, remembered: Readonly<Record<string, string>> = {}) {
+  if (self === parent || self.origin !== 'null') throw Error('Missing sandbox');
+  for (const key of ['localStorage', 'sessionStorage']) {
+    const values = new Map<string, string>(key === 'localStorage' ? Object.entries(remembered) : []);
+    Object.defineProperty(window, key, { value: {
+      getItem: (name: string) => values.get(name) ?? null,
+      setItem: (name: string, value: string) => values.set(name, String(value)),
+      removeItem: (name: string) => values.delete(name),
+      clear: () => values.clear(),
+    } });
+  }
+  // The app uses its memory-only session. No database or lock can survive a closed frame.
+  for (const key of ['indexedDB', 'WebSocket', 'fetch', 'webkitAudioContext']) Object.defineProperty(window, key, { value: undefined });
+  Object.defineProperty(window, 'AudioContext', { value: audio });
+  for (const key of ['locks', 'mediaDevices']) Object.defineProperty(navigator, key, { value: undefined });
+  Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
+  if ('serviceWorker' in navigator) throw Error('Worker still available');
+  HTMLMediaElement.prototype.play = async () => {};
+  // The viewer's keyboard stays with the player.
+  Object.defineProperty(HTMLElement.prototype, 'autofocus', { get: () => false, set() {} });
+  HTMLElement.prototype.focus = () => {};
+  document.hasFocus = () => !document.hidden;
+  // Only a browser's own pointer can be captured.
+  Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = () => {};
+}

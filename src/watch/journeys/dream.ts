@@ -1,0 +1,19 @@
+import { shown, until, type Script } from './stage.ts';
+
+/** The celebration a teacher calls from the board. It plays itself. The tiger's best moment is 5.6 seconds in. */
+export const dream: Script = async stage => {
+  await shown(stage, 'the celebration button', '[aria-label="Super celebration"], button[title="Super celebration"]', 7000);
+  await stage.open();
+  await stage.press('Super celebration', { quiet: true });
+  const start = stage.now();
+  const celebration = async () => (await stage.see('.celebration'))[0];
+  await until(stage, 'the celebration', celebration);
+  // Reduced motion shows one picture with its message at once.
+  const waits = async () => (await celebration())?.classes.includes('waiting');
+  while (await waits() && stage.now() - start < 5600) await stage.pass(30);
+  await stage.reach('roar');
+  await until(stage, 'the message', async () => !await waits() && (await celebration())?.label, 9000);
+  await stage.reach('message');
+  await until(stage, 'the end of the celebration', async () => !await celebration(), 12_000);
+  await stage.reach('finished');
+};

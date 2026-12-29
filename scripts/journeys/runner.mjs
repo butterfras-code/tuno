@@ -1,0 +1,77 @@
+/** Performs a Watch journey in the ordinary app, with real clicks, drags and keys. */
+import { areas, catalog } from '../../src/watch/catalog.ts';
+import { scripts } from '../../src/watch/journeys/index.ts';
+import { describe, seedChance } from '../../src/watch/journeys/stage.ts';
+
+const keys = { j: 'j', k: 'k', l: 'l', Space: ' ' };
+
+/** Names the journey, variant and step in every failure. */
+export class JourneyFailure extends Error {
+  constructor(journey, variant, trail, cause) {
+    super(`${journey.id} (${variant.id}) stopped after “${trail.at(-1) ?? 'opening the page'}”: ${cause.message}\nSteps: ${trail.slice(-8).join(' → ')}`, { cause });
+    this.name = 'JourneyFailure'; this.journey = journey.id; this.variant = variant.id; this.trail = trail;
+  }
+}
+/** Each check passes the milestones it saw, so a journey that ends early can never count. */
+export function requireComplete(journey, reached) {
+  const expected = journey.milestones.map(milestone => milestone.id);
+  if (JSON.stringify(reached) !== JSON.stringify(expected)) throw Error(`Expected ${expected.join(', ')}. Reached ${reached.join(', ') || 'nothing'}.`);
+}
+
+function browserStage(page, variant, { trail, look, reached }) {
+  const button = name => page.getByRole('button', { name, exact: true, disabled: false }).filter({ visible: true }).first();
+  const step = (words, act) => { trail.push(words); return act(); };
+  return {
+    setting: name => variant.settings[name] ?? '',
+    open: () => step('open', async () => {}),
+    see: selector => page.locator(selector).evaluateAll(describe),
+    press: name => step('press ' + name, () => button(name).click()),
+    choose: (label, option) => step(`choose ${option} for ${label}`, () =>
+      page.getByRole('combobox', { name: label, exact: true }).filter({ visible: true }).first().selectOption({ label: option })),
+    grab: selector => step('hold ' + selector, async () => {
+      const target = page.locator(selector).filter({ visible: true }).first();
+      // Phones float Start over the bottom edge, where it could take the press.
+      await target.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      // A toy that moves by itself never counts as stable, so hold it where it is now.
+      const box = await target.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down();
+      return {
+        move: (dx, dy) => step(`drag to ${Math.round(dx)}, ${Math.round(dy)}`, () => page.mouse.move(x + dx, y + dy, { steps: 12 })),
+        drop: () => step('let go', () => page.mouse.up()),
+      };
+    }),
+    hands: names => step('rest a hand', async () => { for (const name of names) await button(name).waitFor(); }),
+    hold: key => step('hold ' + key, () => page.keyboard.down(keys[key])),
+    release: key => step('release ' + key, () => page.keyboard.up(keys[key])),
+    linger: async () => {},
+    pass: ms => new Promise(done => setTimeout(done, Math.max(0, ms))),
+    now: () => performance.now(),
+    reach: milestone => step('reach ' + milestone, async () => { reached.push(milestone); await look?.(milestone, page); }),
+  };
+}
+
+class Enough extends Error {}
+
+/** Plays one journey in a fresh page of `context`. `look` runs at every milestone. `stopAt` ends there, for a picture:
+ * only a journey played to its end counts as checked. Give each Firefox page its own browser, because they share focus. */
+export async function performJourney(context, origin, id, { variant: wanted, look, theme = 'sunny', stopAt } = {}) {
+  const journey = catalog.find(item => item.id === id), variant = journey?.variants.find(item => item.id === wanted) ?? journey?.variants[0];
+  if (!journey || wanted && variant.id !== wanted) throw Error(`Unknown journey: ${id} ${wanted ?? ''}`);
+  const page = await context.newPage(), trail = [], reached = [], problems = [];
+  page.setDefaultTimeout(7000);
+  page.on('pageerror', error => problems.push(error.message));
+  await page.addInitScript(`(${seedChance})(${variant.seed})`);
+  try {
+    await page.goto(`${origin}${areas[journey.area].page}?theme=${theme}`);
+    await scripts[id](browserStage(page, variant, { trail, reached, look: async (milestone, shown) => {
+      await look?.(milestone, shown);
+      if (milestone === stopAt) throw new Enough();
+    } }));
+    requireComplete(journey, reached);
+    if (problems.length) throw Error('Page errors: ' + problems.join('; '));
+  } catch (error) {
+    if (error instanceof Enough) return { page, journey, variant, reached, trail };
+    throw Object.defineProperty(new JourneyFailure(journey, variant, trail, error), 'page', { value: page });
+  }
+  return { page, journey, variant, reached, trail };
+}

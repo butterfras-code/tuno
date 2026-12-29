@@ -29,10 +29,16 @@ try {
   demo.on('request', request => {
     if (request.url().includes('/class-api/')) connections.push(request.url());
   });
-  await demo.goto(base + '/watch/');
-  await demo.frameLocator('iframe').locator('#practice-counts').filter({hasText:'3 correct / 4 attempts'}).waitFor();
-  await demo.locator('strong b').filter({hasText:'Perform'}).waitFor({timeout:50000});
-  await demo.frameLocator('iframe.ready').locator('#performance-results-heading').filter({hasText:'Performance results'}).waitFor({state:'attached'});
+  // One journey in each app's frame, from its link to its end.
+  await demo.addInitScript(() => {
+    if (self !== parent) return;
+    window.finished = 0;
+    addEventListener('message', event => { if (event.data.watch === 'done') window.finished++; });
+  });
+  for (const journey of ['note-names', 'big-dream', 'count-then-play']) {
+    await demo.goto(base + '/watch/?journey=' + journey);
+    await demo.waitForFunction(() => window.finished === 1, null, {timeout:60_000});
+  }
   await demo.close();
   assert.deepEqual(connections, []);
   assert.deepEqual(await seat(), before);
