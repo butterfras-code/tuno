@@ -22,6 +22,8 @@ export function requireComplete(journey, reached) {
 function browserStage(page, variant, { trail, look, reached }) {
   const button = name => page.getByRole('button', { name, exact: true, disabled: false }).filter({ visible: true }).first();
   const step = (words, act) => { trail.push(words); return act(); };
+  /** A step that presses once, however many tries the browser needs. */
+  const pressing = (words, act) => step(words, async () => { await page.evaluate(() => window.watchPress()); return act(); });
   let rate = 1;
   const pace = times => { rate = times; return page.evaluate(times => window.watchClock.speed(times, times !== 1), times); };
   return {
@@ -29,7 +31,7 @@ function browserStage(page, variant, { trail, look, reached }) {
     open: () => step('open', async () => { if (rate !== 1) await pace(1); }),
     rush: pace,
     see: selector => page.locator(selector).evaluateAll(describe),
-    press: name => step('press ' + name, async () => {
+    press: name => pressing('press ' + name, async () => {
       const target = button(name);
       // A pointer arrives before it presses, and the board brings its faded controls back for it.
       await target.hover({ force: true });
@@ -37,9 +39,9 @@ function browserStage(page, variant, { trail, look, reached }) {
     }),
     choose: (label, option) => step(`choose ${option} for ${label}`, () =>
       page.getByRole('combobox', { name: label, exact: true }).filter({ visible: true }).first().selectOption({ label: option })),
-    tick: label => step('tick ' + label, () => page.getByRole('checkbox', { name: label, exact: true }).check()),
+    tick: label => pressing('tick ' + label, () => page.getByRole('checkbox', { name: label, exact: true }).check()),
     calm: () => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches),
-    grab: (selector, { quick } = {}) => step('hold ' + selector, async () => {
+    grab: (selector, { quick } = {}) => pressing('hold ' + selector, async () => {
       const target = page.locator(selector).filter({ visible: true }).first();
       // Phones float Start over the bottom edge, where it could take the press.
       if (!quick) await target.evaluate(node => node.scrollIntoView({ block: 'center' }));
@@ -76,7 +78,7 @@ export async function performJourney(context, origin, id, { variant: wanted, loo
   if (journey.underWay) await page.addInitScript(`window.watchClock = (${stoppableClock})()`);
   if (journey.musician) await page.addInitScript(`window.watchMusician = (${musician})(AudioContext);
     Object.defineProperty(navigator, 'mediaDevices', { value: window.watchMusician.devices });`);
-  await page.addInitScript(`(${seedChance})(${variant.seed})`);
+  await page.addInitScript(`window.watchPress = (${seedChance})(${variant.seed})`);
   try {
     await page.goto(`${origin}${areas[journey.area].page}?${journey.opens ? journey.opens + '&' : ''}theme=${theme}`);
     await scripts[id](browserStage(page, variant, { trail, reached, look: async (milestone, shown) => {

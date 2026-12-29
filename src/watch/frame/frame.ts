@@ -21,7 +21,7 @@ async function play() {
   // Offered where an ordinary visit would offer it, so that the tabs beside it have their usual width.
   if (asked.get('full')) Object.defineProperty(document, 'fullscreenEnabled', { value: true });
   const clock = stoppableClock();
-  seedChance(variant.seed);
+  const press = seedChance(variant.seed);
 
   let begin = () => {}, heard = false, wanted = true;
   const begun = new Promise<void>(done => { begin = done; });
@@ -52,6 +52,7 @@ async function play() {
     tone(hz, ms) { if (hz === null) player?.rest(); else player?.glide(hz, ms); },
     reached: milestone => say({ watch: 'reached', milestone }),
     step: words => { steps.push(words); },
+    press,
   });
   // Nothing is kept here on purpose, so the board has nothing to warn about. Its warning would also stop its controls from fading.
   if (journey.area === 'board') new MutationObserver(() => {

@@ -78,10 +78,11 @@ export function describe(nodes: readonly Element[]): Seen[] {
 }
 
 /** Replaces chance in one page. Runs inside the page for both stages. Idle characters use chance too, at moments that
- * depend on the computer, so drawing has a sequence of its own. Every press starts the app's sequence again from the
- * variant's number, before the app hears of the press. */
+ * depend on the computer, so drawing has a sequence of its own. Every press starts the app's sequence again, before the
+ * app hears of it. The stage calls the returned function once for each press it means to make: a browser under test may
+ * need a second try when the page moves, and that is still the same press. */
 export function seedChance(seed: number) {
-  let app = seed >>> 0, art = ~seed >>> 0, presses = 0, down = false, drawing = false;
+  let app = seed >>> 0, art = ~seed >>> 0, presses = 0, drawing = false;
   const next = (state: number) => Math.imul(state, 1664525) + 1013904223 >>> 0;
   const restart = () => { app = Math.imul(seed + presses * 7919, 2654435761) >>> 0; };
   Math.random = () => (drawing ? art = next(art) : app = next(app)) / 2 ** 32;
@@ -90,10 +91,8 @@ export function seedChance(seed: number) {
     drawing = true;
     try { draw(time); } finally { drawing = false; }
   });
-  // One press is a pointer and its click, or a click alone.
-  addEventListener('pointerdown', () => { presses++; down = true; restart(); }, true);
-  addEventListener('pointerup', restart, true);
-  addEventListener('click', () => { if (!down) presses++; down = false; restart(); }, true);
+  for (const type of ['pointerdown', 'pointerup', 'click']) addEventListener(type, restart, true);
+  return () => { presses++; };
 }
 
 /** Wait for something the app shows. The name says what was missing if it never comes. */

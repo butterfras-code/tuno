@@ -183,6 +183,32 @@ const noticesChange = { name: 'a renamed button', async run(browser) {
   await context.close();
 } };
 
+/** On a busy computer the page can move under a press, so Playwright blocks it and tries again. The notes must not change. */
+const repeatsPress = { name: 'a press that needed two tries', async run(browser) {
+  const asked = [];
+  for (const cover of [false, true]) {
+    const context = await browser.newContext({ viewport: usual.viewport, serviceWorkers: 'block' });
+    await context.addInitScript(cover => {
+      window.blocked = 0;
+      let moves = 0, sheet;
+      addEventListener('mousemove', event => {
+        // The first move only arrives. The second belongs to the press.
+        if (!cover || event.target.closest?.('button')?.textContent.trim() !== 'Done' || ++moves !== 2) return;
+        sheet = document.createElement('div');
+        sheet.style.cssText = 'position:fixed;inset:0;z-index:2147483647';
+        (event.target.closest('dialog') ?? document.body).append(sheet);
+        setTimeout(() => sheet.remove(), 150);
+      }, true);
+      addEventListener('pointerdown', () => { if (sheet?.isConnected) window.blocked++; }, true);
+    }, cover);
+    const { page, trail } = await performJourney(context, origin, 'chromatic-tug', { variant: 'g-major' });
+    assert.equal(await page.evaluate(() => window.blocked), Number(cover), 'The press was blocked once');
+    asked.push(trail.filter(step => step.startsWith('press ')).join(', '));
+    await context.close();
+  }
+  assert.equal(asked[1], asked[0]);
+} };
+
 try {
   const journeys = catalog.filter(journey => !only || only.includes(journey.id));
   for (const { id } of catalog) assert.ok(checks[id], `${id} has no checks of its own`);
@@ -199,6 +225,6 @@ try {
       return play(journey, journey.variants[0], profile);
     }),
   ]);
-  await workers(only ? jobs : [noticesChange, ...jobs], () => ({ chromium, firefox })[engine].launch(), { size: 6 });
+  await workers(only ? jobs : [noticesChange, repeatsPress, ...jobs], () => ({ chromium, firefox })[engine].launch(), { size: 6 });
   console.log(`${engine}: ${jobs.length} performances of ${journeys.length} journeys passed`);
 } finally { await host.close(); }

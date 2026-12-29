@@ -13,7 +13,7 @@ const usable = (node: Element) => node.getClientRects().length > 0 && getCompute
 
 /** Acts a journey out with a pointer that people can follow, at a pace they can read. */
 export function watchStage(settings: Readonly<Record<string, string>>, { pace, still }: { pace: number; still: boolean }, tell: {
-  ready: () => Promise<void>; rush: (times: number) => void; tone: (hz: number | null, ms: number) => void; reached: (milestone: string) => void; step: (words: string) => void;
+  ready: () => Promise<void>; rush: (times: number) => void; tone: (hz: number | null, ms: number) => void; reached: (milestone: string) => void; step: (words: string) => void; press: () => void;
 }): Stage {
   const cursor = document.createElement('div');
   cursor.id = 'watch-cursor';
@@ -59,6 +59,7 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     see: async selector => describe([...document.querySelectorAll(selector)]),
     async press(name, { quiet } = {}) {
       tell.step('press ' + name);
+      tell.press();
       const node = await button(name);
       node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (!open || quiet) { node.click(); return; }
@@ -83,6 +84,7 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     },
     async tick(label) {
       tell.step('tick ' + label);
+      tell.press();
       const box = await find(`the ${label} box`, () => Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).find(node =>
         usable(node) && !node.disabled && (node.ariaLabel ?? node.labels?.[0]?.textContent?.trim()) === label));
       if (!box.checked) box.click();
@@ -90,6 +92,7 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     calm: async () => calm.matches,
     async grab(selector, { quick } = {}) {
       tell.step('hold ' + selector);
+      tell.press();
       const node = await find(selector, () => Array.from(document.querySelectorAll(selector)).find(usable));
       if (!quick) node.scrollIntoView({ block: 'center' });
       const box = node.getBoundingClientRect(), from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
