@@ -125,9 +125,9 @@ export function ink(p, w, fill, step = 13) {
 }
 /** Where the middle joint goes, given two bone lengths that never change. `side` picks which way it bends. */
 export function joint(a, b, l1, l2, side) {
-  const d = dist(a, b) || 1,
+  const d = dist(a, b),
     reach = clamp(d, Math.abs(l1 - l2) + 1, (l1 + l2) * 0.997),
-    u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d],
+    u = d ? [(b[0] - a[0]) / d, (b[1] - a[1]) / d] : [0, 1],
     end = add(a, u, reach),
     k = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach),
     h = Math.sqrt(Math.max(0, l1 * l1 - k * k));

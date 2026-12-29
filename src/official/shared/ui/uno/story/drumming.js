@@ -20,7 +20,7 @@ export function drumming(drummer = uno) {
     last = t;
     draw(t);
     return t - Math.max(...hits) < STROKE || pressed !== Number(held) || lids.moving(t);
-  });
+  }, drummer.frameGap);
   const lids = blinks(() => {
     if (!reduced.matches) wake();
   });

@@ -285,7 +285,7 @@ async function nose(buddy, reducedMotion) {
   assert.ok(range('x') < .6, `${name}: the nose stays at one distance, not ${range('x')}`);
   assert.ok(Math.max(...seen.map(frame => Math.abs(frame.off))) < 1, `${name}: the nose is level with the arrow`);
   const poses = new Set(seen.map(frame => frame.feet)).size;
-  if (!['Ollie', 'Squirrels'].includes(buddy)) assert.ok(reducedMotion === 'reduce' ? poses === 1 : poses > 5, `${name}: ${poses} foot positions`);
+  if (buddy !== 'Ollie') assert.ok(reducedMotion === 'reduce' ? poses === 1 : poses > 5, `${name}: ${poses} foot positions`);
   await page.close();
   console.log('The nose stays on the pitch for', name);
 }

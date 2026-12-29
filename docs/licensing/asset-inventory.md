@@ -84,7 +84,9 @@ revision. The shoulders, paws, eyes and tail roots changed after comparison with
 existing cast and a separate Gemini character study. Codex wrote the
 [booth and exchanges](../../src/official/watch/booth/scene.ts) from Justin’s premise
 and suggested dialogue. New imagery includes the oak, sound desk, microphones,
-headphones and props. Earlier project references include the squirrel badge, Eyes Up
+headphones, paws wrapped around the existing drumsticks and tools, and the
+[overhead Trail pair](../../src/official/ui/tuner-art.ts) drawn in SVG by Codex.
+Earlier project references include the squirrel badge, Eyes Up
 art, *Meanwhile Upstairs*, the two existing art families and Daisy’s drawing helpers.
 Keep the studies, photos and review sheets outside both builds and the source archive.
 

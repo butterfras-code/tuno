@@ -155,9 +155,10 @@ export type Beat = ((pulse?: {
   blink?: number;
 }) => string) & { frameGap?: number };
 /** Uno234. Each stick is 1 when raised and 0 on the drum. */
-export type Drummer = (sticks?: { left?: number; right?: number; blink?: number }) => string;
+export type Drummer = ((sticks?: { left?: number; right?: number; blink?: number }) => string) & { frameGap?: number };
 /** Rhythm Craft. */
 export interface Foreman {
+  frameGap?: number;
   attitude(mood: string): Record<string, number | number[]>;
   /** How much he bounces in this mood, or 0. */
   lively(mood: string): number;

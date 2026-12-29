@@ -39,7 +39,6 @@ export function parts(who, p, look) {
   const F = FORM[who],
     J = solve(who, p),
     { C, id, light, flat, W } = look,
-    cut = (n, d, art) => `<clipPath id="${id}${n}"><path d="${d}"/></clipPath><g clip-path="url(#${id}${n})">${art}</g>`,
     edge = (d, q, x, y, fill) => P(d + curve(shift(q, x, y)), fill, 'fill-rule="evenodd"'),
     under = (q) => P(curve(shift(q, 1.2 * light, 1.6)), C.ink),
     // Each outline is written once. Its line, coat and light all refer back to it.
@@ -47,6 +46,7 @@ export function parts(who, p, look) {
     line = (n) => use(n, C.ink, `stroke="${C.ink}" stroke-width="${f1(W * 2)}" transform="translate(${1.2 * light} 1.6)"`),
     shaded = (n, q, hi, lo, fill = C.coat, lit = C.lit, shade = C.shade, more = '') => {
       const d = curve(q);
+      if (flat && !more) return `<defs><path id="${id}${n}-line" d="${d}"/></defs>` + use(n, fill);
       return `<clipPath id="${id}${n}"><path id="${id}${n}-line" d="${d}"/></clipPath>` + use(n, flat ? fill : lit) + `<g clip-path="url(#${id}${n})">` + (flat ? '' : use(n, fill, `transform="translate(${f1(hi * light)} ${f1(hi * 1.1)})"`)) + more + edge(d, q, -lo * light, -lo * 0.8, shade) + '</g>';
     },
     // Fingers and toes are round strokes.
@@ -83,10 +83,14 @@ export function parts(who, p, look) {
       outer = shape(0.94, 1.1),
       d = flow(outer),
       inner = shape(0.68, 1.1, 0.05),
-      core = shape(0.28, 0.8, 0.12),
+      core = flat ? null : shape(0.28, 0.8, 0.12),
       streak = (o, a, b, fill, width) => ink(q.slice(a, b).map((v, i) => add(v, nn[a + i], at(w, (a + i) / (N - 1)) * o)).filter((_, i, l) => i % 4 === 0 || i === l.length - 1), [0, width, width, 0], fill);
-    return `<g data-part="tail"><path d="${d}" fill="${C.ink}" stroke="${C.ink}" stroke-width="${W * 2}" stroke-linejoin="round" transform="translate(${1.2 * light} 1.6)"/>` + P(d, C.fringe) +
-      cut('tail', d, P(flow(inner), C.coat, look.lines) + (flat ? '' : P(flow(core), C.core) + streak(0.52 * light, 5, 27, C.lit, 7) + streak(0.5 * light, 25, 42, C.lit, 6) + streak(-0.55 * light, 9, 30, C.shade, 7) + streak(-0.5 * light, 28, 43, C.shade, 5) + streak(0.12, 10, 30, C.shade, 5)) + P(d + flow(outer, -8 * light, -7), flat ? C.fringe : who === 'carl' ? C.wash : C.lit, 'fill-rule="evenodd"')) + '</g>';
+    return `<g data-part="tail"><clipPath id="${id}tail"><path id="${id}tail-line" d="${d}"/></clipPath>` +
+      use('tail', C.ink, `stroke="${C.ink}" stroke-width="${W * 2}" stroke-linejoin="round" transform="translate(${1.2 * light} 1.6)"`) +
+      use('tail', C.fringe) + `<g clip-path="url(#${id}tail)">` + P(flow(inner), C.coat, look.lines) +
+      (flat ? '' : P(flow(core), C.core) + streak(0.52 * light, 5, 27, C.lit, 7) + streak(0.5 * light, 25, 42, C.lit, 6) +
+        streak(-0.55 * light, 9, 30, C.shade, 7) + streak(-0.5 * light, 28, 43, C.shade, 5) + streak(0.12, 10, 30, C.shade, 5)) +
+      P(d + flow(outer, -8 * light, -7), flat ? C.fringe : who === 'carl' ? C.wash : C.lit, 'fill-rule="evenodd"') + '</g></g>';
   })();
   // ---- trunk
   const k = clamp(J.squash, 0.86, 1.14),
@@ -154,8 +158,8 @@ export function parts(who, p, look) {
       pr = [11 * z, 13.5 * z],
       curl = h.curl ?? 0.6,
       fan = h.fan ?? 0.12,
-      // Slim toes of four lengths. The outer ones start further back, and curling tucks each tip over.
-      fingers = [-1.5, -0.5, 0.5, 1.5].map((i, n) => {
+      // A prop in this paw carries the four fingers in front of its handle. Otherwise, slim toes of four lengths. The outer ones start further back, and curling tucks each tip over.
+      fingers = far && look.grip ? [] : [-1.5, -0.5, 0.5, 1.5].map((i, n) => {
         const b = add(palm.at(-1), turn([6 - Math.abs(i) * 4, i * 6.9], a), z),
           g = a + i * fan * 1.5 + curl * 0.35,
           long = [15, 22, 24, 17][n] * z * mix(1, 0.5, curl),
@@ -173,7 +177,7 @@ export function parts(who, p, look) {
       pq = sweep(palm, pr),
       paint = far ? [flat ? C.shade : C.coat, C.coat, C.shade] : [C.coat, C.lit, C.shade];
     return `<g data-part="arm-${s}">` + under(sweep(q, up, up, look.lines ? [W, W] : [-6, W * 0.7, W])) + acorn(add(palm.at(-1), turn([27, -4], a), z), a * 57.3 + 70, (h.acorn ?? 0) > 0.5, look.lines, 1.45) + line(layer + 'fore' + s) + line(layer + 'palm' + s) + digits(all, fr) +
-      shaded(layer + 'upper' + s, uq, 4, 6, ...paint) + shaded(layer + 'fore' + s, fq, 0, 6, ...paint) + `<clipPath id="${id}${layer}palm${s}"><path id="${id}${layer}palm${s}-line" d="${curve(pq)}"/></clipPath>` + use(layer + 'palm' + s, C.paw) + all.map((t) => digit(t, fr, C.paw)).join('') + (flat ? '' : fingers.map((t) => digit([add(t[0], turn([-1, -1.5], a)), add(t[1], turn([0, -1], a))], 2.8, C.pawLit)).join('')) +
+      shaded(layer + 'upper' + s, uq, 4, 6, ...paint) + shaded(layer + 'fore' + s, fq, 0, 6, ...paint) + `<defs><path id="${id}${layer}palm${s}-line" d="${curve(pq)}"/></defs>` + use(layer + 'palm' + s, C.paw) + all.map((t) => digit(t, fr, C.paw)).join('') + (flat ? '' : fingers.map((t) => digit([add(t[0], turn([-1, -1.5], a)), add(t[1], turn([0, -1], a))], 2.8, C.pawLit)).join('')) +
       fingers.slice(1).map((t, i) => digit([add(t[0], turn([-1, -3.4], a)), [mix(fingers[i][1][0], t[1][0], 0.5), mix(fingers[i][1][1], t[1][1], 0.5)]], 2.2, C.ink)).join('') + '</g>';
   };
   return { J, tail, trunk: trunkArt, leg, arm };

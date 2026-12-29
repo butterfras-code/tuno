@@ -118,9 +118,12 @@ export function performer(stage, flat, reduced, onBed, tuner = false, cast = {},
         if (document.hidden || !stage.checkVisibility()) return doze(value);
         const began = performance.now(),
           open = pose;
+        let drawn = -Infinity;
         const lid = (now) => {
           const t = (now - began) / 190;
           raf = t < 1 ? requestAnimationFrame(lid) : 0;
+          if (t < 1 && now - drawn < (story().frameGap ?? 0)) return;
+          drawn = now;
           const blink = t < 1 ? Math.max(open.blink, Math.sin(Math.PI * Math.max(0, t))) : open.blink;
           art.show({ ...open, blink }, flight, source, lean);
           if (t >= 1) doze(value);
@@ -238,7 +241,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, cast = {},
       const wanted = JSON.stringify(lean);
       // A gesture under way draws him anyway. Between gestures this is the only thing moving.
       const now = performance.now();
-      if (able && wanted !== leanShown && !raf && now - leaned >= 30) {
+      if (able && wanted !== leanShown && !raf && now - leaned >= (story().frameGap ?? 30)) {
         leaned = now;
         leanShown = wanted;
         art.show(pose, flight, source, lean);

@@ -85,7 +85,7 @@ if (working()) who = 'pair';
 let age = 0, previous = 0, raf = 0, playing = false, leaving = false;
 let closeToast;
 const board = $('frame'), stage = $('stage'), time = $('time');
-const art = actor(squirrels({ prefix: 'stage-' }));
+const art = actor(squirrels({ prefix: 'uno-stage-' }));
 $('performers').append(art.root);
 let booth;
 
@@ -103,7 +103,7 @@ function pose() {
   const index = Math.floor(beat);
   const still = isOn('calm');
   return {
-    family, who, crop, act, time: age, prefix: 'stage-',
+    family, who, crop, act, time: age, prefix: 'uno-stage-',
     construction: isOn('joints') && !working(), still, ink: isOn('ink') && !working(),
     cents: Number($('pitch').value), index,
     ...act === 'sustain' && sustained(age, still),

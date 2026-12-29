@@ -10,6 +10,14 @@ export interface SquirrelOptions {
   time?: number;
   /** One storytelling pose instead of motion. */
   still?: boolean;
+  /** Blend out of a single interrupted frame. No host timers or earlier performances are retained. */
+  transition?: { from: SquirrelFrame; progress: number };
+  /** Keep the chest bump's arm layers mounted during its opening and recovery. */
+  jumpLayers?: boolean;
+  /** Keep the paws and hat rests planted while the faces act. */
+  working?: 'crew' | 'drum';
+  /** A blink supplied by a host when holding a pose. */
+  blink?: number;
   /** -50 to 50, for `pitch`. */
   cents?: number;
   /** 0 on the beat, up to 1, for `beat`. */
@@ -33,6 +41,9 @@ export interface SquirrelOptions {
   prefix?: string;
 }
 export type Point = [number, number];
+export function grip(who: 'steph' | 'carl', center: Point, angle: number): string;
+export type SquirrelFrame = Readonly<Record<'steph' | 'carl', object>>;
+export function sample(options: SquirrelOptions): SquirrelFrame;
 export interface SquirrelAnchors {
   mouth: Point; nose: Point; crown: Point; near: Point; far: Point; chest: Point; hip: Point; tail: Point;
 }

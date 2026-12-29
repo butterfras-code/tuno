@@ -8,7 +8,7 @@ const BOUNCE = 1676; // two full sways, unless he has something longer to show
 const mix = (a, b, t) => (Array.isArray(b) ? b.map((v, i) => a[i] + (v - a[i]) * t) : a + (b - a) * t);
 const between = (a, b, t) => Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], t)]));
 
-export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => BOUNCE } = uno) {
+export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => BOUNCE, frameGap } = uno) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let from = attitude('idle'),
     to = from,
@@ -41,7 +41,7 @@ export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => 
     );
     return time < TURN || bouncing || (mood === 'celebrate' && time < lasts(mood) + TURN) || lids.moving(now);
   }
-  const clock = ticker(art.root, draw);
+  const clock = ticker(art.root, draw, frameGap);
   const lids = blinks(() => {
     if (!reduced.matches) clock.request();
   });

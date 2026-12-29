@@ -1,6 +1,7 @@
 // What they are doing at one moment. `stage` turns the options into a pose for each of them and a frame around them.
 // Everything is worked out from the options alone, so the same moment always gives the same drawing.
-import { blend, clamp, ease, mix } from './ink.js';
+import { solve } from './body.js';
+import { add, blend, clamp, dist, ease, mix } from './ink.js';
 import { ICON, PORTRAIT, SOLO, TOGETHER, carl, merge, steph } from './poses.js';
 export const durations = Object.freeze({
   idle: 12000, listen: 4000, pitch: 3000, agree: 1600, highFive: 1250, chestBump: 2600, rest: 6000, sleep: 5000, expectant: 3600, skeptical: 3600, concern: 3600, delight: 1600,
@@ -88,8 +89,8 @@ ACTS.concern = on(LEAN,
   { chest: [56, -198], head: [70, -328], tilt: 5, near: { hand: [92, -190], bend: -26, curl: 0.6 }, far: { hand: [114, -196], bend: -30, curl: 0.6 }, face: { yaw: 0.4, open: 0.06, smile: -0.7, gaze: [0, 0.05], lids: [0, 0], brows: [0.5, 0.5], tilts: [-1.3, -1.3], ears: [16, 16] } },
   { tilt: 6, head: [40, -346], face: { yaw: 0.3, gaze: [0.05, 0.05], lids: [0.16, 0.16], brows: [0.3, 0.3], tilts: [-1.2, -1.2], smile: -0.6, ears: [14, 14] } });
 ACTS.delight = on(LEAN,
-  { ...UP.steph, x: 352, chest: [38, -248], head: [54, -382], tilt: -3, near: { ...UP.steph.near, hand: [-86, -300], bend: 10, curl: 0.05, fan: 0.24, elbow: -1 }, far: { ...UP.steph.far, hand: [150, -318], bend: -24, curl: 0.05, fan: 0.24, elbow: 1 }, face: { ...glee, yaw: 0.45, gaze: [0.1, 0], ears: [-5, -5] } },
-  { x: 682, tail: TALL.carl, near: { hand: [54, -196], bend: -34, curl: 0.2, fan: 0.16 }, far: { hand: [96, -204], bend: -34, curl: 0.2, fan: 0.16, elbow: -1 }, head: [26, -360], face: { yaw: 0.4, gaze: [0.2, 0], lids: [-0.45, -0.45], brows: [1.2, 1.2], tilts: [-0.4, -0.4], open: 0.5, smile: 0.7, ears: [-6, -6] } });
+  { ...UP.steph, x: 352, chest: [38, -248], head: [54, -382], tilt: -3, near: { ...UP.steph.near, hand: [-86, -300], bend: 10, curl: 0.05, fan: 0.24, elbow: 1 }, far: { ...UP.steph.far, hand: [150, -318], bend: -24, curl: 0.05, fan: 0.24, elbow: 1 }, face: { ...glee, yaw: 0.45, gaze: [0.1, 0], ears: [-5, -5] } },
+  { x: 682, tail: TALL.carl, near: { hand: [54, -196], bend: -34, curl: 0.2, fan: 0.16 }, far: { hand: [96, -204], bend: -34, curl: 0.2, fan: 0.16, elbow: 1 }, head: [26, -360], face: { yaw: 0.4, gaze: [0.2, 0], lids: [-0.45, -0.45], brows: [1.2, 1.2], tilts: [-0.4, -0.4], open: 0.5, smile: 0.7, ears: [-6, -6] } });
 ACTS.mischief = on(LEAN,
   { chest: [78, -188], head: [104, -314], tilt: 10, near: { hand: [150, -206], bend: -44, curl: 0.4 }, far: { hand: [108, -134], acorn: 1, bend: -10, curl: 0.5 }, face: { yaw: 0.7, open: 0.16, smile: 1, gaze: [0.75, 0], lids: [0.34, 0.34], under: [0.35, 0.35], brows: [-0.3, 0.5], tilts: [0.9, 0.5] } },
   { tilt: 8, head: [46, -338], face: { yaw: 0.6, gaze: [0.8, 0.1], lids: [0.42, 0.42], under: [0.3, 0.3], brows: [0, 0.6], tilts: [0.8, 0.5], smile: 0.6 } });
@@ -170,7 +171,7 @@ const looped = {
     return on(p, { tail: p.steph.tail.map((v, i) => v + flick(i, 5)), far: { hand: [168 + 7 * Math.sin((TAU * 5 * t) / 3000), -246] }, face: { open: 0.35 + 0.3 * Math.sin((TAU * 7 * t) / 3000) ** 2 } }, { tail: p.carl.tail.map((v, i) => v + flick(i, 2) * 0.6) });
   },
 };
-const REST = [[0, LEAN], [1300, on(LEAN, { face: { lids: [0.45, 0.45], open: 0.05, smile: 0.4, ears: [6, 6] }, head: [90, -326], tilt: 9 })], [2000, on(LEAN, { face: { lids: [0.2, 0.2], open: 0.02, smile: 0.4, ears: [4, 4] }, head: [82, -334], tilt: 5 })], [3600, on(DOZE, {}, { face: { lids: [0.2, 0.2], brows: [0.4, 0.8], gaze: [0.9, 0.35] } })], [4600, on(DOZE, {}, { head: [-1, -370], face: { gaze: [-0.2, -0.7], lids: [0.5, 0.5] } })], [6000, DOZE]];
+const REST = [[0, LEAN], [1300, on(LEAN, { face: { lids: [0.45, 0.45], open: 0.05, smile: 0.4, ears: [6, 6] }, head: [90, -326], tilt: 9 })], [2000, on(LEAN, { face: { lids: [0.2, 0.2], open: 0.02, smile: 0.4, ears: [4, 4] }, head: [82, -334], tilt: 5 })], [3600, on(DOZE, {}, { face: { lids: [0.2, 0.2], brows: [0.4, 0.8], gaze: [0.9, 0.35] } })], [4600, on(DOZE, {}, { head: [-1, -370], face: { gaze: [-0.2, -0.7], lids: [0.5, 0.5] } })], [5200, DOZE], [6000, ACTS.sleep]];
 // Both stretch up from a half crouch. Heads stay back over their own feet, so the palms meet in open air.
 const FACE_S = { yaw: 0.95, gaze: [0.7, 0] },
   FACE_C = { yaw: 0.9, gaze: [0.7, 0] };
@@ -292,7 +293,7 @@ function pitch({ cents, time }) {
   return alive(blend(lost, found, near), time % durations.pitch, durations.pitch, 0.5);
 }
 function beat({ fraction, accent, index, mode, still }) {
-  const f = clamp(fraction),
+  const f = wrap(fraction, 1),
     hit = (1 - f) ** 3,
     strong = mix(0.55, 1, clamp(accent)),
     // Down on the beat, up between beats.
@@ -338,7 +339,7 @@ function acting(o) {
     d = durations[act] ?? durations.idle;
   if (act === 'pitch') return o.still ? pitch({ ...o, time: 0 }) : pitch(o);
   if (act === 'beat') return beat(o);
-  if (act === 'tap') return touch(LEAN, { tap: o.still ? 1 : pulse(time, 0, d), look: 0 });
+  if (act === 'tap') return touch(LEAN, { still: o.still, tap: o.still ? 1 : pulse(time, 0, d), look: 0 });
   if (o.still) {
     const s = still[act];
     if (act === 'highFive') return highFive(s);
@@ -358,7 +359,7 @@ function acting(o) {
   }
   if (act === 'sleep') {
     const b = Math.sin((TAU * 2 * t) / d),
-      c = Math.sin((TAU * 2 * t) / d - 1.1);
+      c = Math.sin((TAU * 3 * t) / d);
     return on(p, { chest: [88, -160 - 3 * b], head: [126, -258 - 3 * c] }, { chest: [14, -206 - 3 * c], head: [4, -352 - 3 * b] });
   }
   return alive(p, t, d);
@@ -389,10 +390,42 @@ function alone(s) {
   const k = clamp((s.near.hand[0] - 84) / 60);
   return { ...s, near: { ...s.near, hand: blend(s.near.hand, [70, -156], k), bend: mix(s.near.bend, 30, k), curl: mix(s.near.curl, 0.6, k) } };
 }
+// Blend body targets, then carry wrists around the shoulder, never through it. The
+// reach is measured after solving, so an extended arm starts moving immediately.
+// Steph's low backswing goes under her chin when she throws her arms up.
+function enter(from, to, progress) {
+  const t = ease(progress);
+  if (t === 0) return from;
+  if (t === 1) return to;
+  const p = blend(from, to, t);
+  const angle = ({ shoulder: s, wrist: w }) => {
+    const a = Math.atan2(w[1] - s[1], w[0] - s[0]);
+    return a < -Math.PI * 0.6 ? a + TAU : a;
+  };
+  for (const who of ['steph', 'carl']) {
+    const a = solve(who, from[who]).limb, b = solve(who, to[who]).limb, middle = solve(who, p[who]).limb;
+    for (const side of ['near', 'far']) {
+      const u = a[side], v = b[side];
+      const r = mix(dist(u.shoulder, u.wrist), dist(v.shoulder, v.wrist), t);
+      const theta = mix(angle(u), angle(v), t);
+      p[who][side].hand = add(middle[side].shoulder, [Math.cos(theta), Math.sin(theta)], r);
+    }
+  }
+  return p;
+}
 export function stage(o) {
   const act = acting(o);
   if (o.crop === 'full') {
-    const pose = touch(act, o);
+    let pose = touch(act, o);
+    if (o.working) {
+      const expression = ({ face }) => ({ face: { ...face, yaw: face.yaw * 0.24 } });
+      pose = on(ACTS.front, expression(act.steph), expression(act.carl));
+    }
+    if (o.transition) pose = enter(o.transition.from, pose, o.transition.progress);
+    if (o.blink > 0) {
+      const close = (p, k) => ({ face: { lids: p.face.lids.map((lid) => mix(lid, 1, k)) } });
+      pose = on(pose, close(pose.steph, o.blink), close(pose.carl, o.blink ** 2));
+    }
     return { box: FULL, pose: o.who === 'pair' ? pose : both({ ...alone(pose.steph), x: pose.steph.x - LEAN.steph.x + 545 }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 430 }) };
   }
   // Portraits keep their own staging and take the acting from the faces. A calm portrait keeps its own face too.

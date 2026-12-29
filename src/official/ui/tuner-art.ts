@@ -3,7 +3,6 @@
 // `tuner-glass` in tune, shows one of `tuner-tail` and `tuner-tail--happy`, and swings `tuner-paws--a` and
 // `tuner-paws--b` as the buddy walks. `tuner-nose` is the tip of the needle. `scene-` classes take their
 // colors from the theme in tuner.css.
-import { squirrels } from '../shared/ui/squirrels/index.js';
 import type { Buddy } from '../../shared/theme/buddy.ts';
 import { getTheme } from '../../shared/theme/state.ts';
 
@@ -148,16 +147,52 @@ function cat() {
   <path d="M2 0C2-9 9-12.5 17-12C25-11.5 28-7 31.5-4.5C34-2.5 34 2.5 31.5 4.5C28 7 25 11.5 17 12C9 12.5 2 9 2 0Z" fill="${coat}" ${edge}/>
   <path d="M27-5.5C34-4.5 34 4.5 27 5.5Q23.5 0 27-5.5Z" fill="${light}"/><path d="M8-4.5H15M7 0H17M8 4.5H15" ${bar} stroke-width="2.3"/><path class="tuner-nose" d="M33.8-1.9L31 0L33.8 1.9Z" fill="#c4685a" stroke="#c4685a" stroke-width="1.5" stroke-linejoin="round"/>`;
 }
-let trailSequence = 0;
+// Seen from above on the trail. Steph leads by one head. Her nose, at (41.2, 0),
+// is the needle. The trail's own stride and tuning state move both sets of feet and tails.
+function squirrelWalk() {
+  const classic = getTheme() === 'classic';
+  const red = '#cb632c', gray = '#827b86', cream = '#ffebc9';
+  const outline = 'stroke="#29191c" stroke-width="2.3" stroke-linejoin="round"';
+  const plume = (up: boolean) => `<g class="tuner-tail${up ? '--happy' : ''}">
+    <g transform="rotate(${up ? 29 : 0} -18 -3)">
+      <path d="M-14-4C-28 1-27-22-46-15L-42-18Q-54-18-61-9L-56-10C-61-6-58 2-54 6Q-53-1-42 1L-45 3Q-22 13-14-4Z" fill="#f6ad61" ${outline}/>
+      <path d="M-18-3Q-33-17-46-11L-42-10Q-50-10-55-3Q-47-6-41-3L-44-2Q-28 5-18-3Z" fill="${red}"/>
+    </g>
+    <g transform="rotate(${up ? -26 : 0} -26 20)">
+      <path d="M-21 19Q-34 21-41 11L-40 15Q-58 6-65 19L-60 17Q-65 23-59 31L-59 27C-52 37-29 33-21 19Z" fill="#e3dbcc" ${outline}/>
+      <path d="M-25 21Q-37 23-47 16L-45 19Q-53 15-59 21Q-52 20-49 24L-54 24Q-42 34-25 21Z" fill="${gray}"/>
+    </g></g>`;
+  const feet = (side: number) => `<g fill="#623a29" ${outline}>
+    <ellipse cx="-14" cy="${side * 8 - 3}" rx="7" ry="3.6"/><ellipse cx="6" cy="${-side * 10}" rx="5" ry="3.4"/>
+    <ellipse cx="-23" cy="${-side * 9 + 21}" rx="7" ry="3.9" fill="#534952"/><ellipse cx="-1" cy="${side * 10 + 22}" rx="5" ry="3.5" fill="#534952"/>
+  </g>`;
+  function runner(steph: boolean) {
+    const coat = steph ? red : gray;
+    const ear = (side: number) => `<g transform="scale(1 ${side})">
+      <path d="${steph ? 'M10 10L3 18L9 16L10 18L19 11Z' : 'M9 9C-3 25 18 22 20 10Z'}" fill="${coat}" ${outline}/>
+      <path d="M10 11Q6 19 17 12Z" fill="#eaa284"/>
+      <path d="M24 9L29 14M26 7L33 11" stroke="${cream}" stroke-width="1.5"/>
+    </g>`;
+    return `<g transform="${steph ? 'translate(0 0)' : 'translate(-14 23) scale(.94 1.06)'}">
+      <path d="M-23-3C-23-15-7-15 7-7L10 6Q-22 15-23-3Z" fill="${coat}" ${outline}/>
+      ${classic ? '' : `<path d="M-20-4Q-19-13 0-7Q-14-8-20-4Z" fill="${steph ? '#f49a55' : '#b4adb0'}"/>`}
+      <path d="M-3-8Q1 0-3 8H3Q8 0 3-8Z" fill="#d63a26" ${outline}/>
+      ${ear(1)}${ear(-1)}
+      <path d="M4 0C4-14 19-16 26-10Q30-12 33-5L39 0L33 5Q30 12 26 10C19 16 4 14 4 0Z" fill="${coat}" ${outline}/>
+      <path d="M24-9Q32-7 37 0Q32 7 24 9Q30 4 32 0Q30-4 24-9Z" fill="${cream}"/>
+      <g fill="#29191c"><circle cx="26" cy="-6" r="2.5"/><circle cx="26" cy="6" r="2.5"/>
+        <ellipse${steph ? ' class="tuner-nose"' : ''} cx="38.2" rx="3" ry="3.7"/></g>
+    </g>`;
+  }
+  return `<g class="tuner-haunches">${plume(false)}${plume(true)}</g>
+    <g class="tuner-paws--a">${feet(1)}</g><g class="tuner-paws--b">${feet(-1)}</g>
+    ${runner(false)}${runner(true)}`;
+}
 /** A small buddy from above, heading right, with the collar on 0,0. */
 export function walker(buddy: Buddy) {
   if (buddy === 'Ollie') return cat();
-  if (buddy !== 'Squirrels') return dog(coats[buddy]);
-  // Keep the gauge tip exact while the pair rides the trace behind it.
-  const icon = squirrels({ family: getTheme() === 'classic' ? 'classic' : 'storybook', who: 'pair',
-    crop: 'icon', act: 'front', still: true, prefix: `trail-${++trailSequence}-` });
-  return icon.replace('<svg ', '<svg x="-35" y="-32" width="64" height="64" ') +
-    '<circle class="tuner-nose" cx="37.2" r="4" fill="currentColor"/>';
+  if (buddy === 'Squirrels') return squirrelWalk();
+  return dog(coats[buddy]);
 }
 /** How far along the nose is. It is the tip of the needle, so the walker turns about it. */
 export const nose = (buddy: Buddy) => buddy === 'Ollie' ? 33.8 : 41.2;
