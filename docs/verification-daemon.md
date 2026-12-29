@@ -54,7 +54,7 @@ Optional environment overrides can go in `~/.config/tuno-verifyd.env` (uncomment
 - `TUNO_VERIFYD_HOST` / `TUNO_VERIFYD_PORT` — explicit bind override (never defaults to `0.0.0.0`).
 - `TUNO_VERIFYD_HOME` — overrides `~/.cache/tuno-verifyd`.
 - `TUNO_EVIDENCE` — overrides `~/.cache/tuno-verification-evidence`.
-- `TUNO_VERIFYD_PAGES=/name=/absolute/file.mjs` — serves extra pages beside the dashboard, separated by commas, so a personal tool needs no process of its own. The file's default export gets `{ prefix, repoPath }` and returns `{ handle(req, res, pathname), close? }`. Its code runs inside the hub, so name only files you trust. A page that cannot load answers 503 and leaves the hub running.
+- `TUNO_VERIFYD_PAGES=/name=/absolute/file.mjs` — serves extra pages beside the dashboard, separated by commas, so a personal tool needs no process of its own. The file's default export gets `{ prefix, repoPath }` and returns `{ handle(req, res, pathname), title?, close? }`. With at least one page, a strip at the top of the dashboard goes between them. A page gets the same strip by loading `/switcher.js` in its body. Its code runs inside the hub, so name only files you trust. A page that cannot load answers 503 and leaves the hub running.
 
 ## Laptop setup over Tailscale (`wjbzb-cachy` / `100.89.149.71`)
 

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, keepStumbling, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
-import { closePages, pageFor } from './pages.mjs';
+import { closePages, pageFor, switcher } from './pages.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { ownFolder, refuseOtherSites, safeRef, safeSha } from './guard.mjs';
 import { packCommit } from './handover.mjs';
@@ -1179,6 +1179,12 @@ export function createVerifydServer({
           'Content-Length': html.length,
         });
         res.end(html);
+        return;
+      }
+
+      if (method === 'GET' && rawPathname === '/switcher.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(switcher(pages));
         return;
       }
 

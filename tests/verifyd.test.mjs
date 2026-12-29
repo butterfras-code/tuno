@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { fixPrompt, fromDashboard, launchT3Thread } from '../scripts/verifyd/fixes.mjs';
 import { ownFolder, safeRef, safeSha } from '../scripts/verifyd/guard.mjs';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
-import { loadPages, pageFor, parsePages } from '../scripts/verifyd/pages.mjs';
+import { loadPages, pageFor, parsePages, switcher } from '../scripts/verifyd/pages.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
@@ -1736,7 +1736,7 @@ test('the hub serves an extra page behind its own guard, and one that cannot loa
   const home = makeTempDir(t), logged = [];
   const good = join(home, 'good.mjs'), broken = join(home, 'broken.mjs'), closed = join(home, 'closed');
   writeFileSync(good, `import { writeFileSync } from 'node:fs';
-export default ({ prefix }) => ({ handle(req, res, pathname) { if (pathname === prefix + '/fails') throw new Error('no luck'); res.end(req.method + ' ' + pathname); }, close() { writeFileSync(${JSON.stringify(closed)}, 'yes'); } });`);
+export default ({ prefix }) => ({ title: 'Good $& page', handle(req, res, pathname) { if (pathname === prefix + '/fails') throw new Error('no luck'); res.end(req.method + ' ' + pathname); }, close() { writeFileSync(${JSON.stringify(closed)}, 'yes'); } });`);
   writeFileSync(broken, 'throw new Error("not today");');
   const pages = await loadPages(parsePages(`/good=${good},/broken=${broken}`), { repoPath: home, log: line => logged.push(line) });
   const daemon = createVerifydServer({ host: '127.0.0.1', port: 0, home: join(home, 'state'), repoPath: home, pages, runner: async () => ({ ok: true }) });
@@ -1746,6 +1746,9 @@ export default ({ prefix }) => ({ handle(req, res, pathname) { if (pathname === 
     assert.deepEqual(await read('/good/a.js'), [200, 'GET /good/a.js']);
     assert.deepEqual(await read('/good/send', { method: 'POST' }), [200, 'POST /good/send']);
     assert.equal((await read('/good/send', { method: 'POST', headers: { origin: 'https://elsewhere.example' } }))[0], 403);
+    assert.match((await read('/'))[1], /<script src="\/switcher\.js">/);
+    assert.ok((await read('/switcher.js'))[1].includes('const places = [{"href":"/","title":"Checks"},{"href":"/good/","title":"Good $& page"},{"href":"/broken/","title":"broken"}];'));
+    assert.ok(switcher([]).includes('const places = [{"href":"/","title":"Checks"}];'));
     assert.equal((await read('/good/fails'))[0], 500);
     assert.equal((await read('/broken/'))[0], 503);
     assert.match(logged.join(), /\/broken did not load: not today/);
