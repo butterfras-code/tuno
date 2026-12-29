@@ -122,6 +122,23 @@
     .empty { margin: 0; padding: 32px 0; text-align: center; color: var(--soft); }
     .more { display: flex; justify-content: center; padding: 10px; }
 
+    /* Publishing: a deliberate step, apart from everything else. */
+    .promote { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 22px 24px; border: 0; border-radius: 22px; background: var(--sheet); color: var(--ink); overflow: auto; }
+    .promote::backdrop { background: rgb(12 18 38 / .6); }
+    .promote h2 { margin: 0 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+    .promote h3 { margin: 18px 0 2px; font-size: 16px; }
+    .promote p { margin: 0; }
+    .promote ul { max-height: 190px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+    .promote li { padding: 5px 14px 5px 0; border-bottom: 2px solid var(--dip); overflow-wrap: anywhere; font-size: 15px; }
+    .promote li:last-child { border-bottom: 0; }
+    .promote label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    .promote input[type=checkbox] { flex: none; width: 22px; height: 22px; accent-color: var(--act); }
+    .promote .pin { flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-weight: 700; }
+    .promote .pin input { flex: 1 1 160px; min-width: 0; }
+    .promote .wrong { margin-top: 8px; color: var(--bad); }
+    .promote .wrong:empty { display: none; }
+    .promote .acts { margin-top: 16px; }
+
     details.start { margin: 22px 0 40px; }
     details.start summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; color: var(--soft); }
     details.start form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -179,7 +196,7 @@
       <summary>Start a check by hand</summary>
       <form id="start">
         <select name="kind" class="field" aria-label="Kind of check">
-          <option value="quick">Quick</option><option value="smart">Smart</option><option value="full">Full</option><option value="dev-train">Full, for dev</option><option value="preview">Preview only</option><option value="browser">Browser checks only</option><option value="classroom">Class rehearsals only</option>
+          <option value="quick">Quick</option><option value="smart">Smart</option><option value="full">Full</option><option value="dev-train">Full, for dev</option><option value="preview">Preview only</option><option value="browser">Browser checks only</option><option value="classroom">Class rehearsals only</option><option value="releases">Classes with old and new pages</option>
         </select>
         <input name="branch" class="field" type="text" placeholder="Branch" aria-label="Branch" autocapitalize="off" autocomplete="off">
         <input name="sha" class="field" type="text" placeholder="Commit (optional)" aria-label="Commit" autocapitalize="off" autocomplete="off">
@@ -190,9 +207,20 @@
     </details>
   </main>
 
+  <dialog id="promote" class="promote" aria-labelledby="promote-title">
+    <form id="promote-form">
+      <h2 id="promote-title">Promote to main</h2>
+      <div id="promote-about"></div>
+      <label><input name="seen" type="checkbox" required> I’ve looked at this version on beta</label>
+      <label class="pin">Release PIN <input name="pin" class="field" type="password" autocomplete="off" required></label>
+      <p id="promote-wrong" class="wrong" role="alert"></p>
+      <div class="acts"><button id="promote-go" class="btn main" type="submit">Promote to main</button><button class="btn" type="button" data-act="unpromote">Cancel</button></div>
+    </form>
+  </dialog>
+
   <script>
     const $ = id => document.getElementById(id);
-    const state = { jobs: new Map(), workers: [], previews: [], green: null, stumbling: [], open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
+    const state = { jobs: new Map(), workers: [], previews: [], green: null, release: null, stumbling: [], open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
     const view = { text: '', kind: '', sort: 'recent', view: 'branches', pick: 'all', ...JSON.parse(saved.get('verifyd_view') || '{}') };
 
     const esc = text => String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -216,7 +244,7 @@
     setInterval(tick, 1000);
 
     // Runs. A full check can be shared by two computers: here it is one run.
-    const KINDS = { quick: 'Quick', smart: 'Smart', full: 'Full', 'dev-train': 'Full', preview: 'Preview', browser: 'Browser', classroom: 'Rehearsals', 'verify-only': 'Full', 'classroom-only': 'Rehearsals' };
+    const KINDS = { quick: 'Quick', smart: 'Smart', full: 'Full', 'dev-train': 'Full', preview: 'Preview', browser: 'Browser', classroom: 'Rehearsals', 'verify-only': 'Full', 'classroom-only': 'Rehearsals', releases: 'Old and new' };
     const PARTS = { verify: 'Checks', classroom: 'Class rehearsals' };
     const family = kind => ['quick', 'smart'].includes(kind) ? kind : ['full', 'dev-train', 'verify-only'].includes(kind) ? 'full' : 'other';
     function toRun(parts) {
@@ -271,14 +299,14 @@
     }
     function sayCheck(name) {
       const [, engine, file, part] = /^(?:(chromium|firefox): )?(\S+?)(?:-browser-check|-check)?\.mjs(.*)$/.exec(name) ?? [];
-      return file ? `<b>${esc(file.replaceAll('-', ' '))}</b>${esc(part)}${engine ? ` in ${engine === 'firefox' ? 'Firefox' : 'Chromium'}` : ''}` : `<b>${esc(name.replace(/^classroom: /, 'Class rehearsal: '))}</b>`;
+      return file ? `<b>${esc(file.replaceAll('-', ' '))}</b>${esc(part)}${engine ? ` in ${engine === 'firefox' ? 'Firefox' : 'Chromium'}` : ''}` : `<b>${esc(name.replace(/^classroom: /, 'Class rehearsal: ').replace(/^old and new: (\w+) in chromium/, 'Class with pages from $1 in Chromium').replace(/^old and new: (\w+) in firefox/, 'Class with pages from $1 in Firefox'))}</b>`;
     }
     const button = (action, id, label, style = '', extra = '') => `<button type="button" class="btn ${style}" data-act="${action}" data-id="${esc(id)}" data-key="${action} ${esc(id)}" ${extra}>${label}</button>`;
     const link = (href, label, style = '') => `<a class="btn ${style}" href="${esc(href)}" target="_blank" rel="noopener" data-key="${esc(label + href)}">${label}</a>`;
     function fixActs(run) {
       const job = run.bad;
       if (!job) return '';
-      const fix = job.fix, dev = job.branch === 'dev' && [job.kind, job.groupKind].includes('dev-train'), note = state.notes.get(job.id);
+      const fix = job.fix, dev = job.branch === 'dev' && (job.kind === 'releases' || [job.kind, job.groupKind].includes('dev-train')), note = state.notes.get(job.id);
       const thread = !dev ? '' : fix?.status === 'started' ? (fix.link ? link(fix.link, 'Open fix thread', 'main') : `<span>Started: ${esc(fix.title)}</span>`) : button('fix-thread', job.id, fix ? 'Starting…' : 'Start fix thread', 'main', fix ? 'disabled' : '');
       return thread + button('copy-prompt', job.id, 'Copy prompt', dev ? '' : 'main') + (note ? `<span class="note" role="status">${esc(note)}</span>` : '');
     }
@@ -358,6 +386,15 @@
       <span>${agoTag(run.ended || run.queued)}<span class="took">${run.live && run.started ? `<span data-since="${run.started}">${took(Date.now() - run.started)}</span>` : lengthOf(run) ? took(lengthOf(run)) : ''}</span></span></button>
       ${state.open.has(run.id) ? drawRun(run) : ''}</article>`;
 
+    /** What the last good version still needs before it can go to tuno.cc, as [words, buttons]. */
+    function drawRelease() {
+      const r = state.release;
+      if (!r || r.sha !== state.green?.sha) return ['', ''];
+      if (r.state === 'live') return [` It is on tuno.cc${r.at ? `, ${agoTag(at(r.at))}` : ''}.`, ''];
+      if (r.state === 'building') return [r.slow ? ' It is on main, but tuno.cc still shows the version before. Look at the build in Cloudflare.' : ` It is on main${r.at ? `, ${agoTag(at(r.at))}` : ''}. tuno.cc shows it once Cloudflare has built it.`, ''];
+      if (r.state === 'ready') return [` It is ready for tuno.cc, with ${plural(r.changes.length, 'change')} since the last release.`, button('promote', r.sha, 'Promote to main', 'main') + link(r.beta, 'Open beta')];
+      return [` Before it can go to tuno.cc: ${esc(r.waiting)}`, r.testJob ? button('show', r.testJob, 'See the class test') : ''];
+    }
     function drawWord(branches) {
       const dev = branches.find(item => item.name === 'dev'), green = state.green, done = dev?.done, live = dev?.live;
       const last = green ? `Last good version: <code>${esc(short(green.sha))}</code>, ${agoTag(at(green.verifiedAt))}.` : 'No version of dev has passed a full check yet.';
@@ -369,7 +406,11 @@
         text = `${done.failed ? `${plural(done.failed, 'check')} failed` : 'The check stopped early'} on <code>${esc(short(done.sha))}</code>, ${agoTag(done.ended)}. ${last}${newer}`;
         acts = fixActs(done) + button('show', done.id, 'See what failed');
       } else if (live) { look = 'busy'; title = live.failed ? `dev has ${plural(live.failed, 'failure')} so far` : 'Checking dev'; }
-      else if (green) { look = 'good'; title = 'dev is good'; acts = green.previewUrl ? link(green.previewUrl, 'Open preview') : ''; }
+      else if (green) {
+        const [words, buttons] = drawRelease();
+        look = 'good'; title = 'dev is good'; text += words;
+        acts = buttons + (green.previewUrl ? link(green.previewUrl, 'Open preview') : '');
+      }
       $('word').className = 'word ' + look;
       paint($('headline'), [['word', `<div><h1>${title}</h1><p>${text}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`]]);
       document.title = `${title} · Checks`;
@@ -507,6 +548,17 @@
         if (!run || !confirm(`Stop the ${run.name.toLowerCase()} check of ${run.branch}?`)) return;
         for (const job of run.parts) if (['queued', 'running'].includes(job.status)) await ask(`/api/jobs/${encodeURIComponent(job.id)}/cancel`).catch(error => alert(error.message));
       },
+      promote(sha) {
+        const r = state.release;
+        $('promote-form').reset();
+        $('promote-wrong').textContent = '';
+        $('promote').dataset.sha = sha;
+        $('promote-about').innerHTML = `<p>This puts <code>${esc(short(sha))}</code> on tuno.cc for everyone, in place of <code>${esc(short(r.main))}</code>. Best when no class is running.</p>
+          <h3>${plural(r.changes.length, 'change')} since the last release</h3><ul tabindex="0">${r.changes.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul>
+          <div class="acts">${link(r.beta, 'Open beta')}</div>`;
+        $('promote').showModal();
+      },
+      unpromote() { $('promote').close(); },
       rerun: id => again(id, false),
       fresh: id => again(id, true),
     };
@@ -528,6 +580,21 @@
     dark.addEventListener('change', nameTheme);
     $('theme').addEventListener('click', () => { saved.set('verifyd_theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); applyTheme(); nameTheme(); });
     addEventListener('resize', drawSoon);
+    $('promote-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.target, go = $('promote-go');
+      $('promote-wrong').textContent = '';
+      go.disabled = true;
+      go.textContent = 'Promoting…';
+      try {
+        state.release = (await ask('/api/release/promote', { sha: $('promote').dataset.sha, seen: form.seen.checked, pin: form.pin.value })).release;
+        $('promote').close();
+      } catch (error) { $('promote-wrong').textContent = error.message; form.pin.select(); }
+      go.disabled = false;
+      go.textContent = 'Promote to main';
+      draw();
+    });
+    $('promote').addEventListener('close', () => { $('promote-form').reset(); });
     $('start').addEventListener('submit', async event => {
       event.preventDefault();
       const form = new FormData(event.target), text = key => String(form.get(key) || '').trim() || undefined;
@@ -541,7 +608,7 @@
     live.addEventListener('open', () => { $('conn').textContent = 'Live'; });
     live.addEventListener('error', () => { $('conn').textContent = 'The daemon is not answering. Trying again…'; });
     on('snapshot', async snap => {
-      Object.assign(state, { green: snap.lastGreenDev, stumbling: snap.stumbling || [], workers: snap.workers || [], previews: snap.previews || [], jobs: new Map() });
+      Object.assign(state, { green: snap.lastGreenDev, release: snap.release, stumbling: snap.stumbling || [], workers: snap.workers || [], previews: snap.previews || [], jobs: new Map() });
       (snap.recentJobs || []).forEach(keep);
       // The snapshot has the newest only. The rest is history to look back on.
       try { for (const job of (await (await fetch('/api/jobs?limit=500')).json()).jobs) if (!state.jobs.has(job.id)) keep(job); } catch { /* The newest are enough. */ }
@@ -555,6 +622,7 @@
     on('preview:evicted', item => { state.previews = state.previews.filter(other => other.slug !== item.slug); });
     on('stumbling:updated', items => { state.stumbling = items; });
     on('green-dev:updated', green => { state.green = green; });
+    on('release:updated', release => { state.release = release; });
     showView();
   </script>
 </body>

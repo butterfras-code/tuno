@@ -13,8 +13,9 @@ export const VALID_KINDS = new Set([
   'dev-train',
   'verify-only',
   'classroom-only',
+  'releases',
 ]);
-const KIND_MINUTES = { preview: 1, quick: 3, 'classroom-only': 4, classroom: 4, smart: 12, 'verify-only': 20, browser: 25, full: 25, 'dev-train': 25 };
+const KIND_MINUTES = { preview: 1, quick: 3, releases: 4, 'classroom-only': 4, classroom: 4, smart: 12, 'verify-only': 20, browser: 25, full: 25, 'dev-train': 25 };
 
 export const usualMinutes = kind => KIND_MINUTES[kind] ?? 15;
 const minutes = job => job.estimateMinutes ?? usualMinutes(job.kind);

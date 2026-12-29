@@ -99,6 +99,7 @@ How opportunistic execution works:
 
 Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (default `2000`), `--home <path>` (default `~/.cache/tuno-verifyd-worker`), `--token <secret>` (or `TUNO_VERIFYD_TOKEN`).
 
+- **Which commit**: a job without a commit gets the newest pushed one of its branch when it is queued, so that every computer tests the same. A job that names a commit tests exactly that or fails, and a result about another commit does not count.
 - **Commits that are not on GitHub**: the hub hands them to the other computer itself, as a git pack of what `origin/dev` does not have (`handover.mjs`). A `full` job for such a commit is not split. If a remote worker cannot get a commit, the hub takes the job back instead of failing it.
 
 ## Speed, turns and failure logs
@@ -134,6 +135,27 @@ The panel at the top says whether `dev` needs a fix; only full runs of `dev` cou
 
 Search takes a branch, commit or check name. Filters, sorting and **Every run** are remembered in that browser. Branches without a run in the last day are folded away until a filter finds them.
 
+## Promote to main
+
+When `dev` is good and everything below is true, the panel at the top shows **Promote to main**. Otherwise it says what is missing. The dialog lists what changed since the last release, links to beta, and asks for a tick that you looked at it and for the release PIN. Confirming moves `main` to exactly that commit, which publishes it. The panel then says when tuno.cc shows it.
+
+It needs, checked again at the moment of confirming (`standing` in `release.mjs`):
+
+- `dev` on GitHub is still the commit that passed, and every part of that pass tested exactly that commit.
+- `main` can move straight to it. The push never uses force, so GitHub refuses anything else as well.
+- The [class test with old and new pages](releasing.md#classes-with-mixed-releases) passed for this commit against the release that tuno.cc shows. The daemon queues it by itself (`releases`, about three minutes) once `dev` is good. If it fails, the last good `dev` stays good and only the release waits. A release that the rehearsal does not know yet fails it at once.
+- beta.tuno.cc shows this commit. The dashboard cannot tell whether the class servers have finished deploying; their workflow on GitHub does.
+
+**The PIN.** Set it yourself, in a terminal on the hub's computer. It applies at once:
+
+```sh
+npm run verifyd:pin
+```
+
+Only a hash is kept, in `~/.config/tuno-verifyd-release-pin`. After five wrong tries the button rests for 15 minutes. The PIN keeps other devices, other programs and agents from publishing through the daemon by accident. It cannot stop a program that already runs as you on that computer, which could replace the file or push to GitHub itself. Agents must leave the button and the PIN alone.
+
+It moves `main` on GitHub only. Your local `main` stays where it was until you pull.
+
 ## When a check fails
 
 - **On a branch**: the agent that queued the job fixes it. `--wait` gives it the end of the failed check's log.
@@ -158,6 +180,7 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 | `classroom` | `npm run build:official` + publish preview + `classroom/rehearse.mjs` |
 | `full` | `scripts/verify.mjs` + publish preview + `classroom/rehearse.mjs` |
 | `dev-train` | Same as `full`; stamps `lastGreenDev` when passing |
+| `releases` | `class-releases.mjs`: `npm run build:official` + `classroom/mixed-version-rehearsal.mjs` for every release it knows, in both browsers. Runs on the hub. Builds of earlier releases are kept in `~/.cache/tuno-verifyd/class-releases/` |
 
 ## HTTP & SSE API
 
@@ -166,13 +189,14 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 | `GET` | `/` | Live zero-dependency web dashboard |
 | `GET` | `/api/health` | Liveness probe |
 | `GET` | `/api/state` | `daemon`, `lastGreenDev`, `activeJob`, `queuedJobs`, `recentJobs`, `previews` |
-| `GET` | `/api/events` | Server-Sent Events stream (`snapshot`, `job:*`, `preview:*`, `green-dev:updated`) |
+| `GET` | `/api/events` | Server-Sent Events stream (`snapshot`, `job:*`, `preview:*`, `green-dev:updated`, `release:updated`) |
 | `POST` | `/api/jobs` | Enqueue `{ ref?, sha?, branch?, repoPath?, kind, fresh?, pr? }` (auth if token set) |
 | `GET` | `/api/jobs` | List jobs (`?status=&branch=&limit=`) |
 | `GET` | `/api/jobs/:id` | Single job details |
 | `POST` | `/api/jobs/:id/cancel` | Cancel queued or running job (auth if token set) |
 | `GET` | `/api/jobs/:id/fix-prompt` | A failed run as a prompt for an agent |
 | `POST` | `/api/jobs/:id/fix-thread` | Start a T3 thread on a failed `dev` run; same-origin JSON requests only (auth if token set) |
+| `POST` | `/api/release/promote` | Move `main` to `{ sha, pin, seen }` when [everything it needs](#promote-to-main) is true; from the dashboard only (auth if token set) |
 | `GET` | `/api/jobs/:id/commit` | A commit that is not on GitHub, as a git pack, while another computer checks it (auth if token set) |
 | `GET` | `/api/jobs/:id/log` | Log tail (`?tail=<bytes>`) |
 | `GET` | `/api/jobs/:id/artifacts/*` | Serve validation JSON & failure screenshots (traversal-guarded) |

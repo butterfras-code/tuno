@@ -96,11 +96,11 @@ export function validateEvidenceSegment(segment) {
 /**
  * Writes arbitrary bytes atomically via a temporary sibling file and rename.
  */
-export function atomicWriteFile(filePath, data) {
+export function atomicWriteFile(filePath, data, mode) {
   const parent = resolve(filePath, '..');
   mkdirSync(parent, { recursive: true });
   const tmp = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  writeFileSync(tmp, data);
+  writeFileSync(tmp, data, { mode });
   renameSync(tmp, filePath);
 }
 
@@ -114,7 +114,7 @@ export function atomicWriteJson(filePath, value) {
 export function createEmptyState() {
   return {
     version: 1,
-    lastGreenDev: null, secondTries: {},
+    lastGreenDev: null, secondTries: {}, release: { tries: [], promotion: null },
     previews: [],
     jobs: [],
   };
@@ -156,6 +156,7 @@ export function loadState(home) {
   const state = {
     version: 1,
     lastGreenDev: parsed.lastGreenDev ?? null,
+    release: { tries: parsed.release?.tries ?? [], promotion: parsed.release?.promotion ?? null },
     secondTries: parsed.secondTries && typeof parsed.secondTries === 'object' ? parsed.secondTries : {},
     previews: Array.isArray(parsed.previews) ? parsed.previews : [],
     jobs: jobs.slice(0, MAX_JOB_HISTORY),
@@ -169,6 +170,7 @@ export function saveState(home, state) {
   const trimmed = {
     version: 1,
     lastGreenDev: state.lastGreenDev ?? null,
+    release: state.release,
     secondTries: state.secondTries ?? {},
     previews: Array.isArray(state.previews) ? state.previews : [],
     jobs: Array.isArray(state.jobs) ? state.jobs.slice(0, MAX_JOB_HISTORY) : [],
