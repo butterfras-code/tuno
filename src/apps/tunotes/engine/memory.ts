@@ -79,7 +79,7 @@ export class NoteMemory {
         this.beginResponse(now);
         break;
       case 'response':
-        // A stable attack begun in time may finish microphone validation after zero.
+        // A mic or string attack begun in time may finish settling after zero.
         if (pendingAttack === undefined || pendingAttack >= this.deadline || now - pendingAttack > MIC_HOLD_MS + 200) this.phase = 'over';
         break;
       case 'complete': this.nextRound(now); break;

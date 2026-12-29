@@ -139,8 +139,8 @@ Preserve the teaching intent when changing the implementation. Use the IDs in re
 | --- | --- | --- |
 | B01 | Place sharps above naturals and flats below them in note-name input. | The layout shows that sharps raise pitch and flats lower it. A piano layout would lose that cue. |
 | B02 | Require explicit keyboard accidentals. Hold Down and press B for B♭. B alone means B natural. For B♭, B is wrong. For F♯, G♭ is wrong in Note Names. The only exception is B08. | The student must identify the accidental even when the key signature makes it predictable. |
-| B03 | Lifting the fingers is the way to play Open. In solo tuNotes Practice, normal play never requires pressing Open. Keep the Open button and Space shortcut in scored play for anyone who needs them. The fingering warm-up has neither: each open note follows a held one, and having every finger up is enough. | Students practice the physical transition to Open. Pressing something for Open teaches the opposite of what the hand does on the instrument. |
-| B04 | Preserve instrument-specific orientation. Brass valves run 1–2–3 from nearest to farthest. For strings, finger 1 is farthest away under the index finger. | The layout follows the playing hand. A uniform number order could train the wrong movement. |
+| B03 | For winds, lifting the fingers is the way to play Open. On orchestral strings, lift all fingers and activate the chosen string. In solo wind Practice, normal play never requires pressing Open. Keep the Open button and Space shortcut in scored play for anyone who needs them. The wind fingering warm-up has neither: each open note follows a held one, and having every finger up is enough. | Students practice the physical transition to Open. Pressing something for Open teaches the opposite of what the hand does on the instrument. |
+| B04 | Preserve instrument-specific orientation. Brass valves run 1–2–3 from nearest to farthest. For strings, finger 1 follows the left index finger wherever the student puts it. Finger 4 follows the little finger. | The layout follows the playing hand. A uniform number order could train the wrong movement. |
 | B05 | Generate only targets the selected input can distinguish and the student can perform. Apply this throughout the suite. | A student who reads both notes correctly deserves an input that can show the change. |
 | B06 | Keep the rope interaction in Chromatic Tug. | A playful pull can make setup itself a musical experience worth repeating. |
 | B07 | In Rhythm Craft, let students listen, consult help indicators and move accents themselves. | A hint can direct attention while the student still makes the musical decision. |
@@ -169,6 +169,8 @@ This decision draws on [P01](#p01--preserve-productive-struggle), [P03](#p03--fo
 
 ### B03 in detail
 
+**Orchestral strings** — The right hand starts every sound, including an open string. The left hand can prepare a stop or release to open without scoring. Do not submit on release, show a separate Open pad or let Space answer a string by itself. For the same string and anatomical finger, a misplaced stop gets one correction before scoring. The clock keeps running. Accept every supported equivalent first. Keep placement reminders and successful corrections separate from accuracy and adaptive evidence. Show direction cues for the exercise as a whole, so an individual question cannot reveal the answer. Offer a skippable, unscored gesture rehearsal before the first exercise that requires an altered stop. Use the fitted hand and the exercise range to demonstrate the movement. The following lift timing applies to winds.
+
 **Do** — Start a solo Practice round on a fingered note and put a fingered note after every open one, wherever the chosen notes allow it. Count a hand that let go early as Open once the student has had time to read the note. Use the instrument’s chart to decide what is open, including every open string.
 
 **Avoid** — An open note that marks itself right as it appears. Credit for a student who has not been playing, or who left the page, paused or changed input. A fingered note that answers itself because an open alternate exists.
@@ -181,7 +183,9 @@ This decision draws on [P01](#p01--preserve-productive-struggle), [P10](#p10--de
 
 ### B05 in detail
 
-Start each generated fingering sequence with fingers down. Adjacent notes must share no accepted physical shape, including Open, alternate valves, optional strings and slide positions. A trumpet player can play both D4 and G4 with 1 and 3. Asking for one immediately after the other can make a correct answer invisible.
+A player who attacks a string for each note can start open and repeat any playable pitch, including on a single-note range. A string focus narrows the questions while every physically valid alternate remains correct. A selected bass position can change between attacks.
+
+For inputs that submit by holding a shape, start each generated fingering sequence with fingers down. Adjacent notes must share no accepted physical shape, including Open, alternate valves, optional strings and slide positions. A trumpet player can play both D4 and G4 with 1 and 3. Asking for one immediately after the other can make a correct answer invisible.
 
 A microphone hears concert pitch. Keep octaves distinct and compare sounds across spellings and transpositions. A gap in the music alone gives no evidence that the student released a note. Direct buttons can register a fresh press. Retain their spelling, syllable and octave rules.
 

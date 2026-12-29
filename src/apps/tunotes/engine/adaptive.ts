@@ -120,10 +120,10 @@ export function learn(state: AdaptiveState, observation: Observation, preset: Pr
   }
   return { state: next, added };
 }
-/** Review takes precedence over contrasts. All choices exclude the preceding pitch. */
-export function selectAdaptive(state: AdaptiveState, pool: readonly SpelledPitch[], random: () => number): { state: AdaptiveState; pitch: SpelledPitch; kind: 'weighted' | 'focus' | 'review' | 'contrast' } {
+/** Review takes precedence over contrasts. An explicit string attack can repeat a pitch. */
+export function selectAdaptive(state: AdaptiveState, pool: readonly SpelledPitch[], random: () => number, allowRepeat = false): { state: AdaptiveState; pitch: SpelledPitch; kind: 'weighted' | 'focus' | 'review' | 'contrast' } {
   if (!pool.length) throw new Error('Adaptive selection needs a pool.');
-  let candidates = pool.filter(p => pool.length === 1 || pitchLabel(p) !== state.previous);
+  let candidates = pool.filter(p => allowRepeat || pool.length === 1 || pitchLabel(p) !== state.previous);
   let kind: 'weighted' | 'focus' | 'review' | 'contrast' = 'weighted';
   let contrast = state.contrast;
   const review = (state.prompts+1) % 5 === 0;

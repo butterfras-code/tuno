@@ -1,3 +1,4 @@
+import { stringWarmUp } from './string-warm-up.ts';
 import { FingeringWarmUp, type WarmUpLesson } from '../engine/fingering-warm-up.ts';
 import { device, handStage } from '../../../shared/input/hand-stage.ts';
 import { markHandStep, rememberHand } from '../../../shared/input/hand-geometry.ts';
@@ -19,6 +20,7 @@ export function fingeringWarmUp(lesson: WarmUpLesson, options: {
   /** Shown at the end when the student's own notes do not fit these fingerings. */
   other?: { message: string; label: string; go: () => void };
 }) {
+  if (lesson.chart.placements) return stringWarmUp(lesson, options);
   const { chart } = lesson, dog = animatedUno(), paper = el('div', 'warm-up-paper'), actions = el('div');
   const other = el('p', 'warm-up-other', options.other?.message), keep = button(options.other?.label ?? '', () => leave(() => options.other?.go()));
   other.hidden = keep.hidden = !options.other;

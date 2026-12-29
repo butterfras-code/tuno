@@ -111,7 +111,7 @@ The owner extended [B05](../pedagogy.md#b05-in-detail) to every generated sequen
 
 ### Activity audit
 
-Use `sequenceProblem` before starting and `targetChoices` before each draw. Pass the selected chart or concert-to-written offset. An opening must have a successor. Since hand overlap is symmetric, any valid pair remains playable in either direction. Unreachable candidates (for example D5 on the two-octave horn card) cannot enter the sequence. A single sound or mutually overlapping shapes block a continuing round. Never widen a range to make a pair. A detector limit can also remove candidates. The existing mic notice identifies affected ranges.
+Use `sequenceProblem` before starting and `targetChoices` before each draw. Pass the selected chart or concert-to-written offset. For orchestral strings a fresh right-hand attack distinguishes even an exact repeat, so every charted note can open or follow itself. See the [director guide](../validation/orchestral-strings.md). For held shapes an opening must have a successor. Since hand overlap is symmetric, any valid pair remains playable in either direction. Unreachable candidates (for example D5 on the two-octave horn card) cannot enter the sequence. A single sound or mutually overlapping shapes block a continuing round. Never widen a range to make a pair. A detector limit can also remove candidates. The existing mic notice identifies affected ranges.
 
 | Activity | Input | Previous behavior | Corrected behavior | Test coverage |
 |---|---|---|---|---|

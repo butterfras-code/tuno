@@ -1,3 +1,6 @@
+import { discoverStop } from './string-discovery.ts';
+import type { StringAction } from './string-input.ts';
+import { fitStrings, stringSurface } from './string-surface.ts';
 import { markHandControl } from './hand-icon.ts';
 import { handDock } from './hand-dock.ts';
 import { automatic, handStepDone, readFit, type Bounds, type Fit } from './hand-geometry.ts';
@@ -21,13 +24,17 @@ export function createFingeringPanel(node: HTMLElement, options: {
   paused(): boolean;
   locked(): boolean;
   instrument(): string;
-  submit(code: FingeringCode, token: PromptToken): void;
+  submit(code: FingeringCode, token: PromptToken, action?: StringAction): void;
   timing?: FingeringTiming;
   openWait?: OpenWait;
   /** Hold the activity while a hand is being placed. Returns the way back. */
   beforeFit?: () => () => void;
 }) {
-  function reset() { fingers.reset(); policy.cancel(); }
+  let strings: ReturnType<typeof stringSurface> | undefined;
+  function reset() {
+    if (strings) strings.input.reset();
+    else { fingers.reset(); policy.cancel(); }
+  }
   const policy = new FingeringPolicy(options.submit, options.timing, options.openWait);
   let configuration: HandChart | undefined;
   let fingers = fingeringInput([], (code, intentional) => policy.change(code, intentional));
@@ -58,8 +65,20 @@ export function createFingeringPanel(node: HTMLElement, options: {
   // Reaching for the button must not let a held fingering settle into an answer.
   moveButton.addEventListener('pointerdown', reset);
   function startPlacing(resume: () => void, first = false) {
-    if (!configuration || placing || fingers.contact) return resume();
+    if (!configuration || placing || (strings?.input.contact ?? fingers.contact)) return resume();
     reset();
+    if (strings) {
+      placing = fitStrings(configuration, {
+        home: node.closest<HTMLElement>('dialog[open], #home') ?? document.body,
+        first, bounds: () => strings?.bounds,
+        finish() {
+          placing = undefined;
+          invalidate?.(); resume();
+          if ([document.body, strings?.move].includes(document.activeElement as HTMLButtonElement)) focus();
+        },
+      });
+      return;
+    }
     placing = moveHand(configuration, {
       home: node.closest<HTMLElement>('#home') ?? document.body, first, bounds: () => dock.bounds, forget,
       current: b => dock.fit ?? readFit(configuration!,b) ?? earlier(b) ?? automatic(configuration!,b),
@@ -79,10 +98,17 @@ export function createFingeringPanel(node: HTMLElement, options: {
    * skipped or set up with the earlier tools. The activity underneath should already be laid out, so the pads shown are
    * the pads played.
    */
-  function placeFirst(begin: () => void) {
+  let interrupting = false;
+  function placeFirst(begin: () => void, placement?: string) {
+    function tryStop() {
+      if (interrupting || !placement || !configuration || !strings) return false;
+      placing = discoverStop(configuration, placement, node.closest('#home') ?? document.body,
+        () => strings?.bounds, () => { placing = undefined; begin(); });
+      return !!placing;
+    }
     const b = device();
-    if (!configuration || !placing && (handStepDone(configuration,b) || earlier(b))) return false;
-    if (!placing) startPlacing(begin,true);
+    if (!configuration || !placing && (handStepDone(configuration,b) || !strings && earlier(b))) return tryStop();
+    if (!placing) startPlacing(() => { if (!tryStop()) begin(); },true);
     return true;
   }
   /** A side, order or smaller size from the earlier panel tools. */
@@ -95,17 +121,22 @@ export function createFingeringPanel(node: HTMLElement, options: {
   /** The activity is going away or needs the screen. A hand already placed is kept. `quiet` leaves the activity held. */
   function stopPlacing(quiet = false) {
     const now = placing; if (!now) return;
-    placing = undefined; now.close(true,!quiet);
-    if (quiet && !dock.active && configuration) loadLayout();
+    placing = undefined; interrupting = true;
+    try { now.close(true,!quiet); } finally { interrupting = false; }
+    if (quiet && !strings && !dock.active && configuration) loadLayout();
   }
   // Runs before the activity's own pause, so what it pauses is the activity as the student left it.
   const classPause = () => stopPlacing();
   if (options.enabled) window.addEventListener('class-pause', classPause, true);
-  function focus() { (options.paused() ? moveButton : fingers.node.querySelector('button'))?.focus({ preventScroll: true }); }
+  function focus() {
+    const fit = strings?.move ?? moveButton;
+    const pads = strings?.input.node ?? fingers.node;
+    (options.paused() ? fit : pads.querySelector('button'))?.focus({ preventScroll: true });
+  }
   function syncFingeringControls() {
     const locked = options.locked();
     const suspended = options.paused();
-    fingers.enable(options.active() && !suspended && !(locked && options.disableFingeringWhenLocked));
+    (strings?.input ?? fingers).enable(options.active() && !suspended && !(locked && options.disableFingeringWhenLocked));
     open.disabled = locked || suspended;
   }
   type Position = 'left' | 'bottom' | 'right';
@@ -192,7 +223,7 @@ export function createFingeringPanel(node: HTMLElement, options: {
     } catch { /* Session-only preferences. */ }
   }
   const orientationChanged = () => {
-    if (fingeringPanel.hidden || dock.active || fingers.contact) return;
+    if (strings || fingeringPanel.hidden || dock.active || fingers.contact) return;
     loadLayout();
   };
   if (options.enabled) orientation.addEventListener('change', orientationChanged);
@@ -201,8 +232,18 @@ export function createFingeringPanel(node: HTMLElement, options: {
 
   function configure(config?: HandChart) {
     if (configuration !== config) {
-      stopPlacing(true); dock.clear(); arrangement.dispose(); configuration = config;
-      const previous = fingers.node;
+      stopPlacing(true); dock.clear(); arrangement.dispose(); reset();
+      const previous = strings?.input.node ?? fingers.node;
+      strings?.input.dispose();
+      strings = undefined;
+      configuration = config;
+      if (config?.placements) fingeringActions.remove();
+      else if (!fingeringActions.parentElement) fingeringPanel.append(fingeringActions);
+      if (config?.placements) {
+        strings = stringSurface(config, options.submit, () => startPlacing(options.beforeFit?.() ?? (() => {})), () => invalidate?.());
+        previous.replaceWith(strings.input.node);
+        return;
+      }
       fingers = fingeringInput(config?.fingers ?? [], (code, intentional) => {
         policy.change(code,intentional);
         side.textContent = fingerHeld(code, 'leftThumb') ? 'B♭ side — trigger held' : 'F side';
@@ -226,6 +267,12 @@ export function createFingeringPanel(node: HTMLElement, options: {
     /** `keepEarlier` also honors a side or order from the older panel tools. */
     dock(bounds?: Bounds, schedule?: () => void, keepEarlier = false) {
       invalidate = schedule;
+      if (strings) {
+        const result = strings.dock(options.active() ? bounds : undefined);
+        if (result) node.dataset.gripPosition = result.edge;
+        placing?.refit();
+        return result;
+      }
       if (bounds && schedule && configuration && options.active()) {
         if (!fingers.contact && activeScaleKey !== scaleKey()) loadLayout();
         const result = dock.layout(configuration,fingers,bounds,keepEarlier ? earlier(bounds) : undefined);
@@ -240,17 +287,26 @@ export function createFingeringPanel(node: HTMLElement, options: {
     fit() { startPlacing(() => {}); },
     /** The round behind the hand screen is gone. */
     stopPlacing() { stopPlacing(true); },
-    update: policy.update.bind(policy),
-    get attackStart() { return policy.attackStart; },
+    update(...args: Parameters<FingeringPolicy['update']>) {
+      if (strings) strings.input.update(args[0], args[1]);
+      else policy.update(...args);
+    },
+    stringPreview(string: string) { return strings?.input.preview(string); },
+    observeStrings(callback: () => void) { strings?.input.observe(callback); },
+    stringDirection(placement: string) { return strings?.direction(placement); },
+    stringExercise(placements: readonly string[]) { strings?.exercise(placements); },
+    get stringActions() { return strings?.input.actions; },
+    get attackStart() { return strings ? strings.input.attackStart : policy.attackStart; },
     sync() {
       const active = options.active();
       fingeringPanel.hidden = !active;
       if (!active) stopPlacing(true);
-      else if (!dock.active && !fingers.contact && activeScaleKey !== scaleKey()) loadLayout();
+      else if (!strings && !dock.active && !fingers.contact && activeScaleKey !== scaleKey()) loadLayout();
       syncFingeringControls();
     },
     focus,
     keydown(event: KeyboardEvent) {
+      if (strings) return strings.input.keydown(event);
       // Space is the flashcard Open action even when a valve has focus.
       // Leave unrelated buttons (Pause, Finish, etc.) their native activation.
       const button = event.target instanceof HTMLElement ? event.target.closest('button') : null;
@@ -261,9 +317,9 @@ export function createFingeringPanel(node: HTMLElement, options: {
       }
       return fingers.keydown(event);
     },
-    keyup(event: KeyboardEvent) { fingers.keyup(event); },
+    keyup(event: KeyboardEvent) { (strings?.input ?? fingers).keyup(event); },
     dispose() {
-      stopPlacing(true); invalidate = undefined; dock.clear(); reset(); arrangement.dispose();
+      stopPlacing(true); invalidate = undefined; dock.clear(); reset(); strings?.input.dispose(); arrangement.dispose();
       window.removeEventListener('class-pause', classPause, true);
       orientation.removeEventListener('change', orientationChanged);
     },

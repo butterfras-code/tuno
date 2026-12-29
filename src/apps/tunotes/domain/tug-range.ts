@@ -1,3 +1,5 @@
+import { fingeringFor } from './fingering.ts';
+import { onString } from './string-practice.ts';
 import {
   chromatic,
   diatonic,
@@ -188,4 +190,13 @@ export function defaultMethod(p: Preset) {
     practiceInstruments.find((i) => i.instrument && i.instrument === p.instrument && available.has(i.value))?.value ??
     'names'
   );
+}
+
+/** Start on the chosen open string. Keep as much of its Big 5 as this position covers. */
+export function stringRange(instrument: string, string: string) {
+  const base = presets.find(p => p.instrument === instrument && p.id.includes('-starter') && p.range[0][0] === string);
+  const chart = fingeringFor(instrument);
+  if (!base || !chart?.strings?.includes(string)) throw Error('Choose a string on this instrument.');
+  const end = base.pool.findIndex(p => !onString(chart, p, string));
+  return end < 0 ? base : normalizePreset(rangeSource(base, { ...bounds(base), size: end }));
 }

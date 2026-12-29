@@ -11,7 +11,8 @@ import { fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
 import { chromatic, parsePitch, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { fingerprint, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
-import { parseFingering } from '../src/shared/input/fingering-code.ts';
+import { placementKey, stringKeys } from '../src/shared/input/string-input.ts';
+import { stringStop } from '../src/shared/input/fingering-code.ts';
 
 // Each part can run alone: node scripts/notes-playability-browser-check.mjs strings
 const only = process.argv[2];
@@ -65,27 +66,26 @@ async function changeInput(page, name) {
   await button(page, name).click();
 }
 async function strings() {
-  for (const [instrument, added] of [['violin', 'B4'], ['cello', 'B3']]) {
+  for (const [instrument, added] of [['violin', 'C♯4'], ['cello', 'C♯3']]) {
     const preset = presets.find(p => p.id === instrument + '-starter'), chart = fingeringFor(instrument);
     const page = await open({ 'tunotes:data:v1': JSON.stringify(returning(preset, chart)),
       'tunotes:input-method': 'instrument', 'tunotes:input-instrument': instrument, 'tunotes:fingering-tip-dismissed': 'true' });
     await begin(page);
     const entry = page.locator('.practice-play .note-entry');
     assert.equal(await entry.getAttribute('data-input-method'), 'fingering', `${instrument} starts with its fingerings`);
-    const keys = Object.fromEntries(chart.fingers.map(f => [f.position, f.key]));
     while (await attempts(page) < 20) {
       const before = await attempts(page);
-      const { fingers } = parseFingering(chart.pitches[midi(await printedNote(page))][0]);
-      const held = Object.keys(keys).filter(position => fingers[position].length).map(position => keys[position]);
-      if (!held.length) await page.keyboard.press('Space');
+      const { string, placement } = stringStop(chart.pitches[midi(await printedNote(page))][0]);
+      const held = placement === '0' ? [] : [placementKey(placement)];
       for (const key of held) await page.keyboard.down(key);
+      await page.keyboard.press(stringKeys[chart.strings.indexOf(string)]);
       await page.waitForFunction(n => Number(/\/ (\d+) attempts/.exec(document.querySelector('#practice-counts').textContent)[1]) > n, before);
       if (await attempts(page) === 20) await reviewScreenshot(page, { path: `${output}/${instrument}-after-20.png` });
       for (const key of held) await page.keyboard.up(key);
     }
     assert.equal(await correct(page), await attempts(page));
     assert.equal(await entry.getAttribute('data-input-method'), 'fingering', `${instrument} keeps its fingerings after a note is added`);
-    assert.match(await page.locator('.answer-feedback').textContent(), new RegExp(`added a higher ${added[0]}!`));
+    assert.match(await page.locator('.answer-feedback').textContent(), new RegExp(`added a lower ${added.slice(0,-1)}!`));
     await page.context().close();
   }
   // Progress saved while the piano keys were showing holds C♯4. Changing to Violin during the round still works.
@@ -93,12 +93,19 @@ async function strings() {
   const page = await open({ 'tunotes:data:v1': JSON.stringify(returning(preset, fingeringFor('violin'), 1)),
     'tunotes:input-method': 'names', 'tunotes:input-instrument': 'violin', 'tunotes:fingering-tip-dismissed': 'true' });
   await begin(page);
+  const pending = await printedNote(page);
   await changeInput(page, 'Choose instrument: Violin');
   const violin = page.getByRole('dialog', { name: 'Choose instrument', exact: true }).locator('[data-instrument="violin"]');
   assert.equal(await violin.isEnabled(), true, 'Violin stays available with C♯4 in the saved range');
   await violin.click();
   assert.equal(await page.locator('.practice-play .note-entry').getAttribute('data-input-method'), 'fingering');
-  assert.notEqual(await printedNote(page), 'C♯4');
+  assert.equal(await printedNote(page), pending, 'the newly playable question survives the switch');
+  const chart = fingeringFor('violin');
+  const { string, placement } = stringStop(chart.pitches[midi(pending)][0]);
+  if (placement !== '0') await page.keyboard.down(placementKey(placement));
+  await page.keyboard.press(stringKeys[chart.strings.indexOf(string)]);
+  await page.waitForFunction(() => document.querySelector('#practice-counts').textContent.startsWith('1 correct'));
+  if (placement !== '0') await page.keyboard.up(placementKey(placement));
   await page.context().close();
 }
 /** Sounds one MIDI note, or silence, into the microphone. */

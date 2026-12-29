@@ -115,3 +115,8 @@ html body #home.game-stand.game-stand.game-stand {
   &[data-wide][data-fold] .relay-play > div:first-child:not([hidden]) { grid-template: 'players bar' auto 'stage stage' minmax(60px,1fr) 'message entry' auto / minmax(0,1fr) auto; }
   &[data-wide][data-fold] .relay-players { border: 0; }
 }
+
+html body #home.game-stand.game-stand.game-stand[data-string-region] {
+  padding-top: var(--reserve-top);
+  > .app-header { display: none; }
+}

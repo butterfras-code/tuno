@@ -32,6 +32,8 @@ export function fingerLayout(count: number, thumb?: ThumbPlacement) {
 }
 
 export interface HandChart {
+  readonly strings?: readonly string[];
+  readonly placements?: readonly string[];
   readonly thumb?: ThumbPlacement;
   readonly instrument: string;
   readonly hand?: 'left' | 'right';

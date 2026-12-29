@@ -1,45 +1,94 @@
-import { binaryFingering } from '../../../shared/input/fingering-code.ts';
-import type { FingerName, FingeringCode } from '../../../shared/input/fingering-code.ts';
+import type { FingerName } from '../../../shared/input/fingering-code.ts';
 import type { FingeringConfiguration } from './fingering.ts';
+import { chromatic, parsePitch } from './notation.ts';
 
-// Left index through little finger. Lower fingers may remain on the string;
-// the highest held finger determines the stopped note. Right-hand controls remain inactive.
+// One row per stop, written pitches from lowest string to highest. The open
+// row also names the four strings. Sources and limits in docs/validation/orchestral-strings.md.
+type Notes = [string, string, string, string];
+type Stop = `${1 | 2 | 3 | 4}${'' | '-' | '+'}`;
+type BassStop = `${1 | 2 | 4}@${'half' | 'first'}`;
+type Table<T extends string = Stop> = readonly [['0', ...Notes], ...[T, ...Notes][]];
+const violin: Table = [
+  ['0',  'G3',  'D4',  'A4',  'E5'],
+  ['1-', 'Ab3', 'Eb4', 'Bb4', 'F5'],
+  ['1',  'A3',  'E4',  'B4',  'F#5'],
+  ['2-', 'Bb3', 'F4',  'C5',  'G5'],
+  ['2',  'B3',  'F#4', 'C#5', 'G#5'],
+  ['3',  'C4',  'G4',  'D5',  'A5'],
+  ['3+', 'C#4', 'G#4', 'D#5', 'A#5'],
+  ['4-', 'Db4', 'Ab4', 'Eb5', 'Bb5'],
+  ['4',  'D4',  'A4',  'E5',  'B5'],
+  ['4+', 'Eb4', 'Bb4', 'F5',  'C6'],
+];
+const viola: Table = [
+  ['0',  'C3',  'G3',  'D4',  'A4'],
+  ['1-', 'Db3', 'Ab3', 'Eb4', 'Bb4'],
+  ['1',  'D3',  'A3',  'E4',  'B4'],
+  ['2-', 'Eb3', 'Bb3', 'F4',  'C5'],
+  ['2',  'E3',  'B3',  'F#4', 'C#5'],
+  ['3',  'F3',  'C4',  'G4',  'D5'],
+  ['3+', 'F#3', 'C#4', 'G#4', 'D#5'],
+  ['4-', 'Gb3', 'Db4', 'Ab4', 'Eb5'],
+  ['4',  'G3',  'D4',  'A4',  'E5'],
+  ['4+', 'Ab3', 'Eb4', 'Bb4', 'F5'],
+];
+// Back extension moves 1. Forward extension moves 2, 3 and 4 as a group.
+const cello: Table = [
+  ['0',  'C2',  'G2',  'D3',  'A3'],
+  ['1-', 'Db2', 'Ab2', 'Eb3', 'Bb3'],
+  ['1',  'D2',  'A2',  'E3',  'B3'],
+  ['2',  'Eb2', 'Bb2', 'F3',  'C4'],
+  ['2+', 'E2',  'B2',  'F#3', 'C#4'],
+  ['3',  'E2',  'B2',  'F#3', 'C#4'],
+  ['3+', 'F2',  'C3',  'G3',  'D4'],
+  ['4',  'F2',  'C3',  'G3',  'D4'],
+  ['4+', 'F#2', 'C#3', 'G#3', 'D#4'],
+];
+// Simandl 1–2–4. Open strings sound an octave below this written row.
+const bass: Table<BassStop> = [
+  ['0',       'E2',  'A2',  'D3',  'G3'],
+  ['1@first', 'F#2', 'B2',  'E3',  'A3'],
+  ['2@first', 'G2',  'C3',  'F3',  'Bb3'],
+  ['4@first', 'G#2', 'C#3', 'F#3', 'B3'],
+  ['1@half',  'F2',  'Bb2', 'Eb3', 'Ab3'],
+  ['2@half',  'F#2', 'B2',  'E3',  'A3'],
+  ['4@half',  'G2',  'C3',  'F3',  'Bb3'],
+];
+
 const positions: readonly FingerName[] = ['leftIndex', 'leftMiddle', 'leftRing', 'leftLittle'];
 const fingers = ['f','d','s','a'].map((key, position) => ({
   position: positions[position]!, key, label: String(position + 1), accessibleLabel: `Finger ${position + 1}`,
 }));
-function codes(finger: number): FingeringCode[] {
-  if (!finger) return ['00000|00000'];
-  return Array.from({length: 2 ** (finger - 1)}, (_, lower) =>
-    binaryFingering(positions.filter((_, i) => i === finger - 1 || i < finger - 1 && Boolean(lower & (1 << i)))));
-}
-/** The five diatonic notes above each open string in the existing Big 5 presets.
- * Violin/viola: first-position 0–1–2–3–4, also accepting the next open string.
- * Violin prefers open strings; fourth-finger choices remain accepted alternatives.
- * Cello: 0–1–3–4–0; highest A-string E uses a shift (finger 1).
- * Bass: written octaves, 0–1–4–0–1; highest G-string C/D use shifted 1/4.
- * Sources and the deliberate absence of string/position selection are documented
- * in docs/validation/tunotes-fingering.md.
- */
-function chart(instrument: string, opens: number[], pattern: number[], top: number[]): FingeringConfiguration {
-  const pitches: Record<number, FingeringCode[]> = {};
-  opens.forEach((open, index) => {
-    [0,2,4,5,7].forEach((offset, degree) => {
-      const finger = (index === opens.length - 1 ? top : pattern)[degree]!;
-      const pitch = open + offset;
-      pitches[pitch] = [...new Set([...(pitches[pitch] ?? []), ...codes(finger)])];
+
+function chart(instrument: string, table: Table<Stop | BassStop>): FingeringConfiguration {
+  const strings = table[0].slice(1).map(note => parsePitch(note).letter);
+  const placements = new Set<string>();
+  const pitches: Record<number, string[]> = {};
+  for (const [stop, ...row] of table) {
+    if (stop !== '0') placements.add(stop.split('@')[0]!);
+    row.forEach((name, i) => {
+      const pitch = chromatic(parsePitch(name));
+      (pitches[pitch] ??= []).push(`${strings[i]}:${stop}`);
     });
-  });
-  if (instrument === 'violin') {
-    for (const open of opens) {
-      pitches[open] = [...new Set([...codes(0), ...pitches[open]!])];
-    }
   }
-  return {instrument, fingers, pitches, hand: 'left', control: 'finger'};
+  return { instrument, strings, placements: [...placements], fingers, pitches, hand: 'left', control: 'finger' };
 }
+
 export const stringFingerings = [
-  chart('violin', [55,62,69,76], [0,1,2,3,4], [0,1,2,3,4]),
-  chart('viola', [48,55,62,69], [0,1,2,3,4], [0,1,2,3,4]),
-  chart('cello', [36,43,50,57], [0,1,3,4,0], [0,1,3,4,1]),
-  chart('double-bass', [40,45,50,55], [0,1,4,0,1], [0,1,4,1,4]),
+  chart('violin', violin), chart('viola', viola), chart('cello', cello), chart('double-bass', bass),
 ] as const;
+
+const indexes = new WeakMap<FingeringConfiguration, Map<string, number>>();
+/** Written MIDI for one complete attack, or undefined outside this chart. */
+export function stringPitch(chart: FingeringConfiguration, code: string): number | undefined {
+  if (!chart.placements) return;
+  let index = indexes.get(chart);
+  if (!index) {
+    index = new Map();
+    for (const [pitch, choices] of Object.entries(chart.pitches)) {
+      for (const choice of choices) index.set(choice, Number(pitch));
+    }
+    indexes.set(chart, index);
+  }
+  return index.get(code);
+}

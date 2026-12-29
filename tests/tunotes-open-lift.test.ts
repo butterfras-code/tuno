@@ -11,11 +11,14 @@ import type { AutoSettings } from '../src/apps/tunotes/engine/auto-every.ts';
 import { trickyRun } from '../src/apps/tunotes/engine/next-round.ts';
 import { Challenge, defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { OPEN_READ_MS, Practice, type ContinueAfter } from '../src/apps/tunotes/engine/practice.ts';
-import { isOpenFingering } from '../src/shared/input/fingering-code.ts';
-import { FINGERING_SETTLE_MS, FingeringPolicy } from '../src/shared/input/fingering-policy.ts';
+import { StringGestures } from '../src/shared/input/string-input.ts';
+import { isOpenFingering, stringStop } from '../src/shared/input/fingering-code.ts';
+import { FINGERING_SETTLE_MS, FingeringPolicy, type PromptToken } from '../src/shared/input/fingering-policy.ts';
 import { seeded, selection } from './musical-model-support.ts';
 
-const players = inputInstruments.flatMap(item => item.instrument ? [{ ...item, sets: presets.filter(p => p.instrument === item.instrument) }] : []);
+const players = inputInstruments.flatMap(item => item.instrument ? [{ ...item, sets: presets.filter(p => p.instrument === item.instrument && !instrumentAvailability(item, p).disabled) }] : []);
+const strings = players.filter(item => instrumentAvailability(item, item.sets[0]!).chart?.placements);
+const winds = players.filter(item => !strings.includes(item));
 const primary = (chart: FingeringConfiguration, pitch: SpelledPitch) => chart.pitches[chromatic(pitch)]![0]!;
 const paces: { name: string; pace: ContinueAfter; auto?: AutoSettings }[] = [
   { name: 'Normal', pace: 'instant' }, { name: 'Correct Only', pace: 'correct' },
@@ -37,17 +40,20 @@ function round(t: TestContext, preset: Preset, chart: FingeringConfiguration, { 
   const sync = () => session.advanceAuto(note, note);
   const render = () => {
     if (prompt !== session.prompt) { prompt = session.prompt; shown = now; seen.push(session.pitch); }
-    if (options.input?.() !== false) policy.update(session.inputToken, !session.inputOpen, isOpen(chart, session.inputPitch), session.earlyNext);
+    if (chart.placements) attacks.update(session.inputToken, !session.inputOpen);
+    else if (options.input?.() !== false) policy.update(session.inputToken, !session.inputOpen, isOpen(chart, session.inputPitch), session.earlyNext);
   };
-  const policy = new FingeringPolicy((code, token) => {
+  function submit(code: string, token: PromptToken) {
     sync();
     if (session.queueAutoAnswer(token, { kind: 'fingering', code, instrument: chart.instrument })) return;
     if (!session.answer(token, { kind: 'fingering', code, instrument: chart.instrument })) return;
     if (session.state !== 'feedback') return;
     note(); session.advance(session.token); render();
-  }, undefined, hand => session.openWait(hand));
+  }
+  const attacks = new StringGestures(submit);
+  const policy = new FingeringPolicy(submit, undefined, hand => session.openWait(hand));
   render();
-  return { session, policy, log, seen, get now() { return now; }, get visible() { return now - shown; },
+  return { session, policy, attacks, log, seen, get now() { return now; }, get visible() { return now - shown; },
     run(ms: number, each = () => {}) {
       for (const end = now + ms; now < end;) {
         now += 25; t.mock.timers.tick(25);
@@ -74,7 +80,7 @@ function play(game: Round, chart: FingeringConfiguration, notes: number, { react
   }
 }
 
-for (const { label, instrument, valves, sets } of players) {
+for (const { label, instrument, valves, sets } of winds) {
   test(`${label}: a round starts with fingers down and never asks for two open notes in a row`, () => {
     assert.ok(sets.length);
     for (const preset of sets) for (const adaptive of [false, true]) for (const pace of paces) for (let seed = 1; seed <= 4; seed++) {
@@ -86,7 +92,6 @@ for (const { label, instrument, valves, sets } of players) {
         inputFingering: () => chart, ...(adaptive ? { learning: { algorithmVersion: 1, expansionCount: seed % 2 ? 0 : 8 } } : {}) });
       const context = `${preset.id} ${pace.name} adaptive=${adaptive} seed=${seed}`;
       assert.ok(!isOpen(chart, session.pitch), `${context} starts open`);
-      // Strings turn off fingering input when adaptation leaves their chart.
       const covered = (pitch: SpelledPitch) => Boolean(chart.pitches[chromatic(pitch)]);
       for (let i = 0; i < 60 && covered(session.pitch) && (!session.nextPreview || covered(session.nextPreview)); i++) {
         const previous = session.pitch;
@@ -220,10 +225,9 @@ test('Auto Every waits for three quarters of an open note, and a press cancels i
   }
 });
 
-test('an all-Open range cannot sustain a sequence, even with explicit Open available', t => {
-  for (const pace of [normal, correct, whole]) for (const notes of ['C4', 'C4 G4', 'G3 D4 A4 E5']) {
-    const chart = notes.startsWith('G3') ? instrumentAvailability(inputInstruments[0], selection(notes)).chart! : trumpetFingering;
-    assert.throws(() => round(t, selection(notes), chart, pace), /no fingering in common/);
+test('an all-Open wind range cannot sustain a sequence, even with explicit Open available', t => {
+  for (const pace of [normal, correct, whole]) for (const notes of ['C4', 'C4 G4']) {
+    assert.throws(() => round(t, selection(notes), trumpetFingering, pace), /no fingering in common/);
   }
 });
 
@@ -251,10 +255,10 @@ test('a note that can be open or fingered accepts both, and an open alternate al
   assert.equal(high.log.length, answered);
 });
 
-test('every open string counts, including where viola lists fourth finger first', () => {
+test('open strings stay identifiable alongside stopped alternatives', () => {
   for (const [value, opens, fingered] of [
     ['violin', 'G3 D4 A4 E5', 'A3 B5'], ['viola', 'C3 G3 D4 A4', 'D3 E5'],
-    ['cello', 'C2 G2 D3 A3', 'D2 E4'], ['double-bass', 'E2 A2 D3 G3', 'F#2 D4'],
+    ['cello', 'C2 G2 D3 A3', 'D2 D4'], ['double-bass', 'E2 A2 D3 G3', 'F#2 B3'],
     ['trumpet-bb', 'C4 G4 C5 E5 G5 C6', 'D4 A5'], ['horn-f', 'C4 G4', 'F4 C5 E5'],
   ]) {
     const { chart } = instrumentAvailability(inputInstruments.find(item => item.value === value)!, c);
@@ -263,16 +267,42 @@ test('every open string counts, including where viola lists fourth finger first'
   }
 });
 
-test('viola keeps fingered notes between open strings that share a listed fingering', () => {
-  const viola = instrumentAvailability(inputInstruments.find(item => item.value === 'viola')!, selection('D4 A4 E4')).chart!;
-  for (const adaptive of [false, true]) {
-    const session = new Practice(selection('D4 A4 E4'), false, () => 0, seeded(), { continueAfter: 'instant', adaptive, liftForOpen: true, inputFingering: () => viola });
-    for (let i = 0; i < 40; i++) {
-      assert.equal(isOpen(viola, session.pitch), i % 2 === 1);
-      session.answer(session.token, session.pitch); session.advance(session.token);
+function playStrings(game: Round, chart: FingeringConfiguration, notes: number) {
+  const { session, attacks } = game;
+  for (let i = 0; i < notes; i++) {
+    for (let wait = 0; session.countingIn || session.state === 'feedback'; wait += 25) {
+      assert.ok(wait < 5000, 'the next card should be ready');
+      game.run(25);
     }
+    const stop = stringStop(primary(chart, session.pitch))!;
+    attacks.down('finger', stop.finger ? stop.placement : '1');
+    if (!stop.finger) attacks.up('finger');
+    game.run(session.auto ? 50 : OPEN_READ_MS + FINGERING_SETTLE_MS);
+    assert.equal(session.attempts, i, 'preparing or lifting the hand cannot answer');
+    if (stop.position === 'half' || stop.position === 'first') attacks.position = stop.position;
+    attacks.down('attack', stop.string);
+    attacks.up('attack');
+    attacks.up('finger');
+    game.run(150);
+    assert.equal(session.correct, i + 1, chart.instrument + ' ' + session.continueAfter);
   }
-});
+}
+
+for (const { sets, ...item } of strings) {
+  test(`${item.label}: open and stopped notes need fresh attacks through every pace`, t => {
+    for (const preset of sets) {
+      const { chart } = instrumentAvailability(item, preset);
+      const open = preset.pool.find(p => isOpen(chart!, p))!;
+      const repeated = selection(pitchLabel(open), { instrument: item.instrument });
+      const canAnswer = (pitch: SpelledPitch) => Boolean(chart!.pitches[chromatic(pitch)]);
+      for (const pace of paces) for (const source of [repeated, preset]) {
+        const game = round(t, source, chart!, pace, { adaptive: source === preset, canAnswer, expansionCount: 8 });
+        playStrings(game, chart!, 20);
+        assert.ok(game.seen.every(canAnswer));
+      }
+    }
+  });
+}
 
 test('notes stay evenly shared', () => {
   for (const { sets, ...item } of players) for (const preset of sets) {
@@ -308,24 +338,24 @@ test('Challenge starts fingered without inheriting automatic Open credit', t => 
   assert.equal(old.log.length, answered);
 });
 
-test('a note replaced after a change of input is fingered, since no answer is held', () => {
-  const viola = instrumentAvailability(inputInstruments.find(item => item.value === 'viola')!, c).chart!;
+test('changing to bass replaces out-of-position notes with playable attacks', () => {
+  const bass = instrumentAvailability(inputInstruments.find(item => item.value === 'double-bass')!, c).chart!;
   let replaced = 0;
   for (let seed = 1; seed <= 200; seed++) {
     let on = false;
-    const covered = (pitch: SpelledPitch) => !on || Boolean(viola.pitches[chromatic(pitch)]);
-    const session = new Practice(presets.find(p => p.id === 'viola-starter')!, false, () => 0, seeded(seed * 7919), { continueAfter: 'instant', adaptive: true, liftForOpen: true,
-      canAnswer: covered, inputFingering: () => on ? viola : undefined, learning: { algorithmVersion: 1, expansionCount: 8 } });
+    const covered = (pitch: SpelledPitch) => !on || Boolean(bass.pitches[chromatic(pitch)]);
+    const session = new Practice(presets.find(p => p.id === 'double-bass-starter')!, false, () => 0, seeded(seed * 7919), { continueAfter: 'instant', adaptive: true, liftForOpen: true,
+      canAnswer: covered, inputFingering: () => on ? bass : undefined, learning: { algorithmVersion: 1, expansionCount: 8 } });
     on = true;
     if (covered(session.pitch)) continue;
     replaced++; session.keepAnswerable();
-    assert.ok(covered(session.pitch) && !isOpen(viola, session.pitch), pitchLabel(session.pitch));
+    assert.ok(covered(session.pitch), pitchLabel(session.pitch));
   }
   assert.ok(replaced);
 });
 
 test('notes that adaptive practice adds are played by lifting too', t => {
-  for (const { sets, ...item } of players) {
+  for (const { sets, ...item } of winds) {
     const preset = sets[0]!, { chart } = instrumentAvailability(item as (typeof inputInstruments)[number], preset);
     const canAnswer = (pitch: SpelledPitch) => Boolean(chart!.pitches[chromatic(pitch)]);
     for (const pace of paces.slice(0, 3)) {
@@ -338,14 +368,17 @@ test('notes that adaptive practice adds are played by lifting too', t => {
   }
 });
 
-test('a short run on slipped notes is played by lifting, and a finished round takes no answer', t => {
+test('a short run on slipped notes uses the same input, and a finished round takes no answer', t => {
   for (const { sets, ...item } of players) for (const preset of [sets[0]!, sets.at(-1)!]) for (const slipped of preset.pool) {
     const { chart } = instrumentAvailability(item as (typeof inputInstruments)[number], preset);
     const run = trickyRun(preset, preset.pool, { missed: pitch => pitchLabel(pitch) === pitchLabel(slipped) ? 2 : 0 } as Parameters<typeof trickyRun>[2], { chart });
     if (!run) continue;
     const game = round(t, run, chart!, normal);
-    if (run.pool.some(pitch => !isOpen(chart!, pitch))) assert.ok(!isOpen(chart!, game.session.pitch));
-    play(game, chart!, 12);
+    if (chart!.placements) playStrings(game, chart!, 12);
+    else {
+      if (run.pool.some(pitch => !isOpen(chart!, pitch))) assert.ok(!isOpen(chart!, game.session.pitch));
+      play(game, chart!, 12);
+    }
     assert.ok(game.log.every(entry => entry.correct));
   }
   const game = round(t, c, trumpetFingering, correct);

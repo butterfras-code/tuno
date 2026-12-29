@@ -32,10 +32,16 @@ export function serializeFingering(state: FingeringState): FingeringCode {
   if (state.string !== undefined && !/^[A-Za-z0-9]$/.test(state.string)) throw new Error('Invalid string ID.');
   return tokens.slice(0, 5).join('') + '|' + tokens.slice(5).join('') + (state.string === undefined ? '' : `|${state.string}`);
 }
-export function canonicalFingering(code: string) { return serializeFingering(parseFingering(code)); }
-export function validFingering(code: string) { try { parseFingering(code); return true; } catch { return false; } }
-export function handCode(code: string) { const {fingers} = parseFingering(code); return serializeFingering({fingers}); }
-export function isOpenFingering(code: string) { return handCode(code) === OPEN_FINGERING; }
+/** A stopped bass note includes its hand position. Open strings have no position. */
+export function stringStop(code: string) {
+  const match = /^([A-G]):(0|[1-4][+-]?)(?:@(half|first))?$/.exec(code);
+  if (!match || match[2] === '0' && match[3]) return;
+  return { string: match[1]!, placement: match[2]!, finger: Number(match[2]![0]), position: match[3] };
+}
+export function canonicalFingering(code: string) { return stringStop(code) ? code : serializeFingering(parseFingering(code)); }
+export function validFingering(code: string) { try { canonicalFingering(code); return true; } catch { return false; } }
+export function handCode(code: string) { if (stringStop(code)) return code; const {fingers} = parseFingering(code); return serializeFingering({fingers}); }
+export function isOpenFingering(code: string) { return stringStop(code)?.finger === 0 || handCode(code) === OPEN_FINGERING; }
 export function fingerHeld(code: string, finger: FingerName) { return parseFingering(code).fingers[finger].includes('1'); }
 export function binaryFingering(held: Iterable<FingerName>): FingeringCode {
   const names = new Set(held);

@@ -1,3 +1,5 @@
+import { placementKey, stringKeys } from '../../../shared/input/string-input.ts';
+import { requiredPlacement, exercisePlacements, onString, placementName, positionName, StringCoach, type StringEvidence } from '../domain/string-practice.ts';
 import { trombone, type SlideLayouts } from './trombone.ts';
 import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
 import { movableReady, referenceDo, degreeAnswer, pitchSyllable, degreeOf, type DoSystem } from '../domain/solfege.ts';
@@ -50,7 +52,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   concurrentPointers?: boolean;
   submitOnPress?: boolean;
   fingeringTiming?: FingeringTiming;
-  /** Solo Practice counts every open string and lets an open hand answer. */
+  /** Wind players can lift to answer in solo Practice. */
   liftForOpen?: () => boolean;
   openWait?: OpenWait;
   fingering?: boolean;
@@ -68,6 +70,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   question?: () => readonly SpelledPitch[];
   beforeFit?: () => () => void;
   onMethodChange?: () => void;
+  onStringAttack?: (evidence: StringEvidence) => void;
+  /** Correct Only and Yard Guard can re-open the same question after scoring a miss. */
+  retainedQuestion?: () => number | undefined;
+  /** An unanswered Auto Every note has priority during the lookahead window. */
+  priorityQuestion?: () => { pitch: SpelledPitch; token: PromptToken } | undefined;
   guidance: () => boolean;
   showKeySignature: () => boolean | undefined;
   disableGuidance: () => void;
@@ -242,11 +249,43 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const sliding = () => selectedInstrument.value === 'trombone' && method === 'fingering';
   const slide = options.slidePractice ? trombone((code,token) => accept({kind:'fingering',instrument:'trombone',code},token),options.slidePractice.layouts,options.beforeFit) : undefined;
   const panel = () => sliding() && slide ? slide : hand;
+  const coach = new StringCoach();
+  const correction = el('p', 'string-correction');
+  correction.hidden = true;
+  correction.setAttribute('role', 'status');
+  const focusLabel = el('span', 'string-focus');
+  let focusString: string | undefined;
+  let focusInstrument: string | undefined;
+  const focused = () => selectedInstrument.instrument === focusInstrument ? focusString : undefined;
   const hand = createFingeringPanel(node, {
     beforeFit: options.beforeFit, enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
     active: () => supported && method === 'fingering' && !sliding(), paused: () => inputPaused,
     locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
-    submit: (code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token),
+    submit(code, token, action) {
+      const pitch = options.currentPitch?.();
+      if (pitch && configuration?.placements && configuration.strings) {
+        const priority = options.priorityQuestion?.();
+        // A correct attack for the still-visible note belongs to it, including a successful retry.
+        const current = priority && configuration.pitches[chromatic(priority.pitch)]?.includes(code) ? priority : undefined;
+        const question = current?.token ?? { session: token.session, prompt: options.retainedQuestion?.() ?? token.prompt };
+        const target = coach.correction(question, configuration, current?.pitch ?? pitch, code, options.onStringAttack);
+        if (target) {
+          const key = placementKey(target.placement).toUpperCase();
+          const attack = stringKeys[configuration.strings.indexOf(target.string)]!.toUpperCase();
+          const position = positionName(target);
+          correction.hidden = false;
+          const verb = action === 'sticky' ? 'Select ' : 'Hold ';
+          const label = placementName(target.placement);
+          const direction = target.placement.length > 1 && hand.stringDirection(target.placement);
+          const spot = (direction ? direction + ' ' : '') + target.finger;
+          correction.textContent = position + (action === 'keys' ? label + ' (' + key + '), then ' + target.string + ' (' + attack + ').'
+            : label + '. ' + verb + spot + ', tap ' + target.string + '.');
+          return;
+        }
+      }
+      correction.hidden = true;
+      accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token);
+    },
     timing: options.fingeringTiming, openWait: options.openWait,
   });
   const keyboard = keyboardAnswers(accept);
@@ -277,7 +316,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     if (method === 'solfege') return !!degreeOf(pitch,movableKey());
     if (method === 'mic') return !currentPreset || microphoneHears({ ...currentPreset, pool: [pitch] }, microphone.soundOffset);
     const chart = method === 'fingering' ? fingeringFor(selectedInstrument.instrument, selectedInstrument.valves) : undefined;
-    return !chart || !!chart.pitches[chromatic(pitch)];
+    return !chart || onString(chart, pitch, focused());
   }
   const syncPreset = (preset: Preset) => {
     currentPreset = preset;
@@ -299,7 +338,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       const slideReason = item.value === 'trombone' ? slideRestriction(chosenRange(preset).pool) || slideRestriction(preset.pool) : '';
       choice.disabled = choice.hidden || disabled || !!slideReason;
       if (choice.disabled && !choice.hidden) anyInstrumentDisabled = true;
-      const reason = slideReason || (choice.disabled ? (chart?.control === 'finger' ? 'string presets only' : 'outside note range') : '');
+      const reason = slideReason || (choice.disabled ? (chart?.placements ? 'outside supported positions' : 'outside note range') : '');
       instrumentReasons.set(item.value, reason);
       choice.textContent = item.label + (reason ? ` (${reason})` : '');
     }
@@ -369,6 +408,12 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const config = availability ? availability.chart : undefined;
     supported = Boolean(availability && config && !availability.disabled);
     configuration = config; hand.configure(config?.instrument === 'trombone' ? undefined : config);
+    if (config && hand.stringActions) {
+      hand.stringExercise(exercisePlacements(config, chosenRange(preset).pool, focused()));
+      if (correction.parentElement !== hand.stringActions) hand.stringActions.append(focusLabel, correction);
+      focusLabel.hidden = !focused();
+      focusLabel.textContent = focused() ? focused() + ' string practice' : '';
+    }
     if (!supported && method === 'fingering') method = 'names';
     microphone.setExercise(preset);
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
@@ -380,7 +425,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     slide?.update(token, locked || !sliding());
     refreshMethod();
     const identity = `${token.session}:${token.prompt}`;
-    if (identity !== prompt || locked) dismiss.hidden = true;
+    if (identity !== prompt || locked) correction.hidden = dismiss.hidden = true;
     prompt = identity;
     answers.update(...args);
   }
@@ -399,7 +444,13 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       return hand.dock(...args);
     }, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
-    placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
+    placeFirstHand(begin: () => void) {
+      if (!supported || method !== 'fingering') return false;
+      if (configuration?.strings && currentPreset) {
+        return hand.placeFirst(begin, requiredPlacement(configuration, chosenRange(currentPreset).pool, focused()));
+      }
+      return panel().placeFirst(begin);
+    },
     fitHand(value: string = selectedInstrument.value) {
       // A relay can preview the shared chart without changing any player's choice.
       const item = instruments.find(option => option.value === value);
@@ -408,6 +459,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       hand.configure(fingeringFor(item.instrument,item.valves));
       hand.fit();
     },
+    setStringFocus(instrument: string, focus?: string) {
+      focusInstrument = instrument;
+      focusString = focus;
+    },
+    get stringFocus() { return focused(); },
     get inputLabel() {
       return method === 'names' ? 'Note Names' : method === 'solfege' ? 'Solfège' : method === 'mic' ? 'Mic' : selectedInstrument.label;
     },
