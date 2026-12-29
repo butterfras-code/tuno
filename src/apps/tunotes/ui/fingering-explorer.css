@@ -11,7 +11,7 @@
   }
   & .explorer-paper select { justify-self: center; font-weight: 800; min-height: 44px; margin-bottom: 6px; max-width: 100%; }
   & .explorer-music { min-height: 0; }
-  & .explorer-staff { width: 100%; height: 100%; max-height: none; background: transparent; }
+  & .explorer-staff { width: 100%; height: 100%; max-height: none; }
   & .explorer-reading {
     display: grid; text-align: center; justify-items: center; align-content: center;
     line-height: 1.2; gap: 4px; font-size: clamp(14px, 5cqi, 21px); font-weight: 700;

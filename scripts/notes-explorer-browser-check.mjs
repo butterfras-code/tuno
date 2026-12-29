@@ -69,6 +69,20 @@ try {
       nodes.filter(n => {const b = n.getBoundingClientRect(); return !n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}).map(n => n.outerHTML));
     assert.deepEqual(blocked,[],id);
   }
+  await page.goto(new URL('/notes/?game=fingering-explorer&theme=under',host.url).href);
+  await page.locator('.string-attack[data-string=D]').click();
+  await page.locator('.explorer-staff .notehead').waitFor();
+  const paper = await page.locator('.explorer-staff').evaluate(svg => {
+    const style = getComputedStyle(svg);
+    const sample = document.createElement('div');
+    sample.style.background = 'var(--music-paper)';
+    svg.parentElement.append(sample);
+    const expected = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    return [document.documentElement.dataset.theme, style.backgroundColor, expected];
+  });
+  assert.equal(paper[0],'under');
+  assert.equal(paper[1],paper[2], 'the dark theme keeps ink on notation paper');
   assert.deepEqual(errors,[]);
 } catch (error) {
   await captureFailure(browser,error); throw error;
