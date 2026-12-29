@@ -6,8 +6,7 @@ import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import { treat } from '../../official/ui/tuner-art.ts';
 import { fromTarget, LIMITS, pitchReading, type PracticeState, type PracticeStore } from '../../practice/state.ts';
 import { tunerAnimation } from '../../practice/tuner-animation.ts';
-import { companionNames } from '../../shared/brand/names.ts';
-import { getBuddy, subscribeBuddy, type Buddy } from '../../shared/theme/buddy.ts';
+import { buddyName, getBuddy, subscribeBuddy, type Buddy } from '../../shared/theme/buddy.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 import { button, el } from '../../shared/ui/components.ts';
 import micAsset from '../../assets/mic.svg';
@@ -46,7 +45,7 @@ export type Panel = { prefix: string; buddy: () => Buddy };
 /** The gauge, the words beside it, and the buddy. The Tuner and Show & Tail both use this one. */
 export function tunerStage(store: PracticeStore, audio: AudioController, panel?: Panel) {
   const node = el('div', panel ? 'tuner-stage tuner-stage--panel' : 'tuner-stage');
-  const who = panel?.buddy ?? getBuddy, called = () => companionNames[who()];
+  const who = panel?.buddy ?? getBuddy, called = () => buddyName(who());
   const invite = () => panel ? 'Start mic' : `Wake ${called()}!`;
   const ground = layer('tuner-ground'), back = layer('tuner-back'), front = layer('tuner-front');
 
