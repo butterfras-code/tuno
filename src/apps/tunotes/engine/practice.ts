@@ -92,11 +92,12 @@ export class Practice {
   private restartSequence = false;
   private nextPitch(start = this.restartSequence) {
     const pool = this.activePreset.pool;
-    const candidates = targetChoices(pool, this.input, start ? undefined : this.pitch);
+    const input = this.input;
+    const candidates = targetChoices(pool, input, start ? undefined : this.pitch);
     this.restartSequence = false;
     if (!candidates.length) throw Error(sequenceProblem(pool, this.input) || 'Choose a different input for these notes.');
-    if (!this.adaptive) return this.bag.next(pitch => candidates.includes(pitch), !!this.input.chart?.placements);
-    const next = selectAdaptive(this.learning,candidates,this.random); this.learning = next.state; return next.pitch;
+    if (!this.adaptive) return this.bag.next(pitch => candidates.includes(pitch), !!input.chart?.placements);
+    const next = selectAdaptive(this.learning,candidates,this.random,!!input.chart?.placements); this.learning = next.state; return next.pitch;
   }
   private asks(pitch: SpelledPitch) { return this.activePreset.pool.some(p => pitchLabel(p) === pitchLabel(pitch)); }
   /** After a change of input, replace an unanswered note that the new input cannot play. */

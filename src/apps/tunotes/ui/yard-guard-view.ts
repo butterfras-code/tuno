@@ -224,6 +224,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       movableDoAllowed: movableReady,
       submitOnPress: true,
       currentPitch: () => game?.currentPitch,
+      retainedQuestion: () => game?.correct,
       fingeringTiming: {
         settleMs: memoryTiming.fingeringSettle,
         matches(code) {

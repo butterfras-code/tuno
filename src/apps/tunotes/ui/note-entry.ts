@@ -71,6 +71,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   beforeFit?: () => () => void;
   onMethodChange?: () => void;
   onPlacementCue?: (label: string) => void;
+  /** Correct Only and Yard Guard can re-open the same question after scoring a miss. */
+  retainedQuestion?: () => number | undefined;
   /** An unanswered Auto Every note has priority during the lookahead window. */
   priorityPitch?: () => SpelledPitch | undefined;
   guidance: () => boolean;
@@ -264,7 +266,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       if (pitch && configuration?.placements && configuration.strings) {
         const priority = options.priorityPitch?.();
         const matchesCurrent = priority && configuration.pitches[chromatic(priority)]?.includes(code);
-        const target = !matchesCurrent && coach.correction(token, configuration, pitch, code);
+        const question = options.retainedQuestion?.() ?? token.prompt;
+        const target = !matchesCurrent && coach.correction({ session: token.session, prompt: question }, configuration, pitch, code);
         if (target) {
           const key = placementKey(target.placement).toUpperCase();
           const attack = stringKeys[configuration.strings.indexOf(target.string)]!.toUpperCase();

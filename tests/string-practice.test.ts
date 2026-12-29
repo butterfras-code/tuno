@@ -55,3 +55,22 @@ test('one cue per question, with no recorded miss or extra time, in Practice and
   assert.equal(tally.placements.get('Low 2 on D'), 2);
   assert.equal(tally.notes.size, 0);
 });
+
+test('a scored miss in Correct Only retains the question, a new repeated note earns a fresh cue', () => {
+  const preset = { ...stringRange('violin', 'D'), pool: [f, parsePitch('G4')] };
+  let now = 0;
+  const session = new Practice(preset, false, () => now, () => 0,
+    { adaptive: true, continueAfter: 'correct', inputFingering: () => violin });
+  const coach = new StringCoach();
+  const cue = () => coach.correction({ session: session.session, prompt: session.correct }, violin, session.pitch, 'D:2');
+  assert.ok(cue());
+  for (const code of ['D:2', 'D:2-']) {
+    assert.equal(cue(), undefined);
+    session.answer(session.token, { kind: 'fingering', instrument: 'violin', code });
+    now += 1000;
+    assert.ok(session.advance(session.token));
+  }
+  assert.equal(session.correct, 1);
+  assert.deepEqual(session.pitch, f);
+  assert.ok(cue());
+});
