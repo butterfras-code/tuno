@@ -45,7 +45,7 @@ export function drawGallery(host, kind, options) {
       for (const id of buddies) if (id !== 'Squirrels') show(portrait(id), id);
       break;
     case 'model':
-      for (const [act, label] of [['front', 'Front'], ['threeQuarter', 'Three-quarter'], ['profile', 'Profile']]) {
+      for (const [act, label] of [['front', 'Front'], ['threeQuarter', '¾ view'], ['profile', 'Profile']]) {
         show(picture({ act, time: 1800, still: true, crop: 'full' }), label);
       }
   }

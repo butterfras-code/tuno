@@ -199,6 +199,7 @@ h2 { margin: 20px 0 10px; }
 .programs button { min-height: 46px; }
 #gallery { position: absolute; inset: 0; display: grid; align-items: stretch; grid-template-columns: repeat(3, minmax(0,1fr)); padding: 3%; gap: 12px; }
 #gallery[data-gallery-kind=styles] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#gallery[data-gallery-kind=model] figcaption { white-space: nowrap; }
 #gallery[data-gallery-kind=studies] { grid-template-columns: repeat(10,minmax(0,1fr)); grid-template-rows: minmax(0,1.8fr) minmax(0,1fr); }
 #gallery[data-gallery-kind=studies] figure { grid-column: span 2; }
 #gallery[data-gallery-kind=studies] figure:nth-child(-n+2) { grid-column: span 5; }

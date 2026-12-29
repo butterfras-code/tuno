@@ -63,9 +63,12 @@ for (const [key, label] of Object.entries(labels).slice(0, 15)) {
 for (const [id, item] of Object.entries(introductions)) addButton('programs', 'intro', id, item.title);
 document.querySelector('[data-gallery="studies"]').hidden = !LOCAL_STUDIES;
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-pressed($('calm'), reduced.matches);
+motion.matches = reduced.matches || qs.get('calm') === '1';
+pressed($('calm'), motion.matches);
 pressed($('dark'), qs.get('light') === 'dark');
 pressed($('joints'), qs.get('joints') === '1');
+pressed($('ink'), qs.get('ink') === '1');
+pressed($('phones'), qs.get('headsets') !== 'off');
 $('tempo').min = LIMITS.tempo.min;
 $('tempo').max = LIMITS.tempo.max;
 if (qs.has('cents')) $('pitch').value = qs.get('cents');
@@ -147,11 +150,13 @@ function draw() {
   $('timecode').textContent = (age / 1000).toFixed(2) + ' s';
 }
 function play(on) {
+  const wasPlaying = playing;
   playing = on && !gallery && !frozen();
   previous = 0;
   cancelAnimationFrame(raf);
   icon($('play'), playing ? 'pause' : 'play');
   $('play').ariaLabel = playing ? 'Pause' : 'Play';
+  if (playing !== wasPlaying) updateUrl();
   if (playing && !document.hidden) raf = requestAnimationFrame(advance);
 }
 function advance(now) {
@@ -180,8 +185,8 @@ function advance(now) {
   raf = requestAnimationFrame(advance);
 }
 function seek(t) {
-  play(false);
   age = Math.min(length(), Math.max(0, t));
+  play(false);
   draw();
 }
 function rewind() { age = 0; draw(); play(true); }
@@ -201,11 +206,14 @@ function hidePin() {
   $('pinned').hidden = true;
   $('pinned').replaceChildren();
 }
-function updateUrl() {
+function viewRoute(paused) {
   const params = new URLSearchParams();
   if (family === 'classic') params.set('family', family);
   if (isOn('dark')) params.set('light', 'dark');
   if (isOn('joints')) params.set('joints', '1');
+  if (stage.classList.contains('ink')) params.set('ink', '1');
+  if (act === 'broadcast' && !isOn('phones')) params.set('headsets', 'off');
+  if (isOn('calm')) params.set('calm', '1');
   if (pattern !== 'bounce') params.set('pattern', pattern);
   if (act === 'pitch' && $('pitch').value !== '0') params.set('cents', $('pitch').value);
   if (['beat', 'drum'].includes(act) && $('tempo').value !== '96') params.set('bpm', $('tempo').value);
@@ -217,7 +225,12 @@ function updateUrl() {
     if (crop !== 'full') params.set('crop', crop);
     if (gallery) params.set('gallery', gallery);
   }
-  history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
+  if (paused && !gallery) params.set('ms', String(Math.round(age)));
+  return location.pathname + (params.size ? '?' + params : '');
+}
+function updateUrl() {
+  const next = viewRoute(!playing && !leaving);
+  if (next !== location.pathname + location.search) history.replaceState(null, '', next);
 }
 function paint() {
   const air = act === 'broadcast', still = frozen();
@@ -369,7 +382,7 @@ function reviewView() {
   ].filter(Boolean).join(' · ');
   return {
     page: document.querySelector('button[data-page][aria-pressed=true]').textContent,
-    title, detail, route: location.pathname + location.search,
+    title, detail, route: viewRoute(true),
     state: {
       family, who, crop, act, gallery, timeMs: age, rate: Number($('rate').value),
       dark: isOn('dark'), anatomy: stage.classList.contains('bones'),
@@ -422,8 +435,10 @@ $('exit').onclick = () => { cancelHandoff(); play(false); $('handoff').focus(); 
 $('listen-again').onclick = $('replay').onclick = rewind;
 $('play').onclick = switchPlay;
 time.oninput = () => seek(Number(time.value));
-$('prev').onclick = () => seek(age - 1000 / 60);
-$('next').onclick = () => seek(age + 1000 / 60);
+// Write once at the end of a drag, never on every animation frame.
+time.onchange = updateUrl;
+$('prev').onclick = () => { seek(age - 1000 / 60); updateUrl(); };
+$('next').onclick = () => { seek(age + 1000 / 60); updateUrl(); };
 document.addEventListener('keydown', event => {
   if (closeToast) return;
   if (event.key === 'Escape' && leaving) return $('exit').click();
@@ -438,8 +453,11 @@ document.addEventListener('keydown', event => {
 document.addEventListener('visibilitychange', () => play(playing));
 window.addEventListener('pagehide', () => { closeToast?.(); cancelAnimationFrame(raf); cancelHandoff(); });
 window.addEventListener('pageshow', event => { if (event.persisted) { paint(); play(playing); } });
+const frame = qs.get('ms');
+const paused = frame?.trim() && Number.isFinite(Number(frame));
+if (paused) age = Math.max(0, Number(frame));
 paint();
 // A Workshop-only launch link is interruptible. updateUrl removes the launch
 // flag before leaving, so Back returns to the booth without starting it again.
 if (act === 'broadcast' && qs.get('launch') === '1') $('handoff').click();
-else play(!gallery && crop === 'full');
+else play(!paused && !gallery && crop === 'full');
