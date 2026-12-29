@@ -1,4 +1,4 @@
-// Solo Practice without the Open button: open notes are answered by lifting fingers, by touch and by keyboard.
+// Lifting plays open for winds. Strings require an independent attack even with every finger lifted.
 import { practiceResult, choosePreset, notesMode, printedNote, setPacing, startPractice } from './notes-setup-helpers.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
@@ -51,11 +51,11 @@ async function open(instrument, { pace = 'Normal', touch = false, preset = `${in
   }
   await notesMode(page, 'Practice');
   await startPractice(page);
-  if (saved) { await page.locator('.fingering-input').waitFor(); return page; }
+  if (saved) { await page.locator('.fingering-input, .string-input').first().waitFor(); return page; }
   await openMethods(page);
   await page.getByRole('button', { name: /^Choose instrument/ }).click();
   await page.locator(`.instrument-picker [data-instrument="${instrument}"]`).click();
-  await page.locator('.fingering-input').waitFor();
+  await page.locator('.fingering-input, .string-input').first().waitFor();
   return page;
 }
 const chartOf = instrument => { const item = inputInstruments.find(entry => entry.value === instrument); return fingeringFor(item.instrument, item.valves); };
@@ -70,7 +70,7 @@ async function restart(page) {
   await practiceResult(page, 'Retry').click();
   await page.locator('.preview-start:visible, .practice-play:visible').first().waitFor();
   if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
-  await page.locator('.practice-view[data-screen="playing"] .fingering-input').waitFor();
+  await page.locator('.practice-view[data-screen="playing"] :is(.fingering-input,.string-input)').waitFor();
 }
 /** Keys, or contacts on the pads. Chromium gets real touches; Playwright offers Firefox only a mouse pointer to hold. */
 async function hands(page, chart, touch) {
@@ -125,6 +125,35 @@ async function play(page, instrument, notes, { touch = false, hold = 0, look = a
   assert.equal(await page.evaluate(() => window.openPresses), 0, 'Open and Space were never pressed');
   return played;
 }
+/** Tap an actual string even on an open note. Firefox uses the one-pointer option. */
+async function playStrings(page, instrument, notes) {
+  const chart = chartOf(instrument);
+  const cdp = engine === 'chromium' ? await page.context().newCDPSession(page) : undefined;
+  if (!cdp) await page.locator('.string-sticky').click();
+  for (let i = 1; i <= notes; i++) {
+    const note = await printedNote(page);
+    const [string, stop] = primary(chart, note).split(':');
+    const attack = page.locator(`.string-attack[data-string="${string}"]`);
+    const finger = page.locator(`.string-stop[data-placement="${stop}"]`);
+    if (cdp) {
+      const points = [];
+      for (const pad of stop === '0' ? [attack] : [finger, attack]) {
+        const box = await pad.boundingBox();
+        points.push({ x: box.x + box.width / 2, y: box.y + box.height / 2, id: points.length });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else {
+      if (stop !== '0') await finger.tap();
+      await attack.tap();
+    }
+    await attempted(page, i);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await counts(page), { correct: i, attempts: i });
+  }
+  assert.equal(await page.evaluate(() => window.openPresses), 0);
+  await cdp?.detach();
+}
 /** Shortest time between an open note appearing and its answer counting. */
 async function readingTimes(page, played) {
   const timeline = await page.evaluate(() => window.timeline.map(({ kind, at }) => ({ kind, at })));
@@ -178,7 +207,7 @@ try {
     }],
     ['touch, Normal, violin', async () => {
       const page = await open('violin', { touch: true }); await restart(page);
-      await play(page, 'violin', 8, { touch: true, hold: 450 });
+      await playStrings(page, 'violin', 8);
       await page.context().close();
     }],
     ['keyboard, Correct Only, horn, letting go at once', async () => {
@@ -189,18 +218,7 @@ try {
     }],
     ['touch, Correct Only, viola, letting go at once', async () => {
       const page = await open('viola', { pace: 'Correct Only', touch: true }); await restart(page);
-      const chart = chartOf('viola'), hand = await hands(page, chart, true);
-      // D4 and A4 are open strings that the viola chart lists after fourth finger.
-      let opens = 0;
-      for (let i = 1; i <= 10; i++) {
-        const note = await printedNote(page);
-        if (['D4', 'A4'].includes(note)) opens++;
-        else await hand.press(primary(chart, note));
-        await attempted(page, i); await hand.lift();
-        await page.waitForTimeout(300);
-      }
-      assert.ok(opens); assert.deepEqual(await counts(page), { correct: 10, attempts: 10 });
-      assert.equal(await page.evaluate(() => window.openPresses), 0);
+      await playStrings(page, 'viola', 10);
       await page.context().close();
     }],
     ['keyboard, Auto Every, trumpet, letting go at once, then stopping', async () => {

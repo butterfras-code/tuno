@@ -40,11 +40,11 @@ scene('Setup fits the selected instrument before starting', 'tablet', async h =>
 const practice = async h => {
   const { page } = h; await h.choose(); await page.locator('#notes-practice .start-split-main').click();
   await page.locator('.practice-play:visible, .preview-start:visible').first().waitFor(); if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
-  await page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames();
+  await page.locator('.practice-play :is(.fingering-input,.string-input)[data-docked]').waitFor(); await h.frames();
 };
 const counts = h => h.page.locator('#practice-counts').innerText(), prompt = h => h.page.locator('.practice-play .notehead').first().getAttribute('transform');
 // The narrowest phone and a sideways one leave the least room. Everything larger follows the hand the same way.
-for (const size of ['phone320', 'wide']) for (const instrument of ['trumpet-bb', 'horn-f', 'euphonium-4', 'violin']) scene(`Practice ${instrument}`, size, async h => {
+for (const size of ['phone320', 'wide']) for (const instrument of ['trumpet-bb', 'horn-f', 'euphonium-4']) scene(`Practice ${instrument}`, size, async h => {
   await practice(h); const before = await prompt(h), first = await h.valves(); await h.shot(`practice-${size}-${instrument}-0`);
   const preview = await h.place(); await h.shot(`practice-${size}-${instrument}-1-hand`);
   await h.hold('1'); await h.wait(60); assert.equal(await h.page.locator('.hand-valve').first().getAttribute('aria-pressed'), 'true'); await h.wait(450); await h.let('1');
@@ -54,7 +54,29 @@ for (const size of ['phone320', 'wide']) for (const instrument of ['trumpet-bb',
   assert.equal((await handFits(h.page)).length, 1); await h.wait(500); assert.match(await counts(h), /0 attempts/);
 }, { instrument });
 scene('Practice, a side', 'tall', async h => { await practice(h); const preview = await h.place('right'); await h.done(); close(await h.valves(), preview); await h.fits(['.staff-panel']); assert.equal(await h.page.locator('.fingering-input').getAttribute('data-docked'), 'right'); });
-scene('Practice, violin on either side', 'tall', async h => { await practice(h); for (const where of ['left', 'right']) { const preview = await h.place(where); await h.done(); close(await h.valves(), preview); assert.equal(order(await h.valves(), 1), 'up', 'index at the top (B04)'); } }, { instrument: 'violin' });
+for (const size of ['phone320', 'fold', 'wide', 'tall']) scene('Practice violin, fit both hands', size, async h => {
+  await practice(h);
+  const before = await prompt(h), dialog = h.page.locator('dialog.string-fit');
+  const fit = () => h.page.locator('.fingering-panel:visible .move-hand').click();
+  const act = name => dialog.getByRole('button', { name, exact: true }).click();
+  const pads = where => h.pads(where + ' :is(.string-stop,.string-attack)');
+  const playing = '.fingering-panel:visible';
+  const original = await pads(playing);
+  assert.equal(original.length, 13);
+  assert.equal(order(await h.pads(playing + ' [data-shift=normal]'), 1), 'up', 'index at the top (B04)');
+  await fit(); await dialog.getByRole('slider', { name: 'Pad size' }).press('Home');
+  await h.shot('violin-fingers-' + size); await act('Next');
+  await dialog.getByRole('slider', { name: 'Spacing' }).press('Home');
+  await h.shot('violin-strings-' + size);
+  const shown = await pads('.string-fit');
+  assert.notDeepEqual(shown, original); await act('Done'); await h.frames();
+  close(await pads(playing), shown); await h.shot('violin-play-' + size);
+  assert.equal(await prompt(h), before); assert.match(await counts(h), /0 attempts/);
+  assert.equal((await handFits(h.page)).length, 2);
+  await fit(); await act('Reset'); await act('Next'); await act('Reset'); await act('Cancel'); await h.frames();
+  close(await pads(playing), shown);
+  await h.page.reload(); await practice(h); close(await pads(playing), shown);
+}, { instrument: 'violin' });
 scene('Practice, Swap', 'tall', async h => { await practice(h); const preview = await h.place(); await h.tap('Swap 1 and 3'); await h.wait(100); const swapped = await h.pads('.hand-valve'); close(swapped, [...preview].reverse()); await h.done(); close(await h.valves(), swapped); });
 scene('Practice, Cancel and Back change nothing', 'tall', async h => {
   await practice(h); const before = await h.valves(); await h.place(); await h.done('Cancel'); close(await h.valves(), before); assert.deepEqual(await handFits(h.page), []);
@@ -85,7 +107,7 @@ async function covered(h) {
     return out;
   }), []);
 }
-for (const [size, instrument] of [['tall', 'horn-f'], ['wide', 'trumpet-bb'], ['wide', 'horn-f'], ['phone320', 'horn-f'], ['fold', 'violin'], ['tablet', 'euphonium-4'], ['keys', 'trumpet-bb'], ['class', 'horn-f']]) scene(`Adjust ${instrument}`, size, async h => {
+for (const [size, instrument] of [['tall', 'horn-f'], ['wide', 'trumpet-bb'], ['wide', 'horn-f'], ['phone320', 'horn-f'], ['tablet', 'euphonium-4'], ['keys', 'trumpet-bb'], ['class', 'horn-f']]) scene(`Adjust ${instrument}`, size, async h => {
   await practice(h); if (sizes[size] === sizes.keys || size === 'class') await h.move(); else await h.place(); await h.tap('Adjust size and spacing'); await h.wait(100); await h.shot(`adjust-${size}-${instrument}`); await covered(h);
   for (const label of ['Left', 'Bottom', 'Right']) { await h.page.locator('.hand-panel').getByRole('button', { name: label, exact: true }).click(); await h.wait(60); await covered(h); }
 }, { instrument });

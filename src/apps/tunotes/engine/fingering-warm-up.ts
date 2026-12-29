@@ -2,7 +2,8 @@ import { FingeringPolicy } from '../../../shared/input/fingering-policy.ts';
 import { OPEN_FINGERING, fingerHeld, isOpenFingering, type FingeringCode } from '../../../shared/input/fingering-code.ts';
 import { acceptsFingering, fingeringFor, isPartialFingering, type FingeringConfiguration } from '../domain/fingering.ts';
 import { inputInstruments } from '../domain/input.ts';
-import { parsePitch, type SpelledPitch } from '../domain/notation.ts';
+import { stringStop } from '../../../shared/input/fingering-code.ts';
+import { chromatic, parsePitch, type SpelledPitch } from '../domain/notation.ts';
 import { presets, type Preset } from '../domain/presets.ts';
 
 /** `hold` lists the pads to have down. Nothing to hold means Open, which only ever follows a held note. */
@@ -22,8 +23,15 @@ const sequences: Readonly<Record<string, readonly WarmUpNote[]>> = {
   violin: sequence(['E4', '1'], ['F#4', '12'], ['D4', ''], ['G4', '123']),
   viola: sequence(['E4', '1'], ['F#4', '12'], ['D4', ''], ['G4', '123']),
   cello: sequence(['E3', '1'], ['F#3', '123'], ['D3', ''], ['G3', '1234']),
-  'double-bass': sequence(['E3', '1'], ['F#3', '1234'], ['D3', ''], ['A3', '1']),
+  'double-bass': sequence(['E3', '1'], ['F#3', '124'], ['D3', ''], ['A3', '1']),
 };
+
+export function lessonAttack(chart: FingeringConfiguration, note: WarmUpNote) {
+  const finger = Number(note.hold.at(-1) ?? 0);
+  const code = chart.pitches[chromatic(note.pitch)]?.find(choice => stringStop(choice)?.finger === finger && !choice.endsWith('@half'));
+  if (!code) throw Error('Missing string warm-up placement.');
+  return code;
+}
 
 export interface WarmUpLesson {
   readonly value: string; readonly label: string; readonly chart: FingeringConfiguration;

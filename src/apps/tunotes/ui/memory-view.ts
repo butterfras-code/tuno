@@ -212,6 +212,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
       return answer.matchOctave ? name : name.replace(/-?\d+$/, '');
     }
     if (answer.kind === 'solfege') return answer.syllable;
+    if (entry.inputFingering?.placements) return answer.code.replace(':', ' string · ').replace('@', ' in ') + (answer.code.includes('@') ? ' position' : '');
     const held = parseFingering(answer.code);
     const labels = entry.inputFingering?.fingers.filter(f => held.fingers[f.position].length).map(f => f.label) ?? [];
     return labels.length ? 'fingering ' + labels.join(' + ') : 'open fingering';

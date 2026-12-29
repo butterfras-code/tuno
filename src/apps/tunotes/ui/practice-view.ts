@@ -196,6 +196,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         showHandStep();
       });
     },
+    onPlacementCue: label => outro?.placement(label),
     currentPitch: () => session?.inputPitch, chosenRange: () => setup.hidden ? session?.preset : undefined,
     question: () => session ? [session.pitch, ...(session.earlyNext ? [session.inputPitch] : [])] : [],
     timedPrompts: () => Boolean(session?.auto),
@@ -903,7 +904,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
   const keyboardHelp = el('details', 'practice-help');
   const slideHelp = 'Hold a key from 1 to 7 or slide to a number and stay there. First is in. One position can play several notes. The spacing is only a guide to the order.';
-  const otherHelp = 'Strings: F/D/S/A = fingers 1–4 (index to little finger). Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
+  const otherHelp = 'Strings: hold F/D/S/A for 1–4, use the key below for low or above for high, then tap J/K/L/; from lowest to highest string. Tap a string alone for open. Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
   const helpCopy = el('p','muted keyboard-help',otherHelp);
   keyboardHelp.append(el('summary','','How to answer'),helpCopy);
   const doubleHelp = el('p','muted keyboard-help','Double sharps and flats: hold Shift + ↑ + letter = 𝄪 · hold Shift + ↓ + letter = 𝄫. If your keyboard misses one of the three keys, answer with the note that sounds the same.');

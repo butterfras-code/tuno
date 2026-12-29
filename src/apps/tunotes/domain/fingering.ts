@@ -1,6 +1,6 @@
 import { distinctHands, sequenceProblem } from './playability.ts';
 import { acceptsSolfege, type SolfegeAnswer } from './solfege.ts';
-import { stringFingerings } from './string-fingering.ts';
+import { stringFingerings, stringPitch } from './string-fingering.ts';
 import type { HandChart } from '../../../shared/input/fingering-layout.ts';
 import { acceptsSpelling } from './enharmonic.ts';
 import { chromatic } from './notation.ts';
@@ -13,7 +13,6 @@ export type { FingeringCode } from '../../../shared/input/fingering-code.ts';
 export interface FingeringConfiguration extends HandChart {
   /** Defaults to primary control 1 for each displayed finger. */
   readonly controls?: Partial<Record<FingerName, readonly string[]>>;
-  readonly strings?: readonly string[];
   readonly combinations?: Partial<Record<FingerName, readonly (readonly string[])[]>>;
   /** Existing written chromatic pitch numbers, never concert/transposed pitch. */
   readonly pitches: Readonly<Record<number, readonly FingeringCode[]>>;
@@ -23,6 +22,7 @@ export interface KeyboardAnswer { readonly kind: 'keyboard'; readonly note: numb
 export type NoteAnswer = SolfegeAnswer | Spelling | FingeringAnswer | KeyboardAnswer;
 /** Instrument validation is separate from syntax and pitch acceptance. */
 export function validInstrumentFingering(config: FingeringConfiguration, code: FingeringCode): boolean {
+  if (config.placements) return stringPitch(config, code) !== undefined;
   if (config.instrument === 'trombone') return slideCodes.includes(code);
   try {
     const state = parseFingering(code);
@@ -36,6 +36,7 @@ export function validInstrumentFingering(config: FingeringConfiguration, code: F
   } catch { return false; }
 }
 export function acceptsFingering(config: FingeringConfiguration, pitch: SpelledPitch, code: FingeringCode, string?: string) {
+  if (config.placements) return (!string || code.startsWith(string + ':')) && stringPitch(config, code) === chromatic(pitch);
   if (!validInstrumentFingering(config, code)) return false;
   const input = parseFingering(code);
   if (string !== undefined && input.string !== undefined && input.string !== string) return false;
@@ -46,6 +47,7 @@ export function acceptsFingering(config: FingeringConfiguration, pitch: SpelledP
 }
 /** Can this nonmatching hand reach a valid answer by adding controls only? */
 export function isPartialFingering(config: FingeringConfiguration, pitch: SpelledPitch, code: FingeringCode) {
+  if (config.placements) return false;
   if (handCode(code) === OPEN_FINGERING || acceptsFingering(config, pitch, code)) return false;
   const held = parseFingering(code);
   return !!config.pitches[chromatic(pitch)]?.some(choice => {
@@ -161,7 +163,7 @@ export const hornFingering: FingeringConfiguration = {
 };
 
 /** Notes students answer by lifting their fingers in solo Practice. Winds go by the first fingering in the chart.
- * Strings include every open string, even where the chart lists fourth finger first, as it does for viola. */
+ * An open string is also playable by a fresh attack, independently of wind lift timing. */
 export function isOpenNote(chart: FingeringConfiguration, pitch: SpelledPitch) {
   const choices = chart.pitches[chromatic(pitch)] ?? [];
   return (chart.control === 'finger' ? choices : choices.slice(0, 1)).some(isOpenFingering);

@@ -1,3 +1,4 @@
+import { legacyStringFingerings } from './legacy-strings.ts';
 import { names as brandNames } from '../../../shared/brand/names.ts';
 import { syllables, acceptsSolfege } from '../domain/solfege.ts';
 import type { Alteration, Letter } from '../domain/notation.ts';
@@ -92,7 +93,8 @@ function observation(v: unknown, version: number, signs: 1 | 2): Observation {
     const config = fingeringFor(instrument ?? presets.find(p => p.id === o.preset)?.instrument, 4);
     const raw = string(a[field],120);
     const code = version < 6 ? migrateLegacyFingering(raw, config?.instrument ?? '') : validFingering(raw) ? canonicalFingering(raw) : raw;
-    if (!config || !config.pitches[chromatic(pitch)] || !validFingering(code) || correct !== acceptsFingering(config,pitch,code)) fail('Invalid fingering observation.');
+    const scoring = config?.placements && code.includes("|") ? legacyStringFingerings.find(chart => chart.instrument === config.instrument) : config;
+    if (!scoring || !scoring.pitches[chromatic(pitch)] || !validFingering(code) || correct !== acceptsFingering(scoring,pitch,code)) fail('Invalid fingering observation.');
     answer = { kind: 'fingering', code, ...(instrument ? {instrument} : {}) };
   } else if (a.kind === 'keyboard') {
     object(a,['kind','note','matchOctave']);

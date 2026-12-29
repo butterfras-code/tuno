@@ -5,7 +5,6 @@ import { Practice, type Observation } from '../src/apps/tunotes/engine/practice.
 import { malletRise, MicrophoneHold, soundsHigher } from '../src/apps/tunotes/engine/microphone.ts';
 import { micGap } from '../src/apps/tunotes/ui/mic-gap.ts';
 import { noteFrequency } from '../src/music/pitch.ts';
-import { handCode } from '../src/shared/input/fingering-code.ts';
 import { fingeringFor, type NoteAnswer } from '../src/apps/tunotes/domain/fingering.ts';
 import { chromatic, pitchLabel, type SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { fingerprint, instruments, presets, stringInstruments, type Preset } from '../src/apps/tunotes/domain/presets.ts';
@@ -21,14 +20,10 @@ function round(preset: Preset, canAnswer?: (pitch: SpelledPitch) => boolean, ext
   const chart = fingeringFor(preset.instrument)!;
   const session = new Practice(preset, false, () => 0, rng(), { continueAfter: 'instant', adaptive: true, inputFingering: () => chart, canAnswer, ...extra });
   const added: string[] = [];
-  let previous: string | undefined;
   return { session, added, play(count: number) {
     for (let i = 0; i < count; i++) {
       const fingerings = chart.pitches[chromatic(session.pitch)];
       assert.ok(fingerings, `${preset.id}: no fingering for ${pitchLabel(session.pitch)}`);
-      const hand = handCode(fingerings[0]!);
-      assert.notEqual(hand, previous, `${preset.id}: the same fingering twice in a row`);
-      previous = hand;
       const before = labels(session.activePreset.pool);
       const answer: NoteAnswer = { kind: 'fingering', code: fingerings[0]!, instrument: preset.instrument };
       assert.ok(session.answer(session.token, answer)); assert.ok(session.last!.correct);
@@ -39,9 +34,13 @@ function round(preset: Preset, canAnswer?: (pitch: SpelledPitch) => boolean, ext
 }
 const playable = (preset: Preset) => (pitch: SpelledPitch) => !!fingeringFor(preset.instrument)!.pitches[chromatic(pitch)];
 
-test('a string player keeps their fingerings through all the growth of every string card', () => {
+test('a string player keeps their fingerings through all the growth of every eligible string card', () => {
   assert.equal(strings.length, 16);
   for (const preset of strings) {
+    if (['cello-starter-a', 'double-bass-starter-g'].includes(preset.id)) {
+      assert.throws(() => round(preset, playable(preset)), /covered by this instrument/);
+      continue;
+    }
     const game = round(preset, playable(preset));
     game.play(4000);
     const expected = expansionPlan(preset).flat().filter(playable(preset));
@@ -49,11 +48,11 @@ test('a string player keeps their fingerings through all the growth of every str
     assert.deepEqual(game.added, labels(expected), preset.id);
   }
 });
-test('growth passes over C♯4 on violin and tells the student only what was added', () => {
+test('growth includes C♯4 on violin and tells the student only what was added', () => {
   const preset = card('violin-starter'), game = round(preset, playable(preset));
-  game.play(60);
-  assert.equal(game.added[0], 'B4');
-  assert.match(game.session.announcement, /higher B/);
+  for (let i = 0; i < 60 && !game.added.length; i++) game.play(1);
+  assert.deepEqual(game.added, ['C♯4']);
+  assert.match(game.session.announcement, /lower C♯/);
   // The saved count is a step of the full plan, as older versions wrote and read it.
   const learning = game.session.savedLearning;
   assert.equal(labels(expansionPlan(preset)[learning.expansionCount - 1]!)[0], game.added.at(-1));
@@ -62,20 +61,20 @@ test('growth passes over C♯4 on violin and tells the student only what was add
     fingerprint: fingerprint(preset, true), version: 1, updated: 1, learning, notes: game.session.learning.notes as Record<string, Observation[]> }] }];
   assert.deepEqual(parseBackup(JSON.stringify(data)).profiles[0]!.contexts[0]!.learning, learning);
 });
-test('progress saved with C♯4 returns to fingerings without it, and Note Names still asks for it', () => {
+test('progress saved with C♯4 keeps the note when switching from Note Names to violin', () => {
   const preset = card('violin-starter'), learning = { algorithmVersion: 1, expansionCount: 1 }, notes: NoteHistory = {};
   const names = new Practice(preset, false, () => 0, rng(), { adaptive: true, learning, notes });
   assert.deepEqual(labels(names.activePreset.pool), ['D4', 'E4', 'F♯4', 'G4', 'A4', 'C♯4']);
   const fingers = round(preset, playable(preset), { learning, notes });
-  assert.deepEqual(labels(fingers.session.activePreset.pool), labels(preset.pool));
+  assert.deepEqual(labels(fingers.session.activePreset.pool), labels(names.activePreset.pool));
   fingers.play(60);
   assert.equal(fingers.added[0], 'B4');
 });
 test('changing to fingerings replaces a visible note they cannot play, and nothing else', () => {
-  const preset = card('violin-starter');
+  const preset = card('double-bass-starter');
   let fingering = false, now = 0;
   const open = (random: () => number) => new Practice(preset, false, () => now, random, { adaptive: true, continueAfter: 'correct',
-    learning: { algorithmVersion: 1, expansionCount: 1 }, canAnswer: pitch => !fingering || playable(preset)(pitch) });
+    learning: { algorithmVersion: 1, expansionCount: 4 }, canAnswer: pitch => !fingering || playable(preset)(pitch) });
   const session = open(() => .999);
   assert.equal(pitchLabel(session.pitch), 'C♯4');
   session.keepAnswerable(); assert.equal(session.prompt, 1);

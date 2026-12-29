@@ -11,7 +11,9 @@ import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { presets } from '../src/apps/tunotes/domain/presets.ts';
 import { inputInstruments } from '../src/apps/tunotes/domain/input.ts';
-import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
+import { stringStop } from '../src/shared/input/fingering-code.ts';
+import { placementKey, stringKeys } from '../src/shared/input/string-input.ts';
+import { lessonAttack, warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 
 // The first fingering warm-up: https://github.com/butterfras-code/tuno/issues/128. Rules and per-instrument
 // sequences are covered faster in tests/fingering-warm-up.test.ts. This plays the real screen. Three valves and horn start
@@ -83,6 +85,17 @@ async function hand(page, lesson, touch) {
 }
 /** All four notes by holding and lifting only. Never Space, never a button. */
 async function playAll(page, lesson, touch, seen = async () => {}) {
+  if (lesson.chart.placements) {
+    for (const [i, note] of lesson.notes.entries()) {
+      await seen(i);
+      const stop = stringStop(lessonAttack(lesson.chart, note));
+      if (stop.finger) await page.keyboard.down(placementKey(stop.placement));
+      await page.keyboard.press(stringKeys[lesson.chart.strings.indexOf(stop.string)]);
+      await page.waitForFunction(n => document.querySelectorAll('.warm-up-note.is-done').length === n, i + 1);
+      if (stop.finger) await page.keyboard.up(placementKey(stop.placement));
+    }
+    return;
+  }
   const h = await hand(page, lesson, touch);
   let down = [];
   for (const [i, { hold }] of lesson.notes.entries()) {
@@ -107,6 +120,14 @@ try {
       await pick(page, lesson.value); await start(page);
       await warmUp(page).waitFor();
       assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:fingering-warm-up')), 'seen');
+      if (lesson.chart.placements) {
+        const fit = page.locator('.string-fit');
+        await fit.waitFor();
+        await reviewScreenshot(page, { path: `${output}/${lesson.value}-fingers.png` });
+        await button(page, 'Next').click();
+        await reviewScreenshot(page, { path: `${output}/${lesson.value}-strings.png` });
+        await button(page, 'Play').click();
+      }
       assert.equal(await button(page, 'Skip').isVisible(), true);
       await playAll(page, lesson, touch);
       assert.equal(await says(page), 'You played all four.');
@@ -121,7 +142,12 @@ try {
       await warmUp(page).getByRole('button', { name: 'Start Practice', exact: true }).click(); await toPractice(page);
       assert.match(await counts(page), /0 correct \/ 0 attempts/);
       assert.equal(await page.locator('.practice-play-header h2').textContent(), lesson.starter.name);
-      assert.equal(await page.locator('.practice-play .fingering-valve').count(), lesson.chart.fingers.length);
+      if (lesson.chart.placements) {
+        await page.locator('.practice-play .string-attack').first().waitFor();
+        assert.equal(await page.locator('.practice-play .string-attack').count(), 4);
+        assert.equal(await page.locator('.practice-play .string-stop').count(), lesson.chart.placements.length);
+        await reviewScreenshot(page, { path: `${output}/${lesson.value}-practice.png` });
+      } else assert.equal(await page.locator('.practice-play .fingering-valve').count(), lesson.chart.fingers.length);
       assert.equal(await handStep(page).count(), 0, 'the hand step does not follow');
       await page.context().close();
     })),
@@ -234,15 +260,15 @@ try {
       const notes = () => page.locator('#preset-summary').textContent(), before = [await stored(), await notes()];
       const ask = async name => { await tryFingerings(page); await page.getByRole('dialog', { name: 'What do you play?' }).getByRole('button', { name, exact: true }).click(); await warmUp(page).waitFor(); };
       await tryFingerings(page); await reviewScreenshot(page, { path: `${output}/ask-chromebook.png` }); await page.keyboard.press('Escape');
-      await ask('Violin'); await button(page, 'Skip').click();
+      await ask('Cello'); await page.locator('.string-fit').getByText('Skip').click(); await button(page, 'Skip').click();
       assert.deepEqual([await stored(), await notes()], before, 'looking changes nothing'); assert.match(await page.getByRole('button', { name: /^Input method/ }).getAttribute('aria-label'), /Piano/);
-      // Treble lines and spaces do not fit violin fingerings: offer, never replace.
-      await ask('Violin'); await playAll(page, warmUpLesson('violin'));
-      assert.match(await page.locator('.warm-up-other').innerText(), /don’t all fit Violin fingerings/);
+      // Treble lines and spaces do not fit cello fingerings: offer, never replace.
+      await ask('Cello'); await playAll(page, warmUpLesson('cello'));
+      assert.match(await page.locator('.warm-up-other').innerText(), /don’t all fit Cello fingerings/);
       await reviewScreenshot(page, { path: `${output}/offer-chromebook.png` });
       await button(page, 'Keep my notes').click(); assert.deepEqual([await stored(), await notes()], before, 'kept');
-      await ask('Violin'); await playAll(page, warmUpLesson('violin')); await button(page, 'Practice Big 5: D').click(); await toPractice(page);
-      assert.match(await page.locator('.practice-play-header h2').textContent(), /Violin — Big 5: D/); assert.equal(await method(page), 'fingering');
+      await ask('Cello'); await playAll(page, warmUpLesson('cello')); await button(page, 'Practice Big 5: D').click(); await toPractice(page);
+      assert.match(await page.locator('.practice-play-header h2').textContent(), /Cello — Big 5: D/); assert.equal(await method(page), 'fingering');
       // Leaving for another view closes it. Notes for an instrument without fingerings do not offer it.
       await button(page, 'Finish').click(); await practiceResult(page, 'Edit setup').click(); await tryFingerings(page); await warmUp(page).waitFor(); await button(page, 'Skip').click();
       await choosePreset(page, 'flute-starter', false, {commit:false}); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
@@ -256,6 +282,21 @@ try {
       const four = page.getByRole('dialog', { name: 'What do you play?' }).locator(`[data-instrument="${value}"]`);
       await page.locator('.warm-up, .warm-up-ask').first().waitFor(); if (await four.isVisible()) await four.click();
       await warmUp(page).waitFor();
+      if (lesson.chart.placements) {
+        await page.locator('.string-fit').getByText('Skip').click();
+        for (const {id, viewport} of viewportProfiles) {
+          await page.setViewportSize(viewport);
+          await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+          const pads = await warmUp(page).locator('.string-stop, .string-attack').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+          assert.equal(pads.length, lesson.chart.placements.length + 4);
+          for (const [i, a] of pads.entries()) {
+            assert.ok(a.left >= 0 && a.top >= 0 && a.right <= viewport.width + 1 && a.bottom <= viewport.height + 1 && a.width >= 47.5 && a.height >= 47.5, id);
+            for (const b of pads.slice(i + 1)) assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, id);
+          }
+          await reviewScreenshot(page, { path: `${output}/${value}-hold-${id}.png` });
+        }
+        await playAll(page, lesson); await page.context().close(); return;
+      }
       const h = await hand(page, lesson);
       const look = async state => { for (const { id, viewport } of viewportProfiles) {
         await page.setViewportSize(viewport); await page.evaluate(() => { scrollTo(0, 0); return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); });

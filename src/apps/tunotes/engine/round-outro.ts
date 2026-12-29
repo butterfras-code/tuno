@@ -20,6 +20,8 @@ export interface NoteTally { asked: number; missed: number; said: Map<string, nu
 /** Every answer of one round, by written note. `Practice` keeps only the last 100. Never saved. */
 export class RoundTally {
   readonly notes = new Map<string, NoteTally>();
+  readonly placements = new Map<string, number>();
+  placement(label: string) { this.placements.set(label, (this.placements.get(label) ?? 0) + 1); }
   readonly modes = new Set<InputMode>();
   record({ pitch, answer, correct }: Observation, mode: InputMode) {
     this.modes.add(mode);

@@ -19,7 +19,7 @@ export interface TargetInput {
   micOffset?: number;
 }
 
-// Charts are immutable. String selection is optional, so strip string IDs just as acceptsFingering does.
+// Charts are immutable. Wind charts can have optional string context in the legacy format.
 const hands = new WeakMap<FingeringConfiguration, Map<number, readonly string[]>>();
 function shapes(chart: FingeringConfiguration, pitch: SpelledPitch) {
   let cache = hands.get(chart);
@@ -38,6 +38,7 @@ export function distinctHands(chart: FingeringConfiguration, a: SpelledPitch, b:
 /** The previous target survives gaps and refills. Only an independent start has no predecessor.
  * An opening needs a successor. After that, symmetry guarantees a way back without retry loops. */
 export function targetChoices(pool: readonly SpelledPitch[], { chart, micOffset }: TargetInput, previous?: SpelledPitch, previousOffset = micOffset) {
+  if (chart?.placements) return pool.filter(note => chart.pitches[chromatic(note)]?.length);
   if (chart) {
     // A range edit can remove the predecessor. In that case it cannot serve as the way back.
     const canReturn = previous && pool.includes(previous);

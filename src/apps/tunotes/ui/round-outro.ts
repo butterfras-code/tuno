@@ -244,6 +244,7 @@ export function roundOutro(actions: { retry: () => void; practice: (next: NextRo
     /** False for a round that began before this screen was ready. */
     get ready() { return !!tally; },
     begin() { tally = new RoundTally(); },
+    placement(label: string) { tally?.placement(label); },
     record(observation: Observation, mode: InputMode) { tally?.record(observation, mode); },
     show(context: RoundContext) {
       const finished = describeRound(context, tally!);
@@ -258,6 +259,9 @@ export function roundOutro(actions: { retry: () => void; practice: (next: NextRo
       more.hidden = !finished.details.length; toggleDetails(false);
       const facts = el('dl');
       for (const [term, value] of finished.details) facts.append(el('dt', '', term), el('dd', '', value));
+      for (const [label, count] of finished.tally.placements) {
+        if (count > 1) facts.append(el('dt', '', label), el('dd', '', count + ' placement reminders'));
+      }
       details.replaceChildren(facts);
       score.clear(); say(told, slippedLine(pool, finished.tally)); delete told.dataset.hidden;
       micNote.textContent = finished.micNote ?? ''; micNote.hidden = !finished.micNote;

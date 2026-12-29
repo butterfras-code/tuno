@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FingeringWarmUp, OPEN_LIFTED_MS, OPEN_SEEN_MS, warmUpLesson, type WarmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
+import { lessonAttack, FingeringWarmUp, OPEN_LIFTED_MS, OPEN_SEEN_MS, warmUpLesson, type WarmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 import { FINGERING_SETTLE_MS } from '../src/shared/input/fingering-policy.ts';
 import { HeldFingers } from '../src/shared/input/held-fingers.ts';
 import { acceptsFingering, OPEN_FINGERING } from '../src/apps/tunotes/domain/fingering.ts';
@@ -49,14 +49,14 @@ test('an open note always follows a held one, and every shape is in the app’s 
     assert.ok(open.every((now, i) => !now || !open[i - 1]), `${value} never has two open notes in a row`);
     assert.ok(notes.some((note, i) => i && note.hold.length && notes[i - 1]!.hold.some(label => note.hold.includes(label)) && note.hold.join() !== notes[i - 1]!.hold.join()), `${value} changes with a shared finger`);
     for (const note of notes) {
-      const code = binaryFingering(note.hold.map(label => chart.fingers.find(finger => finger.label === label)!.position));
+      const code = chart.placements ? lessonAttack(chart, note) : binaryFingering(note.hold.map(label => chart.fingers.find(finger => finger.label === label)!.position));
       assert.ok(acceptsFingering(chart, note.pitch, code), `${value} ${note.pitch.letter}${note.pitch.octave}`);
     }
     assert.equal(instrumentAvailability(fingered.find(item => item.value === value)!, starter).disabled, false, `${value} offers notes that fit`);
   }
 });
 
-for (const lesson of lessons) {
+for (const lesson of lessons.filter(item => !item.chart.placements)) {
   const name = lesson.value;
   test(`${name}: all four notes land with nothing but holding and lifting`, () => {
     const h = hand(lesson);
@@ -119,7 +119,7 @@ test('mistakes keep the same note, and a quick tap gets an answer', () => {
 });
 
 test('nothing happens after it is closed', () => {
-  const h = hand(lessons[0]!);
+  const h = hand(lessons.find(item => !item.chart.placements)!);
   h.toOpen(); h.up(); h.warmUp.dispose(); const count = h.events.length;
   wait(5000); assert.equal(h.events.length, count);
 });

@@ -1,3 +1,5 @@
+import { placementKey, stringKeys } from '../../../shared/input/string-input.ts';
+import { onString, placementName, StringCoach } from '../domain/string-practice.ts';
 import { trombone, type SlideLayouts } from './trombone.ts';
 import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
 import { movableReady, referenceDo, degreeAnswer, pitchSyllable, degreeOf, type DoSystem } from '../domain/solfege.ts';
@@ -50,7 +52,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   concurrentPointers?: boolean;
   submitOnPress?: boolean;
   fingeringTiming?: FingeringTiming;
-  /** Solo Practice counts every open string and lets an open hand answer. */
+  /** Wind players can lift to answer in solo Practice. */
   liftForOpen?: () => boolean;
   openWait?: OpenWait;
   fingering?: boolean;
@@ -68,6 +70,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   question?: () => readonly SpelledPitch[];
   beforeFit?: () => () => void;
   onMethodChange?: () => void;
+  onPlacementCue?: (label: string) => void;
   guidance: () => boolean;
   showKeySignature: () => boolean | undefined;
   disableGuidance: () => void;
@@ -242,11 +245,35 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   const sliding = () => selectedInstrument.value === 'trombone' && method === 'fingering';
   const slide = options.slidePractice ? trombone((code,token) => accept({kind:'fingering',instrument:'trombone',code},token),options.slidePractice.layouts,options.beforeFit) : undefined;
   const panel = () => sliding() && slide ? slide : hand;
+  const coach = new StringCoach();
+  const correction = el('p', 'string-correction');
+  correction.hidden = true;
+  correction.setAttribute('role', 'status');
+  const focusLabel = el('span', 'string-focus');
+  let focusString: string | undefined;
+  let focusInstrument: string | undefined;
+  const focused = () => selectedInstrument.instrument === focusInstrument ? focusString : undefined;
   const hand = createFingeringPanel(node, {
     beforeFit: options.beforeFit, enabled: options.fingering, disableFingeringWhenLocked: options.disableFingeringWhenLocked,
     active: () => supported && method === 'fingering' && !sliding(), paused: () => inputPaused,
     locked: () => Boolean(lastUpdate?.[2]), instrument: () => selectedInstrument.value,
-    submit: (code, token) => accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token),
+    submit(code, token) {
+      const pitch = options.currentPitch?.();
+      if (pitch && configuration?.placements && configuration.strings) {
+        const target = coach.correction(token, configuration, pitch, code);
+        if (target) {
+          const key = placementKey(target.placement).toUpperCase();
+          const attack = stringKeys[configuration.strings.indexOf(target.string)]!.toUpperCase();
+          const position = target.position ? (target.position === 'half' ? 'Half' : 'First') + ' position. ' : '';
+          correction.hidden = false;
+          correction.textContent = position + placementName(target.placement) + ' (' + key + '), then ' + target.string + ' (' + attack + ').';
+          options.onPlacementCue?.(position + placementName(target.placement) + ' on ' + target.string);
+          return;
+        }
+      }
+      correction.hidden = true;
+      accept({ kind: 'fingering', code, instrument: selectedInstrument.instrument }, token);
+    },
     timing: options.fingeringTiming, openWait: options.openWait,
   });
   const keyboard = keyboardAnswers(accept);
@@ -277,7 +304,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     if (method === 'solfege') return !!degreeOf(pitch,movableKey());
     if (method === 'mic') return !currentPreset || microphoneHears({ ...currentPreset, pool: [pitch] }, microphone.soundOffset);
     const chart = method === 'fingering' ? fingeringFor(selectedInstrument.instrument, selectedInstrument.valves) : undefined;
-    return !chart || !!chart.pitches[chromatic(pitch)];
+    return !chart || onString(chart, pitch, focused());
   }
   const syncPreset = (preset: Preset) => {
     currentPreset = preset;
@@ -299,7 +326,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       const slideReason = item.value === 'trombone' ? slideRestriction(chosenRange(preset).pool) || slideRestriction(preset.pool) : '';
       choice.disabled = choice.hidden || disabled || !!slideReason;
       if (choice.disabled && !choice.hidden) anyInstrumentDisabled = true;
-      const reason = slideReason || (choice.disabled ? (chart?.control === 'finger' ? 'string presets only' : 'outside note range') : '');
+      const reason = slideReason || (choice.disabled ? (chart?.placements ? 'outside supported positions' : 'outside note range') : '');
       instrumentReasons.set(item.value, reason);
       choice.textContent = item.label + (reason ? ` (${reason})` : '');
     }
@@ -369,6 +396,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const config = availability ? availability.chart : undefined;
     supported = Boolean(availability && config && !availability.disabled);
     configuration = config; hand.configure(config?.instrument === 'trombone' ? undefined : config);
+    if (hand.stringActions) {
+      if (correction.parentElement !== hand.stringActions) hand.stringActions.append(focusLabel, correction);
+      focusLabel.hidden = !focused();
+      focusLabel.textContent = focused() ? focused() + ' string practice' : '';
+    }
     if (!supported && method === 'fingering') method = 'names';
     microphone.setExercise(preset);
     microphone.update(token, locked, options.timedPrompts?.() ?? false, overlap);
@@ -380,7 +412,7 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     slide?.update(token, locked || !sliding());
     refreshMethod();
     const identity = `${token.session}:${token.prompt}`;
-    if (identity !== prompt || locked) dismiss.hidden = true;
+    if (identity !== prompt || locked) correction.hidden = dismiss.hidden = true;
     prompt = identity;
     answers.update(...args);
   }
@@ -408,6 +440,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       hand.configure(fingeringFor(item.instrument,item.valves));
       hand.fit();
     },
+    setStringFocus(instrument: string, focus?: string) {
+      focusInstrument = instrument;
+      focusString = focus;
+    },
+    get stringFocus() { return focused(); },
     get inputLabel() {
       return method === 'names' ? 'Note Names' : method === 'solfege' ? 'Solfège' : method === 'mic' ? 'Mic' : selectedInstrument.label;
     },

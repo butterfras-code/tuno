@@ -30,11 +30,14 @@ const selectInstrument = async (page, value) => {
 };
 /** Practice opens the warm-up the first time. notes-warm-up-browser-check covers it, so this file goes on to the round. */
 async function acknowledgeTip(page) {
+  const split = page.locator('.string-fit[open]');
+  if (await split.isVisible()) await split.getByRole('button',{name:'Skip',exact:true}).click();
   const warmUp = page.locator('.warm-up');
   if (await warmUp.isVisible()) {
     await warmUp.getByRole('button',{name:'Skip',exact:true}).click();
     await warmUp.waitFor({state:'detached'});
   }
+  if (await split.isVisible()) await split.getByRole('button',{name:'Skip',exact:true}).click();
   // Challenge and a shared activity open the hand step alone, on the full screen.
   const step = page.getByRole('dialog',{name:'Rest your hand',exact:true});
   if (await step.isVisible()) {
@@ -197,7 +200,7 @@ async function checkLayouts(page) {
     const menu = page.getByRole('dialog',{name:'Choose instrument',exact:true});
     const bounds = await menu.boundingBox();
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.y >= 0);
-    assert.equal(await menu.locator('[data-instrument="violin"]').textContent(),'Violin (string presets only)');
+    assert.equal(await menu.locator('[data-instrument="violin"]').textContent(),'Violin');
     assert.equal(await menu.locator('[data-instrument="tuba-3"]').textContent(),'B♭ Tuba – 3V (outside note range)');
     assert.equal(await menu.locator('.instrument-picker-hint').isVisible(),true);
     await reviewScreenshot(page, {path:`dist/validation/notes-instrument-picker-${name}-${width}.png`});
@@ -258,6 +261,56 @@ async function cancelTouches(page, cdp) {
   await page.waitForFunction(() => window.touchesCancelled, undefined, { timeout:1000 });
 }
 
+const stringPads = '.string-stop, .string-attack';
+async function checkStringPads(screen, context) {
+  const surface = screen.locator('.string-input[data-docked]');
+  await surface.waitFor();
+  await screen.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const pads = await surface.locator(stringPads).evaluateAll(buttons => buttons.map(button => {
+    const { x, y, width, height, right, bottom } = button.getBoundingClientRect();
+    return { x, y, width, height, right, bottom, ...button.dataset,
+      clear: button.contains(document.elementFromPoint(x + width/2, y + height/2)) };
+  }));
+  const viewport = screen.viewportSize();
+  assert.equal(pads.filter(pad => pad.string).length, 4);
+  assert.deepEqual(pads.filter(pad => pad.shift === 'normal').map(pad => pad.finger), ['1','2','3','4']);
+  const ordinary = pads.filter(pad => pad.shift === 'normal');
+  for (const [i, pad] of ordinary.entries()) {
+    if (i) assert.ok(pad.y > ordinary[i-1].y && Math.abs(pad.x - ordinary[0].x) < 1, context);
+  }
+  for (const [i, pad] of pads.entries()) {
+    assert.ok(pad.width >= 47 && pad.height >= 47 && pad.clear && pad.x >= 0 && pad.y >= 0 &&
+      pad.right <= viewport.width + 1 && pad.bottom <= viewport.height + 1, context + JSON.stringify(pad));
+    for (const b of pads.slice(i+1)) {
+      assert.ok(Math.min(pad.right,b.right) - Math.max(pad.x,b.x) < 1 ||
+        Math.min(pad.bottom,b.bottom) - Math.max(pad.y,b.y) < 1, context + JSON.stringify([pad,b]));
+    }
+  }
+  assert.ok(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), context);
+  return pads.map(({x,y,width}) => [x,y,width]);
+}
+
+async function checkStringFit(screen) {
+  await screen.locator('.string-actions .move-hand').click();
+  const dialog = screen.locator('.string-fit[open]');
+  const preview = [];
+  for (const step of ['fingers','strings']) {
+    assert.equal(await dialog.getAttribute('data-step'), step);
+    await dialog.getByRole('slider',{name:'Pad size'}).press('Home');
+    await reviewScreenshot(screen, { path: `dist/validation/violin-fit-${step}-${name}.png` });
+    if (step === 'strings') {
+      preview.push(...await dialog.locator(stringPads).evaluateAll(buttons => buttons.map(b => {
+        const {x,y,width} = b.getBoundingClientRect(); return [x,y,width];
+      })));
+    }
+    await dialog.getByRole('button', {name: step === 'fingers' ? 'Next' : 'Done', exact:true}).click();
+  }
+  assert.deepEqual(await checkStringPads(screen, 'fitted violin'), preview, 'both reaches match the preview');
+  await selectInstrument(screen,'viola'); await acknowledgeTip(screen);
+  await selectInstrument(screen,'violin'); await acknowledgeTip(screen);
+  assert.deepEqual(await checkStringPads(screen, 'return to violin'), preview);
+}
+
 async function checkInstrumentLayouts(instruments) {
   // Panel placement is user-controlled, including after phone rotation.
   for (const instrument of instruments) {
@@ -268,6 +321,30 @@ async function checkInstrumentLayouts(instruments) {
     await choosePreset(phone,`${instrument}-starter`); await startPractice(phone);
     await chooseMethod(phone,'fingering');
     if (['tuba','euphonium'].includes(instrument)) { await selectInstrument(phone,`${instrument}-4`); await phone.getByRole('dialog',{name:'Rest your hand',exact:true}).waitFor(); await acknowledgeTip(phone); }
+    if (strings.includes(instrument)) {
+      for (const viewport of [{width:844,height:390},{width:667,height:375},{width:390,height:844}]) {
+        await phone.setViewportSize(viewport);
+        await checkStringPads(phone, instrument + ' ' + viewport.width);
+      }
+      if (name === 'chromium') {
+        const cdp = await context.newCDPSession(phone);
+        const points = [];
+        for (const n of [1,2]) {
+          const b = await phone.locator(`.string-stop[data-placement="${n}"]`).boundingBox();
+          points.push({x:b.x+b.width/2, y:b.y+b.height/2, id:n});
+        }
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
+        assert.equal(await phone.locator('.string-stop[aria-pressed="true"]').count(),2);
+        await cancelTouches(phone,cdp);
+        assert.equal(await phone.locator('.string-stop[aria-pressed="true"]').count(),0);
+        await cdp.detach();
+      }
+      await checkStringFit(phone);
+      await chooseMethod(phone,'names');
+      await phone.locator('.string-input[data-docked]').waitFor({state:'hidden'});
+      await context.close();
+      continue;
+    }
     for (const viewport of [{width:844,height:390},{width:667,height:375}]) {
       await phone.setViewportSize(viewport);
       await checkDock(phone,left?'left':'right');
@@ -282,7 +359,7 @@ async function checkInstrumentLayouts(instruments) {
         assert.ok(v.x>=0 && v.y>=0 && v.x+v.w<=viewport.width && v.y+v.h<=viewport.height,JSON.stringify(v));
         assert.ok(v.y>=panel.y && v.y+v.h<=panel.y+panel.height,'Valves stay within the panel');
         assert.ok(v.w>=40 && v.h>=40, 'Valve targets remain usable after fitting the stage');
-        if(i) assert.ok((strings.includes(instrument) ? v.y>valves[i-1].y : v.y<valves[i-1].y) && Math.abs(v.x-valves[0].x)<1,'Finger order follows the instrument default');
+        if(i) assert.ok(v.y<valves[i-1].y && Math.abs(v.x-valves[0].x)<1,'Finger order follows the instrument default');
         assert.ok(left ? v.x+v.w<staff.x : v.x>staff.x+staff.width,'Valves sit on the instrument hand side');
       }
       if(instrument==='horn-f') {
@@ -294,7 +371,7 @@ async function checkInstrumentLayouts(instruments) {
     if(name==='chromium') {
       const cdp=await context.newCDPSession(phone), points=[];
       for(const n of [1,2]) {
-        const r=await phone.getByRole('button',{name:`${strings.includes(instrument) ? 'Finger' : 'Valve'} ${n}`,exact:true}).boundingBox();
+        const r=await phone.getByRole('button',{name:`Valve ${n}`,exact:true}).boundingBox();
         points.push({x:r.x+r.width/2,y:r.y+r.height/2,id:n});
       }
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
@@ -323,8 +400,11 @@ async function checkInstrumentLayouts(instruments) {
     if (['tuba','euphonium'].includes(instrument)) { await selectInstrument(screen,`${instrument}-4`); await screen.getByRole('dialog',{name:'Rest your hand',exact:true}).waitFor(); await acknowledgeTip(screen); }
     console.log(`Checking ${instrument} ${profile.id}`);
     const edge = profile.id === 'phone-landscape' ? instrument === 'horn-f' ? 'left' : 'right' : 'bottom';
-    await checkDock(screen,edge);
-    await checkBottomMusic(screen, `${instrument} ${profile.id} default`);
+    if (strings.includes(instrument)) await checkStringPads(screen, instrument + ' ' + profile.id);
+    else {
+      await checkDock(screen,edge);
+      await checkBottomMusic(screen, `${instrument} ${profile.id} default`);
+    }
     if (instrument === 'horn-f' && edge === 'bottom') {
       const [one,two,three,trigger] = await screen.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
         const r = button.getBoundingClientRect(); return {x:r.x,y:r.y};
@@ -334,7 +414,8 @@ async function checkInstrumentLayouts(instruments) {
     }
     const keys=instrument==='horn-f' ? ['e','w','v'] : strings.includes(instrument) ? ['f','d'] : ['j','k'];
     for(const key of keys) await screen.keyboard.down(key);
-    assert.equal(await screen.locator('.fingering-input').getAttribute('data-code'),instrument==='horn-f' ? '00111|00000' : strings.includes(instrument) ? '00110|00000' : '00000|01100');
+    if (strings.includes(instrument)) assert.equal(await screen.locator('.string-stop[aria-pressed="true"]').count(),2);
+    else assert.equal(await screen.locator('.fingering-input').getAttribute('data-code'),instrument==='horn-f' ? '00111|00000' : '00000|01100');
     await screen.waitForTimeout(410);
     for(const key of keys) await screen.keyboard.up(key);
     assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -424,8 +505,7 @@ async function checkInstrumentLayouts(instruments) {
 
 }
 
-/** Each game starts fresh from the tip, so it also shows that Start keeps the chosen side. One phone is enough:
-    notes-games-hand compares the pads at the other sizes. This adds the order and the music beside them. */
+/** Every arcade host must expose both hands and keep the prompt available. */
 async function checkArcadeStringLayout(game, profile) {
   const screen = await browser.newPage({ viewport: profile.viewport });
   screen.setDefaultTimeout(10000);
@@ -453,40 +533,19 @@ async function checkArcadeStringLayout(game, profile) {
     await input.locator('[data-instrument="violin"]').click();
     await input.getByRole('button', { name: 'Close input options' }).click();
     await screen.getByRole('button', { name: game === 'hot-dog' ? 'Start Relay' : 'Start game', exact: true }).click();
-    const entry = screen.locator('.arcade-fingering-layout > .note-entry:visible');
     const stimulus = screen.locator('.arcade-fingering-stimulus').filter({ visible: true });
-    await screen.getByRole('dialog', { name: 'Rest your hand', exact: true }).waitFor();
-    for (const side of ['right', 'left']) {
-      let shown; const during = async dialog => { await screen.waitForTimeout(500); shown = await dialog.locator('.hand-valve').evaluateAll(pads => pads.map(pad => { const b = pad.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; })); };
-      await adjustHand(screen, { side, during, leave: side === 'right' ? 'Play' : 'Done' });
-      if (side === 'right') await stimulus.locator(game === 'yard-guard' ? '.queue-note--active' : '.notehead').first().waitFor();
-      const context = `${game} ${profile.id} ${side}`;
-      assert.equal(await entry.getAttribute('data-grip-position'), side, `${context}: the game keeps the selected side`);
-      const inputBox = await entry.locator('.fingering-input').boundingBox();
-      const musicBox = await stimulus.locator({ memory: '.memory-stage', 'hot-dog': '.relay-stage', 'yard-guard': '.yard-queue-panel' }[game]).boundingBox();
-      assert.ok(side === 'left' ? inputBox.x + inputBox.width <= musicBox.x : musicBox.x + musicBox.width <= inputBox.x,
-        `${context}: fingering panel sits beside the notation`);
-      const pads = await entry.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
-        const {x, y, width, height} = button.getBoundingClientRect();
-        return {x, y, width, height};
-      }));
-      assert.equal(pads.length, 4, context);
-      for (const [index, pad] of pads.entries()) {
-        assert.ok(pad.width >= 47 && pad.height >= 47, `${context}: usable touch target`);
-        assert.ok(Math.hypot(pad.x + pad.width / 2 - shown[index][0], pad.y + pad.height / 2 - shown[index][1]) <= 2 && Math.abs(pad.width - shown[index][2]) <= 2, `${context}: pad ${index + 1} plays where the hand screen showed it: ${JSON.stringify({shown, pads})}`);
-        if (index) assert.ok(Math.abs(pad.x - pads[0].x) < 1 && pad.y >= pads[index - 1].y + pads[index - 1].height - 1,
-          `${context}: 1–2–3–4 runs from top to bottom`);
-      }
-      assert.ok(await screen.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${context}: horizontal overflow`);
-      if (game === 'hot-dog' && side === 'right' && profile.id === 'phone') {
-        const stage = await stimulus.locator('.relay-stage').boundingBox();
-        const staff = await stimulus.locator('.relay-staff').boundingBox();
-        assert.ok(staff.width >= stage.width - 10, 'Hot Dog notation uses the full stage width beside a phone grip');
-      }
-      await screen.evaluate(() => scrollTo(0, 0));
-      await reviewScreenshot(screen, { path: `dist/validation/${game}-violin-${profile.id}-${side}-${name}.png`, fullPage: true });
+    const dialog = screen.locator('.string-fit[open]');
+    await dialog.getByRole('button', {name:'Next', exact:true}).click();
+    await dialog.getByRole('button', {name:'Play', exact:true}).click();
+    await stimulus.locator(game === 'yard-guard' ? '.queue-note--active' : '.notehead').first().waitFor();
+    const pads = await checkStringPads(screen, game + ' ' + profile.id);
+    const music = await stimulus.locator({memory:'.memory-stage', 'hot-dog':'.relay-stage', 'yard-guard':'.yard-queue-panel'}[game]).boundingBox();
+    for (const [x,y,size] of pads) {
+      assert.ok(y >= music.y + music.height - 1 || x >= music.x + music.width - 1 || x + size <= music.x + 1,
+        game + ': split pads clear the music ' + JSON.stringify({music,x,y,size}));
     }
-    console.log(`${game} ${profile.id}: string fingerboard on either side`);
+    await reviewScreenshot(screen, { path: `dist/validation/${game}-violin-${profile.id}-${name}.png` });
+    console.log(`${game} ${profile.id}: finger and string controls`);
   } catch (error) {
     await captureFailure(browser, error);
     throw error;
@@ -568,6 +627,10 @@ async function checkShared() {
     assert.ok(thumb.y > previous.y,'Migration restores the default thumb side');
     for (const instrument of ['trumpet-bb','violin','horn-f']) {
       await selectInstrument(migration,instrument);
+      if (instrument === 'violin') {
+        assert.equal(await migration.locator('.string-attack').count(), 4, 'Strings have their own layout');
+        continue;
+      }
       assert.equal(await migration.locator('.note-entry').getAttribute('data-grip-position'),'bottom','Legacy per-instrument placement cannot replace shared placement');
       assert.equal(await migration.locator('.fingering-input').getAttribute('data-flipped'),'false');
       assert.equal(await migration.locator('.note-entry').getAttribute('data-hand-scale'),'0.85');
@@ -602,13 +665,13 @@ async function checkShared() {
   await page.keyboard.up('j'); await page.waitForTimeout(50); await page.keyboard.up('k');
   await settle(); assert.equal(await correct(),2); assert.equal(await attempts(),2);
   await settle(); assert.equal(await attempts(),2);
-  // Violin release-to-open uses D4/A4/E5 as primary open strings.
-  for (const [first,next] of [['E4','D4'],['B4','A4'],['F#5','E5']]) {
+  // Releasing a violin stop prepares an open string. Only an attack plays it.
+  for (const [first,next,key] of [['E4','D4','k'],['B4','A4','l'],['F#5','E5',';']]) {
     await page.evaluate(([first,next])=>window.fixture.sequence(first,next,'violin'),[first,next]);
     await chooseMethod(page,'fingering');
-    await page.keyboard.down('f'); await settle(); assert.equal(await correct(),1,first);
-    await page.keyboard.up('f'); await settle(); assert.equal(await correct(),2,next);
-    await settle(); assert.equal(await attempts(),2,'Remaining open does not submit again');
+    await page.keyboard.down('f'); await page.keyboard.press(key); await settle(); assert.equal(await correct(),1,first);
+    await page.keyboard.up('f'); await settle(); assert.equal(await attempts(),1,'Lifting alone is silent');
+    await page.keyboard.press(key); await settle(); assert.equal(await correct(),2,next);
   }
   await page.evaluate(()=>window.fixture.sequence());
   await chooseMethod(page,'fingering');
@@ -830,7 +893,7 @@ async function checkShared() {
       const cdp=await page.context().newCDPSession(page);
       const points=[];
       for (const n of [2,4]) {
-        const b=await page.getByRole('button',{name:`${strings.includes(instrument) ? 'Finger' : 'Valve'} ${n}`,exact:true}).boundingBox();
+        const b=await page.getByRole('button',{name:`Valve ${n}`,exact:true}).boundingBox();
         points.push({x:b.x+b.width/2,y:b.y+b.height/2,id:n});
       }
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points});
@@ -840,28 +903,34 @@ async function checkShared() {
     }
     await valves.selectOption(`${instrument}-3`);
   }
-  // String answers share held-state timing, explicit Open and persistence grading.
-  for(const [instrument,pitch,keys,openPitch] of [
-    ['violin','F#4',['f','d'],'D4'], ['viola','F#4',['f','d'],'D4'],
-    ['cello','F#3',['f','s'],'D3'], ['double-bass','F#3',['f','a'],'D3'],
+  // A held left hand prepares the sound. Re-attack without changing it.
+  for (const [instrument,pitch,stop,key,openPitch] of [
+    ['violin','F#4','d','k','D4'], ['viola','F#4','d','l','D4'],
+    ['cello','F#3','s','l','D3'], ['double-bass','F#3','a','l','D3'],
   ]) {
     await page.evaluate(([i,p])=>window.fixture.start(p,'instant',i),[instrument,pitch]);
     await chooseMethod(page,'fingering');
-    assert.equal(await page.getByRole('button',{name:/^Finger [1-4]$/}).count(),4);
-    await page.keyboard.down(keys[0]); await page.waitForTimeout(70); await page.keyboard.down(keys[1]);
-    await settle(); assert.equal(await correct(),1);
-    await settle(); assert.equal(await attempts(),1,'Held fingers do not answer the repeated note');
-    await page.keyboard.up(keys[1]); await page.keyboard.down(keys[1]); await settle();
-    assert.equal(await correct(),2);
-    await chooseMethod(page,'names');
-    for(const key of keys) await page.keyboard.up(key);
-    await settle(); assert.equal(await attempts(),2);
+    assert.equal(await page.locator('.string-attack').count(),4);
+    await page.keyboard.down('f'); await page.keyboard.down(stop); await settle();
+    assert.equal(await attempts(),0);
+    await page.keyboard.down(key); await settle(); assert.equal(await correct(),1);
+    await page.keyboard.down(key); await settle(); assert.equal(await attempts(),1);
+    await page.keyboard.up(key); await page.keyboard.press(key); await settle(); assert.equal(await correct(),2);
+    await page.keyboard.up(stop); await page.keyboard.up('f');
     await page.evaluate(([i,p])=>window.fixture.start(p,'instant',i),[instrument,openPitch]);
-    await chooseMethod(page,'fingering');
     await settle(); assert.equal(await attempts(),0);
-    await page.keyboard.press('Space'); assert.equal(await correct(),1);
-    await page.getByRole('button',{name:'Open (Space)',exact:true}).click(); assert.equal(await correct(),2);
+    await page.keyboard.press(key); await settle(); assert.equal(await correct(),1);
+    await page.locator('.string-attack[data-string="D"]').click(); await settle(); assert.equal(await correct(),2);
   }
+  await page.evaluate(()=>window.fixture.start('F4','instant','violin'));
+  await page.keyboard.down('d'); await page.keyboard.press('k'); await settle();
+  assert.equal(await attempts(),0); assert.match(await page.locator('.string-correction').textContent(), /Low 2.*C/);
+  await page.keyboard.press('k'); await settle(); await page.keyboard.up('d');
+  assert.equal(await attempts(),1); assert.equal(await correct(),0);
+  await page.locator('.string-sticky').click();
+  await page.locator('.string-stop[data-placement="2-"]').click();
+  await page.locator('.string-attack[data-string="D"]').click(); await settle();
+  assert.equal(await correct(),1); assert.equal(await page.locator('.string-stop[aria-pressed="true"]').count(),0);
   // The shared piano submits once per physical press, including a repeated target.
   await start('C4'); await chooseMethod(page,'keyboard');
   const c4=page.getByRole('button',{name:'Answer C 4',exact:true});
