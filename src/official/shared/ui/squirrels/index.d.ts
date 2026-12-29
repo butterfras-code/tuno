@@ -23,6 +23,8 @@ export interface SquirrelOptions {
   /** 0 to 1, how much they glance at each other on top of the act. */
   look?: number;
   speaker?: 'steph' | 'carl' | 'both' | 'none';
+  /** How a `broadcast` feels. Left out, they are simply on the air. */
+  mood?: 'protest' | 'cheer' | 'dry';
   headphones?: boolean;
   construction?: boolean;
   /** Black line on white, for coloring pages. */

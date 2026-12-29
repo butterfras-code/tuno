@@ -3,10 +3,10 @@ import { FORM, PAINT } from './design.js';
 import { head, marks } from './head.js';
 import { acorn, bones, parts, solve } from './body.js';
 import { layered, loose, stage } from './acts.js';
-import { add, f1, rad, turn } from './ink.js';
+import { add, clamp, f1, rad, turn } from './ink.js';
 export { durations } from './acts.js';
 const GROUND = 735;
-const defaults = { family: 'storybook', who: 'pair', crop: 'full', act: 'idle', time: 0, still: false, cents: 0, fraction: 0, accent: 0, index: 0, mode: 'bounce', tap: 0, look: 0, speaker: 'none', headphones: false, construction: false, ink: false, prefix: 'squirrels-' };
+const defaults = { family: 'storybook', who: 'pair', crop: 'full', act: 'idle', time: 0, still: false, cents: 0, fraction: 0, accent: 0, index: 0, mode: 'bounce', tap: 0, look: 0, speaker: 'none', mood: '', headphones: false, construction: false, ink: false, prefix: 'squirrels-' };
 const PHONES = { steph: ['#a83c4b', '#d8737a'], carl: ['#355f63', '#5c8d8c'] };
 // Black line on white paper. Everything a student might color is left open.
 const PAPER = { ...Object.fromEntries(Object.keys(PAINT.carl).map((k) => [k, '#fff'])), ink: '#141414', nose: '#141414', brow: '#141414' };
@@ -33,8 +33,9 @@ function actor(who, pose, o) {
     h = head(who, pose.face, look),
     [hx, hy] = pose.head,
     two = layered(o.act),
-    tucked = pose.far.back > 0.5;
-  return `<g data-squirrel="${who}" transform="translate(${f1(pose.x)} ${f1(GROUND + pose.y)}) scale(${look.light} 1)">` + b.tail + b.leg('far') + (two ? `<g display="${tucked ? 'inline' : 'none'}">${b.arm('far', 'tucked-')}</g>` : '') + b.trunk + (two ? `<g display="${tucked ? 'none' : 'inline'}">${b.arm('far')}</g>` : b.arm('far')) + b.leg('near') + b.arm('near') +
+    // The copy behind the body is always there. The one in front melts away while the arm swings back, so nothing pops.
+    front = f1((1 - clamp(pose.far.back ?? 0)) * 100) / 100;
+  return `<g data-squirrel="${who}" transform="translate(${f1(pose.x)} ${f1(GROUND + pose.y)}) scale(${look.light} 1)">` + b.tail + b.leg('far') + (two ? `<g>${b.arm('far', 'tucked-')}</g>` : '') + b.trunk + (two ? `<g opacity="${front}">${b.arm('far')}</g>` : b.arm('far')) + b.leg('near') + b.arm('near') +
     `<g data-part="head" transform="translate(${f1(hx)} ${f1(hy)}) rotate(${f1(pose.tilt)}) scale(${FORM[who].head})">${h}</g>${o.construction ? bones(who, pose, FORM[who].head) : ''}</g>`;
 }
 const cast = (o) => (o.who === 'pair' ? ['carl', 'steph'] : [o.who]);
@@ -58,5 +59,5 @@ function draw(o, { pose, box }) {
       return `<ellipse cx="${f1(pose[w].x)}" cy="${GROUND + 4}" rx="${f1((w === 'carl' ? 150 : 125) * k)}" ry="${f1(11 * k)}" fill="#3b2a2a"${o.ink ? ' display="none"' : ''} opacity="${f1(k * 1.4) / 10}"/>`;
     }).join('');
   const props = loose(o).map(([x, y, a, on, size]) => acorn([x, y], a, on && o.crop === 'full', o.ink, f1(size * 100) / 100)).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}${layered(o.act) ? '/bump' : ''}${o.construction ? '/construction' : ''}${o.ink ? '/ink' : ''}">${shadow}${layered(o.act) ? props : ''}${who.map((w) => actor(w, pose[w], o)).join('')}${layered(o.act) ? '' : props}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}${layered(o.act) ? '/bump' : ''}${o.construction ? '/construction' : ''}${o.ink ? '/ink' : ''}">${shadow}${props}${who.map((w) => actor(w, pose[w], o)).join('')}</svg>`;
 }
