@@ -1,0 +1,321 @@
+import './panel.css';
+import { setTheme } from '../../src/shared/theme/state.ts';
+import { chooseBuddy } from '../../src/shared/theme/buddy.ts';
+import { LIMITS } from '../../src/music/tool-options.ts';
+import { actor } from '../../src/official/shared/ui/uno/story/actor.js';
+import { durations, squirrels } from '../../src/official/shared/ui/squirrels/index.js';
+import { introductions, cueTimes } from '../../src/official/watch/booth/cues.ts';
+import { makeBooth } from '../../src/official/watch/booth/scene.ts';
+import { drawGallery, galleryNames, svgImage } from './gallery.js';
+import { icon } from './icons.js';
+
+const $ = id => document.getElementById(id);
+const all = selector => [...document.querySelectorAll(selector)];
+const pressed = (node, value) => node.setAttribute('aria-pressed', String(value));
+const isOn = id => $(id).getAttribute('aria-pressed') === 'true';
+const toggle = id => pressed($(id), !isOn(id));
+const selected = (key, value) => {
+  for (const node of all('[data-' + key + ']')) pressed(node, node.dataset[key] === value);
+};
+const qs = new URLSearchParams(location.search);
+const read = (key, choices, fallback) => choices.includes(qs.get(key)) ? qs.get(key) : fallback;
+const labels = {
+  idle: 'Idle', expectant: 'Expectant', skeptical: 'Side-eye',
+  concern: 'Concern', delight: 'Surprise', agree: 'In tune',
+  rest: 'Dozing', sleep: 'Asleep', mischief: 'Mischief',
+  startle: 'Freeze!', guard: 'On guard', throw: 'Toss',
+  front: 'Front', threeQuarter: '¾ view', profile: 'Profile',
+  listen: 'Listen', pitch: 'Pitch', beat: 'Keep time', tap: 'Tap',
+  highFive: 'High five', chestBump: 'Chest bump', sustain: 'Hold in tune', broadcast: 'On air',
+};
+const hints = {
+  idle: 'Try a chest bump, or visit the broadcast booth under On air.',
+  highFive: 'Standard celebration · Use the arrows to check the paws.',
+  chestBump: 'Super celebration · Slow down the landing with the speed menu.',
+  sustain: 'A steady note earns a high five.',
+  pitch: 'The slider moves from flat through center to sharp.',
+  beat: 'Four beats to the bar. The first beat is accented.',
+  studies: 'Two independently drawn proposals, before animation.',
+  sizes: 'Shown in CSS pixels. Set browser zoom to 100% for comparison.',
+  portraits: 'The same crops as the Appearance picker.',
+};
+for (const node of all('[data-icon]')) icon(node, node.dataset.icon);
+function addButton(group, key, value, label) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.dataset[key] = value;
+  $(group).append(button);
+}
+for (const [key, label] of Object.entries(labels).slice(0, 15)) {
+  addButton(['front', 'profile', 'threeQuarter'].includes(key) ? 'angles' : 'moods', 'act', key, label);
+}
+for (const [id, item] of Object.entries(introductions)) addButton('programs', 'intro', id, item.title);
+document.querySelector('[data-gallery="studies"]').hidden = !LOCAL_STUDIES;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+pressed($('calm'), reduced.matches);
+pressed($('dark'), qs.get('light') === 'dark');
+pressed($('joints'), qs.get('joints') === '1');
+$('tempo').min = LIMITS.tempo.min;
+$('tempo').max = LIMITS.tempo.max;
+let family = read('family', ['classic', 'storybook'], 'storybook');
+let who = read('who', ['steph', 'carl', 'pair'], 'pair');
+let crop = read('crop', ['icon', 'portrait', 'full'], 'full');
+let act = read('act', Object.keys(labels), qs.has('intro') ? 'broadcast' : 'idle');
+let intro = read('intro', Object.keys(introductions), 'guard');
+let page = read('page', ['acts', 'practice', 'radio', 'cast'], act === 'broadcast' ? 'radio' : 'acts');
+let gallery = read('gallery', Object.keys(galleryNames), '');
+if (gallery === 'studies' && !LOCAL_STUDIES) gallery = '';
+if (gallery) page = 'cast';
+if (page === 'radio') act = 'broadcast';
+if (act === 'broadcast') page = 'radio';
+let age = 0, previous = 0, raf = 0, playing = false, leaving = false;
+const board = $('frame'), stage = $('stage'), time = $('time');
+const art = actor(squirrels({ prefix: 'stage-' }));
+$('performers').append(art.root);
+const booth = makeBooth();
+stage.append(booth.node);
+
+// Only the Workshop scrubs time. The live metronome follows its own scheduled beats.
+const beatMs = () => 60000 / Number($('tempo').value);
+function length() {
+  if (act === 'broadcast') return cueTimes.duration;
+  if (act === 'beat') return Math.round(8 * beatMs());
+  if (act === 'sustain') return 1400 + durations.highFive;
+  return durations[act];
+}
+function pose() {
+  const beat = age / beatMs();
+  const index = Math.floor(beat);
+  let action = act, t = age;
+  if (act === 'sustain') {
+    action = age < 1400 && !isOn('calm') ? 'agree' : 'highFive';
+    t = Math.max(0, age - 1400);
+  }
+  return {
+    family, who, crop, act: action, time: t, prefix: 'stage-',
+    construction: isOn('joints'), still: isOn('calm'), ink: isOn('ink'),
+    cents: Number($('pitch').value), index, fraction: beat - index, accent: index % 4 ? .3 : 1,
+  };
+}
+function draw() {
+  const options = pose();
+  if (gallery) {
+    drawGallery($('gallery'), gallery, options);
+    return;
+  }
+  if (act === 'broadcast') {
+    booth.draw(intro, age, { family, still: options.still, headphones: isOn('phones'), construction: options.construction });
+  } else {
+    art.draw(squirrels(options));
+  }
+  if (act === 'beat') $('meter').dataset.beat = String(options.index % 4);
+  time.value = String(Math.round(age));
+  time.setAttribute('aria-valuetext', Math.round(age) + ' milliseconds');
+  time.style.setProperty('--elapsed', (100 * age / length()) + '%');
+  $('timecode').textContent = (age / 1000).toFixed(2) + ' s';
+}
+function play(on) {
+  playing = on && !gallery && (!isOn('calm') || act === 'broadcast');
+  previous = 0;
+  cancelAnimationFrame(raf);
+  icon($('play'), playing ? 'pause' : 'play');
+  $('play').ariaLabel = playing ? 'Pause' : 'Play';
+  if (playing && !document.hidden) raf = requestAnimationFrame(advance);
+}
+function advance(now) {
+  if (!playing || document.hidden) return;
+  if (!previous) previous = now;
+  const dt = now - previous;
+  // Skip duplicate poses on high-refresh-rate displays.
+  if (dt >= 1000 / 60 - 1) {
+    previous = now;
+    age += dt * Number($('rate').value);
+    const end = length();
+    const loop = ['idle','listen','beat','sleep','pitch'].includes(act);
+    if (age >= end && !loop) {
+      age = end;
+      play(false);
+      draw();
+      if (leaving) location.assign(introductions[intro].href);
+      return;
+    }
+    if (loop) age %= end;
+    draw();
+  }
+  raf = requestAnimationFrame(advance);
+}
+function seek(t) {
+  play(false);
+  age = Math.min(length(), Math.max(0, t));
+  draw();
+}
+function rewind() { age = 0; draw(); play(true); }
+function switchPlay() {
+  if (age >= length()) rewind();
+  else play(!playing);
+}
+function cancelHandoff() {
+  leaving = false;
+  $('exit').hidden = true;
+  document.body.classList.remove('handoff');
+}
+function hidePin() {
+  pressed($('pin'), false);
+  $('pinned').hidden = true;
+  $('pinned').replaceChildren();
+}
+function updateUrl() {
+  const params = new URLSearchParams();
+  if (family === 'classic') params.set('family', family);
+  if (isOn('dark')) params.set('light', 'dark');
+  if (isOn('joints')) params.set('joints', '1');
+  if (page !== 'acts') params.set('page', page);
+  if (act === 'broadcast') params.set('intro', intro);
+  else {
+    if (act !== 'idle') params.set('act', act);
+    if (who !== 'pair') params.set('who', who);
+    if (crop !== 'full') params.set('crop', crop);
+    if (gallery) params.set('gallery', gallery);
+  }
+  history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
+}
+function paint() {
+  const air = act === 'broadcast', still = isOn('calm') && !air;
+  stage.dataset.family = family;
+  stage.classList.toggle('ink', !air && isOn('ink'));
+  stage.classList.toggle('bones', isOn('joints'));
+  stage.classList.toggle('dark', isOn('dark'));
+  stage.classList.toggle('displaying', !!gallery || !air && crop !== 'full');
+  icon($('dark'), isOn('dark') ? 'sun' : 'moon');
+  setTheme(family === 'classic' ? 'classic' : isOn('dark') ? 'under' : 'sunny', false);
+  const dest = '?theme=' + document.documentElement.dataset.theme;
+  for (const id of ['toTune','try']) $(id).href = '/tune/' + dest;
+  $('toTempo').href = '/tempo/' + dest;
+  for (const id of ['acts','practice','radio','cast']) $(id).hidden = page !== id;
+  $('players').hidden = air;
+  selected('page', page);
+  selected('act', gallery ? '' : act);
+  selected('family', family);
+  selected('who', who);
+  selected('intro', intro);
+  selected('gallery', gallery);
+  selected('crop', gallery ? '' : crop);
+  selected('cents', act === 'pitch' ? $('pitch').value : '');
+  $('handoff').textContent = 'Play intro & open ' + introductions[intro].title + ' ↗';
+  const pitch = Number($('pitch').value);
+  $('offset').textContent = pitch === 0 ? 'In tune' : Math.abs(pitch) + ' ¢ ' + (pitch < 0 ? 'flat' : 'sharp');
+  $('bpm').textContent = $('tempo').value + ' BPM';
+  board.hidden = !!gallery || air;
+  booth.node.hidden = !air;
+  $('gallery').hidden = !gallery;
+  $('meter').hidden = act !== 'beat' || !!gallery;
+  if (air || gallery) hidePin();
+  $('ink').disabled = $('pin').disabled = air || !!gallery;
+  $('joints').disabled = !!gallery;
+  $('save').disabled = !!gallery;
+  $('performers').ariaLabel = (who === 'pair' ? 'Steph and Carl' : who === 'steph' ? 'Steph' : 'Carl') + ' · ' + labels[act];
+  $('caption').textContent = gallery ? galleryNames[gallery] : air ? 'Up next · ' + introductions[intro].title : labels[act];
+  $('note').textContent = air ? 'Steph and Carl present Down with Dogs.' :
+    still && !gallery ? 'Holding the reduced-motion pose.' : hints[gallery || act] || 'Pause, then step one frame at a time.';
+  for (const node of all('.transport button, .transport select, .transport input')) node.disabled = !!gallery || still;
+  time.max = String(length());
+  age = Math.min(age, length());
+  updateUrl();
+  draw();
+}
+function choose(next, tab = page) {
+  cancelHandoff();
+  act = next; page = tab; age = 0; gallery = ''; crop = 'full';
+  if (['chestBump', 'highFive', 'sustain', 'broadcast'].includes(act)) who = 'pair';
+  paint();
+  play(true);
+}
+function tab(next) {
+  if (next === page) return;
+  if (next === 'radio') return choose('broadcast', next);
+  if (next === 'practice') return choose('listen', next);
+  if (next === 'acts') return choose('idle', next);
+  showGallery('lineup');
+}
+function showGallery(kind) {
+  play(false);
+  page = 'cast'; gallery = kind; act = 'idle'; age = 0; crop = 'full';
+  paint();
+}
+for (const node of all('[data-page]')) node.onclick = () => tab(node.dataset.page);
+for (const node of all('[data-act]')) node.onclick = () => choose(node.dataset.act);
+for (const node of all('[data-who]')) node.onclick = () => {
+  who = node.dataset.who;
+  if (gallery && !['styles', 'sizes', 'model'].includes(gallery)) gallery = 'model';
+  paint();
+};
+for (const node of all('[data-family]')) node.onclick = () => { family = node.dataset.family; paint(); };
+for (const node of all('[data-gallery]')) node.onclick = () => showGallery(node.dataset.gallery);
+for (const node of all('[data-crop]')) node.onclick = () => {
+  gallery = ''; crop = node.dataset.crop; act = 'idle'; age = 0;
+  paint(); play(crop === 'full');
+};
+for (const node of all('[data-intro]')) node.onclick = () => { intro = node.dataset.intro; choose('broadcast'); };
+for (const node of all('[data-cents]')) node.onclick = () => {
+  $('pitch').value = node.dataset.cents;
+  choose('pitch');
+};
+for (const id of ['try', 'toTune', 'toTempo']) $(id).onclick = () => chooseBuddy('Squirrels');
+for (const id of ['dark', 'joints', 'ink', 'phones']) $(id).onclick = () => { toggle(id); paint(); };
+function calm(value) { pressed($('calm'), value); paint(); play(!value || act === 'broadcast'); }
+$('calm').onclick = () => calm(!isOn('calm'));
+reduced.onchange = event => calm(event.matches);
+$('pitch').oninput = () => {
+  if (act !== 'pitch') choose('pitch');
+  else paint();
+};
+$('tempo').oninput = () => {
+  if (act !== 'beat') return choose('beat');
+  age = age / Number(time.max) * length();
+  paint();
+};
+$('down').onclick = () => choose('beat');
+$('pin').onclick = () => {
+  if (isOn('pin')) return hidePin();
+  const image = new Image();
+  image.alt = 'Pinned · ' + labels[act] + ' · ' + Math.round(age) + ' ms';
+  image.src = svgImage(squirrels(pose()));
+  $('pinned').replaceChildren(image);
+  $('pinned').hidden = false;
+  pressed($('pin'), true);
+};
+$('save').onclick = () => {
+  const link = document.createElement('a');
+  link.href = svgImage(squirrels(pose()));
+  link.download = [who, family, crop, isOn('ink') ? 'line' : 'color'].join('-') + '.svg';
+  link.click();
+};
+$('handoff').onclick = () => {
+  leaving = true;
+  document.body.classList.add('handoff');
+  $('exit').hidden = false;
+  $('exit').focus();
+  rewind();
+};
+$('exit').onclick = () => { cancelHandoff(); play(false); $('handoff').focus(); };
+$('listen-again').onclick = $('replay').onclick = rewind;
+$('play').onclick = switchPlay;
+time.oninput = () => seek(Number(time.value));
+$('prev').onclick = () => seek(age - 1000 / 60);
+$('next').onclick = () => seek(age + 1000 / 60);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && leaving) return $('exit').click();
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea,a') || gallery || $('play').disabled) return;
+  if (event.key === ' ' && !event.target.closest('button')) switchPlay();
+  else if (event.key === 'ArrowLeft') $('prev').click();
+  else if (event.key === 'ArrowRight') $('next').click();
+  else if (event.key.toLowerCase() === 'r') rewind();
+  else return;
+  event.preventDefault();
+});
+document.addEventListener('visibilitychange', () => play(playing));
+window.addEventListener('pagehide', () => { cancelAnimationFrame(raf); cancelHandoff(); });
+window.addEventListener('pageshow', event => { if (event.persisted) { paint(); play(playing); } });
+paint();
+play(!gallery && crop === 'full');

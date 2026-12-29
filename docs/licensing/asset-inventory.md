@@ -74,6 +74,35 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 
 ## Design revision notes
 
+### Steph and Carl · 2026-12-29
+
+Justin specified one selectable practice pair, the two commentators’ personalities, their
+backyard show *Down with Dogs*, the high five and the airborne chest bump. The
+[editable figures and motion](../../src/official/shared/ui/squirrels/index.js) are
+original code-drawn vectors by Claude Opus 5.6 with Codex direction, integration and
+revision. The shoulders, paws, eyes and tail roots changed after comparison with the
+existing cast and a separate Gemini character study. Codex wrote the
+[booth and exchanges](../../src/official/watch/booth/scene.ts) from Justin’s premise
+and suggested dialogue. New imagery includes the oak, sound desk, microphones,
+headphones and props. Earlier project references include the squirrel badge, Eyes Up
+art, *Meanwhile Upstairs*, the two existing art families and Daisy’s drawing helpers.
+Keep the studies, photos and review sheets outside both builds and the source archive.
+
+Posture, face, paw and movement references only, with no tracing or embedded photos:
+[Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
+[Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),
+[Hunt et al. on leaping](https://news.berkeley.edu/2021/08/05/leaping-squirrels-parkour-is-one-of-their-many-feats-of-agility/),
+and photographs on Commons of [sitting](https://commons.wikimedia.org/wiki/File:06-06-100002squirrel.jpg),
+[crouching](https://commons.wikimedia.org/wiki/File:1,_Bad_squirrel_by_davidjoyner.jpg),
+[profile](https://commons.wikimedia.org/wiki/File:2,_Bad_squirrel_by_davidjoyner.jpg),
+[resting](https://commons.wikimedia.org/wiki/File:Coast_watch_(1979)_(20471450838).jpg),
+[feeding](https://commons.wikimedia.org/wiki/File:Curious_Squirrel_DSCN.jpg)
+and [a front view](https://commons.wikimedia.org/wiki/File:Door_Is_Open.jpg).
+Proportions are stylized estimates. The project’s existing GPL-3.0-only grant remains
+in place. Final design approval, rights in the individual AI-assisted contributions
+and any separate permission to redistribute reference materials remain unverified.
+No separate licensing is proposed.
+
 On 2026-12-12, Justin Butterfras directed two refinements to existing project artwork. Codex assisted by editing the drawing and animation code and checking rendered frames. Revision `6c496ac` follows `a580aec`. Both changes retain the existing project grant for official distribution. No third-party artwork was added in this revision. Earlier source authorship, permissions and AI use remain open where indicated above. These notes document the edits only.
 
 - **Sleeping scene, Christmas Blanket.** Justin specified that the far hem should disappear behind Uno. The editable canvas paths in [blanket.ts](../../src/official/site/blanket.ts) wrap his [sleeping pose](../../src/official/shared/ui/uno/story/stills.js). Keep the visible hem separate from the closed plaid silhouette. Both use the sleeping pose’s local coordinates. The scene is static.
