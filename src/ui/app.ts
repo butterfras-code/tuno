@@ -159,7 +159,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
       tapIcon.alt = '';
       tap.replaceChildren(tapIcon);
       const refresh = () => {
-        tapIcon.src = getBuddy()==='Uno' ? pickAsset(tapHeads) : portrait(getBuddy(),true);
+        tapIcon.src = getBuddy()==='Uno' ? pickAsset(tapHeads) : portrait(getBuddy(),'icon');
       };
       refresh();
       onUnmount(tap, subscribeTheme(refresh));

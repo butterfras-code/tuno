@@ -74,12 +74,14 @@ export function welcome(id:Friend, flat:boolean):Drawing {
 const busts:Record<Exclude<Buddy,'Squirrels'>,string> = {
   Uno:'36 14 220 220', Percy:'4 6 248 248', Trooper:'44 14 212 212', Daisy:'42 0 228 228', Ollie:'24 10 208 208',
 };
-export function portrait(id:Buddy, crop=false) {
+export function portrait(id:Buddy, framing:boolean | 'icon'=false) {
   const family = buddyFamily(getTheme());
-  const key = family+id+crop;
+  // The two heads need a tighter composition on a tap button than in the picker.
+  const crop = !!framing;
+  const key = family+id+(id === 'Squirrels' ? framing : crop);
   if (!cache.has(key)) {
     if(id==='Squirrels'){
-      const image=squirrelPortrait(family,crop); cache.set(key,image); return image;
+      const image=squirrelPortrait(family,framing); cache.set(key,image); return image;
     }
     if(family==='classic'){
       const image=pack[id].portrait(crop?busts[id]:undefined); cache.set(key,image); return image;

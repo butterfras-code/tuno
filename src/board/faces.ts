@@ -25,7 +25,7 @@ export function faces(view: View, what: string, get: () => Choice, set: (id: Cho
   function picture(id: Choice) {
     if (id === 'off') return el('span', 'nobody', '–');
     const img = el('img');
-    img.src = portrait(id, true);
+    img.src = portrait(id, 'icon');
     img.alt = '';
     img.draggable = false;
     return img;

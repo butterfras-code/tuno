@@ -27,8 +27,9 @@ export function pair(family: Family, scene: string, options: SquirrelOptions, pr
   return props ? svg.replace(/<\/svg>\s*$/, () => props + '</svg>') : svg;
 }
 
-export function squirrelPortrait(family: Family, crop = false, sleep = false) {
-  const image = squirrels({ family, who: 'pair', crop: crop ? 'portrait' : 'full', act: sleep ? 'sleep' : 'front', still: true });
+export function squirrelPortrait(family: Family, framing: boolean | 'icon' = false, sleep = false) {
+  const crop = framing === 'icon' ? 'icon' : framing ? 'portrait' : 'full';
+  const image = squirrels({ family, who: 'pair', crop, act: sleep ? 'sleep' : framing ? 'idle' : 'front', still: true });
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
 }
 

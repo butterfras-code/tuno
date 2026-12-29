@@ -5,7 +5,7 @@ import { can, specials } from '../src/official/shared/ui/storybook/contract.ts';
 import { companions } from '../src/official/shared/ui/storybook/companions.ts';
 import { beats } from '../src/official/shared/ui/storybook/beats.ts';
 import { pack } from '../src/official/shared/ui/classic-pack/index.ts';
-import { chestBump, pulseOptions } from '../src/official/shared/ui/squirrel-performer.ts';
+import { chestBump, pulseOptions, squirrelPortrait } from '../src/official/shared/ui/squirrel-performer.ts';
 import { anchors, durations, sample } from '../src/official/shared/ui/squirrels/index.js';
 import { drawings, run } from './story-drawing.mjs';
 
@@ -17,6 +17,21 @@ test('Squirrels share one set of gestures and never join the Yard Guard pack', (
 
 const families = { storybook: { companion: companions.Squirrels, beat: beats.Squirrels }, classic: pack.Squirrels };
 for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
+  test(`${family}: compact control, picker and seated pair have separate compositions`, () => {
+    const extents = [false, true, 'icon'].map((crop, i) => {
+      const svg = decodeURIComponent(squirrelPortrait(family, crop));
+      assert.ok(svg.includes(`squirrels/${family}/pair/${['full', 'portrait', 'icon'][i]}`));
+      const [, box] = svg.match(/viewBox="([^"]+)"/);
+      const [x, y, width, height] = box.split(' ').map(Number);
+      const { steph, carl } = anchors({ family, crop: ['full', 'portrait', 'icon'][i], still: true });
+      for (const { nose: [u, v] } of [steph, carl]) {
+        assert.ok(Math.hypot(u - x - width / 2, v - y - height / 2) < width / 2);
+      }
+      return width;
+    });
+    assert.ok(extents[0] > extents[1] && extents[1] > extents[2]);
+  });
+
   const call = { duration: 600, contact: 450, lead: 0, raised: 1, quiet: false, from: buddy.state('rest') };
   const draw = (pose) => buddy.picture(pose, buddy.FRAME.practice);
 
