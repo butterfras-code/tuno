@@ -234,6 +234,19 @@ try {
       });
       const page = await open({url,stored:{'tunotes:fingering-tip-dismissed':'true'}});
       await pick(page,'violin'); await start(page); await playing(page);
+      const demo = page.locator('dialog.string-discovery');
+      await demo.waitFor();
+      await page.keyboard.press('k');
+      assert.match(await counts(page),/0 attempts/);
+      const pad = await demo.locator('.string-stop[data-finger="2"]').boundingBox();
+      await page.mouse.move(pad.x+pad.width/2,pad.y+pad.height/2);
+      await page.mouse.down();
+      await page.mouse.move(pad.x+pad.width/2,pad.y+2,{steps:5});
+      await page.mouse.up();
+      await demo.getByText('That’s low 2!').waitFor();
+      await demo.getByRole('button',{name:'Continue'}).click();
+      assert.match(await counts(page),/0 attempts/);
+      assert.equal(await page.evaluate(() => localStorage.getItem('tunotes:string-gesture:violin')), 'done');
       const attack = async key => {
         await page.keyboard.down(key); await page.keyboard.press('k'); await page.keyboard.up(key);
       };

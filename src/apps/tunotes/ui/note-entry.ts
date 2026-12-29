@@ -1,5 +1,5 @@
 import { placementKey, stringKeys } from '../../../shared/input/string-input.ts';
-import { exercisePlacements, onString, placementName, positionName, StringCoach, type StringEvidence } from '../domain/string-practice.ts';
+import { requiredPlacement, exercisePlacements, onString, placementName, positionName, StringCoach, type StringEvidence } from '../domain/string-practice.ts';
 import { trombone, type SlideLayouts } from './trombone.ts';
 import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
 import { movableReady, referenceDo, degreeAnswer, pitchSyllable, degreeOf, type DoSystem } from '../domain/solfege.ts';
@@ -444,7 +444,13 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
       return hand.dock(...args);
     }, node, feedback, status, reset, resetGestures, syncPreset, allowMic,
     /** The full-screen hand step before a first round. `begin` runs once it closes. False when there is nothing to ask. */
-    placeFirstHand(begin: () => void) { return supported && method === 'fingering' && panel().placeFirst(begin); },
+    placeFirstHand(begin: () => void) {
+      if (!supported || method !== 'fingering') return false;
+      if (configuration?.strings && currentPreset) {
+        return hand.placeFirst(begin, requiredPlacement(configuration, chosenRange(currentPreset).pool, focused()));
+      }
+      return panel().placeFirst(begin);
+    },
     fitHand(value: string = selectedInstrument.value) {
       // A relay can preview the shared chart without changing any player's choice.
       const item = instruments.find(option => option.value === value);

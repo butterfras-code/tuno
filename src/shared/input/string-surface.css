@@ -71,6 +71,11 @@ dialog.string-fit[open] {
   & > h2 { margin: 0; font: 800 clamp(20px,4vw,28px)/1.1 var(--font-heading); }
   & > p { margin: 0; font: 600 16px/1.2 var(--font-body); text-wrap: balance; }
   & .string-fit-status { color: var(--color-teal); font-weight: 800; }
+  & .string-reverse {
+    min-height: 44px; background: none; color: inherit; padding: 0 3px;
+    font: inherit; font-weight: 800; border: none; text-decoration: underline;
+    text-underline-offset: .18em; cursor: pointer;
+  }
   & .string-fit-adjustment:empty { display: none; }
   & .string-fit-adjustment { font-size: 14px; }
 }

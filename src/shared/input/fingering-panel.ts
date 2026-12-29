@@ -1,3 +1,4 @@
+import { discoverStop } from './string-discovery.ts';
 import type { StringAction } from './string-input.ts';
 import { fitStrings, stringSurface } from './string-surface.ts';
 import { markHandControl } from './hand-icon.ts';
@@ -97,10 +98,17 @@ export function createFingeringPanel(node: HTMLElement, options: {
    * skipped or set up with the earlier tools. The activity underneath should already be laid out, so the pads shown are
    * the pads played.
    */
-  function placeFirst(begin: () => void) {
+  let interrupting = false;
+  function placeFirst(begin: () => void, placement?: string) {
+    function tryStop() {
+      if (interrupting || !placement || !configuration || !strings) return false;
+      placing = discoverStop(configuration, placement, node.closest('#home') ?? document.body,
+        () => strings?.bounds, () => { placing = undefined; begin(); });
+      return !!placing;
+    }
     const b = device();
-    if (!configuration || !placing && (handStepDone(configuration,b) || !strings && earlier(b))) return false;
-    if (!placing) startPlacing(begin,true);
+    if (!configuration || !placing && (handStepDone(configuration,b) || !strings && earlier(b))) return tryStop();
+    if (!placing) startPlacing(() => { if (!tryStop()) begin(); },true);
     return true;
   }
   /** A side, order or smaller size from the earlier panel tools. */
@@ -113,7 +121,8 @@ export function createFingeringPanel(node: HTMLElement, options: {
   /** The activity is going away or needs the screen. A hand already placed is kept. `quiet` leaves the activity held. */
   function stopPlacing(quiet = false) {
     const now = placing; if (!now) return;
-    placing = undefined; now.close(true,!quiet);
+    placing = undefined; interrupting = true;
+    try { now.close(true,!quiet); } finally { interrupting = false; }
     if (quiet && !strings && !dock.active && configuration) loadLayout();
   }
   // Runs before the activity's own pause, so what it pauses is the activity as the student left it.
