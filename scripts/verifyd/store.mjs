@@ -115,7 +115,7 @@ export function createEmptyState() {
   return {
     version: 1,
     lastGreenDev: null, secondTries: {}, release: { tries: [], promotion: null },
-    previews: [],
+    previews: [], cloudflare: {},
     jobs: [],
   };
 }
@@ -159,6 +159,8 @@ export function loadState(home) {
     release: { tries: parsed.release?.tries ?? [], promotion: parsed.release?.promotion ?? null },
     secondTries: parsed.secondTries && typeof parsed.secondTries === 'object' ? parsed.secondTries : {},
     previews: Array.isArray(parsed.previews) ? parsed.previews : [],
+    // Links to branches that nothing has asked about for long go with their jobs.
+    cloudflare: Object.fromEntries(Object.entries(parsed.cloudflare ?? {}).filter(([branch]) => jobs.some(job => job?.branch === branch))),
     jobs: jobs.slice(0, MAX_JOB_HISTORY),
   };
   if (recovered) atomicWriteJson(stateFile, state);
@@ -173,6 +175,7 @@ export function saveState(home, state) {
     release: state.release,
     secondTries: state.secondTries ?? {},
     previews: Array.isArray(state.previews) ? state.previews : [],
+    cloudflare: state.cloudflare ?? {},
     jobs: Array.isArray(state.jobs) ? state.jobs.slice(0, MAX_JOB_HISTORY) : [],
   };
   atomicWriteJson(stateFile, trimmed);

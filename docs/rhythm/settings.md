@@ -28,7 +28,7 @@ Generation and performance preferences save automatically in this browser. A cou
   - Choosing the level again brings back Any. Rhythm Craft and worksheets do not have the row.
 - **Counting:** one segmented selector shows two eighths or four sixteenths, according to the vocabulary. The first two use numeric `1 e & a` / `1 e + a` sixteenths; the third uses `1 ti-te-ta`. Choices stay in a draft until you select **Save changes**. Compatible tokens survive; incompatible vocabulary positions are cleared. Type t then i/e/a for ti/te/ta, l for la and i for li. 6/8 labels stay numeric; choices can still be saved for subsequent simple-meter exercises.
 
-- **Exercise length and allowed ingredients:** generated single-meter practice (2/4, 3/4, 4/4, 6/8) defaults to 4/4 and 2 measures (configurable 1–4) with quarter/eighth/half/dotted-quarter notes and quarter/eighth/half rests enabled. Dotted-quarter rests are unchecked by default. Changes preserve the current answer and apply on Next exercise. Empty pools and configurations that cannot fill a selected meter explain why and disable Next; see [generation decisions](practice-loop.md).
+- **Exercise length and allowed ingredients:** generated single-meter practice (2/4, 3/4, 4/4, 6/8) defaults to 4/4 and 2 measures (configurable 1–4) with quarter/eighth/half/dotted-quarter notes and quarter/eighth/half rests enabled. Dotted-quarter rests are unchecked by default. Changes preserve the current answer and apply on Next exercise. Empty pools and configurations that cannot fill a selected meter explain why and disable Next; see [generation decisions](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/rhythm/practice-loop.md).
 - **Allow unintuitive notation:** off by default. Quarter and half rests start on whole beats; half rests may start on any whole beat where they fit. Enable this to permit offbeat longer rests and selected dotted-quarter rests in simple meters. Simple-meter dotted rests stay selected but are skipped without the opt-in. In 6/8 dotted-quarter rests fill either three-eighth group normally; rests crossing the group boundary need this opt-in, while half notes/rests are skipped in generated 6/8. Changes apply on Next and preserve the current answer.
 - **Ties and Syncopation:** independent, both off by default. Ties permit one chain of 2–3 selected written note segments, within or across measures. Syncopation permits at most one off-pulse sounding attack per measure sustained across the following pulse (quarter in simple meters, dotted quarter in 6/8); sounds ending at that pulse remain available when off. Patterns with no eligible candidates are skipped; only an unfillable passage blocks generation. Changes apply on Start practice. See [counting, generation and fixture decisions](ties-syncopation.md).
 - **Layout:** measures wrap automatically; explicit wrapped testing fixtures force one measure per system. Unit indication state survives wraps. Dense writing measures scroll notation and answers together; hidden-count performance retains its compact score.
@@ -62,7 +62,7 @@ Adding a placeholder does not approve a feature, teaching policy, exact option s
 
 ## Handoff coverage
 
-This table maps the [original handoff](reference/RHYTHM_GAME_HANDOFF.md) to the page. The [current direction](README.md) and [canonical music model](music-model.md) still take precedence.
+This table maps the [original handoff](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/rhythm/reference/RHYTHM_GAME_HANDOFF.md) to the page. The [current direction](README.md) and [canonical music model](music-model.md) still take precedence.
 
 | Settings group | Options represented | Handoff sections |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Node 24.21.0 and `npm ci` were used. Type checking, all 118 unit tests, hosted/p
 
 ## How to play
 
-Performance settings include Tap (default) — “Tap when each note starts.” — and Tap + Hold — “Hold each note for its length. Release for rests.” The saved `playStyle` applies to Tap Rhythms and Both; it preserves the current exercise, configuration, written answer and completed interpretation. It locks during count-in/capture and calibration. Retry snapshots the current selection. No learner tolerance controls are added; see the [provisional performance policy](performance-prototype.md#selectable-tap--tap--hold).
+Performance settings include Tap (default) — “Tap when each note starts.” — and Tap + Hold — “Hold each note for its length. Release for rests.” The saved `playStyle` applies to Tap Rhythms and Both; it preserves the current exercise, configuration, written answer and completed interpretation. It locks during count-in/capture and calibration. Retry snapshots the current selection. No learner tolerance controls are added; see the [provisional performance policy](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/rhythm/performance-prototype.md#selectable-tap--tap--hold).
 
 ## Notation settings validation (2026-10-28)
 

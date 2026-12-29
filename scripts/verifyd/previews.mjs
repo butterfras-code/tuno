@@ -141,13 +141,14 @@ function escapeHtml(text) {
 }
 
 function buildingPageHtml(entry) {
+  const sha = entry.wanted || entry.sha, failed = entry.build === 'failed';
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="3">
-  <title>Building preview: ${escapeHtml(entry.branch || entry.slug)}</title>
+  <meta http-equiv="refresh" content="${failed ? 15 : 3}">
+  <title>${failed ? 'No preview' : 'Building preview'}: ${escapeHtml(entry.branch || entry.slug)}</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14181f; color: #eef2f7; }
     main { max-width: 30rem; padding: 2rem; border-radius: 12px; background: #1d2430; border: 1px solid #303a4b; }
@@ -158,10 +159,10 @@ function buildingPageHtml(entry) {
 </head>
 <body>
   <main>
-    <h1>Building live preview…</h1>
+    <h1>${failed ? 'This version did not build' : 'Building live preview…'}</h1>
     <p>Branch: <code>${escapeHtml(entry.branch || entry.slug)}</code></p>
-    ${entry.sha ? `<p>Commit: <code>${escapeHtml(entry.sha.slice(0, 12))}</code></p>` : ''}
-    <p>This page refreshes automatically every 3 seconds once the build is published.</p>
+    ${sha ? `<p>Commit: <code>${escapeHtml(sha.slice(0, 12))}</code></p>` : ''}
+    <p>${failed ? 'The dashboard has the log. This page shows the next version that builds.' : 'This page opens the preview by itself as soon as it is built.'}</p>
   </main>
 </body>
 </html>
@@ -191,6 +192,8 @@ function toPublicEntry(entry) {
     port: entry.port,
     url: entry.url,
     status: entry.status,
+    wanted: entry.wanted ?? null,
+    build: entry.build ?? null,
     updatedAt: entry.updatedAt,
     lastAccessedAt: entry.lastAccessedAt,
   };
@@ -457,12 +460,39 @@ export class PreviewHub {
     });
   }
 
+  /**
+   * Names the commit that this preview should show. Until it is there, the one before stays up. From then on `publish`
+   * ignores every other commit, so that a check of an older one cannot put that back.
+   */
+  async want(slug, { branch, sha } = {}) {
+    await this.reserve(slug, { branch, sha });
+    return this.#enqueue(async () => {
+      const entry = this.#entries.get(slug);
+      entry.wanted = sha || null;
+      entry.build = !sha || (entry.status === 'ready' && entry.sha === sha) ? null : 'waiting';
+      const info = toPublicEntry(entry);
+      this.onUpdate('updated', info);
+      return info;
+    });
+  }
+
+  /** Says how the build of the wanted commit is going: 'building', 'failed', or null. */
+  mark(slug, sha, build) {
+    return this.#enqueue(async () => {
+      const entry = this.#entries.get(slug);
+      if (!entry || entry.wanted !== sha || (entry.status === 'ready' && entry.sha === sha)) return;
+      entry.build = build;
+      this.onUpdate('updated', toPublicEntry(entry));
+    });
+  }
+
   publish(slug, sourceHostedDir, { branch, sha, jobId } = {}) {
     return this.#enqueue(async () => {
       if (!existsSync(join(sourceHostedDir, 'index.html'))) {
         throw new Error(`Cannot publish preview for ${slug}: missing index.html in ${sourceHostedDir}`);
       }
       let entry = this.#entries.get(slug);
+      if (entry?.wanted && sha && entry.wanted !== sha) return toPublicEntry(entry);
       if (!entry) {
         let preferredPort;
         if (this.#entries.size >= this.maxPreviews) {
@@ -512,6 +542,7 @@ export class PreviewHub {
       entry.sha = sha || entry.sha;
       entry.jobId = jobId || entry.jobId;
       entry.status = 'ready';
+      entry.build = null;
       entry.updatedAt = new Date().toISOString();
       entry.lastAccessedAt = Date.now();
 
@@ -524,7 +555,7 @@ export class PreviewHub {
   releaseIfUnpublished(slug) {
     return this.#enqueue(async () => {
       const entry = this.#entries.get(slug);
-      if (!entry || entry.status === 'ready') return false;
+      if (!entry || entry.status === 'ready' || entry.build) return false;
       this.#entries.delete(slug);
       await this.#closeServer(entry.server);
       const info = toPublicEntry(entry);
@@ -551,6 +582,8 @@ export class PreviewHub {
           port: 0,
           url: '',
           status: 'ready',
+          wanted: saved.wanted || null,
+          build: saved.build === 'failed' ? 'failed' : null,
           updatedAt: saved.updatedAt || new Date().toISOString(),
           lastAccessedAt: saved.lastAccessedAt || Date.now(),
           redirects: cfg.redirects,

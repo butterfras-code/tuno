@@ -4,7 +4,7 @@
 
 ## From answer to reaction
 
-[NotesProgress](../../src/apps/tunotes/engine/progress.ts) owns earned milestones, streaks and the next treat. The default ten-correct benchmark gives a look at two, a wag at four, a nod at six and raised paws at eight. Streaks of five, ten and twenty can also request a nod. The first treat leads to happy. Later treats can start directly from happy. A miss keeps the earned posture and the staff supplies the correction. There is no disappointed pose.
+[NotesProgress](../../src/apps/tunotes/engine/progress.ts) owns earned milestones, streaks and the next treat. The rules are in [Treats](../architecture/notes-practice.md#treats). The default ten-correct benchmark gives a look at two, a wag at four, a nod at six and raised paws at eight. Streaks of five, ten and twenty can also request a nod. The first treat leads to happy. Later treats can start directly from happy. A miss keeps the earned posture and the staff supplies the correction. There is no disappointed pose.
 
 Practice, Challenge and each multiplayer lane keep one [notes companion](../../src/apps/tunotes/ui/notes-uno.ts) for the active exercise. Moving between setup and play reuses it. Replacing a lane disposes it. A new answer supersedes the flight even when the underlying milestone is unchanged. The old Practice loop suppressed later poses until a deadline, while multiplayer could hold catch until the next event. Both now use a single cancellable 450 ms recovery per dog. Pause, another pose and disposal clear it. A treat takes precedence over a simultaneous streak nod. The staff, announcements, scoring and input use their own clocks.
 
