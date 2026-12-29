@@ -148,6 +148,15 @@ Version 1 collections have the same effect there. `81ce5ca`, on tuno.cc since 20
 
 `82e9a5a` refuses a link with note choices and says that the activity could not be loaded. `81ce5ca` and later open it. Both were checked with real builds.
 
+## Built-in instrument ranges
+
+[`presets.ts`](../../src/apps/tunotes/domain/presets.ts) holds the values.
+
+- **They are teaching choices.** A band director chose them. Do not invent ranges or work them out by formula.
+- **The full range is a limit.** Adaptive can grow up to it. It is not a range to choose.
+- **String Big 5 sets** start on each of the four open strings and use the first five notes of that string's major scale.
+- **Mallet Percussion** keeps the internal ID `keyboards`, so saved progress and links still work.
+
 ## When a built-in range changes
 
 A link, a class assignment and a prepared lesson name a built-in range by its ID and carry its whole definition. Saved progress counts Adaptive steps toward its full range. All of them outlive a change to the catalog.

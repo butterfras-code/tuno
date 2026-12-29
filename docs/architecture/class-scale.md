@@ -1,6 +1,6 @@
 # What a class costs
 
-tUno is free, so Class Mode should stay inside the Cloudflare plan it already has. This page says how to check a change, and what the numbers were on 24 December 2026. The [December capacity assessment](../evidence/classroom-december/capacity.md) has the pilot plan and account notes.
+tUno is free, so Class Mode should stay inside the Cloudflare plan it already has. This page says how to check a change, and what the numbers were on 24 December 2026. The [December capacity assessment](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/evidence/classroom-december/capacity.md) has the pilot plan and account notes.
 
 ## Check a change
 

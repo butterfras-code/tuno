@@ -189,7 +189,7 @@ Validation: Node 24.22.1, `npm run check` (543 tests, typecheck, hosted build), 
 
 ## Ten-position fingering codes
 
-[The fingering model specification](../fingering-model-spec.md) defines
+[The fingering model specification](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/fingering-model-spec.md) defines
 `left|right[|string]`, with five anatomical positions per hand and thumbs in the
 middle. Shared parsing supports simultaneous control groups and canonical ordering.
 Instrument validation and pitch acceptance remain separate from syntax validation.

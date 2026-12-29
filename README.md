@@ -14,14 +14,14 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 - [Uno234: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Counts and Perform panels.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
-- [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.
+- [How tuNotes Practice and Challenge work](docs/architecture/notes-practice.md): answering, Adaptive, Challenge, Multi Player, treats and results. Start here before changing a tuNotes round.
 
 - [Hosting setup](docs/hosting.md): Cloudflare Pages, tuno.cc, automatic production deployments, and the feature-branch/PR workflow.
-- [Release validation](docs/release-validation.md): candidate thresholds, automated results, and remaining device checks.
+- [Release validation](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/release-validation.md): candidate thresholds, automated results, and remaining device checks.
 - [Release instructions](docs/releasing.md): verification, artifacts, and deployment handoff.
 - [Project charter](docs/charter.md): why tUno exists, who it serves, and the principles that guide scope.
 - [Distribution architecture](docs/architecture.md): PWA installation, shared core, and offline guarantees.
-- [Prototype plan](docs/prototype-plan.md): what to build first and how to decide whether it works well enough.
+- [Prototype plan](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/prototype-plan.md): what to build first and how to decide whether it works well enough.
 
 Read these in order. Keep commitments in the charter, distribution decisions in the architecture, and implementation milestones and validation results in the prototype plan. Add architecture decisions as implementation establishes them, rather than documenting an imagined finished system.
 
