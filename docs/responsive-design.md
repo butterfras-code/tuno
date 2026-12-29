@@ -59,7 +59,8 @@ profiles. Screens must adapt between targets as well as at their exact sizes.
 - Dialogs fit the viewport; long contents scroll internally and their close/action
   controls remain reachable. Ordinary page scrolling is allowed.
 - Preserve the existing 48px control-height design guidance for primary touch
-  controls. Keep visible keyboard focus and equivalent keyboard actions; do not
+  controls. Other touch targets, including tuNotes answer buttons, are at least
+  44px. Color is never the only signal. Keep visible keyboard focus and equivalent keyboard actions; do not
   depend on hover. See [design handoff](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/design-handoff.md).
 - Keep exercise and primary response controls visible together where feasible;
   short screens must not require repeatedly scrolling between stimulus and input.

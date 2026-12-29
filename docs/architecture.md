@@ -40,11 +40,11 @@ Check artifact checksums and manifest identities/icons; assert that no standalon
 
 Written pitch, deliberate input-aware rules and the tests that protect them are described in the [musical model](architecture/musical-model.md).
 
-The following records the Stage 1 foundation. Current presets, benchmarks and persistence are described below; current setup and answer pacing are defined by the [product specification](tuNotes_spec.md).
+The following records the Stage 1 foundation. Current presets, benchmarks and persistence are described below. [How tuNotes Practice and Challenge work](architecture/notes-practice.md) has the current rules for a round.
 
 `src/apps/tunotes/domain/` owns explicitly spelled pitches, diatonic staff coordinates, clefs, C-major key identity and finite preset normalization. It does not use the tuner’s preferred chromatic names. Six frozen pools cover treble/bass staff Lines, Spaces and Lines + Spaces; all four planned clefs have tested natural-position anchors. Original vector clefs and whole-note geometry are bundled directly by `ui/staff.ts`, with exterior ledger geometry derived from diatonic position. Rendering never decides an answer.
 
-`engine/practice.ts` owns session/prompt IDs, shuffled bags, answer locking, response records and pause-aware active time. The clock and randomness are injected. Each accepted answer locks its prompt: correct feedback lasts 250 ms and incorrect feedback lasts 800 ms; the self-paced option waits for Continue. Pausing preserves prompt/feedback time and requires explicit Resume. Finish freezes statistics. No storage or audio controller is imported.
+`engine/practice.ts` owns session/prompt IDs, shuffled bags, answer locking, response records and pause-aware active time. The clock and randomness are injected. Each accepted answer locks its prompt. Normal moves on at once. [Answering](architecture/notes-practice.md#answering) covers the other choices. Older shared links can still use timed feedback or wait for Continue. Pausing preserves prompt/feedback time and requires explicit Resume. Finish freezes statistics. No storage or audio controller is imported.
 
 `ui/practice-view.ts` keeps A–G buttons mounted across prompts, consumes physical key presses, captures pointer prompt tokens, and rejects queued events from before a new prompt or Resume. Global shortcuts leave editable controls alone. Visibility loss pauses play. Removing the view disposes its interval, document listeners and shared Uno renderer. `engine/progress.ts` supplies positive, once-per-run milestones against the frozen default benchmark of 10; tuner feedback remains separate. Stage 2 subsequently added history-dependent benchmarks and full key/accidental rendering, described below.
 
@@ -62,11 +62,13 @@ The registered range-picker check includes the 170 ms opening regression. After 
 
 ## tuNotes presets and local progress (Stage 2)
 
-`domain/presets.ts` expands explicit written positions, content, key and accidental policies into finite unique pools. Built-in clef presets and teacher-reviewed instrument Starters share this normalization with Custom. Instrument transposition metadata is independent of letter-answer spelling. `ui/staff.ts` uses original vector accidental glyphs and clef-specific signature placement tables; note accidentals cancel or alter the signature independently on every prompt.
+`domain/presets.ts` expands explicit written positions, content, key and accidental policies into finite unique pools. Built-in clef presets and teacher-reviewed instrument Big 5 ranges share this normalization with Custom. Instrument transposition metadata is independent of letter-answer spelling. `ui/staff.ts` uses original vector accidental glyphs and clef-specific signature placement tables; note accidentals cancel or alter the signature independently on every prompt.
 
 `persistence/store.ts` owns in-memory progress and strict schema-7 backup validation/migration. Guest has no persisted observations or results. Named profiles retain bounded pitch observations and results; comparison fingerprints include preset ID/version, clef, key, policy, exact spelled pool, activity, adaptive toggle and input method. Uno freezes its benchmark at session start using the last five uninterrupted comparable sessions reaching 20 answers.
 
 ### tuNotes writer ownership
+
+Saving is off until someone turns on **Remember progress**. A browser holds up to 32 profiles.
 
 There is no tab-wide writer owner. `persistence/database.ts` stores metadata and individual profile records in the `tunotes-progress` IndexedDB database. Each short read/write transaction applies field edits, appended observations and round-result upserts to the latest saved records. Saving one profile does not read, validate or write other profiles' histories. The browser serializes overlapping transactions across tabs.
 
@@ -84,6 +86,8 @@ Setup changes save independently. Tabs refresh saved profiles between rounds and
 - Still refused whole: a file with a newer `schemaVersion`, unknown fields on a profile or on the file, and damage in a file older than schema 7, because those files are rewritten when they open.
 - Links and class messages do not set anything aside. They refuse, as before. The last guest range in `tunotes:class-personal-range` is skipped if it cannot be read, and the next explicit choice replaces it.
 
+**Which range opens.** A saved profile opens its own default. A guest gets their last choice. A teacher's range applies to that activity only and never replaces either one. **Forget my note choices** keeps profiles, scores and saved ranges.
+
 [Personal range restoration](../src/apps/tunotes/persistence/class-range.ts) uses the active profile’s default preset ID before consulting guest storage. The guest snapshot in `tunotes:class-personal-range` remains portable. For custom ranges, `tunotes:class-personal-preset-id` holds the local ID separately so classroom messages and shared links never carry a private preset ID or title. Restoration checks both the ID and the normalized portable definition. An older snapshot without an ID can recover a named preset only if exactly one definition matches. A missing or changed target, or an ambiguous legacy match, opens the snapshot as an unnamed current range. It never transfers progress between named presets. Forgetting choices clears both keys without deleting profile history.
 
 Import and clear replace data in one transaction and change a storage generation. Operations from earlier generations cannot restore replaced data, even if imported profile IDs are identical. Deleted profiles are not recreated by stale results or settings edits. Failed transactions leave saved data unchanged and preserve exportable memory. Storage failures show a short notice with backup/reload tools under **Progress recovery**. Explicit deletion can recover corrupt legacy data. Import and delete controls remain unavailable while their transaction is committing.
@@ -96,9 +100,9 @@ Regression checks: `tests/tunotes-storage.test.ts` and `scripts/notes-storage-br
 
 ### Graphical preset configuration
 
-`ui/preset-picker.ts` owns the modal Clef/Instrument → selection → level flow. `ui/range-editor.ts` maps SVG coordinates and keyboard steps to explicit written endpoints; `ui/custom-configurator.ts` coordinates linked endpoint clefs, explicit available clefs, independent modifiers and derived ledger descriptions. These controls use the existing staff renderer and theme tokens.
+`ui/preset-picker.ts` owns the modal Clef/Instrument → selection → level flow. `ui/range-editor.ts` maps SVG coordinates and keyboard steps to explicit written endpoints; `ui/custom-configurator.ts` coordinates linked endpoint clefs, explicit available clefs, independent modifiers and derived ledger descriptions. Moving one end of a range never moves the other. These controls use the existing staff renderer and theme tokens.
 
-New Custom definitions use `editorVersion: 2`. Normalization unions enabled modifier spellings, intersects inclusive chromatic endpoints and written positions, assigns each pitch to its most readable enabled clef, then applies Lines/Spaces. `clefForPitch` is shared by normalization, summaries and practice rendering. Disabling Key removes its signature but retains the saved key choice. This editor originally introduced backup schema 2 under `tunotes:data:v1`. Current backups use schema 7 and transactional storage as described above; supported older backups migrate on a copy, preserving legacy range policies. New comparison fingerprints append versioned clef/modifier identity. Older custom definitions retain their semantics until opened in the graphical editor, which converts their effective clipped extent to endpoints.
+New Custom definitions use `editorVersion: 2`. Normalization unions enabled modifier spellings, intersects inclusive chromatic endpoints and written positions, assigns each pitch to the enabled clef with the fewest ledger lines, then applies Lines/Spaces. `clefForPitch` is shared by normalization, summaries and practice rendering. Disabling Key removes its signature but retains the saved key choice. This editor originally introduced backup schema 2 under `tunotes:data:v1`. Current backups use schema 7 and transactional storage as described above; supported older backups migrate on a copy, preserving legacy range policies. New comparison fingerprints append versioned clef/modifier identity. Older custom definitions retain their semantics until opened in the graphical editor, which converts their effective clipped extent to endpoints.
 
 ## Arcade and Class Mode
 

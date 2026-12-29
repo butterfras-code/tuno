@@ -14,7 +14,7 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 - [Uno234: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Counts and Perform panels.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
-- [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.
+- [How tuNotes Practice and Challenge work](docs/architecture/notes-practice.md): answering, Adaptive, Challenge, Multi Player, treats and results. Start here before changing a tuNotes round.
 
 - [Hosting setup](docs/hosting.md): Cloudflare Pages, tuno.cc, automatic production deployments, and the feature-branch/PR workflow.
 - [Release validation](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/release-validation.md): candidate thresholds, automated results, and remaining device checks.
