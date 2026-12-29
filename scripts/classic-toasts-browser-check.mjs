@@ -49,10 +49,19 @@ const leave = async (page) => {
   await page.keyboard.press('Escape');
   await page.locator(stage).waitFor({ state: 'detached' });
 };
-const read = (page) =>
-  page.evaluate(() => {
+const read = (page, elapsed) =>
+  page.evaluate((ms) => {
     const at = (node) => { const { left, top, right, bottom, width } = node.getBoundingClientRect(); return { left, top, right, bottom, width }; };
     const node = document.querySelector('.celebration'), title = node.querySelector('h2'), svg = node.querySelector('.wide-act > svg');
+    // Playwright's clock advances the actors, but CSS runs on the document timeline.
+    // Measure the same instant in both. A just-started scale-in can pull a flying biscuit on screen.
+    if (ms !== undefined) {
+      for (const animation of node.getAnimations({ subtree: true })) {
+        if (animation.animationName !== 'pop') continue;
+        animation.pause();
+        animation.currentTime = ms;
+      }
+    }
     const flight = svg.querySelector('[id$="-flight"]');
     return {
       message: getComputedStyle(title).visibility, title: at(title), act: at(svg.parentElement), width: innerWidth, height: innerHeight,
@@ -61,7 +70,7 @@ const read = (page) =>
       // What is drawn of the runner, wherever she is.
       runner: svg.dataset.drawing === 'classic/daisy/run' ? at([...svg.children].find((n) => n.tagName === 'g')) : null,
     };
-  });
+  }, elapsed);
 
 try {
   if (community) console.log('The community edition has no Classic buddies. Skipped.');
@@ -81,7 +90,7 @@ try {
         for (const ms of profile.whole ? film.at : film.at.slice(0, 3)) {
           await page.clock.runFor(ms - last);
           last = ms;
-          const now = await read(page), { act, title, width, height } = now, where = `${profile.id} ${name} at ${ms}`;
+          const now = await read(page, ms), { act, title, width, height } = now, where = `${profile.id} ${name} at ${ms}`;
           assert.equal(now.message, film.reveal ? 'hidden' : 'visible', `${where}: the message`);
           assert.equal(new Set(now.ids).size, now.ids.length, `${where}: every id is used once`);
           assert.ok(act.left >= -1 && act.right <= width + 1 && act.top >= -1 && act.bottom <= height + 1, `${where}: fits ${JSON.stringify(act)}`);
