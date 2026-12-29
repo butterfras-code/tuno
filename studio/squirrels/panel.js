@@ -8,6 +8,7 @@ import { pulseOptions } from '../../src/official/shared/ui/squirrel-performer.ts
 import { introductions, cueTimes } from '../../src/official/watch/booth/cues.ts';
 import { makeBooth } from '../../src/official/watch/booth/scene.ts';
 import { motion } from '../characters/clock.js';
+import { mountFeedback } from '../feedback/index.js';
 import { celebrate, onDuty, practiceDrawing, sustained, sustainedDuration } from './practice.js';
 import { drawGallery, galleryNames, svgImage } from './gallery.js';
 import { icon } from './icons.js';
@@ -94,7 +95,7 @@ function destination() {
 const board = $('frame'), stage = $('stage'), time = $('time');
 const art = actor(squirrels({ prefix: 'uno-stage-' }));
 $('performers').append(art.root);
-let booth;
+let booth, pinnedView;
 
 // Only the Workshop scrubs time. The live metronome follows its own scheduled beats.
 const beatMs = () => 60000 / Number($('tempo').value);
@@ -190,6 +191,7 @@ function cancelHandoff() {
   document.body.classList.remove('handoff');
 }
 function hidePin() {
+  pinnedView = undefined;
   pressed($('pin'), false);
   $('pinned').hidden = true;
   $('pinned').replaceChildren();
@@ -340,8 +342,50 @@ for (const id of ['standard', 'super']) $(id).onclick = () => {
     play(resume);
   });
 };
+function reviewView() {
+  const title = $('caption').textContent;
+  const detail = [
+    gallery === 'styles' ? '' : family === 'classic' ? 'Classic' : 'Storybook',
+    (!gallery || ['styles','model','sizes'].includes(gallery)) && who !== 'pair' && (who === 'steph' ? 'Steph' : 'Carl'),
+    !gallery && Math.round(age) + ' ms',
+    !gallery && crop !== 'full' && crop,
+    act === 'pitch' && $('offset').textContent,
+    ['beat','drum'].includes(act) && $('bpm').textContent,
+    act === 'beat' && pattern,
+    act === 'broadcast' && !isOn('phones') && 'Headsets off',
+    stage.classList.contains('bones') && 'Anatomy',
+    stage.classList.contains('ink') && 'Line art',
+    isOn('calm') && 'Less motion',
+    isOn('dark') && 'Dark',
+  ].filter(Boolean).join(' · ');
+  return {
+    page: document.querySelector('button[data-page][aria-pressed=true]').textContent,
+    title, detail, route: location.pathname + location.search,
+    state: {
+      family, who, crop, act, gallery, timeMs: age, rate: Number($('rate').value),
+      dark: isOn('dark'), anatomy: stage.classList.contains('bones'),
+      lineArt: stage.classList.contains('ink'), lessMotion: isOn('calm'),
+      ...act === 'pitch' && { cents: Number($('pitch').value) },
+      ...['beat','drum'].includes(act) && { bpm: Number($('tempo').value), pattern },
+      ...act === 'broadcast' && { intro, headphones: isOn('phones') },
+    },
+  };
+}
+mountFeedback({
+  project: 'squirrels', trigger: $('feedback'),
+  view() {
+    play(false);
+    const view = reviewView();
+    if (pinnedView) {
+      view.pinnedLeft = pinnedView;
+      view.detail = 'Right · ' + view.detail + '\nLeft · ' + pinnedView.title + ' · ' + pinnedView.detail;
+    }
+    return { target: stage, ...view };
+  },
+});
 $('pin').onclick = () => {
   if (isOn('pin')) return hidePin();
+  pinnedView = reviewView();
   const image = new Image();
   image.alt = 'Pinned · ' + labels[act] + ' · ' + Math.round(age) + ' ms';
   image.src = svgImage(picture(pose()));

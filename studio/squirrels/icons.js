@@ -20,6 +20,7 @@ const paths = {
   burst: 'm12 2 2.5 7L22 7l-5 6 4 6-7-2-2 5-3-6-7 2 5-6-4-7 7 4Z',
   hands: 'M7 21 3 16l-2-5 1-1 3 3-2-7 2-1 2 6V4l2 1 1 9-1 5M17 21l4-5 2-5-1-1-3 3 2-7-2-1-2 6V4l-2 1-1 9 1 5M12 2v3',
   save: 'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
+  feedback: 'M12 4H4a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h15a1 1 0 0 0 1-1v-7M8 16l1-4L19 2l3 3L12 15ZM16 5l3 3',
 };
 export function icon(node, name) {
   node.querySelector('svg')?.remove();
