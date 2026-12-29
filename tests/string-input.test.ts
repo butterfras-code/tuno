@@ -98,3 +98,17 @@ test('previews follow the sounding stop without submitting or clearing a sticky 
   settle();
   assert.deepEqual(answers, ['1:' + preview]);
 });
+
+test('finger previews follow held strings without creating attacks', t => {
+  const { hand, answers, settle } = setup(t);
+  assert.equal(hand.previewFinger('2'), undefined);
+  hand.down('k','D'); settle();
+  assert.equal(hand.previewFinger('2-'), 'D:2-');
+  hand.down('l','A'); settle();
+  assert.equal(hand.previewFinger('4'), 'A:4');
+  hand.up('l');
+  assert.equal(hand.previewFinger('4'), 'D:4');
+  hand.reset();
+  assert.equal(hand.previewFinger('1'), undefined);
+  assert.deepEqual(answers,['1:D:0','1:A:0']);
+});

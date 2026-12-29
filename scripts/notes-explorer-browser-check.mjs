@@ -31,7 +31,15 @@ try {
   await keys.down('f'); await keys.down('c');
   assert.deepEqual(await labels(),['B♭3','F4','C5','G5']);
   assert.equal(await page.locator('.explorer-reading').getAttribute('data-code'),null);
-  await play('k','D:2-',1);
+  const fingers = () => page.locator('.explorer-finger-pitch').allTextContents();
+  await keys.down('k');
+  assert.deepEqual(await fingers(),['E4','F4','G4','A4']);
+  await page.waitForFunction(() => window.attacks.length === 1);
+  await keys.up('c');
+  assert.deepEqual(await fingers(),['E4','F♯4','G4','A4']);
+  await keys.up('k');
+  assert.deepEqual(await fingers(),['','','','']);
+  await keys.down('c');
   await play('k','D:2-',2);
   await keys.up('c'); await keys.up('f');
   await keys.down('a'); await play('k','D:4',3); await keys.up('a');

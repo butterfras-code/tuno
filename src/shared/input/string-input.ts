@@ -74,6 +74,12 @@ export class StringGestures {
   }
   /** Prospective attack, without opening or consuming the settling window. */
   preview(string: string) { return stopCode(string, this.effective(), this.position); }
+  /** Show each stop in isolation on the most recently held string. */
+  previewFinger(placement: string) {
+    let string: string | undefined;
+    for (const pad of this.held.values()) if (/^[A-G]$/.test(pad)) string = pad;
+    return string && stopCode(string, placement, this.position);
+  }
   private commit() {
     const attack = this.pending;
     if (!attack) return;
@@ -121,7 +127,7 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
   const shortcuts = new Map<string, string>();
   const pointers = new Map<number, HTMLButtonElement>();
   let enabled = false;
-  let preview: ((button: HTMLButtonElement, code: string) => void) | undefined;
+  let preview: ((button: HTMLButtonElement, code: string | undefined) => void) | undefined;
 
   function draw() {
     for (const [b, pad] of pads) {
@@ -130,6 +136,7 @@ export function stringInput(chart: HandChart, submit: Submit, released?: () => v
         ? chart.placements?.find(p => p[0] === pad && gestures.pressed(p)) : undefined;
       b.setAttribute('aria-pressed', String(!!active || gestures.pressed(pad)));
       if (b.classList.contains('string-stop')) {
+        preview?.(b, gestures.previewFinger(active ?? pad));
         b.firstElementChild!.textContent = (active ?? pad).replace('-', '−');
         b.lastElementChild!.textContent = placementKey(active ?? pad).toUpperCase();
       }

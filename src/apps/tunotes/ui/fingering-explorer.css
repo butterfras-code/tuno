@@ -9,7 +9,16 @@
     border-radius: var(--radius-surface); box-shadow: var(--lift);
     container-type: size;
   }
-  & .explorer-paper select { justify-self: center; font-weight: 800; min-height: 44px; margin-bottom: 6px; max-width: 100%; }
+  & .explorer-tools {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-bottom: 6px;
+    & .ui-control { font-weight: 800; min-height: 44px; max-width: 100%; }
+  }
+  & .explorer-keys {
+    flex-basis: 100%; font-size: 14px; max-height: 30cqh; overflow: auto;
+    & div { display: grid; grid-template-columns: 4em repeat(4, 2.8em); justify-content: center; align-items: center; }
+    & span { text-align: right; white-space: nowrap; }
+    & kbd { display: inline-block; margin: 2px 0 2px 3px; padding: 2px 4px; border: 1px solid currentColor; border-radius: 4px; }
+  }
   & .explorer-music { min-height: 0; }
   & .explorer-staff { width: 100%; height: 100%; max-height: none; }
   & .explorer-reading {
@@ -21,12 +30,11 @@
     &[data-code] strong { font-size: clamp(26px, min(16cqi,14cqh), 80px); }
   }
   & > .string-input[data-docked] { position: absolute; }
-  & > .string-input .string-attack {
-    grid-template-columns: auto auto; justify-content: center; column-gap: 4px;
-    & strong { grid-column: 1/-1; font-size: clamp(16px,4.8vw,21px); }
-    & span, & kbd { font-size: 12px; }
-    & span { background: var(--color-teal); color: var(--color-on-teal); min-width: 16px; line-height: 16px; border-radius: 50%; }
-    @media (pointer: coarse) { & span { grid-column: 1/-1; } }
+  & > .string-input {
+    & :is(.string-stop,.string-attack) kbd, & .explorer-finger-pitch:empty, & .string-attack span:empty { display: none; }
+    & .string-attack strong, & .explorer-finger-pitch { font-size: clamp(16px,4.8vw,21px); }
+    & .string-attack span, & .string-stop[data-code] span { font-size: 13px; }
+    & .explorer-finger-pitch { order: -1; }
   }
   & > .string-input .string-attack:nth-child(2n) { background: var(--color-surface); }
   & > .string-input .string-attack[data-played] {

@@ -223,7 +223,8 @@ scene('nothing offers the old controls', 'tall', async h => { await challenge(h)
 try {
   const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
   const total = scenes.length;
-  await Promise.all(Array.from({ length: 8 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  // Eight simultaneous Firefox scenes can miss taps during dialog transitions under load.
+  await Promise.all(Array.from({ length: engine === 'firefox' ? 3 : 8 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];
