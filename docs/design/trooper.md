@@ -16,7 +16,7 @@ He is as big as Uno and very athletic: lean, with ribs that show when he barks, 
 | Place | Drawing |
 | --- | --- |
 | Tuner, tuNotes, Show & Tail | [Acting](../../src/official/shared/ui/trooper/acting.js) blends one pose into the next, naps through [nap](../../src/official/shared/ui/trooper/nap.js) and catches his [ice cube](../../src/official/shared/ui/trooper/treat.js). |
-| Show & Tail, between greetings | [A quiet minute](../../src/official/shared/ui/trooper/minute.js). Press and rub his head and he [leans into your hand](../../src/official/shared/ui/trooper/pet.js). Moving the pointer over him does nothing. A quick tap is still a treat. |
+| Show & Tail, between greetings | [A quiet minute](../../src/official/shared/ui/trooper/minute.js). Press and rub him anywhere and he [leans into your hand](../../src/official/shared/ui/trooper/pet.js). Moving the pointer over him does nothing. A quick tap is still a treat. |
 | Super celebration | [Mr. Wiggle Buttz](../../src/official/shared/ui/trooper/wiggle.js). His paws mostly stay put and his hips do the work. |
 | UnoMet, Uno234 | [Beat](../../src/official/shared/ui/trooper/beat.js) and [snare](../../src/official/shared/ui/trooper/drum.js). |
 | Yard Guard | [Watch, bark, bonk and the walk home](../../src/official/shared/ui/trooper/guard.js). He wiggles when the yard is safe. |

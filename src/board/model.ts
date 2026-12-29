@@ -101,7 +101,16 @@ export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
-export type Board = { version: 1; locked: boolean; cast: Buddy[]; items: Item[] };
+/** The middle of a resting place, in fractions of the board. */
+export type Spot = { x: number; y: number };
+/** `spots` holds only the buddies a teacher has put somewhere. The others choose for themselves. */
+export type Board = {
+  version: 1;
+  locked: boolean;
+  cast: Buddy[];
+  items: Item[];
+  spots?: Partial<Record<Buddy, Spot>>;
+};
 export const fresh = (): Board => ({ version: 1, locked: false, cast: ['Uno', 'Percy'], items: [] });
 type Tool<K extends Kind> = {
   name: string;
@@ -454,17 +463,25 @@ export function restoreBoard(raw: unknown): Board {
   }
   return validate(raw);
 }
+const validSpots = (spots: object, cast: Buddy[]) =>
+  !!spots &&
+  typeof spots === 'object' &&
+  !Array.isArray(spots) &&
+  Object.entries(spots).every(
+    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y') && range(spot.x, 0, 1) && range(spot.y, 0, 1),
+  );
 export function validate(raw: unknown): Board {
   const b = raw as Board;
   const error = new Error('This isn’t a valid version 1 board. Your board is unchanged.');
   if (
-    !shape(b, 'version items cast locked') ||
+    !shape(b, 'version items cast locked' + (b?.spots === undefined ? '' : ' spots')) ||
     b.version !== 1 ||
     !bool(b.locked) ||
     !Array.isArray(b.cast) ||
     b.cast.length > buddies.length ||
     !b.cast.every((id) => buddies.includes(id)) ||
     new Set(b.cast).size !== b.cast.length ||
+    (b.spots !== undefined && !validSpots(b.spots, b.cast)) ||
     !Array.isArray(b.items) ||
     b.items.length > maxItems
   )

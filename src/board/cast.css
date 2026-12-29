@@ -1,19 +1,24 @@
 @import '../shared/ui/celebration.css';
+/* Tools and their controls stay on top, even of a buddy being carried. */
+.cast {
+  isolation: isolate;
+}
 .pet {
   position: absolute;
   border: 0;
   background: none;
   padding: 0;
   aspect-ratio: 1;
-  touch-action: manipulation;
-  filter: drop-shadow(0 5px 4px #170e0b30);
-}
-/* A finger petting a buddy must not scroll the page or select them. */
-.pet[data-pettable] {
+  /* A finger petting or carrying a buddy must not scroll the page or select them. */
   touch-action: pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  filter: drop-shadow(0 5px 4px #170e0b30);
+}
+.pet.carried {
+  z-index: 1;
+  cursor: grabbing;
 }
 .pet .uno {
   width: 100%;
