@@ -33,6 +33,7 @@ export function stringSurface(chart: HandChart, submit: Parameters<typeof string
       if (placements.some(p => p.endsWith(suffix))) labels.push(name + ' ' + where(suffix).replace(' of',''));
     }
     tip.textContent = labels.join(' · ');
+    tip.title = 'Tap or slide toward the marked edge.';
     tip.setAttribute('aria-label',labels.length ? 'Tap or slide toward the marked edge. '+tip.textContent : '');
     tip.hidden = !labels.length;
     input.stops.querySelectorAll<HTMLButtonElement>('.string-stop').forEach(b => {

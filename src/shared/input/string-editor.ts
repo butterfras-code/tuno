@@ -110,7 +110,7 @@ export function fitStrings(chart: HandChart, options: {
         panel.style.top = top + 'px';
         panel.style.bottom = b.height-bottom + 'px';
       }
-      adjustment.textContent = visible ? g.adjustment ?? '' : '';
+      adjustment.textContent = fitted ? g.adjustment ?? '' : '';
     }
     for (const { key, label, min, max, caption, slider, value } of sliders) {
       const axis = measured && (key === 'along' || key === 'reach');
