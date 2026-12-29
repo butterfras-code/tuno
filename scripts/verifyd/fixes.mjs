@@ -11,7 +11,7 @@ const run = promisify(execFile);
 // More than this is a broken build or page, not a check that stumbled.
 const MOST_RERUN = 20;
 
-export const isDevRun = job => job.branch === 'dev' && [job.kind, job.groupKind].includes('dev-train');
+export const isDevRun = job => job.branch === 'dev' && (job.kind === 'releases' || [job.kind, job.groupKind].includes('dev-train'));
 export const failedChecks = job => (job.progress?.failures ?? []).map(item => item.check);
 
 /** Dev failures run once more before anyone is asked to look. Passes are reused, so only the failures run. */
@@ -49,15 +49,18 @@ export async function mergesSince(repoPath, from, to) {
 }
 
 function rerunCommands(checks) {
-  const browser = new Map(), classes = [];
+  const browser = new Map(), classes = [], releases = [];
   for (const check of checks) {
     const [, engine, file] = /^(chromium|firefox): (\S+\.mjs)/.exec(check) ?? [];
     if (file) browser.set(engine, (browser.get(engine) ?? new Set()).add(file));
-    else if (check.startsWith('classroom: ')) classes.push(check.slice('classroom: '.length).split(' ')[0]);
+    const [, release, engineName] = /^old and new: (\w+) in (\w+)$/.exec(check) ?? [];
+    if (release) releases.push(`TUNO_BROWSER=${engineName} node classroom/mixed-version-rehearsal.mjs --previous ${release}`);
+    if (check.startsWith('classroom: ')) classes.push(check.slice('classroom: '.length).split(' ')[0]);
   }
   return [
     ...[...browser].map(([engine, files]) => `node scripts/browser-suite.mjs --fresh --engine ${engine} ${[...files].map(file => `--check ${file}`).join(' ')}`),
     ...(classes.length ? [`node classroom/rehearse.mjs --fresh ${[...new Set(classes)].join(' ')}`] : []),
+    ...releases,
   ];
 }
 
@@ -68,7 +71,7 @@ export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [], often = []
   const checks = failures.map(item => item.check), commands = rerunCommands(checks);
   const unsteady = jobs.flatMap(item => item.unsteady ?? []), again = unsteady.filter(name => often.some(item => item.check === wholeCheck(name))), once = unsteady.filter(name => !again.includes(name));
   const lines = [
-    dev ? `The full check of dev failed at ${sha}. Find out why and fix it.` : `The ${job.kind} check of ${job.branch ?? sha} failed at ${sha}. Find out why and fix it on that branch.`,
+    job.kind === 'releases' ? `Classes that mix pages of earlier releases with dev at ${sha} failed. This has to pass before dev can go to tuno.cc. Find out why and fix it. docs/releasing.md, "Classes with mixed releases", explains the test.` : dev ? `The full check of dev failed at ${sha}. Find out why and fix it.` : `The ${job.kind} check of ${job.branch ?? sha} failed at ${sha}. Find out why and fix it on that branch.`,
     '',
     checks.length ? `Failed checks (${checks.length}):` : `It stopped before its checks: ${job.error ?? 'see the log'}.`,
     ...checks.map(name => `- ${name}`),
@@ -83,7 +86,7 @@ export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [], often = []
   for (const { check, tail } of shown) lines.push('', check, '~~~~', tail.slice(-2500), '~~~~');
   lines.push('', 'How to work:',
     `1. Read AGENTS.md. ${dev ? 'Work on a branch that is up to date with dev, never on dev itself.' : 'Commit your own work first.'} Several failures may share one cause.`,
-    `2. Reproduce first.${commands.length ? ` After npm ci${commands.some(line => line.startsWith('node classroom')) ? ', npm ci --prefix classroom' : ''} and npm run build:official, run:` : ''}`,
+    `2. Reproduce first.${commands.length ? ` After npm ci${commands.some(line => line.includes('node classroom')) ? ', npm ci --prefix classroom' : ''} and npm run build:official, run:` : ''}`,
     ...commands.map(line => `   ${line}`),
     '3. Fix the cause. Do not weaken or skip a check to make it pass. If a check is out of date with a change that was intended, say so and update it. If you cannot reproduce a failure, report that instead of guessing.',
     '4. Run those same commands again. The quick check uses Chromium only, so it cannot confirm a Firefox fix.',

@@ -147,6 +147,181 @@ try {
       await verifySurface(p, 'crowded yard');
       await wait(p, 1500);
     });
+  if (!community)
+    await scenario('placed', async (p) => {
+      await click(p, 'Announcement');
+      await p.locator('textarea').fill('Welcome, beginning band!');
+      await click(p, 'Board menu');
+      for (const id of ['Trooper', 'Daisy']) await p.getByRole('checkbox', { name: id, exact: true }).check();
+      await p.keyboard.press('Escape');
+      const pose = (id) => button(p, id).locator('.uno').getAttribute('data-pose');
+      const middle = async (id) => {
+        // Measure where they end up, not where they are on the way.
+        await p.waitForFunction((n) => !n.getAnimations().length, await button(p, id).elementHandle());
+        const r = await button(p, id).boundingBox();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, left: r.x, top: r.y };
+      };
+      const near = (a, b, what) => assert(Math.hypot(a.x - b.x, a.y - b.y) < 3, `${what}: ${JSON.stringify([a, b])}`);
+      const clear = async (what) => {
+        const boxes = await p.locator('.pet:visible,.widget:visible').evaluateAll((nodes) =>
+          nodes.map((n) => [n.offsetLeft, n.offsetTop, n.offsetLeft + n.offsetWidth, n.offsetTop + n.offsetHeight]));
+        for (const [i, r] of boxes.entries())
+          for (const b of boxes.slice(i + 1))
+            assert(!(r[0] < b[2] - 1 && r[2] > b[0] + 1 && r[1] < b[3] - 1 && r[3] > b[1] + 1), what);
+      };
+      const touch = engine === 'chromium' ? await p.context().newCDPSession(p) : undefined;
+      // The same hand, as a mouse or as a finger.
+      const hands = {
+        mouse: {
+          down: async (x, y) => (await p.mouse.move(x, y), p.mouse.down()),
+          move: (x, y) => p.mouse.move(x, y),
+          up: () => p.mouse.up(),
+        },
+        ...(touch && {
+          finger: Object.fromEntries([['down', 'touchStart'], ['move', 'touchMove'], ['up', 'touchEnd']].map(([name, type]) =>
+            [name, (x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: name === 'up' ? [] : [{ x, y }] })])),
+        }),
+      };
+      const carry = async (hand, id, x, y, during) => {
+        const from = await middle(id);
+        await hand.down(from.x, from.y);
+        for (let i = 1; i <= 8; i++) await hand.move(from.x + ((x - from.x) * i) / 8, from.y + ((y - from.y) * i) / 8);
+        await p.waitForTimeout(250);
+        await during?.();
+        await hand.up();
+        await p.waitForTimeout(700);
+      };
+      await p.waitForTimeout(1000);
+      for (const [name, hand] of Object.entries(hands)) {
+        // Holding, then rubbing anywhere on them is petting: no treat, and they stay where they are.
+        for (const id of ['Trooper', 'Daisy']) {
+          const at = await middle(id);
+          for (const [fx, fy] of [[0, 0.3], [0.2, -0.25]]) {
+            const x = at.x + at.w * fx, y = at.y + at.w * fy;
+            await hand.down(x, y);
+            await p.waitForTimeout(450);
+            for (let i = 0; i < 10; i++) {
+              await hand.move(x + 25 * Math.sin(i), y);
+              await p.waitForTimeout(45);
+            }
+            await hand.up();
+            await p.waitForTimeout(80);
+            assert.equal(await pose(id), 'idle', `${name}: rubbing ${id} is not a treat`);
+            near(await middle(id), at, `${name}: rubbing ${id} does not move them`);
+          }
+        }
+        // A treat does not put off a hand for long.
+        const at = await middle('Trooper');
+        await hand.down(at.x, at.y);
+        await hand.up();
+        await p.waitForTimeout(80);
+        assert.equal(await pose('Trooper'), 'catch', name + ': a tap is a treat');
+        await p.waitForTimeout(700);
+        await hand.down(at.x, at.y);
+        await p.waitForFunction((n) => n.querySelector('.uno').dataset.pose === 'idle', await button(p, 'Trooper').elementHandle(), { timeout: 4000 });
+        await p.waitForTimeout(200);
+        await hand.up();
+        await p.waitForTimeout(100);
+        assert.equal(await pose('Trooper'), 'idle', name + ': petting after a treat is not another treat');
+
+        // Every buddy follows a hand that moves straight away, even a little. After a hold it takes a longer pull.
+        for (const id of ['Trooper', 'Daisy', 'Uno', 'Percy']) {
+          const was = await middle(id), way = was.x > 683 ? -1 : 1;
+          await hand.down(was.x, was.y);
+          for (let i = 1; i <= 4; i++) await hand.move(was.x + way * i * 10, was.y);
+          await p.waitForTimeout(250);
+          near(await middle(id), { x: was.x + way * 40, y: was.y }, `${name}: ${id} follows a short drag`);
+          await hand.up();
+          // Anyone who makes room fades out of the way first.
+          await p.waitForTimeout(700);
+          await clear(`${name}: short drag of ${id}`);
+        }
+        for (const id of ['Trooper', 'Daisy']) {
+          const was = await middle(id), way = was.x > 683 ? -1 : 1;
+          await hand.down(was.x, was.y);
+          await p.waitForTimeout(500);
+          for (let i = 1; i <= 4; i++) await hand.move(was.x + way * i * 20, was.y);
+          await p.waitForTimeout(250);
+          near(await middle(id), { x: was.x + way * 80, y: was.y }, `${name}: ${id} can be pulled out of petting`);
+          await hand.up();
+          await p.waitForTimeout(400);
+        }
+        // Dropped on another placed buddy, they take the spot.
+        const taken = await middle('Daisy');
+        await carry(hand, 'Trooper', taken.x, taken.y);
+        near(await middle('Trooper'), taken, name + ': the buddy just dropped keeps the place');
+        await clear(name + ': the other steps aside');
+
+        for (const [id, x, y] of [['Uno', 900, 480], ['Trooper', 1150, 300], ['Uno', 300, 520]]) {
+          await carry(hand, id, x, y, async () => near(await middle(id), { x, y }, 'carried'));
+          near(await middle(id), { x, y }, `${name}: ${id} stays where they are put`);
+          assert.notEqual(await pose(id), 'catch', 'a drop is not a treat');
+          await clear(name + ' drop');
+        }
+      }
+      await shot(p, 'placed');
+      // Tools stay on top and do not move. A buddy dropped on one settles beside it.
+      const tools = await geometry(p),
+        panel = await widget(p, 'announcement').boundingBox();
+      await carry(hands.mouse, 'Uno', panel.x + panel.width - 60, panel.y + panel.height / 2, async () => {
+        const { x, y } = await middle('Uno');
+        assert(await p.evaluate(([x, y]) => !!document.elementsFromPoint(x, y)[0]?.closest('.widget'), [x, y]), 'tools stay on top');
+        await shot(p, 'under-a-tool');
+      });
+      await clear('beside the tool');
+      assert.deepEqual(await geometry(p), tools);
+      // Escape puts them back.
+      const before = await middle('Uno');
+      await carry(hands.mouse, 'Uno', 700, 600, () => p.keyboard.press('Escape'));
+      near(await middle('Uno'), before, 'Escape');
+      // Arrow keys.
+      await carry(hands.mouse, 'Uno', 600, 540);
+      const start = await middle('Uno');
+      await button(p, 'Uno').focus();
+      await p.keyboard.press('ArrowLeft');
+      await p.keyboard.press('Shift+ArrowLeft');
+      await p.waitForTimeout(300);
+      near(await middle('Uno'), { x: start.x - 17, y: start.y }, 'arrow keys');
+      // A tool that arrives on their spot moves them aside. They come home when it goes.
+      const spots = [await middle('Uno'), await middle('Trooper')];
+      await click(p, 'Clock & timer');
+      await click(p, 'Metronome');
+      await click(p, 'Whiteboard');
+      await clear('new tools');
+      await click(p, 'Arrange');
+      await p.waitForTimeout(500);
+      await p.mouse.move(4, 4);
+      await clear('Arrange');
+      near(await middle('Uno'), spots[0], 'Arrange leaves room for Uno');
+      near(await middle('Trooper'), spots[1], 'Arrange leaves room for Trooper');
+      await verifySurface(p, 'arranged around buddies');
+      await shot(p, 'arranged-around-buddies');
+      // Saved with the board.
+      await p.waitForTimeout(400);
+      await p.reload();
+      await button(p, 'Uno').waitFor();
+      await p.waitForTimeout(500);
+      near(await middle('Uno'), spots[0], 'saved');
+      // A locked layout holds them, and they still get treats.
+      await click(p, 'Lock layout');
+      await carry(hands.mouse, 'Trooper', 400, 300);
+      near(await middle('Trooper'), spots[1], 'locked');
+      await click(p, 'Unlock layout');
+      // Sent away and asked back, a buddy chooses for themselves.
+      await click(p, 'Board menu');
+      const uno = p.getByRole('checkbox', { name: 'Uno', exact: true });
+      await uno.uncheck();
+      await uno.check();
+      await p.keyboard.press('Escape');
+      await clear('chosen again');
+      const phone = await middle('Trooper');
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.waitForTimeout(300);
+      await verifySurface(p, 'phone');
+      await p.setViewportSize({ width: 1366, height: 768 });
+      await p.waitForTimeout(300);
+      near(await middle('Trooper'), phone, 'home after a visit to a small screen');
+    });
   await scenario('alignment', async (p) => {
     await three(p);
     const timer = widget(p, 'timer'),

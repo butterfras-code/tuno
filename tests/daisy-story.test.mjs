@@ -314,7 +314,6 @@ test('she holds out for a second under a hand, then leans in, and lying down she
   yawning.state.t = 23600;
   press(yawning, 6000);
   assert.ok(!busy(yawning.state.t));
-  assert.ok(!pet().feels([-150, -500]) && !pet().feels(null), 'only a hand on her counts');
 });
 
 test('a hand on the board reaches her through the act, and she starts asleep if she was asleep', () => {
@@ -323,6 +322,7 @@ test('a hand on the board reaches her through the act, and she starts asleep if 
   assert.equal(idle.at(2000).pose.nap, 1);
   const [x, y] = headPlace(idle.at(2000).pose);
   assert.equal(idle.touch({ x, y }), true);
+  assert.equal(idle.touch({ x: x - 200, y: y + 400 }), true, 'a hand does not have to find her head');
   assert.equal(idle.touch(null), false);
   assert.equal(act('idle', state('rest')).at(1000).pose.down, 0);
 });

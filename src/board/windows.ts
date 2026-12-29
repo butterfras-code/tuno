@@ -30,6 +30,8 @@ export function windows(
   changed: () => void,
   /** What the buddies must keep clear of, whether they are out of sight, and the enlarged tool if there is one. */
   scene: (rects: Rect[], hidden: boolean, enlarged?: Item) => void,
+  /** Where the teacher has put buddies, on a board of this size. Arrange leaves room for them. */
+  placed: (W: number, H: number) => Rect[],
 ) {
   // A first touch on a quiet frame reveals its tools without activating an
   // invisible button. Leave the teaching controls and drawing surface live.
@@ -123,7 +125,7 @@ export function windows(
     if (big) expand();
     cancelDrag?.();
     previous = new Map(visible().map((i) => [i, { box: i.box, auto: i.auto }]));
-    for (const [item, box] of arrange(visible(), area.offsetWidth, area.clientHeight)) {
+    for (const [item, box] of arrange(visible(), area.offsetWidth, area.clientHeight, placed)) {
       item.box = box;
       delete item.auto;
     }

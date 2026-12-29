@@ -8,9 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, keepStumbling, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
+import { closePages, pageFor, switcher } from './pages.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { ownFolder, refuseOtherSites, safeRef, safeSha } from './guard.mjs';
 import { packCommit } from './handover.mjs';
+import { checkPin, pinIsSet, pushedCommit, SLOW_MS, standing } from './release.mjs';
 import { createDefaultRunner } from './runner.mjs';
 import { estimateSmartMinutes, holdMs, inTurn, lastPassedSha, usualMinutes, VALID_KINDS } from './turns.mjs';
 import {
@@ -222,6 +224,9 @@ export function createVerifydServer({
   isPublished = commitIsPublished,
   estimateMinutes = estimateSmartMinutes,
   launchThread = launchT3Thread,
+  newestCommit = pushedCommit,
+  desk = null, // What promoting dev to main needs from outside. Without it there is no button.
+  pages = [],
   now = () => Date.now(),
 } = {}) {
   const dirs = ensureLayout(home);
@@ -249,6 +254,10 @@ export function createVerifydServer({
   let graceTimer = null;
   let passingTimer = null;
   let lastPolledDevSha = state.lastGreenDev?.sha ?? null;
+  let release = null; // What the dashboard shows about promoting the last good dev.
+  let looking = Promise.resolve();
+  let promoting = false;
+  let releaseTimer = null;
 
   const persist = () => {
     state.previews = hub.list();
@@ -353,6 +362,7 @@ export function createVerifydServer({
         leaseMs: effectiveLeaseMs,
       },
       lastGreenDev: state.lastGreenDev,
+      release,
       stumbling: keepStumbling(state.secondTries, now()),
       activeJob: activeJob ?? remoteRunning[0] ?? null,
       activeJobs: runningJobs,
@@ -388,6 +398,7 @@ export function createVerifydServer({
     remoteEligible = false,
     preferRemote = false,
     handover = false,
+    against = null,
   }) {
     return {
       id,
@@ -408,6 +419,7 @@ export function createVerifydServer({
       remoteEligible: Boolean(remoteEligible),
       preferRemote: Boolean(preferRemote),
       handover: Boolean(handover),
+      ...(against ? { against } : {}),
       passing: false,
       workerId: null,
       workerName: null,
@@ -482,6 +494,7 @@ export function createVerifydServer({
     const { previous, ...last } = state.lastGreenDev ?? {};
     state.lastGreenDev = { ...stamp, previous: last.sha && last.sha !== stamp.sha ? last : previous ?? null };
     broadcast('green-dev:updated', state.lastGreenDev);
+    void lookAtRelease();
   }
 
   /** An earlier pass no longer counts once a later full run of the same commit fails. */
@@ -489,13 +502,17 @@ export function createVerifydServer({
     if (!job.sha || state.lastGreenDev?.sha !== job.sha || ![job.kind, job.groupKind].some(kind => ['full', 'dev-train', 'verify-only', 'classroom-only'].includes(kind))) return;
     state.lastGreenDev = state.lastGreenDev.previous ?? null;
     broadcast('green-dev:updated', state.lastGreenDev);
+    void lookAtRelease();
   }
 
   function maybeStampGreenDev(job, outcome) {
     if (job.status !== 'passed') return;
+    const whole = sha => /^[a-f0-9]{40}$/.test(sha ?? '');
     if (job.groupId && job.groupKind === 'dev-train') {
       const legs = state.jobs.filter(item => item.groupId === job.groupId);
       if (legs.length < 2 || !legs.every(item => item.status === 'passed')) return;
+      // Both halves must be about the same commit.
+      if (legs.some(item => item.sha !== legs[0].sha)) return;
       if (state.lastGreenDev?.groupId === job.groupId) return;
       const verifyLeg = legs.find(item => item.leg === 'verify') ?? job;
       const reused = legs.reduce((sum, item) => sum + Number(item.progress?.reused ?? 0), 0);
@@ -506,6 +523,7 @@ export function createVerifydServer({
         : (verifyLeg.elapsedMs ?? 0);
       setGreen({
         sha: verifyLeg.sha || job.sha,
+        exact: whole(verifyLeg.sha),
         verifiedAt: new Date(now()).toISOString(),
         elapsedMs,
         reused,
@@ -522,6 +540,7 @@ export function createVerifydServer({
     if (shouldStampGreen) {
       setGreen({
         sha: job.sha,
+        exact: whole(job.sha),
         verifiedAt: job.finishedAt,
         elapsedMs: job.elapsedMs ?? 0,
         reused: outcome?.reused ?? job.progress?.reused ?? 0,
@@ -541,11 +560,16 @@ export function createVerifydServer({
 
     const branch = safeRef(input.branch, 'branch');
     const ref = safeRef(input.ref, 'ref');
-    const sha = safeSha(input.sha);
+    let sha = safeSha(input.sha);
     const repoOverride = ownFolder(input.repoPath, repoPath);
     const pr = input.pr !== undefined && input.pr !== null && input.pr !== '' ? Number(input.pr) : null;
     const fresh = Boolean(input.fresh);
     const supersedeRunning = input.supersedeRunning !== false;
+
+    // Settle on the commit now. Otherwise each computer looks up the branch for itself, and one can have an old copy.
+    if (!sha && (ref || branch)) sha = await newestCommit(repoPath, ref || branch);
+    const against = kind === 'releases' ? (await desk?.sites())?.onLive : null;
+    if (kind === 'releases' && (!against || !sha)) throw Object.assign(new Error('The class test needs a commit, and tuno.cc has to say which version it shows'), { statusCode: 409 });
 
     const slug = slugifyBranch(branch || ref || sha || 'default');
     const primaryId = makeJobId();
@@ -553,7 +577,8 @@ export function createVerifydServer({
     const dashboardUrl = `${baseUrl}/#job=${primaryId}`;
     const tsIso = new Date(now()).toISOString();
 
-    const supersededJobIds = supersedeBranchJobs({
+    // The class test is about the last good dev. It must not push a newer version out of the queue.
+    const supersededJobIds = kind === 'releases' ? [] : supersedeBranchJobs({
       branch,
       sha,
       newJobId: primaryId,
@@ -636,7 +661,7 @@ export function createVerifydServer({
     }
 
     const handover = !fetchable && REMOTE_ELIGIBLE_KINDS.has(kind) && /^[a-f0-9]{40}$/.test(sha);
-    const pinnedToHub = (!fetchable && !handover) || kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only';
+    const pinnedToHub = (!fetchable && !handover) || kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only' || kind === 'releases';
     const remoteEligible = REMOTE_ELIGIBLE_KINDS.has(kind) && !pinnedToHub;
     const job = makeJobRecord({
       id: primaryId,
@@ -655,6 +680,7 @@ export function createVerifydServer({
       remoteEligible,
       preferRemote: false,
       handover,
+      against,
     });
 
     state.jobs.unshift(job);
@@ -816,6 +842,9 @@ export function createVerifydServer({
         };
       }
 
+      const wrong = otherCommit(next, outcome?.sha);
+      if (wrong) outcome = { ...outcome, sha: next.sha, status: 'failed', error: wrong, stampGreenDev: false };
+
       const wasAborted = controller.signal.aborted;
       if (closing && wasAborted && !next.supersededBy && outcome?.status !== 'passed') {
         // Stopping the service interrupts the job; it does not answer it. It runs again after the restart.
@@ -851,11 +880,15 @@ export function createVerifydServer({
 
       leave();
       persist();
+      if (next.kind === 'releases') void lookAtRelease();
       broadcast(finalStatus === 'cancelled' ? 'job:cancelled' : 'job:finished', next);
     } finally {
       leave();
     }
   }
+
+  /** Why a result does not count: it is about another commit than the one the job names. */
+  const otherCommit = (job, tested) => job.sha && tested && !String(tested).startsWith(job.sha) ? `Tested ${String(tested).slice(0, 10)} instead of ${job.sha.slice(0, 10)}` : null;
 
   /** Puts a failed dev job back once. The checks that passed are reused, so only its failures run again. */
   function rerunOnce(job) {
@@ -913,6 +946,59 @@ export function createVerifydServer({
       set(null);
       throw refuse(`T3 could not start the thread: ${err.message}`, 502);
     }
+  }
+
+  /** Looks again at what the last good dev still needs before it can go to tuno.cc. One look at a time, in order. */
+  function lookAtRelease() {
+    if (!desk || closing) return Promise.resolve();
+    looking = looking.then(async () => {
+      if (closing) return;
+      const seen = await readRelease().catch(error => ({ sha: state.lastGreenDev?.sha ?? null, state: 'waiting', waiting: `GitHub could not be asked: ${String(error.message).split('\n')[0]}`, changes: [] }));
+      if (closing) return;
+      const { test, ...rest } = seen ?? {}, shown = seen ? rest : null;
+      if (JSON.stringify(shown) !== JSON.stringify(release)) { release = shown; broadcast('release:updated', release); }
+      // The next look waits for this one, so this one must not wait for it.
+      if (test) await enqueueJob({ kind: 'releases', branch: 'dev', sha: shown.sha }).then(() => { void lookAtRelease(); }, () => {});
+    }).catch(error => { console.error(`Could not look at the release: ${error.message}`); });
+    return looking;
+  }
+
+  async function readRelease() {
+    const green = state.lastGreenDev, { promotion } = state.release;
+    if (!green) return null;
+    const { onLive, onBeta } = await desk.sites();
+    const { dev, main, forward, changes } = await desk.branches(green.sha);
+    const about = { sha: green.sha, main, onLive, changes, live: desk.live, beta: desk.beta };
+    if (promotion && !promotion.liveAt && onLive === promotion.sha) {
+      promotion.liveAt = new Date(now()).toISOString();
+      persist();
+    }
+    if (main === green.sha) {
+      if (onLive === green.sha) return { ...about, state: 'live', at: promotion?.sha === green.sha ? promotion.liveAt : null };
+      return { ...about, state: 'building', at: promotion?.sha === green.sha ? promotion.at : null, slow: promotion?.sha === green.sha && now() - Date.parse(promotion.at) > SLOW_MS };
+    }
+    const missing = standing({ green, dev, main, forward, onLive, onBeta, jobs: state.jobs, hasPin: pinIsSet(desk.pin) });
+    return missing ? { ...about, state: 'waiting', ...missing } : { ...about, state: 'ready' };
+  }
+
+  /** Moves main to exactly the commit that was confirmed, after looking at everything once more. */
+  async function promote({ sha, pin, seen }) {
+    const refuse = message => Object.assign(new Error(message), { statusCode: 409 });
+    if (promoting) throw refuse('A promotion is already under way');
+    promoting = true;
+    try {
+      try { checkPin(desk.pin, pin, state.release.tries, now()); } finally { persist(); }
+      if (seen !== true) throw refuse('Look at beta.tuno.cc first');
+      const look = await readRelease();
+      if (look?.state !== 'ready') throw refuse(look?.waiting ?? 'There is nothing to promote');
+      if (look.sha !== sha) throw refuse(`dev is at ${look.sha.slice(0, 8)} now, not ${String(sha).slice(0, 8)}. Look at that version first.`);
+      try { await desk.push(sha); } catch (error) { throw Object.assign(new Error(`GitHub refused: ${String(error.stderr || error.message).trim().split('\n').at(-1)}`), { statusCode: 502 }); }
+      state.release.promotion = { sha, from: look.main, at: new Date(now()).toISOString(), liveAt: null };
+      persist();
+      console.log(`Promoted ${look.main} -> ${sha} to main from the dashboard`);
+    } finally { promoting = false; }
+    await lookAtRelease();
+    return release;
   }
 
   function returnToHub(job, reason) {
@@ -1096,6 +1182,18 @@ export function createVerifydServer({
         return;
       }
 
+      if (method === 'GET' && rawPathname === '/switcher.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(switcher(pages));
+        return;
+      }
+
+      const page = pageFor(pages, rawPathname);
+      if (page) {
+        await page.handle(req, res, rawPathname);
+        return;
+      }
+
       if (method === 'GET' && rawPathname === '/api/health') {
         sendJson(res, 200, { ok: true, pid: process.pid, host: actualHost, port: actualPort, startedAt });
         return;
@@ -1247,19 +1345,21 @@ export function createVerifydServer({
           return;
         }
 
-        const finalStatus = ['passed', 'failed', 'cancelled'].includes(body.status) ? body.status : 'failed';
-        if (finalStatus === 'failed' && /^Unable to resolve git commit/.test(body.error || '') && job.attempts < (job.maxAttempts ?? maxJobAttempts)) {
+        let finalStatus = ['passed', 'failed', 'cancelled'].includes(body.status) ? body.status : 'failed';
+        const wrong = finalStatus === 'cancelled' ? null : otherCommit(job, body.sha);
+        if ((wrong || (finalStatus === 'failed' && /^Unable to resolve git commit/.test(body.error || ''))) && job.attempts < (job.maxAttempts ?? maxJobAttempts)) {
           const remote = remoteWorkers.get(workerId);
           if (remote) {
             remote.activeJobId = null;
             broadcast('worker:updated', publicWorker(remote));
           }
-          returnToHub(job, `${job.workerName || workerId} could not fetch the commit`);
+          returnToHub(job, wrong ?? `${job.workerName || workerId} could not fetch the commit`);
           persist();
           setImmediate(() => { void processQueue(); });
           sendJson(res, 200, { ok: true, job });
           return;
         }
+        if (wrong) finalStatus = 'failed';
         if (body.progress && typeof body.progress === 'object') job.progress = body.progress;
         if (finalStatus === 'failed' && rerunOnce(job)) {
           const remote = remoteWorkers.get(workerId);
@@ -1281,8 +1381,8 @@ export function createVerifydServer({
         } else if (job.startedAt) {
           job.elapsedMs = Math.max(0, now() - Date.parse(job.startedAt));
         }
-        if (body.sha) job.sha = String(body.sha);
-        job.error = finalStatus === 'passed' ? null : (body.error || (finalStatus === 'cancelled' ? 'Cancelled' : 'Remote verification failed'));
+        if (body.sha && !wrong) job.sha = String(body.sha);
+        job.error = finalStatus === 'passed' ? null : (wrong || body.error || (finalStatus === 'cancelled' ? 'Cancelled' : 'Remote verification failed'));
 
         if (typeof body.logTail === 'string' && body.logTail.length) {
           const logPath = safeResolveWithin(dirs.logs, `${job.id}.log`);
@@ -1477,6 +1577,15 @@ export function createVerifydServer({
         return;
       }
 
+      // Publish the last good dev
+      if (method === 'POST' && rawPathname === '/api/release/promote' && desk) {
+        if (!tokenMatches(authToken, req.headers.authorization)) { sendJson(res, 401, { error: 'Unauthorized' }); return; }
+        if (!req.headers.origin || !fromDashboard(req.headers)) { sendJson(res, 403, { error: 'Use the dashboard to promote' }); return; }
+        const body = await readJsonBody(req);
+        sendJson(res, 200, { ok: true, release: await promote({ sha: body.sha, pin: body.pin, seen: body.seen }) });
+        return;
+      }
+
       // A commit that is not on GitHub, for the computer that is checking it
       const commitMatch = /^\/api\/jobs\/([^/]+)\/commit$/.exec(rawPathname);
       if (method === 'GET' && commitMatch) {
@@ -1637,6 +1746,11 @@ export function createVerifydServer({
       watchTimer = setInterval(() => { void pollDevOnce(); }, watchIntervalMs);
       watchTimer.unref?.();
     }
+    if (desk) {
+      void lookAtRelease();
+      releaseTimer = setInterval(() => { void lookAtRelease(); }, watchIntervalMs);
+      releaseTimer.unref?.();
+    }
 
     return { host: actualHost, port: actualPort, dashboardUrl: `${baseUrl}/`, close };
   }
@@ -1646,6 +1760,7 @@ export function createVerifydServer({
     closing = true;
     for (const job of state.jobs) if (controllers.has(job.id)) job.interrupted = true;
     persist();
+    if (releaseTimer) { clearInterval(releaseTimer); releaseTimer = null; }
     if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
     if (keepaliveTimer) { clearInterval(keepaliveTimer); keepaliveTimer = null; }
     if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null; }
@@ -1656,6 +1771,7 @@ export function createVerifydServer({
       try { client.end(); } catch { /* ignore */ }
     }
     sseClients.clear();
+    await closePages(pages);
     await hub.closeAll();
     server.closeAllConnections?.();
     await new Promise(resolve => server.close(() => resolve()));

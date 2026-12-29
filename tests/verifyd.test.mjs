@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { fixPrompt, fromDashboard, launchT3Thread } from '../scripts/verifyd/fixes.mjs';
 import { ownFolder, safeRef, safeSha } from '../scripts/verifyd/guard.mjs';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
+import { loadPages, pageFor, parsePages, switcher } from '../scripts/verifyd/pages.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
@@ -1718,4 +1719,41 @@ test('work beside a longer job waits for a check that must run alone', async t =
   const source = readFileSync(new URL('../scripts/verification-runner.mjs', import.meta.url), 'utf8');
   assert.ok(canMovePool(source), 'a passing quick check must find the line that names the shared folder');
   assert.match(movePool(source, '/own'), /\nexport const defaultPool = "\/own";\n/);
+});
+
+test('extra pages are read from one setting, and a mistake in it is refused', () => {
+  assert.deepEqual(parsePages(''), []);
+  assert.deepEqual(parsePages(undefined), []);
+  assert.deepEqual(parsePages('/yard=/srv/yard.mjs, /notes=/srv/notes.mjs'), [{ prefix: '/yard', file: '/srv/yard.mjs' }, { prefix: '/notes', file: '/srv/notes.mjs' }]);
+  for (const bad of ['yard=/srv/yard.mjs', '/yard=yard.mjs', '/api=/srv/a.mjs', '/=/srv/a.mjs', '/a/b=/srv/a.mjs', '/yard', '/a=/x.mjs,/a=/y.mjs']) assert.throws(() => parsePages(bad), undefined, bad);
+  const pages = [{ prefix: '/yard' }];
+  assert.equal(pageFor(pages, '/yard'), pages[0]);
+  assert.equal(pageFor(pages, '/yard/app.js'), pages[0]);
+  assert.equal(pageFor(pages, '/yardstick'), null);
+});
+
+test('the hub serves an extra page behind its own guard, and one that cannot load leaves the rest running', async t => {
+  const home = makeTempDir(t), logged = [];
+  const good = join(home, 'good.mjs'), broken = join(home, 'broken.mjs'), closed = join(home, 'closed');
+  writeFileSync(good, `import { writeFileSync } from 'node:fs';
+export default ({ prefix }) => ({ title: 'Good $& page', handle(req, res, pathname) { if (pathname === prefix + '/fails') throw new Error('no luck'); res.end(req.method + ' ' + pathname); }, close() { writeFileSync(${JSON.stringify(closed)}, 'yes'); } });`);
+  writeFileSync(broken, 'throw new Error("not today");');
+  const pages = await loadPages(parsePages(`/good=${good},/broken=${broken}`), { repoPath: home, log: line => logged.push(line) });
+  const daemon = createVerifydServer({ host: '127.0.0.1', port: 0, home: join(home, 'state'), repoPath: home, pages, runner: async () => ({ ok: true }) });
+  const started = await daemon.start(), base = started.dashboardUrl.replace(/\/$/, '');
+  const read = async (path, options) => { const res = await fetch(base + path, options); return [res.status, await res.text()]; };
+  try {
+    assert.deepEqual(await read('/good/a.js'), [200, 'GET /good/a.js']);
+    assert.deepEqual(await read('/good/send', { method: 'POST' }), [200, 'POST /good/send']);
+    assert.equal((await read('/good/send', { method: 'POST', headers: { origin: 'https://elsewhere.example' } }))[0], 403);
+    assert.match((await read('/'))[1], /<script src="\/switcher\.js">/);
+    assert.ok((await read('/switcher.js'))[1].includes('const places = [{"href":"/","title":"Checks"},{"href":"/good/","title":"Good $& page"},{"href":"/broken/","title":"broken"}];'));
+    assert.ok(switcher([]).includes('const places = [{"href":"/","title":"Checks"}];'));
+    assert.equal((await read('/good/fails'))[0], 500);
+    assert.equal((await read('/broken/'))[0], 503);
+    assert.match(logged.join(), /\/broken did not load: not today/);
+    assert.equal((await read('/api/health'))[0], 200);
+    assert.equal((await read('/goodness'))[0], 404);
+  } finally { await started.close(); }
+  assert.equal(readFileSync(closed, 'utf8'), 'yes');
 });

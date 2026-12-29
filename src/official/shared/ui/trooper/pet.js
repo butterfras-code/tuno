@@ -1,14 +1,13 @@
 // Petting Trooper. Your finger (or mouse) is the hand: he pushes into wherever you touch, melts while you scratch,
-// opens his eyes when you stop, and leans after you when you leave.
+// opens his eyes when you stop, and leans after you when you leave. A hand anywhere on him counts, not only on his head.
 import {onHead} from './figure.js';import {minutePose} from './minute.js';import {clamp,ease} from './time.js';
 const REST=onHead([0,0]),mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*k):a+(b-a)*k,cl=(v,m)=>Math.max(-m,Math.min(m,v));
 export function pet(start=0){
-  const s={t:start,x:0,y:0,vx:0,vy:0,T:0,E:0,shut:0,still:0,gone:9e3,nudge:0,boop:9e3,held:0,ph:0,last:null,over:false,side:0};
-  // where his head is right now, to know whether you are touching it
+  const s={t:start,x:0,y:0,vx:0,vy:0,T:0,E:0,shut:0,still:0,gone:9e3,nudge:0,boop:9e3,held:0,ph:0,last:null,side:0};
+  // where his head is right now
   const centre=()=>[REST[0]+s.x,REST[1]+s.y];
-  const touching=p=>{if(!p)return false;const c=centre(),g=s.over?1.28:1;return ((p[0]-c[0])/(190*g))**2+((p[1]-c[1]+4)/(185*g))**2<1;};
-  return {state:s,touching,tap(p){const c=centre();if(p&&Math.hypot(p[0]-c[0]+48,p[1]-c[1]-88)<62)s.boop=0;},
-    step(ms,p){const dt=Math.min(.05,ms/1000),on=touching(p);s.over=on;
+  return {state:s,tap(p){const c=centre();if(p&&Math.hypot(p[0]-c[0]+48,p[1]-c[1]-88)<62)s.boop=0;},
+    step(ms,p){const dt=Math.min(.05,ms/1000),on=!!p;
       // how hard you are scratching, from how fast your finger moves
       const sp=on&&s.last?Math.min(2600,Math.hypot(p[0]-s.last[0],p[1]-s.last[1])/Math.max(dt,.008)):0;s.last=on?p:null;
       s.E+=((on?clamp(sp/750):0)-s.E)*(1-Math.exp(-dt/(sp>200?.16:.5)));s.T+=((on?1:0)-s.T)*(1-Math.exp(-dt/(on?.16:.42)));

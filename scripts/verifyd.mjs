@@ -1,5 +1,7 @@
 import { parseArgs } from 'node:util';
 import { resolveBindConfig } from './verifyd/network.mjs';
+import { releaseDesk } from './verifyd/release.mjs';
+import { loadPages, parsePages } from './verifyd/pages.mjs';
 import { createVerifydServer } from './verifyd/server.mjs';
 import { resolveEvidenceStore, resolveVerifydHome } from './verifyd/store.mjs';
 import { createVerifydWorker, resolveWorkerHome } from './verifyd/worker.mjs';
@@ -132,7 +134,9 @@ if (values.worker) {
   const previewPortEnd = parseIntOpt('preview-port-end', values['preview-port-end'], 7820);
   const ghStatus = values['gh-status'] || process.env.TUNO_VERIFYD_GH_STATUS === '1';
 
+  const pages = await loadPages(parsePages(process.env.TUNO_VERIFYD_PAGES), { repoPath });
   const daemon = createVerifydServer({
+    pages,
     host: bind.host,
     port: bind.port,
     home,
@@ -140,6 +144,7 @@ if (values.worker) {
     repoPath,
     token,
     watchDev: values['watch-dev'],
+    desk: values['watch-dev'] ? releaseDesk({ repoPath }) : null,
     watchIntervalMs: Math.max(5, watchIntervalSeconds) * 1000,
     leaseMs,
     ghStatus,
@@ -153,6 +158,7 @@ if (values.worker) {
   console.log(`  evidence: ${evidenceStore}`);
   console.log(`  previews: ports ${previewPortStart}-${previewPortEnd} on ${started.host}`);
   console.log(`  lease timeout: ${leaseMs}ms`);
+  for (const page of pages) console.log(`  page: ${started.dashboardUrl.replace(/\/$/, '')}${page.prefix}/`);
   if (values['watch-dev']) console.log(`  watch-dev: polling origin/dev every ${Math.max(5, watchIntervalSeconds)}s`);
   if (token) console.log('  auth: bearer token required on mutating/worker endpoints');
   if (ghStatus) console.log('  github: reporting commit statuses via gh api');
