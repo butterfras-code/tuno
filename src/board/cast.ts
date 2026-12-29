@@ -20,9 +20,10 @@ let sound = false;
 const SMILE = 1800;
 // A press this long is a hand, not a tap.
 const HOLD = 350;
-// Pull a buddy this far to pick them up. One who is being petted takes a longer pull, in shares of their width, so rubbing never moves them.
-const PULL = 8;
-const PULL_AWAY = 0.4;
+// Move this far to carry a buddy. After a hold they are being petted, and it takes a longer pull, in shares of their
+// width, so rubbing does not move them.
+const PULL = 10;
+const PULL_AWAY = 0.3;
 export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   type Visitor = { place: (region?: Rect, glide?: boolean) => void; fadeTo: (region: Rect) => void; dispose: () => void };
   const visitors = new Map<Buddy, Visitor>();
@@ -33,6 +34,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     // Puts back a buddy who is being carried.
     letGo: (() => void) | undefined;
   const home = (id: Buddy) => board.spots?.[id];
+  /** The buddies the teacher has placed, the latest first. */
+  const placed = () => (Object.keys(board.spots ?? {}) as Buddy[]).filter((id) => visitors.has(id));
   function clear() {
     letGo?.();
     for (const v of visitors.values()) v.dispose();
@@ -50,9 +53,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     spots.clear();
     // Those the teacher has placed come first, and the others find room around them. A tool in the way moves
     // a buddy only while it is there.
-    const placed = [...visitors].filter(([id]) => home(id)),
-      free = [...visitors].filter(([id]) => !home(id));
-    for (const [id, v] of [...placed, ...free]) {
+    for (const id of new Set([...placed(), ...visitors.keys()])) {
       const taken = [...occupied, ...spots.values()],
         own = home(id);
       const region = hidden
@@ -61,29 +62,41 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
           ? nearestPlace(homeRect(own, W, H, size), W, H, taken)
           : restingPlace(id, W, H, taken, undefined, size);
       if (region) spots.set(id, region);
-      v.place(region);
+      visitors.get(id)!.place(region);
     }
   }
-  /** Put a buddy as near `want` as the tools and the other placed buddies allow. Anyone resting there makes room. */
+  /** Put a buddy as near `want` as the tools allow. Any buddy already there makes room. */
   function put(id: Buddy, want: Rect, suits?: (r: Rect) => boolean) {
     const { clientWidth: W, clientHeight: H } = layer.parentElement!;
-    const fixed = [...occupied, ...[...spots].filter(([key]) => key !== id && home(key)).map(([, r]) => r)];
     const at = (r: Rect) => homeRect(middle(r, W, H), W, H, size);
-    let region = nearestPlace(at(want), W, H, fixed, suits);
+    let region = nearestPlace(at(want), W, H, occupied, suits);
     if (!region) return false;
     const spot = middle(region, W, H);
     // Settle where the next layout will put them.
-    region = nearestPlace(homeRect(spot, W, H, size), W, H, fixed) ?? region;
-    board.spots = { ...board.spots, [id]: spot };
+    region = nearestPlace(homeRect(spot, W, H, size), W, H, occupied) ?? region;
+    const others = { ...board.spots };
+    delete others[id];
+    board.spots = { [id]: spot, ...others };
     spots.set(id, region);
     visitors.get(id)!.place(region, true);
     for (const [key, r] of [...spots]) {
-      if (key === id || home(key) || !intersects(r, region, GAP)) continue;
+      if (key === id || !intersects(r, region, GAP)) continue;
       spots.delete(key);
-      const next = restingPlace(key, W, H, [...occupied, ...spots.values()], undefined, size);
-      if (next) {
-        visitors.get(key)!.fadeTo(next);
-      } else visitors.get(key)!.place();
+      const other = visitors.get(key)!,
+        taken = [...occupied, ...spots.values()];
+      if (home(key)) {
+        // Someone placed here before steps aside, and stays there.
+        const next = nearestPlace(at(r), W, H, taken);
+        if (next) {
+          spots.set(key, next);
+          board.spots[key] = middle(next, W, H);
+        }
+        other.place(next, true);
+        continue;
+      }
+      const next = restingPlace(key, W, H, taken, undefined, size);
+      if (next) other.fadeTo(next);
+      else other.place();
     }
     changed();
     return true;
@@ -195,9 +208,9 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         pause();
         schedule();
       }
-      // Hold or rub a buddy who likes petting and they lean into your hand. Pull any buddy away to carry them.
+      // Move any buddy straight away to carry them. Hold one who likes petting, then rub, and they lean into your hand.
       // A quick tap is still a treat. Only a press counts, so a passing pointer never moves them.
-      type Hold = { from: PointerEvent; at: PointerEvent; start: Rect; timer: number; petting: boolean; carrying: boolean; frame: number };
+      type Hold = { from: PointerEvent; at: PointerEvent; start: Rect; timer: number; long: boolean; petting: boolean; carrying: boolean; frame: number };
       let held: Hold | undefined,
         handled = false;
       const likesPetting = () => !reduce.matches && pet.performs('petting');
@@ -227,7 +240,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         const dx = (h.at.clientX - h.from.clientX) / scale,
           dy = (h.at.clientY - h.from.clientY) / scale;
         if (!h.carrying) {
-          if (board.locked || Math.hypot(dx, dy) < (likesPetting() ? h.start.w * PULL_AWAY : PULL)) return;
+          if (board.locked || Math.hypot(dx, dy) < (h.long ? h.start.w * PULL_AWAY : PULL)) return;
           h.carrying = handled = true;
           clearTimeout(h.timer);
           if (h.petting) pet.touch(null);
@@ -255,13 +268,14 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         handled = false;
         letGo?.();
         arrive();
-        const h: Hold = { from: e, at: e, start: spots.get(id)!, timer: 0, petting: false, carrying: false, frame: 0 };
+        const h: Hold = { from: e, at: e, start: spots.get(id)!, timer: 0, long: false, petting: false, carrying: false, frame: 0 };
         held = h;
         letGo = () => lift(false);
         b.setPointerCapture(e.pointerId);
         if (!likesPetting()) return;
         if (!busy) stroke(h);
         h.timer = window.setTimeout(() => {
+          h.long = true;
           if (h.petting) handled = true;
           else lean(h);
         }, HOLD);
@@ -269,10 +283,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       b.onpointermove = (e) => {
         if (!held || e.pointerId !== held.from.pointerId) return;
         held.at = e;
-        if (held.petting) {
-          pet.touch(e);
-          handled ||= Math.hypot(e.clientX - held.from.clientX, e.clientY - held.from.clientY) > 12;
-        }
+        if (held.petting) pet.touch(e);
         held.frame ||= requestAnimationFrame(() => held && carry(held));
       };
       b.onpointerup = (e) => {
@@ -372,11 +383,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     return group;
   }
   /** Where the buddies the teacher has placed belong on a board of this size. */
-  const homes = (W: number, H: number) =>
-    [...visitors.keys()].flatMap((id) => {
-      const spot = home(id);
-      return spot ? [homeRect(spot, W, H)] : [];
-    });
+  const homes = (W: number, H: number) => placed().map((id) => homeRect(home(id)!, W, H));
   show();
   return { clear, choices, settle, homes };
 }

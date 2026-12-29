@@ -255,6 +255,15 @@ test('Arrange leaves room for placed buddies and never overlaps or squeezes a to
   }
 });
 
+test('a crowded Arrange keeps the buddy placed last', () => {
+  const [W, H] = [1325, 600];
+  const items = (['announcement', 'timer', 'metronome', 'whiteboard'] as Kind[]).map((kind) => place([], kind, W, H));
+  const pets = [[0.42, 0.76], [0.85, 0.36], [0.2, 0.8], [0.7, 0.8]].map(([x, y]) => homeRect({ x: x!, y: y! }, W, H));
+  const boxes = [...arrange(items, W, H, () => pets).values()].map((b) => ({ x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H }));
+  assert(!boxes.some((b) => intersects(b, pets[0]!, 5)));
+  assert(pets.some((p) => boxes.some((b) => intersects(b, p, 5))), 'there is not room for all four');
+});
+
 test('a short instruction leaves more height for the staff than long instructions', () => {
   const items = [place([], 'announcement', 1400, 840), place([], 'whiteboard', 1400, 840)];
   items[1]!.box.y = 0.5;

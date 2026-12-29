@@ -103,7 +103,7 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
 /** The middle of a resting place, in fractions of the board. */
 export type Spot = { x: number; y: number };
-/** `spots` holds only the buddies a teacher has put somewhere. The others choose for themselves. */
+/** `spots` holds only the buddies a teacher has put somewhere, the latest first. The others choose for themselves. */
 export type Board = {
   version: 1;
   locked: boolean;

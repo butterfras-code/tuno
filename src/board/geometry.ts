@@ -233,7 +233,7 @@ function plan(items: Item[], W: number, H: number, content = true) {
 
 // On a constrained display prepare a useful freeform arrangement for the
 // next larger display. Keep the reading surface usable in the meantime.
-// `keep` answers with places to leave clear on a display of that size.
+// `keep` answers with places to leave clear on a display of that size, the most wanted first.
 export function arrange(
   items: Item[],
   W: number,
@@ -243,8 +243,12 @@ export function arrange(
   const usual = plan(items, W, H);
   if (!usual) return arrange(items, Math.max(1320, W), Math.max(600, H * 1.3), keep);
   const clear = keep(W, H);
-  // With no room for both, the tools come first.
-  return (clear.length && around(items, W, H, clear)) || usual;
+  // With no room for everyone, the tools come first and then as many places as fit.
+  for (let n = clear.length; n; n--) {
+    const result = around(items, W, H, clear.slice(0, n));
+    if (result) return result;
+  }
+  return usual;
 }
 
 /** The free rectangles inside `bounds`, each reaching as far as it can. */
