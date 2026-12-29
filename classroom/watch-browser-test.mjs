@@ -35,7 +35,7 @@ try {
     window.finished = 0;
     addEventListener('message', event => { if (event.data.watch === 'done') window.finished++; });
   });
-  for (const journey of ['note-names', 'big-dream', 'count-then-play']) {
+  for (const journey of ['note-names', 'tuner-trail', 'rehearsal-board', 'count-then-play']) {
     await demo.goto(base + '/watch/?journey=' + journey);
     await demo.waitForFunction(() => window.finished === 1, null, {timeout:60_000});
   }

@@ -8,13 +8,13 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 | Address | What happens |
 | --- | --- |
-| `/watch/` | The **Grand Tour**: the highlights in about two minutes, then around again |
+| `/watch/` | The **Grand Tour**: the highlights in about four minutes, then around again |
 | `/watch/?mode=explore` | Opens on the shelves with everything in them |
 | `/watch/?journey=chromatic-tug&variant=d-major` | One demonstration, then the rest from there |
-| `/watch/?mode=showcase` | Everything on a loop, for a booth or an open house. Add `&lock=1` to lock the controls. |
+| `/watch/?mode=showcase` | The same highlights left running, for a booth or an open house. Add `&lock=1` to lock the controls. |
 | `/watch/?mode=howto&journey=…` | The same journeys at a slower pace. It has no button until there are lessons made for it. |
 
-Journey and variant names in links are permanent. An unknown variant opens the journey, an unknown journey opens the mode, and an unknown mode is the Tour. A journey that the Tour leaves out opens in Explore.
+Journey and variant names in links are permanent. An unknown variant opens the journey, an unknown journey opens the mode, and an unknown mode is the Tour. A journey that the Tour leaves out opens in Explore. A Showcase plays it and then goes back to its own.
 
 The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. The tab on their edge puts them away for good, also while paused. Then only the tab answers a moving mouse, and a tap on the picture or the tab brings them back. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
 
@@ -22,15 +22,15 @@ The strip of pictures leaves before the first action and returns with each new d
 
 ### Speed
 
-The speed button goes round 0.5×, 1×, 1.5× and 2×, and `&speed=1.5` in the address does the same. The whole demonstration changes: the pointer, the app's timers and animation, and the beat it taps to. Pitch stays. Setup behind the curtain always runs at the usual speed. With sound on, a new speed starts **Count, then play** again, because the app plans its clicks ahead.
+The speed button goes round 0.5×, 1×, 1.5× and 2×, and `&speed=1.5` in the address does the same. The whole demonstration changes: the pointer, the app's timers and animation, and the beat it taps to. Pitch stays. Setup behind the curtain keeps its own pace. With sound on, a new speed starts a demonstration with a beat again, because the app plans its clicks ahead.
 
 ### Sound
 
-Watch is silent until someone asks. The button starts the demonstration again with the app's own sounds. If the browser still refuses, the button turns itself off and says so. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it. There is no background music.
+Watch is silent until someone asks. The button starts the demonstration again with the app's own sounds. If the browser still refuses, the button turns itself off and says so. Asked for while something is still loading, sound begins with that one. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
 
 ### Your turn
 
-**Your turn** opens the app with what was just shown. These are ordinary [activity links](activity-sharing-format.md), made once by the [build](../src/watch/turns.ts), so they last for that visit and leave a saved setup alone. They never carry an answer, a score or anything from the demonstration. Chromatic Tug and Show & Tail open plainly: an activity link holds a finished range and skips the rope, and a board belongs to its teacher.
+**Your turn** opens the app with what was just shown. These are ordinary [activity links](activity-sharing-format.md), made once by the [build](../src/watch/turns.ts), so they last for that visit and leave a saved setup alone. They never carry an answer, a score or anything from the demonstration. Chromatic Tug, the games, the tuner and Show & Tail open plainly: an activity link holds a finished range and skips the rope, a game starts where everyone starts it, and a board belongs to its teacher.
 
 ## How it fits together
 
@@ -52,6 +52,24 @@ The same journey in two places, [Chromatic Tug](../src/watch/journeys/tug.ts):
 
 The [player](../src/watch/watch.ts) owns everything around the app: what plays, pausing, captions, the strip, the address and recovery. The [frame](../src/watch/frame/frame.ts) owns one demonstration. They exchange a handful of [messages](../src/watch/messages.ts).
 
+### What plays, and in what order
+
+`experience` says what kind of thing happens in a journey, and `energy` how much. `rotation` in the catalog is the order for the Tour and the Showcase. It is written by hand, and a test refuses two neighbors of the same kind. Reading a note on a staff is the heart of tuNotes and four demonstrations of it in a row is a drill, so most of those wait in Explore.
+
+### Beginning in the middle
+
+A game is worth watching once it is under way. `underWay: true` allows a script to call `stage.rush(20)` before the curtain rises. The app's clock then runs twenty times faster, and the script **really plays** its way to a good moment. No score, board or answer is ever put in place, so an app that changes its rules cannot leave a false picture here. The clock stops at `stage.open()` and waits there until the demonstration begins.
+
+Hurry only while waiting, and go back to `rush(1)` before each action. Otherwise a slow computer answers late and loses the game before anyone sees it.
+
+### Someone plays for the tuner
+
+`musician: true` gives the frame a [simulated player](../src/watch/frame/musician.ts). It makes a tone, and the app's own pitch detection has to find it, with the same code that listens to a trumpet. No permission is asked for, and no device exists in the frame. A caption says so, because the app's microphone button lights up. With sound on, the viewer hears the tone too.
+
+### Editions
+
+The player, the stages and the activity journeys are shared. Demonstrations that tell a story with the characters are [official](../src/official/watch/stories.ts), and so are the pictures. Community has neither: its strip shows plain tiles, and its [empty list](../src/shared/brand/community/stories.ts) is where an educator can add stories of their own.
+
 ### Decisions and their costs
 
 - **The real app in a frame, not a video.** It cannot go out of date and looks right at every size. It costs a few hundred kilobytes for each frame, and a changed button name stops a journey. The check exists to notice that first.
@@ -60,29 +78,29 @@ The [player](../src/watch/watch.ts) owns everything around the app: what plays, 
 - **Time inside the frame belongs to the player.** It can run faster, slower or not at all: timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
 - **The next frame loads behind the results.** Two frames exist for a moment and never more. Replaced frames are removed and ignored.
 - **Failures move on.** A journey that fails gives way to the next and leaves its name, variant and last steps in the console. When a whole round fails, the page offers the apps and **Try again**. The Showcase also tries again every minute.
-- **Show & Tail shows only its celebration.** The [board frame](../src/watch/frame/celebration.ts) runs the real celebration without the rest of the board. A journey about the board itself needs a frame for it.
+- **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Its metronome cannot run there, because it loads its beat as a separate file.
+- **Yard Guard and the board's timer keep real time**, in checks as well. How many notes fit depends on the computer, so the check compares what happened and not which buttons were pressed.
 
 ### What a frame may not do
 
 A demonstration must not touch the person's own tUno, in this tab or another. Its frame has an opaque origin and no scripts from elsewhere. Before the app loads, the [isolation](../src/watch/frame/isolate.ts) replaces storage with memory and removes databases, locks, network connections, workers and the microphone, and the page's policy refuses connections as well. A direct visit to a frame's address does nothing. The app's bundles inside Watch are separate files, stay out of the offline caches and cost an ordinary visit nothing.
 
-The one difference on screen is the line about offline use, which is hidden. The Watch check compares positions and styles with the ordinary app and accepts no others, apart from the fingertips on the trumpet valves.
+The differences on screen are the lines about offline use and unsaved boards, which are left out. The Watch check compares positions and styles with the ordinary app and accepts no others, apart from the fingertips on the trumpet valves.
 
 ## Add a journey
 
-1. **Describe it** in the [catalog](../src/watch/catalog.ts): an id that can stay forever, a short title, one line for the shelves, a variant with a seed, the milestones, the milestone to picture and the sizes that matter. Give a caption only where the picture is not enough.
+1. **Describe it** in the [catalog](../src/watch/catalog.ts): an id that can stay forever, a short title, one line for the shelves, a variant with a seed, the milestones, the milestone to picture, the sizes that matter, and its `experience` and `energy`. Add it to `rotation` if it belongs in the Tour. A story with the characters goes in the [official stories](../src/official/watch/stories.ts) instead. Give a caption only where the picture is not enough.
 2. **Write the script** in [`src/watch/journeys/`](../src/watch/journeys/) and add it to the [index](../src/watch/journeys/index.ts). Press by accessible name. After each action, wait for the app to show the result, and only then `reach` a milestone. Do not measure pixels that depend on the screen. Everything before `stage.open()` happens behind the curtain. `linger` is time for a person and is skipped in checks; `pass` is time that the app itself needs.
 3. **Say what must be true** at its milestones in the [browser check](../scripts/journeys-browser-check.mjs). Look at the page there. Do not trust the script.
 4. **Give it a turn** in [turns.ts](../src/watch/turns.ts), and a place in the [Watch check](../scripts/watch-browser-check.mjs).
-5. **Take its picture**, once for each edition, and look at the result before committing it:
+5. **Take its picture**, and look at the result before committing it:
 
    ```sh
-   npm run build:community && npm run watch:thumbnails -- my-journey
    npm run build:official && npm run watch:thumbnails -- my-journey
    npm run watch:inventory && npm run build:official
    ```
 
-   The files go to [community](../src/watch/thumbnails/) and [official](../src/official/watch/thumbnails/) folders. Nothing takes pictures by itself, so take them again when an app's look changes.
+   The file goes to the [official folder](../src/official/watch/thumbnails/). Nothing takes pictures by itself, so take them again when an app's look changes.
 6. **Check it** in both browsers:
 
    ```sh
@@ -97,7 +115,7 @@ A new app also needs an entry in `areas` and a frame in the [build](../scripts/b
 
 ## Checks
 
-`journeys-browser-check.mjs` performs every variant in the ordinary apps and takes about a minute. `watch-browser-check.mjs` covers the player: each journey from start to handover, the strip, links, Your turn, the Showcase and its lock, leaving and returning, failure, sound, twelve screen sizes and the comparison with the ordinary app. It also takes about a minute. With Wrangler stopped, `node classroom/rehearse.mjs watch` shows that a student in another tab keeps their seat while Watch plays.
+`journeys-browser-check.mjs` performs every variant in the ordinary apps. `watch-browser-check.mjs` covers the player: each journey from start to handover, the strip, links, Your turn, the Showcase and its lock, leaving and returning, failure, sound, twelve screen sizes and the comparison with the ordinary app. Each takes about a minute and a half. A community build gets the same checks for the journeys it has. With Wrangler stopped, `node classroom/rehearse.mjs watch` shows that a student in another tab keeps their seat while Watch plays.
 
 A journey that stops early never passes. The check also renames a button on purpose and expects to be told.
 

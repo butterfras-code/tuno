@@ -7,7 +7,7 @@ export function stoppableClock() {
   };
   const stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp')!.get!;
   // Shown time and real time agreed at the last change. From there, shown time runs at `rate`.
-  let from = { real: real.now(), shown: real.now() }, rate = 1, stopped = false;
+  let from = { real: real.now(), shown: real.now() }, rate = 1, stopped = false, hurried = false;
   const epoch = real.date() - from.shown;
   let last = 0, queued = false, pacing = false, held: Animation[] = [];
   const at = (time: number) => stopped ? from.shown : from.shown + (time - from.real) * rate;
@@ -36,7 +36,12 @@ export function stoppableClock() {
     const due = [...frames];
     for (const [id, draw] of due) if (frames.delete(id)) draw(at(time));
   }
-  const ask = () => { if (!queued && !stopped && frames.size) { queued = true; real.frame(paint); } };
+  const ask = () => {
+    if (queued || stopped || !frames.size) return;
+    queued = true;
+    // Nobody sees a hurried picture, so it need not wait for the screen. Games then take small steps through a long time.
+    if (hurried) real.setTimeout(() => paint(real.now())); else real.frame(paint);
+  };
 
   Object.assign(window, {
     setTimeout: start(false), setInterval: start(true), clearTimeout: clear, clearInterval: clear,
@@ -55,8 +60,9 @@ export function stoppableClock() {
   };
 
   return {
-    /** 2 is twice as fast. */
-    speed(value: number) {
+    /** 2 is twice as fast. Hurry behind the curtain only. */
+    speed(value: number, hurry = false) {
+      hurried = hurry;
       if (value === rate) return;
       mark();
       rate = value;

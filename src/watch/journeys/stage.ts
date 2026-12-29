@@ -5,18 +5,27 @@ export interface Stage {
   setting(name: string): string;
   /** Raise the curtain. Everything before this is setup that nobody needs to watch. */
   open(): Promise<void>;
+  /** Let the app's time run this many times faster until the curtain rises, so that a game reaches a good moment by being
+   * played there. The catalog says which journeys begin under way. */
+  rush(times: number): Promise<void>;
   /** What the page shows now, one entry for every match. */
   see(selector: string): Promise<Seen[]>;
   /** Press a visible button by its accessible name. Quiet means without showing a pointer. */
   press(name: string, how?: { quiet?: boolean }): Promise<void>;
   /** Pick an option from a labelled menu. */
   choose(label: string, option: string): Promise<void>;
-  /** Take hold of something that can be dragged. */
-  grab(selector: string): Promise<Grip>;
+  /** Tick a labelled box, if it is not ticked yet. */
+  tick(label: string): Promise<void>;
+  /** Whether the visitor asked for less motion. Some things then have no moving version to show. */
+  calm(): Promise<boolean>;
+  /** Take hold of something that can be dragged. Quick is for a hand that is already there. */
+  grab(selector: string, how?: { quick?: boolean }): Promise<Grip>;
   /** Rest a hand on these buttons. The keys below play them. */
   hands(names: readonly string[]): Promise<void>;
   hold(key: Key): Promise<void>;
   release(key: Key): Promise<void>;
+  /** The simulated musician slides to this pitch, or stops playing. */
+  tone(hz: number | null, ms: number): Promise<void>;
   /** Time for a person to look. A check skips it. */
   linger(ms: number): Promise<void>;
   /** Time that the app itself needs, such as a beat. */
@@ -26,7 +35,8 @@ export interface Stage {
   reach(milestone: string): Promise<void>;
 }
 export type Script = (stage: Stage) => Promise<void>;
-export type Key = 'j' | 'k' | 'l' | 'Space';
+/** A letter or digit as it is typed, or a key's own name. */
+export type Key = string;
 export interface Grip {
   /** Move to this far from where it was picked up, in CSS pixels. */
   move(x: number, y: number, ms: number): Promise<void>;
@@ -41,8 +51,10 @@ export interface Seen {
   pressed: boolean;
   classes: string[];
   data: Record<string, string>;
+  /** Its middle, and its width. */
   x: number;
   y: number;
+  width: number;
 }
 
 /** Runs inside the page for both stages, so it may not use anything outside itself. */
@@ -60,6 +72,7 @@ export function describe(nodes: readonly Element[]): Seen[] {
       data: { ...(node as HTMLElement).dataset } as Record<string, string>,
       x: box.x + box.width / 2,
       y: box.y + box.height / 2,
+      width: box.width,
     };
   });
 }

@@ -1,7 +1,0 @@
-@import '../../tokens.css';
-@import '../../shared/ui/fonts.css';
-@import '../../official/shared/ui/uno.css';
-@import '../../shared/ui/celebration.css';
-
-body { margin: 0; background: #ffe48a }
-#app button { opacity: 0 }

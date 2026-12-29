@@ -2,8 +2,7 @@
  * looking for itself at each milestone. JOURNEYS=chromatic-tug,note-names runs some of them. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { catalog } from '../src/watch/catalog.ts';
-import { community } from './built-brand.mjs';
+import { catalog } from './journeys/built-catalog.mjs';
 import { JourneyFailure, performJourney, requireComplete } from './journeys/runner.mjs';
 import { workers } from './journeys/workers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -79,9 +78,58 @@ const checks = {
     async miss(page) { assert.match(await text(page, '#challenge-stats'), /3 \/ 10 correct · 0 in a row/); },
     async finished(page) { assert.match(await text(page, '.challenge-outro[open] .outro-said'), /10 of 10.*91%/); },
   }),
+  'yard-guard': () => {
+    const dogs = page => page.locator('.yard-dog-slot:visible').count(), clock = page => text(page, '.yard-hud-timer');
+    let few;
+    return {
+      // The opening was really played, so the clock and the pack are the game's own.
+      async pressure(page) { assert.match(await clock(page), /^1:(3[0-2]|[12]\d)$/); few = await dogs(page); },
+      async pack(page) { assert.equal(await dogs(page), few + 2, 'Two friends joined'); },
+      async held(page) {
+        assert.match(await clock(page), /^[01]:\d\d$/);
+        assert.ok(await page.locator('.yard-play .staff-queue:visible').count(), 'The game goes on');
+      },
+    };
+  },
+  'mutt-merge': () => ({
+    async chain(page) { assert.ok(await page.locator('.dw-cell[aria-label$=", Whole"]').count(), 'A whole note'); },
+    async won(page) { assert.equal(await text(page, '.dw-feedback h2'), 'You made a double whole!'); },
+  }),
+  'bugle-call': variant => {
+    const valves = page => page.locator('.explorer [aria-label^="Valve"][aria-pressed=true]').count(), reading = page => text(page, '.explorer-reading');
+    return {
+      async call(page) { assert.equal(await valves(page), 0, 'Every note came from the partials'); assert.match(await reading(page), /Open · Partial 3/); },
+      async lowered(page) { assert.equal(await valves(page), 2); assert.match(await reading(page), /1 \+ 2/); },
+      async slide(page) { assert.equal(await page.getByRole('combobox', { name: 'Instrument', exact: true }).evaluate(node => node.selectedOptions[0].text), variant.settings.second); },
+      async farthest(page) { assert.match(await reading(page), /Position 7/); },
+    };
+  },
+  'tuner-trail': () => {
+    const detail = page => text(page, '.pitch-detail');
+    return {
+      // The app hears the simulated player through its own pitch detection.
+      async sharp(page) { assert.match(await detail(page), /sharp/); assert.match(await text(page, '.pitch-note'), /^[AB]/); },
+      async 'too-far'(page) { assert.match(await detail(page), /flat/); },
+      async settled(page) { assert.match(await detail(page), /in tune/); },
+      async treat(page) { assert.equal(await page.locator('.hold-progress').evaluate(node => node.value), 1); assert.match(await text(page, '.pitch-note'), /^F/); },
+    };
+  },
+  'rehearsal-board': () => {
+    const alarm = page => page.locator('.alarm-alert[open]');
+    return {
+      async 'getting-ready'(page) { assert.match(await text(page, '.countdown .time'), /1[0-3]$/); assert.equal(await alarm(page).count(), 0); },
+      // An alarm takes the whole screen, whatever the teacher was doing.
+      async alarm(page) { assert.match(await alarm(page).innerText(), /Time’s up!/); assert.equal(await page.locator('.celebration').count(), 0); },
+      async 'one-more'(page) { assert.equal(await alarm(page).count(), 0); },
+    };
+  },
+  'rhythm-craft': variant => ({
+    async solved(page) { assert.match(await text(page, '.rc-submit-btn'), /^Solved/); },
+    async building(page) { assert.ok(await page.locator('.rc-crew-stage').isVisible()); },
+    async built(page) { assert.equal(await text(page, '.rc-upgrade-title'), variant.settings.payoff + '!'); },
+  }),
   'big-dream': () => ({
     async roar(page) {
-      if (community) return;
       assert.equal(await page.locator('.celebration [data-drawing="ollie/daydream"]').count(), 1, 'It is his turn');
       assert.equal(await page.locator('.celebration h2').isVisible(), false, 'The message waits for him');
     },
@@ -109,7 +157,10 @@ const play = (journey, variant, profile) => ({ name: `${journey.id} (${variant.i
     await reviewScreenshot(page, { path: `${evidence}/${journey.id}-${variant.id}-${profile.id}.png` });
     // The same variant asks for the same things at every size, so a failure can be repeated.
     // Touch screens add a step that places the hand.
-    const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Place them for me').join(', '), key = journey.id + variant.id;
+    // Three differ on purpose. Yard Guard runs on its own clock, so how many notes fit depends on the computer. A phone's
+    // board has no dogs, and Rhythm Craft pieces are tapped where they cannot be dragged.
+    const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Place them for me').join(', ');
+    const key = journey.id + variant.id + (['yard-guard', 'rehearsal-board', 'rhythm-craft'].includes(journey.id) ? profile.id : '');
     assert.equal(asked, presses.get(key) ?? asked, 'One variant always plays the same');
     presses.set(key, asked);
   } catch (error) {
@@ -134,7 +185,7 @@ const noticesChange = { name: 'a renamed button', async run(browser) {
 
 try {
   const journeys = catalog.filter(journey => !only || only.includes(journey.id));
-  assert.deepEqual(Object.keys(checks).sort(), catalog.map(journey => journey.id).sort(), 'Every journey has checks of its own');
+  for (const { id } of catalog) assert.ok(checks[id], `${id} has no checks of its own`);
   for (const journey of catalog) {
     const known = new Set(journey.milestones.map(item => item.id));
     for (const name of Object.keys(checks[journey.id](journey.variants[0]))) assert.ok(known.has(name), `${journey.id} has no milestone ${name}`);
@@ -148,6 +199,6 @@ try {
       return play(journey, journey.variants[0], profile);
     }),
   ]);
-  await workers(only ? jobs : [noticesChange, ...jobs], () => ({ chromium, firefox })[engine].launch());
+  await workers(only ? jobs : [noticesChange, ...jobs], () => ({ chromium, firefox })[engine].launch(), { size: 6 });
   console.log(`${engine}: ${jobs.length} performances of ${journeys.length} journeys passed`);
 } finally { await host.close(); }

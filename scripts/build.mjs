@@ -48,8 +48,8 @@ const fontLicenses = (await Promise.all([
 // Every frame that Watch shows is cut off from the network. See src/watch/frame/isolate.ts for the rest.
 const watchPolicy = `<meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="connect-src 'none'; media-src 'none'; worker-src 'none'">`;
 // Pictures of the official characters stay with the official artwork.
-const thumbnailFolder = community ? 'src/watch/thumbnails' : 'src/official/watch/thumbnails';
-const thumbnails = (await readdir(path.join(root, thumbnailFolder)).catch(() => [])).filter(name => name.endsWith('.webp')).sort();
+const thumbnailFolder = 'src/official/watch/thumbnails';
+const thumbnails = community ? [] : (await readdir(path.join(root, thumbnailFolder)).catch(() => [])).filter(name => name.endsWith('.webp')).sort();
 const releases = {};
 const metadata = {};
 async function buildApp(app) {
@@ -160,15 +160,14 @@ async function buildApp(app) {
               await writeFile(target, contents);
             }),
           ]);
-          if (app.id === 'tunotes' || app.id === 'rhythm') {
-            const folder = path.join(hostedRoot, 'watch', app.directory);
-            await mkdir(folder, { recursive: true });
-            const frame = render(await fontPreload('/') +
-              watchPolicy +
-              `<link rel="stylesheet" href="/${app.directory}/app.css"><link rel="stylesheet" href="../frame.css">`,
-              '<script defer src="../frame.js"></script>');
-            await writeFile(path.join(folder, 'index.html'), frame);
-          }
+          // Watch has a frame for each app.
+          const watchFolder = path.join(hostedRoot, 'watch', app.directory);
+          await mkdir(watchFolder, { recursive: true });
+          const frame = render(await fontPreload('/') +
+            watchPolicy +
+            `<link rel="stylesheet" href="/${app.directory}/app.css"><link rel="stylesheet" href="../frame.css">`,
+            '<script defer src="../frame.js"></script>');
+          await writeFile(path.join(watchFolder, 'index.html'), frame);
           if (app.id === 'rhythm') {
             for (const route of ['rhythm-walk', 'count-writing']) {
               const legacy = path.join(hostedRoot, 'prototypes', route);
@@ -212,13 +211,13 @@ async function buildApp(app) {
 for (const app of apps) await buildApp(app);
 const watch = {
   entryPoints: { watch: 'src/watch/watch.ts', 'watch-style': 'src/watch/watch.css', frame: 'src/watch/frame/frame.ts',
-    'frame-style': 'src/watch/frame/frame.css', 'board-style': 'src/watch/frame/celebration.css' },
+    'frame-style': 'src/watch/frame/frame.css' },
   outdir: path.join(hostedRoot, 'watch'), bundle: true, write: false, loader: { '.svg': 'dataurl' },
   define: { ...brandDefines, WATCH_TURNS: JSON.stringify(await turns()) }, metafile: true, minify: !dev,
   plugins: [sharedFontsPlugin('../'), ...brandPlugins, { name: 'watch-page', setup(build) {
     build.onEnd(async result => {
       if (result.errors.length) return;
-      await mkdir(path.join(watch.outdir, 'stage'), { recursive: true });
+      await mkdir(path.join(watch.outdir, 'board'), { recursive: true });
       await mkdir(path.join(watch.outdir, 'thumbnails'), { recursive: true });
       // The script and the style of one page have the same name.
       for (const file of result.outputFiles) await writeFile(file.path.replace('-style.css', '.css'), file.contents);
@@ -226,9 +225,9 @@ const watch = {
       await writeFile(path.join(watch.outdir, 'index.html'), template
         .replace('<!-- fonts -->', await fontPreload('../'))
         .replaceAll('{{name}}', names.tunotes).replaceAll('{{rhythm}}', names.rhythm));
-      await writeFile(path.join(watch.outdir, 'stage/index.html'), `<!doctype html>
+      await writeFile(path.join(watch.outdir, 'board/index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${names.board}</title>${watchPolicy}
-<link rel="stylesheet" href="../board.css"><link rel="stylesheet" href="../frame.css"></head><body><div id="app"></div><script defer src="../frame.js"></script></body></html>
+${await fontPreload('/')}<link rel="stylesheet" href="/board/app.css"><link rel="stylesheet" href="../frame.css"></head><body><main></main><script defer src="../frame.js"></script></body></html>
 `);
       for (const name of thumbnails) await writeFile(path.join(watch.outdir, 'thumbnails', name), await readFile(path.join(root, thumbnailFolder, name)));
     });
@@ -236,7 +235,8 @@ const watch = {
 };
 const watchApps = {
   absWorkingDir: root,
-  entryPoints: { 'notes-app': 'src/apps/tunotes/main.ts', 'rhythm-app': 'src/apps/rhythm-walk/main.ts', 'board-app': 'src/watch/frame/celebration.ts' },
+  entryPoints: { 'notes-app': 'src/apps/tunotes/main.ts', 'rhythm-app': 'src/apps/rhythm-walk/main.ts',
+    'tune-app': 'src/main.ts', 'board-app': 'src/board/main.ts' },
   outdir: path.join(hostedRoot, 'watch'),
   bundle: true,
   format: 'iife',

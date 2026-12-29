@@ -4,7 +4,7 @@ import { linkedInstrument, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
 import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
-import { areas, catalog, journeyById } from '../src/watch/catalog.ts';
+import { areas, catalog, journeyById, rotation } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
 import { modes, neighbor, nextSpeed, playlist, readAddress, speeds, variantFor, writeAddress } from '../src/watch/program.ts';
@@ -68,13 +68,22 @@ test('an address survives a round trip and anything unknown finds the nearest th
   assert.deepEqual(readAddress('?journey=chromatic-tug&variant=h-major'), { mode: 'explore', journey: journeyById('chromatic-tug'), locked: false, speed: 1 });
   assert.deepEqual(speeds.map(nextSpeed), [1, 1.5, 2, .5], 'The button goes round');
   assert.equal(readAddress('?mode=tour&journey=bass-fixed-do').mode, 'explore', 'The Tour leaves this one out');
+  const booth = readAddress('?mode=showcase&journey=bass-fixed-do&lock=1');
+  assert.ok(booth.mode === 'showcase' && booth.locked, 'A locked screen stays one');
   assert.equal(readAddress('?mode=explore&lock=1').locked, false, 'Only a Showcase locks');
 });
 
-test('the Showcase goes round the whole catalog and takes variants in turn', () => {
+test('the Tour and the Showcase change the kind of attention every time', () => {
+  const all = playlist('tour');
+  assert.deepEqual(all.map(item => item?.id), [...rotation], 'Every name in the rotation has a journey');
+  assert.equal(new Set(rotation).size, rotation.length);
+  assert.deepEqual(playlist('showcase'), all);
+  assert.deepEqual(playlist('explore'), catalog);
+  for (const journey of all) assert.notEqual(journey.experience, neighbor(all, journey, 1).experience, `${journey.id} and the one after it feel alike`);
+});
+
+test('the Showcase goes round and takes variants in turn', () => {
   const all = playlist('showcase');
-  assert.deepEqual(all, catalog);
-  assert.ok(playlist('tour').every(item => item.tour));
   let at = all[0]!;
   const seen = all.map(() => { const now = at; at = neighbor(all, at, 1); return now; });
   assert.deepEqual(seen, all);
@@ -90,8 +99,10 @@ test('Your turn opens what was shown and carries nothing about anyone', async ()
   for (const journey of catalog) {
     const link = new URL(links[journey.id]!, 'https://tuno.cc');
     assert.equal(link.pathname, areas[journey.area].page);
-    assert.deepEqual([...link.searchParams.keys()].filter(key => !['activity', 'input'].includes(key)), []);
-    if (!link.search) continue;
+    assert.deepEqual([...link.searchParams.keys()].filter(key => !['activity', 'input', 'game'].includes(key)), []);
+    // A game opens by name, as it does from the Arcade.
+    if (link.searchParams.has('game')) assert.equal(link.search, '?' + journey.opens);
+    if (!link.searchParams.has('activity')) continue;
     const opened = journey.area === 'rhythm' ? await readActivityLink(link.href, rhythmAdapter) : await readActivityLink(link.href, notesAdapter);
     assert.equal(opened.kind, 'loaded', journey.id);
     assert.doesNotMatch(JSON.stringify(opened), /"(answers?|scores|results?|attempts|streak|seat|code|profile|student)"/i, journey.id);

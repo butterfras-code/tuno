@@ -1,18 +1,20 @@
+const still = () => {};
+const setting = (value: number) => ({ value, setValueAtTime: still, setTargetAtTime: still, setValueCurveAtTime: still, cancelScheduledValues: still,
+  cancelAndHoldAtTime: still, linearRampToValueAtTime: still, exponentialRampToValueAtTime: still });
+const part = <T extends object>(more: T) => ({ connect(next: unknown) { return next; }, disconnect() {}, ...more });
 /** Uno234 times its beats with an audio clock. This one keeps time without a device, a graph or speakers. */
 export class SilentClock extends EventTarget {
   state = 'running';
+  sampleRate = 48_000;
   destination = {};
   get currentTime() { return performance.now() / 1000; }
   async resume() {}
   async suspend() {}
   async close() {}
-  createGain() {
-    const still = () => {};
-    return { connect(next: unknown) { return next; }, disconnect() {}, gain: { value: 1, setValueAtTime: still, setTargetAtTime: still,
-      cancelScheduledValues: still, linearRampToValueAtTime: still, exponentialRampToValueAtTime: still } };
-  }
-  createWaveShaper() { return { connect(next: unknown) { return next; }, disconnect() {} }; }
-  createOscillator() { return { frequency: { value: 0 }, connect(next: unknown) { return next; }, disconnect() {}, start() {}, stop() {}, setPeriodicWave() {} }; }
+  createGain() { return part({ gain: setting(1) }); }
+  createWaveShaper() { return part({}); }
+  createBiquadFilter() { return part({ frequency: setting(350), Q: setting(1), gain: setting(0), detune: setting(0) }); }
+  createOscillator() { return part({ frequency: setting(440), detune: setting(0), start() {}, stop() {}, setPeriodicWave() {} }); }
   createPeriodicWave() { return {}; }
 }
 
@@ -21,7 +23,7 @@ export async function speakers() {
   const Real = window.AudioContext;
   if (!Real) return;
   const made = new Set<{ out: GainNode; hold: () => Promise<void>; go: () => Promise<void>; mark: () => void }>();
-  let level = 1, rate = 1;
+  let level = 0, rate = 1;
   // The app plans its notes ahead in audio time. At another speed its plans move closer or further apart, and pitch stays.
   const owners = new WeakMap<AudioParam, Speaker>();
   for (const [name, places] of [['setValueAtTime', [1]], ['linearRampToValueAtTime', [1]], ['exponentialRampToValueAtTime', [1]],

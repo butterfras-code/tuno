@@ -1,5 +1,5 @@
 /** Cut the page off before any app code loads. A direct visit, or a frame without the sandbox, never gets this far. */
-export function isolate(audio: unknown, remembered: Readonly<Record<string, string>> = {}) {
+export function isolate(audio: unknown, remembered: Readonly<Record<string, string>> = {}, devices?: unknown) {
   if (self === parent || self.origin !== 'null') throw Error('Missing sandbox');
   for (const key of ['localStorage', 'sessionStorage']) {
     const values = new Map<string, string>(key === 'localStorage' ? Object.entries(remembered) : []);
@@ -13,7 +13,9 @@ export function isolate(audio: unknown, remembered: Readonly<Record<string, stri
   // The app uses its memory-only session. No database or lock can survive a closed frame.
   for (const key of ['indexedDB', 'WebSocket', 'fetch', 'webkitAudioContext']) Object.defineProperty(window, key, { value: undefined });
   Object.defineProperty(window, 'AudioContext', { value: audio });
-  for (const key of ['locks', 'mediaDevices']) Object.defineProperty(navigator, key, { value: undefined });
+  Object.defineProperty(navigator, 'locks', { value: undefined });
+  // Nothing here, or the simulated musician. The browser's own microphone is out of reach either way.
+  Object.defineProperty(navigator, 'mediaDevices', { value: devices });
   Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
   if ('serviceWorker' in navigator) throw Error('Worker still available');
   HTMLMediaElement.prototype.play = async () => {};

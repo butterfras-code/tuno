@@ -1,6 +1,6 @@
 import { describe, until, type Key, type Stage } from '../journeys/stage.ts';
 
-const codes: Record<Key, [key: string, code: string]> = { j: ['j', 'KeyJ'], k: ['k', 'KeyK'], l: ['l', 'KeyL'], Space: [' ', 'Space'] };
+const codeOf = (key: Key) => /^[a-z]$/.test(key) ? 'Key' + key.toUpperCase() : /^\d$/.test(key) ? 'Digit' + key : key;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** A button's name as a screen reader says it. Some hold hidden details or a labelled drawing. */
@@ -13,7 +13,7 @@ const usable = (node: Element) => node.getClientRects().length > 0 && getCompute
 
 /** Acts a journey out with a pointer that people can follow, at a pace they can read. */
 export function watchStage(settings: Readonly<Record<string, string>>, { pace, still }: { pace: number; still: boolean }, tell: {
-  ready: () => Promise<void>; reached: (milestone: string) => void; step: (words: string) => void;
+  ready: () => Promise<void>; rush: (times: number) => void; tone: (hz: number | null, ms: number) => void; reached: (milestone: string) => void; step: (words: string) => void;
 }): Stage {
   const cursor = document.createElement('div');
   cursor.id = 'watch-cursor';
@@ -25,7 +25,10 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
   const point = () => {
     if (!target?.isConnected) return;
     const box = target.getBoundingClientRect();
-    place(box.x + box.width * .62, box.y + box.height * .62);
+    const x = box.x + box.width * .62, y = box.y + box.height * .62;
+    place(x, y);
+    // The board brings its faded controls back when a pointer moves.
+    target.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, screenX: x, screenY: y, pointerId: 1, isPrimary: true, button: -1, bubbles: true }));
   };
   addEventListener('resize', () => requestAnimationFrame(point));
   let above: Element | null | undefined;
@@ -52,6 +55,7 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
       // The title is on screen now, and the controls are about to leave.
       if (!still) await wait(1150 * pace);
     },
+    async rush(times) { tell.rush(times); },
     see: async selector => describe([...document.querySelectorAll(selector)]),
     async press(name, { quiet } = {}) {
       tell.step('press ' + name);
@@ -77,10 +81,17 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
       select.value = choice.value;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     },
-    async grab(selector) {
+    async tick(label) {
+      tell.step('tick ' + label);
+      const box = await find(`the ${label} box`, () => Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')).find(node =>
+        usable(node) && !node.disabled && (node.ariaLabel ?? node.labels?.[0]?.textContent?.trim()) === label));
+      if (!box.checked) box.click();
+    },
+    calm: async () => calm.matches,
+    async grab(selector, { quick } = {}) {
       tell.step('hold ' + selector);
       const node = await find(selector, () => Array.from(document.querySelectorAll(selector)).find(usable));
-      node.scrollIntoView({ block: 'center' });
+      if (!quick) node.scrollIntoView({ block: 'center' });
       const box = node.getBoundingClientRect(), from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       let at = { x: 0, y: 0 };
       const send = (type: string) => {
@@ -92,7 +103,7 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
       target = undefined;
       rise(node);
       place(from.x, from.y);
-      await wait(420 * pace);
+      await wait((quick ? 170 : 420) * pace);
       cursor.classList.add('down', 'holding');
       send('pointerdown');
       return {
@@ -137,11 +148,12 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
       cursor.classList.remove('down');
       send(key, 'keyup');
     },
+    async tone(hz, ms) { tell.tone(hz, ms); },
     linger: ms => wait(ms * pace),
     pass: wait,
     now: () => performance.now(),
     async reach(milestone) { tell.step('reach ' + milestone); tell.reached(milestone); },
   };
-  const send = (key: Key, type: string) => document.body.dispatchEvent(new KeyboardEvent(type, { key: codes[key][0], code: codes[key][1], bubbles: true, cancelable: true }));
+  const send = (key: Key, type: string) => document.body.dispatchEvent(new KeyboardEvent(type, { key: key === 'Space' ? ' ' : key, code: codeOf(key), bubbles: true, cancelable: true }));
   return stage;
 }

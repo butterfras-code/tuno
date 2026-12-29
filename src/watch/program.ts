@@ -1,4 +1,4 @@
-import { catalog, journeyById, type Journey, type Variant } from './catalog.ts';
+import { catalog, journeyById, rotation, type Journey, type Variant } from './catalog.ts';
 
 /** `howto` plays the same journeys slowly. It has an address and no button until it has lessons of its own. */
 export const modes = ['tour', 'explore', 'showcase', 'howto'] as const;
@@ -9,7 +9,8 @@ export type Speed = typeof speeds[number];
 export const nextSpeed = (speed: Speed): Speed => speeds[(speeds.indexOf(speed) + 1) % speeds.length]!;
 export interface Address { mode: Mode; journey?: Journey; variant?: Variant; locked: boolean; speed: Speed }
 
-export const playlist = (mode: Mode): readonly Journey[] => mode === 'tour' ? catalog.filter(item => item.tour) : catalog;
+const inTurn = rotation.flatMap(id => journeyById(id) ?? []);
+export const playlist = (mode: Mode): readonly Journey[] => mode === 'tour' || mode === 'showcase' ? inTurn : catalog;
 
 /** Anything unknown falls back to the nearest thing that works: a bad variant to the journey, a bad journey to the mode. */
 export function readAddress(search: string): Address {
@@ -17,8 +18,8 @@ export function readAddress(search: string): Address {
   const journey = journeyById(asked.get('journey'));
   const variant = journey?.variants.find(item => item.id === asked.get('variant'));
   let mode = modes.find(item => item === wanted) ?? (journey ? 'explore' : 'tour');
-  // The Tour leaves some out. A direct link still opens them.
-  if (journey && !playlist(mode).includes(journey)) mode = 'explore';
+  // The rotation leaves some out. A direct link still opens them, and a Showcase then goes back to its own.
+  if (journey && mode !== 'showcase' && !playlist(mode).includes(journey)) mode = 'explore';
   const speed = speeds.find(item => String(item) === asked.get('speed')) ?? 1;
   return { mode, speed, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase' && asked.get('lock') === '1' };
 }

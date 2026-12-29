@@ -33,7 +33,14 @@ export async function turns(): Promise<Record<string, string>> {
     'trumpet-warm-up': local(withInstrument(await notes(warmUpLesson('trumpet-bb')!.starter), 'trumpet-bb')),
     'bass-fixed-do': local(await notes(range('bass-lines'), { solfege: 'fixed' })),
     'piano-challenge': local(withInstrument(await notes(range('treble-spaces'), { mode: 'challenge', rules: defaultTarget }), 'piano')),
+    // Games and tools open where everyone starts them. A board belongs to its teacher, so that opens plainly too.
+    'yard-guard': '/notes/?game=yard-guard',
+    'mutt-merge': '/notes/?game=mutt-merge',
+    'bugle-call': '/notes/?game=fingering-explorer',
+    'tuner-trail': '/tune/',
+    'rehearsal-board': '/board/',
     'big-dream': '/board/',
+    'rhythm-craft': '/rhythm/?game=rhythm-craft',
     'count-then-play': local(await activityUrl(base, rhythmAdapter, captureRhythm(rhythm))),
   };
 }

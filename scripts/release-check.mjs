@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { communityDeclarations } from './community-source.mjs';
 import { replacement } from './brand.mjs';
-import { catalog } from '../src/watch/catalog.ts';
+import { areas } from '../src/watch/areas.ts';
 import { browserBanner } from './browser-notices.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -74,9 +74,10 @@ for (const [id, release] of Object.entries(manifestRelease.apps)) {
 
 // Watch has no manifest or offline worker. Its artifacts are separate from the installed apps.
 const watchFiles = Object.keys(manifestRelease.watch.checksums);
-for (const file of ['index.html', 'watch.js', 'watch.css', 'frame.js', 'frame.css', 'board.css',
-  ...['notes', 'rhythm', 'board'].map(app => app + '-app.js'), ...['notes', 'rhythm', 'stage'].map(app => app + '/index.html'),
-  ...catalog.map(journey => `thumbnails/${journey.id}.webp`)]) assert.ok(watchFiles.includes(file), `Missing from Watch: ${file}`);
+for (const file of ['index.html', 'watch.js', 'watch.css', 'frame.js', 'frame.css',
+  ...Object.keys(areas).flatMap(app => [app + '-app.js', app + '/index.html']),
+  // A community checkout has neither the pictures nor the stories, so it never reads the whole catalog.
+  ...community ? [] : (await import('../src/watch/catalog.ts')).catalog.map(journey => `thumbnails/${journey.id}.webp`)]) assert.ok(watchFiles.includes(file), `Missing from Watch: ${file}`);
 for (const file of watchFiles) {
   const bytes = await readFile(new URL('hosted/watch/' + file, dist));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), manifestRelease.watch.checksums[file], file);

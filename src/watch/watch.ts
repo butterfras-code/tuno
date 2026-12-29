@@ -1,3 +1,4 @@
+import { community } from '../shared/brand/names.ts';
 import { getTheme, initTheme } from '../shared/theme/state.ts';
 import { areas, catalog, type Area, type Journey, type Variant } from './catalog.ts';
 import type { FromFrame, ToFrame } from './messages.ts';
@@ -53,7 +54,7 @@ function cue(journey: Journey, { variant, chosen = false }: { variant?: Variant;
   frame.inert = true;
   frame.tabIndex = -1;
   frame.setAttribute('aria-hidden', 'true');
-  frame.src = areas[journey.area].frame + '?' + new URLSearchParams({
+  frame.src = areas[journey.area].frame + '?' + (journey.opens ? journey.opens + '&' : '') + new URLSearchParams({
     journey: journey.id, variant: pick.id, theme: journey.storybook && theme === 'classic' ? 'sunny' : theme,
     ...(sound ? { sound: 'on' } : {}), ...(document.fullscreenEnabled ? { full: '1' } : {}), ...(mode === 'howto' ? { pace: 'slow' } : {}),
   });
@@ -78,6 +79,8 @@ function raise() {
 function begin(slot: Slot) {
   slot.state = 'playing';
   tell(slot, { watch: 'speed', rate: speed });
+  // It may have been changed since this one began to load.
+  tell(slot, { watch: 'sound', on: sound });
   tell(slot, { watch: 'begin' });
   // Its first action waits this long too, so the controls never cover it.
   after('settle', slot.journey.interstitial ? 0 : 1100 / speed, () => { between = false; sync(); });
@@ -216,6 +219,8 @@ function show(journey: Journey) {
   for (const node of document.querySelectorAll('.shot')) { node.removeAttribute('aria-current'); (node as HTMLElement).tabIndex = node.closest('#film') ? -1 : 0; }
   shownJourney = journey;
   for (const node of shots(journey)) { node.setAttribute('aria-current', 'true'); node.tabIndex = 0; }
+  // The strip stays one Tab away while something outside it plays.
+  if (!film.querySelector('[aria-current]')) film.querySelector<HTMLElement>('.shot')!.tabIndex = 0;
   progress(live?.journey === journey ? live.seen : 0);
   $('title').firstElementChild!.textContent = journey.title;
   $('title').lastElementChild!.textContent = areas[journey.area].name;
@@ -241,11 +246,13 @@ function shot(journey: Journey, large: boolean) {
   node.className = 'shot';
   node.dataset.journey = journey.id;
   still.className = 'still';
-  picture.src = `./thumbnails/${journey.id}.webp`;
+  if (!community) picture.src = `./thumbnails/${journey.id}.webp`;
   picture.width = 320; picture.height = 200;
   picture.alt = '';
   picture.draggable = false;
-  still.append(picture, document.createElement('i'));
+  // Pictures of the app belong to the official edition. A plain tile does the same job.
+  if (community) still.classList.add('plain'); else still.append(picture);
+  still.append(document.createElement('i'));
   const title = document.createElement('b');
   title.textContent = journey.title;
   node.append(still, title);
@@ -323,7 +330,6 @@ stage.addEventListener('click', event => {
 let tappedOpen = false;
 addEventListener('pointerdown', event => { tappedOpen = !away && event.pointerType !== 'mouse'; awake(); }, true);
 dock.addEventListener('pointerdown', () => reveal(10_000));
-dock.addEventListener('pointerleave', () => reveal());
 film.addEventListener('scroll', () => { if (performance.now() - browsed < 5000) reveal(); }, { passive: true });
 addEventListener('keydown', event => {
   awake();
@@ -373,9 +379,13 @@ function setSound(on: boolean) {
 }
 $('sound').onclick = () => {
   setSound(!sound);
-  if (live?.sound) tell(live, { watch: 'sound', on: sound });
-  // A silent demonstration has no speakers to turn on, so it starts again with them.
-  else if (sound && live) select(live.journey, live.variant);
+  tell(live, { watch: 'sound', on: sound });
+  if (!sound) return;
+  // A silent demonstration has no speakers to turn on, so it starts again with them. So does one still on its way.
+  const waiting = coming && !coming.frame.src.includes('sound=on') ? coming : undefined;
+  if (live && !live.sound && live.state !== 'finished') select(live.journey, live.variant);
+  else if (waiting && live) cue(waiting.journey, { variant: waiting.variant, chosen: waiting.chosen });
+  else if (waiting) select(waiting.journey, waiting.variant);
 };
 
 function drawSpeed() {

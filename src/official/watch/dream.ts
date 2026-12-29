@@ -1,4 +1,4 @@
-import { shown, until, type Script } from './stage.ts';
+import { shown, until, type Script } from '../../watch/journeys/stage.ts';
 
 /** The celebration a teacher calls from the board. It plays itself. The tiger's best moment is 5.6 seconds in. */
 export const dream: Script = async stage => {

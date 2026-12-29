@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, get } from 'node:http';
-import { areas, catalog, journeyById } from '../src/watch/catalog.ts';
-import { neighbor, playlist } from '../src/watch/program.ts';
+import { areas, journeyById } from '../src/watch/catalog.ts';
+import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
+import { catalog, playlist } from './journeys/built-catalog.mjs';
 import { performJourney } from './journeys/runner.mjs';
 import { workers } from './journeys/workers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -107,17 +108,22 @@ async function settledIn(page) {
 }
 
 /** Each journey from its own link to the end, and on to the next one in the Showcase. */
-const views = { 'note-names': 'phone', 'trumpet-warm-up': 'phone-landscape', 'bass-fixed-do': 'chromebook', 'piano-challenge': 'classroom', 'big-dream': 'phone', 'count-then-play': 'chromebook' };
+const views = { 'note-names': 'phone', 'trumpet-warm-up': 'phone-landscape', 'bass-fixed-do': 'chromebook', 'piano-challenge': 'classroom', 'big-dream': 'phone', 'count-then-play': 'chromebook',
+  'yard-guard': 'phone-landscape', 'mutt-merge': 'phone', 'bugle-call': 'chromebook', 'tuner-trail': 'phone', 'rhythm-craft': 'phone' };
+const opening = playlist('tour')[0];
 const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   const watch = await viewer(browser, views[journey.id] ? profile(views[journey.id]) : usual), { page, requests } = watch;
   const before = await settledIn(page);
   requests.length = 0;
-  await page.goto(`${home}?mode=showcase&journey=${journey.id}`);
+  // Outside the rotation, watching goes on through the shelves.
+  const mode = playlist('showcase').includes(journey) ? 'showcase' : 'explore', list = playlist(mode);
+  await page.goto(`${home}?mode=${mode}&journey=${journey.id}`);
   await onScreen(page, journey.id);
   assert.equal(await marked(page), journey.id);
   const frame = page.frameLocator('iframe.ready');
-  assert.ok(await frame.locator('html').evaluate(() => self.origin === 'null' && !indexedDB && !navigator.locks && !navigator.mediaDevices &&
+  assert.ok(await frame.locator('html').evaluate(() => self.origin === 'null' && !indexedDB && !navigator.locks && !(navigator.mediaDevices instanceof EventTarget) &&
     !window.WebSocket && !window.fetch && !('serviceWorker' in navigator) && !sessionStorage.getItem('tuno.class.seat')), 'The frame is cut off');
+  assert.equal(await frame.locator('html').evaluate(() => Boolean(navigator.mediaDevices)), Boolean(journey.musician), 'Only the simulated musician may be there');
   assert.equal(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'The app never takes the keyboard');
   await heard(page, journey.id, journey.milestones[0].id, 20_000);
   assert.ok(await away(page), 'The controls leave before the first action');
@@ -134,19 +140,19 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   }
   await heard(page, journey.id, journey.thumbnail, journey.patience);
   await reviewScreenshot(page, { path: `${evidence}/${journey.id}.png` });
-  if (journey.interstitial && !community) assert.equal(await frame.locator('.celebration [data-drawing="ollie/daydream"]').count(), 1);
+  if (journey.interstitial) assert.equal(await frame.locator('.celebration [data-drawing="ollie/daydream"]').count(), 1);
   await heard(page, journey.id, 'done', journey.patience);
   assert.deepEqual(await page.evaluate(id => window.heard.filter(item => item.journey === id && item.milestone).map(item => item.milestone), journey.id),
     journey.milestones.map(item => item.id), 'Every milestone, in order');
   if (journey.id === 'count-then-play') assert.match(await frame.locator('.performance-guide').textContent(), /Rhythm accuracy 100%/, 'A pause costs the performer nothing');
-  const next = neighbor(catalog, journey, 1);
+  const next = neighbor(list, journey, 1);
   await onScreen(page, next.id);
   assert.equal(await marked(page), next.id);
   assert.equal(await page.locator('iframe').count(), 1);
   await page.goto('about:blank');
   // Only the apps' own public files, read once each time a frame opens.
   const other = requests.filter(request => request.method() !== 'GET' || ![home, origin + '/fonts/'].some(path => request.url().startsWith(path)))
-    .map(request => request.url()).filter(url => !/^about:|\/(notes|rhythm|board)\/(app\.css|styles\.css|[\w-]+\.webp)$/.test(url));
+    .map(request => request.url()).filter(url => !/^about:|\/(notes|tune|rhythm|board)\/(app\.css|styles\.css|[\w-]+\.webp)$/.test(url));
   assert.deepEqual([...new Set(other)], [], 'Watch asks for nothing else');
   await page.goto(home + 'notes/');
   assert.deepEqual(await saved(page), before, 'Nothing the viewer has is changed');
@@ -161,6 +167,12 @@ const sections = {
     assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), playlist('tour').map(item => item.id));
     assert.ok(await page.locator('#film img').evaluateAll(async images => { await Promise.all(images.map(image => image.decode())); return images.every(image => image.naturalWidth === 400); }), 'Real pictures');
     assert.equal(new URL(page.url()).search, '', 'The Tour needs no address of its own');
+    await heard(page, opening.id, opening.milestones[0].id);
+    await stir(page);
+    await settles(page, false);
+    // From here, a strip with everything in it.
+    await page.goto(home + '?journey=chromatic-tug');
+    assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), catalog.map(item => item.id));
     await heard(page, 'chromatic-tug', 'pulled');
     await stir(page);
     await settles(page, false);
@@ -177,19 +189,19 @@ const sections = {
     const said = await page.evaluate(from => window.heard.slice(from), from);
     assert.deepEqual([...new Set(said.map(item => item.journey))], ['trumpet-warm-up'], 'A replaced frame is never heard again');
     assert.equal(await page.locator('iframe').count(), 1);
-    assert.equal(new URL(page.url()).search, '?journey=trumpet-warm-up', 'The address follows the choice');
+    assert.equal(new URL(page.url()).search, '?mode=explore&journey=trumpet-warm-up', 'The address follows the choice');
     const seen = await page.locator('#film [aria-current=true]').evaluate(node => Number(node.style.getPropertyValue('--seen')));
     assert.ok(seen > 0 && seen < 1, 'Progress shows');
 
     // Previous, next, replay and pause from the keyboard and the buttons.
     await page.keyboard.press('ArrowLeft');
     assert.equal(await marked(page), 'note-names');
-    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
     assert.equal(await marked(page), 'piano-challenge');
     await press(page, 'Previous demonstration');
     await press(page, 'Next demonstration');
     await press(page, 'Next demonstration');
-    assert.equal(await marked(page), 'big-dream');
+    assert.equal(await marked(page), 'yard-guard');
     await press(page, 'Previous demonstration');
     await onScreen(page, 'piano-challenge');
     await heard(page, 'piano-challenge', 'first-answer', 20_000);
@@ -208,7 +220,7 @@ const sections = {
 
     // Moving along the strip with the keyboard looks without choosing.
     await page.locator('#film [aria-current=true]').focus();
-    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.journey), 'trumpet-warm-up');
     assert.equal(await marked(page), 'piano-challenge');
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'Focus is visible');
@@ -325,7 +337,8 @@ const sections = {
   async addresses(browser) {
     const watch = await viewer(browser), { page } = watch;
     for (const [search, journey, title] of [
-      ['?journey=bass-fixed-do', 'bass-fixed-do'], ['?journey=nothing', 'chromatic-tug'], ['?mode=nothing&journey=<b>', 'chromatic-tug'],
+      ['?journey=bass-fixed-do', 'bass-fixed-do'], ['?journey=nothing', opening.id], ['?mode=nothing&journey=<b>', opening.id],
+      ['?mode=showcase&lock=1&journey=bass-fixed-do', 'bass-fixed-do'],
       ['?mode=tour&journey=bass-fixed-do', 'bass-fixed-do'], ['?mode=howto&journey=note-names', 'note-names'],
       ['?journey=chromatic-tug&variant=d-major', 'chromatic-tug', 'd-major'], ['?journey=chromatic-tug&variant=nothing', 'chromatic-tug', 'g-major'],
     ]) {
@@ -352,6 +365,11 @@ const sections = {
     const watch = await viewer(browser), { page } = watch;
     const before = await settledIn(page);
     await page.evaluate(() => { localStorage.setItem('tuno.theme.v1', 'sunny'); sessionStorage.clear(); for (const key of Object.keys(localStorage)) if (key.includes('.seat.')) localStorage.removeItem(key); });
+    // The tuner writes its settings on every visit, so give it some that are not its own.
+    await page.goto(origin + '/tune/');
+    await page.waitForFunction(() => localStorage.getItem('tuno.preferences.v1'));
+    await page.goto(home + 'notes/');
+    await page.evaluate(() => { const name = 'tuno.preferences.v1'; localStorage.setItem(name, JSON.stringify({ ...JSON.parse(localStorage.getItem(name)), a4: 442, tempo: 71 })); });
     const own = before.databases['tunotes-progress'].stores.meta;
     const local = await page.evaluate(() => ({ ...localStorage }));
     const arrives = {
@@ -360,6 +378,12 @@ const sections = {
       'trumpet-warm-up': () => page.getByText(/trumpet/i).filter({ visible: true }).first().waitFor(),
       'bass-fixed-do': () => page.getByText(/Fixed do/i).filter({ visible: true }).first().waitFor(),
       'piano-challenge': () => page.getByRole('button', { name: /^Start .*Challenge|^Start Challenge|^Start$/ }).first().waitFor(),
+      'yard-guard': () => page.getByRole('button', { name: 'Start game', exact: true }).first().waitFor(),
+      'mutt-merge': () => page.locator('.dw-board:visible').waitFor(),
+      'bugle-call': () => page.locator('.explorer select:visible').first().waitFor(),
+      'tuner-trail': () => page.getByRole('button', { name: 'Start listening', exact: true }).first().waitFor(),
+      'rehearsal-board': () => page.getByRole('button', { name: 'Choose a starter', exact: true }).waitFor(),
+      'rhythm-craft': () => page.locator('.rc-build-card:visible').first().waitFor(),
       'big-dream': () => page.locator('[aria-label="Super celebration"], button[title="Super celebration"]').first().waitFor(),
       'count-then-play': () => page.locator('.notation:visible').first().waitFor(),
     };
@@ -384,7 +408,7 @@ const sections = {
   async showcase(browser) {
     const watch = await viewer(browser), { page } = watch;
     await page.goto(home);
-    await onScreen(page, 'chromatic-tug');
+    await onScreen(page, opening.id);
     await press(page, 'All demonstrations');
     assert.equal(await page.getByRole('button', { name: /^Lock the controls/ }).isVisible(), false);
     await page.getByRole('button', { name: /^Showcase/ }).click();
@@ -404,7 +428,7 @@ const sections = {
     assert.equal(new URL(page.url()).pathname, '/watch/');
     // It survives a restart of the screen, and anyone can open it on purpose, also with a keyboard.
     await page.reload();
-    await onScreen(page, 'chromatic-tug');
+    await onScreen(page, opening.id);
     assert.equal(await page.locator('#controls').isVisible(), false);
     await settles(page, true);
     await stir(page);
@@ -425,9 +449,10 @@ const sections = {
   /** Someone pauses the booth, opens the shelves and walks off. */
   async idle(browser) {
     const paused = await viewer(browser), browsing = await viewer(browser), tour = await viewer(browser);
-    await Promise.all([paused, browsing].map(({ page }) => page.goto(home + '?mode=showcase&journey=note-names')));
+    await Promise.all([paused, browsing].map(({ page }) => page.goto(home + '?mode=showcase&journey=mutt-merge')));
     await tour.page.goto(home + '?journey=note-names');
-    for (const { page } of [paused, browsing, tour]) await onScreen(page, 'note-names');
+    for (const { page } of [paused, browsing]) await onScreen(page, 'mutt-merge');
+    await onScreen(tour.page, 'note-names');
     await press(browsing.page, 'All demonstrations');
     await press(paused.page, 'Pause'); await press(tour.page, 'Pause');
     const left = Date.now();
@@ -437,7 +462,7 @@ const sections = {
     await browsing.page.locator('#browse').waitFor({ state: 'hidden' });
     await paused.page.locator('#play[aria-label=Pause]').waitFor({ state: 'attached' });
     assert.ok(Date.now() - left < 34_000);
-    for (const { page } of [paused, browsing]) { await settles(page, true); await heard(page, 'note-names', 'first-answer'); }
+    for (const { page } of [paused, browsing]) { await settles(page, true); await heard(page, 'mutt-merge', 'merged'); }
     assert.equal(await tour.page.locator('#play').getAttribute('aria-label'), 'Play', 'Elsewhere a pause is the viewer’s to end');
     for (const watch of [paused, browsing, tour]) await watch.close();
   },
@@ -490,13 +515,13 @@ const sections = {
         for (const node of document.querySelectorAll('button')) if (node.textContent.trim() === 'Start Practice') node.ariaLabel = 'Changed';
       }).observe(document, { childList: true, subtree: true });
     });
-    await page.goto(home + '?mode=showcase&journey=note-names');
+    await page.goto(home + '?journey=note-names');
     await onScreen(page, 'trumpet-warm-up', 20_000);
     assert.ok(errors.some(error => /note-names \(treble\) stopped: .*press Start Practice/.test(error)), errors.join('\n'));
     assert.match(await page.locator('#caption').textContent(), /^$|couldn’t play/);
     await heard(page, 'trumpet-warm-up', 'first-valve');
 
-    await context.route(/watch\/(notes|rhythm|board)-app\.js/, route => route.abort());
+    await context.route(/watch\/(notes|tune|rhythm|board)-app\.js/, route => route.abort());
     await page.goto(home);
     await page.getByRole('heading', { name: 'The demonstrations aren’t playing right now' }).waitFor({ timeout: 15_000 });
     assert.equal(await page.locator('iframe').count(), 0);
@@ -505,9 +530,9 @@ const sections = {
     assert.equal(errors.length, count, 'It stops trying');
     await reviewScreenshot(page, { path: `${evidence}/fallback.png` });
     assert.equal(await page.locator('#fallback a[href="/notes/"]').isVisible(), true);
-    await context.unroute(/watch\/(notes|rhythm|board)-app\.js/);
+    await context.unroute(/watch\/(notes|tune|rhythm|board)-app\.js/);
     await press(page, 'Try again');
-    await heard(page, 'chromatic-tug', 'pulled');
+    await heard(page, opening.id, opening.milestones[0].id);
     assert.equal(await page.locator('#fallback').isVisible(), false);
     await watch.close();
   },
@@ -531,6 +556,11 @@ const sections = {
       window.AudioContext = class extends Real { constructor(...rest) { super(...rest); window.contexts++; } };
       OscillatorNode.prototype.start = function (...rest) { window.notes++; return start.apply(this, rest); };
     });
+    // Asked for before anything plays, it is there from the first demonstration on.
+    await page.goto(home + '?journey=yard-guard');
+    await press(page, 'Turn sound on');
+    await heard(page, 'yard-guard', 'pressure', 20_000);
+    assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound), 'Even while the first one loads');
     await page.goto(home + '?journey=note-names');
     await heard(page, 'note-names', 'first-answer');
     const count = () => page.frames().at(-1).evaluate(() => [window.contexts, window.notes]);
@@ -560,7 +590,7 @@ const sections = {
     const watch = await viewer(browser), { page } = watch;
     // Smooth scrolling would still be on its way when the picture is measured.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(home + '?mode=showcase&journey=piano-challenge');
+    await page.goto(home + '?journey=piano-challenge');
     await heard(page, 'piano-challenge', 'first-answer', 20_000);
     await press(page, 'Pause');
     const seen = page.frames().at(-1);
@@ -600,6 +630,10 @@ const parts = {
   'chromatic-tug': ['colored', '.tug-inline :is(.tug-yard, .tug-stats, .tug-marks, button)'],
   // Watch rests three fingertips on the valves, so those look different on purpose.
   'trumpet-warm-up': ['two-valves', '.warm-up :is(.staff, .warm-up-note)'],
+  'mutt-merge': ['won', '.dw-board, .dw-cell, .dw-feedback, .dw-feedback h2'],
+  'bugle-call': ['slide', '.explorer-reading, .slide-rail, .slide-rail > span, .explorer select'],
+  // The whole board, with its header and dock. The timer runs on, so its digits are left out.
+  'rehearsal-board': ['getting-ready', '.app-header, .dock, .dock button, .countdown, textarea, button.pet'],
   'count-then-play': ['checked', '.shell-area, .passage, .notation svg, .counting-totals'],
 };
 const drawn = nodes => nodes.filter(node => node.getClientRects().length).map(node => {
@@ -632,15 +666,15 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
 } });
 
 try {
-  assert.ok(journeyById('big-dream').interstitial);
   const jobs = [
-    { name: 'idle', run: sections.idle },
-    ...['count-then-play', 'chromatic-tug', 'piano-challenge', 'note-names', 'bass-fixed-do', 'trumpet-warm-up', 'big-dream'].map(id => playing(journeyById(id))),
-    ...Object.entries(sections).filter(([name]) => name !== 'idle').map(([name, run]) => ({ name, run })),
-    ...Object.keys(parts).map(id => parity(id, '1366x768', 'sunny')),
+    ...community ? [] : [{ name: 'idle', run: sections.idle }],
+    ...['count-then-play', 'yard-guard', 'rhythm-craft', 'bugle-call', 'tuner-trail', 'rehearsal-board', 'mutt-merge', 'chromatic-tug', 'piano-challenge', 'note-names', 'bass-fixed-do', 'trumpet-warm-up', 'big-dream'].map(journeyById).filter(journey => catalog.includes(journey)).map(playing),
+    // The player is the same in both editions, and its sections name official journeys and apps.
+    ...Object.entries(sections).filter(([name]) => name !== 'idle' && (!community || name === 'layouts')).map(([name, run]) => ({ name, run })),
+    ...Object.keys(parts).filter(id => catalog.some(journey => journey.id === id)).map(id => parity(id, '1366x768', 'sunny')),
     parity('piano-challenge', 'phone', 'under'), parity('note-names', 'phone-landscape', 'classic'), parity('chromatic-tug', 'phone', 'sunny'),
   ].filter(job => !only || only.some(name => job.name.includes(name)));
-  assert.equal(catalog.length, 7, 'Give a new journey a place in this list and in views');
+  assert.equal(catalog.length, community ? 11 : 13, 'Give a new journey a place in this list and in views');
   const slow = [];
   await workers(jobs.map(job => ({ ...job, async run(browser) {
     const began = Date.now();
@@ -653,7 +687,7 @@ try {
       slow.push([Date.now() - began, job.name]);
       await Promise.all(browser.contexts().map(context => context.close()));
     }
-  } })), () => ({ chromium, firefox })[engine].launch(), { size: 6 });
+  } })), () => ({ chromium, firefox })[engine].launch(), { size: 8 });
   console.log(slow.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([ms, name]) => `${name} ${(ms / 1000).toFixed(0)} s`).join(', '));
   console.log(`Watch passed in ${engine}: ${jobs.length} sections`);
 } finally { front.closeAllConnections(); front.close(); await host.close(); }

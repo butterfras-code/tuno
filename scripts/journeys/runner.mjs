@@ -1,9 +1,10 @@
 /** Performs a Watch journey in the ordinary app, with real clicks, drags and keys. */
 import { areas, catalog } from '../../src/watch/catalog.ts';
 import { scripts } from '../../src/watch/journeys/index.ts';
+import { musician } from '../../src/watch/frame/musician.ts';
+import { stoppableClock } from '../../src/watch/frame/clock.ts';
 import { describe, seedChance } from '../../src/watch/journeys/stage.ts';
 
-const keys = { j: 'j', k: 'k', l: 'l', Space: ' ' };
 
 /** Names the journey, variant and step in every failure. */
 export class JourneyFailure extends Error {
@@ -21,17 +22,27 @@ export function requireComplete(journey, reached) {
 function browserStage(page, variant, { trail, look, reached }) {
   const button = name => page.getByRole('button', { name, exact: true, disabled: false }).filter({ visible: true }).first();
   const step = (words, act) => { trail.push(words); return act(); };
+  let rate = 1;
+  const pace = times => { rate = times; return page.evaluate(times => window.watchClock.speed(times, times !== 1), times); };
   return {
     setting: name => variant.settings[name] ?? '',
-    open: () => step('open', async () => {}),
+    open: () => step('open', async () => { if (rate !== 1) await pace(1); }),
+    rush: pace,
     see: selector => page.locator(selector).evaluateAll(describe),
-    press: name => step('press ' + name, () => button(name).click()),
+    press: name => step('press ' + name, async () => {
+      const target = button(name);
+      // A pointer arrives before it presses, and the board brings its faded controls back for it.
+      await target.hover({ force: true });
+      await target.click();
+    }),
     choose: (label, option) => step(`choose ${option} for ${label}`, () =>
       page.getByRole('combobox', { name: label, exact: true }).filter({ visible: true }).first().selectOption({ label: option })),
-    grab: selector => step('hold ' + selector, async () => {
+    tick: label => step('tick ' + label, () => page.getByRole('checkbox', { name: label, exact: true }).check()),
+    calm: () => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches),
+    grab: (selector, { quick } = {}) => step('hold ' + selector, async () => {
       const target = page.locator(selector).filter({ visible: true }).first();
       // Phones float Start over the bottom edge, where it could take the press.
-      await target.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      if (!quick) await target.evaluate(node => node.scrollIntoView({ block: 'center' }));
       // A toy that moves by itself never counts as stable, so hold it where it is now.
       const box = await target.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
       await page.mouse.move(x, y); await page.mouse.down();
@@ -41,10 +52,11 @@ function browserStage(page, variant, { trail, look, reached }) {
       };
     }),
     hands: names => step('rest a hand', async () => { for (const name of names) await button(name).waitFor(); }),
-    hold: key => step('hold ' + key, () => page.keyboard.down(keys[key])),
-    release: key => step('release ' + key, () => page.keyboard.up(keys[key])),
+    hold: key => step('hold ' + key, () => page.keyboard.down(key)),
+    release: key => step('release ' + key, () => page.keyboard.up(key)),
+    tone: (hz, ms) => page.evaluate(([hz, ms]) => { if (hz === null) window.watchMusician.rest(); else window.watchMusician.glide(hz, ms); }, [hz, ms]),
     linger: async () => {},
-    pass: ms => new Promise(done => setTimeout(done, Math.max(0, ms))),
+    pass: ms => new Promise(done => setTimeout(done, Math.max(0, ms / rate))),
     now: () => performance.now(),
     reach: milestone => step('reach ' + milestone, async () => { reached.push(milestone); await look?.(milestone, page); }),
   };
@@ -60,9 +72,13 @@ export async function performJourney(context, origin, id, { variant: wanted, loo
   const page = await context.newPage(), trail = [], reached = [], problems = [];
   page.setDefaultTimeout(7000);
   page.on('pageerror', error => problems.push(error.message));
+  // Only the clock that hurries through an opening comes from Watch. The app and its rules are the ordinary ones.
+  if (journey.underWay) await page.addInitScript(`window.watchClock = (${stoppableClock})()`);
+  if (journey.musician) await page.addInitScript(`window.watchMusician = (${musician})(AudioContext);
+    Object.defineProperty(navigator, 'mediaDevices', { value: window.watchMusician.devices });`);
   await page.addInitScript(`(${seedChance})(${variant.seed})`);
   try {
-    await page.goto(`${origin}${areas[journey.area].page}?theme=${theme}`);
+    await page.goto(`${origin}${areas[journey.area].page}?${journey.opens ? journey.opens + '&' : ''}theme=${theme}`);
     await scripts[id](browserStage(page, variant, { trail, reached, look: async (milestone, shown) => {
       await look?.(milestone, shown);
       if (milestone === stopAt) throw new Enough();
