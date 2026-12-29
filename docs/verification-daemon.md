@@ -54,6 +54,7 @@ Optional environment overrides can go in `~/.config/tuno-verifyd.env` (uncomment
 - `TUNO_VERIFYD_HOST` / `TUNO_VERIFYD_PORT` — explicit bind override (never defaults to `0.0.0.0`).
 - `TUNO_VERIFYD_HOME` — overrides `~/.cache/tuno-verifyd`.
 - `TUNO_EVIDENCE` — overrides `~/.cache/tuno-verification-evidence`.
+- `TUNO_VERIFYD_PAGES=/name=/absolute/file.mjs` — serves extra pages beside the dashboard, separated by commas, so a personal tool needs no process of its own. The file's default export gets `{ prefix, repoPath }` and returns `{ handle(req, res, pathname), close? }`. Its code runs inside the hub, so name only files you trust. A page that cannot load answers 503 and leaves the hub running.
 
 ## Laptop setup over Tailscale (`wjbzb-cachy` / `100.89.149.71`)
 
@@ -216,4 +217,5 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 - A job's branch, ref and commit must be plain names, never git options or refspecs. Its `repoPath` must be a worktree of the hub's repository; a path that does not exist on the hub is ignored.
 - Without a token, any device or program that can reach the port can still queue a job, which runs the scripts of the commit it names.
 - Mutating endpoints require `Authorization: Bearer <token>` (constant-time check) whenever `TUNO_VERIFYD_TOKEN` is configured.
+- Extra pages are behind the same check for other websites. They get no token check, so a page that changes anything must do its own.
 - Preview, artifact, and evidence routes block raw/encoded traversal (`..`, `%2e%2e`, `%2f`, `%5c`, `\0`) and enforce `realpath` containment.

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, keepStumbling, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
 import { formatBaseUrl } from './network.mjs';
+import { closePages, pageFor } from './pages.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { ownFolder, refuseOtherSites, safeRef, safeSha } from './guard.mjs';
 import { packCommit } from './handover.mjs';
@@ -225,6 +226,7 @@ export function createVerifydServer({
   launchThread = launchT3Thread,
   newestCommit = pushedCommit,
   desk = null, // What promoting dev to main needs from outside. Without it there is no button.
+  pages = [],
   now = () => Date.now(),
 } = {}) {
   const dirs = ensureLayout(home);
@@ -1180,6 +1182,12 @@ export function createVerifydServer({
         return;
       }
 
+      const page = pageFor(pages, rawPathname);
+      if (page) {
+        await page.handle(req, res, rawPathname);
+        return;
+      }
+
       if (method === 'GET' && rawPathname === '/api/health') {
         sendJson(res, 200, { ok: true, pid: process.pid, host: actualHost, port: actualPort, startedAt });
         return;
@@ -1757,6 +1765,7 @@ export function createVerifydServer({
       try { client.end(); } catch { /* ignore */ }
     }
     sseClients.clear();
+    await closePages(pages);
     await hub.closeAll();
     server.closeAllConnections?.();
     await new Promise(resolve => server.close(() => resolve()));
