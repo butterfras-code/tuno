@@ -45,7 +45,7 @@ export function stringLayout(b: Bounds, grip: StringGrip) {
   const edge = side ? 'right' : 'bottom';
   const right = width - safe.right, bottom = height - safe.bottom;
   const left = side ? Math.max(b.sideNavigation?.width ?? 370, right - clamp(width * .38, 308, 530)) : safe.left;
-  const top = side ? b.sideNavigation?.top ?? 0 : Math.min(bottom - 276, Math.max(b.top + b.reading.height, Math.min(340, height * .53)));
+  const top = side ? b.sideNavigation?.top ?? 0 : Math.min(bottom - 276, Math.max(b.top + b.reading.height, Math.min(368, height * .56)));
   const room = right - left - 2 * inset;
   const available = bottom - top - 3 * inset;
   if (room < 280 || available < 252) return;
@@ -64,5 +64,5 @@ export function stringLayout(b: Bounds, grip: StringGrip) {
     return [x + shift * (fingers.size + gap), fingerTop + fingers.size / 2 + (grip.fingers.flip ? 3 - row : row) * fingers.pitch];
   };
   const attack = (i: number): Point => [left + inset + strings.offset + strings.size / 2 + (grip.strings.flip ? 3 - i : i) * strings.pitch, y + strings.size / 2];
-  return { edge, depth: Math.ceil(side ? width - left : height - fingerTop + inset), actions, fingers, strings, stop, attack } as const;
+  return { edge, depth: Math.ceil(side ? width - left : height - fingerTop + inset), actions, fingers: { ...fingers, reach: fingerGap }, strings: { ...strings, reach: stringGap }, stop, attack } as const;
 }

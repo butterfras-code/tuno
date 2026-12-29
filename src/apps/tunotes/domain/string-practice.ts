@@ -10,7 +10,7 @@ export function onString(chart: FingeringConfiguration, pitch: SpelledPitch, foc
 
 export function placementCorrection(chart: FingeringConfiguration, pitch: SpelledPitch, code: string) {
   const actual = stringStop(code);
-  if (!actual?.finger || !chart.placements) return;
+  if (!actual?.finger || !chart.placements || !chart.strings?.includes(actual.string) || !chart.placements.includes(actual.placement)) return;
   const choices = chart.pitches[chromatic(pitch)] ?? [];
   if (choices.includes(code)) return;
   return choices.map(stringStop).find(choice => choice?.string === actual.string && choice.finger === actual.finger);

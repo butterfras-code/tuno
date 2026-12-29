@@ -111,16 +111,18 @@ export function fitStrings(chart: HandChart, options: {
     }
     for (const { key, slider, value } of sliders) {
       slider.value = String(grip[hand][key]);
-      value.value = slider.value + (key === 'along' ? '%' : ' px');
+      const actual = g && key !== 'along' ? Math.round(g[hand][key]) : slider.value;
+      value.value = actual + (key === 'along' ? '%' : ' px');
+      slider.setAttribute('aria-valuetext', value.value);
     }
   }
   function step(which: keyof StringGrip) {
-    hand = which;
+    drag = undefined; hand = which;
     const fingers = hand === 'fingers';
     dialog.dataset.step = hand;
     heading.textContent = fingers ? '1 of 2 · Fit your fingers' : '2 of 2 · Fit your strings';
     hint.textContent = fingers ? 'Drag the finger pads to your left hand. Keep 1 under your index finger.' :
-      'Drag the strings where your right hand can tap. Play open with no finger held.';
+      'Drag the strings where your right hand can tap. Tap a string alone for open.';
     next.textContent = fingers ? 'Next' : options.first ? 'Play' : 'Done';
     back.hidden = fingers;
     refit(); heading.focus({ preventScroll: true }); editor.scrollTop = 0;
@@ -132,10 +134,10 @@ export function fitStrings(chart: HandChart, options: {
   preview.node.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     if (drag || e.button !== 0) return;
+    preview.node.setPointerCapture(e.pointerId);
     const grip = draft(), g = stringLayout(bounds(), grip);
     if (!g) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: g[hand].travel, along: grip[hand].along, reach: grip[hand].reach };
-    preview.node.setPointerCapture(e.pointerId);
   }, true);
   preview.node.addEventListener('pointermove', e => {
     if (drag?.id !== e.pointerId) return;

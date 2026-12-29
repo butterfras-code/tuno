@@ -1,4 +1,5 @@
 /* Both hands share one reservation. Only the pads capture touches. */
+.string-input[data-docked] { min-height: 1px; }
 .string-input[data-docked] :is(.string-stop, .string-attack, .string-actions) {
   position: fixed; z-index: 5;
 }
@@ -20,25 +21,25 @@
 }
 @media (pointer: coarse) { .string-input kbd { display: none; } }
 .string-actions:not([hidden]) {
-  display: grid; grid-template-columns: minmax(0,1fr) 48px; gap: 5px; align-content: center;
+  display: grid; grid-template: minmax(0,1fr) auto 48px / minmax(0,1fr) 48px; gap: 5px; align-items: center;
   max-width: 240px; text-align: center; color: var(--color-ink);
 }
-.string-actions > :is(.string-tip,.string-correction,.string-focus,.string-position) { grid-column: 1 / -1; grid-row: auto; order: -1; }
+.string-actions > :is(.string-tip,.string-correction,.string-focus,.string-position) { grid-area: 1 / 1 / 2 / -1; }
 .string-actions > :is(.string-tip,.string-correction,.string-focus) {
   margin: 0; padding: 4px; border-radius: 10px; background: var(--color-surface);
   font: 600 clamp(13px,1.4vw,16px)/1.2 var(--font-body); text-wrap: balance;
 }
-.string-actions .string-focus { order: -2; }
+.string-actions .string-sticky { grid-area: 3 / 1; }
 .string-actions .string-correction { font-weight: 800; }
-.string-actions:has(.string-correction:not(:empty)) .string-tip,
-.string-actions:has(.string-focus:not(:empty)) .string-tip,
+.string-actions:has(.string-correction:not(:empty,[hidden])) :is(.string-tip,.string-focus),
+.string-actions:has(.string-focus:not(:empty,[hidden])) .string-tip,
 .string-actions > :is(.string-correction,.string-focus):empty { display: none; }
 .string-actions :is(.ui-control,.string-position) { padding: 2px; min-height: 48px; font-size: 14px; line-height: 1.12; }
 .string-actions .string-position {
-  width: 100%; font-weight: 700; border-radius: var(--radius-control); border: 2px solid var(--color-teal);
+  grid-row: 2; width: 100%; font-weight: 700; border-radius: var(--radius-control); border: 2px solid var(--color-teal);
   background: var(--color-surface); color: var(--color-ink); text-align: center;
 }
-.string-actions .move-hand { display: grid; place-items: center; }
+.string-actions .move-hand { grid-area: 3 / 2; display: grid; place-items: center; }
 .string-input:not([data-docked]) {
   display: grid; gap: 8px; justify-content: center;
   & :is(.string-stops,.string-attacks) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }

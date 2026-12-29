@@ -51,11 +51,11 @@ async function open(instrument, { pace = 'Normal', touch = false, preset = `${in
   }
   await notesMode(page, 'Practice');
   await startPractice(page);
-  if (saved) { await page.locator('.fingering-input, .string-input').first().waitFor(); return page; }
+  if (saved) { await page.locator('.fingering-input, .string-attack').first().waitFor(); return page; }
   await openMethods(page);
   await page.getByRole('button', { name: /^Choose instrument/ }).click();
   await page.locator(`.instrument-picker [data-instrument="${instrument}"]`).click();
-  await page.locator('.fingering-input, .string-input').first().waitFor();
+  await page.locator('.fingering-input, .string-attack').first().waitFor();
   return page;
 }
 const chartOf = instrument => { const item = inputInstruments.find(entry => entry.value === instrument); return fingeringFor(item.instrument, item.valves); };
@@ -70,7 +70,7 @@ async function restart(page) {
   await practiceResult(page, 'Retry').click();
   await page.locator('.preview-start:visible, .practice-play:visible').first().waitFor();
   if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
-  await page.locator('.practice-view[data-screen="playing"] :is(.fingering-input,.string-input)').waitFor();
+  await page.locator('.practice-view[data-screen="playing"] :is(.fingering-input,.string-attack)').first().waitFor();
 }
 /** Keys, or contacts on the pads. Chromium gets real touches; Playwright offers Firefox only a mouse pointer to hold. */
 async function hands(page, chart, touch) {

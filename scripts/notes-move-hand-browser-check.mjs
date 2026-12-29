@@ -40,7 +40,7 @@ scene('Setup fits the selected instrument before starting', 'tablet', async h =>
 const practice = async h => {
   const { page } = h; await h.choose(); await page.locator('#notes-practice .start-split-main').click();
   await page.locator('.practice-play:visible, .preview-start:visible').first().waitFor(); if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
-  await page.locator('.practice-play :is(.fingering-input,.string-input)[data-docked]').waitFor(); await h.frames();
+  await page.locator('.practice-play :is(.fingering-input[data-docked],.string-input[data-docked] .string-attack)').first().waitFor(); await h.frames();
 };
 const counts = h => h.page.locator('#practice-counts').innerText(), prompt = h => h.page.locator('.practice-play .notehead').first().getAttribute('transform');
 // The narrowest phone and a sideways one leave the least room. Everything larger follows the hand the same way.
@@ -57,10 +57,10 @@ scene('Practice, a side', 'tall', async h => { await practice(h); const preview 
 for (const size of ['phone320', 'fold', 'wide', 'tall']) scene('Practice violin, fit both hands', size, async h => {
   await practice(h);
   const before = await prompt(h), dialog = h.page.locator('dialog.string-fit');
-  const fit = () => h.page.locator('.fingering-panel:visible .move-hand').click();
+  const fit = () => h.page.locator('.fingering-panel:not([hidden]) .string-actions .move-hand').click();
   const act = name => dialog.getByRole('button', { name, exact: true }).click();
   const pads = where => h.pads(where + ' :is(.string-stop,.string-attack)');
-  const playing = '.fingering-panel:visible';
+  const playing = '.fingering-panel:not([hidden])';
   const original = await pads(playing);
   assert.equal(original.length, 13);
   assert.equal(order(await h.pads(playing + ' [data-shift=normal]'), 1), 'up', 'index at the top (B04)');

@@ -264,7 +264,7 @@ async function cancelTouches(page, cdp) {
 const stringPads = '.string-stop, .string-attack';
 async function checkStringPads(screen, context) {
   const surface = screen.locator('.string-input[data-docked]');
-  await surface.waitFor();
+  await surface.locator('.string-attack').first().waitFor();
   await screen.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const pads = await surface.locator(stringPads).evaluateAll(buttons => buttons.map(button => {
     const { x, y, width, height, right, bottom } = button.getBoundingClientRect();
@@ -273,7 +273,7 @@ async function checkStringPads(screen, context) {
   }));
   const viewport = screen.viewportSize();
   assert.equal(pads.filter(pad => pad.string).length, 4);
-  assert.deepEqual(pads.filter(pad => pad.shift === 'normal').map(pad => pad.finger), ['1','2','3','4']);
+  assert.deepEqual(pads.filter(pad => pad.shift === 'normal').map(pad => pad.finger), await surface.locator('.string-position').count() ? ['1','2','4'] : ['1','2','3','4']);
   const ordinary = pads.filter(pad => pad.shift === 'normal');
   for (const [i, pad] of ordinary.entries()) {
     if (i) assert.ok(pad.y > ordinary[i-1].y && Math.abs(pad.x - ordinary[0].x) < 1, context);
