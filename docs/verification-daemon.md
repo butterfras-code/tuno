@@ -171,6 +171,18 @@ Starting a thread needs T3 running on the hub's computer, with this repository a
 
 tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhythm/app.js`, `/tune/app.js`, `/suite-sw.js`), so path-prefixing would break assets. Each active branch preview therefore receives its own port in `7801–7820` bound to the same host/Tailscale IP and serves `dist/hosted` directly at `/` with `_redirects` and `_headers` support and LRU eviction (preferring non-`dev` branches before `dev`).
 
+**The preview lane.** The hub builds the preview of each commit as soon as it is queued, beside whatever else runs and whichever computer gets the checks (`preview-lane.mjs`, in `~/.cache/tuno-verifyd/worktree-preview/`). It builds one at a time, and only the newest commit of a branch. A build takes seconds; after a change of the lockfile it installs first. It runs at the lowest priority on four processors, so that checks that measure time keep the rest. The checks still make their own build, and publish it only when the lane's is missing. `--kind preview` jobs use the same lane.
+
+**What a preview shows.** Until a new commit is built, the one before stays up. The dashboard names the commit that each link shows, what its checks say, and whether a newer one is being built or did not build. A page whose checks failed stays up, so that you can look at it. A check of an older commit never puts that one back.
+
+**Cloudflare's link** stands beside the local one for pushed branches. The hub asks GitHub for it with `gh`, for up to 15 minutes after a commit is queued (`cloudflare.mjs`).
+
+| Use | For |
+| --- | --- |
+| Preview | A quick look, also at commits that are not on GitHub |
+| Cloudflare | The microphone and offline use, which browsers allow on `https` only |
+| Neither | Class Mode, which needs a [matching class server](../classroom/README.md#run-locally) |
+
 ## Job kinds
 
 | Kind | Behavior |
@@ -190,8 +202,9 @@ tUno pages use root-relative paths (`/fonts/text-*.css`, `/notes/app.js`, `/rhyt
 | --- | --- | --- |
 | `GET` | `/` | Live zero-dependency web dashboard |
 | `GET` | `/api/health` | Liveness probe |
-| `GET` | `/api/state` | `daemon`, `lastGreenDev`, `activeJob`, `queuedJobs`, `recentJobs`, `previews` |
-| `GET` | `/api/events` | Server-Sent Events stream (`snapshot`, `job:*`, `preview:*`, `green-dev:updated`, `release:updated`) |
+| `GET` | `/api/state` | `daemon`, `lastGreenDev`, `activeJob`, `queuedJobs`, `recentJobs`, `previews`, `cloudflare` |
+| `GET` | `/api/previews/<slug>/log` | Log of that branch's newest build in the preview lane |
+| `GET` | `/api/events` | Server-Sent Events stream (`snapshot`, `job:*`, `preview:*`, `cloudflare:updated`, `green-dev:updated`, `release:updated`) |
 | `POST` | `/api/jobs` | Enqueue `{ ref?, sha?, branch?, repoPath?, kind, fresh?, pr? }` (auth if token set) |
 | `GET` | `/api/jobs` | List jobs (`?status=&branch=&limit=`) |
 | `GET` | `/api/jobs/:id` | Single job details |

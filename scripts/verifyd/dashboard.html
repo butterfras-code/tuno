@@ -81,6 +81,10 @@
     .says .bad, .run .bad { color: var(--bad); }
     .says .good, .run .good { color: var(--good); }
     .says .busy, .run .busy { color: var(--busy-ink); }
+    .views { margin: 2px 0 0; font-size: 14px; color: var(--soft); }
+    .views .bad { color: var(--bad); }
+    .views .good { color: var(--good); }
+    .views .busy { color: var(--busy-ink); }
     .strung { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
     .row-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
     .row-acts:empty { display: none; }
@@ -225,7 +229,7 @@
 
   <script>
     const $ = id => document.getElementById(id);
-    const state = { jobs: new Map(), workers: [], previews: [], green: null, release: null, stumbling: [], open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
+    const state = { jobs: new Map(), workers: [], previews: [], cloudflare: [], green: null, release: null, stumbling: [], open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
     const view = { text: '', kind: '', sort: 'recent', view: 'branches', pick: 'all', ...JSON.parse(saved.get('verifyd_view') || '{}') };
 
     const esc = text => String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -264,7 +268,7 @@
         total: sum('total'), passed: sum('passed'), reused: sum('reused'), failed: sum('failed'),
         failures: parts.flatMap(job => (job.progress?.failures || []).map(item => item.check)), unsteady: parts.flatMap(job => job.unsteady || []),
         rerunning: parts.some(job => job.firstFailures && (job.status === 'queued' || job.status === 'running')), bad: parts.find(job => job.status === 'failed'),
-        preview: parts.find(job => job.previewUrl)?.previewUrl, replaced: parts.some(job => job.supersededBy),
+        replaced: parts.some(job => job.supersededBy),
       };
     }
     function allRuns() {
@@ -286,7 +290,7 @@
         const night = nightly(name) ? over.filter((run, i) => run.sha === over[0].sha && over.findIndex(item => item.kind === run.kind) === i) : [];
         const done = night.find(run => run.status === 'failed') ?? over[0], merged = Boolean(done?.bad?.merged);
         const smart = telling.find(run => ['smart', 'full', 'dev-train'].includes(run.kind) && run.status === 'passed');
-        return { name, runs: own, done, live, latest: own[0]?.queued || 0, merged, needs: done?.status === 'failed' && !merged, covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name)?.url };
+        return { name, runs: own, done, live, latest: own[0]?.queued || 0, merged, needs: done?.status === 'failed' && !merged, covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name), cloud: state.cloudflare.find(item => item.branch === name) };
       });
     }
 
@@ -311,13 +315,43 @@
       return file ? `<b>${esc(file.replaceAll('-', ' '))}</b>${esc(part)}${engine ? ` in ${engine === 'firefox' ? 'Firefox' : 'Chromium'}` : ''}` : `<b>${esc(name.replace(/^classroom: /, 'Class rehearsal: ').replace(/^old and new: (\w+) in chromium/, 'Class with pages from $1 in Chromium').replace(/^old and new: (\w+) in firefox/, 'Class with pages from $1 in Firefox'))}</b>`;
     }
     const button = (action, id, label, style = '', extra = '') => `<button type="button" class="btn ${style}" data-act="${action}" data-id="${esc(id)}" data-key="${action} ${esc(id)}" ${extra}>${label}</button>`;
-    const link = (href, label, style = '') => `<a class="btn ${style}" href="${esc(href)}" target="_blank" rel="noopener" data-key="${esc(label + href)}">${label}</a>`;
+    const link = (href, label, style = '', extra = '') => `<a class="btn ${style}" ${extra} href="${esc(href)}" target="_blank" rel="noopener" data-key="${esc(label + href)}">${label}</a>`;
     function fixActs(run) {
       const job = run.bad;
       if (!job) return '';
       const fix = job.fix, dev = job.branch === 'dev' && (job.kind === 'releases' || [job.kind, job.groupKind].includes('dev-train')) || nightly(job.branch), note = state.notes.get(job.id);
       const thread = !dev ? '' : fix?.status === 'started' ? (fix.link ? link(fix.link, 'Open fix thread', 'main') : `<span>Started: ${esc(fix.title)}</span>`) : button('fix-thread', job.id, fix ? 'Starting…' : 'Start fix thread', 'main', fix ? 'disabled' : '');
       return thread + button('copy-prompt', job.id, 'Copy prompt', dev ? '' : 'main') + (note ? `<span class="note" role="status">${esc(note)}</span>` : '');
+    }
+
+    // Looking at a version. One page is built here, the other by Cloudflare, and either can be a commit behind.
+    const HTTPS = 'title="https, so the microphone and offline use work here too"';
+    const views = branch => (branch.preview ? link(branch.preview.url, 'Preview') : '') + (branch.cloud?.url ? link(branch.cloud.url, 'Cloudflare', '', HTTPS) : '');
+    function sayChecks(sha, runs) {
+      // The newest of each kind, so that a quick pass does not hide that smart failed.
+      const own = runs.filter(run => run.sha === sha && !['preview', 'releases'].includes(run.kind) && run.status !== 'cancelled').filter((run, i, all) => all.findIndex(item => item.kind === run.kind) === i);
+      const run = own.find(item => item.live) ?? own.find(item => item.status === 'failed') ?? own[0];
+      if (!run) return 'not checked';
+      const name = run.name.toLowerCase();
+      return `${esc(name)} check <span class="${tone(run)}">${run.live ? (run.status === 'queued' ? 'waiting' : run.failed ? 'running, with failures' : 'still running') : run.status}</span>`;
+    }
+    function drawViews(branch) {
+      const { preview: here, cloud } = branch, code = sha => `<code>${esc(short(sha))}</code>`, words = [];
+      const shown = here?.status === 'ready' ? here.sha : null;
+      if (shown && cloud?.sha === shown) words.push(`Both previews show ${code(shown)}, ${sayChecks(shown, branch.runs)}.`);
+      else {
+        if (shown) words.push(`Preview shows ${code(shown)}, ${sayChecks(shown, branch.runs)}.`);
+        if (cloud?.url) words.push(`Cloudflare shows ${code(cloud.sha)}, ${sayChecks(cloud.sha, branch.runs)}.`);
+      }
+      if (here?.build === 'failed') words.push(`<span class="bad">${code(here.wanted)} did not build here.</span> <a href="/api/previews/${esc(here.slug)}/log" target="_blank" rel="noopener">Build log</a>.`);
+      else if (here && (here.build || here.status !== 'ready')) words.push(`<span class="busy">Building ${here.wanted || here.sha ? code(here.wanted || here.sha) : 'the preview'} here.</span>`);
+      if (cloud?.build) words.push(cloud.build === 'failed' ? `<span class="bad">Cloudflare did not build ${code(cloud.wanted)}.</span>` : `<span class="busy">Cloudflare is building ${code(cloud.wanted)}.</span>`);
+      return words.length ? `<p class="views">${words.join(' ')}</p>` : '';
+    }
+    /** Links to exactly this version, as long as a preview still shows it. */
+    function viewsOf(run) {
+      const at = list => list.find(item => (item.branch || item.slug) === run.branch && item.sha && item.sha === run.sha && item.status !== 'building');
+      return views({ preview: at(state.previews), cloud: at(state.cloudflare) });
     }
 
     // Drawing. Only what changed is replaced, and focus and scrolling stay where they were.
@@ -365,7 +399,7 @@
         ${run.failures.length ? `<ul class="checks">${run.failures.map(name => `<li>${sayCheck(name)}</li>`).join('')}</ul>` : ''}
         ${run.unsteady.length ? `<p>Unsteady, passed on the second try: ${run.unsteady.map(sayCheck).join(', ')}.</p>` : ''}
         <div class="acts">${fixActs(run)}
-          ${run.preview ? link(run.preview, 'Open preview') : ''}
+          ${viewsOf(run)}
           ${jobs.map(job => button('log', job.id, state.showLog.has(job.id) ? 'Hide log' : jobs.length > 1 ? `${PARTS[job.leg] ?? 'Part'} log` : 'Log')).join('')}
           ${run.live ? button('cancel', run.id, 'Stop') : button('rerun', run.id, 'Run again') + button('fresh', run.id, 'From scratch', 'plain')}
         </div>
@@ -389,7 +423,8 @@
       const { done } = branch, shown = done && state.open.has(done.id);
       const what = done?.status === 'failed' && runs.includes(done) ? button('open', done.id, shown ? 'Hide what failed' : 'See what failed', '', `aria-expanded="${shown}"`) : '';
       return `<article class="branch"><div class="who"><h3>${esc(branch.name)}</h3><p class="says">${line}${merge}</p></div>
-        <div class="strung"><div class="string">${beads.map(run => bead(run)).join('')}</div><div class="row-acts">${what}${branch.preview ? link(branch.preview, 'Preview') : ''}</div></div>
+        <div class="strung"><div class="string">${beads.map(run => bead(run)).join('')}</div><div class="row-acts">${what}${views(branch)}</div></div>
+        ${drawViews(branch)}
         ${opened.map(drawRun).join('')}</article>`;
     }
     const drawLine = run => `<article class="run"><button type="button" class="line" data-act="open" data-id="${esc(run.id)}" data-key="line ${esc(run.id)}" aria-expanded="${state.open.has(run.id)}">
@@ -420,7 +455,7 @@
       else if (green) {
         const [words, buttons] = drawRelease();
         look = 'good'; title = 'dev is good'; text += words;
-        acts = buttons + (green.previewUrl ? link(green.previewUrl, 'Open preview') : '');
+        acts = buttons + viewsOf({ branch: 'dev', sha: green.sha });
       }
       $('word').className = 'word ' + look;
       paint($('headline'), [['word', `<div><h1>${title}</h1><p>${text}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`]]);
@@ -619,7 +654,7 @@
     live.addEventListener('open', () => { $('conn').textContent = 'Live'; });
     live.addEventListener('error', () => { $('conn').textContent = 'The daemon is not answering. Trying again…'; });
     on('snapshot', async snap => {
-      Object.assign(state, { green: snap.lastGreenDev, release: snap.release, stumbling: snap.stumbling || [], workers: snap.workers || [], previews: snap.previews || [], jobs: new Map() });
+      Object.assign(state, { green: snap.lastGreenDev, release: snap.release, stumbling: snap.stumbling || [], workers: snap.workers || [], previews: snap.previews || [], cloudflare: snap.cloudflare || [], jobs: new Map() });
       (snap.recentJobs || []).forEach(keep);
       // The snapshot has the newest only. The rest is history to look back on.
       try { for (const job of (await (await fetch('/api/jobs?limit=500')).json()).jobs) if (!state.jobs.has(job.id)) keep(job); } catch { /* The newest are enough. */ }
@@ -631,6 +666,7 @@
     on('worker:updated', worker => { const i = state.workers.findIndex(item => item.id === worker.id); if (i < 0) state.workers.push(worker); else state.workers[i] = worker; });
     on('preview:updated', item => { state.previews = swap(state.previews, item, 'slug'); });
     on('preview:evicted', item => { state.previews = state.previews.filter(other => other.slug !== item.slug); });
+    on('cloudflare:updated', item => { state.cloudflare = swap(state.cloudflare, item, 'branch'); });
     on('stumbling:updated', items => { state.stumbling = items; });
     on('green-dev:updated', green => { state.green = green; });
     on('release:updated', release => { state.release = release; });

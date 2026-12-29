@@ -338,10 +338,12 @@ export function createDefaultRunner({
   previewHub,
   ghStatus = false,
   passing = false,
+  previewLane = false,
 } = {}) {
-  // A quick check that passes a longer job has a folder of its own.
-  const worktreeDir = join(home, passing ? 'worktree-passing' : 'worktree');
-  const depsFile = join(home, passing ? 'worktree-passing-deps.json' : 'worktree-deps.json');
+  // What runs beside a longer job has a folder of its own.
+  const folder = passing ? 'worktree-passing' : previewLane ? 'worktree-preview' : 'worktree';
+  const worktreeDir = join(home, folder);
+  const depsFile = join(home, `${folder}-deps.json`);
   const logsDir = join(home, 'logs');
   const artifactsRoot = join(home, 'artifacts');
   const ghRepoSlug = ghStatus ? detectGithubRepoSlug(repoPath) : null;
@@ -444,6 +446,8 @@ export function createDefaultRunner({
     const hostedDir = join(worktreeDir, 'dist/hosted');
     if (!existsSync(join(hostedDir, 'index.html'))) return null;
     if (!previewHub) return null;
+    const shown = previewHub.get(job.slug);
+    if (shown?.status === 'ready' && shown.sha === sha) return shown;
     appendLog(logFile, `Publishing live preview for ${job.slug}`);
     return previewHub.publish(job.slug, hostedDir, {
       branch: job.branch || job.slug,
@@ -529,7 +533,9 @@ export function createDefaultRunner({
       let cancelled = false;
 
       if (job.kind === 'preview') {
-        const res = await step('building', 'npm', ['run', 'build:official']);
+        // Checks that measure time may be running. Leave them most of the processor.
+        if (previewLane) env.GOMAXPROCS = '4';
+        const res = await step('building', ...(previewLane ? ['nice', ['-n', '19', 'npm', 'run', 'build:official']] : ['npm', ['run', 'build:official']]));
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = 'Official build failed';
         else if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
