@@ -65,10 +65,14 @@ try {
   await shot(p, 'empty');
   if (!community) {
     await click(p, 'Board menu');
-    for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByRole('checkbox', { name: id, exact: true }).check();
+    for (const id of ['Trooper', 'Daisy', 'Ollie', 'Squirrels']) await p.getByRole('checkbox', { name: id, exact: true }).check();
     await p.keyboard.press('Escape');
-    for (const id of ['Trooper', 'Daisy'])
+    for (const id of ['Trooper', 'Daisy', 'Squirrels'])
       assert.equal(await button(p, id).locator('.uno').getAttribute('data-pose'), 'idle', id + ' is alive on arrival');
+    const pair = button(p, 'Squirrels');
+    assert.equal(await pair.locator('[data-squirrel]').count(), 2);
+    await pair.tap();
+    await pair.locator('svg[data-pair-act=highFive] .treat').waitFor();
     await button(p, 'Percy').tap();
     await p.waitForTimeout(780);
     await shot(p, 'friends');

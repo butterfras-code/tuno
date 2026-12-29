@@ -50,10 +50,10 @@ export function metronome(beat = uno) {
     (t) => {
       const moving = !reduced.matches && (t - tapped < TAP || t - turned < GLANCE || lids.moving(t));
       // Always draw the last frame, however soon it comes, or he stops just short of his resting place.
-      if (!moving || t - drawn > 14) draw(t);
+      if (!moving || t - drawn > (beat.frameGap ?? 14)) draw(t);
       return moving;
     },
-    15,
+    beat.frameGap ?? 15,
   );
   return {
     root: art.root,

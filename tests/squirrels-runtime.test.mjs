@@ -6,7 +6,7 @@ import { companions } from '../src/official/shared/ui/storybook/companions.ts';
 import { beats } from '../src/official/shared/ui/storybook/beats.ts';
 import { pack } from '../src/official/shared/ui/classic-pack/index.ts';
 import { chestBump, pulseOptions } from '../src/official/shared/ui/squirrel-performer.ts';
-import { durations } from '../src/official/shared/ui/squirrels/index.js';
+import { anchors, durations } from '../src/official/shared/ui/squirrels/index.js';
 import { drawings, run } from './story-drawing.mjs';
 
 test('Squirrels share one set of gestures and never join the Yard Guard pack', () => {
@@ -51,7 +51,9 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
     assert.equal(caught.flight, 1);
     assert.equal(caught.pose.act, 'highFive');
     assert.equal(caught.pose.time, preview.at(750).pose.time);
-    assert.match(draw(caught.pose), /class="treat" display="inline"/);
+    const { steph, carl } = anchors({ family, act: 'highFive', time: caught.pose.time });
+    const center = steph.far.map((v,i) => (v + carl.far[i]) / 2);
+    assert.ok(draw(caught.pose).includes(`class="treat" display="inline" transform="translate(${center.join(' ')})`));
     assert.match(draw(preview.at(750).pose), /class="treat" display="none"/);
     assert.match(draw(score.at(score.end).pose), /class="treat" display="none"/);
     const interrupted = score.at(220).pose;
@@ -67,10 +69,12 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
   test(`${family}: pulse comes from the beat clock and edge mode stays quiet`, () => {
     const pulse = { playing: true, mode: 'bounce', index: 3, accent: 1, fraction: 0 };
     const down = beat(pulse);
-    assert.deepEqual(pulseOptions(pulse), { act: 'beat', mode: 'bounce', index: 3, fraction: 0, accent: 1, tap: 0, look: 0 });
+    assert.deepEqual(pulseOptions(pulse), { act: 'beat', still: false, mode: 'bounce', index: 3, fraction: 0, accent: 1, tap: 0, look: 0 });
     assert.deepEqual(pulseOptions({ ...pulse, mode: 'sides', fraction: .5, tap: .75 }),
-      { act: 'beat', mode: 'sides', index: 3, fraction: .5, accent: 1, tap: .75, look: 0 });
+      { act: 'beat', still: false, mode: 'sides', index: 3, fraction: .5, accent: 1, tap: .75, look: 0 });
     assert.equal(down, beat(pulse));
+    const quiet = pulseOptions({ ...pulse, still: true, tap: .8, look: .5 });
+    assert.deepEqual(quiet, { act: 'beat', still: true, mode: 'bounce', index: 3, fraction: 0, accent: 1, tap: 0, look: 0 });
     const edges = { ...pulse, mode: 'edges', still: true };
     assert.equal(beat(edges), beat({ ...edges, tap: .7, fraction: .5, index: 5 }));
     assert.notEqual(beat({ tap: .7 }), beat());
@@ -84,6 +88,7 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
     const film = chestBump(family);
     const seen = drawings();
     run(seen, 'chest bump', film.LENGTH, film.draw);
+    assert.match(film.draw(950 + durations.chestBump / 2), /data-drawing="[^"]+\/bump"/);
     assert.match(film.draw(950 + durations.chestBump / 2), /data-pair-act="chestBump"/);
     assert.equal(film.draw(0, undefined, true), film.draw(2000, undefined, true));
     for (const who of ['steph', 'carl']) assert.match(film.draw(0, undefined, true), new RegExp(`data-squirrel="${who}"`));

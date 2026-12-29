@@ -6,7 +6,7 @@ import { TUNER_ACCURACIES } from '../src/music/tool-options.ts';
 
 // The small tuner in Tone must agree with the Tuner and stay clear of its neighbors at every size.
 const host = await hostBuild(), browser = await { chromium, firefox }[process.env.TUNO_BROWSER || 'chromium'].launch();
-const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'];
 const open = (page, name) => page.locator('.practice-navigation').getByRole('link', { name, exact: true }).click();
 
 const look = page => page.evaluate(async () => {

@@ -167,7 +167,7 @@ function toast(filmstrip: Toast): Act {
     const scale = Math.min(node.clientWidth / box.width, node.clientHeight / box.height);
     art.draw(draw(reduced.matches ? held : t, scale ? innerWidth / 2 / scale : undefined, reduced.matches));
     return !reduced.matches && t < length;
-  });
+  }, filmstrip.frameGap);
   return {
     node,
     duration: reduced.matches ? 5000 : length + 300,

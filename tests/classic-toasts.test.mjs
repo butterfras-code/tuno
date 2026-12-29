@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { toasts } from '../src/official/shared/ui/classic-pack/toasts/index.ts';
+test('each practice buddy has a Classic super toast', () =>
+  assert.deepEqual(Object.keys(toasts), ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels']));
+
 const tags = /<[a-zA-Z][^>]*>[^<]*(?:<\/[^<]*)*/g;
 const shape = (tag) => tag.replace(/(?<! id)="[^"]*"/g, '').replace(/>[^<]+/g, '>');
 const drawing = (svg) => svg.match(/^\s*<svg[^>]* data-drawing="([^"]+)"/)?.[1];
