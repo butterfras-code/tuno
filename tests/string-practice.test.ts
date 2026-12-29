@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { fingeringFor } from '../src/apps/tunotes/domain/fingering.ts';
-import { onString, placementCorrection, StringCoach } from '../src/apps/tunotes/domain/string-practice.ts';
+import { exercisePlacements, onString, placementCorrection, StringCoach } from '../src/apps/tunotes/domain/string-practice.ts';
 import { stringFingerings } from '../src/apps/tunotes/domain/string-fingering.ts';
 import { stringRange } from '../src/apps/tunotes/domain/tug-range.ts';
 import { sequenceProblem, targetChoices } from '../src/apps/tunotes/domain/playability.ts';
@@ -50,10 +50,6 @@ test('one cue per question, with no recorded miss or extra time, in Practice and
     assert.equal(session.attempts, 1); assert.equal(session.correct, 0);
     assert.ok(coach.correction({ session: session.session, prompt: session.prompt + 1 }, violin, f, 'D:2'));
   }
-  const tally = new RoundTally();
-  tally.placement('Low 2 on D'); tally.placement('Low 2 on D');
-  assert.equal(tally.placements.get('Low 2 on D'), 2);
-  assert.equal(tally.notes.size, 0);
 });
 
 test('a scored miss in Correct Only retains the question, a new repeated note earns a fresh cue', () => {
@@ -73,4 +69,57 @@ test('a scored miss in Correct Only retains the question, a new repeated note ea
   assert.equal(session.correct, 1);
   assert.deepEqual(session.pitch, f);
   assert.ok(cue());
+});
+
+test('range-wide hints include altered choices on the focused string, independent of question order', () => {
+  const pool = ['E4','F4','G#4'].map(p => parsePitch(p));
+  assert.deepEqual(exercisePlacements(violin, pool, 'D'), ['2-', '3+', '4-']);
+  assert.deepEqual(exercisePlacements(violin, [parsePitch('Eb4')], 'D'), ['1-']);
+  assert.deepEqual(exercisePlacements(violin, [parsePitch('Eb4')], 'G'), ['4+']);
+  assert.deepEqual(exercisePlacements(violin, [parsePitch('E4'),parsePitch('G4')]), []);
+  assert.deepEqual(exercisePlacements(fingeringFor('double-bass')!, [parsePitch('Eb3')]), []);
+});
+
+test('P12 separates attack evidence from accuracy, including a successful alternate after a cue', () => {
+  const tally = new RoundTally(), coach = new StringCoach();
+  const play = (prompt: number, pitch: string, code: string) =>
+    coach.correction({session: 1, prompt}, violin, parsePitch(pitch), code, evidence => tally.stringAttack(evidence));
+  play(1,'F4','G:2'); // F4 cannot be played on G.
+  play(2,'F4','D:1');
+  assert.ok(play(3,'F4','D:2'));
+  assert.equal(play(3,'F4','D:2-'), undefined);
+  assert.deepEqual(tally.placementDetails(), []);
+  assert.ok(play(4,'F4','D:2'));
+  assert.equal(play(4,'F4','D:2'), undefined);
+  play(4,'F4','D:2-'); // Correct Only later success is not the coached retry.
+  assert.ok(play(5,'G#4','D:3'));
+  play(5,'G#4','D:4-');
+  assert.deepEqual(Object.fromEntries(tally.stringAttacks), {
+    'wrong-string': 1, 'wrong-finger': 1, 'wrong-placement': 4, correct: 2, alternate: 1,
+  });
+  assert.equal(tally.placements.get('Low 2 on D'), 2);
+  assert.equal(tally.corrections.get('Low 2 on D'), 1);
+  assert.equal(tally.corrections.get('High 3 on D'), 1);
+  assert.deepEqual(tally.placementDetails(), [['Low 2 on D', '2 reminders. You found the note once on the next try.']]);
+  assert.equal(tally.notes.size, 0);
+  assert.equal(tally.modes.size, 0);
+});
+
+test('B03 a new prompt or session cannot inherit credit for correcting the previous one', () => {
+  const tally = new RoundTally(), coach = new StringCoach();
+  for (const [session,prompt,code] of [[1,1,'D:2'], [1,2,'D:2-'], [1,3,'D:2'], [2,3,'D:2-']] as const)
+    coach.correction({session,prompt},violin,f,code,evidence => tally.stringAttack(evidence));
+  assert.equal(tally.placements.get('Low 2 on D'), 2);
+  assert.equal(tally.corrections.size, 0);
+});
+
+test('B03 Auto Every keeps the visible and lookahead reminders distinct even on a repeated pitch', () => {
+  const tally = new RoundTally(), coach = new StringCoach();
+  const play = (prompt: number, code: string) =>
+    coach.correction({ session: 1, prompt }, violin, f, code, evidence => tally.stringAttack(evidence));
+  assert.ok(play(1,'D:2'));
+  assert.ok(play(2,'D:2'));
+  assert.equal(play(1,'D:2-'), undefined);
+  assert.equal(play(2,'D:2-'), undefined);
+  assert.equal(tally.corrections.get('Low 2 on D'), 2);
 });

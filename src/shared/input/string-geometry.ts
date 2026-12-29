@@ -1,7 +1,10 @@
+import { readHand } from './hand-reading.ts';
+import { stringSpace, type Area } from './string-space.ts';
 import type { HandChart } from './fingering-layout.ts';
 import { readFit, saveFit, type Bounds, type Fit, type Point } from './hand-geometry.ts';
 
-export type StringGrip = Record<'fingers' | 'strings', Fit>;
+type StringFit = Fit & { points?: Point[]; viewport?: Point };
+export type StringGrip = Record<'fingers' | 'strings', StringFit>;
 
 // Keep the old four-finger hand intact. A single row of pads cannot describe
 // the two independent reaches, and neither should inherit a brass arrangement.
@@ -17,10 +20,16 @@ export function defaultGrip(b: Bounds): StringGrip {
 }
 export function readGrip(chart: HandChart, b: Bounds): StringGrip {
   const base = defaultGrip(b);
-  return {
-    fingers: readFit(part(chart, 'fingers'), b) ?? base.fingers,
-    strings: readFit(part(chart, 'strings'), b) ?? base.strings,
-  };
+  function read(hand: keyof StringGrip) {
+    const fit: StringFit | undefined = readFit(part(chart, hand),b);
+    if (!fit) return base[hand];
+    if (fit.points === undefined) return fit;
+    const valid = (p: unknown): p is Point => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+    if (!valid(fit.viewport) || fit.viewport.some(v => v <= 0) ||
+        !Array.isArray(fit.points) || fit.points.length !== 4 || !fit.points.every(valid)) return base[hand];
+    return fit;
+  }
+  return { fingers:read('fingers'), strings:read('strings') };
 }
 export function saveGrip(chart: HandChart, b: Bounds, grip: StringGrip) {
   saveFit(part(chart, 'fingers'), b, grip.fingers);
@@ -29,22 +38,44 @@ export function saveGrip(chart: HandChart, b: Bounds, grip: StringGrip) {
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const gap = 4, inset = 8;
-/** A print is independent of contact order. Keep the natural stagger and
- * spacing in the existing hand-fit format, in units of average pitch. */
-export function measureStringHand(b: Bounds, hand: keyof StringGrip, points: readonly Point[]): Fit | undefined {
+function center(points: Point[]): Point {
+  return [points.reduce((sum,p) => sum+p[0],0)/4,points.reduce((sum,p) => sum+p[1],0)/4];
+}
+
+/** Keep the measured shape in CSS pixels. On resize, move the center with
+ * the viewport without stretching the student's fingers apart. */
+function restored(b: Bounds, fit: StringFit, scale = 1, along = fit.along, reach = fit.reach) {
+  const [x,y] = center(fit.points!);
+  const dx = b.width === fit.viewport![0] && along === fit.along ? x : b.width*along/100;
+  const dy = b.height === fit.viewport![1] && reach === fit.reach ? y : b.height*reach/100;
+  return fit.points!.map(([u,v]): Point => [dx+(u-x)*scale,dy+(v-y)*scale]);
+}
+
+export function adjustStringHand(b: Bounds, _hand: keyof StringGrip, fit: StringFit, values: Partial<StringFit>): StringFit {
+  const changed = {...fit,...values};
+  if (!fit.points) {
+    if (values.along !== undefined) delete changed.at;
+    return changed;
+  }
+  changed.points = restored(b,fit,changed.pitch/fit.pitch,changed.along,changed.reach);
+  changed.viewport = [b.width,b.height];
+  return changed;
+}
+
+/** Read finger order independently of contact order, including a palm-down
+ * typing posture. The editor can reverse this guess without moving a pad. */
+export function measureStringHand(b: Bounds, hand: keyof StringGrip, points: readonly Point[]): StringFit | undefined {
+  if (points.length !== 4 || points.some(([x,y]) => !Number.isFinite(x+y))) return;
+  const separation = Math.min(...points.flatMap(([x,y],i) => points.slice(i+1).map(([u,v]) => Math.hypot(x-u,y-v))));
+  if (separation < 16) return;
   const fingers = hand === 'fingers';
-  const spots = points.map(([x,y]): Point => fingers ? [y, b.width-b.safe.right-x] : [x, b.height-b.safe.bottom-y])
-    .sort((a,b) => a[0]-b[0]);
-  if (spots.length !== 4 || spots.some(([u,v]) => !Number.isFinite(u+v))) return;
-  const gaps = spots.slice(1).map(([u],i) => u-spots[i]![0]);
-  const closest = Math.min(...gaps);
-  if (closest < 24) return;
-  const size = clamp(Math.min(closest-gap,2*Math.min(...spots.map(p => p[1]))-4),48,68), pitch = clamp((spots[3]![0]-spots[0]![0])/3,52,124);
-  const length = fingers ? b.height : b.width, middle = (spots[0]![0]+spots[3]![0])/2;
-  const near = Math.min(...spots.map(p => p[1]));
-  return { edge: fingers ? 'right' : 'bottom', flip: false, size, pitch, reach: clamp(near-size/2,0,110),
-    at: { middle, length }, along: clamp(middle/length*100,0,100),
-    shape: spots.map(([u,v]) => [(u-middle)/pitch,(v-near)/pitch]) };
+  const {order} = readHand(points.map(([x,y]) => ({x,y})),b,fingers ? 'left' : 'right',undefined,true);
+  const sorted = order.map(i => points[i]!);
+  const [x,y] = center(sorted);
+  const pitch = sorted.slice(1).reduce((sum,[u,v],i) => sum+Math.hypot(u-sorted[i]![0],v-sorted[i]![1]),0)/3;
+  return {edge:fingers ? 'right' : 'bottom', flip:false, size:clamp(Math.floor(separation-gap),48,68),
+    pitch:clamp(pitch,52,124), along:clamp(x/b.width*100,0,100), reach:clamp(y/b.height*100,0,100),
+    points:sorted, viewport:[b.width,b.height]};
 }
 
 function strip(fit: Fit, length: number, ceiling: number, start: number, extent: number) {
@@ -66,7 +97,7 @@ function strip(fit: Fit, length: number, ceiling: number, start: number, extent:
 
 /** The staff shares the height of the stopping hand. Only the string
  * attacks and the toolbar below the staff need a bottom reservation. */
-export function stringLayout(b: Bounds, grip: StringGrip) {
+function edgeLayout(b: Bounds, grip: StringGrip) {
   const { width, height, safe } = b;
   const side = width > height && width >= 660;
   const edge = side ? 'right' : 'bottom';
@@ -99,6 +130,39 @@ export function stringLayout(b: Bounds, grip: StringGrip) {
   const depth = Math.ceil(side ? width-left : Math.max(height-actions.top+gap, Math.min(height*.2,180)));
   return { edge, depth, rail, floor, rightInset: side ? 0 : Math.ceil(width-rail), actions,
     fingers: { ...fingers, reach: fingerGap }, strings: { ...strings, reach: stringGap }, stop, attack } as const;
+}
+
+type Layout = Omit<NonNullable<ReturnType<typeof edgeLayout>>,keyof StringGrip> &
+  Record<keyof StringGrip,Pick<Fit,'size'|'pitch'|'reach'>> & {reading?: Area; adjustment?: string};
+
+/** Saved edge fits and automatic hands keep their original geometry. Once a
+ * hand is measured, the screen fits around both sets of absolute centers. */
+export function stringLayout(b: Bounds, grip: StringGrip): Layout | undefined {
+  const {fingers,strings} = grip;
+  if (!fingers.points && !strings.points && !fingers.flip && !strings.flip) return edgeLayout(b,grip);
+  // Use the untouched automatic group as a suggestion until it is measured.
+  // The other hand's X/Y percentages must not shift this suggestion.
+  const automatic = defaultGrip(b);
+  const edges = edgeLayout(b,{
+    fingers:fingers.points ? automatic.fingers : {...fingers,flip:false},
+    strings:strings.points ? automatic.strings : {...strings,flip:false},
+  });
+  if (!edges && (!fingers.points || !strings.points)) return;
+  const raw = [
+    ...(fingers.points ? restored(b,fingers) : ['1','2','3','4'].map(edges!.stop)),
+    ...(strings.points ? restored(b,strings) : [0,1,2,3].map(edges!.attack)),
+  ];
+  const layout = stringSpace(b,raw,fingers.size,strings.size,!fingers.points);
+  if (!layout) return edges && { ...edges, adjustment:'Try a larger window to fit both hands and the music.' };
+  const { reading, actions, adjustment, points } = layout;
+  // Reverse labels only after settling, so a correction never shifts a target.
+  return { edge:'bottom', reading, actions, adjustment, rail:b.width, floor:b.height,
+    depth:b.height-reading.top-reading.height, rightInset:b.width-reading.left-reading.width,
+    fingers:{size:layout.fingerSize, pitch:fingers.pitch, reach:fingers.reach},
+    strings:{size:layout.stringSize, pitch:strings.pitch, reach:strings.reach},
+    stop:n => points[fingers.flip ? 4-Number(n[0]) : Number(n[0])-1]!,
+    attack:i => points[strings.flip ? 7-i : i+4]!,
+  };
 }
 
 /** Split the interval at its midpoint. Keep the middle half of each finger's

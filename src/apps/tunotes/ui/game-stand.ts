@@ -1,3 +1,4 @@
+import { stringRegion } from './string-region.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
 import { el } from '../../../shared/ui/components.ts';
 import type { noteEntry } from './note-entry.ts';
@@ -16,6 +17,7 @@ export function gameStand(play: HTMLElement, entry: Pick<ReturnType<typeof noteE
     if (!home) return;
     entry.dock();
     home.classList.remove('game-stand');
+    stringRegion(home);
     for (const name of ['fold','wide','slim']) home.removeAttribute('data-'+name);
     for (const edge of ['bottom','left','right']) home.style.removeProperty('--reserve-'+edge);
     home.style.removeProperty('--stand-top');
@@ -34,9 +36,12 @@ export function gameStand(play: HTMLElement, entry: Pick<ReturnType<typeof noteE
     if (!hand) return leave();
     if (!home) { home = here; home.classList.add('game-stand'); scrollTo(0,0); }
     home.style.setProperty('--stand-top',home.offsetTop+'px');
+    const region = 'reading' in hand ? hand.reading : undefined;
+    stringRegion(home, region);
+    home.style.setProperty('--reserve-top',region ? (region.top-home.offsetTop)+'px' : '0px');
     const rightInset = 'rightInset' in hand ? hand.rightInset : 0;
-    for (const edge of ['bottom','left','right'] as const) home.style.setProperty('--reserve-'+edge,(hand.edge === edge ? hand.depth : edge === 'right' ? rightInset : 0)+'px');
-    const w = width-(hand.edge === 'bottom' ? safe.left+Math.max(safe.right,rightInset) : hand.depth), h = height-home.offsetTop-(hand.edge === 'bottom' ? hand.depth : safe.bottom);
+    for (const edge of ['bottom','left','right'] as const) home.style.setProperty('--reserve-'+edge,(region && edge === 'left' ? region.left : hand.edge === edge ? hand.depth : edge === 'right' ? rightInset : 0)+'px');
+    const w = region?.width ?? width-(hand.edge === 'bottom' ? safe.left+Math.max(safe.right,rightInset) : hand.depth), h = region?.height ?? height-home.offsetTop-(hand.edge === 'bottom' ? hand.depth : safe.bottom);
     home.toggleAttribute('data-fold',small || h < 560);
     home.toggleAttribute('data-wide',w >= 440 && w > h*1.15);
     home.toggleAttribute('data-slim',w < 300);

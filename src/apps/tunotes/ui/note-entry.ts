@@ -1,5 +1,5 @@
 import { placementKey, stringKeys } from '../../../shared/input/string-input.ts';
-import { onString, placementName, StringCoach } from '../domain/string-practice.ts';
+import { exercisePlacements, onString, placementName, positionName, StringCoach, type StringEvidence } from '../domain/string-practice.ts';
 import { trombone, type SlideLayouts } from './trombone.ts';
 import { inputInstruments, practiceInstruments, decodeInput, instrumentAvailability, type InputMode } from '../domain/input.ts';
 import { movableReady, referenceDo, degreeAnswer, pitchSyllable, degreeOf, type DoSystem } from '../domain/solfege.ts';
@@ -70,11 +70,11 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
   question?: () => readonly SpelledPitch[];
   beforeFit?: () => () => void;
   onMethodChange?: () => void;
-  onPlacementCue?: (label: string) => void;
+  onStringAttack?: (evidence: StringEvidence) => void;
   /** Correct Only and Yard Guard can re-open the same question after scoring a miss. */
   retainedQuestion?: () => number | undefined;
   /** An unanswered Auto Every note has priority during the lookahead window. */
-  priorityPitch?: () => SpelledPitch | undefined;
+  priorityQuestion?: () => { pitch: SpelledPitch; token: PromptToken } | undefined;
   guidance: () => boolean;
   showKeySignature: () => boolean | undefined;
   disableGuidance: () => void;
@@ -264,21 +264,22 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     submit(code, token, action) {
       const pitch = options.currentPitch?.();
       if (pitch && configuration?.placements && configuration.strings) {
-        const priority = options.priorityPitch?.();
-        const matchesCurrent = priority && configuration.pitches[chromatic(priority)]?.includes(code);
-        const question = options.retainedQuestion?.() ?? token.prompt;
-        const target = !matchesCurrent && coach.correction({ session: token.session, prompt: question }, configuration, pitch, code);
+        const priority = options.priorityQuestion?.();
+        // A correct attack for the still-visible note belongs to it, including a successful retry.
+        const current = priority && configuration.pitches[chromatic(priority.pitch)]?.includes(code) ? priority : undefined;
+        const question = current?.token ?? { session: token.session, prompt: options.retainedQuestion?.() ?? token.prompt };
+        const target = coach.correction(question, configuration, current?.pitch ?? pitch, code, options.onStringAttack);
         if (target) {
           const key = placementKey(target.placement).toUpperCase();
           const attack = stringKeys[configuration.strings.indexOf(target.string)]!.toUpperCase();
-          const position = target.position ? (target.position === 'half' ? 'Half' : 'First') + ' position. ' : '';
+          const position = positionName(target);
           correction.hidden = false;
           const verb = action === 'sticky' ? 'Select ' : 'Hold ';
           const label = placementName(target.placement);
-          const spot = (target.placement.endsWith('-') ? 'above ' : target.placement.endsWith('+') ? 'below ' : '') + target.finger;
+          const direction = target.placement.length > 1 && hand.stringDirection(target.placement);
+          const spot = (direction ? direction + ' ' : '') + target.finger;
           correction.textContent = position + (action === 'keys' ? label + ' (' + key + '), then ' + target.string + ' (' + attack + ').'
             : label + '. ' + verb + spot + ', tap ' + target.string + '.');
-          options.onPlacementCue?.(position + placementName(target.placement) + ' on ' + target.string);
           return;
         }
       }
@@ -407,7 +408,8 @@ export function noteEntry(accept: (answer: NoteAnswer, token: PromptToken) => vo
     const config = availability ? availability.chart : undefined;
     supported = Boolean(availability && config && !availability.disabled);
     configuration = config; hand.configure(config?.instrument === 'trombone' ? undefined : config);
-    if (hand.stringActions) {
+    if (config && hand.stringActions) {
+      hand.stringExercise(exercisePlacements(config, chosenRange(preset).pool, focused()));
       if (correction.parentElement !== hand.stringActions) hand.stringActions.append(focusLabel, correction);
       focusLabel.hidden = !focused();
       focusLabel.textContent = focused() ? focused() + ' string practice' : '';
