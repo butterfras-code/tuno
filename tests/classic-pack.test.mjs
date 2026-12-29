@@ -34,13 +34,21 @@ for (const [id, { companion: buddy, beat, guard }] of Object.entries(pack)) {
     assert.deepEqual(seen.names(), ['classic', 'classic-beat', 'classic-guard'].map((scene) => `${name}/${scene}`));
   });
   if (id === 'Squirrels') test('both Classic tails keep time while the heads stay still', () => {
-    const tails = (mode, index, fraction) => [...beat({ playing: true, still: true, mode, index, fraction })
-      .matchAll(/data-part="tail"><clipPath[^>]+><path[^>]+ d="([^"]+)"/g)].map(m => m[1]);
+    const frame = (mode, index, fraction) => {
+      const svg = beat({ playing: true, still: true, mode, index, fraction });
+      return {
+        tails: [...svg.matchAll(/data-part="tail"><path[^>]* d="([^"]+)"/g)].map(m => m[1]),
+        heads: [...svg.matchAll(/data-part="head" transform="([^"]+)"/g)].map(m => m[1]),
+      };
+    };
     for (const mode of ['sides', 'bounce']) {
-      const floor = tails(mode, 0, 0), lift = tails(mode, 0, .5);
-      assert.equal(floor.length, 2);
-      for (const i of [0, 1]) assert.notEqual(floor[i], lift[i]);
-      assert.deepEqual(tails(mode, 2, 0), floor);
+      const floor = frame(mode, 0, 0), lift = frame(mode, 0, .5);
+      assert.equal(floor.tails.length, 2);
+      assert.equal(lift.tails.length, 2);
+      assert.equal(floor.heads.length, 2);
+      assert.deepEqual(lift.heads, floor.heads);
+      for (const i of [0, 1]) assert.notEqual(floor.tails[i], lift.tails[i]);
+      assert.deepEqual(frame(mode, 2, 0), floor);
     }
   });
   else test(`${id} shows the beat with the tail alone`, () => {
