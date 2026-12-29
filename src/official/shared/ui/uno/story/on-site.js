@@ -22,7 +22,7 @@ export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => 
   };
   // Rhythm Craft finds his parts by these labels. Standing up to celebrate is a new drawing, which needs them again.
   const art = actor(foreman({ tool, helmet }), ({ part }) => {
-    for (const name of ['head', 'eyes', 'eyeset-near', 'eyeset-far']) part(name)?.classList.add('rcb-' + name.replace(/set-.*/, 's'));
+    for (const name of ['head', 'eyes', 'eyeset-near', 'eyeset-far', 'eye-near', 'eye-far']) part(name)?.classList.add('rcb-' + name.replace(/^(?:eyeset|eye)-.*/, 'eyes'));
     for (const name of ['hat', 'tool']) part(name).classList.add('rcb-' + name + '-mount');
   });
   function draw(now) {

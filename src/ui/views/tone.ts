@@ -1,4 +1,4 @@
-import { buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { buddyForm, buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { portrait } from '../../official/shared/ui/buddies.ts';
 import { pianoKeyboard } from '../../shared/input/piano-keyboard.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
@@ -27,13 +27,14 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   const miniReadout = el('div', 'mini-readout');
   miniReadout.append(miniMic, miniNote, miniFeedback);
   const strip = createStrip(store, miniNote, miniFeedback);
-  mini.append(el('p', 'eyebrow', `${buddyName()} hears...`), miniReadout, strip.node);
+  const listening = () => `${buddyName()} ${buddyForm('hears', 'hear')}...`;
+  mini.append(el('p', 'eyebrow', listening()), miniReadout, strip.node);
   const friend = el('img','uno tone-friend');
   friend.alt = '';
   const refresh = () => {
     friend.src = portrait(getBuddy());
     friend.dataset.buddy = getBuddy();
-    mini.firstElementChild!.textContent = buddyName() + ' hears...';
+    mini.firstElementChild!.textContent = listening();
   };
   refresh();
   onUnmount(friend, subscribeTheme(refresh));

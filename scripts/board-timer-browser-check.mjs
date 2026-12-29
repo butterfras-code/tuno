@@ -592,7 +592,7 @@ for (const theme of community ? ['classic', 'under'] : ['classic', 'under', 'won
   );
 
 if (!community)
-  for (const buddy of ['Percy', 'Trooper', 'Daisy', 'Ollie'])
+  for (const buddy of ['Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'])
     scenario('buddy-' + buddy, async ({ p, click, screen, shot, ready }) => {
       const key = await p.evaluate(() => Object.keys(localStorage).find((k) => /buddy/i.test(k)));
       await p.evaluate(([key, buddy]) => localStorage.setItem(key ?? 'tuno.buddy.v1', buddy), [key, buddy]);

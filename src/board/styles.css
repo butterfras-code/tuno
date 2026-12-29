@@ -1786,10 +1786,13 @@ button:disabled {
     grid-template-columns: repeat(var(--choices), minmax(0, 1fr));
   }
 }
-/* Six choices need two rows before their targets get too narrow. */
-@container (width < 320px) {
+/* Keep six buddies and the optional None choice on at most two rows. */
+@container (width < 410px) {
   .faces.many {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .faces.many:has(> :nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 /* The face takes a little room from the menus beside it. They read as well without their arrows. */

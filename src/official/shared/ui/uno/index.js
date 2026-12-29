@@ -157,7 +157,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, cast = {},
           ? 650
           : ({ beg: 460, wag: 690 }[value] ?? 390);
     const quiet = ['sleep', 'idle', 'rest'].includes(value) || introducing;
-    const call = { value, duration, reward, contact, lead, raised, quiet };
+    const call = { value, duration, reward, contact, lead, raised, quiet, tuner };
     // A practice biscuit he has already caught is his to finish. Any later cue interrupts him.
     const since = performance.now() - start,
       before = tracks;
@@ -188,7 +188,8 @@ export function performer(stage, flat, reduced, onBed, tuner = false, cast = {},
     if (reward && !reward.marker) preview = bitePoint(tracks[family()].at(lead + contact).pose);
     const end = () => tracks[family()].end;
     let drawn = -Infinity;
-    const gap = catching || carry ? 15 : 30;
+    // A paired drawing can take longer to render. The clock and the last frame stay exact.
+    const gap = story().frameGap ? story().frameGap * (value === 'idle' ? 2 : 1) : catching || carry ? 15 : 30;
     function animate(now) {
       if (document.hidden && !still) return;
       const until = end(),
@@ -248,7 +249,7 @@ export function performer(stage, flat, reduced, onBed, tuner = false, cast = {},
     theme,
     mouth() {
       const point = preview ?? bitePoint(pose);
-      return point.matrixTransform(story().headMatrix(pose).inverse());
+      return point.matrixTransform(story().headMatrix(pose, art.root).inverse());
     },
     dispose() {
       cancel();

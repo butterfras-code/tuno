@@ -65,7 +65,8 @@ test('every companion act starts where he is, ends, and settles', () => {
         // A treat appears where it is thrown from. Every joint of his own starts where it was.
         const now = act.at(0).pose;
         for (const [joint, was] of Object.entries(from))
-          if (joint !== 'treat' && joint !== 'chips' && typeof was !== 'boolean')
+          if (typeof was === 'string') assert.equal(now[joint], was, `${id} ${value}: ${joint} changes at the start`);
+          else if (joint !== 'treat' && joint !== 'chips' && typeof was !== 'boolean')
             [was].flat().forEach((n, i) => assert.ok(Math.abs(n - [now[joint]].flat()[i]) < 1e-6, `${id} ${value}: ${joint} jumps at the start`));
         // The same moment always gives the same drawing. Interruptions and theme changes ask again.
         assert.equal(drawn(act.at(240).pose), drawn(act.at(240).pose), `${id} ${value} remembers something`);

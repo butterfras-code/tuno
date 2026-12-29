@@ -236,8 +236,8 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     head += ((live ? goal : 0) - head) * ease(190);
     glad += (Number(tuned) - glad) * ease(90);
     facing += (Number(live && inDial && result.pose !== 'beg' && result.pose !== 'catch') - facing) * ease(120);
-    if (friend.hidden || !inDial) dog.lean(null);
-    else dog.lean({ cents: +head.toFixed(1), glad: +glad.toFixed(2), amount: facing > .99 ? 1 : +facing.toFixed(2) });
+    const lean = { hearing: value !== null, cents: +head.toFixed(1), glad: +glad.toFixed(2), amount: facing > .99 ? 1 : +facing.toFixed(2) };
+    dog.lean(friend.hidden || !inDial ? null : lean);
     const sound = { cents: value, tuned, mode: value !== null ? 'live' as const : live ? 'quiet' as const : 'asleep' as const };
     if (inDial) dial.move(sound);
     else {

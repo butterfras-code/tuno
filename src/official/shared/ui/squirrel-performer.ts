@@ -1,0 +1,164 @@
+// One practice buddy, two performers. The app's clocks supply every pose and pulse.
+import { anchors, durations, squirrels, type Point, type SquirrelAct, type SquirrelOptions } from './squirrels/index.js';
+import type { Beat, Call, Companion, Pose } from './storybook/contract.ts';
+import { finish, toss } from './storybook/shared.js';
+import { treat } from '../../ui/tuner-art.ts';
+
+type Family = NonNullable<SquirrelOptions['family']>;
+type PairPose = Pose & { act: SquirrelAct; time: number; still?: boolean; cents?: number };
+const frame = '0 0 1000 800';
+// A stroke, a tool moving or edge-only pulses need no new rendering of the same still pair.
+const stills = new Map<string, string>();
+
+// actor() makes the uno- prefix private to each mounted drawing, even across simultaneous lanes.
+export function pair(family: Family, scene: string, options: SquirrelOptions, props = '') {
+  const key = options.still && options.act !== 'pitch' ? scene + '/' + options.act : undefined;
+  let svg = key && stills.get(key);
+  if (!svg) {
+    svg = squirrels({ family, who: 'pair', crop: 'full', prefix: 'uno-pair-', ...options })
+      .replace(/data-drawing="[^"]+"/, `data-drawing="${scene}" data-pair-act="${options.act}"`);
+    if (key) stills.set(key, svg);
+  }
+  return props ? svg.replace(/<\/svg>\s*$/, () => props + '</svg>') : svg;
+}
+
+export function squirrelPortrait(family: Family, crop = false, sleep = false) {
+  const image = squirrels({ family, who: 'pair', crop: crop ? 'portrait' : 'full', act: sleep ? 'sleep' : 'front', still: true });
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
+}
+
+const acts = { sleep: 'sleep', idle: 'idle', rest: 'idle', wag: 'listen', beg: 'expectant', catch: 'highFive', happy: 'delight' } as const;
+function state(value: Call['value']): PairPose {
+  return { act: acts[value], time: 0, down: Number(value === 'sleep'), beg: Number(value === 'beg'), blink: 0, treat: [0, 0, 0, 0] };
+}
+
+// The score and preview arrive between the raised paws. The preview brings its own toy.
+const highFiveContact = durations.highFive * .48;
+function contactPoint(family: Family, still: boolean): Point {
+  const { steph, carl } = anchors({ family, act: 'highFive', time: highFiveContact, still });
+  const [x, y] = steph!.near, [u, v] = carl!.near;
+  return [(x + u) / 2, (y + v) / 2];
+}
+const prize = treat();
+function reward([cx, cy]: Point, [x = 0, y = 0, turn = 0, size = 0]: number[]) {
+  return `<g class="treat" display="${size > 0 ? 'inline' : 'none'}" transform="translate(${cx + x} ${cy + y}) rotate(${turn}) scale(${size})"><g>${prize}</g></g>`;
+}
+
+const perform: Companion['perform'] = ({ value, from, duration, lead, contact, reward, carry, long, tuner }) => {
+  if (carry) return finish(carry, (_, t) => ({ ...state('happy'), time: t * 390 }));
+  const next = state(value);
+  if (value === 'catch') {
+    // Practice and the tuner own their contact deadlines. The standard toast plays at the authored speed.
+    const toast = !reward && !long && !tuner;
+    const hit = toast ? highFiveContact : lead + contact;
+    const end = hit + durations.highFive - highFiveContact;
+    return {
+      contact: hit, end,
+      at(ms) {
+        const flight = Math.min(1, ms / hit);
+        const time = ms < hit ? flight * highFiveContact : highFiveContact + ms - hit;
+        const size = toast || (reward && !reward.marker) ? 0 : Math.max(0, 1 - Math.max(0, ms - hit) / 140);
+        const pose = {
+          ...(ms ? { ...next, time } : from),
+          treat: [0, 0, (1 - flight) * -35, size], flying: flight < 1,
+        };
+        return { pose, flight };
+      },
+    };
+  }
+  const idle = value === 'idle';
+  const end = idle ? Infinity : value === 'sleep' ? durations.rest : tuner && value === 'rest' ? durations.listen : duration;
+  return {
+    end,
+    at(ms) {
+      if (!ms) return { pose: from, flight: -1 };
+      // Only the board lives a whole quiet minute. A short, repeatable diversion once per minute.
+      if (idle) {
+        const visit = ms % 60000;
+        const mischief = visit >= 42000 && visit < 42000 + durations.mischief;
+        const pose = mischief ? { ...next, act: 'mischief' as const, time: visit - 42000 }
+          : { ...next, time: ms % durations.idle };
+        return { pose, flight: -1 };
+      }
+      const time = Math.min(ms, end);
+      const pose = value === 'sleep' && ms < end
+        ? { ...next, act: 'rest' as const, down: ms / end, time }
+        : { ...next, time };
+      return { pose, flight: -1 };
+    },
+  };
+};
+
+function companion(family: Family): Companion {
+  const scene = family === 'classic' ? 'squirrels/classic' : 'squirrels/companion';
+  // Measure only the two contact poses, lazily. Never query geometry on a frame of flight.
+  let moving: Point, held: Point;
+  const goal = (pose: Pose) => (pose as PairPose).still
+    ? held ??= contactPoint(family, true)
+    : moving ??= contactPoint(family, false);
+  const biteMatrix = (pose: Pose) => new DOMMatrix().translate(...goal(pose));
+  return {
+    frameGap: 32,
+    FRAME: { practice: frame, bed: frame }, NECK: '50% 50%', cushion: () => '',
+    asleep: state('sleep'), state, perform,
+    shown(value) {
+      return { ...state(value), still: true, treat: [0, 0, 0, Number(value === 'catch')] };
+    },
+    // A nod belongs to one head. The shared reward point is on the stage, outside it.
+    // The preview asks once, at launch, for that point in that head’s local coordinates.
+    headMatrix(_, root) {
+      const page = root?.getScreenCTM(), head = root?.querySelector<SVGGElement>('[data-part="head"]')?.getScreenCTM();
+      return page && head ? page.inverse().multiply(head) : new DOMMatrix();
+    },
+    biteMatrix, ...toss(biteMatrix, 170, [-80, 200]),
+    listen(pose, { hearing, cents, amount }) {
+      const current = pose as PairPose;
+      if (!amount || (current.act !== 'idle' && current.act !== 'listen')) return pose;
+      // The tuner's stabilized wag, beg and catch cues own recognition, anticipation and the high five.
+      const act = current.act === 'listen' ? 'agree' : hearing ? 'pitch' : 'listen';
+      return { ...current, act, cents: Math.min(50, Math.max(-50, cents)) };
+    },
+    picture(pose) {
+      const { act, time, still, cents = 0 } = pose as PairPose;
+      return pair(family, scene, { act, time, still, cents }, reward(pose.treat[3] ? goal(pose) : [0, 0], pose.treat));
+    },
+  };
+}
+
+// Reduced motion defaults to edges. A student can still explicitly select a beat visualization.
+export function pulseOptions({ playing, mode = 'bounce', fraction = 0, accent = 0, index = 0,
+  tap = 0, look = 0, still = false }: NonNullable<Parameters<Beat>[0]> = {}): SquirrelOptions {
+  if (playing && mode !== 'edges')
+    return { act: 'beat', index, fraction, accent, mode, tap: still ? 0 : tap, look: still ? 0 : look };
+  if (!still && tap) return { act: 'tap', time: durations.tap * tap * .5 };
+  return { act: look && !still ? 'listen' : 'front', still: true };
+}
+
+function beat(family: Family): Beat {
+  const scene = family === 'classic' ? 'squirrels/classic-beat' : 'squirrels/beat';
+  const draw: Beat = (pulse) => pair(family, scene, pulseOptions(pulse));
+  return Object.assign(draw, { frameGap: 32 });
+}
+
+export const storyPair = { companion: companion('storybook'), beat: beat('storybook') };
+export const classicPair = {
+  companion: companion('classic'), beat: beat('classic'),
+  portrait: (crop?: string) => squirrelPortrait('classic', !!crop),
+  nap: () => squirrelPortrait('classic', false, true),
+};
+
+export function chestBump(family: Family) {
+  const scene = family === 'classic' ? 'classic/squirrels/chestBump' : 'squirrels/chestBump';
+  return {
+    // Leave time to recognize each other first and settle afterward. Super lasts longer than a standard toast.
+    LENGTH: 6000,
+    HELD: 0, // The artist supplies a separate still.
+    draw(time: number, _half?: number, still = false) {
+      const jump = time - 950;
+      if (still) return pair(family, scene, { act: 'chestBump', still });
+      if (jump < 0) return pair(family, scene, { act: 'agree', time });
+      if (jump <= durations.chestBump) return pair(family, scene, { act: 'chestBump', time: jump });
+      return pair(family, scene, { act: 'idle', time: jump - durations.chestBump });
+    },
+  };
+}

@@ -53,7 +53,7 @@ async function scenario(id, { time, who, ...options }, run) {
   } finally { await context.close(); }
 }
 
-const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'];
 const sizes = { timer: [[265, 218]], metronome: [[278, 216]], tuner: [[260, 212]] };
 for (const list of Object.values(sizes)) list.push([320, 260], [410, 300], [340, 600], [700, 260], [1100, 700]);
 

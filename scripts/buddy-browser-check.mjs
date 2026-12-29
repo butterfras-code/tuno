@@ -12,7 +12,7 @@ const host = await hostBuild();
 const out = 'dist/validation/buddies-'+engine;
 await mkdir(out,{recursive:true});
 const url = path => new URL(path,host.url).href;
-const ids = ['Uno','Percy','Trooper','Daisy','Ollie'];
+const ids = ['Uno','Percy','Trooper','Daisy','Squirrels','Ollie'];
 const errors = [];
 const pick = async (page,id,control='.theme-toggle') => {
   await page.locator(control).first().click();
@@ -27,6 +27,7 @@ try {
   const toggle = page.locator('.theme-toggle');
   const group = page.locator('.buddy-picker');
   await toggle.click();
+  assert.deepEqual(await group.locator('button').allTextContents(), ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels']);
   assert.equal(await group.locator('[aria-pressed=true]').textContent(),'Uno');
   await group.locator('button').first().press('ArrowRight');
   await page.keyboard.press('Enter');
@@ -64,6 +65,24 @@ try {
     const shapes = new Set();
     for (const id of ids.slice(1)) {
       await pick(peer,id);
+      if (id === 'Squirrels') {
+        const pair = peer.locator('.pulse-dog > svg');
+        const scene = theme === 'classic' ? 'squirrels/classic-beat' : 'squirrels/beat';
+        assert.equal(await pair.getAttribute('data-drawing'), scene);
+        // The pair share one pulse. Both actors must actually move on the playing surface.
+        const motion = await pair.evaluate(async svg => {
+          const actors = ['steph','carl'].map(name => svg.querySelector(`[data-squirrel="${name}"]`));
+          const frames = actors.map(() => new Set());
+          for (let start = performance.now(); performance.now() - start < 1050;) {
+            await new Promise(requestAnimationFrame);
+            actors.forEach((actor, i) => frames[i].add(actor.outerHTML));
+          }
+          return frames.map(set => set.size);
+        });
+        assert.ok(motion.every(n => n > 2), 'both performers follow the beat: ' + motion);
+        shapes.add(scene);
+        continue;
+      }
       if (theme==='classic') {
         // One live drawing each. Only the tail keeps the beat, from the same place on the body.
         shapes.add(await peer.locator('.pulse-dog > svg').evaluate(async svg => {

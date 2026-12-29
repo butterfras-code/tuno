@@ -1,7 +1,8 @@
 import { community, companionNames } from '../brand/names.ts';
 
-export const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'] as const;
-export type Buddy = typeof buddies[number];
+const original = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'] as const;
+export type Buddy = typeof original[number] | 'Squirrels';
+export const buddies: readonly Buddy[] = community ? original : [...original, 'Squirrels'];
 export const BUDDY_KEY = 'tuno.buddy.v1';
 export function resolveBuddy(value: unknown): Buddy {
   return buddies.find(id => id === value) ?? 'Uno';
@@ -26,6 +27,7 @@ if (!community && typeof window !== 'undefined') {
 }
 export const getBuddy = () => selected;
 export const buddyName = () => companionNames[selected];
+export const buddyForm = (singular: string, plural: string) => !community && selected === 'Squirrels' ? plural : singular;
 export function chooseBuddy(id: Buddy) {
   if (community) return;
   apply(id);

@@ -3,6 +3,7 @@
 // `tuner-glass` in tune, shows one of `tuner-tail` and `tuner-tail--happy`, and swings `tuner-paws--a` and
 // `tuner-paws--b` as the buddy walks. `tuner-nose` is the tip of the needle. `scene-` classes take their
 // colors from the theme in tuner.css.
+import { squirrels } from '../shared/ui/squirrels/index.js';
 import type { Buddy } from '../../shared/theme/buddy.ts';
 import { getTheme } from '../../shared/theme/state.ts';
 
@@ -82,7 +83,7 @@ type Coat = {
   /** Where the tail is marked, from 0 at the root to 1 at the tip. */
   mark?: [from: number, to: number, color: string];
 };
-const coats: Record<Exclude<Buddy, 'Ollie'>, Coat> = {
+const coats: Record<Exclude<Buddy, 'Ollie' | 'Squirrels'>, Coat> = {
   // A graying muzzle and one ivory patch before a dark tail tip.
   Uno: { coat: '#2c2529', lit: '#4a4044', warm: '#6d5546', ear: '#1b1619', muzzle: '#8a7566', cheek: '#c9b6a0', eye: '#c98a3f', collar: '#d63a26', shine: '#ff8a6a', mark: [.6, .87, '#f7ead2'] },
   Percy: { coat: '#302d34', lit: '#4d4953', warm: '#5b5661', ear: '#211f25', muzzle: '#3d3a42', cheek: '#4a4650', eye: '#b9803f', collar: '#ee6d1c', shine: '#ffb06a' },
@@ -147,8 +148,17 @@ function cat() {
   <path d="M2 0C2-9 9-12.5 17-12C25-11.5 28-7 31.5-4.5C34-2.5 34 2.5 31.5 4.5C28 7 25 11.5 17 12C9 12.5 2 9 2 0Z" fill="${coat}" ${edge}/>
   <path d="M27-5.5C34-4.5 34 4.5 27 5.5Q23.5 0 27-5.5Z" fill="${light}"/><path d="M8-4.5H15M7 0H17M8 4.5H15" ${bar} stroke-width="2.3"/><path class="tuner-nose" d="M33.8-1.9L31 0L33.8 1.9Z" fill="#c4685a" stroke="#c4685a" stroke-width="1.5" stroke-linejoin="round"/>`;
 }
+let trailSequence = 0;
 /** A small buddy from above, heading right, with the collar on 0,0. */
-export const walker = (buddy: Buddy): string => buddy === 'Ollie' ? cat() : dog(coats[buddy]);
+export function walker(buddy: Buddy) {
+  if (buddy === 'Ollie') return cat();
+  if (buddy !== 'Squirrels') return dog(coats[buddy]);
+  // Keep the gauge tip exact while the pair rides the trace behind it.
+  const icon = squirrels({ family: getTheme() === 'classic' ? 'classic' : 'storybook', who: 'pair',
+    crop: 'icon', act: 'front', still: true, prefix: `trail-${++trailSequence}-` });
+  return icon.replace('<svg ', '<svg x="-35" y="-32" width="64" height="64" ') +
+    '<circle class="tuner-nose" cx="37.2" r="4" fill="currentColor"/>';
+}
 /** How far along the nose is. It is the tip of the needle, so the walker turns about it. */
 export const nose = (buddy: Buddy) => buddy === 'Ollie' ? 33.8 : 41.2;
 /** Holds the leash at 0,0. A glove, so it is nobody in particular. */

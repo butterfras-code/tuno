@@ -189,7 +189,7 @@ test('snap follows edges, equal gutters, centers and size with release hysteresi
 });
 test('visitors have separate footprints, respect the dock and can retreat', () => {
   const objects = [{ x: 0, y: 0, w: 700, h: 370 }];
-  for (const buddy of ['Uno', 'Percy', 'Daisy', 'Ollie', 'Trooper'] as const) {
+  for (const buddy of ['Uno', 'Percy', 'Daisy', 'Ollie', 'Trooper', 'Squirrels'] as const) {
     const r = restingPlace(buddy, 1320, 600, objects)!;
     assert(r && r.y + r.h <= 600 && r.x + r.w <= 1320 && !objects.some((p) => intersects(r, p)));
     objects.push(r);
