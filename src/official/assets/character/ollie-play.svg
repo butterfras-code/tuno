@@ -105,7 +105,7 @@
 <path d="M-63 14Q-37 46 3 44Q49 43 67 9Q50 56 -3 56Q-49 55 -63 14Z" fill="#734028" stroke="none" stroke-width="0"/>
 <path d="M-68 -2Q-54 -4 -44 10Q-51 5 -65 10Z M-63 15Q-50 12 -39 20Q-53 18 -59 22Z M69 -5Q52 -12 31 6Q56 -1 68 6Z M66 11Q59 9 32 16Q48 18 57 25Z M51 31L26 25L43 37Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
 <g id="ollie-play-forehead" transform="translate(-11.760000000000002 0)">
-<path d="M-27 -49Q-20 -47 -12 -33L-8 -52L1 -41L9 -54L14 -33L29 -50Q22 -37 15 -23L3 -39L-1 -29L-7 -39L-10 -25Z M-2 -55L3 -47L7 -56Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
+<path d="M-27 -27Q-17 -38 -12 -53Q-5 -48 0 -38L12 -54Q18 -38 29 -27Q20 -29 12 -41L0 -24L-11 -40Q-18 -29 -27 -27Z" fill="url(#ollie-play-fold)" stroke="none" stroke-width="0"/>
 </g>
 <path d="M-65 -13Q-58 -33 -36 -28Q-53 -27 -65 -13M-4 -25Q17 -42 37 -17Q15 -31 -4 -25" fill="url(#ollie-play-gold)" stroke="none" stroke-width="0"/>
 </g>

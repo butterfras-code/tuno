@@ -145,7 +145,7 @@ function cat() {
   <path d="M-5-7Q-1.5 0-5 7L1 7.5Q4.5 0 1-7.5Z" fill="#d63a26" ${edge}/>
   ${ear(1)}${ear(-1)}${whiskers(1)}${whiskers(-1)}
   <path d="M2 0C2-9 9-12.5 17-12C25-11.5 28-7 31.5-4.5C34-2.5 34 2.5 31.5 4.5C28 7 25 11.5 17 12C9 12.5 2 9 2 0Z" fill="${coat}" ${edge}/>
-  <path d="M27-5.5C34-4.5 34 4.5 27 5.5Q23.5 0 27-5.5Z" fill="${light}"/><path d="M8-4.5H15M7 0H17M8 4.5H15" ${bar} stroke-width="2.3"/><path class="tuner-nose" d="M33.8-1.9L31 0L33.8 1.9Z" fill="#c4685a" stroke="#c4685a" stroke-width="1.5" stroke-linejoin="round"/>`;
+  <path d="M27-5.5C34-4.5 34 4.5 27 5.5Q23.5 0 27-5.5Z" fill="${light}"/><path d="M20-6L11-3L17 0L11 3L20 6" ${bar} stroke-width="2.3"/><path class="tuner-nose" d="M33.8-1.9L31 0L33.8 1.9Z" fill="#c4685a" stroke="#c4685a" stroke-width="1.5" stroke-linejoin="round"/>`;
 }
 /** A small buddy from above, heading right, with the collar on 0,0. */
 export const walker = (buddy: Buddy): string => buddy === 'Ollie' ? cat() : dog(coats[buddy]);

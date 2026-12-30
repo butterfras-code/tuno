@@ -20,6 +20,7 @@ const paths = [
   'Head-Near-ear-Shell',
   'Head-Near-ear-Lining',
   'Head-Skull-Face',
+  'Head-Skull-M',
   'Head-Muzzle-and-jaw-Nose-Leather',
   'Head-Eyes-Far-iris',
   'Head-Eyes-Near-iris',
