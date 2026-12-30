@@ -611,14 +611,14 @@ scenario('missed', async h => {
   // Dismiss leaves the browser's full screen alone.
   await miss();
   await h.page.waitForFunction(() => document.fullscreenElement);
-  await alert.getByRole('button').click();
+  await alert.locator('.control--primary').click();
   await alert.waitFor({ state: 'detached' });
   assert(await h.page.evaluate(() => !!document.fullscreenElement));
   await fresh();
   await h.press('Exit full screen ticket');
   // Coming back to the tab also offers the next class. The notice comes first and the ticket is still there after both.
   await miss(true);
-  await alert.getByRole('button').click();
+  await alert.locator('.control--primary').click();
   await alert.waitFor({ state: 'detached' });
   await offer.click();
   await fresh();

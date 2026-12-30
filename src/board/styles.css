@@ -1820,3 +1820,9 @@ button:disabled {
   background: #fff9e7;
   color: #123f4a;
 }
+/* Stop alarm nearly fills a narrow screen, so it stands above Mute all instead of beside it. */
+@media (width < 700px) {
+  .alarm-alert:has(.mute-all) {
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+}

@@ -119,7 +119,9 @@ function createAlert(who: Buddy) {
   }
   function label() {
     button.textContent = silence && !isMuted() ? 'Stop alarm' : 'Dismiss';
-    mute.node.hidden = !silence;
+    // A silent alarm has nothing to mute.
+    if (!silence) mute.node.remove();
+    else if (!mute.node.isConnected) panel.append(mute.node);
   }
   const unwatch = watchMute(label);
   function endLive() {
@@ -156,7 +158,7 @@ function createAlert(who: Buddy) {
       },
     };
   }
-  panel.append(titles, buddy.node, button, mute.node);
+  panel.append(titles, buddy.node, button);
   document.body.append(panel);
   panel.oncancel = (event) => {
     event.preventDefault();

@@ -160,7 +160,7 @@ try {
         assert.equal(await alert.locator('.uno').count(), 1);
         assert.equal(await alert.locator('.uno').getAttribute('data-buddy'), buddy);
         assert.match(await alert.locator('h2').first().innerText(), title);
-        assert(await alert.getByRole('button').evaluate(node => node === document.activeElement), 'the button keeps focus');
+        assert(await alert.locator('.control--primary').evaluate(node => node === document.activeElement), 'the button keeps focus');
       };
       const own = async (n, buddy) => {
         await timer(n).hover({ position: { x: 90, y: 60 } });

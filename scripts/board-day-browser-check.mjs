@@ -663,7 +663,7 @@ try {
       for (const { id: name, viewport } of [...primaryViewports, { id: 'display', viewport: size }]) {
         const { width, height } = viewport;
         await p.setViewportSize({ width, height });
-        for (const part of [alert, alert.locator('.alarm-titles'), alert.getByRole('button')]) {
+        for (const part of [alert, alert.locator('.alarm-titles'), alert.locator('.control--primary')]) {
           const box = await part.boundingBox();
           assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, id + name);
         }
