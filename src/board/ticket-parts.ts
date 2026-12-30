@@ -33,10 +33,10 @@ const voices: Part[] = vocalRanges.map((voice) => ({
 }));
 export const allParts: readonly Part[] = [...(worksheetInstruments as readonly Part[]), ...voices];
 export const findPart = (id: string) => allParts.find((part) => part.id === id);
-/** What a student does first. Singers have a part, and a room with both needs a word for everyone. */
-export function tapPrompt(ids: readonly string[]) {
+/** What students tap first. Singers have a part, and a room with both needs a word for everyone. */
+export function partWord(ids: readonly string[]) {
   const singers = ids.filter((id) => voices.some((voice) => voice.id === id)).length;
-  return 'Tap your ' + (!singers ? 'instrument' : singers === ids.length ? 'voice part' : 'part');
+  return !singers ? 'instrument' : singers === ids.length ? 'voice part' : 'part';
 }
 const flute = instruments.find((i) => i.id === 'flute') as Part;
 

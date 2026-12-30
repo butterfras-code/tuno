@@ -19,22 +19,40 @@
 [data-kind='ticket'] .resize {
   min-height: 26px;
 }
-/* Setup has ended. The words sit on the board, off the ticket, and the way back to Setup stays in view beside them.
-   Empty, the line takes no room. */
-.ticket-ready:not(:empty) {
-  flex: none;
-  padding: 1px 6px 5px;
-  font: 850 clamp(14px, min(2.4cqw, 4cqh), 30px) / 1.2 var(--font-heading);
-  color: var(--color-ink);
+/* Setup has ended. This card is the teacher's, so it keeps the board's own colors and leaves the paper to students. */
+.ticket-ready {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(8px, 2.4cqh, 26px);
+  padding: 4px clamp(10px, 4cqw, 60px);
   text-align: center;
 }
-.widget:has(.ticket-ready:not(:empty)) > .widget-head {
-  opacity: 1 !important;
-  pointer-events: auto !important;
+.ticket-ready h3 {
+  margin: 0;
+  font: 1000 clamp(24px, min(5.4cqw, 9cqh), 64px) / 1.1 var(--font-heading);
+  letter-spacing: -0.03em;
+  outline: none;
 }
-.widget:has(.ticket-ready:not(:empty))::before,
-.at-door .ticket-ready {
-  display: none;
+.ticket-ready p {
+  font: 750 clamp(16px, min(2.8cqw, 5cqh), 34px) / 1.25 var(--font-heading);
+}
+.ticket-ready-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.widget-body .ticket-ready .ui-control {
+  min-height: clamp(48px, 10cqh, 72px);
+  padding: 6px clamp(14px, 2cqw, 30px);
+  font: 850 clamp(16px, min(2.2cqw, 4cqh), 28px) var(--font-heading);
+}
+.ticket-ready .control--primary {
+  flex: 1 0 100%;
+  max-width: 420px;
 }
 .ticket-desk {
   flex: 1;
@@ -592,8 +610,8 @@
 .at-door .widget[data-kind='ticket'] .maximize {
   margin-left: auto;
 }
-/* Full screen starts from a ticket that is ready. A teacher finishes or closes Setup first. */
-.board:not(.at-door) .widget[data-kind='ticket']:has(.ticket-setup:not([hidden])) .maximize {
+/* Full screen starts from a ticket that is ready. A teacher finishes or closes Setup first, and the card has its own. */
+.board:not(.at-door) .widget[data-kind='ticket']:has(:is(.ticket-setup, .ticket-ready):not([hidden])) .maximize {
   display: none;
 }
 .board.at-door {

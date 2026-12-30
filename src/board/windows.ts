@@ -484,6 +484,7 @@ export function windows(
         const label = sizer(item, big === item);
         if (was.ariaLabel !== label.ariaLabel) was.replaceWith(label);
       },
+      enlarge: () => expand(item),
       dispose: (fn) => cleanups.push(fn),
     };
     views.set(item, {

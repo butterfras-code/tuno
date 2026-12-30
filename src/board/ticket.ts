@@ -19,9 +19,9 @@ import { community } from '../shared/brand/names.ts';
 import { getBuddy, subscribeBuddy, type Buddy } from '../shared/theme/buddy.ts';
 import { faces } from './faces.ts';
 import type { Of } from './model.ts';
-import { tapPrompt, ticketPreset } from './ticket-parts.ts';
+import { partWord, ticketPreset } from './ticket-parts.ts';
 import { partFaces, partName, ticketSetup } from './ticket-setup.ts';
-import { el, sym, type View } from './ui.ts';
+import { actionButton, btn, el, sym, type View } from './ui.ts';
 
 /** The welcome holds long enough to read, then clears while the next student can already start. */
 const hold = 1100,
@@ -47,38 +47,75 @@ export function ticket(d: Of<'ticket'>, view: View) {
     card = el('section', 'ticket-card'),
     friend = el('div', 'ticket-friend'),
     said = el('p', 'ticket-said'),
-    // Marks where setup ends. It is never saved, and the first student to start clears it.
-    ready = el('p', 'ticket-ready');
+    // Only finishing Setup opens this, for the teacher. It is never saved, and no student turn leads back to it.
+    ready = el('div', 'ticket-ready');
   card.ariaLabel = 'Ticket';
   said.role = 'status';
-  ready.role = 'status';
+  ready.hidden = true;
   desk.append(card, friend);
   const setup = ticketSetup((parts) => {
     d.parts = parts;
     changed();
-    editing(false);
-    begin(true);
-    ready.textContent = 'Setup is done. Students start here.';
+    handOff();
   });
   body.append(setup.node, ready, desk);
 
-  const edit = sym('Change parts and range', 'list', () => {
-    if (!setup.node.hidden) {
-      editing(false);
-      return begin();
-    }
+  // From the card, Setup reopens exactly as it was left, down to the step.
+  let left = false;
+  function openSetup() {
     end();
     editing(true);
-    setup.open(d.parts);
+    if (left) setup.node.querySelector('h3')!.focus({ preventScroll: true });
+    else setup.open(d.parts);
+    left = false;
+  }
+  const edit = sym('Change parts and range', 'list', () => {
+    if (setup.node.hidden) return openSetup();
+    editing(false);
+    begin();
   }, 'Setup');
   controls.append(edit);
   function editing(on: boolean) {
-    ready.textContent = '';
+    ready.hidden = true;
     setup.node.hidden = !on;
     desk.hidden = on;
     // A new ticket is already in its setup, with nothing to go back to.
     edit.hidden = !d.parts.length;
     edit.ariaPressed = String(on);
+  }
+  const line = 'ticket-' + ++tickets + '-ready';
+  /** Setup is over. The teacher decides how the ticket goes up, and only then can a student see it. */
+  function handOff() {
+    editing(false);
+    desk.hidden = true;
+    ready.hidden = false;
+    left = true;
+    const title = el('h3', '', 'Ready for students'),
+      what = el(
+        'p',
+        '',
+        d.parts.length === 1
+          ? 'Each student names one note.'
+          : 'Each student taps their ' + partWord(d.parts.map(({ id }) => id)) + ', then names one note.',
+      ),
+      choices = el('div', 'ticket-ready-choices');
+    // The title takes the focus, so it is read once with the line that explains it.
+    title.tabIndex = -1;
+    what.id = line;
+    title.setAttribute('aria-describedby', line);
+    const start = (full: boolean) => {
+      left = false;
+      editing(false);
+      if (full) view.enlarge?.();
+      begin(true);
+    };
+    choices.append(
+      actionButton('primary', 'Full screen', () => start(true)),
+      btn('Start here', () => start(false)),
+      btn('Back to setup', openSetup),
+    );
+    ready.replaceChildren(title, what, choices);
+    title.focus({ preventScroll: true });
   }
 
   // Each drawing names its own parts, so two tickets on one board stay apart.
@@ -130,13 +167,10 @@ export function ticket(d: Of<'ticket'>, view: View) {
         b.type = 'button';
         b.dataset.part = id;
         b.append(instrumentIcon(art), el('span', '', name));
-        b.onclick = () => {
-          ready.textContent = '';
-          ask(id, true);
-        };
+        b.onclick = () => ask(id, true);
         band.append(b);
       }
-      const title = el('h3', '', tapPrompt([...presets.keys()]));
+      const title = el('h3', '', 'Tap your ' + partWord([...presets.keys()]));
       title.tabIndex = -1;
       card.dataset.state = 'choosing';
       card.replaceChildren(top('One note to get in'), title, el('p', 'ticket-then', 'Then name the note you see.'), band);
@@ -177,10 +211,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
   function rest() {
     clearTimeout(away);
     if (!pitch || (d.parts.length === 1 && !tries)) return;
-    away = window.setTimeout(() => {
-      ready.textContent = '';
-      begin();
-    }, idle);
+    away = window.setTimeout(() => begin(), idle);
   }
   card.addEventListener('pointerdown', rest);
   card.addEventListener('keydown', rest);
@@ -209,7 +240,6 @@ export function ticket(d: Of<'ticket'>, view: View) {
     const written = pitch!,
       name = spelling(written);
     end();
-    ready.textContent = '';
     const pass = el('div', 'ticket-card ticket-pass'),
       words = el('div', 'ticket-welcome');
     pass.role = 'status';
@@ -258,6 +288,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
   if (d.parts.length) begin();
   view.onHide = () => {
     if (!d.parts.length) return;
+    left = false;
     editing(false);
     begin();
   };
