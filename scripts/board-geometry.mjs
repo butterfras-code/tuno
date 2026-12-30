@@ -28,13 +28,17 @@ const surfaceDefects = (page, allowOverlap) =>
     )
       issues.push('dock obstructed');
     const boxes = [];
+    // Scroll distances are in local pixels. Compare them with viewport
+    // rectangles at the page's zoom, independent of each card's own zoom.
+    const bounds = area.getBoundingClientRect(), scale = bounds.height / area.offsetHeight;
+    const top = bounds.top - area.scrollTop * scale;
+    const bottom = stacked ? top + area.scrollHeight * scale : bounds.bottom;
     for (const widget of area.querySelectorAll('.widget:not([hidden])')) {
       const kind = widget.dataset.kind;
       // CSS zoom changes the painted size of compact cards, not their offsets.
-      const r = widget.getBoundingClientRect(), bounds = area.getBoundingClientRect();
+      const r = widget.getBoundingClientRect();
       if (r.left < bounds.left - 1 || r.right > bounds.right + 1 ||
-          r.top + area.scrollTop < bounds.top - 1 ||
-          r.bottom + area.scrollTop > bounds.top + (stacked ? area.scrollHeight : bounds.height) + 1)
+          r.top < top - 1 || r.bottom > bottom + 1)
         issues.push(kind + ' outside board');
       if (
         (stacked || !allowOverlap) && boxes.some(
