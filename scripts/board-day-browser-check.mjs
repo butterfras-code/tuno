@@ -1105,8 +1105,9 @@ try {
             nearPill: at(pill.top - 5),
           };
         });
-        assert(line.gap >= 12 && line.pill <= 32 && line.total <= 48.5, id + ' line ' + JSON.stringify(line));
-        assert(line.targets.length === 5 && line.targets.every((h) => h >= 44), id + ' targets ' + line.targets);
+        // Firefox can report 12px as 11.99997.
+        assert(line.gap >= 11.9 && line.pill <= 32 && line.total <= 48.5, id + ' line ' + JSON.stringify(line));
+        assert(line.targets.length === 5 && line.targets.every((h) => h >= 43.9), id + ' targets ' + line.targets);
         assert(!line.nearTools && line.nearPill, id + ' reach');
       }
       await shot('footer-' + id);
