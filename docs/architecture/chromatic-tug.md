@@ -38,6 +38,12 @@ Where Start sits, and how it steps aside for the rope, is in `tug-start-browser-
 
 `TUNO_BROWSER=firefox` runs them in Firefox, except the `dev` one. `TUNO_HOSTED=<folder>` uses another build, and `TUNO_URL=http://127.0.0.1:5173` a running dev server.
 
+## In an Entry Ticket
+
+[Entry Ticket](board.md) on Show & Tail opens Tug in a window with **Apply** and **Cancel**, for one part at a time. [ticket-tug.ts](../../src/board/ticket-tug.ts) supplies the window, an in-memory store and the part’s current notes. The range belongs to the board. It never reads or changes a range saved in tuNotes, unlike [Rhythm Craft](rhythm-craft-melody.md), which shares that range on purpose.
+
+The host passes `only`, because the ticket has already chosen the part. Tug then leaves out the part and answer menus, **Presets / Custom**, **Save…** and the choice between a key signature and signs on the notes, which a ticket always reads with its signature. **Reset** returns to the notes the window opened with. `refuse` says why the ticket cannot use a range, such as one past the instrument’s written range, and **Apply** waits. Keys past seven signs and double sharps or flats are refused too, as in Multi Player. In a build with Tug closed, Setup offers a size and a concert key instead, and still opens boards made with Tug.
+
 ## Saving
 
 | Step | What happens |

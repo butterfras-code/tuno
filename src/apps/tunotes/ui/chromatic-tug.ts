@@ -113,9 +113,12 @@ export function chromaticTug(
     canPractice?: () => boolean;
     reference?: HTMLButtonElement;
     preview: (preset: Preset | undefined, valid: boolean) => void;
+    /** A page that keeps ranges itself, for a part it has already chosen. There is no other part, preset list or saved
+     * range here, and every note is read with its key signature. `refuse` says why the page cannot use a range. */
+    only?: { start: PresetSource; refuse: (preset: Preset) => string };
   },
 ) {
-  const { answers, adapt } = host;
+  const { answers, adapt, only } = host;
   const dialog = el('dialog', 'chromatic-tug tug-inline');
   const inputMethod = () => {
     if (!answers) return 'names';
@@ -128,7 +131,7 @@ export function chromaticTug(
   // Keep the draft intact so returning to Practice restores slide positions.
   const activeMethod = () => draft.method === 'trombone' && !host.canPractice?.() ? 'names' : draft.method;
   const fresh = (): Draft => ({
-    source: startingPreset('vocal-soprano'),
+    source: only?.start ?? startingPreset('vocal-soprano'),
     method: 'movable-do',
     signature: true,
   });
@@ -521,13 +524,15 @@ export function chromaticTug(
   methodRow.hidden = !answers;
   const title = el('strong');
   const top = row('top', title, last, undo, reset, store, message);
+  const who = row('who', row('subject', 'I', mode, part, '.'), methodRow, toolbox), notation = row('switch', sign, inline);
+  who.hidden = notation.hidden = !!only;
   dialog.append(
     top,
-    row('who', row('subject', 'I', mode, part, '.'), methodRow, toolbox),
+    who,
     phrase,
     regular,
     keys,
-    row('paper', row('notation', row('switch', sign, inline), respell, labelToggle), score.node),
+    row('paper', row('notation', notation, respell, labelToggle), score.node),
     row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : [])),
     grid.node,
     prompt,
@@ -703,7 +708,8 @@ export function chromaticTug(
     title.textContent = p?.name ?? source.name;
     title.title = title.textContent;
     const unsupported = !answers && !!p && !fitsStorage(p);
-    allowed = !!p && !unsupported && (!answers || methods.has(activeMethod()));
+    const refused = p && !unsupported && only?.refuse(p) || '';
+    allowed = !!p && !unsupported && !refused && (!answers || methods.has(activeMethod()));
     const chart = fingeringFor(activeMethod());
     string.hidden = !chart?.placements;
     if (chart?.strings) {
@@ -728,6 +734,7 @@ export function chromaticTug(
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
     method.value = activeMethod();
     message.textContent = !p ? reason : unsupported ? 'This spelling is available in Practice and Challenge only. Undo or choose another key.'
+        : refused ? refused
         : outside ? 'Choose notes on the ' + draft.focus + ' string or select All strings.'
         : note?.draft === draft ? note.text
         : !allowed && draft.method === 'trombone' ? (slideRestriction(p.pool) || 'Choose Trombone to use slide positions.') + ' Or choose another answer method.'
@@ -736,7 +743,7 @@ export function chromaticTug(
           ? 'Movable do needs a key and a syllable for every spelling. Change the notes or answer method.'
           : 'These fingerings don’t cover every note. Choose another answer method.';
     message.hidden = !message.textContent;
-    store.hidden = presets.some((preset) => preset.id === source.id);
+    store.hidden = !!only || presets.some((preset) => preset.id === source.id);
     store.disabled = !p || unsupported;
     store.textContent = setup.presetById(source.id) ? 'Rename…' : 'Save…';
     undo.disabled = !history.length;
@@ -922,6 +929,6 @@ export function chromaticTug(
     valid: () => allowed && !drag,
     signature: () => draft.signature,
     adaptive: () => draft.adaptive ?? adapt(),
-    focus: () => (simple ? handle : toolbox).focus(),
+    focus: () => (simple ? handle : only ? regular : toolbox).focus(),
   };
 }

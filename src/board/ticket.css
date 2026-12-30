@@ -1,3 +1,7 @@
+/* Chromatic Tug's own look, for the window at the end of this file. */
+@import '../apps/tunotes/ui/range-picker.css';
+@import '../apps/tunotes/ui/chromatic-tug.css';
+
 /* Entry Ticket. Every rule answers to the widget's own size, never the page. When room runs out the buddy goes
    first, then the ticket's trim. The staff, the answers and their touch targets stay. */
 .widget[data-kind='ticket'] .widget-body {
@@ -545,7 +549,8 @@
   flex: 1 0 auto;
   height: clamp(150px, 36cqh, 420px);
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* What changed comes first, so a small ticket shows it without scrolling. */
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 4px;
   padding: 8px;
   border-radius: 16px;
@@ -608,6 +613,14 @@
   place-items: center;
   font: 850 16px var(--font-heading);
 }
+.ticket-single {
+  text-align: center;
+  font: 800 14px/1.25 var(--font-heading);
+}
+.ticket-trouble {
+  display: block;
+  color: #8a3a12;
+}
 .ticket-warn {
   text-align: center;
   font-size: 14px;
@@ -649,6 +662,67 @@
 .at-door .widget[data-kind='ticket'] {
   border: 0;
   border-radius: 0;
+}
+
+/* Chromatic Tug in a window over the board. The page's size decides here, not the ticket's. */
+.ticket-notes-window {
+  box-sizing: border-box;
+  width: min(910px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 12px 42px var(--color-shadow);
+}
+.ticket-notes-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ticket-notes-window::backdrop {
+  background: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+}
+.ticket-notes-window > h2 {
+  flex: none;
+  margin: 0;
+  padding: 10px 14px 0;
+  font: 900 22px/1.2 var(--font-heading);
+  outline: none;
+}
+.ticket-notes-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 4px 14px 8px;
+}
+/* tuNotes keeps Start in this corner. */
+.ticket-notes .ticket-notes-body .chromatic-tug .tug-top {
+  padding-inline-end: var(--pad);
+}
+.ticket-notes .tug-score svg.staff {
+  border-radius: var(--radius-control);
+  background: var(--music-paper);
+}
+.ticket-notes-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-line);
+}
+@media (max-height: 500px) {
+  .ticket-notes-window > h2 {
+    padding-top: 4px;
+    font-size: 18px;
+  }
+  .ticket-notes-actions {
+    padding-block: 4px;
+  }
 }
 @media (forced-colors: active) {
   .ticket-player,
