@@ -709,6 +709,9 @@ body.teacher-mode .suite-toolbar { position:static; padding:4px 8px; gap:4px 8px
 .suite-toolbar .shell-bar .teacher-primary { margin:0 }
 .suite-toolbar .teacher-primary:empty { display:none }
 .suite-toolbar .shell-bar .suite-menu-body { position:fixed; inset:64px 8px auto auto; max-width:calc(100vw - 16px); box-sizing:border-box }
+@media (min-width: 900px) {
+  .suite-toolbar .shell-bar .suite-menu-body { top: 150px; max-height: calc(100dvh - 158px); }
+}
 .suite-toolbar .teacher-browse-hint { margin-left:auto }
 .teacher-launch-actions:has(> [hidden]:only-child) { display:none }
 body .class-student-bar { padding:0; text-align:left }

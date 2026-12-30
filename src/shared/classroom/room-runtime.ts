@@ -307,6 +307,10 @@ function teacherToolbar(
     toggle,
   );
   menu.append(summary, menuBody);
+  function dismissMenu(event: PointerEvent) {
+    if (menu.open && !event.composedPath().includes(menu)) menu.open = false;
+  }
+  document.addEventListener('pointerdown', dismissMenu, true);
   menu.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.open) {
       menu.open = false;
@@ -644,6 +648,7 @@ function teacherToolbar(
     choose(showingLive, false);
   }
   function dispose() {
+    document.removeEventListener('pointerdown', dismissMenu, true);
     disposeRhythm?.();
     desk?.dispose();
     craftPlayer.stop();
