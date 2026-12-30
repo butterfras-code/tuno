@@ -16,13 +16,80 @@
   -webkit-touch-callout: none;
   filter: drop-shadow(0 5px 4px #170e0b30);
 }
-.pet.carried {
+.visitor.holding .pet {
   z-index: 1;
-  cursor: grabbing;
 }
 .pet .uno {
   width: 100%;
   height: 100%;
   display: block;
   pointer-events: none;
+}
+.visitor .pet-handle {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: 0 2px 6px #170e0b36;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.visitor .pet-handle:last-child { cursor: nwse-resize; }
+.visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .visitor .pet-handle { transition: opacity 160ms; }
+}
+.locked .visitor .pet-handle { display: none; }
+
+.board-dialog.busy-board {
+  width: min(680px, 96vw);
+  grid-template-rows: auto auto minmax(80px, 1fr) auto auto auto;
+  gap: 10px;
+}
+.keep-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  overflow: auto;
+  gap: 5px;
+}
+.busy-board .keep-list .check {
+  min-height: 46px;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  overflow-wrap: normal; word-break: normal;
+}
+.keep-list label:has(:checked) { background: var(--color-tint); }
+.keep-list :is(img, svg) {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.keep-list svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.keep-list input { flex: none; }
+.busy-board .b-row button:last-child:enabled {
+  background: var(--color-accent);
+  color: var(--color-surface);
+}
+@media (max-width: 520px) {
+  .board-dialog.busy-board { padding: 12px; font-size: 14px; }
+  .busy-board .keep-list .check { font-size: 14px; gap: 4px; }
+}
+.busy-board > .b-row:first-child { flex-wrap: nowrap; }
+.busy-board h2 { text-wrap: balance; }
+@media (max-width: 520px) {
+  .keep-list :is(img, svg) { width: 20px; height: 20px; }
+  .busy-board h2 { font-size: 21px; }
 }

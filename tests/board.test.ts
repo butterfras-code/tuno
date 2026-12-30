@@ -4,7 +4,7 @@ import { templates, starter, duplicate, imported, uniqueName } from '../src/boar
 import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
 import { homeRect, middle, nearestPlace, restingPlace } from '../src/board/yard.ts';
-import { arrange, intersects, layout, place } from '../src/board/geometry.ts';
+import { arrange, wrap, intersects, layout, place } from '../src/board/geometry.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -202,7 +202,12 @@ test('a placed buddy is saved, and a board without one reads and writes as befor
   assert(!('spots' in b));
   const placed = { ...b, spots: { Uno: { x: 0.4, y: 1 } } };
   assert.deepEqual(validate(JSON.parse(JSON.stringify(placed))), placed);
+  const sized = { ...b, spots: { Uno: { x: 0.4, y: 1, scale: 1.5 } } };
+  assert.deepEqual(imported(JSON.parse(JSON.stringify(sized)), 'Period 1')[0]!.board, sized);
+  assert.equal(homeRect(sized.spots.Uno, 1320, 600).w, 243);
   for (const spots of [
+    { Uno: { x: 0.4, y: 1, scale: 0.49 } },
+    { Uno: { x: 0.4, y: 1, scale: 2.01 } },
     null,
     [],
     { Daisy: { x: 0.5, y: 0.5 } },
@@ -236,7 +241,7 @@ test('Arrange leaves room for placed buddies and never overlaps or squeezes a to
     const items = kinds.slice(0, n).map((kind) => place([], kind, W, H));
     for (const some of [...spots.map((s) => [s]), spots.slice(0, 2)]) {
       const pets = some.map((s) => homeRect(s, W, H));
-      const boxes = [...arrange(items, W, H, () => pets)].map(([{ data }, b]) => {
+      const boxes = [...wrap(items, W, H, pets)!].map(([{ data }, b]) => {
         const r = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
         assert(r.w >= tools[data.kind].minW - 0.01 && r.h >= tools[data.kind].minH - 0.01, data.kind);
         assert(r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= W + 0.01 && r.y + r.h <= H + 0.01);
@@ -248,20 +253,22 @@ test('Arrange leaves room for placed buddies and never overlaps or squeezes a to
         assert(!boxes.slice(i + 1).some((b) => intersects(r, b)));
       }
     }
-    // Nobody placed, or nowhere to put them: the usual arrangement.
+    // No placements keeps the usual arrangement. An impossible layout asks first.
     const usual = [...arrange(items, W, H).values()];
-    assert.deepEqual([...arrange(items, W, H, () => []).values()], usual);
-    assert.deepEqual([...arrange(items, W, H, () => [{ x: 0, y: 0, w: W, h: H }]).values()], usual);
+    assert.deepEqual([...wrap(items, W, H, [])!.values()], usual);
+    assert.equal(wrap(items, W, H, [{ x: 0, y: 0, w: W, h: H }]), undefined);
   }
 });
 
-test('a crowded Arrange keeps the buddy placed last', () => {
-  const [W, H] = [1325, 600];
-  const items = (['announcement', 'timer', 'metronome', 'whiteboard'] as Kind[]).map((kind) => place([], kind, W, H));
-  const pets = [[0.42, 0.76], [0.85, 0.36], [0.2, 0.8], [0.7, 0.8]].map(([x, y]) => homeRect({ x: x!, y: y! }, W, H));
-  const boxes = [...arrange(items, W, H, () => pets).values()].map((b) => ({ x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H }));
-  assert(!boxes.some((b) => intersects(b, pets[0]!, 5)));
-  assert(pets.some((p) => boxes.some((b) => intersects(b, p, 5))), 'there is not room for all four');
+test('the walkthrough board asks before displacing anyone, then fits a smaller selection', () => {
+  const [W, H] = [1325, 500];
+  const kinds: Kind[] = ['tuner', 'classroom', 'picker', 'metronome', 'whiteboard', 'announcement', 'timer', 'qr'];
+  const items = kinds.map(kind => place([], kind, W, H));
+  const pets = [0.68, 0.8, 0.69, 0.81, 0.7].map((y, i) => homeRect({ x: 0.09 + i * 0.204, y }, W, H));
+  assert.equal(wrap(items, W, H, pets), undefined);
+  const result = wrap(items.slice(0, 4), W, H, pets)!;
+  assert.equal(result.size, 4);
+  for (const [item, box] of result) assert(!pets.some(p => intersects(p, fit({ ...item, box }, W, H), 5)));
 });
 
 test('a short instruction leaves more height for the staff than long instructions', () => {
@@ -316,6 +323,27 @@ test('the logical sheet preserves circles, margins and staff positions without r
   assert.deepEqual(validate(JSON.parse(JSON.stringify(portable(b, false)))), b);
   d.aspect = 0;
   assert.throws(() => validate(b));
+});
+
+test('the clock starter opens centered, clear of the cast, and travels as an ordinary board', () => {
+  for (const [W, H] of [[1862, 925], [1325, 498], [374, 660], [384, 468]] as const) {
+    const board = starter(templates[1], W, H);
+    const { boxes, stacked } = layout(board.items, W, H, true);
+    assert(!stacked);
+    const clock = board.items[0]!;
+    assert(clock.data.kind === 'timer' && clock.data.alarm && !clock.data.since);
+    const r = boxes.get(clock)!;
+    assert(Math.abs(r.x + r.w / 2 - W / 2) < 1);
+    assert(Math.abs(r.y + r.h / 2 - H / 2) < 1);
+    const occupied = [r];
+    for (const id of board.cast) {
+      const spot = homeRect(board.spots![id]!, W, H);
+      const next = nearestPlace(spot, W, H, occupied);
+      assert(next);
+      occupied.push(next);
+    }
+    assert.deepEqual(imported(portable(board, false), 'Period 1')[0]!.board, board);
+  }
 });
 
 test('templates, duplicates and bundle imports give independent boards and paused timers', () => {
@@ -568,4 +596,45 @@ test('the tuner stage is enlarged on a projector, reduced in the smallest panel,
   assert(stageScale(1000, 1100) > 1.5);
   const smallest = stageScale(tools.tuner.minW, tools.tuner.minH - 44);
   assert(smallest > 0.65 && smallest < 1);
+});
+
+test('a phone stacks older single tools and arranges two tools without disturbing placements', () => {
+  const paper = place([], 'whiteboard', 1320, 600);
+  paper.box.x = 0.5;
+  const phone = layout([paper], 374, 680, true);
+  assert(phone.stacked);
+  assert.equal(phone.boxes.get(paper)!.w, 374);
+  const items = [place([], 'announcement', 1320, 600), place([], 'timer', 1320, 600)];
+  assert.deepEqual(wrap(items, 374, 680, [homeRect({ x: 0.4, y: 0.7 }, 374, 680)]), arrange(items, 374, 680));
+  assert.deepEqual(wrap([...items, paper], 374, 380, []), arrange([...items, paper], 374, 380));
+});
+
+test('adding from a phone reserves the buddy on the same desktop surface as the tool', () => {
+  const homes = (w: number, h: number) => [homeRect({ x: 0.35, y: 0.2 }, w, h)];
+  const item = place([], 'timer', 374, 680, homes);
+  assert(!intersects(fit(item, 1320, 600), homes(1320, 600)[0]!));
+});
+
+test('the classroom walkthrough uses the deeper space above Trooper for the whiteboard', () => {
+  const W = 1862, H = 891;
+  const kinds: Kind[] = ['tuner', 'classroom', 'picker', 'metronome', 'qr', 'whiteboard', 'timer', 'announcement'];
+  const items = kinds.map(kind => place([], kind, W, H));
+  const pets = [0.68, 0.8, 0.69, 0.81, 0.7].map((y, i) => homeRect({ x: 0.09 + i * 0.204, y }, W, H));
+  const boxes = wrap(items, W, H, pets)!;
+  const used = [...boxes].map(([item, box]) => fit({ ...item, box }, W, H));
+  assert.equal(used.length, 8);
+  assert(boxes.get(items[5]!)!.h * H > 340);
+  assert(used.reduce((n, r) => n + r.w * r.h, 0) > 890000);
+  for (const [i, rect] of used.entries()) {
+    assert(![...pets, ...used.slice(i + 1)].some(other => intersects(rect, other, 12)));
+  }
+});
+
+test('the starter clock stays wide when arranged with a metronome', () => {
+  const W = 1325, H = 494;
+  const board = starter(templates[1], W, H);
+  const homes = (w: number, h: number) => Object.values(board.spots!).map(s => homeRect(s, w, h));
+  board.items.push(place(board.items, 'metronome', W, H, homes));
+  const clock = wrap(board.items, W, H, homes(W, H))!.get(board.items[0]!)!;
+  assert(clock.w * W > clock.h * H);
 });

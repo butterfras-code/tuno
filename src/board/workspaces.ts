@@ -14,7 +14,7 @@ import {
   type Entry,
   type Named,
 } from './library.ts';
-import { maxBytes, portable, tools, type Board, type Item, type Kind } from './model.ts';
+import { isClock, maxBytes, portable, tools, type Board, type Item, type Kind } from './model.ts';
 import type { Storage } from './storage.ts';
 import {
   actionButton,
@@ -201,7 +201,7 @@ export function workspaces(
           width: box.w * 100 + '%',
           height: box.h * 100 + '%',
         });
-        cell.append(icon(data.kind));
+        cell.append(icon(isClock({ data }) ? 'clock' : data.kind));
         icons.append(cell);
       }
       b.ariaDescription = template.kinds.map((k) => tools[k].name).join(', ') || 'Start with an empty board';

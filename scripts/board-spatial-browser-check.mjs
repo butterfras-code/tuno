@@ -184,8 +184,12 @@ try {
       };
       const carry = async (hand, id, x, y, during) => {
         const from = await middle(id);
-        await hand.down(from.x, from.y);
-        for (let i = 1; i <= 8; i++) await hand.move(from.x + ((x - from.x) * i) / 8, from.y + ((y - from.y) * i) / 8);
+        await button(p, id).focus();
+        await p.keyboard.press('Tab');
+        const grip = await button(p, 'Move ' + id).boundingBox();
+        const a = grip.x + grip.width / 2, b = grip.y + grip.height / 2;
+        await hand.down(a, b);
+        for (let i = 1; i <= 8; i++) await hand.move(a + ((x - from.x) * i) / 8, b + ((y - from.y) * i) / 8);
         await p.waitForTimeout(250);
         await during?.();
         await hand.up();
@@ -193,13 +197,12 @@ try {
       };
       await p.waitForTimeout(1000);
       for (const [name, hand] of Object.entries(hands)) {
-        // Holding, then rubbing anywhere on them is petting: no treat, and they stay where they are.
+        // Rubbing immediately anywhere on them is petting: no treat, and they stay where they are.
         for (const id of ['Trooper', 'Daisy']) {
           const at = await middle(id);
           for (const [fx, fy] of [[0, 0.3], [0.2, -0.25]]) {
             const x = at.x + at.w * fx, y = at.y + at.w * fy;
             await hand.down(x, y);
-            await p.waitForTimeout(450);
             for (let i = 0; i < 10; i++) {
               await hand.move(x + 25 * Math.sin(i), y);
               await p.waitForTimeout(45);
@@ -218,33 +221,23 @@ try {
         assert.equal(await pose('Trooper'), 'catch', name + ': a tap is a treat');
         await p.waitForTimeout(700);
         await hand.down(at.x, at.y);
+        await hand.move(at.x + 20, at.y);
         await p.waitForFunction((n) => n.querySelector('.uno').dataset.pose === 'idle', await button(p, 'Trooper').elementHandle(), { timeout: 4000 });
         await p.waitForTimeout(200);
         await hand.up();
         await p.waitForTimeout(100);
         assert.equal(await pose('Trooper'), 'idle', name + ': petting after a treat is not another treat');
 
-        // Every buddy follows a hand that moves straight away, even a little. After a hold it takes a longer pull.
         for (const id of ['Trooper', 'Daisy', 'Uno', 'Percy']) {
           const was = await middle(id), way = was.x > 683 ? -1 : 1;
           await hand.down(was.x, was.y);
-          for (let i = 1; i <= 4; i++) await hand.move(was.x + way * i * 10, was.y);
-          await p.waitForTimeout(250);
-          near(await middle(id), { x: was.x + way * 40, y: was.y }, `${name}: ${id} follows a short drag`);
+          await hand.move(was.x + way * 80, was.y);
           await hand.up();
-          // Anyone who makes room fades out of the way first.
-          await p.waitForTimeout(700);
-          await clear(`${name}: short drag of ${id}`);
-        }
-        for (const id of ['Trooper', 'Daisy']) {
-          const was = await middle(id), way = was.x > 683 ? -1 : 1;
-          await hand.down(was.x, was.y);
-          await p.waitForTimeout(500);
-          for (let i = 1; i <= 4; i++) await hand.move(was.x + way * i * 20, was.y);
-          await p.waitForTimeout(250);
-          near(await middle(id), { x: was.x + way * 80, y: was.y }, `${name}: ${id} can be pulled out of petting`);
-          await hand.up();
-          await p.waitForTimeout(400);
+          near(await middle(id), was, name + ': rubbing never moves ' + id);
+          assert.notEqual(await pose(id), 'catch');
+          await carry(hand, id, was.x + way * 40, was.y, async () =>
+            near(await middle(id), { x: was.x + way * 40, y: was.y }, name + ': grip moves ' + id));
+          await clear(name + ': grip drag');
         }
         // Dropped on another placed buddy, they take the spot.
         const taken = await middle('Daisy');
@@ -304,9 +297,20 @@ try {
       near(await middle('Uno'), spots[0], 'saved');
       // A locked layout holds them, and they still get treats.
       await click(p, 'Lock layout');
-      await carry(hands.mouse, 'Trooper', 400, 300);
+      assert.equal(await button(p, 'Move Trooper').count(), 0);
+      await button(p, 'Trooper').press('ArrowLeft');
       near(await middle('Trooper'), spots[1], 'locked');
       await click(p, 'Unlock layout');
+      await button(p, 'Trooper').hover();
+      const corner = button(p, 'Resize Trooper');
+      assert.equal(await corner.evaluate(n => getComputedStyle(n).pointerEvents), 'auto');
+      await corner.press('ArrowLeft');
+      const smaller = await middle('Trooper');
+      assert(smaller.w < spots[1].w);
+      await p.waitForTimeout(450);
+      await p.reload();
+      await button(p, 'Trooper').waitFor();
+      assert.equal((await middle('Trooper')).w, smaller.w);
       // Sent away and asked back, a buddy chooses for themselves.
       await click(p, 'Board menu');
       const uno = p.getByRole('checkbox', { name: 'Uno', exact: true });
@@ -315,9 +319,36 @@ try {
       await p.keyboard.press('Escape');
       await clear('chosen again');
       const phone = await middle('Trooper');
+      await p.setViewportSize({ width: 800, height: 500 });
+      await p.waitForTimeout(300);
+      const beforeChoice = await geometry(p);
+      await click(p, 'Arrange');
+      const busy = p.locator('.busy-board');
+      await busy.getByRole('checkbox', { name: 'Trooper' }).uncheck();
+      await button(busy, 'Cancel').click();
+      assert.deepEqual(await geometry(p), beforeChoice);
+      await click(p, 'Arrange');
+      for (const id of ['Trooper', 'Daisy', 'Uno', 'Percy'])
+        await busy.getByRole('checkbox', { name: id, exact: true }).uncheck();
+      await busy.getByText('That fits!').waitFor();
+      await button(busy, 'Arrange').click();
+      assert.equal(await p.locator('.widget:visible').count(), 4);
+      await click(p, 'Undo Arrange');
+      assert.deepEqual(await geometry(p), beforeChoice);
+      await p.setViewportSize({ width: 1366, height: 768 });
+      await click(p, 'Whiteboard');
+      await click(p, 'Metronome');
+      await click(p, 'Board menu');
+      for (const id of ['Daisy', 'Uno', 'Percy'])
+        await p.getByRole('checkbox', { name: id, exact: true }).uncheck();
+      await p.keyboard.press('Escape');
       await p.setViewportSize({ width: 390, height: 844 });
       await p.waitForTimeout(300);
+      await click(p, 'Arrange');
+      assert.equal(await busy.count(), 0);
+      assert.equal(await p.locator('.widget:visible').count(), 2);
       await verifySurface(p, 'phone');
+      await click(p, 'Undo Arrange');
       await p.setViewportSize({ width: 1366, height: 768 });
       await p.waitForTimeout(300);
       near(await middle('Trooper'), phone, 'home after a visit to a small screen');

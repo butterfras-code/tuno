@@ -1,3 +1,4 @@
+import { community, names } from '../shared/brand/names.ts';
 import { arrange } from './geometry.ts';
 import { fresh, nextClass, portable, tools, restoreBoard, type Board, type Kind } from './model.ts';
 
@@ -71,8 +72,10 @@ export function duplicate(board: Board, mode: 'all' | 'anonymous' | 'clean') {
   if (mode === 'clean') nextClass(copy);
   return copy;
 }
+const timeStarter = { name: names.timeStarter, kinds: ['timer'], text: '' } as const;
 export const templates = [
   { name: 'Blank board', kinds: [], text: '' },
+  timeStarter,
   {
     name: 'Beginning Band',
     kinds: ['announcement', 'timer', 'metronome', 'whiteboard'],
@@ -102,6 +105,20 @@ export function starter(template: (typeof templates)[number], width: number, hei
     if (data.kind === 'whiteboard') data.staff = true;
     if (data.kind === 'picker') data.names = ['Woodwinds', 'Brass', 'Percussion'];
     board.items.push({ data, box: { x: 0, y: i / 4, w: 1, h: 0.25 } });
+  }
+  if (template === timeStarter) {
+    const clock = board.items[0]!;
+    if (clock.data.kind === 'timer') clock.data.alarm = '12:00';
+    const w = width < 600 ? 0.9 : 0.54;
+    const h = Math.min(1, Math.max(height > width ? 0.46 : 0.41, tools.timer.minH / Math.max(1, height)));
+    clock.box = { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+    board.cast = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+    board.spots = { Uno: { x: 0.5, y: 0.865 } };
+    if (!community) Object.assign(board.spots, {
+      Daisy: { x: 0.16, y: 0.14 }, Trooper: { x: 0.84, y: 0.14 },
+      Percy: { x: 0.16, y: 0.86 }, Ollie: { x: 0.84, y: 0.86 },
+    });
+    return board;
   }
   const small = width < 800 || height < 440;
   for (const [i, r] of arrange(board.items, small ? 1320 : width, small ? 610 : height)) i.box = r;

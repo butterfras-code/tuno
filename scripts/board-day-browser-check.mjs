@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
+import { community, names as brand } from './built-brand.mjs';
 import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { holdCelebrations, verifySurface } from './board-geometry.mjs';
@@ -1790,8 +1791,13 @@ try {
         'Independent Practice',
         'Sectionals',
         'Blank board',
+        brand.timeStarter,
       ].entries()) {
         await create(name, name, i === 0);
+        if (name === brand.timeStarter) {
+          await widget('timer').locator('.clock-now').waitFor();
+          assert.equal(await p.locator('.pet:visible').count(), community ? 1 : 5);
+        }
         await shot('template-' + i);
         await pause(880);
       }
