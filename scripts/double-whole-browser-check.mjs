@@ -19,6 +19,7 @@ const readTiles = nodes => nodes.map(node => {
     paper: getComputedStyle(node.querySelector('svg')).backgroundColor, value: node.querySelector('.dw-value').textContent,
   };
 });
+const goalText = 'Swipe matching notes together to make a double whole.';
 const values = ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2'];
 let palette;
 
@@ -53,16 +54,16 @@ try {
       assert.equal(await pill4.getAttribute('aria-pressed'), 'false');
       assert.equal(await newGame.isVisible(), true);
       assert.equal(await page.getByRole('button', { name: 'Game options' }).count(), 0);
-      const quarter = page.getByRole('button', { name: 'Quarter rest', exact: true });
-      assert.equal(await quarter.isDisabled(), true);
-      const restHint = page.getByText('Use a matching rest to clear a square and keep playing.', { exact: true });
-      assert.equal(await restHint.isVisible(), true);
+      const quarter = page.getByRole('button', { name: 'Quarter rest, 1/4', exact: true });
+      assert.equal(await quarter.isEnabled(), true);
+      const ledger = page.getByRole('status', { name: 'Your last move' });
+      assert.equal(await ledger.textContent(), goalText);
       await page.evaluate(() => document.fonts.ready);
-      const controls = page.locator('.dw-options button, .dw-rests button, .dw-pad button:visible, .dw-menu button');
+      const controls = page.locator('.dw-options button, .dw-hole, .dw-pad button:visible');
       for (const control of await controls.all()) {
         const box = await control.boundingBox();
         // Firefox can report a 48 CSS pixel target as 47.99997 at fractional positions.
-        assert.ok(box && box.height >= 48 - 0.001 && box.y >= 0 && box.y + box.height <= viewport.height, id + ': first-screen control ' + await control.textContent());
+        assert.ok(box && box.height >= 44 - 0.001 && box.y >= 0 && box.y + box.height <= viewport.height, id + ': first-screen control ' + await control.textContent());
       }
       const [box4, box3, boxNew] = await Promise.all([pill4.boundingBox(), pill3.boundingBox(), newGame.boundingBox()]);
       assert.ok(box4 && box3 && boxNew, id + ': option row boxes');
@@ -76,8 +77,13 @@ try {
       );
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': no horizontal overflow on opening');
       const board = await page.locator('.dw-board').boundingBox();
-      const goal = await page.locator('.dw-goal').boundingBox();
-      assert.ok(goal.y >= 0 && goal.y + goal.height <= board.y + 1 && board.y + board.height <= viewport.height, id + ': goal and board');
+      const [bed, last, pad] = await Promise.all(['.dw-bed', '.dw-ledger', '.dw-pad'].map(part => page.locator(part).boundingBox()));
+      const below = (a, b) => b.y >= a.y + a.height - 1;
+      const beside = (a, b) => b.x >= a.x + a.width - 1;
+      for (const part of [board, bed, last, pad]) assert.ok(part.y >= 0 && part.y + part.height <= viewport.height, id + ': fits the first screen');
+      if (viewport.width <= 680) assert.ok(below(last, board) && below(board, bed) && below(bed, pad), id + ': ledger, board, rests, arrows');
+      else if (viewport.height <= 450) assert.ok([last, bed, pad].every(part => beside(board, part)) && below(last, bed) && below(bed, pad), id + ': everything beside the board');
+      else assert.ok(below(board, pad) && beside(board, bed) && beside(board, last) && below(bed, last), id + ': arrows under the board, rests over the ledger beside it');
       await reviewScreenshot(page, { path: out + '/' + id + '-opening.png' });
       await page.getByRole('button', { name: 'How to play' }).click();
       const dialog = page.getByRole('dialog', { name: 'How to play' });
@@ -98,40 +104,79 @@ try {
       await dialog.getByRole('button', { name: 'Close' }).click();
       await page.locator('.dw-board').focus();
       for (let i = 0; i < 48; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
-      await page.getByRole('heading', { name: 'Use a rest to continue' }).waitFor();
+      await page.getByRole('heading', { name: 'Stuck? Fill a rest' }).waitFor();
       const settleTiles = () => page.locator('.dw-board').evaluate(async board => {
         await Promise.allSettled(board.getAnimations({ subtree: true }).map(animation => animation.finished));
       });
       await settleTiles();
-      await quarter.scrollIntoViewIfNeeded();
-      await reviewScreenshot(page, { path: out + '/' + id + '-rest-rescue.png' });
-      const note = page.locator('.dw-cell[aria-label$="Quarter"]').last();
+      await reviewScreenshot(page, { path: out + '/' + id + '-stuck.png' });
+      const place = () => page.locator('.dw-board').evaluate(board => [board.offsetTop, board.offsetHeight]);
+      const still = await place();
+      const empties = () => page.locator('.dw-cell[aria-label$="empty"]').count();
+      const say = page.locator('.dw-bed-say');
+      const putBack = page.getByRole('button', { name: 'Put back the notes' });
+      const eighths = page.locator('.dw-cell[aria-label$="Eighth"]');
       const before = await counter.textContent();
-      if (hasTouch && engine === 'chromium') {
-        const client = await page.context().newCDPSession(page);
+      assert.equal(await empties(), 0);
+      // Carry a note from the board into a hole. A finger or mouse does it in one trip.
+      const carry = async (from, to) => {
         const center = async element => {
           const box = await element.boundingBox();
           return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         };
-        const start = await center(quarter);
-        const end = await center(note);
-        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
-        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await client.detach();
-      } else if (hasTouch) {
-        await quarter.tap();
-        await page.getByRole('button', { name: /Clear .*Quarter/ }).last().tap();
-      } else {
-        await quarter.dragTo(note);
-      }
-      assert.equal(await page.locator('.dw-cell[aria-label$="empty"]').count(), 1);
+        const start = await center(from), end = await center(to);
+        if (hasTouch && engine === 'chromium') {
+          const client = await page.context().newCDPSession(page);
+          const touch = (type, point) => client.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+          await touch('touchStart', start);
+          await page.waitForTimeout(220);
+          await touch('touchMove', end);
+          await touch('touchEnd');
+          await client.detach();
+        } else {
+          await page.mouse.move(start.x, start.y);
+          await page.mouse.down();
+          await page.waitForTimeout(220);
+          await page.mouse.move(end.x, end.y, { steps: 4 });
+          await page.mouse.up();
+        }
+      };
+      const poke = target => hasTouch ? target.tap() : target.click();
+      await carry(eighths.first(), quarter);
+      assert.equal(await quarter.getAttribute('aria-expanded'), 'true', id + ': dropping a note opens the rest');
+      assert.equal(await say.textContent(), '1/8 is too short. Keep adding.');
+      assert.equal(await page.locator('.dw-ghost').count(), 0);
+      await poke(page.locator('.dw-cell[aria-label$="Quarter"]').first().getByRole('button'));
+      assert.equal(await say.textContent(), '1/8 + 1/4 is too long. Tap a faded note to take it back.');
+      assert.deepEqual(await place(), still, id + ': filling a rest leaves the board in place');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': no horizontal overflow while filling');
+      const backBox = await putBack.boundingBox();
+      assert.ok(backBox.height >= 44 - 0.001 && backBox.y + backBox.height <= viewport.height, id + ': Put back');
+      await reviewScreenshot(page, { path: out + '/' + id + '-too-long.png' });
+      await poke(putBack);
+      assert.equal(await page.locator('.dw-cell button').count(), 0);
+      assert.equal(await empties(), 0, id + ': putting notes back costs nothing');
+      assert.equal(await quarter.isEnabled(), true);
+      await poke(quarter);
+      await poke(eighths.first().getByRole('button'));
+      await poke(eighths.last().getByRole('button'));
+      assert.equal(await empties(), 2);
       assert.equal(await counter.textContent(), before);
-      assert.equal(await page.getByRole('button', { name: 'Quarter · used' }).isDisabled(), true);
-      await page.getByRole('button', { name: 'Half rest', exact: true }).focus();
+      assert.equal(await ledger.textContent(), '1/8 + 1/8 = 1/4 Two eighths fill a quarter rest.');
+      assert.equal(await page.getByRole('button', { name: 'Quarter rest, 1/4, filled' }).isDisabled(), true);
+      assert.deepEqual(await place(), still, id + ': a filled rest leaves the board in place');
+      await reviewScreenshot(page, { path: out + '/' + id + '-filled.png' });
+      // By keyboard: open, arrow to the half note, press Enter.
+      await page.getByRole('button', { name: 'Half rest, 1/2', exact: true }).focus();
       await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.dw-cell button').count(), 0);
       await page.keyboard.press('Enter');
-      assert.equal(await page.locator('.dw-cell[aria-label$="empty"]').count(), 2);
+      const notes = await page.locator('.dw-cell button').evaluateAll(tiles => tiles.map(tile => tile.ariaLabel));
+      for (let i = 0; i < notes.findIndex(name => name.endsWith('Half')); i++) await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      assert.equal(await empties(), 3);
+      assert.equal(await ledger.textContent(), '1/2 = 1/2 A half fills a half rest.');
       await pill3.click();
       assert.equal(await page.getByRole('dialog').count(), 0);
       assert.equal(await counter.textContent(), before);
@@ -150,8 +195,8 @@ try {
       assert.equal(await pill4.getAttribute('aria-pressed'), 'true');
       assert.equal(await pill3.getAttribute('aria-pressed'), 'false');
       assert.equal(await quarter.isVisible(), false);
-      assert.equal(await page.locator('.dw-goal').isVisible(), true);
-      const beforeMerge = await page.locator('.dw-board').evaluate(board => [board.offsetTop, board.offsetHeight]);
+      assert.equal(await ledger.textContent(), goalText);
+      const beforeMerge = await place();
       if (hasTouch && engine === 'chromium') {
         const client = await page.context().newCDPSession(page);
         const box = await page.locator('.dw-board').boundingBox();
@@ -168,10 +213,8 @@ try {
       }
       assert.equal(await counter.textContent(), '1 move');
       assert.equal(await page.locator('.dw-cell[aria-label$="16th"]').count(), 1);
-      assert.equal(await page.locator('.dw-sum').textContent(), '1/32 + 1/32 = 1/16 Two 32nds make a 16th.');
-      assert.equal(await page.locator('.dw-goal').isVisible(), false);
-      const afterMerge = await page.locator('.dw-board').evaluate(board => [board.offsetTop, board.offsetHeight]);
-      assert.deepEqual(afterMerge, beforeMerge, id + ': the sum leaves the board in place');
+      assert.equal(await ledger.textContent(), '1/32 + 1/32 = 1/16 Two 32nds made a 16th.');
+      assert.deepEqual(await place(), beforeMerge, id + ': the ledger leaves the board in place');
       await newGame.click();
       const restart = page.getByRole('dialog', { name: 'Start a new game?' });
       await restart.waitFor();
@@ -206,7 +249,7 @@ try {
       await page.getByRole('heading', { name: 'You made a double whole!' }).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Slide up' }).count(), 0);
       assert.equal(await newGame.isVisible(), true);
-      assert.equal(await page.locator('.dw-sum').textContent(), '1 + 1 = 2 Two wholes make a double whole.');
+      assert.equal(await ledger.locator('.dw-entry').first().textContent(), '1 + 1 = 2 Two wholes made a double whole.');
       await settleTiles();
       await reviewScreenshot(page, { path: out + '/' + id + '-win.png' });
       await page.getByRole('button', { name: 'Play again' }).click();

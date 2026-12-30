@@ -1,10 +1,9 @@
-/* Reserve vertical space for the header, instructions and controls before sizing the board. */
+/* Reserve vertical space for the header, heading and arrows before sizing the board. */
 .double-whole {
-  --board-width: clamp(208px, calc(100svh - 247px), 540px);
+  --board-width: clamp(208px, calc(100svh - 228px), 540px);
   display: grid;
-  grid-template-columns: minmax(0, var(--board-width)) minmax(280px, 340px);
-  grid-template-areas: "intro options" "board tools";
-  gap: 12px clamp(20px, 4vw, 48px);
+  grid-template: "intro options" auto "board side" auto "pad side" auto / minmax(0, var(--board-width)) minmax(300px, 380px);
+  gap: 10px clamp(20px, 4vw, 48px);
   justify-content: center;
   align-items: start;
   margin: 8px auto 16px;
@@ -21,16 +20,8 @@
 .dw-new-game { flex: 0 0 auto; min-height: 48px; padding: 8px 18px; justify-content: center; white-space: nowrap; border-radius: var(--radius-control); }
 .dw-new-game:hover:not(:disabled) { background: var(--color-accent-hover); border-color: transparent; }
 .dw-intro { grid-area: intro; }
-.dw-message { display: grid; margin-top: 2px; line-height: 1.3; }
-.dw-message > * { grid-area: 1 / 1; margin: 0; }
-.dw-waiting { visibility: hidden; }
-.dw-math { white-space: nowrap; margin-inline-end: 4px; }
-.dw-sentence { display: inline-block; }
-.dw-chip { display: inline-block; padding: 0 6px; border-radius: 6px; line-height: 1.25; }
 .dw-board { grid-area: board; width: 100%; }
-.dw-tools { grid-area: tools; display: grid; gap: 8px; }
-.dw-menu { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
-.dw-menu .control, .dw-dialog .control { min-height: 48px; }
+.dw-dialog .control { min-height: 48px; }
 .dw-dialog[open] { display: flex; flex-direction: column; max-height: calc(100svh - 24px); }
 .dw-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dw-dialog-body { overflow-y: auto; min-height: 0; padding: 4px; }
@@ -52,13 +43,13 @@
  * survives grayscale and color-vision differences. See docs/design/mutt-merge.md before changing one.
  */
 .double-whole [data-rank] { background: var(--dw-tile); color: var(--dw-ink); }
-.double-whole [data-rank="1"] { --dw-tile: #ffdf3f; --dw-ink: #241a33; }
-.double-whole [data-rank="2"] { --dw-tile: #ffa132; --dw-ink: #241a33; }
-.double-whole [data-rank="3"] { --dw-tile: #fb6a50; --dw-ink: #241a33; }
-.double-whole [data-rank="4"] { --dw-tile: #cb2d83; --dw-ink: #fff; }
-.double-whole [data-rank="5"] { --dw-tile: #7d45d6; --dw-ink: #fff; }
-.double-whole [data-rank="6"] { --dw-tile: #0f3f94; --dw-ink: #fff; }
-.double-whole [data-rank="7"] { --dw-tile: #17122f; --dw-ink: #ffdf3f; }
+.double-whole [data-rank="1"] { --dw-tile: #f7ecb5; --dw-ink: #2a242e; }
+.double-whole [data-rank="2"] { --dw-tile: #dfc087; --dw-ink: #2a242e; }
+.double-whole [data-rank="3"] { --dw-tile: #d68c5c; --dw-ink: #2a242e; }
+.double-whole [data-rank="4"] { --dw-tile: #52a3a3; --dw-ink: #2a242e; }
+.double-whole [data-rank="5"] { --dw-tile: #536f9e; --dw-ink: #fff; }
+.double-whole [data-rank="6"] { --dw-tile: #634661; --dw-ink: #fff; }
+.double-whole [data-rank="7"] { --dw-tile: #1a2718; --dw-ink: #f0cf7a; }
 /* The theme's ink is dark on light boards and light on dark ones, so the edge always shows. */
 .dw-tile, .dw-example {
   display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; row-gap: 2px; container-type: inline-size;
@@ -71,59 +62,144 @@
 /* The note leads. The number stays smaller so students still read the notation. */
 .dw-tile svg { min-height: 0; padding-top: 4cqi; }
 .dw-value { font-family: var(--font-heading); font-weight: 800; font-size: clamp(12px, 20cqi, 30px); line-height: 1; padding-bottom: 7cqi; }
-.dw-pad { justify-content: center; margin-top: 0; }
-.dw-pad .control { width: min(22%, 64px); min-height: 48px; padding: 2px; justify-content: center; font-size: 26px; }
+.dw-pad { grid-area: pad; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.dw-pad .control { flex: 1 1 48px; max-width: 64px; min-height: 48px; padding: 2px; justify-content: center; font-size: 26px; }
+.dw-pad .dw-help { flex: none; max-width: none; padding: 4px 13px; white-space: nowrap; font-size: 16px; line-height: 1.1; }
 .dw-ladder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(3.4em, 23%)), 1fr)); gap: 10px 4px; list-style: none; padding: 0; margin: 0 0 18px; }
 .dw-ladder li { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.15; }
 .dw-example { width: 56px; height: 64px; border-radius: 12px; }
 .dw-example .dw-value { font-size: 15px; padding-bottom: 5px; }
 .dw-ladder [data-reached] .dw-example { outline: 2px solid var(--color-teal); outline-offset: 1px; }
+.dw-pad .control--primary { flex: none; max-width: none; padding: 8px 22px; font-size: inherit; }
+body:has(.double-whole) .theme-garland { display: none; }
+
+/* The right column holds the rests and, under them, what the last move made. */
+.dw-side { grid-area: side; display: grid; gap: 10px; align-content: start; }
+
+/* A bed of soil with a hole for each rest. Soil keeps its own colors in every theme, as in the Uno234 dig. */
+.dw-bed {
+  --soil-ink: #fff1d4;
+  position: relative; border-radius: var(--radius-card); color: var(--soil-ink); overflow: hidden;
+  background:
+    radial-gradient(ellipse 5px 4px at 91% 46%, #ffffff1f 98%, transparent), radial-gradient(ellipse 7px 5px at 64% 71%, #1f120c33 98%, transparent),
+    radial-gradient(ellipse 4px 3px at 47% 93%, #ffffff1f 98%, transparent), radial-gradient(ellipse 6px 4px at 96% 84%, #1f120c33 98%, transparent),
+    linear-gradient(#cfe3c4, #9dbf83 34px, #6d9a4c 40px, #6d9a4c 44px, #8a5f3f 45px, #7a5136 58%, #63402f);
+}
+.dw-turf { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 12px; color: #22361c; }
+.dw-turf strong { font: 900 17px var(--font-heading); }
+.dw-digger { position: absolute; right: 14px; bottom: -2px; width: 74px; height: 52px; background-size: 1200% 100%; pointer-events: none; }
+.dw-open .dw-digger { right: 100px; }
+.dw-turf .dw-cancel { margin-left: auto; min-height: 44px; padding: 2px 10px; border: solid transparent; border-width: 4px 0; border-radius: 14px; font-size: 14px; background: #fff1d4 padding-box; color: #432812; }
+.dw-turf .dw-cancel[hidden] { display: none; }
+.dw-digging { animation: dw-dig .7s steps(12, jump-none) 2; }
+@keyframes dw-dig { to { background-position: 100% 0; } }
+.dw-holes { display: grid; padding: 7px 0 0; }
+.dw-hole {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 6px; width: 100%; height: 44px; margin: 0; padding: 3px 8px 3px 12px;
+  border: 0; background: none; color: inherit; font: 800 15px var(--font-body); text-align: left; cursor: pointer; overflow: hidden; touch-action: manipulation;
+}
+.dw-hole:focus-visible { outline: 3px solid #ffc974; outline-offset: -3px; }
+.dw-hole-label { display: flex; align-items: center; justify-content: space-between; z-index: 1; }
+.dw-chip { display: inline-block; padding: 0 6px; border-radius: 6px; line-height: 1.35; font-weight: 800; }
+/* Every hole is drawn to scale, so each rest is half as long as the one above it. */
+.dw-trench {
+  position: relative; display: block; height: 34px; width: calc(94% * var(--share));
+  border-radius: 7px 8px 11px 10px; background: #2f1c14; box-shadow: inset 0 4px 0 #1d100b, inset 0 0 0 2px #4b2f21, 0 1px 0 #a77a52;
+}
+.dw-hole[data-rest="6"] { --share: 1; }
+.dw-hole[data-rest="5"] { --share: .5; }
+.dw-hole[data-rest="4"] { --share: .25; }
+.dw-hole[data-rest="3"] { --share: .125; }
+.dw-trench > svg { position: absolute; inset: 3px 0 0; margin: auto; width: 30px; height: 30px; color: #f0cf9d; opacity: .72; }
+.dw-trench:has(.dw-fill > span) > svg { opacity: 0; }
+.dw-fill { position: absolute; inset: 3px 0; display: flex; }
+.dw-fill > span { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 4px; box-shadow: inset 0 0 0 1px #0007; animation: dw-drop .16s ease-out; }
+.dw-fill svg { width: 26px; height: 26px; }
+@keyframes dw-drop { from { translate: 0 -14px; opacity: 0; } }
+@media (hover: hover) { .dw-hole:hover:not(:disabled) .dw-trench { box-shadow: inset 0 4px 0 #1d100b, 0 0 0 2px #ffc974; } }
+.dw-hole:is(.dw-aimed, [aria-expanded="true"]) { background: #ffc97433; }
+.dw-hole:is(.dw-aimed, [aria-expanded="true"]) .dw-trench { box-shadow: inset 0 4px 0 #1d100b, 0 0 0 3px #ffc974; }
+/* Filled: fresh dirt over the hole, with the rest standing in it. */
+.dw-hole:disabled { cursor: default; }
+.dw-buried .dw-trench { border-radius: 14px 12px 5px 6px; background: #b98a5c; box-shadow: inset 0 -8px 0 #9a6d44, inset 0 3px 0 #d3a678; animation: dw-bury .5s ease-out; }
+.dw-buried .dw-trench > svg { color: #3b231a; opacity: 1; }
+.dw-buried .dw-hole-label { opacity: .75; }
+@keyframes dw-bury { from { translate: 0 -10px; scale: 1 .4; opacity: .3; } }
+.dw-stuck .dw-hole:not(:disabled) .dw-trench { animation: dw-glint 2.4s ease-in-out infinite; }
+@keyframes dw-glint { 0%, 55%, 100% { box-shadow: inset 0 4px 0 #1d100b, inset 0 0 0 2px #4b2f21; } 75% { box-shadow: inset 0 4px 0 #1d100b, 0 0 0 3px #ffc974; } }
+.dw-bed-say { margin: 0; min-height: 44px; padding: 3px 12px 7px; font-size: 14px; line-height: 1.25; }
+
+/* While a rest is open the notes are loose. */
+.dw-filling .dw-board { outline: 3px solid #c8761a; outline-offset: 2px; }
+button.dw-tile { width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; cursor: grab; touch-action: none; }
+button.dw-tile[aria-pressed="true"] { opacity: .34; }
+button.dw-tile:focus-visible { outline: 4px solid var(--color-accent); outline-offset: 1px; z-index: 2; }
+.dw-tile.dw-ghost { position: fixed; inset: auto; z-index: 10; width: 72px; height: 72px; border-radius: 9px; pointer-events: none; translate: -50% -62%; rotate: -4deg; }
+
+.dw-ledger { min-height: 100px; padding: 9px 11px; box-sizing: border-box; border-radius: var(--radius-card); background: var(--color-tint); font-size: 15px; line-height: 1.3; }
+.dw-ledger p { margin: 0; }
+.dw-ledger ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dw-quiet { color: var(--color-muted); }
+.dw-entry { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; animation: dw-drop .16s ease-out; }
+.double-whole .dw-entry > svg { width: auto; height: 38px; padding: 2px 5px; box-sizing: border-box; box-shadow: inset 0 0 0 1px var(--music-paper-edge); }
+.dw-math { line-height: 1.5; }
+.dw-times { color: var(--color-accent); font-weight: 900; }
+.dw-sentence { display: inline-block; }
+
+/* Small and short screens: four holes in a row, and the open one takes the width. The ledger is a line over the board. */
+@media (max-width: 680px), (max-height: 450px) {
+  .dw-side { display: contents; }
+  .dw-bed { grid-area: bed; border-radius: 14px; background: linear-gradient(#6d9a4c 6px, #8a5f3f 7px, #63402f); }
+  .dw-turf { display: contents; }
+  .dw-turf strong, .dw-digger { display: none; }
+  .dw-turf .dw-cancel { position: absolute; right: 6px; bottom: 6px; z-index: 2; min-height: 44px; }
+  .dw-holes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 10px 6px 5px; }
+  .dw-hole { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; height: 48px; padding: 4px; border-radius: 9px; font-size: 14px; }
+  .dw-hole-name { display: none; }
+  .dw-trench { width: 100%; height: 38px; }
+  .dw-bed-say { display: none; }
+  .dw-open .dw-hole { display: none; }
+  .dw-open .dw-hole[aria-expanded="true"] { display: grid; grid-column: 1 / -1; }
+  .dw-open .dw-trench { width: 76%; }
+  .dw-open .dw-bed-say { display: block; min-height: 50px; padding-right: 104px; }
+  .dw-ledger { grid-area: ledger; min-height: 0; height: 50px; padding: 5px 8px; border-radius: 12px; font-size: 13px; line-height: 1.2; overflow-y: auto; }
+  .dw-ledger ul { gap: 3px; }
+  .double-whole .dw-entry > svg { height: 34px; }
+  .dw-entry:not(:only-child) .dw-sentence { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .double-whole .dw-entry:not(:only-child) > svg { height: 20px; padding: 0 4px; }
+}
 @media (max-width: 680px) {
   #home:has(.double-whole) { padding-block: 8px; }
   #home:has(.double-whole) > .app-header { margin-bottom: 4px; }
   #home:has(.double-whole) .app-header .wordmark { font-size: clamp(22px, 6.8vw, 30px); }
   .double-whole {
-    grid-template-columns: minmax(0, 440px);
-    grid-template-areas: "options" "intro" "board" "tools";
+    grid-template: "options" "intro" "ledger" "board" "bed" "pad" / minmax(0, 440px);
     gap: 5px; margin-top: 2px;
   }
-  .double-whole h2 { font-size: 20px; }
-  .dw-message { font-size: 15px; }
-  .dw-board { justify-self: center; width: min(100%, max(188px, calc(100svh - 340px))); }
-  .double-whole:has(.dw-rests:not([hidden])) .dw-board {
-    width: min(100%, max(176px, calc(100svh - 384px)));
-  }
-  .dw-tools { gap: 4px; }
-  .dw-rest-hint { font-size: 13px; }
+  .double-whole h2 { font-size: 19px; }
+  .dw-board { justify-self: center; width: min(100%, max(172px, calc(100svh - 330px))); }
+  .double-whole:has(.dw-bed:not([hidden])) .dw-board { width: min(100%, max(172px, calc(100svh - 396px))); }
+  .double-whole.dw-filling .dw-pad { display: none; }
+  .dw-pad .dw-help { flex: 0 0 74px; padding: 2px; font-size: 15px; white-space: normal; }
 }
-@media (max-width: 380px) {
-  .double-whole:has(.dw-rests:not([hidden])) .dw-board {
-    width: min(100%, max(172px, calc(100svh - 396px)));
-  }
+/* A tall phone has room to say what the holes are for. */
+@media (max-width: 680px) and (min-height: 780px) {
+  .dw-bed-say { display: block; min-height: 0; }
 }
 @media (max-width: 350px) {
-  .dw-message { font-size: 14px; }
   .dw-modes .control { padding: 6px 8px; font-size: 15px; }
   .dw-new-game { padding: 8px 14px; font-size: 15px; }
 }
 @media (min-width: 681px) and (max-height: 450px) {
   #home:has(.double-whole) { padding-block-start: 6px; }
   #home:has(.double-whole) > .app-header { margin-bottom: 4px; }
-  .double-whole { --board-width: clamp(180px, calc(100svh - 194px), 300px); gap: 6px 24px; margin-block: 4px; }
-  .double-whole h2 { font-size: 20px; }
-  .dw-message { font-size: 14px; }
+  .double-whole {
+    --board-width: clamp(170px, calc(100svh - 160px), 300px);
+    grid-template: "intro options" auto "board ledger" auto "board bed" auto "board pad" 1fr / minmax(0, var(--board-width)) minmax(300px, 400px);
+    gap: 6px 24px; margin-block: 4px;
+  }
+  .double-whole h2 { font-size: 19px; }
 }
-.dw-pad .control--primary { width: auto; padding: 8px 22px; font-size: inherit; }
-body:has(.double-whole) .theme-garland { display: none; }
-
-.dw-rests { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 0; }
-.dw-rests .control { justify-content: center; gap: 3px; padding: 4px; min-height: 48px; font-size: 14px; line-height: 1.1; touch-action: none; user-select: none; cursor: grab; }
-.dw-rests .control:disabled { cursor: default; opacity: .65; }
-.dw-rests .control[aria-pressed="true"] { outline: 2px solid var(--color-teal); }
-.dw-rests .control.dw-spent { border-style: dashed; }
-.dw-rest-swatch { flex: none; display: grid; place-items: center; width: 26px; height: 30px; border-radius: 7px; }
-.dw-rest-swatch svg { width: 22px; height: 26px; }
-.dw-rest-hint { grid-column: 1 / -1; font-size: 14px; text-align: center; color: var(--color-muted); }
-.dw-target.control { position: absolute; inset: 0; z-index: 2; border-radius: inherit; background: transparent; border: 3px dashed #fff; outline: 3px solid var(--color-accent); }
-.dw-target.control:focus-visible { outline: 4px solid var(--color-accent); }
-.dw-rest-ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, -85%); display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid #fff; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.dw-digger, .dw-trench, .dw-entry, .dw-fill > span) { animation: none !important; }
+}

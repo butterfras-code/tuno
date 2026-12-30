@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { add } from '../src/music/fraction.ts';
-import { boardStatus, deployRest, mergeSentences, noteNames, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
+import { boardStatus, buryNotes, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
 
 const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
 
@@ -22,17 +22,25 @@ test('merges compact through gaps, from the leading edge, once per tile', () => 
 
 test('each value is the sum of the pair that makes it', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(valueText), ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2']);
-  for (let rank = 1; rank < 7; rank++) {
-    assert.deepEqual(add(noteValue(rank), noteValue(rank)), noteValue(rank + 1));
-    assert.ok(mergeSentences[rank]!.endsWith(' ' + noteNames[rank + 1]!.toLowerCase() + '.'));
-  }
-  assert.equal(mergeSentences.length, 7);
+  for (let rank = 1; rank < 7; rank++) assert.deepEqual(add(noteValue(rank), noteValue(rank)), noteValue(rank + 1));
 });
 
 test('a slide reports every pair it merged', () => {
   assert.deepEqual(slide(board(1, 1, 3, 3), 'left').merged, [1, 3]);
   assert.deepEqual(slide(board(1, 2, 1, 2), 'left').merged, []);
   assert.deepEqual(slide(board(7, 7), 'left').merged, []);
+});
+
+test('the ledger combines equal merges into one true sentence, longest first', () => {
+  const lines = (...merged: number[]) => mergeEntries(merged).map(entry => entry.sentence);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(rank => lines(rank)[0]), [
+    'Two 32nds made a 16th.', 'Two 16ths made an eighth.', 'Two eighths made a quarter.',
+    'Two quarters made a half.', 'Two halves made a whole.', 'Two wholes made a double whole.',
+  ]);
+  assert.deepEqual(lines(2, 2), ['Four 16ths made two eighths.']);
+  assert.deepEqual(lines(1, 4, 1, 1), ['Two quarters made a half.', 'Six 32nds made three 16ths.']);
+  assert.deepEqual(mergeEntries([1, 4, 1]).map(({ rank, pairs }) => [rank, pairs]), [[4, 1], [1, 2]]);
+  assert.deepEqual(lines(), []);
 });
 
 test('only a changed non-winning slide spawns a tile', () => {
@@ -57,19 +65,44 @@ test('Challenge uses three columns for vertical merges and ends on a breve', () 
   assert.equal(boardStatus([0,0,0, 0,0,0, 0,7,0]), 'won');
 });
 
-test('a matching unspent rest can rescue a jammed board without spawning or moving notes', () => {
-  const board = [4,2,4, 2,5,2, 1,2,6];
-  assert.equal(boardStatus(board), 'lost');
-  assert.equal(boardStatus(board, restRanks), 'needs-rest');
-  for (const rank of restRanks) {
-    const index = board.indexOf(rank);
-    assert.equal(deployRest(board, restRanks, rank, 1), undefined);
-    const result = deployRest(board, restRanks, rank, index)!;
-    assert.deepEqual(result.cells, board.map((v, i) => i === index ? 0 : v));
-    assert.equal(result.remaining.length, 2);
-    assert.equal(deployRest(board, result.remaining, rank, index), undefined);
-    assert.equal(boardStatus(result.cells, result.remaining), 'playing');
-  }
-  assert.equal(boardStatus(board.map(v => v >= 4 ? 3 : v), restRanks), 'lost');
-  assert.equal(deployRest([7, ...board.slice(1)], restRanks, 6, 8), undefined);
+test('notes from any squares can fill a rest they add up to, once', () => {
+  const jammed = [1,2,1, 2,4,3, 3,5,4];
+  assert.equal(boardStatus(jammed), 'lost');
+  assert.equal(boardStatus(jammed, restRanks), 'needs-rest');
+  assert.deepEqual([[3], [3, 4], [3, 3]].map(notes => compareFill(4, notes)), [-1, 1, 0]);
+
+  const quarter = buryNotes(jammed, restRanks, 4, [5, 6])!;
+  assert.deepEqual(quarter.cells, [1,2,1, 2,4,0, 0,5,4], 'only the buried notes leave, and nothing spawns');
+  assert.equal(quarter.sentence, 'Two eighths fill a quarter rest.');
+  assert.deepEqual(quarter.remaining, [3, 5, 6]);
+  assert.equal(boardStatus(quarter.cells, quarter.remaining), 'playing');
+  assert.equal(buryNotes(quarter.cells, quarter.remaining, 4, [4]), undefined, 'each rest works once');
+
+  const whole = buryNotes(jammed, restRanks, 6, [5, 7, 8, 6])!;
+  assert.deepEqual(whole.notes, [5, 4, 3, 3]);
+  assert.equal(whole.sentence, 'A half, a quarter and two eighths fill a whole rest.');
+  assert.equal(buryNotes(jammed, restRanks, 3, [5])!.sentence, 'An eighth fills an eighth rest.');
+});
+
+test('a rest refuses notes that do not add up', () => {
+  const cells = [1,2,1, 2,4,3, 3,5,0];
+  assert.equal(buryNotes(cells, restRanks, 4, []), undefined);
+  assert.equal(buryNotes(cells, restRanks, 4, [5]), undefined, 'too short');
+  assert.equal(buryNotes(cells, restRanks, 4, [5, 4]), undefined, 'too long');
+  assert.equal(buryNotes(cells, restRanks, 4, [5, 5]), undefined, 'one note cannot count twice');
+  assert.equal(buryNotes(cells, restRanks, 4, [4, 8]), undefined, 'an empty square is not a note');
+  assert.equal(buryNotes([7, ...cells.slice(1)], restRanks, 4, [4]), undefined, 'the game is won');
+});
+
+test('a jammed board is lost only when no rest left can be filled', () => {
+  const jammed = [4,5,4, 5,4,5, 4,5,4];
+  assert.equal(boardStatus(jammed, restRanks), 'needs-rest');
+  assert.equal(boardStatus(jammed, [3]), 'lost');
+  assert.equal(boardStatus(jammed, [6]), 'needs-rest');
+});
+
+test('burying the last note starts the board again with an opening pair', () => {
+  const result = buryNotes([0,0,0, 0,4,0, 0,0,0], restRanks, 4, [4], () => 0)!;
+  assert.deepEqual(result.cells, openingBoard(() => 0, 3));
+  assert.equal(boardStatus(result.cells, result.remaining), 'playing');
 });

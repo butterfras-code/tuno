@@ -1,10 +1,14 @@
-import { fraction, type Fraction } from '../../../music/fraction.ts';
+import { add, compare, fraction, type Fraction } from '../../../music/fraction.ts';
 
 // Tile ranks follow successive doublings of a written 32nd note. Zero is empty.
 export const noteNames = ['', '32nd', '16th', 'Eighth', 'Quarter', 'Half', 'Whole', 'Double whole'] as const;
-// How two of each rank read when they merge into the next. The last rank never merges.
-export const mergeSentences = ['', 'Two 32nds make a 16th.', 'Two 16ths make an eighth.', 'Two eighths make a quarter.',
-  'Two quarters make a half.', 'Two halves make a whole.', 'Two wholes make a double whole.'] as const;
+const plurals = ['', '32nds', '16ths', 'eighths', 'quarters', 'halves', 'wholes', 'double wholes'] as const;
+const counts = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'] as const;
+const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+/** “a quarter”, “an eighth”, “two halves”. */
+const several = (count: number, rank: number) => count === 1
+  ? (rank === 3 ? 'an ' : 'a ') + noteNames[rank]!.toLowerCase() : counts[count] + ' ' + plurals[rank];
 
 /** Written length as a fraction of a whole note, so it holds in every meter. */
 export const noteValue = (rank: number): Fraction => rank < 6 ? fraction(1, 2 ** (6 - rank)) : fraction(2 ** (rank - 6));
@@ -60,20 +64,49 @@ export function slide(board: readonly number[], direction: Direction) {
   return { cells, travel, merged, changed: travel.some(({ from, to }) => from !== to) };
 }
 
-export const restRanks = [4, 5, 6] as const;
+export interface Merge { rank: number; pairs: number; sentence: string }
+/** What one slide made, longest first. Equal pairs share one sentence: “Four 16ths made two eighths.” */
+export function mergeEntries(merged: readonly number[]): Merge[] {
+  return [...new Set(merged)].sort((a, b) => b - a).map(rank => {
+    const pairs = merged.filter(value => value === rank).length;
+    return { rank, pairs, sentence: capital(several(2 * pairs, rank)) + ' made ' + several(pairs, rank + 1) + '.' };
+  });
+}
+
+/** Rests from an eighth through a whole. Each can be filled once per game. */
+export const restRanks = [3, 4, 5, 6] as const;
 export type RestRank = typeof restRanks[number];
 
-export function deployRest(board: readonly number[], available: readonly RestRank[], rank: RestRank, target: number) {
-  if (board.includes(7) || !available.includes(rank) || board[target] !== rank) return;
-  const cells = [...board];
-  cells[target] = 0;
-  return { cells, remaining: available.filter(value => value !== rank) };
+const total = (ranks: readonly number[]) => ranks.reduce((sum, rank) => add(sum, noteValue(rank)), fraction(0));
+/** Compare notes with a rest: -1 is too short, 0 fills it exactly, 1 is too long. */
+export const compareFill = (rest: RestRank, ranks: readonly number[]) => compare(total(ranks), noteValue(rest));
+
+/** Bury notes that add up to an unused rest. They leave the board and can come from any squares. */
+export function buryNotes(board: readonly number[], available: readonly RestRank[], rest: RestRank, picked: readonly number[], random = Math.random) {
+  if (board.includes(7) || !available.includes(rest) || new Set(picked).size !== picked.length || picked.some(index => !board[index])) return;
+  const notes = picked.map(index => board[index]!).sort((a, b) => b - a);
+  if (compareFill(rest, notes) !== 0) return;
+  const groups = [...new Set(notes)].map(rank => several(notes.filter(value => value === rank).length, rank));
+  const list = groups.length > 1 ? groups.slice(0, -1).join(', ') + ' and ' + groups.at(-1) : groups[0]!;
+  let cells = board.map((rank, index) => picked.includes(index) ? 0 : rank);
+  // An empty board could never move again.
+  if (!cells.some(Boolean)) cells = openingBoard(random, Math.sqrt(board.length) as BoardLayout);
+  return { cells, notes, remaining: available.filter(value => value !== rest),
+    sentence: capital(list) + (notes.length === 1 ? ' fills ' : ' fill ') + several(1, rest) + ' rest.' };
+}
+
+/** Whether some notes on the board add up to one of these rests. */
+export function canBury(board: readonly number[], rests: readonly RestRank[]) {
+  // Count in 32nds, the shortest note on the board.
+  const sums = new Set([0]);
+  for (const rank of board) if (rank) for (const sum of [...sums]) sums.add(sum + 2 ** (rank - 1));
+  return rests.some(rest => sums.has(2 ** (rest - 1)));
 }
 
 export function boardStatus(board: readonly number[], rests: readonly RestRank[] = []) {
   if (board.includes(7)) return 'won';
   if (board.includes(0) || directions.some(direction => slide(board, direction).changed)) return 'playing';
-  return rests.some(rank => board.includes(rank)) ? 'needs-rest' : 'lost';
+  return canBury(board, rests) ? 'needs-rest' : 'lost';
 }
 
 export function move(board: readonly number[], direction: Direction, random = Math.random) {
