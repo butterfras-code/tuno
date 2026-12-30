@@ -13,6 +13,12 @@ export async function until(test, ms = 15000) {
     await delay(20);
   }
 }
+export function localPort(base = process.env.CLASSROOM_URL ?? 'http://127.0.0.1:8787') {
+  const { port } = new URL(base);
+  assert.match(base, /^http:\/\/(?:127\.0\.0\.1|localhost):[1-9]\d*$/);
+  return Number(port || 80);
+}
+
 export function fixture(code, port = 8787) {
   assert.match(code, /^[A-Z2-9]{6}$/);
   const path = '127.0.0.1:' + Number(port) + '/class-api/' + code + '/';
@@ -138,7 +144,7 @@ export const settings = {
   showKeySignature: false,
   seats: [{ ...gameNotes(defaultPreset, 'names'), instrument: '' }],
 };
-export async function room(port) {
+export async function room(port = localPort()) {
   const code = Array.from(
     crypto.getRandomValues(new Uint8Array(6)),
     (x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32],

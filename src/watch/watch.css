@@ -2,45 +2,205 @@
 @import '../shared/ui/fonts.css';
 @import '../shared/ui/controls.css';
 
+html, body { height: 100%; }
 body {
   margin: 0;
-  height: 100dvh;
-  display: grid;
-  grid-template-rows: auto 1fr;
+  overflow: hidden;
   color: var(--color-ink);
-  font: 800 clamp(1rem, 1.4vw, 1.5rem)/1.2 var(--font-heading);
+  font: 600 1rem/1.35 var(--font-body);
 }
-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(6px, 1.5vw, 24px);
-  padding: 5px 6px 8px;
-  background: var(--color-surface);
-  border-bottom: var(--rim);
-}
-a { color: inherit; text-decoration: none; display: grid; place-items: center }
-header .ui-control { padding-inline: clamp(9px, 2vw, 26px); font-size: inherit; flex: none }
-main { position: relative }
-iframe, #start {
+[hidden] { display: none !important; }
+h1, h2, p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+:is(button, a):focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+/* The app has the whole screen. Everything else lies over it, so the app never has to change shape. */
+#stage { position: fixed; inset: 0; }
+#stage.quiet { cursor: none; }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; }
+iframe.ready { opacity: 1; }
+/* The announcers lie over the results and over the demonstration that loads behind them. */
+#interlude { z-index: 1; background: var(--color-surface); }
+#caption {
   position: absolute;
-  inset: 0;
+  z-index: 2;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  max-width: min(88vw, 34rem);
+  width: max-content;
+  transform: translateX(-50%);
+  padding: 9px 20px 11px;
+  border-radius: 99px;
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font: 800 clamp(1.05rem, 1.6vw, 1.6rem)/1.2 var(--font-heading);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+#fallback, noscript { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
+#fallback h1 { font: 900 clamp(1.5rem, 4vw, 2.5rem)/1.15 var(--font-heading); text-wrap: balance; }
+#fallback .ui-row { justify-content: center; }
+#fallback a { text-decoration: none; }
+
+#dock { position: fixed; z-index: 2; inset: auto 0 0; pointer-events: none; }
+#dock > * { pointer-events: auto; }
+/* It sticks up from the edge of the controls, and stays at the edge of the screen when they are put away. */
+#tab {
+  display: grid;
+  place-items: end center;
+  width: 72px;
+  height: 44px;
+  margin: 0 auto -1px;
+  padding: 0;
   border: 0;
-  width: 100%;
-  height: 100%;
+  background: none;
+  position: relative;
+  z-index: 1;
 }
-iframe { pointer-events: none; opacity: 0 }
-iframe.ready { opacity: 1 }
-#start:focus-visible { outline: 4px solid var(--color-accent); outline-offset: -5px }
-#start span {
-  font-size: clamp(2rem, 6vw, 6rem);
-  font-weight: 1000;
-  background: var(--cta);
-  padding: .35em .65em;
-  border-radius: .5em;
-  box-shadow: var(--lift);
+#tab svg {
+  box-sizing: border-box;
+  width: 60px;
+  height: 28px;
+  padding: 4px 18px 2px;
+  border: var(--rim);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--color-surface);
 }
-main.playing #start span { display: none }
-@media (max-width: 32rem) {
-  strong span { display: none }
+#tab[aria-expanded=false] path { transform: rotate(180deg); transform-origin: 12px 12px; }
+#controls {
+  --shot: 148px;
+  padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: var(--color-surface);
+  border-top: var(--rim);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: 0 -8px 26px var(--color-shadow);
+}
+#heading { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+#title { min-width: 0; font: 900 1.25rem/1.15 var(--font-heading); text-wrap: balance; }
+#title span { color: var(--color-muted); font-weight: 700; font-size: .8em; white-space: nowrap; }
+#transport { display: flex; gap: 2px; }
+#leave { display: flex; align-items: center; justify-self: end; gap: 6px; }
+#transport > *, #exit {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--color-ink);
+}
+#speed { font: 900 1.05rem/1 var(--font-heading); }
+#transport svg, #exit svg { width: 24px; height: 24px; }
+#transport #play { background: var(--color-tint); }
+@media (hover: hover) { #transport > :hover, #exit:hover, .shot:hover .still { background: var(--color-tint); } }
+#turn { display: grid; place-items: center; padding-inline: 22px; text-decoration: none; white-space: nowrap; font-weight: 800; }
+
+#film {
+  display: flex;
+  /* Not centred by justify-content, which would cut off the start of a strip that scrolls. */
+  gap: 8px;
+  margin: 8px -14px 0;
+  padding: 3px 14px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 20vw;
+}
+#film::before, #film::after { content: ''; margin: auto; }
+.reel { flex: none; }
+.reel + .reel { margin-left: 10px; }
+.reel h2 { font: 700 .8rem/1.2 var(--font-body); color: var(--color-muted); margin: 0 0 4px 3px; position: sticky; left: 3px; width: max-content; }
+.reel > div { display: flex; align-items: flex-start; gap: 8px; }
+.shot { position: relative; width: var(--shot); padding: 0; border: 0; background: none; text-align: left; border-radius: 12px; }
+.still { display: block; position: relative; padding: 3px; border-radius: 13px; }
+.still img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 10px; background: var(--color-tint); }
+.still.plain::before { content: ''; display: block; aspect-ratio: 8 / 5; border-radius: 10px; background: var(--color-tint); }
+.shot b { display: block; padding: 2px 4px 0; font: 700 .84rem/1.2 var(--font-heading); }
+.shot[aria-current=true] .still { background: var(--color-accent); }
+.shot[aria-current=true] b { font-weight: 900; }
+.shot i {
+  position: absolute;
+  inset: auto 3px 3px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 0 0 10px 10px;
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  opacity: 0;
+}
+.shot[aria-current=true] i { opacity: 1; }
+.shot i::after { content: ''; position: absolute; inset: 0; background: var(--color-accent); transform-origin: 0 0; transform: scaleX(var(--seen, 0)); }
+
+/* Away, but still in reach of the keyboard. */
+#dock, #locked, #caption { opacity: 1; }
+.away #dock, .away #dock > *, .away #locked { opacity: 0; pointer-events: none; }
+.away #dock:not(:focus-within), .away #locked:not(:focus) { visibility: hidden; }
+#locked { position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); box-shadow: var(--lift); background: var(--color-surface); }
+
+dialog {
+  box-sizing: border-box;
+  border: var(--rim);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  padding: clamp(16px, 3vw, 28px);
+}
+dialog::backdrop { background: var(--color-backdrop); }
+#browse { width: min(1080px, 94vw); max-width: none; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; }
+.browse-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.browse-top h1 { font: 900 clamp(1.4rem, 3vw, 2rem)/1.1 var(--font-heading); }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 10px; margin: 16px 0 6px; }
+.ways button { padding: 11px 16px 13px; text-align: left; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-tint); }
+.ways strong { display: block; font: 900 1.1rem/1.25 var(--font-heading); }
+.ways [aria-pressed=true] { border-color: var(--color-accent); box-shadow: inset 0 0 0 2px var(--color-accent); }
+#shelves section { margin-top: 20px; }
+#shelves h2 { font: 900 1.15rem/1.2 var(--font-heading); }
+#shelves section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 44%), 1fr)); gap: 14px 12px; margin-top: 8px; }
+#shelves .shot { width: auto; }
+#shelves .shot b { font-size: 1.02rem; padding-top: 5px; }
+#shelves .shot span:last-child { display: block; padding: 2px 4px; font: 500 .92rem/1.35 var(--font-body); color: var(--color-muted); }
+#unlock { width: min(30rem, 92vw); }
+#unlock h2 { font: 900 1.4rem/1.2 var(--font-heading); }
+#unlock p { margin-top: 12px; }
+#unlock .ui-row { justify-content: end; margin-top: 20px; }
+
+@media (min-width: 1700px) {
+  #controls { --shot: 208px; }
+  #title { font-size: 1.6rem; }
+  .shot b { font-size: 1rem; }
+}
+@media (max-width: 700px) {
+  #controls { --shot: 118px; padding-inline: 10px; }
+  #heading { grid-template-columns: 1fr auto; gap: 8px; }
+  #leave { grid-area: 1 / 2; gap: 2px; }
+  #turn { padding-inline: 16px; }
+  #transport { grid-column: 1 / -1; order: 3; justify-content: space-between; }
+  #title span { display: block; }
+  #film { margin-inline: -10px; padding-inline: 10px; }
+}
+@media (max-width: 345px) { #transport { gap: 0; margin-inline: -7px; } }
+/* A phone on its side has room for one row of controls and one of pictures. */
+@media (max-height: 480px) {
+  #controls { --shot: 112px; padding-top: 6px; }
+  #heading { grid-template-columns: 1fr auto auto; }
+  #title { font-size: 1.05rem; }
+  .reel h2 { display: none; }
+  #film { margin-top: 4px; padding-bottom: 0; }
+  .shot b { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  iframe { transition: opacity .25s; }
+  #interlude { transition: opacity .25s; }
+  #interlude.leaving { opacity: 0; }
+  @starting-style { #interlude { opacity: 0; } }
+  #dock { transition: opacity .3s, transform .35s cubic-bezier(.2, .8, .3, 1), visibility .35s; }
+  .away #dock { transform: translateY(40%); }
+  #locked { transition: opacity .3s, visibility .3s; }
+  .shot i::after { transition: transform .8s ease-out; }
+  .shot[aria-current=true] .still { transition: background .25s; }
+  #caption { animation: said .3s ease-out; }
+  @keyframes said { from { opacity: 0; transform: translate(-50%, -10px); } }
 }

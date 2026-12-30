@@ -302,7 +302,7 @@ function addFallbackChecksForFile(file, activeList, add) {
     if (/hot-dog/.test(file)) { add('hot-dog-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
     if (/double-whole/.test(file)) { add('double-whole-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
     if (/memory/.test(file)) { add('notes-memory-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
-    if (/slide|trombone/.test(file)) { add('notes-slide-browser-check.mjs'); add('notes-fingering-browser-check.mjs'); return; }
+    if (/slide|trombone/.test(file)) { add('notes-slide-browser-check.mjs'); add('notes-slide-games-browser-check.mjs'); add('notes-fingering-browser-check.mjs'); return; }
     if (/solfege/.test(file)) { add('notes-solfege-browser-check.mjs'); return; }
     if (/ear-training/.test(file)) { add('notes-ear-training-browser-check.mjs'); return; }
     if (/multiplayer/.test(file)) { add('notes-multiplayer-browser-check.mjs'); return; }
@@ -334,8 +334,9 @@ function addFallbackChecksForFile(file, activeList, add) {
     add('resources-browser-check.mjs');
     return;
   }
-  if (file.startsWith('src/watch/')) {
+  if (/^src\/(official\/)?watch\//.test(file)) {
     add('watch-browser-check.mjs');
+    add('journeys-browser-check.mjs');
     return;
   }
   if (file.startsWith('src/labs/mic/')) {

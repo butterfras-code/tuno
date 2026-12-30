@@ -53,7 +53,7 @@ html[data-theme=classic] {
   & .story:active .classic-arrow { box-shadow:none; transform:translate(3px,2px) }
   & body main .suite-footer {
     background:none; box-shadow:none; border:0; border-radius:0; border-top:1px solid #5e314c33;
-    padding:12px 0; margin-top:clamp(25px,5vh,55px);
+    padding:4px 0; margin-top:clamp(25px,5vh,55px);
   }
   & .launcher-heading-row ~ .suite-footer { width:100% }
   @media(hover:hover) {

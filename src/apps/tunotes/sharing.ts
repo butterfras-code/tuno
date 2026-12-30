@@ -5,6 +5,7 @@ import { commonNotes, restoreInstrument, matchingCatalogPreset, normalizePreset,
 import type { Preset, PresetSource } from './domain/presets.ts';
 import { refuseLater } from './domain/collection.ts';
 import { isVersion2, openSaved, storedForm } from './domain/saved-range.ts';
+import { inputInstruments } from './domain/input.ts';
 import { movableReady } from './domain/solfege.ts';
 import { expansionPlan } from './engine/adaptive.ts';
 import { pitchLabel, parsePitch } from './domain/notation.ts';
@@ -89,6 +90,16 @@ export function completeRange(range: RangeSelection): RangeSelection {
 export function commonRange(range: RangeSelection): RangeSelection | undefined {
   const preset = rangePreset(range), common = commonNotes(preset);
   return common && preset.key.fifths !== -7 ? {...range,pool:common.pool.map(pitchLabel)} : undefined;
+}
+/** An instrument to answer with, beside the activity because released copies refuse unknown activity fields and ignore
+ * unknown parameters. The microphone is never one of them. Anything unknown, missing or repeated leaves the usual input. */
+const inputParameter = 'input';
+export function withInstrument(href: string, instrument: string): string {
+  const url = new URL(href); url.searchParams.set(inputParameter,instrument); return url.href;
+}
+export function linkedInstrument(href: string): string | undefined {
+  const values = new URL(href).searchParams.getAll(inputParameter);
+  return values.length === 1 ? inputInstruments.find(item => item.value === values[0])?.value : undefined;
 }
 export const notesAdapter: ActivityAdapter<NotesActivity> = {
   app:'tunotes',version:1,path:() => '/notes/',

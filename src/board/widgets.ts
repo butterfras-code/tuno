@@ -1,5 +1,7 @@
 import { alarm, arm } from './alarm.ts';
 import { faces } from './faces.ts';
+import { messageEditor } from './message.ts';
+import { BOLD, ITALIC } from './rich-text.ts';
 import { community } from '../shared/brand/names.ts';
 import { getBuddy } from '../shared/theme/buddy.ts';
 import { timeDigits } from './digits.ts';
@@ -31,22 +33,27 @@ export function timer(t: Of<'timer'>, view: View) {
   // The time now, worded the way this device writes it.
   const timeNow = el('div', 'clock-now'),
     hours = el('span'),
+    separator = el('span', 'clock-separator'),
+    minutesNow = document.createTextNode(''),
+    right = el('span'),
     half = el('small'),
     today = el('div', 'clock-day'),
     until = el('span', 'until');
-  timeNow.append(hours, half);
+  right.append(minutesNow, half);
+  timeNow.append(hours, separator, right);
   // The minutes left change on their own. Only the alarm itself is worth announcing.
   until.ariaLive = 'off';
   const wording = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
   function showClock(time: number) {
     const parts = wording.formatToParts(time);
     const period = parts.find((part) => part.type === 'dayPeriod')?.value ?? '';
-    const text = parts
-      .filter((part) => part.type !== 'dayPeriod')
-      .map((part) => part.value)
-      .join('')
-      .trim();
-    if (hours.textContent !== text) hours.textContent = text;
+    // Anchor the device's separator even when the hour gains a digit.
+    const hour = parts.findIndex((part) => part.type === 'hour');
+    const minute = parts.findIndex((part) => part.type === 'minute');
+    const between = parts.slice(hour + 1, minute).map((part) => part.value).join('');
+    if (hours.textContent !== parts[hour]!.value) hours.textContent = parts[hour]!.value;
+    if (separator.textContent !== between) separator.textContent = between;
+    if (minutesNow.data !== parts[minute]!.value) minutesNow.data = parts[minute]!.value;
     if (half.textContent !== period) half.textContent = period;
     const day = new Date(time).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
     if (today.textContent !== day) today.textContent = day;
@@ -334,20 +341,29 @@ export function timer(t: Of<'timer'>, view: View) {
   });
 }
 
+/** A heading's size beside the words under it. The same number is in styles.css. */
+const headingSize = 1.4;
 export function announcement(d: Of<'announcement'>, { body, changed, controls, dispose }: View) {
-  const text = el('textarea');
-  text.ariaLabel = 'Announcement';
-  text.placeholder = 'Write a message…';
-  text.spellcheck = false;
-  text.maxLength = 4000;
-  text.value = d.text;
+  const editor = messageEditor(d, {
+    changed: () => {
+      fit();
+      changed();
+    },
+    caret: () => paint(),
+    restored: () => update(false),
+  });
+  const text = editor.node;
   body.append(text);
   function fit() {
     text.style.textAlign = d.align;
-    text.style.fontWeight = d.bold ? '900' : '600';
-    text.style.fontStyle = d.italic ? 'italic' : 'normal';
     if (!body.clientWidth) return;
-    const height = body.clientHeight - parseFloat(getComputedStyle(body).paddingBottom);
+    // Leave one pixel for rounding a fractional panel height, including at compact zoom.
+    const height = body.clientHeight - parseFloat(getComputedStyle(body).paddingBottom) - 1;
+    // Measure at full width. A scrollbar during the 1px height probe can wrap
+    // the last word and keep itself visible even after the panel grows back.
+    text.style.overflow = 'hidden';
+    // Auto keeps words whole. Only a long run such as a web address may break.
+    text.style.overflowWrap = d.size || /\S{25}/.test(d.text) ? '' : 'normal';
     text.style.height = height + 'px';
     // Whole pixels only: with a fractional limit the midpoint rounds back to `lo` and the search never ends.
     let lo = 16,
@@ -361,9 +377,9 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     // Honor a teacher's explicit short lines when a small reduction avoids
     // an isolated final word or page number.
     if (!d.size && d.text.includes('\n')) {
-      const lines = d.text.split('\n').length;
+      const lines = editor.doc().lines.reduce((n, kind) => n + (kind === 'heading' ? headingSize : 1), 0);
       text.style.height = '1px';
-      // Textareas reserve a small descent below the final line.
+      // Leave the last line room for its descenders.
       let left = Math.max(16, Math.ceil(lo * 0.8)),
         right = lo;
       while (left <= right) {
@@ -378,25 +394,27 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     text.style.fontSize = (d.size || lo) + 'px';
     text.style.height = '1px';
     text.style.height = Math.min(height, text.scrollHeight + 1) + 'px';
+    text.style.removeProperty('overflow');
   }
-  text.oninput = () => {
-    d.text = text.value;
-    fit();
-    changed();
-  };
   const observer = new ResizeObserver(fit);
   observer.observe(body);
-  dispose(() => observer.disconnect());
-  void document.fonts.ready.then(fit);
-  const bold = sym('Bold', 'bold', () => {
-    d.bold = !d.bold;
-    update();
+  dispose(() => {
+    observer.disconnect();
+    editor.dispose();
   });
-  const italic = sym('Italic', 'italic', () => {
-    d.italic = !d.italic;
-    update();
+  void document.fonts.ready.then(fit);
+  const bold = sym('Bold', 'bold', () => editor.mark(BOLD));
+  const italic = sym('Italic', 'italic', () => editor.mark(ITALIC));
+  bold.dataset.hint = 'Bold · Ctrl or ⌘ B';
+  italic.dataset.hint = 'Italic · Ctrl or ⌘ I';
+  const kinds = (['heading', 'bullet', 'number'] as const).map((kind) => {
+    const names = { heading: 'Heading', bullet: 'Bulleted list', number: 'Numbered list' };
+    const b = sym(names[kind], kind === 'bullet' ? 'list' : kind, () => editor.lines(kind));
+    b.dataset.kind = kind;
+    return b;
   });
   const align = sym('Alignment', d.align, () => {
+    editor.remember();
     d.align = nextAlignment();
     update();
   });
@@ -408,21 +426,50 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     select(
       [0, 24, 40, 64, 96].map((value) => ({ label: value ? String(value) : 'Auto', value })),
       (v) => {
+        editor.remember();
         d.size = Number(v);
         update();
       },
     ),
     'Text size · Auto fits the panel',
   );
-  size.value = String(d.size);
+  const undo = sym('Undo message change', 'undo', editor.undo);
+  undo.dataset.hint = 'Undo · Ctrl or ⌘ Z';
+  // One row where it fits. A narrow panel keeps these behind a button, on a line of their own under the header.
+  const tools = el('div', 'text-tools');
+  tools.append(...kinds, align, size, undo);
+  const more = sym('More text options', 'text', () => {
+    const open = tools.classList.toggle('open');
+    more.ariaExpanded = String(open);
+  });
+  more.classList.add('text-more');
+  more.ariaExpanded = 'false';
+  controls.append(bold, italic, more, tools);
+  controls.addEventListener('keydown', editor.shortcuts);
+  // A press on a button leaves the selection, and a phone's keyboard, where they are.
+  for (const button of [bold, italic, more, align, undo, ...kinds])
+    button.addEventListener('mousedown', (e) => e.preventDefault());
+  // The selection lasts while the teacher goes to these controls, and not beyond.
+  for (const part of [text, controls])
+    part.addEventListener('focusout', (e) => {
+      const to = e.relatedTarget as Node | null;
+      if (!text.contains(to) && !controls.contains(to) && document.activeElement !== e.target) editor.leave();
+    });
+  /** Show the style of the selected words. */
+  function paint() {
+    const now = editor.state();
+    bold.ariaPressed = String(now.bold);
+    italic.ariaPressed = String(now.italic);
+    for (const b of kinds) b.ariaPressed = String(b.dataset.kind === now.line);
+    undo.ariaDisabled = String(!editor.canUndo());
+  }
   function update(save = true) {
-    bold.ariaPressed = String(d.bold);
-    italic.ariaPressed = String(d.italic);
     align.ariaLabel = 'Align ' + nextAlignment();
     align.replaceChildren(icon(d.align));
+    size.value = String(d.size);
+    paint();
     fit();
     if (save) changed();
   }
-  controls.append(bold, italic, align, size);
   update(false);
 }

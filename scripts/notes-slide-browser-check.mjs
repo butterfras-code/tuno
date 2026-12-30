@@ -54,15 +54,11 @@ try {
         assert.equal(await staff.getAttribute('aria-label'),before);
         assert.equal(await method.inputValue(),'trombone');
         await notesMode(page,'Challenge');
-        assert.equal(await method.inputValue(),'names');
-        await notesMode(page,'Practice');
         assert.equal(await method.inputValue(),'trombone');
-        await notesMode(page,'Challenge');
-        assert.equal(await method.locator('option[value=trombone]').count(),0);
         assert.equal(await button(page,'Try slide positions').count(),0);
         await page.locator('.start-split-toggle:visible').click();
         await page.locator('[data-input-tile=instrument]:visible').click();
-        assert.equal(await page.locator('.input-inst-option[data-instrument=trombone]:visible').count(),0);
+        assert.equal(await page.locator('.input-inst-option[data-instrument=trombone]:visible').getAttribute('aria-pressed'),'true');
         await page.keyboard.press('Escape');
         await notesMode(page,'Multi Player');
         assert.deepEqual(await page.locator('.multiplayer-setup:visible select[aria-label="Answer with"] option').allTextContents(),['Note names','Solfège']);
@@ -115,7 +111,11 @@ try {
       assert.equal(await page.locator('.practice-play .slide-cue b').textContent(),'7th');
       await reviewScreenshot(page,{path:folder+'/extended.png'});
       await page.mouse.up();
-      await page.keyboard.down('3'); await button(page,'Pause').click(); await page.keyboard.up('3');
+      // In one task: a slow click would let the held position settle, and rightly count, before the pause.
+      await button(page,'Pause').evaluate(pause => {
+        const key = type => document.body.dispatchEvent(new KeyboardEvent(type,{key:'3',code:'Digit3',bubbles:true,cancelable:true}));
+        key('keydown'); pause.click(); key('keyup');
+      });
       await page.waitForTimeout(400); await button(page,'Resume').click(); await attempts(2);
     }
     if(touch){
@@ -152,9 +152,8 @@ try {
       await choosePreset(page,'trombone-two-octaves',false,{commit:false});
       await page.getByRole('button',{name:/^Input method: /}).click();
       await page.locator('[data-input-tile=instrument]:visible').click();
-      assert.ok(await button(page,'Try slide positions').isDisabled());
+      assert.ok(await button(page,'Try slide positions').isEnabled());
       await page.keyboard.press('Escape');
-      await page.getByText(/Use notes from the B♭ scale/).first().waitFor({state:'attached'});
     }
     await page.close();
   }

@@ -1,5 +1,6 @@
 import { select } from '../shared/ui/components.ts';
 import {
+  completeLink,
   destination,
   embedUrl,
   maxResources,
@@ -58,8 +59,9 @@ export function editResources(data: Resources, save: () => void, index = 0) {
     list.replaceChildren();
     const r = entries[index]!;
     if (!many && r.action === 'Present') r.action = 'New tab';
-    const url = input('HTTPS link', r.url, 512);
-    url.type = 'url';
+    const url = input('Link', r.url, 512);
+    url.inputMode = 'url';
+    url.autocapitalize = 'none';
     url.placeholder = 'Paste one or more links';
     const title = input('Title', r.title, 80);
     title.oninput = () => (r.title = title.value);
@@ -98,7 +100,7 @@ export function editResources(data: Resources, save: () => void, index = 0) {
     if (many) choice('Present', 'Present');
     function sync() {
       url.setCustomValidity(
-        destination(r.url) ? '' : 'Enter an HTTPS address without a username or password.',
+        destination(r.url) ? '' : 'That doesn’t look like a web address. Try something like google.com.',
       );
       title.placeholder = destination(r.url) ? new URL(r.url).hostname : 'Optional';
       icon.value = r.type;
@@ -110,22 +112,25 @@ export function editResources(data: Resources, save: () => void, index = 0) {
         control.ariaPressed = String(r.action === control.value);
     }
     url.oninput = () => {
-      r.url = url.value.trim();
+      r.url = completeLink(url.value) || url.value.trim();
       const suggestion = suggestResource(r.url);
       if (!customIcon.has(r)) r.type = suggestion.type;
       if (r.action === 'Embed' && !embedUrl(r.url)) chosen.delete(r);
       if (!chosen.has(r)) r.action = suggestion.action;
       sync();
     };
+    url.onblur = () => {
+      if (destination(r.url)) url.value = r.url;
+    };
     url.onpaste = (event) => {
       const text = event.clipboardData?.getData('text/plain').trim();
       if (!text) return;
-      const links = text.split(/\s+/);
+      const links = text.split(/\s+/).map(completeLink);
       if (links.length === 1 && text.length <= 512) return;
       event.preventDefault();
-      if (links.some((v) => !destination(v)) || entries.length + links.length - 1 > maxResources) {
+      if (links.includes('') || entries.length + links.length - 1 > maxResources) {
         url.setCustomValidity(
-          'Paste valid HTTPS links of up to 512 characters each. A widget holds 24 links.',
+          'Check each link, like google.com. Use up to 24 links of 512 characters each.',
         );
         url.reportValidity();
         return;
@@ -151,7 +156,7 @@ export function editResources(data: Resources, save: () => void, index = 0) {
       short,
       el('small', '', 'Exports include the full link. Use share links without passwords or access tokens.'),
     );
-    card.append(labeled('HTTPS link', url), choices, labeled('Title', title), options);
+    card.append(labeled('Link', url), choices, labeled('Title', title), options);
     if (many) {
       function move(to: number) {
         entries.splice(index, 1);

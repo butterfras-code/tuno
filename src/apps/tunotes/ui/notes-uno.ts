@@ -1,6 +1,6 @@
 import { community } from '../../../shared/brand/names.ts';
 import { createThemeControl } from '../../../shared/theme/control.ts';
-import { getBuddy,subscribeBuddy } from '../../../shared/theme/buddy.ts';
+import { getBuddy, isPair, subscribeBuddy } from '../../../shared/theme/buddy.ts';
 import { portrait } from '../../../official/shared/ui/buddies.ts';
 import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
 import classicSit from '../../../official/assets/character/classic/sit.svg';
@@ -16,6 +16,12 @@ export function animatedUno(personal = true, guard = false) {
   const dog = poseDog('notes-' + sequence++ + '-',personal,undefined,guard ? 'guard' : 'practice');
   const { node } = dog;
   const gesture = group('notes-gesture');
+  const gestures = [gesture];
+  let nods: Animation[] = [];
+  const stopNod = () => { for (const nod of nods) nod.cancel(); nods = []; };
+  const nodHead = (face: SVGGElement) => face.animate(
+    [{transform:'rotate(0deg)'}, {transform:'rotate(-7deg)', offset:.38}, {transform:'rotate(0deg)'}],
+    {duration:260, easing:'ease-in-out'});
   node.classList.add('notes-dog');
   if (personal && !community) {
     node.removeAttribute('aria-hidden');
@@ -23,15 +29,32 @@ export function animatedUno(personal = true, guard = false) {
   }
   const refresh = () => {
     const {head,tail,svg}=dog;
-    if (!head.contains(gesture)) {
-      gesture.replaceChildren(...head.children);
-      head.append(gesture);
-      const family = svg.getAttribute('data-uno');
-      // Storybook turns about the middle of his skull, where his neck meets it.
-      gesture.style.transformOrigin = svg.dataset.neck ?? (family === 'classic' ? '0px 70px' : family ? '10px 60px' : '');
-      if (!family) tail?.classList.add('uno-tail');
-    }
     const id = personal ? getBuddy() : 'Uno';
+    const heads = isPair(id) ? [...svg.querySelectorAll<SVGGElement>('[data-part="head"]')] : [head];
+    const family = svg.getAttribute('data-uno');
+    // Reuse the same wrappers when changing theme, even in the middle of a look or nod.
+    if (heads.length < gestures.length) {
+      gestures.pop()!.remove();
+      if (nods.length > heads.length) nods.pop()!.cancel();
+    }
+    heads.forEach((part, i) => {
+      if (!gestures[i]) {
+        const partner = group('notes-gesture');
+        partner.style.rotate = gesture.style.rotate;
+        gestures.push(partner);
+      }
+      const face = gestures[i]!;
+      if (part.contains(face)) return;
+      face.replaceChildren(...part.children);
+      part.append(face);
+      face.style.transformOrigin = svg.dataset.neck ?? (family === 'classic' ? '0px 70px' : family ? '10px 60px' : '');
+      if (!family) tail?.classList.add('uno-tail');
+      if (i && !nods[i] && nods[0]?.playState === 'running') {
+        const nod = nodHead(face);
+        nod.currentTime = nods[0].currentTime;
+        nods.push(nod);
+      }
+    });
     // Only legacy actors and Yard Guard mount a separate resting image.
     const sleep = node.querySelector<HTMLImageElement>(':scope > img');
     if (sleep) sleep.src = id !== 'Uno' ? portrait(id) : classicSit;
@@ -42,9 +65,7 @@ export function animatedUno(personal = true, guard = false) {
   dog.onRedraw(refresh);
   const unsubscribe = subscribeTheme(refresh);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let nod: Animation | undefined;
   let recovery: ReturnType<typeof setTimeout> | undefined;
-  const stopNod = () => nod?.cancel();
   reduced.addEventListener('change', stopNod);
   function pose(value: UnoPose) {
     clearTimeout(recovery);
@@ -57,20 +78,18 @@ export function animatedUno(personal = true, guard = false) {
     /** Storybook Uno on watch in Yard Guard. Other drawings have no such part. */
     get guard() { return dog.guard; },
     mouth() {
-      // The preview hides the SVG bone, so measure its visible parent instead.
-      const matrix = gesture.getScreenCTM();
+      // The preview hides the bone. Its landing point follows the solo gesture or the shared stage.
+      const matrix = (gestures.length > 1 ? gesture.ownerSVGElement : gesture)?.getScreenCTM();
       return matrix && dog.mouth().matrixTransform(matrix);
     },
     pose,
     look(holding: boolean, angle = 0) {
-      gesture.style.rotate = holding ? angle + 'deg' : '';
+      for (const face of gestures) face.style.rotate = holding ? angle + 'deg' : '';
       node.classList.toggle('uno-looking', holding);
     },
     nod() {
-      if (reduced.matches || nod?.playState === 'running' || recovery !== undefined) return;
-      nod = gesture.animate(
-        [{transform:'rotate(0deg)'}, {transform:'rotate(-7deg)', offset:.38}, {transform:'rotate(0deg)'}],
-        {duration:260, easing:'ease-in-out'});
+      if (reduced.matches || nods.some(nod => nod.playState === 'running') || recovery !== undefined) return;
+      nods = gestures.map(nodHead);
     },
     catch(marker: HTMLElement) {
       clearTimeout(recovery);
@@ -92,7 +111,7 @@ const portraits = new Map<string,string>();
 export function resultPortrait(pose: 'rest' | 'treat' | 'happy') {
   const classic = getTheme()==='classic';
   const id = getBuddy();
-  if (id!=='Uno' && (classic || !hasFigure(id)) && pose==='happy') return portrait(id);
+  if (id!=='Uno' && !isPair(id) && (classic || !hasFigure(id)) && pose==='happy') return portrait(id);
   if (pose === 'rest') return restPortrait(id);
   const value = pose === 'treat' ? 'catch' : 'happy';
   const key = id + (classic ? 'classic-'+value : value);

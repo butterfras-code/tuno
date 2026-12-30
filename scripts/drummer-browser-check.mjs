@@ -123,6 +123,8 @@ try {
   await check('classic','Daisy');
   await check('classic','Ollie');
   await check('sunny','Ollie');
+  await check('classic','Squirrels');
+  await check('sunny','Squirrels');
   await check('sunny','Trooper');
   await check('sunny','Daisy');
 } catch (error) {

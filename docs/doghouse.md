@@ -16,7 +16,7 @@ npm --prefix classroom run dev
 1. Visit http://127.0.0.1:8787/ and choose **Start class**. Open the projector from the room menu. Keep all windows on this origin. Use a second browser profile for the student join link. Choose the instrument and range in the lobby.
 2. For a full band, run `node classroom/team-rehearsal.mjs ABC234 49` in a second terminal, substituting the room code. The harness uses loopback only. Each additional seat is a real authenticated WebSocket client. Use 5 for a short rehearsal. There is no bot role in the Worker.
 3. As teacher open Hot Dog under Play Time. Choose **Whole-class relay**, **Open class relay** and confirm. Students click **I’m ready**. Choose zero to three returns, then **Start relay**. One projector provides the click. Use its sound button if autoplay is blocked. The private teacher click is an alternative. Students have no click or reward sound.
-4. Answer incorrectly. In the Doghouse get four correct, make a mistake, then correct it. Look for preserved progress, a personal celebration, a saved return and a full competitive opening. Try **Eyes up** and resume. **End round** returns to the lobby without awarding a win. A natural finish offers **Rematch** with a fresh ready roster and shuffle. **End room** releases the test seats.
+4. Answer incorrectly. In the Doghouse get four correct, make a mistake, then correct it. Look for preserved progress, a personal celebration, a saved return and a full competitive opening. Try **Eyes up** and resume. **End round** returns to the lobby without awarding a win. A natural finish offers **Rematch** with a fresh ready roster and shuffle. **End class** releases the test seats.
 
 ## Contract and rules
 

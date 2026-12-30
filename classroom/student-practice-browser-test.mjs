@@ -135,9 +135,8 @@ try {
   await beforeRetry.waitForElementState('hidden');
   assert.equal(await pitch(), assigned);
   const prompt = await staff.elementHandle();
-  await teacher.locator('.suite-menu > summary').click();
-  await btn(teacher,'End room').click();
-  await btn(teacher.getByRole('dialog'),'End room').click();
+  await btn(teacher,'End class').click();
+  await btn(teacher.getByRole('dialog'),'End class').click();
   await student.getByText('Class has ended. You can finish your current activity.').waitFor();
   assert(await prompt.evaluate(node=>node.isConnected));
   await btn(student,assigned).first().click();

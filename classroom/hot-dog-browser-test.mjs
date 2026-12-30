@@ -69,7 +69,7 @@ async function answer(wrong = false) {
 const clients = [];
 const band = process.argv.includes('--band');
 const devices = process.argv.includes('--devices');
-if (band) assert.equal(base, 'http://127.0.0.1:8787');
+if (band) assert.match(base, /^http:\/\/127\.0\.0\.1:[1-9]\d*$/);
 
 try {
   await teacher.goto(base);
@@ -91,8 +91,8 @@ try {
     await p.goto(join);
   }
   if (band) {
-    const { fixture } = await import('./team-rehearsal.mjs');
-    const f = fixture(join.match(/[A-Z2-9]{6}/)[0]);
+    const { fixture, localPort } = await import('./team-rehearsal.mjs');
+    const f = fixture(join.match(/[A-Z2-9]{6}/)[0], localPort(base));
     for (let i = 0; i < 47; i++) await f.connect('student', undefined, i);
   }
   await teacher.goto(base + '/notes/?game=hot-dog');

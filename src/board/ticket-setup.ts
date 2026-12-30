@@ -1,6 +1,6 @@
 import { instrumentIcon } from '../apps/tunotes/ui/catalog-icons.ts';
 import { renderRangeStaff } from '../apps/tunotes/ui/staff.ts';
-import { keySignature, parsePitch, pitchLabel } from '../apps/tunotes/domain/notation.ts';
+import { keySignature, pitchLabel, spelling, storable } from '../apps/tunotes/domain/notation.ts';
 import { select } from '../shared/ui/components.ts';
 import flute from '../assets/icons/flute.svg';
 import oboe from '../assets/icons/oboe.svg';
@@ -17,14 +17,17 @@ import violin from '../assets/icons/violin.svg';
 import cello from '../assets/icons/cello.svg';
 import voice from '../assets/icons/choir-score.svg';
 import {
+  changes,
+  concertKey,
   concertKeys,
+  ends,
   findPart,
-  fromTonic,
+  matchPart,
   placePart,
   printed,
   recallChoices,
+  samePart,
   shapes,
-  type Placed,
   type TicketPart,
 } from './ticket-parts.ts';
 import { actionButton, btn, el } from './ui.ts';
@@ -54,6 +57,8 @@ const groups: Record<string, readonly string[]> = {
   Choir: ['soprano', 'alto', 'tenor', 'bass'],
 };
 const steps = ['Parts', 'Range', 'Check'];
+/** Closed, a build has no Chromatic Tug, and the range comes from a size and a concert key instead. */
+const tugOpen = typeof CHROMATIC_TUG_OPEN !== 'undefined' && CHROMATIC_TUG_OPEN;
 
 /** Parts, a range for the first one, then a look at how it was written for the others. It stays inside the widget,
  * and only `done` changes the ticket. */
@@ -63,23 +68,114 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
   node.ariaLabel = 'Entry Ticket setup';
   let step = 0,
     lead = '',
+    /** The first part's range. Nothing here means that its size and key do not fit it. */
+    base: TicketPart | undefined,
     size = 1,
     concert: string = 'Bb',
     // Until the teacher chooses a range, it follows the parts.
-    touched = false;
+    touched = false,
+    editor: { close(): void } | undefined,
+    opening = 0,
+    trouble = '';
   const on = new Set<string>(),
     octaves = new Map<string, number>(),
-    own = new Set<string>();
+    /** Parts with a range that does not follow the first one. */
+    own = new Map<string, TicketPart>();
   const chosen = () => partFaces.filter((part) => on.has(part.id));
   const sizes = () => shapes(findPart(lead)!);
-  const now = () => Math.min(size, sizes().length - 1);
-  const placed = (id: string) => placePart(findPart(lead)!, sizes()[now()]!, concert, findPart(id)!);
-  const choice = (id: string, { options }: Placed) => options.find((o) => o.shift === octaves.get(id)) ?? options[0];
-
-  function staff({ id, range, key }: TicketPart) {
-    return renderRangeStaff(parsePitch(range[0]), parsePitch(range[1]), findPart(id)!.clef, keySignature(key), false, true);
+  const placed = (id: string) => matchPart(base!, findPart(id)!);
+  function choice(id: string, place = placed(id)) {
+    if (id === lead) return { part: base!, warning: place.options.find((o) => samePart(o.part, base!))?.warning ?? '' };
+    const alone = own.get(id);
+    if (alone) return { part: alone, warning: place.own && samePart(place.own, alone) ? 'Same key, their own range' : 'Set on its own' };
+    return place.options.find((o) => o.shift === octaves.get(id)) ?? place.options[0];
   }
-  const span = ({ range }: TicketPart) => range.map((pitch) => pitchLabel(parsePitch(pitch))).join('–');
+  const sized = () => {
+    const part = findPart(lead)!;
+    return placePart(part, sizes()[size]!, concert, part).options[0]?.part;
+  };
+  /** Changes the first part's range. The others match it again, except those a teacher set by hand. */
+  function rebase(run: () => void) {
+    if (base) for (const [id, part] of own) {
+      const { own: full } = placed(id);
+      if (id === lead || (full && samePart(full, part))) own.delete(id);
+    }
+    octaves.clear();
+    run();
+    own.delete(lead);
+  }
+  /** Puts another part first. It keeps the range it has. */
+  function putFirst(id: string) {
+    const range = base && choice(id)?.part;
+    rebase(() => {
+      lead = id;
+      base = range;
+      if (base) chips();
+      else start();
+    });
+  }
+  /** The size and key that give this range, for the buttons of a build without Tug. */
+  function chips() {
+    const key = concertKey(base!);
+    concert = (concertKeys as readonly string[]).includes(key) ? key : 'Bb';
+    const part = findPart(lead)!;
+    size = sizes().findIndex((shape) => placePart(part, shape, concert, part).options.some((o) => samePart(o.part, base!)));
+  }
+  /** One octave from concert B♭, or the Big 5 from D for strings. A part that cannot fit it starts smaller. */
+  function start() {
+    const only = [...on].every((id) => strings.includes(id));
+    if (!touched) concert = only ? 'D' : 'Bb';
+    size = only ? 0 : Math.min(1, sizes().length - 1);
+    base = sized();
+    if (base) return;
+    size = 0;
+    base = sized();
+  }
+
+  function staff(part: TicketPart) {
+    const [low, high] = ends(part).map(storable);
+    return renderRangeStaff(low!, high!, findPart(part.id)!.clef, keySignature(part.key), false, true);
+  }
+  const span = (part: TicketPart) => ends(part).map(pitchLabel).join('–');
+  /** Single notes, in the part's own names, so the teacher sees how each one was written for them. */
+  function single(part: TicketPart) {
+    const { added, left } = changes(part);
+    return [
+      ['Added', added],
+      ['Left out', left],
+    ]
+      .filter(([, list]) => list!.length)
+      .map(([word, list]) => word + ' ' + (list as typeof left).map(spelling).join(', ') + '.')
+      .join(' ');
+  }
+  /** Opens Chromatic Tug for one part. Only Apply changes anything. */
+  async function edit(part: TicketPart, at: string, keep: (part: TicketPart) => void) {
+    if (typeof CHROMATIC_TUG_OPEN !== 'undefined' && CHROMATIC_TUG_OPEN) {
+      const turn = ++opening;
+      trouble = '';
+      const show = async () => (await import('./ticket-tug.ts')).editNotes;
+      let open: Awaited<ReturnType<typeof show>>;
+      try {
+        open = await show();
+      } catch {
+        if (turn !== opening) return;
+        trouble = 'The note editor didn’t load. Check the connection, then try again.';
+        return draw(at);
+      }
+      if (turn !== opening || editor || !node.isConnected) return;
+      editor = open(part, partName(part.id), (next) => {
+        editor = undefined;
+        if (next && !samePart(next, part)) keep(next);
+        draw(at);
+      });
+    }
+  }
+  function notesButton(part: TicketPart, at: string, keep: (part: TicketPart) => void) {
+    const b = btn('Change notes', () => void edit(part, at, keep));
+    b.dataset.at = at;
+    b.setAttribute('aria-haspopup', 'dialog');
+    return b;
+  }
   function chip(text: string, pressed: boolean, run: () => void) {
     const b = btn(text, () => {
       run();
@@ -131,8 +227,6 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
         quick.append(
           chip(name, ids.length === on.size && ids.every((id) => on.has(id)), () => {
             on.clear();
-            octaves.clear();
-            own.clear();
             for (const id of ids) on.add(id);
           }),
         );
@@ -162,15 +256,10 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
           'Set the range',
           () => {
             if (!on.has(lead)) {
-              lead = chosen()[0]!.id;
-              octaves.clear();
-              own.clear();
+              if (base) putFirst(chosen()[0]!.id);
+              else lead = chosen()[0]!.id;
             }
-            if (!touched) {
-              const only = [...on].every((id) => strings.includes(id));
-              concert = only ? 'D' : 'Bb';
-              size = only ? 0 : 1;
-            }
+            if (!touched || !base) rebase(start);
             step = 1;
             draw(true);
           },
@@ -191,6 +280,19 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
         field.append(el('span', 'ticket-line-name', label), list);
         return field;
       };
+      const set =
+        tugOpen && base
+          ? [
+              notesButton(base, 'notes', (next) => {
+                touched = true;
+                rebase(() => {
+                  base = next;
+                  chips();
+                });
+              }),
+            ]
+          : [];
+      if (alone && set.length) main.append(line(partName(lead), ...set));
       if (!alone) {
         const who = select(chosen().map((part) => ({ value: part.id, label: part.name })));
         who.className = 'ui-control';
@@ -198,36 +300,39 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
         who.ariaLabel = 'Part to set first';
         who.value = lead;
         who.onchange = () => {
-          lead = who.value;
-          reset();
+          putFirst(who.value);
           draw('lead');
         };
-        main.append(line('Start with', who));
+        main.append(line('Start with', who, ...set));
       }
-      function reset() {
-        octaves.clear();
-        own.clear();
+      if (!tugOpen) {
+        const change = (run: () => void) => () => {
+          touched = true;
+          rebase(() => {
+            run();
+            if (size < 0) size = 0;
+            base = sized();
+          });
+        };
+        main.append(
+          line('How much', ...sizes().map(({ name }, i) => chip(name, i === size, change(() => (size = i))))),
+          line('Concert key', ...concertKeys.map((key) => chip(printed(key), key === concert, change(() => (concert = key))))),
+        );
       }
-      const change = (run: () => void) => () => {
-        run();
-        touched = true;
-        reset();
-      };
-      const mine = placed(lead),
-        pick = choice(lead, mine);
-      main.append(
-        line('How much', ...sizes().map(({ name }, i) => chip(name, i === now(), change(() => (size = i))))),
-        line('Concert key', ...concertKeys.map((key) => chip(printed(key), key === concert, change(() => (concert = key))))),
-      );
       const see = el('div', 'ticket-see'),
         text = el('p');
-      if (pick) {
-        see.append(staff(pick.part));
-        text.append(el('strong', '', partName(lead) + ' reads ' + span(pick.part) + '.'));
-        if (mine.key !== concert) text.append(' That is ' + printed(mine.key) + ' major in their part.');
-      } else text.append(el('strong', '', partName(lead) + ' can’t fit this. Try a smaller range or another key.'));
       text.role = 'status';
+      if (base) {
+        const { key } = base,
+          heard = concertKey(base);
+        text.append(
+          el('strong', '', partName(lead) + ' reads ' + span(base) + '.'),
+          ' ' + [printed(key) + ' major' + (key === heard ? '.' : ', concert ' + printed(heard) + '.'), single(base)].join(' ').trim(),
+        );
+      } else text.append(el('strong', '', partName(lead) + ' can’t fit this. Try a smaller range or another key.'));
+      if (trouble) text.append(el('strong', 'ticket-trouble', trouble));
       see.append(text);
+      if (base) see.append(staff(base));
       main.append(see);
       foot.append(
         back,
@@ -238,28 +343,30 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
             step = 2;
             draw(true);
           },
-          !pick,
+          !base,
         ),
       );
     }
 
     function checkParts() {
-      const shape = sizes()[now()]!;
-      title.textContent = shape.name + (fromTonic(shape) && shape.name !== 'Big 5' ? ' from' : ' in') + ' concert ' + printed(concert);
+      title.textContent = 'Matched to ' + partName(lead) + ' in concert ' + printed(concertKey(base!));
+      if (trouble) main.append(el('p', 'ticket-trouble', trouble));
       const cards = el('div', 'ticket-cards');
       let waiting = 0;
       for (const { id, name } of chosen()) {
         const place = placed(id),
           pick = choice(id, place),
+          alone = own.has(id),
           card = el('section', 'ticket-match'),
           head = el('header');
         card.ariaLabel = name;
         card.dataset.part = id;
-        head.append(el('strong', '', name), el('span', '', printed(place.key) + ' major'));
+        head.append(el('strong', '', name), el('span', '', printed(pick?.part.key ?? place.key) + ' major'));
         card.append(head);
         if (pick) {
+          const at = place.options.find((o) => samePart(o.part, pick.part));
           card.append(staff(pick.part));
-          if (place.options.length > 1) {
+          if (!alone && at && place.options.length > 1) {
             const best = place.options[0]!.shift;
             const octave = select(
               place.options.map((o) => ({
@@ -270,22 +377,49 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
             octave.className = 'ui-control';
             octave.dataset.at = 'octave ' + id;
             octave.ariaLabel = name + ' octave';
-            octave.value = String(pick.shift);
+            octave.value = String(at.shift);
             octave.onchange = () => {
-              octaves.set(id, Number(octave.value));
+              if (id === lead) base = place.options.find((o) => o.shift === Number(octave.value))!.part;
+              else octaves.set(id, Number(octave.value));
+              touched = true;
               draw('octave ' + id);
             };
             card.append(octave);
           } else card.append(el('p', 'ticket-only', span(pick.part)));
+          const extra = single(pick.part);
+          if (extra) card.append(el('p', 'ticket-single', extra));
           if (pick.warning) card.append(el('p', 'ticket-warn', pick.warning));
-        } else if (own.has(id)) {
-          card.append(staff(place.own!), el('p', 'ticket-only', span(place.own!)), el('p', 'ticket-warn', 'Same key, their own range'));
+          if (tugOpen) {
+            const change = notesButton(pick.part, 'notes ' + id, (next) => {
+              touched = true;
+              if (id === lead)
+                return rebase(() => {
+                  base = next;
+                  chips();
+                });
+              const match = place.options.find((o) => samePart(o.part, next));
+              if (!match) return own.set(id, next);
+              own.delete(id);
+              octaves.set(id, match.shift);
+            });
+            change.ariaLabel = 'Change notes for ' + name;
+            card.append(change);
+          }
+          if (alone && place.options.length) {
+            const again = btn('Match again', () => {
+              own.delete(id);
+              draw('notes ' + id);
+            });
+            again.ariaLabel = 'Match ' + name + ' again';
+            card.append(again);
+          }
         } else {
           // Nothing is changed for a part that cannot fit until the teacher decides.
           waiting++;
           card.classList.add('stuck');
           const use = btn('Use ' + span(place.own!), () => {
-            own.add(id);
+            own.set(id, place.own!);
+            touched = true;
             draw(true);
           });
           const leave = btn('Leave out', () => {
@@ -302,31 +436,36 @@ export function ticketSetup(done: (parts: TicketPart[]) => void) {
     }
   }
   function finish() {
-    done(
-      chosen().map(({ id }) => {
-        const place = placed(id);
-        return choice(id, place)?.part ?? place.own!;
-      }),
-    );
+    done(chosen().map(({ id }) => choice(id)!.part));
+  }
+  function close() {
+    opening++;
+    editor?.close();
   }
   draw();
   return {
     node,
     /** Starts from the ticket's saved parts, or from nothing. */
     open(parts: readonly TicketPart[]) {
+      close();
       on.clear();
       octaves.clear();
       own.clear();
+      trouble = '';
       for (const { id } of parts) on.add(id);
       const saved = recallChoices(parts);
       touched = !!saved;
+      lead = saved?.lead ?? '';
+      base = parts.find((part) => part.id === lead);
       if (saved) {
-        ({ lead, size, concert } = saved);
         for (const [id, shift] of saved.octaves) octaves.set(id, shift);
-        for (const id of saved.own) own.add(id);
-      } else lead = chosen()[0]?.id ?? '';
+        for (const [id, part] of saved.own) own.set(id, part);
+        chips();
+      }
       step = saved ? 1 : 0;
       draw(true);
     },
+    /** Closes an open range without changing it, when the ticket goes away. */
+    close,
   };
 }

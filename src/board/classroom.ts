@@ -1,5 +1,7 @@
+import './classroom.css';
+import { endRoomButton } from '../shared/classroom/dialog.ts';
 import QRCode from 'qrcode';
-import { activeRoom, createRoom, remember } from '../shared/classroom/connection.ts';
+import { activeRoom, createRoom, namespace, remember } from '../shared/classroom/connection.ts';
 import { classActivities, type ClassActivity } from '../shared/classroom/activities.ts';
 import { requireClassSendable } from '../shared/classroom/class-sending.ts';
 import { adapterFor } from '../shared/classroom/projector-demo.ts';
@@ -20,6 +22,7 @@ import type { Of } from './model.ts';
 // The page owns the connection. Widgets only subscribe to public changes.
 let room: ReturnType<typeof activeRoom>;
 let starting = false;
+let ending: number | undefined;
 let pending: string | undefined;
 let message = '';
 let lastRound: Lesson | undefined;
@@ -30,12 +33,16 @@ function attach(connection: ReturnType<typeof activeRoom>, first?: ReturnType<ty
   room = connection;
   if (!connection || connection.role !== 'teacher') return;
   connection.subscribe((event) => {
+    if (event.kind !== 'state' && ending !== undefined) {
+      clearTimeout(ending);
+      ending = undefined;
+    }
     if (event.kind === 'ended') {
       room = undefined;
       lastRound = undefined;
       observed = undefined;
       pending = undefined;
-      message = 'Class ended or expired.';
+      message = 'Class has ended.';
     } else if (event.kind === 'notice') {
       first = undefined;
       pending = undefined;
@@ -148,8 +155,10 @@ function label(l: Lesson) {
 function teacher(path = '/?controls=1') {
   // Same-origin opener copies tab-scoped membership, never put the key in a URL.
   const tab = window.open(path, '_blank');
-  if (tab) tab.opener = null;
-  else notice('Allow pop-ups to open teacher controls.');
+  if (tab) {
+    tab.opener = null;
+    if (room) tab.sessionStorage.setItem(namespace(room.code) + 'boardTab', 'open');
+  } else notice('Allow pop-ups to open teacher controls.');
 }
 export function classroom(data: Of<'classroom'>, view: View) {
   let qr = false;
@@ -289,6 +298,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
   }
   let previous = '';
   function render() {
+    if (!room) qr = false;
     const state = room?.state;
     const mode = state?.classMode;
     const count = state?.roster?.filter((s) => s.connected !== false).length ?? 0;
@@ -303,6 +313,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
       count,
       message,
       starting,
+      ending,
       pending,
       qr,
       data.needsSetup,
@@ -317,7 +328,11 @@ export function classroom(data: Of<'classroom'>, view: View) {
       body.append('Return to the teacher tab to manage a class.');
       return;
     }
-    if (message) body.append(el('span', '', message));
+    if (message || ending !== undefined) {
+      const status = el('span', '', ending !== undefined ? 'Ending class…' : message);
+      status.role = 'status';
+      body.append(status);
+    }
     if (starting || (room && (!room.connected || !state))) {
       if (!message) body.append(starting ? 'Starting class…' : 'Connecting…');
       return;
@@ -359,7 +374,6 @@ export function classroom(data: Of<'classroom'>, view: View) {
       }
       const connected = el('strong', 'class-count', count + ' connected');
       connected.role = 'status';
-      body.append(connected);
       const links = row(
         btn('Teacher controls ↗', () => teacher()),
         btn('Projector ↗', () =>
@@ -376,19 +390,34 @@ export function classroom(data: Of<'classroom'>, view: View) {
         );
 
       if (pending) {
-        body.append('Launching…');
+        body.append(connected, 'Launching…');
         return;
       }
       const actions = row(
+        connected,
         actionButton('primary', mode?.mode === 'lobby' ? 'Launch activity' : 'Choose next activity', () =>
           teacher('/?choose=1'),
         ),
       );
       if (last && (mode?.mode === 'lobby' || lastRound)) actions.append(btn('Run again', () => launch(last)));
+      const connection = room;
+      const end = endRoomButton(() => {
+        if (!connection.send('end')) return notice('Check your connection and try ending class again.');
+        ending = window.setTimeout(() => {
+          ending = undefined;
+          message = 'Still connected. Try End class again.';
+          refresh();
+        }, 5000);
+        refresh();
+      }, () => body.querySelector<HTMLButtonElement>(room ? '.control--destructive' : '.control--primary')?.focus());
+      end.className = 'ui-control control--destructive';
+      end.setAttribute('aria-disabled', String(ending !== undefined));
+      if (ending !== undefined) end.addEventListener('click', event => event.stopImmediatePropagation(), true);
+      links.append(end);
       body.append(actions, links);
     } else {
       body.append(
-        el('strong', 'current-lesson', 'Ready for class?'),
+        el('strong', 'class-start-cue', 'Start class opens a room. Students join with a code or QR.'),
         row(
           actionButton('primary', 'Start class', () => start()),
           btn('Class setup', () => document.querySelector<HTMLButtonElement>('[data-class-setup]')?.click()),
@@ -415,7 +444,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
     body.append(options);
     if (focus)
       Array.from(body.querySelectorAll('button'))
-        .find((b) => b.textContent === focus)
+        .find((b) => b.textContent === (!room && focus === 'End class' ? 'Start class' : focus))
         ?.focus();
   }
   listeners.add(render);

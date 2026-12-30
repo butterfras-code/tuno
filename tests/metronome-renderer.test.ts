@@ -36,6 +36,8 @@ test('tempo/subdivision changes wait for a beat boundary; meter changes start a 
   assert.deepEqual(engine.snapshot().map(pulse => [Number(pulse.time.toFixed(6)), pulse.beat, pulse.part]),
     [[0, 0, 0], [0.166667, 0, 1], [0.333333, 0, 2], [0.5, 0, 0], [1, 0, 1], [1.5, 1, 0]]);
   assert.equal(engine.snapshot()[3]!.duration, 1);
+  assert.deepEqual(engine.snapshot().map(p => p.barEdge),
+    ['first', undefined, undefined, 'first', undefined, undefined]);
 });
 
 test('overlapping click tails are mixed and free pulse has no accents', () => {
@@ -45,7 +47,22 @@ test('overlapping click tails are mixed and free pulse has no accents', () => {
   engine.render(output, 0);
   assert.equal(output[0], 0.5);
   assert.equal(output[40], 0.75);
-  assert.ok(engine.snapshot().every(pulse => !pulse.accented));
+  assert.ok(engine.snapshot().every(pulse => !pulse.accented && !pulse.barEdge));
+});
+
+test('only full beats mark the bar, even with the first click unaccented', () => {
+  for (const beats of [2, 3, 4, 5, 6, 7]) {
+    const rate = 48000;
+    const engine = new MetronomeRenderer(rate, 0, samples, {
+      ...defaults, beats, beatAccents: [false, true],
+    });
+    engine.render(new Float32Array(rate * beats / 2 + 1), 0);
+    const marks = engine.snapshot().filter(p => p.barEdge);
+    assert.deepEqual(marks.map(p => [p.barEdge, p.beat, p.part, p.index]),
+      [['first', 0, 0, 0], ['last', beats - 1, 0, beats - 1], ['first', 0, 0, beats]]);
+    assert.equal(marks[0]?.accented, false);
+    assert.ok(engine.snapshot().some(p => p.beat === 1 && p.accented));
+  }
 });
 
 test('a brief render gap plays one late pulse and keeps subsequent subdivisions on the original grid', () => {

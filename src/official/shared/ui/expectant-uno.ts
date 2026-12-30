@@ -1,4 +1,6 @@
-import { getBuddy, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
+import { sardine } from './ollie/sardine.ts';
+import { getBuddy, isPair, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
+import { squirrelPortrait } from './squirrel-performer.ts';
 import { portrait } from './buddies.ts';
 import { pack as classicPack } from './classic-pack/index.ts';
 import {getTheme,subscribeTheme} from '../../../shared/theme/state.ts';
@@ -14,13 +16,14 @@ import { napping as daisyNapping } from './daisy/acting.js';
 import {sitPretty} from './sit-pretty.ts';
 import {expectantMotion} from './expectant-motion.ts';
 import sitting from '../../assets/character/uno-expectant.svg' with {type:'text'};
-import type {NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
+import type {BuddySeat as Seat, NoteReward, UnoPose} from '../../../shared/ui/uno-pose.ts';
 
 const naps:Partial<Record<Buddy,()=>string>> = {Trooper:trooperNapping,Percy:percyNapping,Daisy:daisyNapping};
 const napImages:Partial<Record<Buddy,string>> = {};
 export function restPortrait(id: Buddy) {
  const classic = getTheme()==='classic';
  if (classic) return classicPack[id].nap();
+ if (id==='Squirrels') return napImages[id] ??= squirrelPortrait('storybook',false,true);
  if (id==='Uno') return portraitUno(false,true);
  if (id==='Ollie') return sleepingOllie(false);
  const asleep = naps[id];
@@ -44,9 +47,7 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  const head=part('head');
  head.insertAdjacentHTML('beforeend',`<g class="treat">
  <g transform="translate(649 577) rotate(16)">
- <path fill="#ec9945" stroke="#542519" stroke-width="3" d="M-33-7C-44-24-60-7-49 0C-60 13-42 23-33 7H33C44 24 60 8 49 0C60-12 42-23 33-7Z"/>
- <path stroke="#ffe29b" stroke-width="3" d="M-33-3H31M-46-8l3-1"/>
- <path stroke="#a85a30" stroke-width="4" d="M-16 3h0M0 3h0M16 3h0"/>
+ ${sardine}
  </g></g>`);
  head.insertAdjacentHTML('beforeend',`<g class="grin">
  <path fill="#3e1d21" stroke="#170f12" stroke-width="2.5" d="M640 571Q650 564 663 580Q686 594 707 585Q702 604 677 603Q652 599 640 571Z"/>
@@ -75,8 +76,12 @@ export const hasFigure=(id:Buddy)=>getTheme()==='classic' || id in companions;
 // head and `ground` is under the feet, asleep. `rise` is how far sitting pretty lifts the head. `awake` and `asleep`
 // are sizes that bring every head and every nap close to Uno's.
 // `reach` is how far a tail goes to the side of the head's middle, where that is far enough to leave a narrow page.
-type Seat={head:[number,number];ground:[number,number];rise:number;awake:number;asleep:number;reach?:number};
+// A broad seated silhouette can also reach the cent labels below the arc.
+// Keep both smiles above the hold bar. The needle ends behind the huddle
+// and clears the meeting paws when they pull apart.
+const pairSeat:Seat={head:[.5,.58],ground:[.5,.835],rise:.01,awake:1.32,asleep:1.15,reach:.5,labelReach:.49,needleInset:.54};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
+ Squirrels:{storybook:pairSeat,classic:pairSeat},
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.453,.358],ground:[.5,.847],rise:.03,awake:2.1,asleep:1.35}},
  Percy:{storybook:{head:[.558,.237],ground:[.49,.925],rise:.01,awake:2.2,asleep:1.2,reach:.545},classic:{head:[.41,.358],ground:[.5,.847],rise:.03,awake:2,asleep:1.35,reach:.5}},
  Trooper:{storybook:{head:[.468,.33],ground:[.528,.8755],rise:.01,awake:2.5,asleep:1.48,reach:.465},classic:{head:[.482,.358],ground:[.5,.847],rise:.02,awake:2.1,asleep:1.35}},
@@ -137,6 +142,7 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    who=id;
    stage.dataset.pose=current;
    if(scene==='guard'){
+     if (!('guard' in watch)) throw Error('Not in the Yard Guard cast');
      // They have their own watch pose, bark and way home. The game still sends the same cues.
      nap.remove();
      if(friend){friend.dispose();friend.root.remove();friend=undefined}
@@ -182,7 +188,8 @@ export function animatedUno(prefix='', personal=true, fixed?:Buddy, scene:'pract
    get live(){return !!uno},
    /** Told when the drawing was replaced in place, so whoever holds a part can take it again. */
    onRedraw(listener:()=>void){redrawn=listener},
-   mouth:()=>active().mouth(),
+   /** A pair catches on the shared stage. A solo catch is local to the head. */
+   mouth:()=>uno && isPair(who!) ? uno.mouth('stage') : active().mouth(),
    pose(value:UnoPose, instant=false, reward?:NoteReward){
      if(value===current && !reward)return;
      launch=performance.now();rewardInFlight=reward;

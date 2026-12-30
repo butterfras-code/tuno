@@ -13,6 +13,7 @@ Design baseline `22b8dd4` includes PR #124 via `819e55a`. Revision `64a679b` add
 | [Tuner poses](../../src/official/shared/ui/expectant-uno.ts), [beat dog](../../src/official/ui/beat-dog.ts), [drummer](../../src/official/shared/ui/drummer.ts), note catches and gestures | `3a61ed0` extends the drummer and `22b8dd4` moves shared rendering. Keep path morphs, authored sequences and runtime code under current terms. Evaluate any independent animation data separately. Preserve audio phase and gesture handling in public code. |
 | [Launcher cards](../../src/official/site/scenes.ts), [landscape](../../src/official/site/landscape.ts), [badges](../../src/official/shared/ui/arcade-badges.ts), seasonal illustration and decorative tokens | Community replaces illustrated cards, landscapes and badges. CSS, controls, palettes and layout remain shared GPL material. Separate any future commissioned masters before importing. |
 | [Rhythm Craft grids](../../src/official/apps/rhythm-craft/art/), [Yard Guard actors](../../src/official/apps/tunotes/ui/yard-guard-actors.ts), other game illustrations | Community provides geometric grids and actors. Tree, shed and other integrated scene drawings remain GPL in both editions. Review those mixed files, in-game effects and remaining decorative CSS before considering restrictions. |
+| [Watch pictures](../../src/official/watch/thumbnails/) | Screenshots of the official app that [`npm run watch:thumbnails`](../../scripts/watch-thumbnails.mjs) takes from the running build. They contain Uno, Percy, Trooper, Daisy, Ollie, the Rhythm Craft crew, the yard and the Nunito fonts, and nothing from outside the repository. They inherit the questions of the artwork they show. Community shows plain tiles and has no pictures. |
 | Promotional masters, screenshots, tutorials and design studies | No distinct marketing pack cleared. Verify every included layer and publication permission before reuse. Exclude private evidence and third-party references from packs. |
 
 Justin requested a neutral edition and continued visual development. Codex implemented the neutral vectors, geometric sprites and build adapters at `b00ef33` and `64a679b`, reusing the four-bar install study from `0c3d1ba`. Codex added firefly and snow layers to the existing illustrated cards at `c1f0ddc`, retaining the supplied foreground poses and pivots. These edits used code generation with no new imported images. No independent human authorship of the generated details is asserted. The project grant applies to the extent rights exist. Reviewers should record any subsequent human redrawing, arrangement or selection separately.
@@ -73,6 +74,56 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 | AI and imported art | No reliable per-asset AI or human authorship record was found. Do not infer process from appearance or Git history. Ask for tool terms, inputs, human-authored sketches, selection, arrangement and revisions. For US review, [Copyright Office guidance](https://www.copyright.gov/newsnet/2025/1060.html) distinguishes human expression from prompting alone. Eligibility and rights in inputs need individual review. |
 
 ## Design revision notes
+
+### Steph and Carl on air in Watch · 2026-12-30
+
+Justin asked for the pair to announce each Watch demonstration from their booth, like commentators at a sporting event. Claude Opus 5.6 wrote the first [lines](../../src/official/watch/booth/commentary.json) from the two established personalities and added the banner under them, at Justin’s request in the style of a golf broadcast, as text and CSS over the existing [desk](../../src/official/watch/booth/desk.svg). The welcome and all the demonstrations now use a second script with acting directions from Justin’s planning session. Justin set the podcast premise, directed every scene and wrote many of the lines. Claude drafted the rest, and Justin reviewed them. Claude turned the directions into reactions from the existing poses. Five are poses the pair already had, seated, and looking down at the yard is the seated pose with new numbers. The raised paw of a protest moved into view. Justin chose and directed the sound of their [voices](../../src/official/watch/booth/voices.ts) by ear, a small soprano saxophone for Steph and a muted trombone for Carl. Claude wrote the synthesis, which the browser makes from plain tones and noise. Nothing is recorded or sampled. No artwork was added. No third-party material was used, and the existing grant applies.
+
+### Steph and Carl · 2026-12-29
+
+Justin specified one selectable practice pair, the two commentators’ personalities, their
+backyard show *Down with Dogs*, the high five and the airborne chest bump. The
+[editable figures and motion](../../src/official/shared/ui/squirrels/index.js) are
+original code-drawn vectors by Claude Opus 5.6 with Codex direction, integration and
+revision. The shoulders, paws, eyes and tail roots changed after comparison with the
+existing cast and a separate Gemini character study. Codex wrote the
+[booth and exchanges](../../src/official/watch/booth/scene.ts) from Justin’s premise
+and suggested dialogue. New imagery includes the oak, microphone stands, headphones, desk and snack shelf,
+the acorn reward, paws wrapped around the existing drumsticks and tools, and the
+[overhead Trail pair](../../src/official/ui/tuner-art.ts) drawn in SVG by Codex.
+Earlier project references include the squirrel badge, Eyes Up
+art, *Meanwhile Upstairs*, the two existing art families and Daisy’s drawing helpers.
+Keep the studies, photos and review sheets outside both builds and the source archive.
+
+In the December 29 revision, Justin annotated the Workshop frames, chose the
+cheek-to-cheek tuner pose and the Sway and Patty-cake motions, and supplied
+Gemini’s written suggestions on anatomy and silhouette. Codex redrew the skulls,
+ears, eyes, tails, forepaws and seated legs in the editable vectors, revised
+the choreography and changed the view from the oak to look down on the yard.
+Steph now tosses the acorn underhand and Carl peeks as it passes.
+The Workshop dial is original SVG. The marked screenshots remain private
+review material. No new third-party artwork or license terms were added.
+
+In a second review, Justin flagged the house perspective, the acorn exchange, Carl’s
+balance and the Super ending. Codex redrew the [cottage](../../src/official/watch/booth/oak.svg)
+in SVG, planted Carl’s weight over his feet, and animated two answering tail flicks
+and a shared laugh. Three small leaves drawn from the project’s oak motif fall
+behind the pair. The acorn remains in the toss study and the practice reward.
+
+Posture, face, paw and movement references only, with no tracing or embedded photos:
+[Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
+[Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),
+[Hunt et al. on leaping](https://news.berkeley.edu/2021/08/05/leaping-squirrels-parkour-is-one-of-their-many-feats-of-agility/),
+and photographs on Commons of [sitting](https://commons.wikimedia.org/wiki/File:06-06-100002squirrel.jpg),
+[crouching](https://commons.wikimedia.org/wiki/File:1,_Bad_squirrel_by_davidjoyner.jpg),
+[profile](https://commons.wikimedia.org/wiki/File:2,_Bad_squirrel_by_davidjoyner.jpg),
+[resting](https://commons.wikimedia.org/wiki/File:Coast_watch_(1979)_(20471450838).jpg),
+[feeding](https://commons.wikimedia.org/wiki/File:Curious_Squirrel_DSCN.jpg)
+and [a front view](https://commons.wikimedia.org/wiki/File:Door_Is_Open.jpg).
+Proportions are stylized estimates. The project’s existing GPL-3.0-only grant remains
+in place. Final design approval, rights in the individual AI-assisted contributions
+and any separate permission to redistribute reference materials remain unverified.
+No separate licensing is proposed.
 
 On 2026-12-12, Justin Butterfras directed two refinements to existing project artwork. Codex assisted by editing the drawing and animation code and checking rendered frames. Revision `6c496ac` follows `a580aec`. Both changes retain the existing project grant for official distribution. No third-party artwork was added in this revision. Earlier source authorship, permissions and AI use remain open where indicated above. These notes document the edits only.
 
@@ -341,6 +392,14 @@ Justin selected the two Buddy Studio interpretations and approved the later Stor
 
 Justin requested current-family artwork for inactive practice tools. Codex drew the [curled bodies, folded paws and ringed tails](../../src/official/shared/ui/ollie/sleep.js) using the project's Pass H tabby markings, colors and contour weights. The head, whiskers, closed eyelids and Storybook paint definitions come from the existing rig. Stopped UnoMet retains the seated drawing for tap tempo. No additional photographs, third-party assets or license changes. The new sleeping compositions await visual review.
 
+### Ollie's bow, beat and sardine · 2026-12-29
+
+The maintainer chose the blue and orange plaid bow in a supplied Joytale product screenshot and requested a whipping tail, alternating paws starting on screen left with a satisfied expression, a head and shoulder accent and a sardine for the regular toast. Codex drew [the bow](../../src/official/shared/ui/ollie/collar.js) as tapered checks, adapted the existing Classic fish into [a sardine](../../src/official/shared/ui/ollie/sardine.ts) and animated the existing rigs. The retail image was a visual reference only. It is outside the repository and rights to it are unknown. The existing project grant is unchanged. Separate rights in the AI-assisted work are unverified.
+
+The maintainer identified the inverted forehead marking in a screenshot of Classic Ollie. Codex redrew the project’s tabby stripes as an upright M across the character poses, tuner and tiger. The maintainer also asked for a slimmer band and a small O tag below the bow. Codex adapted the original cream tag and drew its ring under the knot. No outside artwork was added.
+
+The maintainer requested simpler Storybook shading and a higher wrist roll over planted toes. Codex used the project’s Percy and Daisy portraits as shading references, simplified Ollie’s existing coat and foreleg bands, and cleared the crown around the M. The original eye colors and existing grant remain in place.
+
 ### Ollie's daydream
 
 The maintainer asked for a Super celebration in which Ollie sits up, turns into a tiger twice his size, roars, and shrinks back mid-roar, surprised that it did not last. Claude wrote [the tiger](../../src/official/shared/ui/ollie/tiger.js), [the timing](../../src/official/shared/ui/ollie/dream.js) and [his faces](../../src/official/shared/ui/ollie/dream-poses.js).
@@ -433,6 +492,15 @@ Justin approved the four stills, the two final films and their use in the dig. T
 Regenerate the sheet and frame coordinates with `node src/official/shared/ui/dig/render.mjs` using the project’s Playwright Chromium. The [renderer](../../src/official/shared/ui/dig/render.mjs) uses the approved paired film, the solo Uno cycle for side tunnels and both kicking films. For the working poses the app mirrors only Trooper, adds flying dirt and moves the pair together on the existing hop. There is no new climbing pose.
 
 At Justin’s request, Codex reused the seated Storybook practice portraits between actions, mirroring seated Uno to face right and Trooper to face away from the hole. Daisy stays unmirrored. Percy and the pile remain in place during side trips. These frames use the same sources and permissions as the existing portraits and films.
+
+### Uno digs in Mutt Merge · approved December 30, 2026
+
+- **Source.** [bury.webp](../../src/official/shared/ui/dig/bury.webp) is the approved solo Uno cycle from [uno-film3.mjs](../../src/official/shared/ui/dig/uno-film3.mjs), rendered again at twice the size by [render-bury.mjs](../../src/official/shared/ui/dig/render-bury.mjs). There is no new drawing of Uno. The soil, holes and mounds are CSS in [double-whole.css](../../src/apps/tunotes/ui/double-whole.css), shared by both editions. The pile of treats repeats the existing treat from [tuner-art.ts](../../src/official/ui/tuner-art.ts), or the Community star. The maintainer asked for the pile and has not reviewed its look. The eighth rest and tied notes are new SVG path code in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts).
+- **Human decisions.** Justin approved the digging cycle for Uno234. For Mutt Merge they asked for a graphical, game-like way to show that rests can be filled. Reusing the dig was Claude's proposal. After looking at the build, Justin chose to keep it on December 30, 2026.
+- **AI assistance.** Claude wrote the renderer, CSS and path code.
+- **References.** None beyond the project's own artwork.
+- **Rights.** The open questions in Uno's existing inventory entries apply here too.
+- **Longa and maxima, December 30, 2026.** Claude drew both as plain geometric paths in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts), from Justin's description: a hollow square notehead with a stem down from its right side, and the same notehead stretched wide. They are historical notation signs. No font, manuscript scan or other drawing was copied. Both editions share them.
 
 ### Uno digs with his front paws, u1
 

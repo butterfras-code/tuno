@@ -64,11 +64,17 @@ export async function openBoard(): Promise<Storage> {
         return;
       }
       const original = library.entries.find((i) => i.id === v.id);
+      // A board leaves the catalog only when a teacher deletes it. Edits another tab still held must not bring it back.
+      if (!original) {
+        c.delete();
+        c.continue();
+        return;
+      }
       const own = library.revision === v.revision || v.unconfirmed?.includes(library.revision);
-      if (original && own) {
+      if (own) {
         table.put(v, original.id);
       } else {
-        const copy = entry('Recovered · ' + (original?.name ?? 'Board'), library.entries);
+        const copy = entry('Recovered · ' + original.name, library.entries);
         library.entries.push(copy);
         table.put(v, copy.id);
         recovered = true;

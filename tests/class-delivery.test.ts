@@ -381,3 +381,15 @@ test('the teacher reads the truth about pages, not about students', t => {
   assert.equal(updatingNote({ ...state, round: 'two' }, refresh), '1 student is updating. Everyone else can play.', 'a new round starts over');
   t.mock.timers.tick(6000);
 });
+
+test('either teacher tab can end class for old and current pages with the same command', async () => {
+  for (const fromBoard of [true, false]) {
+    const room = await classRoom(Room);
+    const board = await room.connect('teacher', room.token, classFormats);
+    const controls = await room.connect('teacher', room.token);
+    const student = await room.connect('student');
+    const projector = await room.connect('projector', await room.projector());
+    await (fromBoard ? board : controls).send('end');
+    for (const page of [board, controls, student, projector]) assert.equal(page.closed, 4001);
+  }
+});

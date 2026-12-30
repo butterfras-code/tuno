@@ -300,7 +300,7 @@ const checks = {
       assert.equal(Object.keys(does).length, Object.keys(says).length, 'every stock act was tried');
     }
     const pack = await page.evaluate(() => buddies.filter((id) => !yardPack.includes(id)));
-    assert.deepEqual(pack, ['Ollie'], 'only Ollie has no place in Yard Guard');
+    assert.deepEqual(pack, ['Ollie', 'Squirrels'], 'the Yard Guard cast stays fixed');
     // Specials belong to Storybook, so a screen is told no in Classic. Settling there is breathing on the floor.
     const classic = await page.evaluate(() => {
       const dog = animatedUno('', false, 'Trooper', 'board');

@@ -2,9 +2,9 @@
 
 ## Teaching from a board
 
-Add **Classroom** in the dock or in **All tools** when the dock has no room for it. **Start class** opens the waiting room in place. Students can enter the code at `/join/` or scan **Show QR**. The count represents connected student seats, regardless of readiness.
+Add **Classroom** in the dock or in **All tools** when the dock has no room for it. **Start class** opens the waiting room in place. **End class** asks before disconnecting everyone and deleting responses. Cancel keeps the class running. Ending leaves the board and its pins in place. Students can enter the code at `/join/` or scan **Show QR**. The count represents connected student seats, regardless of readiness.
 
-**Launch activity** opens the suite in another tab. Select a tool, adjust settings and use the usual class action. Keep that tab on a private display. **Teacher controls** opens live controls and available results. Review results before ending a round or replacing it. The server clears them on transition. **Projector** opens the read-only display. Return to the board by selecting its original tab. The separate **Class setup** shortcut follows the existing header route and leaves the board after flushing edits.
+**Launch activity** opens the suite in another tab. Select a tool, adjust settings and use the usual class action. Keep that tab on a private display. **Teacher controls** opens live controls and available results. Review results before ending a round or replacing it. The server clears them on transition. **Projector** opens the read-only display. After class, choose **Close this tab** to keep working in the original board tab. Use the link to reopen the board only if that tab is closed. If the board shows **Ending class…** without receiving a reply, it offers another attempt after five seconds. The separate **Class setup** shortcut follows the existing header route and leaves the board after flushing edits.
 
 ### Prepare at home
 
@@ -53,7 +53,7 @@ npm run check
 npm --prefix classroom run dev
 ```
 
-Open <http://localhost:8787/board/>. Join from two independent browser profiles at <http://localhost:8787/join/>. Keep the teacher tab open. Exercise QR, teacher and projector tabs, pin launch, replacement cancellation, replay, End round and End room. For automated checks, run in another terminal from the same root.
+Open <http://localhost:8787/board/>. Join from two independent browser profiles at <http://localhost:8787/join/>. Keep the teacher tab open. Exercise QR, teacher and projector tabs, pin launch, replacement cancellation, replay, End round and End class. For automated checks, run in another terminal from the same root.
 
 ```sh
 node classroom/lesson-browser-test.mjs

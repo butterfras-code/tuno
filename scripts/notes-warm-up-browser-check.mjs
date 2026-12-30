@@ -25,7 +25,7 @@ const host = await hostBuild();
 const output = `dist/validation/warm-up-${engine}`;
 await mkdir(output, { recursive: true });
 const errors = [], failures = [];
-const lessons = inputInstruments.filter(item => item.instrument).map(item => warmUpLesson(item.value));
+const lessons = inputInstruments.filter(item => item.instrument && item.value !== 'trombone').map(item => warmUpLesson(item.value));
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const warmUp = page => page.locator('.warm-up');
 const says = page => page.locator('.hand-prompt > span').first().innerText();

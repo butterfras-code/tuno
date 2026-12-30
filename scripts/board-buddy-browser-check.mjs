@@ -8,6 +8,7 @@ import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
+import { near, steady } from './tuner-measure.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { reviewScreenshot } from './verification-screenshots.mjs';
 
@@ -35,6 +36,20 @@ async function scenario(id, { time, who, ...options }, run) {
     face: kind => page.locator(`[data-kind=${kind}] .choose-buddy`),
     row: kind => page.locator(`[data-kind=${kind}] .faces`),
     press: name => page.getByRole('button', { name, exact: true }).click(),
+    // Where tools stand one under another, the first press brings a tool that is mostly off the page into full view.
+    // Only a tool the teacher can see goes away, so that takes a second press. No press may do nothing.
+    async putAway(kind) {
+      await h.press(names[kind]);
+      if (await h.widget(kind).isVisible()) {
+        const shown = await h.widget(kind).evaluate(node => {
+          const area = node.closest('.board-area'), box = node.getBoundingClientRect(), view = area.getBoundingClientRect();
+          return area.classList.contains('stacked') && (Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top)) / Math.min(box.height, view.height);
+        });
+        assert(shown > .98, `${kind}: the press neither hid it nor brought it into view (${shown})`);
+        await h.press(names[kind]);
+      }
+      assert(await h.widget(kind).isHidden(), kind + ' is away after two presses');
+    },
     async open(kind) { await h.widget(kind).hover({ position: { x: 90, y: 60 } }); await h.face(kind).click(); await h.row(kind).waitFor(); },
     async pick(kind, buddy) { await h.open(kind); await h.row(kind).locator(`[data-id=${buddy}]`).click(); },
     size: (kind, w, ht) => h.widget(kind).evaluate((node, [w, ht]) => { node.style.width = w + 'px'; node.style.height = ht + 'px'; return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }, [w, ht]),
@@ -53,7 +68,7 @@ async function scenario(id, { time, who, ...options }, run) {
   } finally { await context.close(); }
 }
 
-const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'];
 const sizes = { timer: [[265, 218]], metronome: [[278, 216]], tuner: [[260, 212]] };
 for (const list of Object.values(sizes)) list.push([320, 260], [410, 300], [340, 600], [700, 260], [1100, 700]);
 
@@ -68,6 +83,22 @@ async function look(h, kind, step, problems) {
   if (kind === 'tuner' && words < 4) problems.push(`${kind} ${step}: only ${words} labels`);
   for (const [side, by] of Object.entries(cut)) problems.push(`${kind} ${step}: ${by}px cut off at the ${side}`);
   if (covered.length) problems.push(`${kind} ${step}: covers ${covered.join(' and ')}`);
+}
+// The dial can crop a torso, but both faces must clear the progress bar.
+async function checkHuddle(h, step, cents) {
+  const { needle, pitch } = await steady(h.page, cents, step);
+  near(needle, pitch, .3, `${step} needle points at the marker`);
+  const margins = await h.widget('tuner').evaluate(panel => {
+    const friend = panel.querySelector('.tuner-friend');
+    const floor = friend.getBoundingClientRect().bottom;
+    const bar = panel.querySelector('.hold-caption').getBoundingClientRect();
+    return [...friend.querySelectorAll('[data-squirrel] [data-part=mouth]')].map(part => {
+      const { left, right, bottom } = part.getBoundingClientRect();
+      return (right > bar.left && left < bar.right ? Math.min(bar.top, floor) : floor) - bottom;
+    });
+  });
+  assert.equal(margins.length, 2, `${step} shows both faces`);
+  assert.ok(margins.every(gap => gap > 0), `${step} cuts off a smile (${margins})`);
 }
 // A pitch for the tuner, so that the buddy is awake and turns to it.
 const singer = page => page.evaluate(() => {
@@ -101,6 +132,21 @@ const fits = (h, kind) => h.widget(kind).evaluate(widget => {
 });
 
 try {
+  await scenario('cast-menu', {}, async h => {
+    for (const width of [390, 455, 456, 475, 476, 1366, 2300]) {
+      await h.page.setViewportSize({ width, height: 800 });
+      await h.press('Board menu');
+      const cards = await h.page.locator('.board-menu[open] .buddy-card').evaluateAll(nodes => nodes.map(node => {
+        const { width, height, top } = node.getBoundingClientRect();
+        return { label: node.textContent, width, height, top, overflow: node.scrollWidth - node.clientWidth };
+      }));
+      assert.deepEqual(cards.map(c => c.label), community ? ['Pip'] : buddies);
+      assert.ok(cards.every(c => c.width >= 44 && c.height >= 44 && c.overflow <= 1), `${width}: ${JSON.stringify(cards)}`);
+      if (community) assert.ok(cards[0].width <= 122, 'Pip keeps a compact card');
+      else assert.equal(new Set(cards.map(c => c.top)).size, width <= 475 ? 2 : 1, `${width}: full rows of buddies`);
+      await h.page.keyboard.press('Escape');
+    }
+  });
   if (community) {
     await scenario('one-buddy', {}, async h => {
       for (const kind of ['timer', 'metronome']) {
@@ -154,13 +200,18 @@ try {
     // Three timers came due while nobody was there, and an alarm rings on top of them.
     await scenario('missed', { time: new Date(2026, 8, 8, 10, 0, 0) }, async h => {
       const { page } = h, alert = page.locator('.alarm-alert'), hour = 3600000;
+      // Advancing the page clock triggers autosave, but IndexedDB commits on its own clock.
+      // The menu keeps its status node when closed, including behind a pending alert.
+      const saved = () => page.locator('.save-state').filter({ hasText: 'Saved in this browser on this device' }).waitFor({ state: 'attached' });
+      await h.press('Board menu');
+      await page.keyboard.press('Escape');
       const timer = n => page.locator('[data-kind=timer]').nth(n);
       const shows = async (buddy, title, action) => {
         await alert.getByRole('button', { name: action, exact: true }).waitFor();
         assert.equal(await alert.locator('.uno').count(), 1);
         assert.equal(await alert.locator('.uno').getAttribute('data-buddy'), buddy);
         assert.match(await alert.locator('h2').first().innerText(), title);
-        assert(await alert.getByRole('button').evaluate(node => node === document.activeElement), 'the button keeps focus');
+        assert(await alert.locator('.control--primary').evaluate(node => node === document.activeElement), 'the button keeps focus');
       };
       const own = async (n, buddy) => {
         await timer(n).hover({ position: { x: 90, y: 60 } });
@@ -196,6 +247,7 @@ try {
       await h.press('Dismiss');
       await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
       await page.clock.fastForward(1000);
+      await saved();
       await page.reload();
       await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
       await page.keyboard.press('Escape');
@@ -203,6 +255,9 @@ try {
       await h.press('Dismiss');
       await alert.waitFor({ state: 'detached' });
       await page.clock.fastForward(1000);
+      await h.press('Board menu');
+      await saved();
+      await page.keyboard.press('Escape');
       await page.reload(); await h.ready();
       assert.equal(await alert.count(), 0);
     });
@@ -230,6 +285,8 @@ try {
       // A new buddy joins in without stopping the beat.
       await h.press('Start');
       await h.pick('metronome', 'Ollie');
+      await h.pick('metronome', 'Squirrels');
+      assert.equal(await h.page.locator(drawn.metronome + ' [data-squirrel]').count(), 2);
       await h.press('Stop');
       // The row works on a locked board.
       await pressInTray(h.page, 'Lock layout');
@@ -240,7 +297,8 @@ try {
       const problems = [];
       for (const kind of Object.keys(names)) {
         await h.press(names[kind]);
-        for (const [w, ht] of sizes[kind]) {
+        const boundaries = kind === 'tuner' ? [409, 411, 456, 479, 480] : [409, 411];
+        for (const [w, ht] of [...sizes[kind], ...boundaries.map(width => [width, 300])]) {
           await h.size(kind, w, ht);
           await h.open(kind);
           problems.push(...(await fits(h, kind)).map(issue => `${kind} ${w}x${ht}: ${issue}`));
@@ -270,7 +328,13 @@ try {
       await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}.png` }); });
       await h.press('Start mic'); await page.waitForFunction(() => window.sing, null, { timeout: 30000 });
       await sized('tuner', async at => {
-        for (const cents of [-45, 45, 0]) { await page.evaluate(cents => window.sing(cents), cents); await page.waitForTimeout(700); await look(h, 'tuner', `${at} at ${cents}`, problems); }
+        for (const cents of [-45, 45, 0]) {
+          const step = `${at} at ${cents}`;
+          await page.evaluate(cents => window.sing(cents), cents);
+          await page.waitForTimeout(700);
+          if (who === 'Squirrels') await checkHuddle(h, step, cents);
+          await look(h, 'tuner', step, problems);
+        }
         await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}-awake.png` });
       });
       assert.deepEqual(problems, []);
@@ -288,7 +352,7 @@ try {
         assert.deepEqual(problems, []);
         await verifySurface(h.page, id);
         // One at a time, so that a small screen has the whole panel in view.
-        for (const kind of Object.keys(names)) await h.press(names[kind]);
+        for (const kind of Object.keys(names)) await h.putAway(kind);
         for (const kind of Object.keys(framed)) {
           await h.press(names[kind]);
           for (const buddy of buddies) {
@@ -296,7 +360,7 @@ try {
             await h.widget(kind).evaluate(node => node.scrollIntoView({ block: 'nearest' }));
             await look(h, kind, `${id} ${buddy}`, problems);
           }
-          await h.press(names[kind]);
+          await h.putAway(kind);
         }
         assert.deepEqual(problems, []);
       });

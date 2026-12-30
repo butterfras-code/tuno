@@ -37,7 +37,7 @@ function playableSequence(chart: FingeringConfiguration, notes: readonly Spelled
 }
 
 test('R1 and R2: Uno Says observes chart bounds and separates held wind shapes on every eligible card', () => {
-  assert.equal(fingered.length, 39);
+  assert.equal(fingered.length, 43);
   for (const { preset, chart, name } of fingered) for (const seed of [7, 11, 23]) {
     playableSequence(chart, unoSaysNotes(preset, 40, 'fingering', chart, seed), name);
   }

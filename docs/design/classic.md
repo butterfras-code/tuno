@@ -8,11 +8,12 @@ Classic is flat, warm and simple: one confident outline, two or three flat color
 | Percy | Broad black head, long low ears, spotted tongue, orange collar with a P |
 | Trooper | Brown coat, dark muzzle, white blaze and paws, dark collar with a blue T tag |
 | Daisy | Tall ears set apart, boxy muzzle, purple harness with a daisy tag, curled tail |
-| Ollie | Orange tabby with an M on his forehead, half-closed green eyes, ringed tail, teal collar with an O |
+| Ollie | Orange tabby with an M on his forehead, half-closed green eyes, ringed tail, blue and orange plaid bow tie with a cream O tag |
+| Squirrels | Cinnamon Steph with high pointed ears, gray Carl with round ears and a heavy brush |
 
 ## How they work
 
-Each buddy is one figure in [classic-pack](../../src/official/shared/ui/classic-pack/). A figure file has no imports:
+The [Squirrels pair](squirrels.md) draws both families from the same joints, with flat colors and a heavier line in Classic. Each of the five solo buddies has a figure in [classic-pack](../../src/official/shared/ui/classic-pack/). A figure file has no imports:
 
 - `channels(t)` gives every joint at second `t` of that buddy's 14-second film. All five share the same timing: sit, sit pretty, thank you, lie down, sleep, get up.
 - `figure(channels)` draws it. The drawing keeps the same parts in the same order on every frame, and every ID starts with the buddy's name.
@@ -33,10 +34,11 @@ Each buddy has a longer performance for the Super button on Show & Tail, in [toa
 | Trooper | Wiggles until his back end nearly tips him over, looks round at it and goes again |
 | Daisy | Runs past three times and skids. When the dust clears she is sitting there |
 | Ollie | Puffs up into a tiger, roars, shrinks and goes on roaring. The message waits until he has noticed |
+| Squirrels | Steph and Carl spring up, bump chests and share a laugh as oak leaves fall |
 
 `draw(ms, half)` returns the whole drawing. `half` is how much floor shows on each side of the middle, so Uno's biscuit and Daisy come from beyond the edge of any screen. `BOX` frames the performance, `HELD` is the picture for reduced motion and `REVEAL` holds the message back. [signature.ts](../../src/official/shared/ui/signature.ts) plays them.
 
-The Uno234 drummer, the Rhythm Craft crew and Uno's scene pictures on the home page and in the launcher still use the [older Classic drawings](../../src/official/assets/character/classic/).
+The pair uses [its own drummer and foreman](../../src/official/shared/ui/squirrel-roles.ts). The older Uno234 drummers, the rest of the Rhythm Craft crew and Uno's scene pictures on the home page and in the launcher still use the [older Classic drawings](../../src/official/assets/character/classic/).
 
 ## Checks
 

@@ -9,13 +9,15 @@ import {
 import { CLICK_SOUNDS, type ClickSound } from '../music/click-sounds.ts';
 import { beatDog } from '../official/ui/beat-dog.ts';
 import { select, numberInput } from '../shared/ui/components.ts';
+import { tempoDrag, tempoInput } from '../ui/tempo.ts';
+import dragHint from '../assets/tempo-drag-hint.svg';
 import { community } from '../shared/brand/names.ts';
 import { getBuddy } from '../shared/theme/buddy.ts';
 import { faces } from './faces.ts';
 import { clamp, type Of } from './model.ts';
 import { noisePanel } from './noise-view.ts';
 import { tunerPanel } from './tuner.ts';
-import { actionButton, btn, el, labeled, quick, row, sym, toggle, type View } from './ui.ts';
+import { actionButton, btn, el, labeled, quick, row, sym, type View } from './ui.ts';
 
 export function music() {
   const store = createPracticeStore(),
@@ -25,8 +27,10 @@ export function music() {
     const { body, changed, controls, dispose } = view;
     const companion = () => (community ? 'Uno' : (d.buddy ?? getBuddy()));
     const dog = beatDog(companion);
-    const bpm = numberInput(LIMITS.tempo.min, LIMITS.tempo.max, d.tempo);
-    bpm.dataset.hint = bpm.ariaLabel = 'Beats per minute';
+    // The number and the strip beside it work as they do in UnoMet: tap to type, drag or scroll to change.
+    const bpm = tempoInput(store, 'Beats per minute', dog.look, dispose);
+    bpm.title = '';
+    bpm.dataset.hint = 'Tap to type · drag to change';
     const tapBeat = () => {
       audio.tapTempo();
       dog.nod();
@@ -40,31 +44,41 @@ export function music() {
     const play = actionButton('transport', 'Start', audio.toggleMetronome);
     const beats = el('div', 'beats'),
       readout = el('div', 'bpm');
+    beats.role = 'group';
+    beats.ariaLabel = 'Beats · press one to accent it';
     const error = el('small');
     error.role = 'status';
-    const set = (v: number) => {
-      store.dispatch({ type: 'tempo', value: clamp(v, LIMITS.tempo.min, LIMITS.tempo.max) });
-      bpm.value = String(store.get().tempo);
+    // A number out of range becomes the nearest one in it, before the shared control reads it.
+    const nearest = () => {
+      if (Number.isFinite(bpm.valueAsNumber))
+        bpm.value = String(clamp(Math.round(bpm.valueAsNumber), LIMITS.tempo.min, LIMITS.tempo.max));
     };
-    bpm.onfocus = () => bpm.select();
-    bpm.onchange = () => {
-      if (Number.isFinite(bpm.valueAsNumber)) set(Math.round(bpm.valueAsNumber));
-      bpm.value = String(d.tempo);
+    bpm.addEventListener('change', nearest, true);
+    bpm.addEventListener('keydown', (e) => e.key === 'Enter' && nearest(), true);
+    // This Escape is for the number, not an enlarged widget.
+    bpm.addEventListener('keydown', (e) => e.key === 'Escape' && e.stopPropagation());
+    const nudge = (by: number) => {
+      const b = btn((by < 0 ? '−' : '+') + Math.abs(by), () =>
+        store.dispatch({
+          type: 'tempo',
+          value: clamp(store.get().tempo + by, LIMITS.tempo.min, LIMITS.tempo.max),
+        }),
+      );
+      b.dataset.by = String(by);
+      b.ariaLabel = Math.abs(by) + ' BPM ' + (by < 0 ? 'slower' : 'faster');
+      return b;
     };
-    bpm.onkeydown = (e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        bpm.value = String(d.tempo);
-        bpm.blur();
-      }
-      if (e.key === 'Enter') bpm.blur();
-    };
-    const less = btn('−', () => set(d.tempo - 1)),
-      more = btn('+', () => set(d.tempo + 1));
-    less.dataset.hint = less.ariaLabel = 'Slower';
-    more.dataset.hint = more.ariaLabel = 'Faster';
+    const nudges = [-5, -1, 1, 5].map(nudge);
+    // Another place to drag, for a finger that would cover the number. The keyboard has the number itself.
+    const grip = el('div', 'tempo-grip'),
+      cue = el('img');
+    Object.assign(cue, { src: dragHint, alt: '', draggable: false });
+    grip.ariaHidden = 'true';
+    grip.dataset.hint = 'Drag to change tempo';
+    grip.append(cue, el('span', '', 'Adjust'));
+    tempoDrag(grip, store, dog.look, undefined, dispose);
     readout.append(bpm, el('small', '', 'BPM'));
-    const tempo = row(less, readout, more);
+    const tempo = row(nudges[0]!, nudges[1]!, readout, grip, nudges[2]!, nudges[3]!);
     tempo.classList.add('tempo');
     const face = el('div', 'met-face');
     face.append(friend, tempo);
@@ -75,12 +89,37 @@ export function music() {
       store.dispatch({ type: 'subdivision', value: d.subdivision });
       store.dispatch({ type: 'click-sound', value: d.clickSound });
       store.dispatch({ type: 'click-volume', value: d.clickVolume });
-      store.dispatch({ type: 'accent', value: d.accent });
+      store.get().beatAccents.forEach((on, i) => {
+        if (on !== (i ? !!d.accents?.includes(i) : d.accent)) store.dispatch({ type: 'beat-accent', value: i });
+      });
       const count = meterInfo(store.get()).beats;
       beats.replaceChildren(
-        ...Array.from({ length: count || 1 }, (_, i) => el('i', '', count ? String(i + 1) : '')),
+        ...Array.from({ length: count || 1 }, (_, i) => {
+          const beat = el('button', 'beat', count ? String(i + 1) : '');
+          beat.type = 'button';
+          beat.ariaLabel = count ? 'Accent beat ' + (i + 1) : 'One steady pulse';
+          beat.disabled = !count;
+          beat.onclick = () => accent(i);
+          return beat;
+        }),
       );
       delete beats.dataset.current;
+      showAccents();
+    }
+    function showAccents() {
+      if (d.meter === 'free') return;
+      [...beats.children].forEach((b, i) => (b.ariaPressed = String(store.get().beatAccents[i])));
+    }
+    function accent(beat: number) {
+      store.dispatch({ type: 'beat-accent', value: beat });
+      const [first, ...rest] = store.get().beatAccents;
+      d.accent = first!;
+      // Written only for beats after the first, so that other boards still open in earlier versions.
+      const accents = rest.flatMap((on, i) => (on ? [i + 1] : []));
+      if (accents.length) d.accents = accents;
+      else delete d.accents;
+      showAccents();
+      changed();
     }
     apply();
     const meter = quick('Meter', select(METERS));
@@ -117,11 +156,6 @@ export function music() {
     const mix = row(
       labeled('Sound', sound),
       labeled('Volume', vol),
-      toggle('Accent first beat', d.accent, (v) => {
-        d.accent = v;
-        store.dispatch({ type: 'accent', value: v });
-        changed();
-      }),
     );
     mix.classList.add('mix');
     mix.hidden = true;
@@ -146,9 +180,10 @@ export function music() {
     const unsub = store.subscribe((s) => {
       if (d.tempo !== s.tempo) {
         d.tempo = s.tempo;
-        bpm.value = String(d.tempo);
         changed();
       }
+      for (const b of nudges)
+        b.ariaDisabled = String(s.tempo === (Number(b.dataset.by) < 0 ? LIMITS.tempo.min : LIMITS.tempo.max));
       const running = s.metronomePlaying;
       if (play.ariaPressed !== String(running)) {
         play.ariaPressed = String(running);
@@ -185,5 +220,12 @@ export function music() {
       last = active;
     });
   }
-  return { tuner, noise, metronome, watchMic, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
+  function watchSound(set: (on: boolean) => void) {
+    let last = false;
+    store.subscribe((s) => {
+      const on = s.metronomePlaying || s.tonePlaying;
+      if (on !== last) set((last = on));
+    });
+  }
+  return { tuner, noise, metronome, watchMic, watchSound, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
 }

@@ -7,5 +7,6 @@ declare const CHROMATIC_TUG_OPEN: boolean | undefined;
 declare const HOSTED_OFFLINE_ENABLED: boolean;
 
 declare module '*.txt' { const text: string; export default text; }
+declare module '*.webp' { const url: string; export default url; }
 declare module '*.png' { const url: string; export default url; }
 declare module '*.ttf' { const url: string; export default url; }

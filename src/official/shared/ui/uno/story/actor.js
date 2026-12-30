@@ -4,8 +4,8 @@
 let sequence = 0;
 export const nextId = () => 'uno' + ++sequence;
 // One entry for each element: its opening tag, and everything that closes before the next one opens.
-const ownTestRe = /\b(?:uno|trooper|percy|daisy|ollie)-/;
-const ownRe = /\b(?:uno|trooper|percy|daisy|ollie)-/g;
+const ownTestRe = /\b(?:uno|trooper|percy|daisy|ollie|squirrels)-/;
+const ownRe = /\b(?:uno|trooper|percy|daisy|ollie|squirrels)-/g;
 const isAsciiLetter = (code) => (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 const isAttrChar = (code) =>
   (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || (code >= 48 && code <= 57) || code === 95 || code === 58 || code === 45;
@@ -182,7 +182,7 @@ export function actor(markup, mounted = () => {}) {
   }
   const art = {
     root,
-    part: (name) => root.querySelector('#' + id + '-' + name),
+    part: (name) => root.querySelector('#' + id + '-' + name) ?? root.querySelector(`[data-part="${name}"]`),
     draw(next) {
       if (next === shown) return;
       shown = next;

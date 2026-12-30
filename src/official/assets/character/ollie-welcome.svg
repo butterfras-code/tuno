@@ -2,25 +2,16 @@
 <title id="ollie-welcome-title">Ollie · welcome</title>
 <defs>
 <radialGradient id="ollie-welcome-coat" cx=".31" cy=".24" r=".82">
-<stop offset="0" stop-color="#e6b678"/>
-<stop offset="0.3333333333333333" stop-color="#c68c53"/>
-<stop offset="0.6666666666666666" stop-color="#9b6039"/>
-<stop offset="1" stop-color="#673820"/>
+<stop stop-color="#ce905a"/>
 </radialGradient>
 <radialGradient id="ollie-welcome-fold" cx=".31" cy=".24" r=".82">
-<stop offset="0" stop-color="#85502f"/>
-<stop offset="0.5" stop-color="#59321f"/>
-<stop offset="1" stop-color="#361f18"/>
+<stop stop-color="#613625"/>
 </radialGradient>
 <radialGradient id="ollie-welcome-gold" cx=".31" cy=".24" r=".82">
-<stop offset="0" stop-color="#ffe0aa"/>
-<stop offset="0.5" stop-color="#e5b575"/>
-<stop offset="1" stop-color="#c7874e"/>
+<stop stop-color="#edb875"/>
 </radialGradient>
 <radialGradient id="ollie-welcome-milk" cx=".31" cy=".24" r=".82">
-<stop offset="0" stop-color="#fff4d6"/>
-<stop offset="0.5" stop-color="#f8d4a4"/>
-<stop offset="1" stop-color="#d99861"/>
+<stop stop-color="#ffe1b0"/>
 </radialGradient>
 <radialGradient id="ollie-welcome-iris" cx=".5" cy=".9" r=".88">
 <stop offset="0" stop-color="#faffba"/>
@@ -29,19 +20,13 @@
 <stop offset="1" stop-color="#28311e"/>
 </radialGradient>
 <radialGradient id="ollie-welcome-leather" cx=".31" cy=".24" r=".82">
-<stop offset="0" stop-color="#ffae76"/>
-<stop offset="0.5" stop-color="#bb5b3a"/>
-<stop offset="1" stop-color="#6c2c25"/>
+<stop stop-color="#ad6556"/>
 </radialGradient>
 <radialGradient id="ollie-welcome-shell" cx=".31" cy=".24" r=".82">
-<stop offset="0" stop-color="#ffd299"/>
-<stop offset="0.5" stop-color="#d48960"/>
-<stop offset="1" stop-color="#995434"/>
+<stop stop-color="#efab88"/>
 </radialGradient>
 <linearGradient id="ollie-welcome-limb" x1="0" y1="0" x2="0" y2="1">
-<stop stop-color="#cc9059" stop-opacity="0"/>
-<stop offset=".38" stop-color="#ce935a"/>
-<stop offset="1" stop-color="#915534"/>
+<stop stop-color="#ba7848"/>
 </linearGradient>
 </defs>
 <g transform="translate(-97 94) scale(2.35)" stroke-linejoin="round" stroke-linecap="round">
@@ -116,13 +101,13 @@
 </g>
 <g id="ollie-welcome-skull">
 <path d="M-70 -9Q-66 -56 -8 -59Q47 -62 65 -23C88 25 46 60 -4 58Q-66 58 -70 -9Z" fill="url(#ollie-welcome-coat)" stroke="#331d19" stroke-width="2.7"/>
-<path d="M-59 -24Q-34 -55 7 -50Q-8 -53 -9 -56Q-44 -55 -59 -24Z" fill="url(#ollie-welcome-gold)" stroke="none" stroke-width="0"/>
+<path d="M-59 -24Q-49 -43 -33 -46Q-49 -37 -59 -24Z" fill="url(#ollie-welcome-gold)" stroke="none" stroke-width="0"/>
 <path d="M-63 14Q-37 46 3 44Q49 43 67 9Q50 56 -3 56Q-49 55 -63 14Z" fill="#734028" stroke="none" stroke-width="0"/>
 <path d="M-68 -2Q-54 -4 -44 10Q-51 5 -65 10Z M-63 15Q-50 12 -39 20Q-53 18 -59 22Z M69 -5Q52 -12 31 6Q56 -1 68 6Z M66 11Q59 9 32 16Q48 18 57 25Z M51 31L26 25L43 37Z" fill="url(#ollie-welcome-fold)" stroke="none" stroke-width="0"/>
 <g id="ollie-welcome-forehead" transform="translate(-11.760000000000002 0)">
-<path d="M-27 -49Q-20 -47 -12 -33L-8 -52L1 -41L9 -54L14 -33L29 -50Q22 -37 15 -23L3 -39L-1 -29L-7 -39L-10 -25Z M-2 -55L3 -47L7 -56Z" fill="url(#ollie-welcome-fold)" stroke="none" stroke-width="0"/>
+<path d="M-27 -27Q-17 -38 -12 -53Q-5 -48 0 -38L12 -54Q18 -38 29 -27Q20 -29 12 -41L0 -24L-11 -40Q-18 -29 -27 -27Z" fill="url(#ollie-welcome-fold)" stroke="none" stroke-width="0"/>
 </g>
-<path d="M-65 -13Q-58 -33 -36 -28Q-53 -27 -65 -13M-4 -25Q17 -42 37 -17Q15 -31 -4 -25" fill="url(#ollie-welcome-gold)" stroke="none" stroke-width="0"/>
+<path d="M-65 -13Q-58 -33 -36 -28Q-53 -27 -65 -13M7 -23Q24 -34 37 -17Q19 -27 7 -23" fill="url(#ollie-welcome-gold)" stroke="none" stroke-width="0"/>
 </g>
 <g id="ollie-welcome-eyes">
 <g id="ollie-welcome-eye-left" transform="translate(-46 -6) scale(0.8 1)" data-pivot="0 0">

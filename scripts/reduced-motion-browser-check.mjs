@@ -6,13 +6,13 @@ import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 
-// Less motion must never take a drawing apart. For every buddy and theme, his head stays on his
-// neck in UnoMet and on the Show & Tail metronome, stopped or playing, and it never nods.
+// Less motion must never take a drawing apart. Each head stays on its own neck in UnoMet
+// and on the Show & Tail metronome, stopped or playing, and it never nods.
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const out = 'dist/validation/reduced-motion-' + engine;
 await mkdir(out, { recursive: true });
 const themes = ['sunny', 'under', 'wonderland', 'classic'];
-const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'];
 const host = await hostBuild();
 const problems = [];
 const expect = (ok, message) => { if (!ok) { problems.push(message); console.error('✗ ' + message); } };
@@ -22,16 +22,20 @@ function install() {
   const dog = () => [...document.querySelectorAll('.pulse-dog')].find(node => node.checkVisibility());
   const drawing = () => dog().querySelector(':scope > svg');
   const head = svg => svg.querySelector('.uno-head') ?? svg.querySelector('[id$="-head"], [id$="-Head"]');
-  const place = svg => {
-    const m = svg.getScreenCTM().inverse().multiply(head(svg).getScreenCTM());
+  const heads = svg => svg.querySelector('[data-squirrel]') ? [...svg.querySelectorAll('[data-squirrel] [data-part=head]')] : [head(svg)];
+  const place = (svg, skull = head(svg)) => {
+    const m = svg.getScreenCTM().inverse().multiply(skull.getScreenCTM());
     return ['a', 'b', 'c', 'd', 'e', 'f'].map(key => +m[key].toFixed(3));
   };
   window.heads = {
     ready: () => !!dog() && !!drawing() && !!head(drawing()),
-    place: () => place(drawing()),
+    place: () => heads(drawing()).flatMap(skull => place(drawing(), skull)),
     // How much of the head lies over solid coat, as a share of the head.
     overlap() {
-      const svg = drawing(), skull = head(svg);
+      const svg = drawing();
+      return Math.min(...heads(svg).map(skull => this.contact(svg, skull)));
+    },
+    contact(svg, skull) {
       const solid = node => {
         if (node.closest('defs, clipPath, mask, [id$="tail" i], .buddy-tail, .uno-tail') || !node.checkVisibility({ opacityProperty: true })) return false;
         // Shading may run past its clip, except on Classic Ollie, whose chest is shaded right up to his neck, and a shadow on the floor is not part of him.
@@ -39,8 +43,18 @@ function install() {
         const style = getComputedStyle(node);
         return style.fill !== 'none' && Number(style.fillOpacity) > .9;
       };
-      const shapes = [...svg.querySelectorAll('path, ellipse, circle, rect')].filter(solid)
+      const squirrel = skull.closest('[data-squirrel]');
+      const shapes = [...(squirrel ? skull : svg).querySelectorAll('path, ellipse, circle, rect')].filter(solid)
         .map(node => ({ node, inverse: node.getScreenCTM()?.inverse() })).filter(shape => shape.inverse);
+      if (squirrel) {
+        // The trunk is painted by <use>. Test the original path in the visible instance's
+        // coordinates. A second squirrel, a raised paw or a bushy tail cannot stand in for it.
+        const coat = squirrel.querySelector('use[href$="-trunk-line"]:not([stroke])');
+        if (!coat || !solid(coat)) return 0;
+        const node = svg.getElementById(coat.getAttribute('href').slice(1));
+        if (!squirrel.contains(node)) return 0;
+        shapes.push({ node, inverse: coat.getScreenCTM().inverse() });
+      }
       const inside = (list, x, y) => list.some(({ node, inverse }) => node.isPointInFill(new DOMPoint(x, y).matrixTransform(inverse)));
       const face = shapes.filter(shape => skull.contains(shape.node)), body = shapes.filter(shape => !skull.contains(shape.node));
       const box = skull.getBoundingClientRect(), steps = 36;
@@ -59,13 +73,13 @@ function install() {
       const seen = new Set(), tail = new Set(), beats = new Set();
       for (const start = performance.now(); performance.now() - start < ms || (beats.size < wanted && performance.now() - start < 6000);) {
         const svg = drawing(), skull = head(svg);
-        seen.add(place(svg).join() + skull.outerHTML);
+        seen.add(heads(svg).map(node => place(svg, node).join() + node.outerHTML).join());
         tail.add(svg.outerHTML.replace(skull.outerHTML, ''));
         const beat = document.querySelector('.pet-tempo')?.dataset.beat ?? document.querySelector('.beats')?.dataset.current;
         if (beat) beats.add(beat);
         await new Promise(requestAnimationFrame);
       }
-      return { heads: seen.size, tails: tail.size, beats: beats.size, moving: head(drawing()).getAnimations({ subtree: true }).length };
+      return { heads: seen.size, tails: tail.size, beats: beats.size, moving: heads(drawing()).flatMap(node => node.getAnimations({ subtree: true })).length };
     },
     // Anything placed by a transform attribute that a style then cancels, anywhere on the page.
     cancelled: () => [...document.querySelectorAll('svg [transform]')].filter(node => {
@@ -140,11 +154,13 @@ async function review(browser, name, surface) {
     const size = (await page.evaluate(() => document.querySelector('.pulse-dog > svg').viewBox.baseVal.height));
     // Where his head belongs, from the same drawing with motion allowed. Idle breathing moves it a little.
     const resting = await page.evaluate(() => window.heads.place());
+    assert.equal(resting.length, buddy === 'Squirrels' ? 12 : 6, `${who} has all heads`);
     const joined = async state => {
       const { place, overlap, cancelled } = await page.evaluate(() => ({ place: window.heads.place(), overlap: window.heads.overlap(), cancelled: window.heads.cancelled() }));
-      const drift = Math.hypot(place[4] - resting[4], place[5] - resting[5]) / size;
+      const drift = Math.max(...place.flatMap((_, i) => i % 6 === 4 ?
+        [Math.hypot(place[i] - resting[i], place[i + 1] - resting[i + 1]) / size] : []));
       expect(drift < .03, `${who}, ${state}: his head is ${(drift * 100).toFixed(1)}% of the drawing away from its place`);
-      expect(overlap > .03, `${who}, ${state}: his head has come off his neck (${(overlap * 100).toFixed(1)}% of it meets his body)`);
+      expect(overlap > .03, `${who}, ${state}: detached head (${(overlap * 100).toFixed(1)}% overlaps the body)`);
       expect(!cancelled.length, `${who}, ${state}: a style cancels the transform that places ${cancelled.join(', ')}`);
       return place;
     };

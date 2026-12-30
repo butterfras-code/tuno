@@ -11,6 +11,8 @@ export type View = {
   onHide?: () => void;
   /** The widget changed what full screen means for it. */
   reshaped?: () => void;
+  /** Opens this widget as its own enlarge button does. */
+  enlarge?: () => void;
   dispose: (fn: () => void) => void;
 };
 const paths = {
@@ -31,6 +33,7 @@ const paths = {
   edit: 'M4 20l1-5L16 4l4 4L9 19z M13.5 6.5l4 4',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
   close: 'M6 6l12 12 M6 18 18 6',
+  buddySize: 'M4 4h7M4 4v7M4 4l16 16M20 20v-7M20 20h-7',
   resize: 'M7 20 20 7 M14 20l6-6',
   expand: 'M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6',
   shrink: 'M10 4v6H4 M20 10h-6V4 M14 20v-6h6 M4 14h6v6',
@@ -44,9 +47,16 @@ const paths = {
   left: 'M3 5h18 M3 10h12 M3 15h18 M3 20h12',
   right: 'M3 5h18 M9 10h12 M3 15h18 M9 20h12',
   sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 4q7 8 0 16',
+  quiet: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6 M22 9l-6 6',
+  copy: 'M9 8h12v13H9z M15 8V3H3v13h6',
+  check: 'M4 13l5 5L20 6',
+  text: 'M2 19 8 5l6 14 M4 14.5h8 M22 12v7 M22 15.5a3.3 3.5 0 1 1-6.6 0 3.3 3.5 0 1 1 6.6 0',
+  heading: 'M5 4v16 M19 4v16 M5 12h14',
+  number: 'M10 5h11 M10 12h11 M10 19h11 M3 4l2-1v6 M3 15q2.600-2 2.800.300-.300 1.700-2.800 4.700h3',
   list: 'M4 5h.5 M4 12h.5 M4 19h.5 M9 5h12 M9 12h12 M9 19h12',
   repeat: 'M3 10V8q0-3 3-3h13l-3-3 M16 8l3-3 M21 14v2q0 3-3 3H5l3 3 M8 16l-3 3',
   drag: 'M9 6h.5m5.5 0h.5 M9 12h.5m5.5 0h.5 M9 18h.5m5.5 0h.5',
+  pin: 'M7 3h10l-1 2v5l3 4v1H5v-1l3-4V5z M12 15v7',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 14v3',
   arrange: 'M3 3h11v7H3z M17 3h4v7h-4z M3 13h6v8H3z M12 13h9v8h-9z',
@@ -81,6 +91,47 @@ export function sym(label: string, key: Icon, run?: () => void, caption = '') {
   b.append(icon(key));
   if (caption) b.append(el('span', '', caption));
   return b;
+}
+export function doublePress() {
+  return matchMedia('(pointer: coarse)').matches ? 'Double-tap' : 'Double-click';
+}
+
+export function showPin(grip: HTMLButtonElement, pinned: boolean, action?: string) {
+  if (!action && grip.ariaPressed === String(pinned)) return;
+  action ??= doublePress();
+  const hint = pinned ? 'Pinned. Arrange leaves this here. ' + action + ' to unpin.'
+    : 'Drag to move. ' + action + ' to pin.';
+  grip.dataset.hint = hint;
+  grip.ariaDescription = hint + ' Enter or Space toggles the pin. Arrows move. Shift moves one pixel.' +
+    (grip.classList.contains('move') ? ' Alt skips snapping.' : '');
+  if (grip.ariaPressed === String(pinned)) return;
+  grip.ariaPressed = String(pinned);
+  // Buddy handles draw the same path twice for a contrasting outline.
+  for (const path of grip.querySelectorAll('path')) path.setAttribute('d', paths[pinned ? 'pin' : 'drag']);
+}
+
+// The drag handlers report only stationary releases. Never hold up a drag
+// waiting for the second press, or count a click synthesized after a drag.
+export function pinGrip(grip: HTMLButtonElement, toggle: () => void) {
+  let last: PointerEvent | undefined;
+  grip.addEventListener('pointerenter', e => showPin(grip, grip.ariaPressed === 'true',
+    e.pointerType === 'touch' ? 'Double-tap' : 'Double-click'));
+  grip.onclick = e => {
+    if (e.detail === 0) {
+      last = undefined;
+      toggle();
+    }
+  };
+  return (up?: PointerEvent) => {
+    if (up && last && last.pointerType === up.pointerType && up.timeStamp - last.timeStamp <= 400 &&
+      Math.hypot(up.clientX - last.clientX, up.clientY - last.clientY) <= (up.pointerType === 'mouse' ? 6 : 22)) {
+      last = undefined;
+      toggle();
+    } else {
+      last = up;
+      if (up?.pointerType === 'touch') grip.dispatchEvent(new Event('griptap', { bubbles: true }));
+    }
+  };
 }
 export function btn(label: string, run: () => void) {
   const b = button(label, run);
@@ -153,7 +204,7 @@ export function notice(message: string) {
 }
 
 // A single top-layer hint stays readable above adjacent windows and the dock.
-// Touch uses the visible labels and the active window's controls.
+// A single tap on the move handle offers its otherwise hidden gesture.
 export function hints(root: HTMLElement) {
   const tip = el('div', 'board-hint');
   tip.popover = 'manual';
@@ -165,11 +216,12 @@ export function hints(root: HTMLElement) {
     if (tip.matches(':popover-open')) tip.hidePopover();
   }
   function offer(e: Event) {
+    const tap = e.type === 'griptap';
     hide();
     const target = (e.target as Element).closest<HTMLElement>('.symbol,[data-hint],.ink,.thickness');
     if (!target || target.matches(':disabled') || target.closest('dialog')) return;
     timer = window.setTimeout(() => {
-      if (!target.isConnected || !target.checkVisibility() || !target.matches(':hover,:focus-visible')) return;
+      if (!target.isConnected || !target.checkVisibility() || (!tap && !target.matches(':hover,:focus-visible'))) return;
       const label = target.dataset.hint || target.ariaLabel;
       if (!label || (label === target.textContent && target.querySelector('span')?.offsetWidth)) return;
       tip.textContent = label;
@@ -180,7 +232,8 @@ export function hints(root: HTMLElement) {
       tip.style.left = Math.max(4, Math.min(x, innerWidth / scale - tip.offsetWidth - 4)) + 'px';
       tip.style.top =
         (r.top / scale > tip.offsetHeight + 8 ? r.top / scale - tip.offsetHeight - 6 : r.bottom / scale + 6) + 'px';
-    }, 350);
+      if (tap) timer = window.setTimeout(hide, 2200);
+    }, tap ? 410 : 350);
   }
   root.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'mouse') offer(e);
@@ -188,7 +241,11 @@ export function hints(root: HTMLElement) {
   root.addEventListener('focusin', (e) => {
     if ((e.target as HTMLElement).matches(':focus-visible')) offer(e);
   });
-  for (const event of ['pointerout', 'pointerdown', 'focusout', 'keydown'])
+  root.addEventListener('griptap', offer);
+  root.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'touch') hide();
+  }, true);
+  for (const event of ['pointerdown', 'focusout', 'keydown'])
     root.addEventListener(event, hide, true);
   window.addEventListener('resize', hide);
 }

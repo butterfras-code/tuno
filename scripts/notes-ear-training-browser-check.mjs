@@ -44,7 +44,9 @@ async function listenThroughTail(hear) {
     window.listening = undefined;
     button.addEventListener('click', () => {
       const score = () => document.querySelector('#practice-counts').textContent;
-      const before = score();
+      // A beat that ended just before the click is counted on the app's next 25 ms tick. It is not one that Do let through.
+      let before;
+      setTimeout(() => { before = score(); }, 100);
       const observer = new MutationObserver(() => {
         if (button.textContent !== 'Hear Do') return;
         observer.disconnect();
