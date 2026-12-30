@@ -37,6 +37,8 @@ export interface SquirrelOptions {
   look?: number;
   dial?: number;
   speaker?: 'steph' | 'carl' | 'both' | 'none';
+  /** 0 to 1, how far the speaker’s mouth is open in a `broadcast`. Left out, it talks on its own. */
+  mouth?: number;
   /** How a `broadcast` feels, to both of them or to each. Left out, they are simply on the air. */
   mood?: SquirrelMood | '' | Partial<Record<'steph' | 'carl', SquirrelMood | ''>>;
   headphones?: boolean;

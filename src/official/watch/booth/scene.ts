@@ -10,6 +10,8 @@ export interface Moment {
   /** Whose bubble is up, and whose mouth moves. */
   speaker: Speaker | 'none';
   voice: Speaker | 'none';
+  /** How far that mouth is open, from 0 to 1. Without it the mouth moves on its own. */
+  mouth?: number;
   line: string;
   mood?: SquirrelOptions['mood'];
   /** What comes next, in its own name and in plain words. Another label can say that it is something else. */
@@ -54,7 +56,7 @@ export function makeBooth() {
   // From the pose they were in when something changed, to whatever they do now.
   let doing: readonly string[] = [], drawn = -Infinity, change: { from: SquirrelFrame; at: number; takes: number } | undefined, options: SquirrelOptions = base;
 
-  function draw({ speaker, line, done, voice, mood, banner }: Moment, time: number, direction: Direction = {}) {
+  function draw({ speaker, line, done, voice, mouth, mood, banner }: Moment, time: number, direction: Direction = {}) {
     if (banner !== announced) {
       announced = banner;
       if (banner) { third.replaceChildren(el('small', '', banner.label ?? 'Up next'), el('strong', '', banner.title), el('p', '', banner.about)); node.append(third); /* Again too, so a new one slides in. */ }
@@ -74,7 +76,7 @@ export function makeBooth() {
       else if (different) change = { from: sample(options), at: drawn, takes: begins('startled') ? JOLT : begins('asleep') ? NOD : EASE };
       const progress = change ? (time - change.at) / change.takes : 1;
       if (progress >= 1) change = undefined;
-      options = { ...base, ...direction, speaker: now[0] as Moment['speaker'], mood: { steph: looks[0], carl: looks[1] }, time, ...change ? { transition: { from: change.from, progress } } : {} };
+      options = { ...base, ...direction, speaker: now[0] as Moment['speaker'], mood: { steph: looks[0], carl: looks[1] }, time, ...mouth === undefined || direction.still ? {} : { mouth }, ...change ? { transition: { from: change.from, progress } } : {} };
       art.draw(squirrels(options));
       doing = now; drawn = time; held = key;
     }

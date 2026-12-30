@@ -42,6 +42,17 @@ test('four fixed limb segments and seven tail bones stay attached, including bet
   }
 });
 
+test('on the air a host can move the mouth of whoever speaks', () => {
+  const open = (options, who) => sample({ act: 'broadcast', time: 1200, ...options })[who].face.open;
+  for (const who of ['steph', 'carl']) for (const mood of ['', 'dry', 'cheer', 'hopeful']) {
+    const other = who === 'steph' ? 'carl' : 'steph', wide = [0, .3, .6, 1].map(mouth => open({ speaker: who, mood, mouth }, who));
+    assert.ok(wide[0] <= .05 && wide.every((value, i) => !i || value > wide[i - 1]), `${who} ${mood}`);
+    assert.equal(open({ speaker: who, mood, mouth: 1 }, other), open({ speaker: who, mood }, other), 'Nobody else joins in');
+    assert.equal(open({ speaker: who, mood, mouth: .6, transition: { from: sample({ act: 'broadcast' }), progress: .1 } }, who), wide[2], 'The words do not wait for a change of pose');
+  }
+  assert.ok(open({ speaker: 'carl', mood: 'startled', mouth: 0 }, 'carl') > .1, 'A fright still holds it open');
+});
+
 test('on the air each has a mood of their own, and moves from any mood to any other', () => {
   const moods = ['', 'dry', 'cheer', 'protest', 'skeptical', 'sly', 'hopeful', 'down', 'startled', 'asleep'];
   const pose = (steph, carl, more) => sample({ act: 'broadcast', time: 1200, mood: { steph, carl }, ...more });

@@ -1,6 +1,6 @@
 import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import type { Announcers } from '../../../watch/interlude.ts';
-import { commentator, greet, momentAt, talking, welcome, type Break, type Mood } from './commentary.ts';
+import { commentator, greet, momentAt, welcome, type Break } from './commentary.ts';
 import { makeBooth } from './scene.ts';
 import { voices } from './voices.ts';
 
@@ -12,11 +12,12 @@ export const announcers: (() => Announcers) | undefined = () => {
     node: booth.node,
     knows,
     announce(next, { last, opening }) { now = between(next, last, opening && greet(welcome, opening === 'locked')); return now.length; },
-    draw(time, { still, theme }) {
-      const moment = momentAt(now, time), cue = now.cues.find(({ from, to }) => time >= from && time < to), { who, says } = cue?.turn ?? {};
-      if (cue && who && says) voice.say(cue, who, says, time - cue.from, talking(cue), typeof moment.mood === 'object' ? moment.mood[who] as Mood | undefined : undefined);
-      return booth.draw(moment, time, { still, family: buddyFamily(theme) });
+    draw(time, { still, theme, rate }) {
+      const cue = now.cues.find(({ from, to }) => time >= from && time < to), { who, says } = cue?.turn ?? {};
+      if (cue && who && says) voice.say(who, says, cue.spoken, time - cue.from, rate);
+      return booth.draw(momentAt(now, time), time, { still, family: buddyFamily(theme) });
     },
+    hush: voice.hush,
     sound: voice.sound,
   };
 };

@@ -780,34 +780,51 @@ const sections = {
     await watch.close();
   },
 
-  /** Steph and Carl squeak along once there is sound. The page's own tones are theirs: the apps play inside the frame. */
-  async squeaks(browser) {
+  /** Steph and Carl talk once there is sound. What the page itself plays is theirs: the apps play inside the frame. */
+  async voices(browser) {
     const watch = await viewer(browser), { page } = watch;
     await page.addInitScript(() => {
       if (self !== parent) return;
-      const start = OscillatorNode.prototype.start;
-      window.squeaks = 0;
-      OscillatorNode.prototype.start = function (...rest) { if (this.type === 'triangle') window.squeaks++; return start.apply(this, rest); };
+      const connect = AudioNode.prototype.connect;
+      window.sounded = 0;
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to instanceof AudioDestinationNode && !this.context.ear) {
+          const ear = this.context.ear = this.context.createAnalyser(), samples = new Float32Array(ear.fftSize = 1024), silence = this.context.createConstantSource();
+          // An analyser that nothing plays into would keep its last samples.
+          silence.offset.value = 0;
+          connect.call(silence, ear); connect.call(ear, to); silence.start();
+          setInterval(() => { if (this.context.state !== 'running') return; ear.getFloatTimeDomainData(samples); if (samples.some(value => Math.abs(value) > .001)) window.sounded = performance.now(); }, 15);
+        }
+        return connect.call(this, to instanceof AudioDestinationNode ? this.context.ear : to, ...rest);
+      };
     });
-    const count = () => page.evaluate(() => window.squeaks), quiet = async why => {
-      await wait(150);
-      const before = await count();
-      await wait(1000);
-      assert.equal(await count(), before, why);
+    /** They say something from now on. */
+    const talk = async () => { const now = await page.evaluate(() => performance.now()); await page.waitForFunction(now => window.sounded > now + 60, now); };
+    /** They stop within a moment, wherever they were. */
+    const quiet = async why => {
+      const now = await page.evaluate(() => performance.now());
+      await wait(1300);
+      const late = await page.evaluate(now => window.sounded - now, now);
+      assert.ok(late < 250, `${why}: still heard after ${Math.round(late)} ms`);
     };
     await page.goto(home);
     await page.waitForFunction(() => window.announced.length > 1);
-    assert.equal(await count(), 0, 'Silent until someone asks');
+    assert.equal(await page.evaluate(() => window.sounded), 0, 'Silent until someone asks');
     await press(page, 'Turn sound on');
-    await page.waitForFunction(() => window.squeaks > 5);
-    await page.keyboard.press('Space');
-    await quiet('A pause is quiet');
-    const paused = await count();
-    await page.keyboard.press('Space');
-    await page.waitForFunction(paused => window.squeaks > paused + 3, paused);
+    await talk();
+    await press(page, 'Pause');
+    await quiet('A pause');
+    await press(page, 'Play');
+    await talk();
+    await stir(page); await page.locator('#speed').click();
+    await talk();
     await press(page, 'Turn sound off');
     assert.ok(await page.locator('#interlude').count(), 'They are still talking');
-    await quiet('Off is off');
+    await quiet('Sound off');
+    await press(page, 'Turn sound on');
+    await talk();
+    await press(page, 'Next demonstration');
+    await quiet('Going on');
     await watch.close();
   },
   /** Every visit and every round has another order. */

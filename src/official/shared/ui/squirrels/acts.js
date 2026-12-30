@@ -180,8 +180,9 @@ const looped = {
     return play(t, [[0, LEAN], [500, lean], [1300, lean], [1900, on(lean, {}, { tilt: 5, face: { ears: [0, 24] } })], [2700, on(lean, {}, { tilt: 6, face: { ears: [-4, 24], gaze: [0.1, 0], lids: [0.28, 0.28] } })], [3400, lean], [4000, LEAN]]);
   },
   broadcast: (t, o) => {
-    // Speech is four uneven syllables to a second, so it never chatters.
-    const say = (n) => clamp(0.42 + 0.34 * Math.sin((TAU * 13 * t) / 4000 + n) + 0.24 * Math.sin((TAU * 21 * t) / 4000 + n * 2)) * 0.8 * (1 - 0.9 * pulse(t, 1700, 260)),
+    // Speech is four uneven syllables to a second, so it never chatters. A host that knows the words moves the mouth itself.
+    const own = o.mouth !== undefined,
+      say = (n) => own ? clamp(o.mouth) : clamp(0.42 + 0.34 * Math.sin((TAU * 13 * t) / 4000 + n) + 0.24 * Math.sin((TAU * 21 * t) / 4000 + n * 2)) * 0.8 * (1 - 0.9 * pulse(t, 1700, 260)),
       s = o.speaker === 'steph' || o.speaker === 'both',
       c = o.speaker === 'carl' || o.speaker === 'both',
       w = Math.sin((TAU * 2 * t) / 4000),
@@ -191,10 +192,10 @@ const looped = {
       steph = acted('steph'),
       carl = acted('carl');
     // A fright holds the mouth open. Anyone else closes it to listen.
-    const mouth = (p, own) => Math.max(own, p.face.pupil < 1 ? p.face.open * 0.7 : 0);
+    const mouth = (p, open) => Math.max(open, p.face.pupil < 1 ? p.face.open * 0.7 : 0);
     return both(
       steph
-        ? merge(steph, { face: { open: mouth(steph, s ? Math.max(0.12, say(0)) : 0.05) } })
+        ? merge(steph, { face: { open: mouth(steph, s ? Math.max(own ? 0.05 : 0.12, say(0)) : 0.05) } })
         : merge(SEAT.steph, s ? { chest: [38, -206], head: [62, -338], tilt: 3 + 3 * w, near: { hand: [62, -168 - 8 * w] }, far: { hand: [120 + 10 * w, -204 - 14 * w], curl: 0.3, fan: 0.16, bend: -34 }, face: { open: say(0), smile: 0.8, brows: [0.8 + 0.3 * w, 0.9] } } : c ? { tilt: 5, face: { yaw: 0.95, gaze: [0.7, 0], brows: [0.7, 0.8] } } : {}),
       carl
         ? merge(carl, { face: { open: mouth(carl, c ? say(2) * 0.85 : 0) } })
@@ -553,7 +554,12 @@ export function stage(o) {
     // for a catch. Store it in the sample so an interruption can pull back.
     const focus = Number((o.huddle || o.act === 'pitch') && o.who === 'pair' && !o.working);
     pose = both(settle(pose.steph, focus), settle(pose.carl, focus));
-    if (o.transition) pose = enter(o.transition.from, pose, o.transition.progress);
+    if (o.transition) {
+      const target = pose;
+      pose = enter(o.transition.from, pose, o.transition.progress);
+      // The words do not wait for the rest of the body.
+      if (o.mouth !== undefined && target[o.speaker]) pose = on(pose, ...['steph', 'carl'].map((who) => (who === o.speaker ? { face: { open: target[who].face.open } } : {})));
+    }
     if (o.blink > 0) {
       const close = (p, k) => ({ face: { lids: p.face.lids.map((lid) => mix(lid, 1, k)) } });
       pose = on(pose, close(pose.steph, o.blink), close(pose.carl, o.blink ** 2));

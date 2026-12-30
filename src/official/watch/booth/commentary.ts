@@ -1,6 +1,7 @@
 import words from './commentary.json' with { type: 'json' };
 import type { SquirrelMood } from '../../shared/ui/squirrels/index.js';
 import type { Moment, Speaker } from './scene.ts';
+import { opening, pausing, speech, type Syllable } from './speech.ts';
 
 /** What Steph and Carl say in Watch. The words are in commentary.json and `npm run commentary` edits them.
  *
@@ -50,10 +51,15 @@ export const limits = { line: 41, about: 69, title: 24, label: 16, welcome: 4, p
 const START = 300, BREATH = 450, LOOK = 1200, END = 350;
 /** Finding the bubble, and then reading it. */
 const reading = (words: string) => 1000 + 42 * words.length;
-export const turnTime = ({ says, extra = 0 }: Turn, pace = 1) => Math.max(600, (says ? reading(says) : LOOK) / pace + extra * 1000);
+/** A line with pauses in it needs a little more, so nobody has to rush through it. */
+export const turnTime = ({ says, extra = 0 }: Turn, pace = 1) => Math.max(600, (says ? reading(says) + pausing(says) : LOOK) / pace + extra * 1000);
 
 export interface Coming { label?: string; title: string; about: string }
-export interface Cue { turn: Turn; part: 'welcome' | 'after' | 'before'; from: number; to: number }
+export interface Cue {
+  turn: Turn; part: 'welcome' | 'after' | 'before'; from: number; to: number;
+  /** How they say it this time, for the mouth and the voice. */
+  spoken: readonly Syllable[];
+}
 export interface Break {
   cues: readonly Cue[];
   coming: Coming;
@@ -69,7 +75,10 @@ export function planBreak(after: Conversation | undefined, before: Conversation,
   const cues: Cue[] = [];
   let at = START;
   const talk = (part: Cue['part'], { turns, pace }: Conversation) => {
-    for (const turn of turns) { const from = at; at += turnTime(turn, pace); cues.push({ turn, part, from, to: at }); }
+    for (const turn of turns) {
+      const from = at, to = at += turnTime(turn, pace);
+      cues.push({ turn, part, from, to, spoken: turn.says ? speech(turn.who, turn.says, talking({ turn, from, to })) : [] });
+    }
   };
   const first = greeting?.talk ?? after;
   if (greeting) { talk('welcome', greeting.talk); at = Math.max(at, reading(greeting.banner.title + greeting.banner.about)); }
@@ -81,8 +90,8 @@ export function planBreak(after: Conversation | undefined, before: Conversation,
   return { cues, coming, banner, ...(greeting ? { greeting: greeting.banner } : {}), length: Math.max(at, banner + reading(coming.title + coming.about)) + END };
 }
 
-/** How long the mouth moves. It stops before the bubble does. */
-export const talking = ({ turn: { says = '' }, from, to }: Cue) => Math.min(to - 400 - from, 350 + 45 * says.length);
+/** How long they talk. The mouth stops before the bubble goes. */
+export const talking = ({ turn: { says = '' }, from, to }: Pick<Cue, 'turn' | 'from' | 'to'>) => Math.min(to - 400 - from, 350 + 45 * says.length + pausing(says));
 
 export function momentAt({ cues, coming, banner, greeting, length }: Break, time: number): Moment {
   const cue = cues.find(({ from, to }) => time >= from && time < to), next = time < banner ? greeting : coming;
@@ -92,10 +101,10 @@ export function momentAt({ cues, coming, banner, greeting, length }: Break, time
   const done = time >= length, steph = look('steph'), carl = look('carl');
   const rest = { ...(next ? { banner: next } : {}), ...(!done && (steph || carl) ? { mood: { ...(steph ? { steph } : {}), ...(carl ? { carl } : {}) } } : {}), done };
   if (!cue) return { speaker: 'none', line: '', voice: 'none', ...rest };
-  const { who, says = '' } = cue.turn;
+  const { who, says = '' } = cue.turn, talks = says && time < cue.from + talking(cue);
   return {
     speaker: says ? who : 'none', line: says, ...rest,
-    voice: says && time < cue.from + talking(cue) ? who : 'none',
+    ...talks ? { voice: who, mouth: opening(cue.spoken, time - cue.from) } : { voice: 'none' },
   };
 }
 

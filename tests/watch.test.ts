@@ -6,7 +6,7 @@ import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
 import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
 import { commentary, commentator, greet, limits, momentAt, planBreak, problems, script, talking, turnTime, welcome, type Break, type Turn } from '../src/official/watch/booth/commentary.ts';
-import { squeaks } from '../src/official/watch/booth/voices.ts';
+import { opening, pausing, speech, type Syllable } from '../src/official/watch/booth/speech.ts';
 import { areas, catalog, journeyById, rotation, type Journey } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
@@ -118,23 +118,78 @@ test('every round of the Tour has an order of its own', () => {
   assert.deepEqual(shuffled(list, {}, () => 1 - 2 ** -53), list, 'The checks can hold the order still');
 });
 
-test('the squirrels squeak in two registers, in time with their mouths and never the same way twice', () => {
-  const middle: Record<string, number[]> = { steph: [], carl: [] };
-  for (const { takes } of Object.values(commentary)) for (const { before, after } of takes) for (const talk of [before, after!]) for (const cue of planBreak(undefined, talk, { title: '', about: '' }).cues) {
-    const { who, says } = cue.turn;
-    if (!says || says.startsWith('(')) continue;
-    const list = squeaks(who, says, talking(cue)), end = list.at(-1)!;
-    assert.ok(list.length >= says.split(' ').filter(word => /[a-z]/i.test(word)).length, says);
-    assert.ok(end.at + end.length <= talking(cue) + 1, `“${says}” ends with the mouth`);
-    assert.ok(list.every((item, i) => item.length > 30 && item.length < 330 && item.loud <= 1.2 && item.top < 2600 && item.from > 300 && (!i || item.at >= list[i - 1]!.at + list[i - 1]!.length)), `“${says}” is one squeak after another`);
-    middle[who]!.push(...list.map(item => item.top));
+/** Every line in the script, the way it is said in its own turn. */
+const everyLine = () => [welcome, ...Object.values(commentary).flatMap(({ takes }) => takes.flatMap(({ before, after }) => [before, ...after ? [after] : []]))]
+  .flatMap(talk => planBreak(undefined, talk, { title: '', about: '' }).cues).filter(cue => cue.turn.says);
+const highest = ({ from, top, to }: Syllable) => Math.max(from, top, to);
+/** Without the small differences, to compare two ways to write a line. */
+const evenly = (says: string) => speech('steph', says, 3000, () => .5);
+
+test('every line fits its time, and the mouth stops before the bubble goes', () => {
+  assert.equal(pausing('Good.'), 0);
+  assert.equal(pausing('Do it, or don’t. …Please?'), 340, 'Each pause gives a line a little more');
+  assert.equal(turnTime({ who: 'carl', says: 'So, no.' }) - turnTime({ who: 'carl', says: 'So  no.' }), 170, 'in the bubble too');
+  for (const cue of everyLine()) {
+    const { spoken, from, to, turn: { who, says } } = cue, room = talking(cue), end = spoken.at(-1)!;
+    assert.ok(room <= to - from - 400 && end.at + end.length <= room, `“${says}” ends in time`);
+    assert.ok(room >= 350 + 45 * says!.length + pausing(says!) || cue.turn.extra! < 0, `“${says}” is not rushed`);
+    if (says!.startsWith('(')) { assert.equal(spoken.length, 1, 'He does it and does not say it'); continue; }
+    assert.ok(spoken.filter(item => item.begins).length === says!.split(/\s+/).filter(word => /[a-z0-9]/i.test(word)).length, `“${says}” has all its words`);
+    spoken.forEach((item, i) => assert.ok(item.length > 60 && item.length < 520 && (!i || item.at + 1e-6 >= spoken[i - 1]!.at + spoken[i - 1]!.length), `“${says}” is one syllable after another`));
+    assert.notDeepEqual(speech(who, says!, room), spoken, 'and never the same twice');
   }
-  const [steph, carl] = [middle.steph!, middle.carl!].map(list => list.sort((a, b) => a - b)[list.length >> 1]!);
-  assert.ok(steph! / carl! > 1.8 && steph! / carl! < 2.4, `About an octave apart: ${steph} and ${carl}`);
-  assert.notDeepEqual(squeaks('carl', 'Good.', 1000), squeaks('carl', 'Good.', 1000));
-  const asks = squeaks('steph', 'Doing what?', 1000, undefined, () => .5), tells = squeaks('steph', 'Doing what.', 1000, undefined, () => .5);
-  assert.ok(asks.at(-1)!.to > asks.at(-1)!.from && tells.at(-1)!.to < tells.at(-1)!.top, 'A question goes up');
-  assert.equal(squeaks('carl', '(whistles, very sharp)', 1300).length, 1, 'He does it and does not say it');
+});
+
+test('a word in capitals is the highest in its line', () => {
+  let loud = 0;
+  for (const { turn: { who, says } } of everyLine()) {
+    if (!/[A-Z]{2,}/.test(says!)) continue;
+    loud++;
+    const words = says!.split(/\s+/).filter(word => /[a-z0-9]/i.test(word));
+    for (let i = 0; i < 40; i++) {
+      const line = speech(who, says!, 3000), top = Math.max(...line.map(highest)), at = line.findIndex(item => highest(item) === top);
+      assert.match(words[line.slice(0, at + 1).filter(item => item.begins).length - 1]!, /[A-Z]{2,}/, says);
+    }
+  }
+  assert.ok(loud > 10);
+  const [first, second] = [evenly('MY dog ran home.'), evenly('My dog ran home.')];
+  assert.ok(highest(first[0]!) > highest(second[0]!) && highest(first.at(-1)!) < highest(second.at(-1)!), 'What follows drops');
+  const top = (line: Syllable[]) => line.indexOf(line.reduce((a, b) => b.top > a.top ? b : a));
+  assert.equal(top(evenly('It is a tent for him.')), 3, 'Without one, the last word that means something');
+});
+
+test('the mark at the end decides how a line ends', () => {
+  const end = (says: string) => evenly(says).at(-1)!, spread = (says: string) => { const line = evenly(says); return Math.max(...line.map(highest)) - Math.min(...line.map(item => item.to)); };
+  const kinds = { rises: 0, falls: 0 };
+  for (const { spoken, turn: { says } } of everyLine()) {
+    const last = spoken.at(-1)!, wondering = /(^|[.!?…] )(but |so |and |well, |oh, |wait, |hey, |carl, |steph, )*(what|why|how|who|where|when|which)(’s)?\b[^.!?…]*\?$/i.test(says!);
+    if (says!.endsWith('?') && !wondering) { kinds.rises++; assert.ok(last.to > last.top && last.top > last.from, `“${says}” goes up`); }
+    else if (/[?.!]$/.test(says!)) { kinds.falls += Number(wondering); assert.ok(last.to < last.top, `“${says}” comes down`); }
+  }
+  assert.ok(kinds.rises > 5 && kinds.falls > 5, JSON.stringify(kinds));
+  assert.ok(end('Dogs, sure.').to < -3, 'A period drops');
+  assert.ok(evenly('Dogs, sure.')[0]!.to > end('Dogs.').to + 4, 'A comma lifts');
+  assert.ok(end('He is home…').length > end('He is home.').length && spread('He is home…') < spread('He is home.'), 'It trails off');
+  assert.ok(spread('He is home!') > spread('He is home.'), 'and widens');
+  const [flat, usual] = ['yeah. neat.', 'Yeah. Neat.'];
+  assert.ok(spread(flat) < spread(usual) / 2 && evenly(flat).every((item, i) => item.loud < evenly(usual)[i]!.loud), 'All in lowercase, he can hardly be bothered');
+});
+
+test('the mouth moves with the syllables and not on its own', () => {
+  for (const cue of everyLine()) {
+    const { spoken, from, turn: { who, says } } = cue, at = (time: number) => momentAt({ cues: [cue], coming: { title: '', about: '' }, banner: 0, length: Infinity }, from + time);
+    let last = 0;
+    for (let time = 0; time < talking(cue); time += 8) {
+      const { voice, mouth } = at(time);
+      assert.ok(voice === who && mouth! >= 0 && mouth! <= 1 && Math.abs(mouth! - last) < .4, `“${says}” moves smoothly`);
+      last = mouth!;
+    }
+    for (const { at: begins, length, loud, then } of spoken) {
+      assert.ok(Math.abs(opening(spoken, begins + length * .4) - Math.min(1, loud * .75)) < 1e-6, 'Wider for a stronger one');
+      if (then === 'pause' || then === 'end') assert.ok(opening(spoken, begins + length + 1) < .01, `“${says}” shuts in a pause`);
+    }
+    assert.deepEqual([at(talking(cue) + 1).voice, at(talking(cue) + 1).mouth], ['none', undefined]);
+  }
 });
 
 const said = ({ cues }: Break) => cues.map(cue => cue.turn.says);
