@@ -39,15 +39,9 @@
   pointer-events: none;
 }
 .visitor .pet-handle:last-child { cursor: nwse-resize; }
-.visitor:is(.holding, .reveal, :has(:focus-visible)) .pet-handle {
+.visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
   opacity: 1;
   pointer-events: auto;
-}
-@media (hover: hover) {
-  .visitor:hover .pet-handle {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .visitor .pet-handle { transition: opacity 160ms; }

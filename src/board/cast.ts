@@ -128,6 +128,9 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         clearTimeout(timeout);
         timeout = window.setTimeout(() => group.classList.remove('reveal'), 3200);
       }
+      // Hybrid screens can report no hover even when a mouse is attached.
+      group.onpointerenter = e => group.classList.toggle('pointing', e.pointerType === 'mouse');
+      group.onpointerleave = () => group.classList.remove('pointing');
       b.append(pet.node);
       group.append(b, move, resize);
       layer.append(group);
@@ -153,10 +156,12 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       function position(r: Rect) {
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         // Leave the center available for another tap, even on the smallest footprint.
-        const bottom = r.w < 90 && r.y + r.h + 30 > H ? r.y - 30 : Math.min(H - 44, r.y + r.h - Math.min(32, r.w * 0.22));
+        const bottom = Math.min(H - 44, r.y + r.h - Math.min(32, r.w * 0.22));
+        const inset = r.w < 90 ? 28 : 12;
+        const left = clamp(r.x - inset, 0, W - 88);
         move.style.top = resize.style.top = bottom + 'px';
-        move.style.left = clamp(r.x - 12, 0, W - 88) + 'px';
-        resize.style.left = Math.min(W - 44, Math.max(r.x + r.w - 32, parseFloat(move.style.left) + 44)) + 'px';
+        move.style.left = left + 'px';
+        resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
         Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
       }
       function visit() {

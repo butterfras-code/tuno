@@ -301,7 +301,10 @@ try {
       await button(p, 'Trooper').press('ArrowLeft');
       near(await middle('Trooper'), spots[1], 'locked');
       await click(p, 'Unlock layout');
-      await button(p, 'Resize Trooper').press('ArrowLeft');
+      await button(p, 'Trooper').hover();
+      const corner = button(p, 'Resize Trooper');
+      assert.equal(await corner.evaluate(n => getComputedStyle(n).pointerEvents), 'auto');
+      await corner.press('ArrowLeft');
       const smaller = await middle('Trooper');
       assert(smaller.w < spots[1].w);
       await p.waitForTimeout(450);
