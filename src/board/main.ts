@@ -2,6 +2,7 @@ import './styles.css';
 import './dock.css';
 import './menu.css';
 import './clock.css';
+import './noise.css';
 import { displayArt } from '../shared/ui/display-link.ts';
 import { names } from '../shared/brand/names.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';

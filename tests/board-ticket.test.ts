@@ -92,11 +92,11 @@ test('a board keeps the parts, ranges and buddy, and nothing about a student', (
 
 test('a new tool joins the dock of a library saved before it, and stays put away once hidden', () => {
   const old = { ...initialLibrary(), visible: ['timer', 'tuner'] as (typeof kinds)[number][] };
-  assert.deepEqual(docked(old), kinds.filter((k) => ['timer', 'tuner', 'ticket'].includes(k)));
+  assert.deepEqual(docked(old), kinds.filter((k) => ['timer', 'tuner', 'ticket', 'noise'].includes(k)));
   const away = dock(old, ['timer']);
-  assert.deepEqual([away.visible, away.putAway, docked(checkLibrary(away))], [['timer'], ['ticket'], ['timer']]);
-  const back = dock(away, ['timer', 'ticket']);
+  assert.deepEqual([away.visible, away.putAway, docked(checkLibrary(away))], [['timer'], ['ticket', 'noise'], ['timer']]);
+  const back = dock(away, ['timer', 'ticket', 'noise']);
   // Earlier versions refuse a tool they do not know in this list.
-  assert.deepEqual([back.visible, 'putAway' in back, docked(back)], [['timer'], false, ['timer', 'ticket']]);
+  assert.deepEqual([back.visible, 'putAway' in back, docked(back)], [['timer'], false, ['timer', 'ticket', 'noise']]);
   assert.deepEqual(docked(initialLibrary()), kinds);
 });

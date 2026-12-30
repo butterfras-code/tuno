@@ -96,6 +96,8 @@ export type Content =
       accent: boolean;
     }
   | { kind: 'ticket'; buddy?: Buddy; parts: TicketPart[] }
+  /** `line` is the loudest level that counts as quiet, and `wait` the seconds of quiet that bring a buddy. */
+  | { kind: 'noise'; line: number; wait: number }
   | { kind: 'tuner'; buddy?: Buddy | 'off'; view?: TunerView; a4: number; transposition: number; accuracy: TunerAccuracy };
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
@@ -225,7 +227,21 @@ export const tools: { [K in Kind]: Tool<K> } = {
     minH: 340,
     initial: () => ({ kind: 'ticket', parts: [] }),
   },
+  noise: {
+    ratio: 1.7,
+    grow: 1.3,
+    name: 'Noise meter',
+    short: 'Noise',
+    width: 0.5,
+    height: 0.72,
+    minW: 300,
+    minH: 220,
+    single: true,
+    initial: () => ({ kind: 'noise', line: 45, wait: 60 }),
+  },
 };
+/** Seconds of quiet a teacher can ask for between buddies. */
+export const noiseWaits = [15, 30, 60, 120, 300];
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 // Fractions are never rewritten by a viewport change. Only a deliberate edit
 // commits a new rectangle, so a round trip through a phone is lossless.
@@ -399,6 +415,8 @@ function valid(d: Content) {
         d.parts.every(validTicketPart) &&
         new Set(d.parts.map((part) => part.id)).size === d.parts.length
       );
+    case 'noise':
+      return integer(d.line, 5, 95) && noiseWaits.includes(d.wait);
     case 'metronome':
       return (
         (d.buddy === undefined || buddies.includes(d.buddy)) &&

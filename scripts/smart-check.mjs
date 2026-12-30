@@ -34,6 +34,7 @@ const BOARD_CHECKS = [
   'board-spatial-browser-check.mjs',
   'board-resources-browser-check.mjs',
   'board-timer-browser-check.mjs',
+  'board-noise-browser-check.mjs',
   'board-tuner-browser-check.mjs',
   'board-buddy-browser-check.mjs',
   'board-ticket-browser-check.mjs',

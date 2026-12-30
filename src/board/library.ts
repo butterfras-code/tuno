@@ -7,7 +7,7 @@ export type Named = { name: string; board: Board };
 export const kinds = Object.keys(tools) as Kind[];
 // Earlier versions refuse a library that lists a tool they do not know. Newer tools are in the dock until a
 // teacher puts them away, and only that choice is stored, where earlier versions do not look.
-const newer: readonly Kind[] = ['ticket'];
+const newer: readonly Kind[] = ['ticket', 'noise'];
 export const docked = ({ visible, putAway = [] }: Library) =>
   kinds.filter((k) => (newer.includes(k) ? !putAway.includes(k) : visible.includes(k)));
 export function dock(library: Library, shown: readonly Kind[]): Library {

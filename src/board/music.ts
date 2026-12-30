@@ -13,6 +13,7 @@ import { community } from '../shared/brand/names.ts';
 import { getBuddy } from '../shared/theme/buddy.ts';
 import { faces } from './faces.ts';
 import { clamp, type Of } from './model.ts';
+import { noisePanel } from './noise-view.ts';
 import { tunerPanel } from './tuner.ts';
 import { actionButton, btn, el, labeled, quick, row, sym, toggle, type View } from './ui.ts';
 
@@ -175,6 +176,7 @@ export function music() {
     });
   }
   const tuner = (d: Of<'tuner'>, view: View) => tunerPanel(store, audio, d, view);
+  const noise = (d: Of<'noise'>, view: View) => noisePanel(store, audio, d, view);
   function watchMic(set: (on: boolean) => void) {
     let last: boolean | undefined;
     store.subscribe((s) => {
@@ -183,5 +185,5 @@ export function music() {
       last = active;
     });
   }
-  return { tuner, metronome, watchMic, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
+  return { tuner, noise, metronome, watchMic, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
 }

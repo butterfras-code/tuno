@@ -525,6 +525,9 @@ export function windows(
       case 'tuner':
         audio.tuner(d, view);
         break;
+      case 'noise':
+        audio.noise(d, view);
+        break;
     }
   }
   function expose(frame: HTMLElement) {
