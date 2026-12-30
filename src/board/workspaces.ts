@@ -35,7 +35,7 @@ type Host = {
   opener: HTMLButtonElement;
   /** Draw the dock again after its tools or the board's name change. */
   redock: () => void;
-  replace: (board: Board) => void;
+  replace: (board: Board, id: string) => void;
   offer: (time: number) => void;
   failure: (e: unknown) => string;
   reset: () => void;
@@ -133,7 +133,7 @@ export function workspaces(
       menu.close();
       dirty = false;
       generation++;
-      replace(saved.board);
+      replace(saved.board, current().id);
       area.scrollTop = 0;
       offer(saved.time);
     });

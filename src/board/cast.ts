@@ -20,7 +20,7 @@ let sound = false;
 const SMILE = 1800;
 // A press this long is a hand, not a tap.
 const HOLD = 350;
-export function cast(layer: HTMLElement, board: Board, changed: () => void) {
+export function cast(layer: HTMLElement, board: Board, changed: () => void, restingSpace: () => Rect[]) {
   type Visitor = { place: (region?: Rect, glide?: boolean) => void; fadeTo: (region: Rect) => void; dispose: () => void };
   const visitors = new Map<Buddy, Visitor>();
   const spots = new Map<Buddy, Rect>();
@@ -59,7 +59,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         ? undefined
         : own
           ? nearestPlace(homeRect(own, W, H, size), W, H, taken)
-          : restingPlace(id, W, H, taken, undefined, size);
+          : restingPlace(id, W, H, [...taken, ...restingSpace()], undefined, size);
       if (region) spots.set(id, region);
       visitors.get(id)!.place(region);
     }
@@ -173,7 +173,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
           id,
           area.clientWidth,
           area.clientHeight,
-          [...occupied, ...otherPets],
+          [...occupied, ...otherPets, ...restingSpace()],
           spots.get(id),
           size,
         );

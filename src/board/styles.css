@@ -84,6 +84,16 @@ button:disabled {
 .empty .welcome {
   display: block;
 }
+.welcome[inert] {
+  z-index: -1;
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome[inert] {
+    transition: opacity 100ms, visibility 100ms;
+  }
+}
 .welcome h2 {
   font: 1000 clamp(32px, 6vmin, 84px)/1.12 var(--font-heading);
   letter-spacing: -0.045em;
