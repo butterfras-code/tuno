@@ -7,6 +7,8 @@ type Host = {
   board: Board;
   toggle: (kind: Kind) => void;
   add: (kind: Kind) => void;
+  /** What the next press does. A covered tool, or one further down the page, is shown before it is hidden. */
+  verb: (kind: Kind) => 'Add' | 'Show' | 'Hide';
   pinned: () => Kind[];
   pin: (kinds: Kind[]) => void;
   /** Layout and display buttons at the foot of the tray. */
@@ -27,7 +29,7 @@ export function above(dock: HTMLElement, panel: HTMLElement, anchor?: HTMLElemen
  * One line of tools at every width. When space runs out the labels get shorter, then the icons stand alone,
  * and only then do tools leave for the tray, last ones first. The tray always holds every tool.
  */
-export function toolDock({ dock, board, toggle, add, pinned, pin, actions, opening }: Host) {
+export function toolDock({ dock, board, toggle, add, verb, pinned, pin, actions, opening }: Host) {
   const group = el('div', 'tools');
   const all = sym('All tools', 'plus', undefined, 'All tools');
   const tray = el('div', 'tray ui-controls');
@@ -38,11 +40,7 @@ export function toolDock({ dock, board, toggle, add, pinned, pin, actions, openi
   const buttons = new Map<Kind, HTMLButtonElement>();
   let shown: Kind[] = [];
 
-  // A new Resources widget starts its own collection, so its button adds one until the layout is locked.
-  const press = (kind: Kind) => (kind === 'qr' && !board.locked ? add(kind) : toggle(kind));
   const copies = (kind: Kind) => board.items.filter((item) => item.data.kind === kind);
-  const verb = (kind: Kind, on: boolean) =>
-    kind === 'qr' && !board.locked ? 'Add' : on ? 'Hide' : copies(kind).length ? 'Show' : 'Add';
 
   function fit() {
     if (!dock.offsetWidth) return;
@@ -64,17 +62,18 @@ export function toolDock({ dock, board, toggle, add, pinned, pin, actions, openi
         on = visible.includes(kind);
       if (kind === 'qr' && !board.locked) button.removeAttribute('aria-pressed');
       else button.ariaPressed = String(on);
+      const next = verb(kind);
       button.dataset.hint = button.ariaDescription =
-        kind === 'qr' && !board.locked
+        kind === 'qr' && next === 'Add'
           ? 'Add a new Resources widget'
-          : verb(kind, on) + ' ' + tools[kind].name + (count > 1 ? ' (' + count + ')' : '');
+          : next + ' ' + tools[kind].name + (count > 1 ? ' (' + count + ')' : '');
     }
   }
   function rebuild() {
     buttons.clear();
     for (const kind of pinned()) {
       const { name, short } = tools[kind];
-      const button = sym(name, kind, () => press(kind), name);
+      const button = sym(name, kind, () => toggle(kind), name);
       if (short) button.dataset.short = short;
       buttons.set(kind, button);
     }
@@ -82,6 +81,9 @@ export function toolDock({ dock, board, toggle, add, pinned, pin, actions, openi
     reflect();
     fit();
   }
+
+  // Scrolling and stacking change what a press does without changing which tools are out.
+  for (const event of ['pointerover', 'focusin']) group.addEventListener(event, () => reflect());
 
   let chosen: Set<Kind> | undefined;
   const grid = el('div', 'tool-cards'),
@@ -124,12 +126,12 @@ export function toolDock({ dock, board, toggle, add, pinned, pin, actions, openi
     const existing = copies(kind),
       on = existing.some((item) => !item.hidden);
     main.type = 'button';
-    main.ariaLabel = verb(kind, on) + ' ' + name;
+    main.ariaLabel = verb(kind) + ' ' + name;
     main.append(icon(kind), el('span', '', name));
-    main.onclick = run(press);
+    main.onclick = run(toggle);
     node.classList.toggle('on', on);
     node.append(main);
-    if (existing.length && !single && !board.locked && kind !== 'qr') {
+    if (existing.length && !single && !board.locked && verb(kind) !== 'Add') {
       const another = el('button', 'another');
       another.type = 'button';
       another.ariaLabel = 'Add another ' + name;

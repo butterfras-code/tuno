@@ -4,11 +4,7 @@ import { shown, until, type Script } from '../../watch/journeys/stage.ts';
 export const dream: Script = async stage => {
   await shown(stage, 'the celebration button', '[aria-label="Super celebration"], button[title="Super celebration"]', 7000);
   // Boards celebrate quietly until the teacher asks for the chime. Viewers who leave Watch's sound off never hear it.
-  await stage.press('Board menu');
-  await stage.press('Options');
-  await stage.tick('Celebration sound');
-  await stage.press('Close', { within: '[aria-label="Board options"]' });
-  await stage.press('Close');
+  await stage.press('Celebration sound');
   await stage.open();
   await stage.press('Super celebration', { quiet: true });
   const start = stage.now();

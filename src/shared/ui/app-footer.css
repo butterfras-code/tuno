@@ -1,7 +1,7 @@
 /* Scoped to the suite shell so activity and dialog footers keep their layouts. */
 html body footer.suite-footer {
   display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:center;
-  margin:8px auto 0; padding:0 0 env(safe-area-inset-bottom); width:100%;
+  margin:2px auto 0; padding:0 0 env(safe-area-inset-bottom); width:100%;
   height:auto; background:none; border:0; box-shadow:none; color:var(--color-ink);
   font:13px/1.4 var(--font-body); text-align:left;
 }
@@ -76,15 +76,46 @@ html body .suite-footer .information-navigation > button.control {
 html body .suite-footer .information-navigation > button.control:is(:hover,:focus-visible,:active) {
   background:var(--color-surface); color:var(--color-accent);
 }
+/* The pill hugs its words at about 30px, inside a box that is still 44px tall. Clear borders, --reach-top and
+   --reach-bottom, make up the difference. The buttons fill the whole box, and each ::before draws only the slim part.
+   The row gap keeps wrapped rows apart. */
+.suite-footer { --reach-top:7px; --reach-bottom:7px }
+.suite-footer .information-navigation:not([popover]) {
+  position:relative; box-shadow:none; background-clip:padding-box;
+  border:solid transparent; border-width:var(--reach-top) 0 var(--reach-bottom);
+  border-radius:15px / calc(15px + var(--reach-top)) calc(15px + var(--reach-top)) calc(15px + var(--reach-bottom)) calc(15px + var(--reach-bottom));
+  row-gap:calc(var(--reach-top) + var(--reach-bottom));
+}
+.suite-footer .information-navigation:not([popover])::before {
+  content:''; position:absolute; inset:0; border-radius:15px; pointer-events:none;
+  box-shadow:0 2px 6px #20180321; border:1px solid color-mix(in srgb,var(--stroke) 60%,transparent);
+}
+@media (forced-colors:active) { .suite-footer .information-navigation:not([popover]) { border-color:Canvas } }
+html body .suite-footer .information-navigation:not([popover]) > button.control {
+  position:relative; isolation:isolate; margin-block:calc(-1*var(--reach-top)) calc(-1*var(--reach-bottom));
+  padding-block:calc(var(--reach-top) + 5px) calc(var(--reach-bottom) + 5px);
+}
+html body .suite-footer .information-navigation:not([popover]) > button.control:is(:hover,:focus-visible,:active) {
+  background:none; box-shadow:none; outline:none;
+}
+.suite-footer .information-navigation:not([popover]) > button::before {
+  content:''; position:absolute; z-index:-1; border-radius:22px;
+  inset:calc(var(--reach-top) + 1px) 0 calc(var(--reach-bottom) + 1px);
+}
+.suite-footer .information-navigation:not([popover]) > button:is(:hover,:focus-visible,:active)::before { background:var(--color-surface) }
+.suite-footer .information-navigation:not([popover]) > button:active::before { box-shadow:inset 0 2px 5px #22170442 }
+.suite-footer .information-navigation:not([popover]) > button:focus-visible::before {
+  outline:3px solid #1966cf; outline-offset:2px; box-shadow:0 0 0 2px white;
+}
 html body .suite-footer .information-navigation .footer-more:popover-open {
-  inset:auto 0 58px; margin-inline:auto; gap:0; text-align:center;
+  inset:auto 0 48px; margin-inline:auto; gap:0; text-align:center;
 }
 .suite-footer-status { padding:8px; color:var(--color-muted) }
 @media(max-width:500px) {
-  html body .suite-footer .information-navigation > button.control { padding:4px 6px; font-size:13px }
+  html body .suite-footer .information-navigation > button.control { padding-inline:6px; font-size:13px }
   .suite-footer .information-navigation { padding:0 2px }
 }
-@media(max-height:690px) { html body footer.suite-footer { margin-top:2px } }
+@media(max-height:690px) { html body footer.suite-footer { margin-top:0 } }
 .suite-footer > :is(#offline-status,div:not(.information-navigation),[role=status]):not(:empty) {
   background:var(--color-surface); padding:4px 10px; border-radius:12px;
 }

@@ -1,4 +1,4 @@
-#offline-status, .notes-saving-notice { display: none !important }
+#offline-status, .dock-status, .notes-saving-notice { display: none !important }
 /* A paused demonstration. See clock.ts for the parts that CSS cannot hold. */
 .watch-held, .watch-held *, .watch-held ::before, .watch-held ::after, .watch-held ::backdrop { animation-play-state: paused !important }
 #watch-cursor {

@@ -39,10 +39,11 @@ async function checkContrast(page) {
     const sky = document.querySelector('canvas.landscape');
     const canvas = document.createElement('canvas');
     canvas.width = innerWidth;
-    canvas.height = innerHeight;
+    // The footer can start below the first screen. Sample the whole page, or it reads as black.
+    canvas.height = document.documentElement.scrollHeight;
     const ctx = canvas.getContext('2d', {willReadFrequently:true});
     ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-canvas');
-    ctx.fillRect(0,0,innerWidth,innerHeight);
+    ctx.fillRect(0,0,canvas.width,canvas.height);
     if (sky?.width && sky.clientWidth) ctx.drawImage(sky,0,0,sky.clientWidth,sky.clientHeight);
     const luma = rgb => rgb.slice(0,3).reduce((sum,byte,i) => {
       const c = byte/255;
@@ -172,16 +173,16 @@ try {
   await shortcut.tap();
   await phone.waitForURL('**/board/');
   await phone.getByRole('button',{name:'Announcement',exact:true}).tap();
-  const announcement = phone.locator('.widget textarea');
+  const announcement = phone.locator('.widget .message');
   const message = 'Brass · warm up on concert F';
   await announcement.fill(message);
   await phone.waitForTimeout(350);
   await visit(phone,'resources','sunny');
   await phone.locator('.display-card').press('Enter');
   await phone.waitForURL('**/board/');
-  assert.equal(await announcement.inputValue(), message);
+  await announcement.waitFor(); assert.equal(await announcement.innerText(), message);
   await phone.reload();
-  assert.equal(await announcement.inputValue(), message);
+  await announcement.waitFor(); assert.equal(await announcement.innerText(), message);
   assert.equal(await phone.evaluate(() => sessionStorage.getItem('tuno.class.seat')), null);
   console.log(engine+': shared anchors, alpha, press, focus, touch, rotation and zoom passed.');
 } catch (error) {

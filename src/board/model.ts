@@ -10,9 +10,11 @@ import {
   type TunerAccuracy,
   type TunerView,
   LIMITS,
+  beatAccentCount,
   type Meter,
 } from '../music/tool-options.ts';
 import { validTicketPart, type TicketPart } from './ticket-parts.ts';
+import { maxText, validFormat, type Format } from './rich-text.ts';
 import { buddyIds, type Buddy } from '../shared/theme/buddy.ts';
 
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
@@ -72,6 +74,8 @@ export type Content =
       italic: boolean;
       align: 'left' | 'center' | 'right';
       size: number;
+      /** Written only when parts of the message differ. `text` always holds the plain words. */
+      format?: Format;
     }
   | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean; out?: number[] }
   | { kind: 'classroom'; pins: Favorite[]; needsSetup?: true }
@@ -94,16 +98,19 @@ export type Content =
       clickSound: ClickSound;
       clickVolume: number;
       accent: boolean;
+      /** Accented beats after the first, counted from 0. Written only once a teacher accents one. */
+      accents?: number[];
     }
   | { kind: 'ticket'; buddy?: Buddy; parts: TicketPart[] }
   | { kind: 'tuner'; buddy?: Buddy | 'off'; view?: TunerView; a4: number; transposition: number; accuracy: TunerAccuracy };
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
+export type Item = { box: Rect; pinned?: true; data: Content; hidden?: true; compact?: true; auto?: true };
+export const maxBuddyScale = 4;
 /** The middle of a resting place, in fractions of the board. */
-export type Spot = { x: number; y: number };
-/** `spots` holds only the buddies a teacher has put somewhere, the latest first. The others choose for themselves. */
+export type Spot = { x: number; y: number; scale?: number; auto?: true; hidden?: true };
+/** `spots` holds saved positions. A spot without auto is pinned, including spots on older boards. */
 export type Board = {
   version: 1;
   locked: boolean;
@@ -229,10 +236,10 @@ export const tools: { [K in Kind]: Tool<K> } = {
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 // Fractions are never rewritten by a viewport change. Only a deliberate edit
 // commits a new rectangle, so a round trip through a phone is lossless.
-export function fit({ box, data }: Item, W: number, H: number): Rect {
+export function fit({ box, data, compact }: Item, W: number, H: number): Rect {
   const t = tools[data.kind],
-    w = clamp(box.w * W, t.minW, W),
-    h = clamp(box.h * H, t.minH, H);
+    w = clamp(box.w * W, compact ? 0 : t.minW, W),
+    h = clamp(box.h * H, compact ? 0 : t.minH, H);
   return { x: clamp(box.x * W, 0, W - w), y: clamp(box.y * H, 0, H - h), w, h };
 }
 export const relative = ({ x, y, w, h }: Rect, W: number, H: number) => ({
@@ -323,6 +330,8 @@ function valid(d: Content) {
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner' || d.kind === 'ticket') && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
+        (d.kind === 'announcement' && d.format !== undefined ? ' format' : '') +
+        (d.kind === 'metronome' && d.accents !== undefined ? ' accents' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
         (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
     )
@@ -331,7 +340,8 @@ function valid(d: Content) {
   switch (d.kind) {
     case 'announcement':
       return (
-        str(d.text, 4000) &&
+        str(d.text, maxText) &&
+        (d.format === undefined || validFormat(d.format, d.text)) &&
         bool(d.bold) &&
         bool(d.italic) &&
         ['left', 'center', 'right'].includes(d.align) &&
@@ -407,7 +417,11 @@ function valid(d: Content) {
         integer(d.subdivision, 1, 7) &&
         CLICK_SOUNDS.some((s) => s.value === d.clickSound) &&
         integer(d.clickVolume, 0, 100) &&
-        bool(d.accent)
+        bool(d.accent) &&
+        (d.accents === undefined ||
+          (Array.isArray(d.accents) &&
+            d.accents.length > 0 &&
+            d.accents.every((beat, i, all) => integer(beat, i ? all[i - 1]! + 1 : 1, beatAccentCount - 1))))
       );
     case 'whiteboard': {
       let count = 0;
@@ -468,7 +482,8 @@ const validSpots = (spots: object, cast: Buddy[]) =>
   typeof spots === 'object' &&
   !Array.isArray(spots) &&
   Object.entries(spots).every(
-    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y') && range(spot.x, 0, 1) && range(spot.y, 0, 1),
+    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y' + (spot?.scale === undefined ? '' : ' scale') + (spot?.hidden === true ? ' hidden' : '') + (spot?.auto === true ? ' auto' : '')) &&
+      (spot.scale === undefined || range(spot.scale, 0.5, maxBuddyScale)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
   );
 export function validate(raw: unknown): Board {
   const b = raw as Board;
@@ -496,7 +511,7 @@ export function validate(raw: unknown): Board {
         old.url ? [resource(old.label, old.url)] : [] };
     }
     if (
-      !shape(item, 'data box' + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
+      !shape(item, 'data box' + (item?.pinned === true ? ' pinned' : '') + (item?.compact === true ? ' compact' : '') + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
       (item.hidden && item.data?.kind === 'timer' && item.data.since !== 0) ||
       !shape(item.box, 'x y w h') ||
       !valid(item.data)

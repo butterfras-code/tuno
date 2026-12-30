@@ -105,17 +105,15 @@ async function layouts(teacher, student, projector) {
     }
     await button(dialog,'Cancel').click();
     await dialog.waitFor({state:'detached'});
-    await teacher.locator('.suite-menu > summary').click();
-    const end = button(teacher,'End room');
+    const end = button(teacher,'End class');
     const paint = el => el.evaluate(b=>[getComputedStyle(b).color,getComputedStyle(b).backgroundColor]);
     const initial = await paint(end);
     await end.click();
-    assert.deepEqual(await paint(button(dialog,'End room')),initial);
+    assert.deepEqual(await paint(button(dialog,'End class')),initial);
     await shot(dialog,theme+'-end');
     await teacher.keyboard.press('Escape');
     await dialog.waitFor({state:'detached'});
-    await teacher.locator('.suite-menu > summary').click();
-    console.log(theme+' passed 13 layouts per role and matching End room colors');
+    console.log(theme+' passed 13 layouts per role and matching End class colors');
   }
 }
 
@@ -137,7 +135,6 @@ try {
   const [a,b,c,d] = students;
   const dock = a.locator('.class-student-actions');
   const dialog = teacher.locator('.class-confirm');
-  const menu = teacher.locator('.suite-menu > summary');
   await enter(a,'1');
   await shot(dock,'ready');
   const eraseLeft = () => button(a,'Erase').evaluate(el=>el.getBoundingClientRect().left);
@@ -312,8 +309,7 @@ try {
   await shot(dialog,'end-round');
   await cancel.click();
   await dialog.waitFor({state:'detached'});
-  await menu.click();
-  const end = button(teacher,'End room');
+  const end = button(teacher,'End class');
   await shot(end,'end-action');
   await end.press('Enter');
   await shot(dialog,'end-room');
@@ -324,9 +320,9 @@ try {
   assert.equal((await state(a)).revision,1);
   await end.press('Enter');
   await teacher.keyboard.press('Tab');
-  assert(await button(dialog,'End room').evaluate(b=>b===document.activeElement));
+  assert(await button(dialog,'End class').evaluate(b=>b===document.activeElement));
   await teacher.keyboard.press('Enter');
   for (const p of [teacher,projector,...students]) await p.waitForFunction(()=>!sessionStorage.getItem('tuno.class.seat'));
   assert.deepEqual(errors,[]);
-  console.log('Next cleared previews, projection and responses. End round cancelled. Keyboard End room disconnected all nine clients.');
+  console.log('Next cleared previews, projection and responses. End round cancelled. Keyboard End class disconnected all nine clients.');
 } finally { await browser.close(); }

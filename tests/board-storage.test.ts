@@ -40,3 +40,34 @@ test('closing the page after another tab saved keeps both versions', async () =>
   assert.deepEqual(next.saved.board.cast, ['Daisy']);
   assert.deepEqual((await next.read(next.library.entries[1]!.id)).board.cast, ['Ollie']);
 });
+
+test('closing the page during a delete does not bring the board back', async () => {
+  const page = await openBoard();
+  const first = page.library.entries[0]!;
+  const spare = { id: crypto.randomUUID(), name: 'Period 2' };
+  await page.change({ ...page.library, entries: [first, spare] }, new Map([[spare.id, holding('Daisy')]]));
+  // Leave with unsaved edits, before the page hears that its delete finished.
+  const deleting = page.change({ ...page.library, entries: [spare] }, new Map(), first.id);
+  page.recover!(first.id, holding('Percy'));
+  await deleting;
+  for (let visit = 0; visit < 2; visit++) {
+    const next = await openBoard();
+    assert.equal(next.recovered, false);
+    assert.deepEqual(names(next), ['Period 2']);
+    assert.deepEqual(next.saved.board.cast, ['Daisy']);
+  }
+});
+
+test('edits another tab held to a deleted board are dropped', async () => {
+  const page = await openBoard();
+  const first = page.library.entries[0]!;
+  const spare = { id: crypto.randomUUID(), name: 'Period 2' };
+  await page.change({ ...page.library, entries: [first, spare] }, new Map([[spare.id, holding('Daisy')]]));
+  const other = await openBoard();
+  await page.change({ ...page.library, entries: [spare] }, new Map(), first.id);
+  await assert.rejects(other.save(first.id, holding('Percy')), /conflict/);
+  other.recover!(first.id, holding('Percy'));
+  const next = await openBoard();
+  assert.equal(next.recovered, false);
+  assert.deepEqual(names(next), ['Period 2']);
+});

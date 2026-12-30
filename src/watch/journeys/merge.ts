@@ -1,7 +1,7 @@
-import { directions, noteNames, slide, type Direction } from '../../apps/tunotes/engine/double-whole.ts';
+import { directions, longestRank, noteNames, slide, type Direction } from '../../apps/tunotes/engine/double-whole.ts';
 import { until, type Script, type Stage } from './stage.ts';
 
-const longest = noteNames.length - 1;
+const longest = longestRank('double-whole');
 /** A snake through the board. Long notes settle at its head, each beside the next one down. */
 const path = [0, 1, 2, 5, 4, 3, 6, 7, 8];
 const worth = (board: readonly number[]) => path.reduce((sum, cell, place) => sum + (board[cell] ? 3 ** board[cell] * 2 ** -place : .4), 0);
@@ -38,6 +38,8 @@ export const merge: Script = async stage => {
   await until(stage, 'the board', async () => (await stage.see('.dw-cell')).length, 7000);
   await stage.press('New Game');
   const behind = Number(stage.setting('behind'));
+  // The game leaves a short gap between moves, so the opening goes by quickly.
+  await stage.rush(8);
   const side = await until(stage, 'the size of the board', async () => (await stage.see('.dw-board')).find(item => item.shown));
   let chained = false;
   for (let move = 1; ; move++) {
@@ -46,8 +48,11 @@ export const merge: Script = async stage => {
     if (!direction) throw Error('No moves left');
     const { travel, cells } = slide(board, direction);
     const longestMade = Math.max(0, ...travel.map(({ to }) => cells[to]!).filter((rank, index) => rank > board[travel[index]!.from]!));
+    const slid = () => until(stage, 'the slide ' + direction, async () => (await read(stage)).some((rank, cell) => rank !== board[cell]));
     if (move <= behind) {
       await stage.press('Slide ' + direction, { quiet: true });
+      // A move that comes too soon waits its turn. Looking before it is made would choose it twice.
+      await slid();
       continue;
     }
     if (move === behind + 1) await stage.open();
@@ -57,8 +62,8 @@ export const merge: Script = async stage => {
     const hand = await stage.grab('.dw-board', { quick: move > behind + 1 });
     await hand.move(direction === 'left' ? -reach : direction === 'right' ? reach : 0, direction === 'up' ? -reach : direction === 'down' ? reach : 0, 190);
     await hand.drop();
-    await until(stage, 'the slide ' + direction, async () => (await read(stage)).some((rank, cell) => rank !== board[cell]));
-    await stage.pass(180); // The notes slide and grow together.
+    await slid();
+    await stage.pass(330); // A tie joins the two notes, then they slide together and grow.
     if (move === behind + 1) await stage.reach('merged');
     if (longestMade === 5 && !chained) { chained = true; await stage.reach('chain'); }
     if (longestMade === longest) break;

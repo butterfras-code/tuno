@@ -18,17 +18,26 @@ const btn = (page, name) => page.getByRole('button', { name, exact: true });
 const saved = page => page.evaluate(() => JSON.parse(sessionStorage.getItem('tuno.rhythm-walk.timing.v1')));
 const summary = page => page.locator('.result-summary').textContent();
 
-async function open({ viewport = { width: 390, height: 844 }, stall = 0, preferences = {}, fixture = 'quarters' } = {}) {
+async function open({ viewport = { width: 390, height: 844 }, stall = 0, steady = false, preferences = {}, fixture = 'quarters' } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: true });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(({ saved, stall }) => {
+  await page.addInitScript(({ saved, stall, steady }) => {
     if (!localStorage.getItem('tuno.rhythm-walk.preferences.v1')) localStorage.setItem('tuno.rhythm-walk.preferences.v1', saved);
     // Optionally hold the audio clock still for a moment in the count-in of the first take.
     const clock = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime');
     let from = Infinity;
-    const read = context => { const t = clock.get.call(context); return t < from ? t : Math.max(from, t - stall); };
+    // Optionally run the audio clock evenly. A real one moves in jumps, and the app pairs it with touches only to within 40 ms.
+    const paired = new WeakMap(), now = () => performance.now() / 1000;
+    const even = context => {
+      const t = clock.get.call(context);
+      if (!steady || context.state !== 'running') return t;
+      if (!paired.has(context)) paired.set(context, t - now());
+      return paired.get(context) + now();
+    };
+    const read = context => { const t = even(context); return t < from ? t : Math.max(from, t - stall); };
+    window.steadyClock = steady;
     Object.defineProperty(BaseAudioContext.prototype, 'currentTime', { ...clock, get() { return read(this); } });
     const create = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function (...args) {
@@ -40,7 +49,7 @@ async function open({ viewport = { width: 390, height: 844 }, stall = 0, prefere
       };
       return node;
     };
-  }, { saved: JSON.stringify({ ...defaultPreferences(), bpm: 180, ...preferences }), stall });
+  }, { saved: JSON.stringify({ ...defaultPreferences(), bpm: 180, ...preferences }), stall, steady });
   await page.goto(new URL('/rhythm/?fixture=' + fixture, host.url).href);
   await page.locator('.count-slot').first().waitFor({ state: 'attached' });
   await page.evaluate(() => document.fonts.ready);
@@ -56,10 +65,15 @@ async function play(page, delay, { hold = false, start = true, bpm = 180, at = [
     const pad = document.querySelector('.performance-surface .pad'), { first, context } = window.take, beat = 60 / bpm;
     pad.setPointerCapture = () => {}; // Synthetic pointers cannot be captured.
     const wait = time => new Promise(resolve => { const poll = setInterval(() => { if (context.currentTime >= time) { clearInterval(poll); resolve(); } }, 4); });
-    const send = type => pad.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', button: 0, bubbles: true, cancelable: true }));
+    // A real touch carries the time it happened, even when a busy page hears about it late. With an even clock, so does this one.
+    const send = (type, time) => {
+      const event = new PointerEvent(type, { pointerId: 9, pointerType: 'touch', button: 0, bubbles: true, cancelable: true });
+      if (window.steadyClock && time !== undefined) Object.defineProperty(event, 'timeStamp', { value: performance.now() - (context.currentTime - time) * 1000 });
+      pad.dispatchEvent(event);
+    };
     for (const [i, n] of at.entries()) {
       const click = first + (4 + n) * beat + delay;
-      await wait(click); send('pointerdown');
+      await wait(click); send('pointerdown', click);
       // `late` replaces the last release: something else happens that long after the written end.
       if (late && i === at.length - 1) {
         await wait(first + (4 + ends[i]) * beat + late.after);
@@ -72,7 +86,8 @@ async function play(page, delay, { hold = false, start = true, bpm = 180, at = [
         send('pointerup');
         return;
       }
-      await wait(ends ? first + (4 + ends[i]) * beat + delay : click + (hold ? .8 : .3) * beat); send('pointerup');
+      const release = ends ? first + (4 + ends[i]) * beat + delay : click + (hold ? .8 : .3) * beat;
+      await wait(release); send('pointerup', release);
     }
   }, { delay, hold, at, bpm, ends, late });
   await page.locator('.feedback-snapshot:visible').waitFor();
@@ -115,8 +130,9 @@ const scenarios = {
   },
   'a last note held to its end keeps its release when the sound is late': async () => {
     // Five sounds, too few to have been measured before. The last quarter ends 320 ms after the written end.
+    // That has to be past the usual 300 ms and under the 350 ms a short take may correct, so the clock runs evenly here.
     const five = { bpm: 100, hold: true, delay: .32, at: [0, 2, 3, 5, 7], ends: [1.8, 2.8, 4.8, 6.8, 8] };
-    const open100 = () => open({ fixture: 'tie-across-bar', preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
+    const open100 = () => open({ steady: true, fixture: 'tie-across-bar', preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
     const evidence = async page => {
       await btn(page, 'Perform').tap();
       await page.locator('.timing-evidence > summary').tap();

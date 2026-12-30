@@ -3,13 +3,16 @@ import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, names } from '../shared/brand/names.ts';
+import { settleAdded } from './edges.ts';
 import { intersects } from './geometry.ts';
-import { buddies, buddyName, type Buddy } from '../shared/theme/buddy.ts';
-import { el, sym, toggle } from './ui.ts';
+import { covered } from './layers.ts';
+import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
+import { el, icon, pinGrip, showPin, sym } from './ui.ts';
+import { isPlaying, muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
 import { shuffledTurns } from './turns.ts';
-import { clamp, type Board, type Rect } from './model.ts';
+import { clamp, maxBuddyScale, type Board, type Rect } from './model.ts';
 
 const available: readonly Buddy[] = community ? ['Uno'] : buddies;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,11 +23,7 @@ let sound = false;
 const SMILE = 1800;
 // A press this long is a hand, not a tap.
 const HOLD = 350;
-// Move this far to carry a buddy. After a hold they are being petted, and it takes a longer pull, in shares of their
-// width, so rubbing does not move them.
-const PULL = 10;
-const PULL_AWAY = 0.3;
-export function cast(layer: HTMLElement, board: Board, changed: () => void) {
+export function cast(layer: HTMLElement, board: Board, changed: () => void, restingSpace: () => Rect[]) {
   type Visitor = { place: (region?: Rect, glide?: boolean) => void; fadeTo: (region: Rect) => void; dispose: () => void };
   const visitors = new Map<Buddy, Visitor>();
   const spots = new Map<Buddy, Rect>();
@@ -35,7 +34,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     letGo: (() => void) | undefined;
   const home = (id: Buddy) => board.spots?.[id];
   /** The buddies the teacher has placed, the latest first. */
-  const placed = () => (Object.keys(board.spots ?? {}) as Buddy[]).filter((id) => visitors.has(id));
+  const placed = () => (Object.keys(board.spots ?? {}) as Buddy[]).filter(id => visitors.has(id))
+    .sort((a, b) => Number(!!home(a)?.auto) - Number(!!home(b)?.auto));
   function clear() {
     letGo?.();
     for (const v of visitors.values()) v.dispose();
@@ -44,34 +44,47 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     layer.replaceChildren();
   }
   /** `scale` is their size beside the usual one. */
-  function settle(rects: Rect[], hide: boolean, scale = 1) {
+  const active = () => available.filter(id => board.cast.includes(id) && !home(id)?.hidden);
+  function settle(rects: Rect[], hide: boolean, scale = 1): void {
     occupied = rects;
     hidden = hide;
     size = scale;
+    const ids = active();
+    if (ids.length !== visitors.size || ids.some(id => !visitors.has(id))) return show();
     const { clientWidth: W, clientHeight: H } = layer.parentElement!;
     letGo?.();
     spots.clear();
-    // Those the teacher has placed come first, and the others find room around them. A tool in the way moves
-    // a buddy only while it is there.
+    // A tool can cover several large buddies. Find seats for the group
+    // on this projection only, so hiding the tool restores every home.
+    const projected = { ...board.spots };
+    if (!hidden && size === 1 && ids.some(id => {
+      const s = projected[id];
+      return s?.auto && occupied.some(r => intersects(r, homeRect(s, W, H), GAP));
+    })) settleAdded(ids, projected, W, H, [...occupied]);
+    // On a wide board only unpinned visitors yield their place to a card.
     for (const id of new Set([...placed(), ...visitors.keys()])) {
       const taken = [...occupied, ...spots.values()],
-        own = home(id);
-      const region = hidden
-        ? undefined
-        : own
-          ? nearestPlace(homeRect(own, W, H, size), W, H, taken)
-          : restingPlace(id, W, H, taken, undefined, size);
+        own = projected[id];
+      const home = own && homeRect(own, W, H, size);
+      const fixed = W >= 600 && size === 1 && own && !own.auto;
+      let region = hidden ? undefined : fixed ? home : home
+        ? nearestPlace(home, W, H, taken)
+        : restingPlace(id, W, H, [...taken, ...restingSpace()], undefined, size);
+      if (!region && !hidden && size === 1 && W >= 600) {
+        region = nearestPlace({ x: W / 2 - 30, y: H - 60, w: 60, h: 60 }, W, H, [...taken, ...restingSpace()]);
+      }
       if (region) spots.set(id, region);
       visitors.get(id)!.place(region);
     }
   }
   /** Put a buddy as near `want` as the tools allow. Any buddy already there makes room. */
-  function put(id: Buddy, want: Rect, suits?: (r: Rect) => boolean) {
+  function put(id: Buddy, want: Rect, suits?: (r: Rect) => boolean, scale = home(id)?.scale) {
     const { clientWidth: W, clientHeight: H } = layer.parentElement!;
-    const at = (r: Rect) => homeRect(middle(r, W, H), W, H, size);
+    const at = (r: Rect, factor = scale) => homeRect({ ...middle(r, W, H), scale: factor }, W, H, size);
     let region = nearestPlace(at(want), W, H, occupied, suits);
     if (!region) return false;
     const spot = middle(region, W, H);
+    if (scale !== undefined) spot.scale = scale;
     // Settle where the next layout will put them.
     region = nearestPlace(homeRect(spot, W, H, size), W, H, occupied) ?? region;
     const others = { ...board.spots };
@@ -86,10 +99,10 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         taken = [...occupied, ...spots.values()];
       if (home(key)) {
         // Someone placed here before steps aside, and stays there.
-        const next = nearestPlace(at(r), W, H, taken);
+        const next = nearestPlace(at(r, home(key)?.scale ?? 1), W, H, taken);
         if (next) {
           spots.set(key, next);
-          board.spots[key] = middle(next, W, H);
+          board.spots[key] = { ...home(key), ...middle(next, W, H) };
         }
         other.place(next, true);
         continue;
@@ -103,7 +116,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   }
   function show() {
     clear();
-    for (const id of available.filter((id) => board.cast.includes(id))) {
+    for (const id of active()) {
       const pet = actor(id);
       // Buddies who live a quiet minute between visits also finish their own catch.
       const performs = () => pet.performs('minute');
@@ -114,9 +127,40 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       b.ariaLabel = buddyName(id);
       b.type = 'button';
       b.hidden = true;
-      b.ariaDescription = 'Press for a treat. Drag or use arrow keys to move. Shift and arrow keys move one pixel.';
+      b.ariaDescription = 'Tap for a treat. Use arrows to move. Tab to the handles to move or resize.';
+      const group = el('div', 'visitor'),
+        move = sym('Move ' + buddyName(id), 'drag'),
+        resize = sym('Resize ' + buddyName(id), 'buddySize');
+      const pinned = () => !!home(id) && !home(id)?.auto;
+      const tap = pinGrip(move, () => {
+        if (board.locked || held) return;
+        const r = spots.get(id)!;
+        const { clientWidth: W, clientHeight: H } = layer.parentElement!;
+        const scale = r.w / homeRect({ x: 0, y: 0 }, W, H, size).w;
+        (board.spots ??= {})[id] = pinned() ? { ...home(id)!, auto: true }
+          : { ...middle(r, W, H), scale: clamp(scale, 0.5, maxBuddyScale) };
+        showPin(move, pinned());
+        reveal();
+        changed();
+      });
+      for (const handle of [move, resize]) {
+        handle.classList.add('pet-handle');
+        const mark = handle.querySelector('path')!;
+        mark.before(mark.cloneNode());
+        if (handle === resize) handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
+      }
+      let timeout = 0;
+      function reveal() {
+        group.classList.add('reveal');
+        clearTimeout(timeout);
+        timeout = window.setTimeout(() => group.classList.remove('reveal'), 3200);
+      }
+      // Hybrid screens can report no hover even when a mouse is attached.
+      group.onpointerenter = e => group.classList.toggle('pointing', e.pointerType === 'mouse');
+      group.onpointerleave = () => group.classList.remove('pointing');
       b.append(pet.node);
-      layer.append(b);
+      group.append(b, move, resize);
+      layer.append(group);
       let busy = false,
         rest = 0,
         play = 0,
@@ -137,6 +181,18 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         busy = false;
       }
       function position(r: Rect) {
+        const { clientWidth: W, clientHeight: H } = layer.parentElement!;
+        // Leave the center available for another tap, even on the smallest footprint.
+        // The pair stand higher in their drawing than a buddy on a bed.
+        const lift = isPair(id) ? r.w * 0.25 : Math.min(32, r.w * 0.22);
+        const bottom = Math.min(H - 44, r.y + r.h - lift);
+        const inset = r.w < 90 ? 28 : 12;
+        const left = clamp(r.x - inset, 0, W - 88);
+        showPin(move, pinned());
+        group.classList.toggle('over-card', pinned() && !held && size === 1 && W >= 600 && covered(r, occupied, 0.5));
+        move.style.top = resize.style.top = bottom + 'px';
+        move.style.left = left + 'px';
+        resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
         Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
       }
       function visit() {
@@ -146,7 +202,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
           id,
           area.clientWidth,
           area.clientHeight,
-          [...occupied, ...otherPets],
+          [...occupied, ...otherPets, ...restingSpace()],
           spots.get(id),
           size,
         );
@@ -208,106 +264,93 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         pause();
         schedule();
       }
-      // Move any buddy straight away to carry them. Hold one who likes petting, then rub, and they lean into your hand.
-      // A quick tap is still a treat. Only a press counts, so a passing pointer never moves them.
-      type Hold = { from: PointerEvent; at: PointerEvent; start: Rect; timer: number; long: boolean; petting: boolean; carrying: boolean; frame: number };
-      let held: Hold | undefined,
-        handled = false;
-      const likesPetting = () => !reduce.matches && pet.performs('petting');
       const glide = (dx: number, dy: number) => {
         if (!reduce.matches) b.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 180, easing: 'ease-out' });
       };
-      function stroke(h: Hold) {
-        h.petting = pet.touch(h.at, true);
-        if (h.petting) clearTimeout(rest);
+      function resized(start: Rect, delta: number) {
+        const { clientWidth: W, clientHeight: H } = layer.parentElement!;
+        const normal = homeRect({ x: 0, y: 0 }, W, H, size).w;
+        const scale = clamp((start.w + delta) / normal, 0.5, Math.min(maxBuddyScale, W / normal, H / normal));
+        const w = homeRect({ x: 0, y: 0, scale }, W, H, size).w;
+        return { rect: { x: Math.min(start.x, W - w), y: Math.min(start.y, H - w), w, h: w }, scale };
       }
-      // A buddy with a treat in the air catches it first, then feels the hand that is still there.
-      function lean(h: Hold) {
-        if (h.petting || h.carrying) return;
-        if (busy) {
-          h.timer = window.setTimeout(() => lean(h), 100);
+      // Only the two handles can edit a spot. Pointer capture keeps a rub on the body even outside its bounds.
+      let held: { from: PointerEvent; target: HTMLButtonElement; start: Rect; timer: number } | undefined;
+      let handled = false;
+      function lean(rubbing = false) {
+        if (!held || held.target !== b) return;
+        const canPet = !reduce.matches && pet.performs('petting');
+        handled = rubbing || canPet;
+        if (!canPet) return;
+        // A rub can interrupt a catch. A second quick tap still lets the catch finish.
+        awake();
+        pet.touch(held.from, true);
+      }
+      function drag(e: PointerEvent, save = false) {
+        if (!held || held.from.pointerId !== e.pointerId) return;
+        const { start, from, target } = held;
+        const area = layer.parentElement!;
+        const zoom = area.getBoundingClientRect().width / area.offsetWidth;
+        const dx = (e.clientX - from.clientX) / zoom, dy = (e.clientY - from.clientY) / zoom;
+        if (target === b) {
+          if (!handled && Math.hypot(dx, dy) >= (from.pointerType === 'touch' ? 12 : 10)) {
+            clearTimeout(held.timer);
+            lean(true);
+          }
+          if (handled && !reduce.matches) pet.touch(e);
           return;
         }
-        clearTimeout(play);
-        pet.settle();
-        stroke(h);
-        handled ||= h.petting;
+        if (board.locked || (!handled && Math.hypot(dx, dy) < (from.pointerType === 'touch' ? 6 : 2))) return;
+        handled = true;
+        const change = target === resize ? resized(start, Math.abs(dx) > Math.abs(dy) ? dx : dy) : {
+          rect: { ...start, x: clamp(start.x + dx, 0, area.clientWidth - start.w), y: clamp(start.y + dy, 0, area.clientHeight - start.h) },
+          scale: home(id)?.scale,
+        };
+        if (save) {
+          if (!put(id, change.rect, undefined, change.scale)) position(start);
+        } else position(change.rect);
       }
-      function carry(h: Hold) {
-        h.frame = 0;
-        const { clientWidth: W, clientHeight: H, offsetWidth } = layer.parentElement!;
-        const scale = layer.parentElement!.getBoundingClientRect().width / offsetWidth;
-        const dx = (h.at.clientX - h.from.clientX) / scale,
-          dy = (h.at.clientY - h.from.clientY) / scale;
-        if (!h.carrying) {
-          if (board.locked || Math.hypot(dx, dy) < (h.long ? h.start.w * PULL_AWAY : PULL)) return;
-          h.carrying = handled = true;
-          clearTimeout(h.timer);
-          if (h.petting) pet.touch(null);
-          h.petting = false;
-          b.classList.add('carried');
-          glide(-dx, -dy);
-        }
-        position({ ...h.start, x: clamp(h.start.x + dx, 0, W - h.start.w), y: clamp(h.start.y + dy, 0, H - h.start.h) });
-      }
-      function lift(save: boolean) {
-        const h = held;
-        if (!h) return;
+      function lift() {
+        if (!held) return;
+        const { from, target, timer } = held;
         held = letGo = undefined;
-        clearTimeout(h.timer);
-        cancelAnimationFrame(h.frame);
-        if (h.petting) pet.touch(null);
-        b.classList.remove('carried');
-        if (b.hasPointerCapture(h.from.pointerId)) b.releasePointerCapture(h.from.pointerId);
-        if (!h.carrying) return;
-        const there = { ...h.start, x: parseFloat(b.style.left), y: parseFloat(b.style.top) };
-        if (!save || board.locked || !put(id, there)) place(h.start, true);
-      }
-      b.onpointerdown = (e) => {
-        if (e.button || !e.isPrimary || held) return;
-        handled = false;
-        letGo?.();
+        clearTimeout(timer);
+        if (target === b && handled) pet.touch(null);
+        if (target.hasPointerCapture(from.pointerId)) target.releasePointerCapture(from.pointerId);
+        group.classList.remove('holding');
         arrive();
-        const h: Hold = { from: e, at: e, start: spots.get(id)!, timer: 0, long: false, petting: false, carrying: false, frame: 0 };
-        held = h;
-        letGo = () => lift(false);
-        b.setPointerCapture(e.pointerId);
-        if (!likesPetting()) return;
-        if (!busy) stroke(h);
-        h.timer = window.setTimeout(() => {
-          h.long = true;
-          if (h.petting) handled = true;
-          else lean(h);
-        }, HOLD);
-      };
-      b.onpointermove = (e) => {
-        if (!held || e.pointerId !== held.from.pointerId) return;
-        held.at = e;
-        if (held.petting) pet.touch(e);
-        held.frame ||= requestAnimationFrame(() => held && carry(held));
-      };
-      b.onpointerup = (e) => {
-        if (!held || e.pointerId !== held.from.pointerId) return;
-        held.at = e;
-        cancelAnimationFrame(held.frame);
-        carry(held);
-        lift(true);
-      };
-      b.onpointercancel = () => {
-        lift(false);
+      }
+      for (const target of [b, move, resize]) {
+        target.onpointerdown = (e) => {
+          if (e.button || !e.isPrimary || held || (target !== b && board.locked)) return;
+          letGo?.();
+          arrive();
+          reveal();
+          handled = false;
+          held = { from: e, start: spots.get(id)!, target, timer: target === b ? window.setTimeout(lean, HOLD) : 0 };
+          letGo = lift;
+          group.classList.add('holding');
+          target.setPointerCapture(e.pointerId);
+        };
+        target.onpointermove = (e) => drag(e);
+        target.onpointerup = (e) => {
+          if (held?.from.pointerId !== e.pointerId) return;
+          drag(e, true);
+          lift();
+          if (target === move) tap(handled ? undefined : e);
+          reveal();
+        };
+        target.onpointercancel = target.onlostpointercapture = lift;
+        target.oncontextmenu = (e) => e.preventDefault();
+      }
+      b.onclick = (e) => {
+        if (!handled || !e.detail) greet(true);
         handled = false;
       };
-      b.onlostpointercapture = () => lift(false);
-      b.oncontextmenu = (e) => e.preventDefault();
-      b.onclick = () => {
-        if (!handled) greet(true);
-        handled = false;
-      };
-      b.onkeydown = (e) => {
-        handled = false;
-        if (e.key === 'Escape' && held?.carrying) {
+      group.onkeydown = (e) => {
+        if (e.key === 'Escape' && held) {
           e.stopPropagation();
-          lift(false);
+          lift();
         }
         const x = { ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0,
           y = { ArrowUp: -1, ArrowDown: 1 }[e.key] ?? 0;
@@ -315,10 +358,15 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         e.preventDefault();
         const now = spots.get(id)!,
           step = e.shiftKey ? 1 : 16;
+        if (e.target === resize) {
+          const { rect, scale } = resized(now, (x || y) * step);
+          put(id, rect, undefined, scale);
+          return;
+        }
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         const want = { ...now, x: clamp(now.x + x * step, 0, W - now.w), y: clamp(now.y + y * step, 0, H - now.h) };
-        // Something in the way is stepped over, never bounced back from.
         const c = middle(now, W, H);
+        reveal();
         put(id, want, (r) => {
           const n = middle(r, W, H);
           return (n.x - c.x) * x * W + (n.y - c.y) * y * H > 0.5;
@@ -327,7 +375,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       function place(r: Rect | undefined, gently = false) {
         fade?.cancel();
         const wasHidden = b.hidden;
-        b.hidden = !r;
+        group.hidden = b.hidden = !r;
         if (!r) {
           pause();
           return;
@@ -345,6 +393,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         place,
         fadeTo,
         dispose() {
+          clearTimeout(timeout);
           pause();
           document.removeEventListener('visibilitychange', awake);
           reduce.removeEventListener('change', awake);
@@ -364,9 +413,10 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         check = el('input'),
         img = el('img');
       check.type = 'checkbox';
-      check.checked = board.cast.includes(id);
+      check.checked = active().includes(id);
       check.onchange = () => {
-        board.cast = check.checked ? [...board.cast, id] : board.cast.filter((v) => v !== id);
+        if (check.checked && home(id)?.hidden) delete home(id)!.hidden;
+        else board.cast = check.checked ? [...board.cast, id] : board.cast.filter((v) => v !== id);
         // A buddy who comes back later chooses for themselves again.
         if (!check.checked && board.spots) {
           delete board.spots[id];
@@ -387,11 +437,22 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   show();
   return { clear, choices, settle, homes };
 }
-export const celebrationSound = () =>
-  toggle('Celebration sound', sound, (on) => {
-    sound = on;
-    if (on) arm();
+/** A small speaker beside the two celebration buttons, because it affects nothing else. */
+export function celebrationSound() {
+  const node = sym('Celebration sound', 'quiet', () => {
+    sound = !sound;
+    if (sound) arm();
+    sync();
   });
+  node.classList.add('cheer-sound');
+  function sync() {
+    node.ariaPressed = String(sound);
+    node.dataset.hint = 'Celebration sound is ' + (sound ? 'on' : 'off');
+    node.replaceChildren(icon(sound ? 'sound' : 'quiet'), el('span', '', 'Celebration sound'));
+  }
+  sync();
+  return node;
+}
 // Cheer for effort and joining in as well as for playing well.
 const cheers = {
   standard: [
@@ -422,6 +483,14 @@ export function celebrate(level: keyof typeof cheers = 'standard', name?: string
     sound ? ring : undefined,
     level === 'super' ? { act: signature(id) } : {},
   );
+  if (sound || isPlaying()) {
+    // The celebration covers the dock. Pressing this quiets the room and lets the buddy finish.
+    const stage = document.querySelector<HTMLDialogElement>('.celebration')!,
+      mute = muteButton();
+    mute.node.addEventListener('click', (e) => e.stopPropagation());
+    stage.append(mute.node);
+    stage.addEventListener('close', mute.dispose, { once: true });
+  }
   if (name) {
     const title = document.querySelector<HTMLElement>('.celebration h2')!;
     title.classList.add('named-cheer');

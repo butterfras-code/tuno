@@ -30,6 +30,18 @@ export function destination(value: string) {
   }
 }
 
+// Complete teacher input only. Imports, saved links and players still require HTTPS.
+export function completeLink(value: string) {
+  const text = value.trim();
+  if (/^https?:\/\//i.test(text)) return destination(text.replace(/^http:/i, 'https:'));
+  // Require a dotted host before adding a scheme. Never reinterpret another scheme as a host.
+  if (!/^[^:/?#@]+\.[^:/?#@]+(?::\d+)?(?:[/?#]|$)/.test(text)) return '';
+  const href = destination('https://' + text);
+  if (!href) return '';
+  const labels = new URL(href).hostname.split('.');
+  return labels.every((label) => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label)) ? href : '';
+}
+
 // Reconstruct the player URL. Never forward arbitrary parameters, fragments or HTML.
 export function embedUrl(value: string) {
   const href = destination(value);

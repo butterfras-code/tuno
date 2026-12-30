@@ -39,7 +39,7 @@ try {
       if (milestone !== journey.thumbnail) return;
       // Let a color or a panel finish arriving. Only Ollie's best moment does not wait.
       if (!journey.interstitial) await page.waitForTimeout(700);
-      await page.addStyleTag({ content: '#offline-status { display: none !important }' });
+      await page.addStyleTag({ content: '#offline-status, .dock-status { display: none !important }' });
       picture = await page.screenshot();
     } });
     const webp = await shrink(picture);
