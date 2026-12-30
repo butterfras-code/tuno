@@ -81,6 +81,9 @@ export function planBreak(after: Conversation | undefined, before: Conversation,
   return { cues, coming, banner, ...(greeting ? { greeting: greeting.banner } : {}), length: Math.max(at, banner + reading(coming.title + coming.about)) + END };
 }
 
+/** How long the mouth moves. It stops before the bubble does. */
+export const talking = ({ turn: { says = '' }, from, to }: Cue) => Math.min(to - 400 - from, 350 + 45 * says.length);
+
 export function momentAt({ cues, coming, banner, greeting, length }: Break, time: number): Moment {
   const cue = cues.find(({ from, to }) => time >= from && time < to), next = time < banner ? greeting : coming;
   // Between two turns they keep the look they had. The first one is there from the start.
@@ -92,8 +95,7 @@ export function momentAt({ cues, coming, banner, greeting, length }: Break, time
   const { who, says = '' } = cue.turn;
   return {
     speaker: says ? who : 'none', line: says, ...rest,
-    // The mouth stops before the bubble does.
-    voice: says && time < Math.min(cue.to - 400, cue.from + 350 + 45 * says.length) ? who : 'none',
+    voice: says && time < cue.from + talking(cue) ? who : 'none',
   };
 }
 

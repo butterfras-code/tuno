@@ -16,6 +16,8 @@ export interface Announcers {
   announce(next: { id: string; title: string }, before: Before): number;
   /** True once everything has been said. */
   draw(time: number, how: { still: boolean; theme: string }): boolean;
+  /** The viewer turned sound on or off, with a press that lets a page make sound. */
+  sound?(on: boolean): void;
 }
 
 /** Never faster than people can read, whatever speed the demonstrations have. */
@@ -63,6 +65,7 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
       stage.append(hosts!.node);
       run();
     },
+    sound(on: boolean) { if (announcers) (hosts ??= announcers()).sound?.(on); },
     hold(value: boolean) { held = value; run(); },
     /** Someone would rather go on. */
     skip() { if (talking) time += SWAY * Math.ceil(Math.max(0, length - time) / SWAY); finish(); },

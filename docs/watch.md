@@ -8,7 +8,7 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 | Address | What happens |
 | --- | --- |
-| `/watch/` | The **Grand Tour**: the highlights in about four and a half minutes, introduced by two announcers, then around again |
+| `/watch/` | The **Grand Tour**: the highlights in about four and a half minutes, in a new order each time, introduced by two announcers |
 | `/watch/?mode=explore` | Opens on the shelves with everything in them |
 | `/watch/?journey=chromatic-tug&variant=d-major` | One demonstration, then the rest from there |
 | `/watch/?mode=showcase` | The same highlights left running, for a booth or an open house. Add `&lock=1` to lock the controls. |
@@ -24,7 +24,7 @@ The strip of pictures leaves before the first action and returns with each new d
 
 Steph and Carl introduce every demonstration that starts: the first one, the next one and any that someone picks. Watch is an episode of their podcast, [*Down with Dogs*](design/squirrels.md#down-with-dogs), about every way the dogs ruin Carl’s naps. From their booth they look back at what just played, then introduce what comes next. **When Watch opens** they have a welcome of four turns at most instead of a look back, once for each visit. It says what the podcast is about, while the banner says that tUno plays itself and that the mouse or a tap brings the controls. When the controls are locked it leaves that out. For the introduction, a plain banner along the bottom gives the title and describes it in the dry, hushed voice of a golf commentator. Its small label says “Up next”, or what the demonstration’s own `label` says: Yard Guard is an “Instant replay”. The squirrels have the jokes and the banner has the facts, so a stranger who reads only the banner knows what they are about to see. Meanwhile the next demonstration loads behind them, so nobody sees it get ready. If it needs longer, they wait at their desk.
 
-They have the screen alone. A moving mouse, a tap or a key brings the controls as always, a pause holds them in the middle of a word, and **Next** goes straight to the demonstration they talk about. One that was picked gets only its introduction, about five seconds, and the controls leave so that they do not cover the banner. **Play this one again**, a turned phone and a return from another tab start the same one again without them, and so does moving on after a failure. A break lasts about ten seconds, the opening fifteen, and at most 1.5 times as fast, because people have to read along. With reduced motion they hold still. They make no sound.
+They have the screen alone. A moving mouse, a tap or a key brings the controls as always, a pause holds them in the middle of a word, and **Next** goes straight to the demonstration they talk about. One that was picked gets only its introduction, about five seconds, and the controls leave so that they do not cover the banner. **Play this one again**, a turned phone and a return from another tab start the same one again without them, and so does moving on after a failure. A break lasts about ten seconds, the opening fifteen, and at most 1.5 times as fast, because people have to read along. With reduced motion they hold still.
 
 **What they say belongs to the demonstration.** Each one owns its *takes*: the lines before it and the lines after it, written to go together. A break is put together when it happens, from the end of the last demonstration's take and the beginning of the next one's. So a new order, a shuffle or a skipped demonstration needs no new lines. One that was skipped or failed gets no lines after it. Each time a demonstration comes round it has its next take. The cost is that no line may mention a neighbor, and each has to make sense alone. Each take is a scene with a small plot, and either of them may begin it.
 
@@ -39,6 +39,8 @@ The speed button goes round 0.5×, 1×, 1.5× and 2×, and `&speed=1.5` in the a
 ### Sound
 
 Watch is silent until someone asks. The button starts the demonstration again with the app's own sounds. If the browser still refuses, the button turns itself off and says so. Asked for while something is still loading, sound begins with that one. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
+
+Steph and Carl squeak along with their lines, one squeak for each syllable, only while sound is on. [voices.ts](../src/official/watch/booth/voices.ts) makes the squeaks from short sliding tones, with nothing recorded. Steph is high and quick, and Carl is about an octave lower and slower. Pitch and pace vary a little each time, a question goes up, a word in capitals is stronger, and the reaction shapes the voice: flat when dry, wide when startled. They stay softer than a note in the apps, and end with the mouth. The words are only in the bubble.
 
 ### Your turn
 
@@ -66,7 +68,7 @@ The [player](../src/watch/watch.ts) owns everything around the app: what plays, 
 
 ### What plays, and in what order
 
-`experience` says what kind of thing happens in a journey, and `energy` how much. `rotation` in the catalog is the order for the Tour and the Showcase. It is written by hand, and a test refuses two neighbors of the same kind. Reading a note on a staff is the heart of tuNotes and four demonstrations of it in a row is a drill, so most of those wait in Explore.
+`experience` says what kind of thing happens in a journey, and `energy` how much. `rotation` in the catalog lists what the Tour and the Showcase play. [program.ts](../src/watch/program.ts) shuffles it for every visit and again for every round, and never puts two of the same kind next to each other. A demonstration that a link asks for goes first. The browser checks hold the shuffle still, except the one that is about it. Reading a note on a staff is the heart of tuNotes and four demonstrations of it in a row is a drill, so most of those wait in Explore.
 
 ### Beginning in the middle
 

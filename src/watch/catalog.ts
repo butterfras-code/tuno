@@ -171,8 +171,9 @@ export const catalog: readonly Journey[] = [
   },
 ];
 
-/** The order for the Tour and the Showcase. It changes the kind of attention each time, so nobody sits through one app
- * after another. Explore keeps the catalog's order, app by app. */
+/** What the Tour and the Showcase play. The player shuffles these for every round, and two of the same kind never follow each
+ * other: see `shuffled` in program.ts. The order here keeps that rule too, and the checks use it. Explore keeps the catalog's
+ * order, app by app. */
 export const rotation = [
   'yard-guard', 'chromatic-tug', 'bugle-call', 'rehearsal-board', 'mutt-merge', 'tuner-trail', 'rhythm-craft', 'big-dream',
   'count-then-play',

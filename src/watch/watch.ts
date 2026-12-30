@@ -3,7 +3,7 @@ import { getTheme, initTheme } from '../shared/theme/state.ts';
 import { areas, catalog, type Area, type Journey, type Variant } from './catalog.ts';
 import { interlude } from './interlude.ts';
 import type { FromFrame, ToFrame } from './messages.ts';
-import { neighbor, nextSpeed, playlist, readAddress, variantFor, writeAddress, type Address, type Mode } from './program.ts';
+import { neighbor, nextSpeed, playlist, readAddress, shuffled, variantFor, writeAddress, type Address, type Mode } from './program.ts';
 
 /** Where “Your turn” goes. The build works these out from turns.ts. */
 declare const WATCH_TURNS: Record<string, string>;
@@ -18,6 +18,17 @@ const LOAD = 12_000, RESULTS = 3000, SIGN_OFF = 1900, IDLE = 30_000, LOOK = 3600
 initTheme();
 const asked = readAddress(location.search);
 let mode: Mode = asked.mode, isLocked = asked.locked, speed = asked.speed;
+/** The Tour and the Showcase have a new order every round. Explore keeps the shelves' own. */
+let round = shuffled(playlist('tour'), { first: asked.journey });
+const list = () => mode === 'tour' || mode === 'showcase' ? round : playlist(mode);
+/** The one after this. The last one of a round begins the next. */
+function following(journey: Journey) {
+  if (list() !== round || round.at(-1) !== journey) return neighbor(list(), journey, 1);
+  round = shuffled(round, { after: journey });
+  fillFilm();
+  show(shownJourney);
+  return round[0]!;
+}
 let paused = false, sound = false, failures = 0, away = false;
 /** Put away by the viewer. The controls then stay away until someone asks for them. */
 let dismissed = false;
@@ -28,7 +39,7 @@ const address = (more: Partial<Address> = {}) => history.replaceState(null, '', 
 interface Slot { frame: HTMLIFrameElement; journey: Journey; variant: Variant; state: 'loading' | 'ready' | 'playing' | 'finished' | 'failed'; sound: boolean; chosen: boolean; seen: number; /** The hosts have yet to come on for it. */ introduce?: boolean }
 let live: Slot | undefined, coming: Slot | undefined;
 /** What the filmstrip points at: the next one as soon as it is on its way. */
-let shownJourney = asked.journey ?? playlist(mode)[0]!;
+let shownJourney = asked.journey ?? list()[0]!;
 let resultsUntil = 0;
 const plays = new Map<string, number>();
 
@@ -104,11 +115,10 @@ function fail(slot: Slot, reason: string, steps: readonly string[]) {
   stopTimer(slot === coming ? 'load' : 'patience');
   console.error(`Watch: ${slot.journey.id} (${slot.variant.id}) stopped: ${reason}${steps.length ? `. Steps: ${steps.join(' → ')}` : ''}`);
   if (slot === coming) { drop(slot); coming = undefined; hosts.close(); }
-  const list = playlist(mode);
   // Everyone gets one chance in a row. After that the page says so instead of trying forever.
-  if (++failures >= list.length) return giveUp();
+  if (++failures >= list().length) return giveUp();
   if (slot.chosen) say(`${slot.journey.title} couldn’t play. Here’s the next one.`);
-  if (!coming) cue(neighbor(list, slot.journey, 1));
+  if (!coming) cue(following(slot.journey));
   if (coming) arrive(coming);
 }
 function giveUp() {
@@ -117,7 +127,7 @@ function giveUp() {
   if (mode === 'showcase') after('again', AGAIN, restart);
   sync();
 }
-function restart() { failures = 0; between = true; cue(playlist(mode)[0]!); start(); }
+function restart() { failures = 0; between = true; cue(list()[0]!); start(); }
 function clear() {
   for (const name of ['load', 'patience', 'settle', 'results', 'again', 'said']) stopTimer(name);
   hosts.close();
@@ -146,7 +156,7 @@ function select(journey: Journey, variant?: Variant) {
 function step(by: 1 | -1) {
   // They are talking about the next one, so going on means going there.
   if (hosts.talking && by === 1) { if (paused) setPaused(false); hosts.skip(); }
-  else select(neighbor(playlist(mode), shownJourney, by));
+  else select(by === 1 ? following(shownJourney) : neighbor(list(), shownJourney, -1));
 }
 
 function setPaused(value: boolean, inform = true) {
@@ -186,7 +196,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     stopTimer('patience');
     failures = 0;
     slot.state = 'finished';
-    const next = neighbor(playlist(mode), slot.journey, 1), introduced = !coming && introduces(next);
+    const next = following(slot.journey), introduced = !coming && introduces(next);
     const rest = slot.journey.interstitial ? 0 : (introduced ? SIGN_OFF : RESULTS) / speed;
     resultsUntil = performance.now() + rest;
     if (!coming) cue(next);
@@ -322,7 +332,7 @@ function shelves(list: readonly Journey[], large: boolean) {
     return shelf;
   });
 }
-function fillFilm() { film.replaceChildren(...shelves(playlist(mode), false)); }
+function fillFilm() { film.replaceChildren(...shelves(list(), false)); }
 
 // ── Controls that come and go ──
 /** Between two demonstrations the controls belong on screen. */
@@ -421,6 +431,7 @@ $('again').onclick = restart;
 
 function setSound(on: boolean) {
   sound = on;
+  hosts.sound(on);
   $('sound').ariaLabel = on ? 'Turn sound off' : 'Turn sound on';
   draw('sound', on ? 'sound' : 'silent');
 }
@@ -464,9 +475,10 @@ browse.onclick = event => { if (event.target === browse) browse.close(); };
 browse.onclose = () => { if (wasPlaying && paused) setPaused(false); wasPlaying = false; if (hosts.on) sync(); else reveal(); };
 for (const button of browse.querySelectorAll<HTMLElement>('[data-mode]')) button.onclick = () => {
   mode = button.dataset.mode as Mode;
+  round = shuffled(round, { after: shownJourney });
   fillFilm();
   browse.close();
-  select(playlist(mode)[0]!);
+  select(list()[0]!);
   address();
   awake();
 };

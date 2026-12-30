@@ -44,9 +44,9 @@ Every variant plays at 1366 × 768 and the first one also at the other sizes, in
 
 ### The Tour and the Showcase
 
-${rotation.map((id, index) => { const { title, experience } = catalog.find(journey => journey.id === id); return `${index + 1}. ${title} (${experience})`; }).join('\n')}
+${rotation.map(id => { const { title, experience } = catalog.find(journey => journey.id === id); return `- ${title} (${experience})`; }).join('\n')}
 
-Two of the same kind never follow each other. The rest wait on the shelves in Explore.
+Every round has a new order. Two of the same kind never follow each other. The rest wait on the shelves in Explore.
 
 ### Milestones
 

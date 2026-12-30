@@ -5,12 +5,13 @@ import { linkedInstrument, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
 import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
-import { commentary, commentator, greet, limits, momentAt, planBreak, problems, script, turnTime, welcome, type Break, type Turn } from '../src/official/watch/booth/commentary.ts';
-import { areas, catalog, journeyById, rotation } from '../src/watch/catalog.ts';
+import { commentary, commentator, greet, limits, momentAt, planBreak, problems, script, talking, turnTime, welcome, type Break, type Turn } from '../src/official/watch/booth/commentary.ts';
+import { squeaks } from '../src/official/watch/booth/voices.ts';
+import { areas, catalog, journeyById, rotation, type Journey } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
 import { seedChance } from '../src/watch/journeys/stage.ts';
-import { modes, neighbor, nextSpeed, playlist, readAddress, speeds, variantFor, writeAddress } from '../src/watch/program.ts';
+import { modes, neighbor, nextSpeed, playlist, readAddress, shuffled, speeds, variantFor, writeAddress } from '../src/watch/program.ts';
 import { turns } from '../src/watch/turns.ts';
 
 const named = (label: string) => { const note = readStaff(label); return spoken(note) + ' ' + note.octave; };
@@ -95,6 +96,45 @@ test('the commentary is complete, fits and never repeats a joke', () => {
   const { welcome: _, ...without } = script, talkative = { ...welcome, title: '', turns: [...welcome.turns, { who: 'carl' as const }, { who: 'steph' as const }] };
   assert.deepEqual(problems(without, catalog.map(item => item.id)).length, 1);
   assert.deepEqual(problems({ ...script, welcome: talkative }, catalog.map(item => item.id)).length, 2, 'A welcome without a title that goes on for too long');
+});
+
+test('every round of the Tour has an order of its own', () => {
+  let state = 7;
+  const chance = () => (state = Math.imul(state, 1664525) + 1013904223 >>> 0) / 2 ** 32;
+  const list = playlist('tour'), orders = new Set<string>(), openings = new Set<string>();
+  let last: Journey | undefined;
+  for (let i = 0; i < 300; i++) {
+    const round = shuffled(list, { after: last }, chance);
+    assert.deepEqual(new Set(round), new Set(list), 'Everyone gets a turn');
+    for (const journey of round) assert.notEqual(journey.experience, neighbor(round, journey, 1).experience, 'Two of a kind apart');
+    assert.notEqual(round[0]!.experience, last?.experience, 'Also from one round to the next');
+    orders.add(round.map(item => item.id).join()); openings.add(round[0]!.id);
+    last = round.at(-1);
+  }
+  assert.ok(orders.size > 250, `${orders.size} different orders`);
+  assert.equal(openings.size, list.length, 'Any of them may open');
+  const first = journeyById('mutt-merge')!;
+  assert.equal(shuffled(list, { first }, chance)[0], first, 'One that was asked for begins');
+  assert.deepEqual(shuffled(list, {}, () => 1 - 2 ** -53), list, 'The checks can hold the order still');
+});
+
+test('the squirrels squeak in two registers, in time with their mouths and never the same way twice', () => {
+  const middle: Record<string, number[]> = { steph: [], carl: [] };
+  for (const { takes } of Object.values(commentary)) for (const { before, after } of takes) for (const talk of [before, after!]) for (const cue of planBreak(undefined, talk, { title: '', about: '' }).cues) {
+    const { who, says } = cue.turn;
+    if (!says || says.startsWith('(')) continue;
+    const list = squeaks(who, says, talking(cue)), end = list.at(-1)!;
+    assert.ok(list.length >= says.split(' ').filter(word => /[a-z]/i.test(word)).length, says);
+    assert.ok(end.at + end.length <= talking(cue) + 1, `“${says}” ends with the mouth`);
+    assert.ok(list.every((item, i) => item.length > 30 && item.length < 330 && item.loud <= 1.2 && item.top < 2600 && item.from > 300 && (!i || item.at >= list[i - 1]!.at + list[i - 1]!.length)), `“${says}” is one squeak after another`);
+    middle[who]!.push(...list.map(item => item.top));
+  }
+  const [steph, carl] = [middle.steph!, middle.carl!].map(list => list.sort((a, b) => a - b)[list.length >> 1]!);
+  assert.ok(steph! / carl! > 1.8 && steph! / carl! < 2.4, `About an octave apart: ${steph} and ${carl}`);
+  assert.notDeepEqual(squeaks('carl', 'Good.', 1000), squeaks('carl', 'Good.', 1000));
+  const asks = squeaks('steph', 'Doing what?', 1000, undefined, () => .5), tells = squeaks('steph', 'Doing what.', 1000, undefined, () => .5);
+  assert.ok(asks.at(-1)!.to > asks.at(-1)!.from && tells.at(-1)!.to < tells.at(-1)!.top, 'A question goes up');
+  assert.equal(squeaks('carl', '(whistles, very sharp)', 1300).length, 1, 'He does it and does not say it');
 });
 
 const said = ({ cues }: Break) => cues.map(cue => cue.turn.says);

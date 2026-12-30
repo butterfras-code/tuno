@@ -24,17 +24,17 @@ Every variant plays at 1366 × 768 and the first one also at the other sizes, in
 
 ### The Tour and the Showcase
 
-1. Yard Guard (play)
-2. Chromatic Tug (practice)
-3. One fingering, many notes (explore)
-4. Two minutes to get ready (teach)
-5. Mutt Merge (play)
-6. Walk the dog (practice)
-7. Rhythm Craft (create)
-8. Ollie’s big moment (celebrate)
-9. Count, then play (practice)
+- Yard Guard (play)
+- Chromatic Tug (practice)
+- One fingering, many notes (explore)
+- Two minutes to get ready (teach)
+- Mutt Merge (play)
+- Walk the dog (practice)
+- Rhythm Craft (create)
+- Ollie’s big moment (celebrate)
+- Count, then play (practice)
 
-Two of the same kind never follow each other. The rest wait on the shelves in Explore.
+Every round has a new order. Two of the same kind never follow each other. The rest wait on the shelves in Explore.
 
 ### Milestones
 

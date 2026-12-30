@@ -38,7 +38,7 @@ await new Promise(done => front.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${front.address().port}`, home = origin + '/watch/';
 
 /** A viewer's page. It hears what the frames tell the player and notes which journey said it. */
-async function viewer(browser, options = usual, { expectErrors = false } = {}) {
+async function viewer(browser, options = usual, { expectErrors = false, anyOrder = false } = {}) {
   const context = await browser.newContext(options), page = await context.newPage();
   const errors = [], requests = [];
   page.setDefaultTimeout(8000);
@@ -46,6 +46,8 @@ async function viewer(browser, options = usual, { expectErrors = false } = {}) {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('websocket', socket => errors.push('A socket opened: ' + socket.url()));
   page.on('request', request => requests.push(request));
+  // The Tour is shuffled. The checks hold it in the catalog's order, except the one that is about the shuffling.
+  if (!anyOrder) await page.addInitScript(() => { if (self === parent) Math.random = () => 1 - 2 ** -53; });
   await page.addInitScript(() => {
     if (self !== parent) return;
     window.heard = [];
@@ -296,7 +298,7 @@ const sections = {
     const inView = () => film.evaluate(node => { const box = node.querySelector('[aria-current]').getBoundingClientRect(); return box.left >= -1 && box.right <= innerWidth + 1; });
     await page.waitForFunction(() => { const box = document.querySelector('#film [aria-current]').getBoundingClientRect(); return box.left >= -1 && box.right <= innerWidth + 1; });
     await film.dispatchEvent('pointerdown', { pointerType: 'touch' });
-    await film.evaluate(node => { node.scrollLeft = 0; });
+    await film.evaluate(node => { node.scrollLeft = node.scrollWidth; });
     await wait(400);
     assert.equal(await inView(), false, 'The strip stays where the viewer left it');
     assert.equal(await marked(page), 'count-then-play');
@@ -775,6 +777,70 @@ const sections = {
     await skip(page);
     await heard(page, 'note-names', 'first-answer');
     assert.deepEqual(await count(), [0, 0], 'A new visit is silent again');
+    await watch.close();
+  },
+
+  /** Steph and Carl squeak along once there is sound. The page's own tones are theirs: the apps play inside the frame. */
+  async squeaks(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    await page.addInitScript(() => {
+      if (self !== parent) return;
+      const start = OscillatorNode.prototype.start;
+      window.squeaks = 0;
+      OscillatorNode.prototype.start = function (...rest) { if (this.type === 'triangle') window.squeaks++; return start.apply(this, rest); };
+    });
+    const count = () => page.evaluate(() => window.squeaks), quiet = async why => {
+      await wait(150);
+      const before = await count();
+      await wait(1000);
+      assert.equal(await count(), before, why);
+    };
+    await page.goto(home);
+    await page.waitForFunction(() => window.announced.length > 1);
+    assert.equal(await count(), 0, 'Silent until someone asks');
+    await press(page, 'Turn sound on');
+    await page.waitForFunction(() => window.squeaks > 5);
+    await page.keyboard.press('Space');
+    await quiet('A pause is quiet');
+    const paused = await count();
+    await page.keyboard.press('Space');
+    await page.waitForFunction(paused => window.squeaks > paused + 3, paused);
+    await press(page, 'Turn sound off');
+    assert.ok(await page.locator('#interlude').count(), 'They are still talking');
+    await quiet('Off is off');
+    await watch.close();
+  },
+  /** Every visit and every round has another order. */
+  async shuffling(browser) {
+    const watch = await viewer(browser, usual, { anyOrder: true }), { page } = watch;
+    const film = () => page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), kind = id => journeyById(id).experience;
+    const fair = order => {
+      assert.deepEqual([...order].sort(), playlist('tour').map(item => item.id).sort());
+      order.forEach((id, at) => assert.notEqual(kind(id), kind(order[(at + 1) % order.length]), 'Two of a kind apart'));
+    };
+    const seen = new Set();
+    for (let i = 0; i < 4; i++) {
+      await page.goto(home);
+      const order = await film();
+      fair(order);
+      assert.equal(await marked(page), order[0]);
+      assert.equal(await page.locator('#interlude').count(), Number(!community));
+      seen.add(order.join());
+    }
+    assert.ok(seen.size > 1, 'Another visit, another order');
+    // Past the last one a new round begins.
+    const order = await film(), last = order.at(-1);
+    await skip(page);
+    await stir(page);
+    await page.locator(`#film [data-journey=${last}]`).click();
+    await skip(page);
+    await onScreen(page, last);
+    await press(page, 'Next demonstration');
+    const next = await film();
+    fair(next);
+    assert.notDeepEqual(next, order);
+    assert.equal(await marked(page), next[0]);
+    assert.notEqual(kind(next[0]), kind(last));
     await watch.close();
   },
 

@@ -9,8 +9,23 @@ export type Speed = typeof speeds[number];
 export const nextSpeed = (speed: Speed): Speed => speeds[(speeds.indexOf(speed) + 1) % speeds.length]!;
 export interface Address { mode: Mode; journey?: Journey; variant?: Variant; locked: boolean; speed: Speed }
 
+/** The Tour and the Showcase go round these, in an order of their own each time. */
 const inTurn = rotation.flatMap(id => journeyById(id) ?? []);
 export const playlist = (mode: Mode): readonly Journey[] => mode === 'tour' || mode === 'showcase' ? inTurn : catalog;
+/** A new order in which two of the same kind never follow each other, also from the last one back to the first. It can begin
+ * with one that was asked for, or follow the last round, whose final demonstration it must not resemble. */
+export function shuffled(list: readonly Journey[], { first, after }: { first?: Journey | undefined; after?: Journey | undefined } = {}, chance: () => number = Math.random): readonly Journey[] {
+  for (let tries = 0; tries < 500; tries++) {
+    const order = [...list];
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(chance() * (i + 1)); [order[i], order[j]] = [order[j]!, order[i]!]; }
+    if (order.some(item => item.experience === neighbor(order, item, 1).experience)) continue;
+    const at = first ? order.indexOf(first) : -1;
+    if (at > 0) return [...order.slice(at), ...order.slice(0, at)];
+    if (at < 0 && order[0]?.experience === after?.experience) continue;
+    return order;
+  }
+  return list;
+}
 
 /** Anything unknown falls back to the nearest thing that works: a bad variant to the journey, a bad journey to the mode. */
 export function readAddress(search: string): Address {
