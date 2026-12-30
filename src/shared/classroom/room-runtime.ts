@@ -361,7 +361,7 @@ function teacherToolbar(
   const stopDemo = button('Return projector to class', () => room.send('clearProjectorDemo'));
   menuBody.append(stopDemo);
   const danger = el('div', 'teacher-danger');
-  const endRoom = [...menuBody.querySelectorAll('button')].find(control => control.textContent === 'End room')!;
+  const endRoom = [...menuBody.querySelectorAll('button')].find(control => control.textContent === 'End class')!;
   danger.append(endRoom); menuBody.append(danger);
   const filters = teacherRosterFilters(() => update(room.state!));
   const results = el('section', 'class-round-results');

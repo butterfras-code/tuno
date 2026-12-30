@@ -180,7 +180,7 @@ try {
   await p.setViewportSize({ width: 1366, height: 768 });
   const expired = await p.evaluate(() => ({ ...sessionStorage }));
   await host.locator('.suite-menu summary').click();
-  await click('End room', host);
+  await click('End class', host);
   await host.locator('dialog.class-confirm[open] [data-confirm]').click();
   await button('Start class').waitFor();
   await p.evaluate((data) => Object.assign(sessionStorage, data), expired);

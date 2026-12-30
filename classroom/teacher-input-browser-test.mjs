@@ -61,6 +61,6 @@ try {
     }
   }
   await page.locator('.suite-menu > summary').click();
-  await click('End room');
+  await click('End class');
   await page.locator('dialog.class-confirm[open] [data-confirm]').click();
 } finally { await browser.close(); }

@@ -92,7 +92,7 @@ try {
   await teacher.reload();
   await checkRoom(round, 'rhythm', false);
   await teacher.locator('.suite-toolbar summary').click();
-  await button(teacher, 'End room').click();
+  await button(teacher, 'End class').click();
   await confirm();
   await student.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
   await projector.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));

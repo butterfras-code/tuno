@@ -104,8 +104,8 @@ try {
   await other.getByText('0 connected',{exact:true}).waitFor();
   assert.deepEqual((await state(other)).roster,[]);
   await other.locator('.suite-menu > summary').click();
-  await button(other,'End room').click();
-  await button(other.getByRole('dialog'),'End room').click();
+  await button(other,'End class').click();
+  await button(other.getByRole('dialog'),'End class').click();
   await other.close();
   for (const p of [a,b]) await p.getByRole('link',{name:'Practice my notes'}).click();
   for (const profile of viewportProfiles) {
@@ -228,8 +228,8 @@ try {
   const board = await a.locator('.sweeper-grid').elementHandle();
   const cleared = await a.locator('[data-state=cleared]').count();
   await teacher.locator('.suite-menu > summary').click();
-  await button(teacher,'End room').click();
-  await button(teacher.getByRole('dialog'),'End room').click();
+  await button(teacher,'End class').click();
+  await button(teacher.getByRole('dialog'),'End class').click();
   for (const p of [a,b]) await p.getByText('Class has ended. You can finish your current activity.').waitFor();
   assert(await board.evaluate(node => node.isConnected));
   assert.equal(await a.locator('[data-state=cleared]').count(),cleared);

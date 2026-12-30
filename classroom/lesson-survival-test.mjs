@@ -75,7 +75,7 @@ try {
   await pages[1].locator('[data-mode=turn]').waitFor();
   assert.equal(await board.locator('.survival-summary,.teacher-seat').count(), 0);
   await teacher.locator('.suite-menu summary').click();
-  await click(teacher, 'End room');
+  await click(teacher, 'End class');
   await teacher.locator('dialog.class-confirm[open] [data-confirm]').click();
   console.log('Legacy and new favorites, teacher overrides, fresh readiness, student turns and Board privacy passed.');
 } finally {

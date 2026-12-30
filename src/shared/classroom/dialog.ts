@@ -32,10 +32,10 @@ function responseSummary(state: View) {
 }
 
 export function endRoomButton(end: () => void) {
-  const control = button('End room', async () => {
+  const control = button('End class', async () => {
     if (await confirmClassAction('End this class?',
-      'Everyone disconnects and all room responses are deleted. Independent practice can continue on each device.',
-      'End room', 'transition')) end();
+      'Everyone disconnects and all responses are deleted. Independent practice can continue on each device.',
+      'End class', 'transition')) end();
   });
   control.classList.add('class-destructive');
   return control;

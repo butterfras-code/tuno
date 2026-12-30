@@ -1,0 +1,37 @@
+.class-start-cue {
+  max-width: 32ch;
+  font: 700 clamp(1rem, 4.5cqw, 2rem)/1.2 var(--font-heading);
+  text-wrap: balance;
+}
+
+/* The board shares the live confirmation, but doesn't load the suite toolbar. */
+.class-confirm {
+  box-sizing: border-box;
+  width: min(25rem, 92vw);
+  max-height: 92dvh;
+  padding: min(1.5rem, 5vw, 5vh);
+  border: var(--rim);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.class-confirm::backdrop { background: var(--color-backdrop); }
+.class-confirm[open] { display: flex; flex-direction: column; gap: 1rem; }
+.class-confirm-body { overflow: auto; }
+.class-confirm .control-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.class-confirm button {
+  min-height: 44px;
+  flex: 1 auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  padding: .5rem;
+  font: 700 1rem var(--font-body);
+  background: var(--color-tint);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.class-confirm .class-destructive {
+  background: var(--color-destructive-tint);
+  border-color: var(--color-destructive);
+  color: var(--color-destructive);
+}

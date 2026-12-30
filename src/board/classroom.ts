@@ -1,3 +1,5 @@
+import './classroom.css';
+import { endRoomButton } from '../shared/classroom/dialog.ts';
 import QRCode from 'qrcode';
 import { activeRoom, createRoom, remember } from '../shared/classroom/connection.ts';
 import { classActivities, type ClassActivity } from '../shared/classroom/activities.ts';
@@ -289,6 +291,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
   }
   let previous = '';
   function render() {
+    if (!room) qr = false;
     const state = room?.state;
     const mode = state?.classMode;
     const count = state?.roster?.filter((s) => s.connected !== false).length ?? 0;
@@ -385,10 +388,16 @@ export function classroom(data: Of<'classroom'>, view: View) {
         ),
       );
       if (last && (mode?.mode === 'lobby' || lastRound)) actions.append(btn('Run again', () => launch(last)));
+      const connection = room;
+      const end = endRoomButton(() => {
+        if (!connection.send('end')) notice('Check your connection and try ending class again.');
+      });
+      end.className = 'ui-control control--destructive';
+      links.append(end);
       body.append(actions, links);
     } else {
       body.append(
-        el('strong', 'current-lesson', 'Ready for class?'),
+        el('strong', 'class-start-cue', 'Start a class students can join with a code or QR.'),
         row(
           actionButton('primary', 'Start class', () => start()),
           btn('Class setup', () => document.querySelector<HTMLButtonElement>('[data-class-setup]')?.click()),
