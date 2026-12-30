@@ -4,6 +4,8 @@ import { linkedInstrument, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
 import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
+import { calls } from '../src/official/watch/booth/calls.ts';
+import { cueAt, cueTimes } from '../src/official/watch/booth/cues.ts';
 import { areas, catalog, journeyById, rotation } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
@@ -80,6 +82,25 @@ test('the Tour and the Showcase change the kind of attention every time', () => 
   assert.deepEqual(playlist('showcase'), all);
   assert.deepEqual(playlist('explore'), catalog);
   for (const journey of all) assert.notEqual(journey.experience, neighbor(all, journey, 1).experience, `${journey.id} and the one after it feel alike`);
+});
+
+test('the announcers have something short to say before every journey, and something new the second time round', () => {
+  assert.deepEqual(Object.keys(calls).sort(), catalog.map(item => item.id).sort());
+  for (const [id, all] of Object.entries(calls)) {
+    assert.ok(all.length >= (rotation.some(item => item === id) ? 2 : 1), id);
+    for (const line of all.flatMap(call => [call.steph, call.carl])) assert.ok(line.length <= 41, `Two seconds are too short for: ${line}`);
+  }
+  const lines = Object.values(calls).flat().flatMap(call => [call.steph, call.carl]);
+  assert.equal(new Set(lines).size, lines.length, 'Nobody repeats a joke');
+});
+
+test('an exchange turns the sign over and Carl can catch himself', () => {
+  const call = { ...calls['yard-guard']![0]!, next: 'Yard Guard' };
+  assert.equal(cueAt(call, cueTimes.sign - 1).sign, undefined, 'The name of the show comes first');
+  assert.equal(cueAt(call, cueTimes.sign).sign, 'Yard Guard');
+  assert.equal(cueAt(call, cueTimes.duration + 9000).sign, 'Yard Guard', 'It stays while the next one loads');
+  assert.deepEqual([1000, 3000, 4000].map(time => cueAt(call, time).mood), [undefined, 'cheer', 'dry']);
+  assert.equal(cueAt('guard', 3000).sign, undefined, 'The Workshop keeps the plain sign');
 });
 
 test('the Showcase goes round and takes variants in turn', () => {

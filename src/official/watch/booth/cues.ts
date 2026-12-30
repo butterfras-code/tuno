@@ -16,23 +16,39 @@ export const introductions = {
 } as const;
 
 export type Introduction = keyof typeof introductions;
-export const cueTimes = { steph: 240, carl: 2380, out: 4900, duration: 5230 } as const;
+export type Mood = 'protest' | 'cheer' | 'dry';
+/** One exchange written for a host of its own. */
+export interface Exchange {
+  steph: string; carl: string;
+  /** How Carl takes it. With two, he catches himself halfway. */
+  mood?: Mood | readonly [Mood, Mood];
+  /** The sign on the desk turns over to announce this. */
+  next?: string;
+}
+export const cueTimes = { steph: 240, sign: 900, carl: 2380, out: 4900, duration: 5230 } as const;
+const CAUGHT = 3670;
 
 // The joke is aimed at the dogs. In the relay Carl catches himself cheering.
-function response(id: Introduction, time: number) {
+function response(id: Introduction, time: number): Mood | undefined {
   if (time < cueTimes.carl) return;
   if (id === 'guard' || id === 'sweeper') return 'protest';
-  if (id === 'relay') return time < 3670 ? 'cheer' : 'dry';
+  if (id === 'relay') return time < CAUGHT ? 'cheer' : 'dry';
   if (id === 'tempo' || id === 'board') return 'dry';
   if (id === 'watch') return 'cheer';
 }
 
-export function cueAt(id: Introduction, time: number) {
-  const next = introductions[id];
+function reaction({ mood }: Exchange, time: number) {
+  if (time < cueTimes.carl) return;
+  return mood && typeof mood !== 'string' ? mood[time < CAUGHT ? 0 : 1] : mood;
+}
+
+export function cueAt(what: Introduction | Exchange, time: number) {
+  const named = typeof what === 'string', next: Exchange = named ? introductions[what] : what;
   const speaker = time < cueTimes.steph || time >= cueTimes.out ? 'none' : time < cueTimes.carl ? 'steph' : 'carl';
   const talking = speaker === 'steph' && time < 1590 || speaker === 'carl' && time < 4180;
   return {
     speaker, line: speaker === 'none' ? '' : next[speaker],
-    voice: talking ? speaker : 'none', mood: response(id, time), done: time >= cueTimes.duration,
+    voice: talking ? speaker : 'none', mood: named ? response(what, time) : reaction(next, time), done: time >= cueTimes.duration,
+    sign: time < cueTimes.sign ? undefined : next.next,
   } as const;
 }

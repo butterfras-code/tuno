@@ -219,8 +219,9 @@ const watch = {
       if (result.errors.length) return;
       await mkdir(path.join(watch.outdir, 'board'), { recursive: true });
       await mkdir(path.join(watch.outdir, 'thumbnails'), { recursive: true });
-      // The script and the style of one page have the same name.
-      for (const file of result.outputFiles) await writeFile(file.path.replace('-style.css', '.css'), file.contents);
+      // The script and the style of one page have the same name. Styles that a script brings along join the page's own.
+      const named = Map.groupBy(result.outputFiles, file => file.path.replace('-style.css', '.css'));
+      for (const [name, files] of named) await writeFile(name, files.sort((a, b) => b.path.length - a.path.length).map(file => file.text).join(''));
       const template = await readFile('src/watch/index.html', 'utf8');
       await writeFile(path.join(watch.outdir, 'index.html'), template
         .replace('<!-- fonts -->', await fontPreload('../'))

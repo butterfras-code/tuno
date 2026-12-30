@@ -1,7 +1,7 @@
 import { el } from '../../../shared/ui/components.ts';
 import { squirrels, type SquirrelOptions } from '../../shared/ui/squirrels/index.js';
 import { actor } from '../../shared/ui/uno/story/actor.js';
-import { cueAt, type Introduction } from './cues.ts';
+import { cueAt, type Exchange, type Introduction } from './cues.ts';
 import './scene.css';
 
 type Direction = Pick<SquirrelOptions, 'family' | 'still' | 'headphones' | 'construction'>;
@@ -13,7 +13,8 @@ export function makeBooth() {
   const node = el('div', 'broadcast-set');
   const set = el('div', 'broadcast-frame');
   const sign = el('div', 'broadcast-banner');
-  for (const word of title.split(' ')) sign.append(el('span', '', word));
+  const show = title.split(' ').map(word => el('span', '', word));
+  sign.append(...show);
   const lamp = el('span', 'broadcast-lamp', 'On air');
   const bubble = el('div', 'broadcast-line');
   const name = el('span', 'broadcast-name');
@@ -32,14 +33,19 @@ export function makeBooth() {
   desk.append(sign);
   set.append(hosts, desk, lamp, bubble);
   node.append(set);
-  let lastLine = '', held = '';
+  let lastLine = '', held = '', announced: string | undefined;
 
-  function draw(id: Introduction, time: number, direction: Direction = {}) {
-    const { speaker, line, done, voice, mood } = cueAt(id, time);
+  function draw(what: Introduction | Exchange, time: number, direction: Direction = {}) {
+    const { speaker, line, done, voice, mood, sign: next } = cueAt(what, time);
+    if (next !== announced) {
+      announced = next;
+      sign.classList.toggle('announcing', Boolean(next));
+      sign.replaceChildren(...next ? [el('small', '', 'Up next'), el('strong', '', next)] : show);
+    }
     if (line !== lastLine) {
       bubble.dataset.speaker = speaker;
       name.textContent = speaker === 'steph' ? 'Steph' : speaker === 'carl' ? 'Carl' : '';
-      words.textContent = line;
+      words.textContent = line.replace(/…(?=\S)/g, '…\u2060'); // A word after a pause stays with it.
       lastLine = line;
     }
     const key = direction.still ? [direction.family, direction.headphones, direction.construction, speaker, mood].join('/') : '';

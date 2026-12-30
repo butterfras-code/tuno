@@ -16,7 +16,7 @@ export const stories: readonly Journey[] = [
       { id: 'getting-ready', caption: 'The class has two minutes to get ready' }, { id: 'distracted', caption: 'So does the teacher' },
       { id: 'alarm' }, { id: 'one-more' },
     ],
-    thumbnail: 'alarm', viewports: ['chromebook', 'phone', 'phone-landscape'],
+    thumbnail: 'alarm', viewports: ['chromebook', 'phone', 'phone-landscape', 'narrow'],
   },
   {
     id: 'big-dream', area: 'board', title: `${companionNames.Ollie}’s big dream`,

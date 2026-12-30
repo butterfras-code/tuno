@@ -59,6 +59,14 @@
 .broadcast-banner span:nth-child(1) { transform: rotate(-2deg); }
 .broadcast-banner span:nth-child(2) { font-size: .77em; transform: rotate(5deg); color: #8b4830; }
 .broadcast-banner span:nth-child(3) { transform: rotate(2deg); }
+.broadcast-banner.announcing { flex-direction: column; gap: .5cqw; letter-spacing: 0; line-height: 1; text-transform: none; text-shadow: none; text-align: center; }
+.broadcast-banner small { font-size: max(11px, 1.9cqw); letter-spacing: .12em; text-transform: uppercase; color: #a24b22; }
+.broadcast-banner strong { font-size: max(16px, 4.3cqw); font-weight: 1000; white-space: nowrap; }
+/* A scoreboard flap, turning on the clips that hold it. */
+@media (prefers-reduced-motion: no-preference) {
+  .broadcast-banner.announcing > * { animation: broadcast-flap .34s ease-out backwards; transform-origin: 50% 0; }
+  @keyframes broadcast-flap { from { opacity: 0; transform: perspective(40cqw) rotateX(-85deg); } }
+}
 .broadcast-line, .broadcast-lamp {
   position: absolute;
   font-weight: 1000;

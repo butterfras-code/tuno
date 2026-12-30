@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, get } from 'node:http';
+import { calls } from '../src/official/watch/booth/calls.ts';
 import { areas, journeyById } from '../src/watch/catalog.ts';
 import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
@@ -146,7 +147,15 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
     journey.milestones.map(item => item.id), 'Every milestone, in order');
   if (journey.id === 'count-then-play') assert.match(await frame.locator('.performance-guide').textContent(), /Rhythm accuracy 100%/, 'A pause costs the performer nothing');
   const next = neighbor(list, journey, 1);
-  await onScreen(page, next.id);
+  if (!community) {
+    // The announcers have the screen alone, say which one comes next and leave when it is there.
+    await page.locator('#interlude .broadcast-line[data-speaker=carl]').waitFor({ timeout: 12_000 });
+    assert.equal(await page.locator('#interlude strong').textContent(), next.title);
+    assert.ok(await away(page), 'No controls over the announcers');
+  }
+  await onScreen(page, next.id, 20_000);
+  await page.locator('#interlude').waitFor({ state: 'detached' });
+  if (!next.interstitial) await settles(page, false, 1000);
   assert.equal(await marked(page), next.id);
   assert.equal(await page.locator('iframe').count(), 1);
   await page.goto('about:blank');
@@ -158,6 +167,16 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   assert.deepEqual(await saved(page), before, 'Nothing the viewer has is changed');
   await watch.close();
 } });
+
+/** Watching until the announcers come on after one demonstration. */
+const onAir = page => {
+  const booth = page.locator('#interlude');
+  return {
+    booth,
+    said: who => booth.locator(`.broadcast-line[data-speaker=${who}]`).waitFor({ timeout: 12_000 }),
+    from: async id => { await page.goto(`${home}?mode=showcase&journey=${id}&speed=2`); await booth.waitFor({ timeout: 40_000 }); },
+  };
+};
 
 const sections = {
   /** Choosing, skipping and going back, also while something is loading. */
@@ -331,6 +350,101 @@ const sections = {
     await heard(page, 'count-then-play', 'ready');
     await heard(page, 'count-then-play', 'done', 40_000);
     assert.match(await page.frameLocator('iframe.ready').locator('.performance-guide').textContent(), /Rhythm accuracy 100%/);
+    await watch.close();
+  },
+
+  /** Steph and Carl have the break between two demonstrations. A pause holds them, and going on means going to the next one. */
+  async announcers(browser) {
+    const watch = await viewer(browser), { page } = watch, { booth, said, from } = onAir(page);
+    // Nobody waits for them who chose for themselves.
+    await page.goto(home + '?mode=showcase&journey=big-dream');
+    await onScreen(page, 'big-dream');
+    await page.keyboard.press('ArrowRight');
+    await onScreen(page, 'count-then-play');
+    assert.equal(await booth.count(), 0);
+    await from('big-dream');
+    await said('steph');
+    await page.keyboard.press('Space');
+    const line = booth.locator('.broadcast-line'), hosts = booth.locator('.broadcast-hosts'), words = await line.textContent(), pose = await hosts.innerHTML();
+    await wait(4000);
+    assert.equal(await line.textContent(), words, 'In the middle of a line');
+    assert.equal(await hosts.innerHTML(), pose, 'Nobody moves');
+    assert.equal(await away(page), false, 'The controls stay for a pause');
+    assert.equal(await marked(page), 'count-then-play');
+    await page.keyboard.press('Space');
+    await said('carl');
+    await page.keyboard.press('ArrowRight');
+    await onScreen(page, 'count-then-play', 9000);
+    await booth.waitFor({ state: 'detached' });
+    assert.equal(await marked(page), 'count-then-play');
+    await watch.close();
+  },
+  /** Any other choice sends the announcers away at once, and so does another tab. */
+  async 'announcers leaving'(browser) {
+    const watch = await viewer(browser), { page } = watch, { booth, from } = onAir(page);
+    await from('big-dream');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await booth.count(), 0);
+    await onScreen(page, 'big-dream');
+    await booth.waitFor({ timeout: 40_000 });
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    assert.equal(await page.locator('#interlude, iframe').count(), 0);
+    await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    await onScreen(page, 'count-then-play');
+    await watch.close();
+  },
+  /** With nothing more to say, they stay at their desk until a slow demonstration is ready. */
+  async 'announcers waiting'(browser) {
+    const watch = await viewer(browser), { context, page } = watch, { booth, said, from } = onAir(page);
+    let arrived = () => {};
+    const slow = new Promise(done => { arrived = done; });
+    await context.route(/watch\/rhythm-app\.js/, async route => { await slow; await route.continue(); });
+    await from('big-dream');
+    await said('carl');
+    await page.locator('#interlude .broadcast-line[data-speaker=none]').waitFor({ state: 'attached' });
+    await wait(1200);
+    assert.ok(await booth.isVisible());
+    assert.equal(await booth.locator('strong').textContent(), 'Count, then play');
+    arrived();
+    await onScreen(page, 'count-then-play');
+    await watch.close();
+  },
+  /** Every line they have fits beside the lamp and above their ears, and every title fits the sign, at every size. */
+  async 'announcers layouts'(browser) {
+    const watch = await viewer(browser), { page } = watch, { booth, said, from } = onAir(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await from('big-dream');
+    await said('steph');
+    await booth.locator('strong').waitFor();
+    await page.keyboard.press('Space');
+    await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
+    const all = Object.values(calls).flat(), lines = { steph: all.map(call => call.steph), carl: all.map(call => call.carl) }, titles = catalog.map(item => item.title);
+    for (const { id, viewport } of [...viewportProfiles, { id: '1366x768', ...usual }]) {
+      await page.setViewportSize(viewport);
+      assert.deepEqual(await page.evaluate(({ lines, titles }) => {
+        const find = selector => document.querySelector('#interlude ' + selector), box = selector => find(selector).getBoundingClientRect(), problems = [];
+        const lamp = box('.broadcast-lamp'), sign = box('.broadcast-banner'), title = find('strong'), line = find('.broadcast-line');
+        for (const [who, all] of Object.entries(lines)) for (const words of all) {
+          line.dataset.speaker = who;
+          line.lastElementChild.textContent = words;
+          const at = line.getBoundingClientRect(), ears = box('.broadcast-hosts svg');
+          if (at.left < 0 || at.right > innerWidth || at.top < 0) problems.push('cut off: ' + words);
+          if (at.left < lamp.right && at.right > lamp.left && at.top < lamp.bottom && at.bottom > lamp.top) problems.push('covers the lamp: ' + words);
+          if (at.bottom > ears.top + ears.height * .37) problems.push(`covers a face by ${Math.round(at.bottom - ears.top - ears.height * .37)}: ${words}`);
+        }
+        for (const words of titles) {
+          title.textContent = words;
+          const at = title.getBoundingClientRect();
+          if (at.left < sign.left || at.right > sign.right || at.bottom > innerHeight) problems.push('leaves the sign: ' + words);
+        }
+        // The longest of each, for the picture.
+        const longest = all => all.reduce((a, b) => b.length > a.length ? b : a);
+        title.textContent = longest(titles);
+        line.lastElementChild.textContent = longest(lines.carl);
+        return problems;
+      }, { lines, titles }), [], id);
+      await reviewScreenshot(page, { path: `${evidence}/announcers-${id}.png` });
+    }
     await watch.close();
   },
 

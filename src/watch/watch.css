@@ -19,6 +19,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 #stage.quiet { cursor: none; }
 iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; }
 iframe.ready { opacity: 1; }
+/* The announcers lie over the results and over the demonstration that loads behind them. */
+#interlude { z-index: 1; background: var(--color-surface); }
 #caption {
   position: absolute;
   z-index: 1;
@@ -191,6 +193,9 @@ dialog::backdrop { background: var(--color-backdrop); }
 }
 @media (prefers-reduced-motion: no-preference) {
   iframe { transition: opacity .25s; }
+  #interlude { transition: opacity .25s; }
+  #interlude.leaving { opacity: 0; }
+  @starting-style { #interlude { opacity: 0; } }
   #dock { transition: opacity .3s, transform .35s cubic-bezier(.2, .8, .3, 1), visibility .35s; }
   .away #dock { transform: translateY(40%); }
   #locked { transition: opacity .3s, visibility .3s; }

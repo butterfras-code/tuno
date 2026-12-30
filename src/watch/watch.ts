@@ -1,6 +1,7 @@
 import { community } from '../shared/brand/names.ts';
 import { getTheme, initTheme } from '../shared/theme/state.ts';
 import { areas, catalog, type Area, type Journey, type Variant } from './catalog.ts';
+import { interlude } from './interlude.ts';
 import type { FromFrame, ToFrame } from './messages.ts';
 import { neighbor, nextSpeed, playlist, readAddress, variantFor, writeAddress, type Address, type Mode } from './program.ts';
 
@@ -12,7 +13,7 @@ const stage = $('stage'), dock = $('dock'), controls = $('controls'), tab = $('t
 const browse = $<HTMLDialogElement>('browse'), unlock = $<HTMLDialogElement>('unlock');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-const LOAD = 12_000, RESULTS = 3000, IDLE = 30_000, LOOK = 3600, AGAIN = 60_000;
+const LOAD = 12_000, RESULTS = 3000, SIGN_OFF = 1900, IDLE = 30_000, LOOK = 3600, AGAIN = 60_000;
 
 initTheme();
 const asked = readAddress(location.search);
@@ -37,6 +38,8 @@ function after(name: string, ms: number, act: () => void) { stopTimer(name); tim
 function stopTimer(name: string) { clearTimeout(timers.get(name)); timers.delete(name); }
 
 // ── Playing ──
+/** Announcers introduce the next one when nobody chose it. Some editions have none. */
+const hosts = interlude(stage, { rate: () => speed, said: () => raise() });
 function tell(slot: Slot | undefined, message: ToFrame) { slot?.frame.contentWindow?.postMessage(message, '*'); }
 function drop(slot: Slot | undefined) { slot?.frame.remove(); }
 
@@ -67,6 +70,10 @@ function cue(journey: Journey, { variant, chosen = false }: { variant?: Variant;
 function raise() {
   if (coming?.state !== 'ready' || paused && live && live.state !== 'failed' && !coming.chosen) return;
   if (live?.state === 'finished' && performance.now() < resultsUntil) return;
+  if (hosts.talking) return;
+  // The controls leave with the hosts and come back with the demonstration, as they do without hosts.
+  if (hosts.on) between = !coming.journey.interstitial;
+  hosts.close({ gently: true });
   drop(live);
   live = coming;
   coming = undefined;
@@ -74,7 +81,7 @@ function raise() {
   show(live.journey);
   say();
   if (!paused) begin(live);
-  else sync();
+  sync();
 }
 function begin(slot: Slot) {
   slot.state = 'playing';
@@ -93,7 +100,7 @@ function fail(slot: Slot, reason: string, steps: readonly string[]) {
   slot.state = 'failed';
   stopTimer(slot === coming ? 'load' : 'patience');
   console.error(`Watch: ${slot.journey.id} (${slot.variant.id}) stopped: ${reason}${steps.length ? `. Steps: ${steps.join(' → ')}` : ''}`);
-  if (slot === coming) { drop(slot); coming = undefined; }
+  if (slot === coming) { drop(slot); coming = undefined; hosts.close(); }
   const list = playlist(mode);
   // Everyone gets one chance in a row. After that the page says so instead of trying forever.
   if (++failures >= list.length) return giveUp();
@@ -110,6 +117,7 @@ function giveUp() {
 function restart() { failures = 0; between = true; cue(playlist(mode)[0]!); if (coming) arrive(coming); }
 function clear() {
   for (const name of ['load', 'patience', 'settle', 'results', 'again', 'said']) stopTimer(name);
+  hosts.close();
   drop(live); drop(coming);
   live = coming = undefined;
   between = false;
@@ -121,6 +129,7 @@ function select(journey: Journey, variant?: Variant) {
   failures = 0;
   for (const name of ['again', 'results', 'settle']) stopTimer(name);
   if (mode !== 'showcase' && !playlist(mode).includes(journey)) mode = 'explore';
+  hosts.close();
   tell(live, { watch: 'pause' });
   stopTimer('patience');
   setPaused(false, false);
@@ -130,12 +139,17 @@ function select(journey: Journey, variant?: Variant) {
   show(journey);
   address({ journey, ...(variant ? { variant } : {}) });
 }
-const step = (by: 1 | -1) => select(neighbor(playlist(mode), shownJourney, by));
+function step(by: 1 | -1) {
+  // They are talking about the next one, so going on means going there.
+  if (hosts.on && by === 1) { if (paused) setPaused(false); hosts.skip(); }
+  else select(neighbor(playlist(mode), shownJourney, by));
+}
 
 function setPaused(value: boolean, inform = true) {
   paused = value;
   $('play').ariaLabel = paused ? 'Play' : 'Pause';
   draw('play', paused ? 'play' : 'pause');
+  hosts.hold(paused);
   if (inform) {
     if (paused) { tell(live, { watch: 'pause' }); stopTimer('patience'); }
     else if (live?.state === 'ready') begin(live);
@@ -168,14 +182,24 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     stopTimer('patience');
     failures = 0;
     slot.state = 'finished';
-    const next = neighbor(playlist(mode), slot.journey, 1), rest = slot.journey.interstitial ? 0 : RESULTS / speed;
+    const next = neighbor(playlist(mode), slot.journey, 1), introduced = !coming && mode !== 'howto' && hosts.knows(next.id);
+    const rest = slot.journey.interstitial ? 0 : (introduced ? SIGN_OFF : RESULTS) / speed;
     resultsUntil = performance.now() + rest;
     if (!coming) cue(next);
+    if (introduced) { after('settle', rest, () => { if (coming && !coming.chosen) introduce(coming); }); return; }
     // Leave the results alone for a moment, then bring in the filmstrip with the next one marked.
     after('settle', Math.min(rest, 1700), () => { if (coming) arrive(coming); });
     after('results', rest + 20, raise);
   }
 });
+/** The announcers have the screen alone as well, while the demonstration they talk about gets ready behind them. */
+function introduce(slot: Slot) {
+  between = false;
+  say();
+  show(slot.journey);
+  hosts.open(slot.journey.id, slot.journey.title);
+  sync();
+}
 /** The filmstrip moves on ahead of the demonstration. A character has the screen alone. */
 function arrive(slot: Slot) {
   between = !slot.journey.interstitial;

@@ -37,7 +37,7 @@ The [companion](../../src/official/shared/ui/squirrel-performer.ts) samples inte
 
 ## Down with Dogs
 
-The [booth](../../src/official/watch/booth/scene.ts) is ready for a journey host. Create `makeBooth()` once, mount its `node` between activities and call `draw(id, elapsedMs, { family, still })`. It returns true after 5230 ms. The first line appears at 240 ms, the second at 2380 ms and the bubble clears at 4900 ms. Remove the node on interruption or completion. The host owns navigation, the clock and cancellation. The [eight exchanges](../../src/official/watch/booth/cues.ts) are silent and leave active play unobstructed. The Workshop demonstrates the handoff separately from the existing Watch journey.
+The [booth](../../src/official/watch/booth/scene.ts) introduces the next demonstration in [Watch](../watch.md#between-demonstrations), with [lines written for each](../../src/official/watch/booth/calls.ts). To use it elsewhere, create `makeBooth()` once, mount its `node` between activities and call `draw(id, elapsedMs, { family, still })`. In place of an id, it takes an exchange of its own: `{ steph, carl, mood, next }`. With `next`, the sign on the desk turns over at 900 ms to announce that title. It returns true after 5230 ms. The first line appears at 240 ms, the second at 2380 ms and the bubble clears at 4900 ms. Remove the node on interruption or completion. The host owns navigation, the clock and cancellation. The [eight exchanges](../../src/official/watch/booth/cues.ts) are silent and leave active play unobstructed. The Workshop demonstrates the handoff on its own.
 
 ## Repeat the checks
 

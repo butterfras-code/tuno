@@ -17,7 +17,9 @@ export const rehearsal: Script = async stage => {
   await stage.press('Create board');
   await shown(stage, 'the timer', '.time');
   // A full board leaves the dogs no room, so put away what the class does not need yet.
-  for (const tool of stage.setting('away').split(', ')) await stage.press(tool);
+  // The narrowest docks leave some tools out, and those screens show no dogs either.
+  const offered = (await stage.see('.dock button')).filter(item => item.shown).map(item => item.label || item.text);
+  for (const tool of stage.setting('away').split(', ')) if (offered.includes(tool)) await stage.press(tool);
   await stage.press('Board menu');
   await stage.tick(friend);
   await stage.press('Close');
@@ -39,12 +41,15 @@ export const rehearsal: Script = async stage => {
     const hand = await stage.grab(pet, { quick: true });
     await stage.pass(450); // Any sooner and the hand would carry him instead.
     const reach = dog.width * .2;
-    for (let stroke = 0; !await ringing(stage); stroke++) {
+    let stroke = 0;
+    for (; !await ringing(stage); stroke++) {
       await hand.move(stroke % 2 ? reach : -reach, stroke % 3 ? 0 : -reach / 3, 330);
       if (stroke === 3) await stage.reach('distracted');
       await stage.pass(20);
     }
     await hand.drop();
+    // A busy computer gets fewer strokes in before the alarm.
+    if (stroke <= 3) await stage.reach('distracted');
   } else {
     // A phone has no room for dogs beside its tools, so there the teacher cheers a little early.
     if (!dog) await until(stage, 'the last moments', async () => (await left(stage) ?? 0) <= 5, from * 1000);

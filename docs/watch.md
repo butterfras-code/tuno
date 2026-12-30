@@ -8,7 +8,7 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 | Address | What happens |
 | --- | --- |
-| `/watch/` | The **Grand Tour**: the highlights in about four minutes, then around again |
+| `/watch/` | The **Grand Tour**: the highlights in about five minutes, with two announcers between them, then around again |
 | `/watch/?mode=explore` | Opens on the shelves with everything in them |
 | `/watch/?journey=chromatic-tug&variant=d-major` | One demonstration, then the rest from there |
 | `/watch/?mode=showcase` | The same highlights left running, for a booth or an open house. Add `&lock=1` to lock the controls. |
@@ -19,6 +19,14 @@ Journey and variant names in links are permanent. An unknown variant opens the j
 The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. The tab on their edge puts them away for good, also while paused. Then only the tab answers a moving mouse, and a tap on the picture or the tab brings them back. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
 
 **Showcase** looks after itself. If someone pauses it, opens the shelves or leaves a mouse on the controls, it carries on 30 seconds after the last touch. The lock keeps passers-by from pausing or leaving: only **Controls are locked** answers, and it asks before it unlocks. It is a courtesy for a public screen and not security. Browser and system keys always work, so a venue that needs more should use its device's kiosk mode.
+
+### Between demonstrations
+
+Steph and Carl have the break. They sit in the [booth](design/squirrels.md#down-with-dogs) of *Down with Dogs*, the sign on their desk turns over to **Up next** and the title, and each says one line. Meanwhile the next demonstration loads behind them, so nobody sees it get ready. If it needs longer, they wait at their desk.
+
+They have the screen alone. A moving mouse, a tap or a key brings the controls as always, a pause holds them in the middle of a word, and **Next** goes straight to the demonstration they are talking about. Whoever chooses a demonstration gets it at once, without them. They speak a little slower than at the Workshop and at most 1.5 times as fast, because people have to read along. With reduced motion they hold still. They make no sound.
+
+Their [lines](../src/official/watch/booth/calls.ts) follow the [two personalities](design/squirrels.md): Steph calls the play, and Carl is against the dogs until he forgets. The joke is on them and never on someone who is learning (P08). Each round of the Tour takes the next exchange.
 
 ### Speed
 
@@ -68,7 +76,7 @@ Hurry only while waiting, and go back to `rush(1)` before each action. Otherwise
 
 ### Editions
 
-The player, the stages and the activity journeys are shared. Demonstrations that tell a story with the characters are [official](../src/official/watch/stories.ts), and so are the pictures. Community has neither: its strip shows plain tiles, and its [empty list](../src/shared/brand/community/stories.ts) is where an educator can add stories of their own.
+The player, the stages and the activity journeys are shared. Demonstrations that tell a story with the characters are [official](../src/official/watch/stories.ts), and so are the pictures. Steph and Carl are official as well. Community has none of them: its strip shows plain tiles and comes back between demonstrations to mark the next one, and its [empty list](../src/shared/brand/community/stories.ts) is where an educator can add stories of their own.
 
 ### Decisions and their costs
 
@@ -76,7 +84,7 @@ The player, the stages and the activity journeys are shared. Demonstrations that
 - **The app has the whole screen, and the controls lie over it.** Nothing in the app moves when they come and go. While they are up, they cover the bottom of the app, so they leave before the first action.
 - **Chance is seeded for each variant**, and starts again from the seed at every press. The same questions come up everywhere, whatever an idle character draws from chance in between.
 - **Time inside the frame belongs to the player.** It can run faster, slower or not at all: timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
-- **The next frame loads behind the results.** Two frames exist for a moment and never more. Replaced frames are removed and ignored.
+- **The next frame loads behind the results and the announcers.** They cost about four seconds for each demonstration and hide up to five seconds of loading. Two frames exist for a moment and never more. Replaced frames are removed and ignored.
 - **Failures move on.** A journey that fails gives way to the next and leaves its name, variant and last steps in the console. When a whole round fails, the page offers the apps and **Try again**. The Showcase also tries again every minute.
 - **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Its metronome cannot run there, because it loads its beat as a separate file.
 - **Yard Guard and the board's timer keep real time**, in checks as well. How many notes fit depends on the computer, so the check compares what happened and not which buttons were pressed.
@@ -92,8 +100,9 @@ The differences on screen are the lines about offline use and unsaved boards, wh
 1. **Describe it** in the [catalog](../src/watch/catalog.ts): an id that can stay forever, a short title, one line for the shelves, a variant with a seed, the milestones, the milestone to picture, the sizes that matter, and its `experience` and `energy`. Add it to `rotation` if it belongs in the Tour. A story with the characters goes in the [official stories](../src/official/watch/stories.ts) instead. Give a caption only where the picture is not enough.
 2. **Write the script** in [`src/watch/journeys/`](../src/watch/journeys/) and add it to the [index](../src/watch/journeys/index.ts). Press by accessible name. After each action, wait for the app to show the result, and only then `reach` a milestone. Do not measure pixels that depend on the screen. Everything before `stage.open()` happens behind the curtain. `linger` is time for a person and is skipped in checks; `pass` is time that the app itself needs.
 3. **Say what must be true** at its milestones in the [browser check](../scripts/journeys-browser-check.mjs). Look at the page there. Do not trust the script.
-4. **Give it a turn** in [turns.ts](../src/watch/turns.ts), and a place in the [Watch check](../scripts/watch-browser-check.mjs).
-5. **Take its picture**, and look at the result before committing it:
+4. **Give the announcers something to say** in [calls.ts](../src/official/watch/booth/calls.ts), twice if it is in the Tour. A test limits the length, and the Watch check tries every line at every size.
+5. **Give it a turn** in [turns.ts](../src/watch/turns.ts), and a place in the [Watch check](../scripts/watch-browser-check.mjs).
+6. **Take its picture**, and look at the result before committing it:
 
    ```sh
    npm run build:official && npm run watch:thumbnails -- my-journey
@@ -101,7 +110,7 @@ The differences on screen are the lines about offline use and unsaved boards, wh
    ```
 
    The file goes to the [official folder](../src/official/watch/thumbnails/). Nothing takes pictures by itself, so take them again when an app's look changes.
-6. **Check it** in both browsers:
+7. **Check it** in both browsers:
 
    ```sh
    JOURNEYS=my-journey node scripts/journeys-browser-check.mjs
@@ -115,7 +124,7 @@ A new app also needs an entry in `areas` and a frame in the [build](../scripts/b
 
 ## Checks
 
-`journeys-browser-check.mjs` performs every variant in the ordinary apps. `watch-browser-check.mjs` covers the player: each journey from start to handover, the strip, links, Your turn, the Showcase and its lock, leaving and returning, failure, sound, twelve screen sizes and the comparison with the ordinary app. Each takes about a minute and a half. A community build gets the same checks for the journeys it has. With Wrangler stopped, `node classroom/rehearse.mjs watch` shows that a student in another tab keeps their seat while Watch plays.
+`journeys-browser-check.mjs` performs every variant in the ordinary apps. `watch-browser-check.mjs` covers the player: each journey from start to handover, the announcers, the strip, links, Your turn, the Showcase and its lock, leaving and returning, failure, sound, twelve screen sizes and the comparison with the ordinary app. Each takes about a minute and a half. A community build gets the same checks for the journeys it has. With Wrangler stopped, `node classroom/rehearse.mjs watch` shows that a student in another tab keeps their seat while Watch plays.
 
 A journey that stops early never passes. The check also renames a button on purpose and expects to be told.
 
