@@ -161,7 +161,9 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   if (!community) {
     // The announcers have the screen alone, look back at this one, introduce the next one and leave when it is there.
     const after = commentary[journey.id].takes[0].after.turns, before = commentary[next.id].takes[0].before.turns, all = [...after, ...before].flatMap(turn => turn.says ?? []);
-    await page.waitForFunction(line => window.announced.at(-1)?.line === line, all.at(-1), { timeout: 40_000 });
+    await page.waitForFunction(line => window.announced.at(-1)?.line === line, all.at(-1), { timeout: 40_000 }).catch(async error => {
+      throw Error(`The announcers never got to “${all.at(-1)}”: ${JSON.stringify((await page.evaluate(() => window.announced)).map(item => item.line))}`, { cause: error });
+    });
     const announced = await page.evaluate(() => window.announced);
     assert.deepEqual(announced.map(item => item.line), all);
     assert.equal(announced[0].title, undefined, 'The banner waits for the introduction');
@@ -423,6 +425,25 @@ const sections = {
     await onScreen(page, 'count-then-play');
     await watch.close();
   },
+  /** The next demonstration can be ready before the moment they come on, when a busy computer runs that timer late. */
+  async 'announcers late'(browser) {
+    const watch = await viewer(browser), { page } = watch;
+    await page.addInitScript(() => {
+      if (self !== parent) return;
+      const real = window.setTimeout.bind(window);
+      window.setTimeout = (act, ms, ...rest) => { if (ms === 950) window.lateFrom = performance.now(); return real(act, ms === 950 ? 6000 : ms, ...rest); };
+    });
+    await visit(page, '?mode=showcase&journey=mutt-merge&speed=2');
+    await onScreen(page, 'mutt-merge');
+    await page.evaluate(() => { window.announced = []; });
+    await heard(page, 'mutt-merge', 'done', 40_000);
+    await heard(page, 'tuner-trail', 'ready');
+    assert.ok(await page.evaluate(() => window.lateFrom && !document.querySelector('#interlude')), 'It was ready before they came on');
+    await onScreen(page, 'tuner-trail', 40_000);
+    assert.deepEqual(await page.evaluate(() => window.announced.map(item => item.line)),
+      [...lines(commentary['mutt-merge'].takes[0].after), ...lines(commentary['tuner-trail'].takes[0].before)], 'Nobody is left out');
+    await watch.close();
+  },
   /** Watch opens with a few words, once, and then introduces the first demonstration. */
   async welcome(browser) {
     const watch = await viewer(browser), { page } = watch, booth = page.locator('#interlude'), banner = () => booth.locator('.broadcast-third').innerText();
@@ -438,7 +459,9 @@ const sections = {
     assert.equal(await booth.locator('strong').textContent(), welcome.title);
     await page.mouse.move(400, 300);
     const all = [...lines(welcome), ...lines(commentary[opening.id].takes[0].before)];
-    await page.waitForFunction(line => window.announced.at(-1)?.line === line, all.at(-1), { timeout: 40_000 });
+    await page.waitForFunction(line => window.announced.at(-1)?.line === line, all.at(-1), { timeout: 40_000 }).catch(async error => {
+      throw Error(`The announcers never got to “${all.at(-1)}”: ${JSON.stringify((await page.evaluate(() => window.announced)).map(item => item.line))}`, { cause: error });
+    });
     const announced = await page.evaluate(() => window.announced);
     assert.deepEqual(announced.map(item => item.line), all);
     assert.deepEqual([announced[0].title, announced.at(-1).title], [welcome.title, opening.title]);
@@ -816,12 +839,12 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   const calm = { ...options, reducedMotion: 'reduce' };
   const ordinary = await browser.newContext({ ...calm, serviceWorkers: 'block' });
   // Watch leaves out the line about offline use, which has nothing to say in a demonstration.
-  await ordinary.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '#offline-status { display: none !important }' }))));
-  const { page: app } = await performJourney(ordinary, origin, id, { stopAt: milestone, theme });
+  await ordinary.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '#offline-status, .dock-status { display: none !important }' }))));
   const watch = await viewer(browser, calm), { page } = watch;
   await page.addInitScript(([milestone, theme]) => { if (self === parent) { window.holdAt = milestone; localStorage.setItem('tuno.theme.v1', theme); } }, [milestone, theme]);
-  await visit(page, '?journey=' + id);
-  await heard(page, id, milestone, 30_000);
+  // Together, because a timer in the ordinary app runs on.
+  const [{ page: app }] = await Promise.all([performJourney(ordinary, origin, id, { stopAt: milestone, theme }),
+    visit(page, '?journey=' + id).then(() => heard(page, id, milestone, 30_000))]);
   const frame = page.frames().at(-1);
   await app.bringToFront();
   const real = await app.locator(selector).evaluateAll(drawn);

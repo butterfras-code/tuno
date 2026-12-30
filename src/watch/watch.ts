@@ -25,7 +25,7 @@ let dismissed = false;
 const address = (more: Partial<Address> = {}) => history.replaceState(null, '', location.pathname + writeAddress({ mode, speed, locked: isLocked, ...more }));
 
 /** One frame and the journey in it. A frame that is replaced is removed, and nothing it says is heard again. */
-interface Slot { frame: HTMLIFrameElement; journey: Journey; variant: Variant; state: 'loading' | 'ready' | 'playing' | 'finished' | 'failed'; sound: boolean; chosen: boolean; seen: number }
+interface Slot { frame: HTMLIFrameElement; journey: Journey; variant: Variant; state: 'loading' | 'ready' | 'playing' | 'finished' | 'failed'; sound: boolean; chosen: boolean; seen: number; /** The hosts have yet to come on for it. */ introduce?: boolean }
 let live: Slot | undefined, coming: Slot | undefined;
 /** What the filmstrip points at: the next one as soon as it is on its way. */
 let shownJourney = asked.journey ?? playlist(mode)[0]!;
@@ -72,7 +72,8 @@ function cue(journey: Journey, { variant, chosen = false }: { variant?: Variant;
 function raise() {
   if (coming?.state !== 'ready' || paused && live && live.state !== 'failed' && !coming.chosen) return;
   if (live?.state === 'finished' && performance.now() < resultsUntil) return;
-  if (hosts.talking) return;
+  // A busy computer runs timers late. The hosts still go first.
+  if (hosts.talking || coming.introduce) return;
   // The controls leave with the hosts and come back with the demonstration, as they do without hosts.
   if (hosts.on) between = !coming.journey.interstitial;
   hosts.close({ gently: true });
@@ -189,6 +190,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     const rest = slot.journey.interstitial ? 0 : (introduced ? SIGN_OFF : RESULTS) / speed;
     resultsUntil = performance.now() + rest;
     if (!coming) cue(next);
+    if (introduced && coming) coming.introduce = true;
     if (introduced) { after('settle', rest, () => { if (coming && !coming.chosen) introduce(coming); }); return; }
     // Leave the results alone for a moment, then bring in the filmstrip with the next one marked.
     after('settle', Math.min(rest, 1700), () => { if (coming) arrive(coming); });
@@ -197,6 +199,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
 });
 /** The announcers have the screen alone as well, while the demonstration they talk about gets ready behind them. */
 function introduce(slot: Slot) {
+  slot.introduce = false;
   between = false;
   say();
   show(slot.journey);
