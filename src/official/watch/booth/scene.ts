@@ -12,8 +12,8 @@ export interface Moment {
   voice: Speaker | 'none';
   line: string;
   mood?: SquirrelOptions['mood'];
-  /** What comes next, in its own name and in plain words. */
-  banner?: { title: string; about: string };
+  /** What comes next, in its own name and in plain words. Another label can say that it is something else. */
+  banner?: { label?: string; title: string; about: string };
   done: boolean;
 }
 const title = 'Down with Dogs';
@@ -50,7 +50,7 @@ export function makeBooth() {
   function draw({ speaker, line, done, voice, mood, banner }: Moment, time: number, direction: Direction = {}) {
     if (banner !== announced) {
       announced = banner;
-      if (banner) { third.replaceChildren(el('small', '', 'Up next'), el('strong', '', banner.title), el('p', '', banner.about)); if (!third.parentNode) node.append(third); }
+      if (banner) { third.replaceChildren(el('small', '', banner.label ?? 'Up next'), el('strong', '', banner.title), el('p', '', banner.about)); node.append(third); /* Again too, so a new one slides in. */ }
       else third.remove();
     }
     if (line !== lastLine) {

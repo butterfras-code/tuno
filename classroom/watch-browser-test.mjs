@@ -37,6 +37,8 @@ try {
   });
   for (const journey of ['note-names', 'tuner-trail', 'rehearsal-board', 'count-then-play']) {
     await demo.goto(base + '/watch/?journey=' + journey);
+    // Past the announcers, who have nothing to do with this.
+    await demo.evaluate(() => { if (document.querySelector('#interlude')) document.querySelector('#next').click(); });
     await demo.waitForFunction(() => window.finished === 1, null, {timeout:60_000});
   }
   await demo.close();

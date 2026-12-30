@@ -4,7 +4,7 @@ import { linkedInstrument, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
 import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
-import { commentary, commentator, momentAt, planBreak, problems, turnTime, type Break } from '../src/official/watch/booth/commentary.ts';
+import { commentary, commentator, greet, limits, momentAt, planBreak, problems, script, turnTime, welcome, type Break } from '../src/official/watch/booth/commentary.ts';
 import { areas, catalog, journeyById, rotation } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
@@ -84,13 +84,16 @@ test('the Tour and the Showcase change the kind of attention every time', () => 
 });
 
 test('the commentary is complete, fits and never repeats a joke', () => {
-  assert.deepEqual(problems(commentary, catalog.map(item => item.id)), []);
+  assert.deepEqual(problems(script, catalog.map(item => item.id)), []);
   for (const id of rotation) if (commentary[id]) {
     assert.ok(commentary[id].takes.length >= 2, `${id} has something new the second time round`);
     for (const { after } of commentary[id].takes) assert.ok(after?.turns.length, `They look back at ${id}`);
   }
-  const bad = { 'yard-guard': { about: '', takes: [{ before: { turns: [{ who: 'steph' as const, says: 'x'.repeat(42), extra: 9 }] } }] } };
+  const bad = { welcome, 'yard-guard': { about: '', takes: [{ before: { turns: [{ who: 'steph' as const, says: 'x'.repeat(42), extra: 9 }] } }] } };
   assert.deepEqual(problems(bad, ['yard-guard', 'mutt-merge']).length, 4, 'A missing demonstration, no description, a long line and a long pause');
+  const { welcome: _, ...without } = script, talkative = { ...welcome, title: '', turns: [...welcome.turns, { who: 'carl' as const }, { who: 'steph' as const }] };
+  assert.deepEqual(problems(without, catalog.map(item => item.id)).length, 1);
+  assert.deepEqual(problems({ ...script, welcome: talkative }, catalog.map(item => item.id)).length, 2, 'A welcome without a title that goes on for too long');
 });
 
 const said = ({ cues }: Break) => cues.map(cue => cue.turn.says);
@@ -103,6 +106,19 @@ test('what they say belongs to the demonstration, in any order', () => {
   assert.deepEqual(to('yard-guard', 'mutt-merge'), [...lines('mutt-merge', 0, 'after'), ...lines('yard-guard', 1, 'before')], 'The next take, the second time round');
   assert.deepEqual(to('chromatic-tug', 'yard-guard'), [...lines('yard-guard', 1, 'after'), ...lines('chromatic-tug', 1, 'before')], 'and the end that goes with it');
   assert.deepEqual(to('yard-guard', 'chromatic-tug').slice(-2), lines('yard-guard', 0, 'before'), 'Then from the top');
+});
+
+test('Watch opens with a welcome of a few lines, and then the first introduction', () => {
+  const coming = { id: 'yard-guard', title: 'Yard Guard' }, { between } = commentator();
+  const plan = between(coming, undefined, greet(welcome)), at = (time: number) => momentAt(plan, time);
+  assert.deepEqual(said(plan), [...welcome.turns.map(turn => turn.says), ...lines('yard-guard', 0, 'before')]);
+  assert.ok(welcome.turns.length <= limits.welcome);
+  assert.deepEqual(at(0).banner, { label: 'Welcome', title: welcome.title, about: welcome.about }, 'It says how to take over from the start');
+  assert.match(welcome.about, /controls/);
+  assert.equal(at(plan.cues.find(cue => cue.part === 'before')!.from).banner?.title, 'Yard Guard');
+  assert.equal(greet(welcome, true).banner.about, welcome.locked);
+  assert.deepEqual(said(between({ id: 'mutt-merge', title: 'Mutt Merge' }, 'yard-guard')), [...lines('yard-guard', 0, 'after'), ...lines('mutt-merge', 0, 'before')], 'Only once');
+  assert.ok(planBreak(undefined, { turns: [] }, { title: '', about: '' }, greet({ ...welcome, turns: [] })).banner > 3000, 'Even without a word there is time to read it');
 });
 
 test('a break gives every turn its time and keeps the banner for the introduction', () => {

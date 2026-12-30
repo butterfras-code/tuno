@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, get } from 'node:http';
 import { misfits } from '../studio/commentary/fit.js';
-import { commentary } from '../src/official/watch/booth/commentary.ts';
+import { commentary, greet, welcome } from '../src/official/watch/booth/commentary.ts';
 import { areas, journeyById } from '../src/watch/catalog.ts';
 import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
@@ -80,6 +80,9 @@ let nudge = 0;
 /** Someone who wants the controls moves the mouse first. */
 const stir = async page => { await page.mouse.move(140, 200 + nudge++ % 2 * 9); await page.mouse.move(150, 210 + nudge++ % 2 * 9); };
 const press = async (page, name) => { await stir(page); await page.getByRole('button', { name, exact: true }).click(); };
+/** Past the announcers, straight to the demonstration. */
+const skip = page => page.evaluate(() => { if (document.querySelector('#interlude')) document.querySelector('#next').click(); });
+const visit = async (page, search = '') => { await page.goto(home + search); await skip(page); };
 const wait = ms => new Promise(done => setTimeout(done, ms));
 /** What a viewer already has in this browser. */
 const saved = page => page.evaluate(async () => {
@@ -125,7 +128,8 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   requests.length = 0;
   // Outside the rotation, watching goes on through the shelves.
   const mode = playlist('showcase').includes(journey) ? 'showcase' : 'explore', list = playlist(mode);
-  await page.goto(`${home}?mode=${mode}&journey=${journey.id}`);
+  await visit(page, `?mode=${mode}&journey=${journey.id}`);
+  await page.evaluate(() => { window.announced = []; });
   await onScreen(page, journey.id);
   assert.equal(await marked(page), journey.id);
   const frame = page.frameLocator('iframe.ready');
@@ -179,13 +183,14 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   await watch.close();
 } });
 
+const lines = ({ turns }) => turns.flatMap(turn => turn.says ?? []);
 /** Watching until the announcers come on after one demonstration. */
 const onAir = page => {
   const booth = page.locator('#interlude');
   return {
     booth,
     said: who => booth.locator(`.broadcast-line[data-speaker=${who}]`).waitFor({ timeout: 30_000 }),
-    from: async id => { await page.goto(`${home}?mode=showcase&journey=${id}&speed=2`); await booth.waitFor({ timeout: 40_000 }); },
+    from: async id => { await visit(page, `?mode=showcase&journey=${id}&speed=2`); await booth.waitFor({ state: 'detached' }); await booth.waitFor({ timeout: 40_000 }); },
   };
 };
 
@@ -193,7 +198,7 @@ const sections = {
   /** Choosing, skipping and going back, also while something is loading. */
   async filmstrip(browser) {
     const watch = await viewer(browser), { page } = watch;
-    await page.goto(home);
+    await visit(page);
     assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), playlist('tour').map(item => item.id));
     assert.ok(await page.locator('#film img').evaluateAll(async images => { await Promise.all(images.map(image => image.decode())); return images.every(image => image.naturalWidth === 400); }), 'Real pictures');
     assert.equal(new URL(page.url()).search, '', 'The Tour needs no address of its own');
@@ -201,7 +206,7 @@ const sections = {
     await stir(page);
     await settles(page, false);
     // From here, a strip with everything in it.
-    await page.goto(home + '?journey=chromatic-tug');
+    await visit(page, '?journey=chromatic-tug');
     assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), catalog.map(item => item.id));
     await heard(page, 'chromatic-tug', 'pulled');
     await stir(page);
@@ -215,6 +220,7 @@ const sections = {
       return from;
     });
     assert.ok(await page.locator('iframe').count() <= 2);
+    await skip(page);
     await heard(page, 'trumpet-warm-up', 'first-valve');
     const said = await page.evaluate(from => window.heard.slice(from), from);
     assert.deepEqual([...new Set(said.map(item => item.journey))], ['trumpet-warm-up'], 'A replaced frame is never heard again');
@@ -226,13 +232,18 @@ const sections = {
     // Previous, next, replay and pause from the keyboard and the buttons.
     await page.keyboard.press('ArrowLeft');
     assert.equal(await marked(page), 'note-names');
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    // While the announcers talk, going on means to the one they talk about.
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await marked(page), 'note-names');
+    for (let i = 0; i < 2; i++) { await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); }
+    assert.equal(await marked(page), 'bass-fixed-do');
+    await press(page, 'Next demonstration');
     assert.equal(await marked(page), 'piano-challenge');
-    await press(page, 'Previous demonstration');
     await press(page, 'Next demonstration');
     await press(page, 'Next demonstration');
     assert.equal(await marked(page), 'yard-guard');
     await press(page, 'Previous demonstration');
+    await skip(page);
     await onScreen(page, 'piano-challenge');
     await heard(page, 'piano-challenge', 'first-answer', 20_000);
     await page.evaluate(() => { window.heard = []; });
@@ -256,6 +267,7 @@ const sections = {
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'Focus is visible');
     await page.keyboard.press('Enter');
     assert.equal(await marked(page), 'trumpet-warm-up');
+    await skip(page);
     await onScreen(page, 'trumpet-warm-up');
 
     // A long evening of impatience leaves nothing behind.
@@ -272,7 +284,7 @@ const sections = {
   /** A finger never leaves Watch by accident, and looking around never changes what plays. */
   async touch(browser) {
     const watch = await viewer(browser, profile('phone')), { page } = watch;
-    await page.goto(home + '?mode=showcase&journey=count-then-play');
+    await visit(page, '?mode=showcase&journey=count-then-play');
     await heard(page, 'count-then-play', 'counted', 25_000);
     assert.ok(await away(page));
     await page.touchscreen.tap(195, 300);
@@ -297,7 +309,7 @@ const sections = {
   /** Put away, the controls stay away until someone asks, whatever plays next. */
   async dismissing(browser) {
     const watch = await viewer(browser), { page } = watch, controls = page.locator('#controls'), tab = page.locator('#tab');
-    await page.goto(home + '?journey=note-names');
+    await visit(page, '?journey=note-names');
     await onScreen(page, 'note-names');
     await press(page, 'Pause');
     await press(page, 'Hide the controls');
@@ -331,7 +343,7 @@ const sections = {
       return after.map((time, index) => (time - before[index]) / real);
     };
     const near = (rates, wanted) => { for (const rate of rates) assert.ok(Math.abs(rate - wanted) < wanted * .08, `${rate} is not ${wanted}`); };
-    await page.goto(home + '?journey=note-names');
+    await visit(page, '?journey=note-names');
     await onScreen(page, 'note-names');
     near(await pass(), 1);
     await press(page, 'Speed 1×. Change to 1.5×');
@@ -342,7 +354,7 @@ const sections = {
     await press(page, 'Speed 2×. Change to 0.5×');
     near(await pass(), .5);
     // Slow and fast performances are both in time with the app's beat.
-    await page.goto(home + '?journey=count-then-play&speed=2');
+    await visit(page, '?journey=count-then-play&speed=2');
     await heard(page, 'count-then-play', 'done', 40_000);
     assert.match(await page.frameLocator('iframe.ready').locator('.performance-guide').textContent(), /Rhythm accuracy 100%/);
     await watch.close();
@@ -350,7 +362,7 @@ const sections = {
   /** With sound, the notes the app planned ahead come at the new speed too. */
   async 'beat with sound'(browser) {
     const watch = await viewer(browser), { page } = watch;
-    await page.goto(home + '?journey=count-then-play&speed=1.5');
+    await visit(page, '?journey=count-then-play&speed=1.5');
     await onScreen(page, 'count-then-play');
     await press(page, 'Turn sound on');
     await page.evaluate(() => { window.heard = []; });
@@ -367,12 +379,16 @@ const sections = {
   /** Steph and Carl have the break between two demonstrations. A pause holds them, and going on means going to the next one. */
   async announcers(browser) {
     const watch = await viewer(browser), { page } = watch, { booth, said, from } = onAir(page);
-    // Nobody waits for them who chose for themselves.
-    await page.goto(home + '?mode=showcase&journey=big-dream');
+    // One that somebody chose gets its introduction too, and nothing about the one they left.
+    await visit(page, '?mode=showcase&journey=big-dream');
     await onScreen(page, 'big-dream');
-    await page.keyboard.press('ArrowRight');
-    await onScreen(page, 'count-then-play');
-    assert.equal(await booth.count(), 0);
+    await page.evaluate(() => { window.announced = []; });
+    await press(page, 'Next demonstration');
+    await onScreen(page, 'count-then-play', 20_000);
+    const announced = await page.evaluate(() => window.announced);
+    assert.deepEqual(announced.map(item => item.line), lines(commentary['count-then-play'].takes[0].before));
+    assert.equal(announced.at(-1).title, 'Count, then play');
+    assert.ok(announced.every(item => item.away), 'The controls it was chosen with do not cover the banner');
     await from('big-dream');
     await said('steph');
     await page.keyboard.press('Space');
@@ -390,18 +406,60 @@ const sections = {
     assert.equal(await marked(page), 'count-then-play');
     await watch.close();
   },
-  /** Any other choice sends the announcers away at once, and so does another tab. */
+  /** Any other choice changes the subject at once, and another tab sends them away. */
   async 'announcers leaving'(browser) {
     const watch = await viewer(browser), { page } = watch, { booth, from } = onAir(page);
     await from('big-dream');
     await page.keyboard.press('ArrowLeft');
-    assert.equal(await booth.count(), 0);
+    assert.equal(await booth.locator('strong').textContent(), journeyById('big-dream').title, 'They turn to the new choice');
+    await skip(page);
     await onScreen(page, 'big-dream');
+    await booth.waitFor({ state: 'detached' });
     await booth.waitFor({ timeout: 40_000 });
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     assert.equal(await page.locator('#interlude, iframe').count(), 0);
     await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    assert.equal(await booth.locator('strong').textContent(), 'Count, then play', 'It had not begun, so they introduce it again');
     await onScreen(page, 'count-then-play');
+    await watch.close();
+  },
+  /** Watch opens with a few words, once, and then introduces the first demonstration. */
+  async welcome(browser) {
+    const watch = await viewer(browser), { page } = watch, booth = page.locator('#interlude'), banner = () => booth.locator('.broadcast-third').innerText();
+    const hidden = value => page.evaluate(value => {
+      if (value) Object.defineProperty(document, 'hidden', { value: true, configurable: true }); else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, value);
+    await page.goto(home);
+    assert.equal(await banner().then(text => text.replace(/\s+/g, ' ').toLowerCase()), `welcome ${welcome.title} ${welcome.about}`.toLowerCase());
+    await reviewScreenshot(page, { path: `${evidence}/welcome.png` });
+    // Sound asked for now is there from the first demonstration on, and they go on talking.
+    await press(page, 'Turn sound on');
+    assert.equal(await booth.locator('strong').textContent(), welcome.title);
+    await page.mouse.move(400, 300);
+    const all = [...lines(welcome), ...lines(commentary[opening.id].takes[0].before)];
+    await page.waitForFunction(line => window.announced.at(-1)?.line === line, all.at(-1), { timeout: 40_000 });
+    const announced = await page.evaluate(() => window.announced);
+    assert.deepEqual(announced.map(item => item.line), all);
+    assert.deepEqual([announced[0].title, announced.at(-1).title], [welcome.title, opening.title]);
+    await onScreen(page, opening.id);
+    assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound));
+    // A page that opens behind another tab waits for someone to come and look.
+    await page.addInitScript(() => { if (self === parent) Object.defineProperty(document, 'hidden', { value: true, configurable: true }); });
+    await page.goto(home + '?mode=showcase&lock=1');
+    assert.equal(await page.locator('#interlude, iframe').count(), 0);
+    await hidden(false);
+    assert.equal(await booth.locator('p').textContent(), greet(welcome, true).banner.about, 'Locked controls are not on offer');
+    await hidden(true); await hidden(false);
+    assert.equal(await booth.locator('strong').textContent(), opening.title, 'Once');
+    // A choice comes first.
+    await page.goto(home + '?mode=explore');
+    await hidden(false);
+    assert.equal(await booth.locator('strong').textContent(), welcome.title);
+    await page.locator('#browse[open] [data-journey=mutt-merge]').click();
+    assert.equal(await booth.locator('strong').textContent(), journeyById('mutt-merge').title);
+    await settles(page, true, 1500);
+    await onScreen(page, 'mutt-merge');
     await watch.close();
   },
   /** With nothing more to say, they stay at their desk until a slow demonstration is ready. */
@@ -430,9 +488,9 @@ const sections = {
     await booth.locator('strong').waitFor();
     await page.keyboard.press('Space');
     await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
-    const turns = Object.values(commentary).flatMap(item => item.takes).flatMap(take => [...take.before.turns, ...take.after?.turns ?? []]).filter(turn => turn.says);
+    const turns = [...welcome.turns, ...Object.values(commentary).flatMap(item => item.takes).flatMap(take => [...take.before.turns, ...take.after?.turns ?? []])].filter(turn => turn.says);
     const words = { ...Object.fromEntries(['steph', 'carl'].map(who => [who, turns.filter(turn => turn.who === who).map(turn => turn.says)])),
-      banners: catalog.map(({ id, title }) => ({ title, about: commentary[id].about })) };
+      banners: [...[false, true].map(locked => greet(welcome, locked).banner), ...catalog.map(({ id, title }) => ({ title, about: commentary[id].about }))] };
     for (const { id, viewport } of [...viewportProfiles, { id: '1366x768', ...usual }]) {
       await page.setViewportSize(viewport);
       assert.deepEqual(await booth.evaluate(misfits, words), [], id);
@@ -449,7 +507,7 @@ const sections = {
       ['?mode=tour&journey=bass-fixed-do', 'bass-fixed-do'], ['?mode=howto&journey=note-names', 'note-names'],
       ['?journey=chromatic-tug&variant=d-major', 'chromatic-tug', 'd-major'], ['?journey=chromatic-tug&variant=nothing', 'chromatic-tug', 'g-major'],
     ]) {
-      await page.goto(home + search);
+      await visit(page, search);
       await onScreen(page, journey);
       if (title) assert.equal(await page.locator('iframe.ready').evaluate(node => new URL(node.src).searchParams.get('variant')), title, search);
     }
@@ -514,7 +572,7 @@ const sections = {
   /** An unattended screen: locked, recovering by itself, and never a trap. */
   async showcase(browser) {
     const watch = await viewer(browser), { page } = watch;
-    await page.goto(home);
+    await visit(page);
     await onScreen(page, opening.id);
     await press(page, 'All demonstrations');
     assert.equal(await page.getByRole('button', { name: /^Lock the controls/ }).isVisible(), false);
@@ -535,6 +593,7 @@ const sections = {
     assert.equal(new URL(page.url()).pathname, '/watch/');
     // It survives a restart of the screen, and anyone can open it on purpose, also with a keyboard.
     await page.reload();
+    await skip(page);
     await onScreen(page, opening.id);
     assert.equal(await page.locator('#controls').isVisible(), false);
     await settles(page, true);
@@ -556,8 +615,8 @@ const sections = {
   /** Someone pauses the booth, opens the shelves and walks off. */
   async idle(browser) {
     const paused = await viewer(browser), browsing = await viewer(browser), tour = await viewer(browser);
-    await Promise.all([paused, browsing].map(({ page }) => page.goto(home + '?mode=showcase&journey=mutt-merge')));
-    await tour.page.goto(home + '?journey=note-names');
+    await Promise.all([paused, browsing].map(({ page }) => visit(page, '?mode=showcase&journey=mutt-merge')));
+    await visit(tour.page, '?journey=note-names');
     for (const { page } of [paused, browsing]) await onScreen(page, 'mutt-merge');
     await onScreen(tour.page, 'note-names');
     await press(browsing.page, 'All demonstrations');
@@ -580,7 +639,7 @@ const sections = {
       if (value) Object.defineProperty(document, 'hidden', { value: true, configurable: true }); else delete document.hidden;
       document.dispatchEvent(new Event('visibilitychange'));
     }, value);
-    await page.goto(home + '?journey=trumpet-warm-up');
+    await visit(page, '?journey=trumpet-warm-up');
     await heard(page, 'trumpet-warm-up', 'first-valve');
     await hidden(true);
     assert.equal(await page.locator('iframe').count(), 0, 'Nothing runs behind another tab');
@@ -595,7 +654,7 @@ const sections = {
     await heard(page, 'trumpet-warm-up', 'ready');
     await heard(page, 'trumpet-warm-up', 'two-valves');
     await reviewScreenshot(page, { path: `${evidence}/turned.png` });
-    await page.goto(home + '?journey=note-names');
+    await visit(page, '?journey=note-names');
     await heard(page, 'note-names', 'first-answer');
     await page.evaluate(() => { window.heard = []; });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -603,12 +662,12 @@ const sections = {
     assert.ok(await page.evaluate(() => !window.heard.some(item => item.said === 'ready')));
     // Reduced motion: the pointer appears where it is going, and the rope is simply in its new place.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(home + '?journey=chromatic-tug');
+    await visit(page, '?journey=chromatic-tug');
     await heard(page, 'chromatic-tug', 'colored', 25_000);
     const frame = page.frameLocator('iframe.ready');
     assert.equal(await frame.locator('#watch-cursor').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
     assert.equal(await page.locator('#dock').evaluate(node => getComputedStyle(node).transitionDuration), '0s');
-    await page.goto(home + '?journey=big-dream');
+    await visit(page, '?journey=big-dream');
     await heard(page, 'big-dream', 'message');
     await watch.close();
   },
@@ -622,7 +681,7 @@ const sections = {
         for (const node of document.querySelectorAll('button')) if (node.textContent.trim() === 'Start Practice') node.ariaLabel = 'Changed';
       }).observe(document, { childList: true, subtree: true });
     });
-    await page.goto(home + '?journey=note-names');
+    await visit(page, '?journey=note-names');
     await onScreen(page, 'trumpet-warm-up', 20_000);
     assert.ok(errors.some(error => /note-names \(treble\) stopped: .*press Start Practice/.test(error)), errors.join('\n'));
     assert.match(await page.locator('#caption').textContent(), /^$|couldn’t play/);
@@ -639,6 +698,7 @@ const sections = {
     assert.equal(await page.locator('#fallback a[href="/notes/"]').isVisible(), true);
     await context.unroute(/watch\/(notes|tune|rhythm|board)-app\.js/);
     await press(page, 'Try again');
+    await skip(page);
     await heard(page, opening.id, opening.milestones[0].id);
     assert.equal(await page.locator('#fallback').isVisible(), false);
     await watch.close();
@@ -647,7 +707,7 @@ const sections = {
   async silence(browser) {
     const watch = await viewer(browser, usual, { expectErrors: true }), { context, page } = watch;
     await context.route(/watch\/frame\.js/, route => page.frames().length > 1 && route.request().frame().url().includes('note-names') ? route.fulfill({ body: '', contentType: 'text/javascript' }) : route.fallback());
-    await page.goto(home + '?journey=note-names');
+    await visit(page, '?journey=note-names');
     await onScreen(page, 'trumpet-warm-up', 20_000);
     assert.equal(await page.locator('iframe').count(), 1);
     await watch.close();
@@ -666,9 +726,10 @@ const sections = {
     // Asked for before anything plays, it is there from the first demonstration on.
     await page.goto(home + '?journey=yard-guard');
     await press(page, 'Turn sound on');
+    await skip(page);
     await heard(page, 'yard-guard', 'pressure', 20_000);
     assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound), 'Even while the first one loads');
-    await page.goto(home + '?journey=note-names');
+    await visit(page, '?journey=note-names');
     await heard(page, 'note-names', 'first-answer');
     const count = () => page.frames().at(-1).evaluate(() => [window.contexts, window.notes]);
     assert.deepEqual(await count(), [0, 0], 'Silent from the start');
@@ -688,6 +749,7 @@ const sections = {
     await heard(page, 'note-names', 'miss');
     assert.equal(await page.locator('iframe').getAttribute('src'), src);
     await page.reload();
+    await skip(page);
     await heard(page, 'note-names', 'first-answer');
     assert.deepEqual(await count(), [0, 0], 'A new visit is silent again');
     await watch.close();
@@ -697,7 +759,7 @@ const sections = {
     const watch = await viewer(browser), { page } = watch;
     // Smooth scrolling would still be on its way when the picture is measured.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(home + '?journey=piano-challenge');
+    await visit(page, '?journey=piano-challenge');
     await heard(page, 'piano-challenge', 'first-answer', 20_000);
     await press(page, 'Pause');
     const seen = page.frames().at(-1);
@@ -758,7 +820,7 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   const { page: app } = await performJourney(ordinary, origin, id, { stopAt: milestone, theme });
   const watch = await viewer(browser, calm), { page } = watch;
   await page.addInitScript(([milestone, theme]) => { if (self === parent) { window.holdAt = milestone; localStorage.setItem('tuno.theme.v1', theme); } }, [milestone, theme]);
-  await page.goto(home + '?journey=' + id);
+  await visit(page, '?journey=' + id);
   await heard(page, id, milestone, 30_000);
   const frame = page.frames().at(-1);
   await app.bringToFront();

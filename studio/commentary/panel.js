@@ -1,6 +1,6 @@
 import './panel.css';
 import { viewportProfiles } from '../../scripts/viewport-profiles.mjs';
-import { limits, momentAt, moods, planBreak, problems, turnTime } from '../../src/official/watch/booth/commentary.ts';
+import { greet, limits, momentAt, moods, planBreak, problems, turnTime } from '../../src/official/watch/booth/commentary.ts';
 import { makeBooth } from '../../src/official/watch/booth/scene.ts';
 import { catalog, rotation } from '../../src/watch/catalog.ts';
 import { misfits } from './fit.js';
@@ -8,7 +8,9 @@ import { misfits } from './fit.js';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
 const press = (nodes, on) => { for (const node of nodes) node.setAttribute('aria-pressed', String(on(node))); };
-const titles = Object.fromEntries(catalog.map(item => [item.id, item.title])), ids = catalog.map(item => item.id);
+const WELCOME = 'welcome', titles = { [WELCOME]: 'The welcome', ...Object.fromEntries(catalog.map(item => [item.id, item.title])) }, ids = catalog.map(item => item.id);
+/** Every break as a viewer meets it, until the Tour comes round to the first demonstration again. */
+const breaks = [WELCOME, ...rotation.slice(1), rotation[0]];
 const others = ids.filter(id => !rotation.includes(id));
 const names = { steph: 'Steph', carl: 'Carl' }, feelings = { dry: 'Dry', cheer: 'Cheer', protest: 'Protest' };
 const seconds = ms => (ms / 1000).toFixed(1) + ' s';
@@ -20,7 +22,7 @@ let all, saved, version;
 let id = rotation[0], take = 0, part = 'before';
 /** What to try it with. A demonstration that anyone may shuffle has no fixed neighbors, so these start as the Tour's. */
 let last = '', next = '';
-const current = () => all[id].takes[take];
+const current = () => id === WELCOME ? { before: all[WELCOME] } : all[id].takes[take];
 const beside = (from, by) => rotation.includes(from) ? rotation[(rotation.indexOf(from) + by + rotation.length) % rotation.length] : rotation[0];
 const takeOf = other => all[other].takes[take % all[other].takes.length];
 
@@ -31,7 +33,9 @@ async function load({ draft = true } = {}) {
   saved = JSON.stringify(all);
   const kept = draft && JSON.parse(localStorage.getItem(DRAFT) ?? 'null');
   if (kept && JSON.stringify(kept.all) !== saved) { all = kept.all; version = kept.version; }
-  take = Math.min(take, all[id].takes.length - 1);
+  // A draft from before there was a welcome.
+  all = { [WELCOME]: JSON.parse(saved)[WELCOME], ...all };
+  take = Math.max(0, Math.min(take, (all[id].takes?.length ?? 1) - 1));
 }
 function changed({ structure = false } = {}) {
   const now = JSON.stringify(all);
@@ -142,16 +146,31 @@ function conversation(where, heading, hint) {
   const section = el('section', { className: 'talk' },
     el('header', {}, el('h3', { textContent: heading }), el('label', { className: 'pace' }, 'Slower', pace, 'Faster', percent)),
     ...talk.turns.length ? [list] : [el('p', { className: 'hint', textContent: hint })],
-    el('div', { className: 'row' }, button('+ Line', `Add a line ${where} it`, () => { add({ who: who(), says: '' }); $('editor').querySelector(`[data-part=${where}] li:last-child input`).focus(); }),
-      button('+ Look', `Add a look without words ${where} it`, () => add({ who: 'carl', mood: 'dry' }))));
+    el('div', { className: 'row' }, button('+ Line', id === WELCOME ? 'Add a line' : `Add a line ${where} it`, () => { add({ who: who(), says: '' }); $('editor').querySelector(`[data-part=${where}] li:last-child input`).focus(); }),
+      button('+ Look', id === WELCOME ? 'Add a look without words' : `Add a look without words ${where} it`, () => add({ who: 'carl', mood: 'dry' }))));
   section.dataset.part = where;
   return section;
 }
-function drawEditor() {
-  const entry = all[id], count = el('small', { className: 'count' });
-  const measure = () => { count.textContent = `${entry.about.length}/${limits.about}`; count.classList.toggle('bad', entry.about.length > limits.about); };
-  const about = el('textarea', { value: entry.about, rows: 2, ariaLabel: 'On the banner', spellcheck: true, oninput() { entry.about = about.value; measure(); changed(); }, onfocus: () => show('before') });
+/** One text of the banner, with what is left of its room. */
+function banner(entry, name, heading, most, onfocus) {
+  const count = el('small', { className: 'count' });
+  const measure = () => { count.textContent = `${entry[name].length}/${most}`; count.classList.toggle('bad', entry[name].length > most); };
+  const text = el('textarea', { value: entry[name], rows: most > 40 ? 2 : 1, ariaLabel: heading, spellcheck: true, oninput() { entry[name] = text.value; measure(); changed(); }, onfocus });
   measure();
+  return [el('header', {}, el('h3', { textContent: heading }), count), text];
+}
+function drawEditor() {
+  const entry = all[id];
+  if (id === WELCOME) {
+    const free = () => { if (isLocked) { isLocked = false; replan(true); } }, locked = () => { if (!isLocked) { isLocked = true; replan(true); } };
+    $('editor').replaceChildren(
+      el('h2', { textContent: titles[id] }),
+      el('p', { className: 'hint', textContent: `Once, when someone opens Watch. ${limits.welcome} turns at most, and then the first demonstration’s introduction.` }),
+      conversation('before', 'What they say', 'They need at least one line.'),
+      el('section', { className: 'talk' }, ...banner(entry, 'title', 'Title on the banner', limits.title), ...banner(entry, 'about', 'On the banner', limits.about, free),
+        ...banner(entry, 'locked', 'On the banner when the controls are locked', limits.about, locked)));
+    return;
+  }
   $('editor').replaceChildren(
     el('h2', { textContent: titles[id] }),
     el('div', { className: 'row' },
@@ -159,17 +178,19 @@ function drawEditor() {
       button('+ Take', 'Add a take', () => { entry.takes.push({ before: { turns: [{ who: 'steph', says: '' }] } }); take = entry.takes.length - 1; changed({ structure: true }); }),
       ...entry.takes.length > 1 ? [button('Remove take', `Remove take ${take + 1}`, () => { entry.takes.splice(take, 1); take = Math.min(take, entry.takes.length - 1); changed({ structure: true }); })] : []),
     conversation('before', 'Before it plays', 'They need at least one line to introduce it.'),
-    el('section', { className: 'talk' }, el('header', {}, el('h3', { textContent: 'On the banner' }), count), about),
+    el('section', { className: 'talk' }, ...banner(entry, 'about', 'On the banner', limits.about, () => show('before'))),
     conversation('after', 'After it plays', 'Nothing yet. The break then starts with the next introduction.'));
 }
 function drawList() {
   const items = list => el('ol', {}, ...list.map(item => { const node = button(titles[item], titles[item], () => choose(item)); node.dataset.id = item; return el('li', {}, node); }));
-  $('list').replaceChildren(el('h2', { textContent: 'The Tour' }), items(rotation), el('h2', { textContent: 'Only in Explore' }), items(others));
+  $('list').replaceChildren(el('h2', { textContent: 'When Watch opens' }), items([WELCOME]), el('h2', { textContent: 'The Tour' }), items(rotation), el('h2', { textContent: 'Only in Explore' }), items(others));
 }
 function choose(item, { keep = false } = {}) {
   id = item;
   if (!keep) take = 0;
-  take = Math.min(take, all[id].takes.length - 1);
+  take = Math.min(take, (all[id].takes?.length ?? 1) - 1);
+  isLocked = false;
+  if (id === WELCOME) part = 'before';
   last = beside(id, -1); next = beside(id, 1);
   press(document.querySelectorAll('#list button'), node => node.dataset.id === id);
   $('problems').replaceChildren();
@@ -179,22 +200,24 @@ function choose(item, { keep = false } = {}) {
 
 // ── The booth ──
 const sizes = [['Projector', 1920, 1080], ['Laptop', 1366, 768], ['Chromebook', 1366, 650], ['Phone', 390, 844], ['Small phone', 320, 568]];
-let size = sizes[1], family = 'storybook', plan, time = 0, playing = false, frame = 0, then = 0, touring = false;
+let size = sizes[1], family = 'storybook', plan, time = 0, isLocked = false, playing = false, frame = 0, then = 0, touring = false;
 const booth = makeBooth(), probe = makeBooth(), bench = el('div', { id: 'bench', ariaHidden: 'true', inert: true }, probe.node);
 $('screen').append(booth.node);
 document.body.append(bench);
 
-function show(where) { if (where !== part) { part = where; replan(true); } }
+function show(where) { if (where !== part && id !== WELCOME) { part = where; replan(true); } }
 function replan(restart = false) {
-  const into = part === 'before' ? id : next, from = part === 'before' ? last : id, before = into === id ? current().before : takeOf(into).before;
+  const hello = id === WELCOME, into = part === 'before' && !hello ? id : next, from = hello ? '' : part === 'before' ? last : id, before = into === id ? current().before : takeOf(into).before;
   const after = !from ? undefined : from === id ? current().after : takeOf(from).after;
-  plan = planBreak(after, before, { title: titles[into], about: all[into].about });
+  plan = planBreak(after, before, { title: titles[into], about: all[into].about }, hello ? greet(all[WELCOME], isLocked) : undefined);
   if (restart) { time = 0; if (!touring) play(false); }
   time = Math.min(time, plan.length);
   press($('parts').children, node => node.dataset.part === part);
-  $('neighbor-label').textContent = part === 'before' ? 'after' : 'and then';
-  $('neighbor').replaceChildren(...part === 'before' ? [el('option', { value: '', textContent: 'nothing' })] : [], ...ids.map(item => el('option', { value: item, textContent: titles[item] })));
-  $('neighbor').value = part === 'before' ? last : next;
+  $('parts').hidden = hello;
+  const ahead = hello || part === 'after';
+  $('neighbor-label').textContent = ahead ? 'and then' : 'after';
+  $('neighbor').replaceChildren(...ahead ? [] : [el('option', { value: '', textContent: 'nothing' })], ...ids.map(item => el('option', { value: item, textContent: titles[item] })));
+  $('neighbor').value = ahead ? next : last;
   $('time').max = String(plan.length);
   $('track').replaceChildren(...plan.cues.map(({ turn, from: start, to }) => {
     const node = el('i', { className: turn.who + turnIn(turn) });
@@ -211,12 +234,13 @@ let checking = 0;
 /** Tries this demonstration's words at every size that tUno is checked at. */
 function check() {
   const lines = { steph: [], carl: [] }, found = new Map();
-  for (const { before, after } of all[id].takes) for (const { who, says } of [...before.turns, ...after?.turns ?? []]) if (says) lines[who].push(says);
+  const { takes = [{ before: all[id] }], ...entry } = all[id];
+  const banners = id === WELCOME ? [false, true].map(value => greet(entry, value).banner) : [{ title: titles[id], about: entry.about }];
+  for (const { before, after } of takes) for (const { who, says } of [...before.turns, ...after?.turns ?? []]) if (says) lines[who].push(says);
   for (const { id: name, viewport } of viewportProfiles) {
     bench.style.width = viewport.width + 'px'; bench.style.height = viewport.height + 'px';
-    const coming = { title: titles[id], about: all[id].about };
-    probe.draw({ speaker: 'steph', voice: 'none', line: 'x', banner: coming, done: false }, 0, { still: true });
-    for (const { words, why } of misfits(probe.node, { ...lines, banners: [coming] })) found.set(words + why, [...found.get(words + why) ?? [`“${words}” ${why} at`], `${viewport.width}×${viewport.height}`]);
+    probe.draw({ speaker: 'steph', voice: 'none', line: 'x', banner: banners[0], done: false }, 0, { still: true });
+    for (const { words, why } of misfits(probe.node, { ...lines, banners })) found.set(words + why, [...found.get(words + why) ?? [`“${words}” ${why} at`], `${viewport.width}×${viewport.height}`]);
     probe.draw({ speaker: 'none', voice: 'none', line: '', done: false }, 0, { still: true });
   }
   $('problems').replaceChildren(...[...found.values()].map(([what, ...where]) => el('li', { textContent: `${what} ${where.join(', ')}` })));
@@ -241,7 +265,7 @@ function tick(now) {
   seek(time + Math.min(250, now - then));
   then = now;
   if (time < plan.length) { frame = requestAnimationFrame(tick); return; }
-  const to = rotation[rotation.indexOf(id) + 1];
+  const to = breaks[breaks.indexOf(id) + 1];
   if (!touring || !to) return play(false);
   part = 'before';
   choose(to, { keep: true });
@@ -259,10 +283,10 @@ $('sizes').append(...sizes.map(item => button(item[0], `${item[0]}, ${item[1]} b
 for (const node of $('styles').children) node.onclick = () => { family = node.dataset.family; press($('styles').children, item => item === node); draw(); };
 press($('styles').children, node => node.dataset.family === family);
 for (const node of $('parts').children) node.onclick = () => show(node.dataset.part);
-$('neighbor').onchange = () => { if (part === 'before') last = $('neighbor').value; else next = $('neighbor').value; replan(true); };
+$('neighbor').onchange = () => { if (part === 'before' && id !== WELCOME) last = $('neighbor').value; else next = $('neighbor').value; replan(true); };
 $('time').oninput = () => { play(false); seek(Number($('time').value)); };
 $('play').onclick = () => play(!playing);
-$('tour').onclick = () => { if (touring) return play(false); part = 'before'; choose(rotation[0], { keep: true }); touring = true; play(true); };
+$('tour').onclick = () => { if (touring) return play(false); part = 'before'; choose(breaks[0], { keep: true }); touring = true; play(true); };
 $('save').onclick = () => save();
 $('revert').onclick = async () => { if (!confirm('Go back to the saved file? Your unsaved changes will be lost.')) return; localStorage.removeItem(DRAFT); await load({ draft: false }); choose(id); drawState(); };
 addEventListener('keydown', event => { if ((event.ctrlKey || event.metaKey) && event.key === 's') { event.preventDefault(); void save(); } });

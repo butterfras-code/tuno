@@ -38,8 +38,10 @@ function after(name: string, ms: number, act: () => void) { stopTimer(name); tim
 function stopTimer(name: string) { clearTimeout(timers.get(name)); timers.delete(name); }
 
 // ── Playing ──
-/** Announcers introduce the next one when nobody chose it. Some editions have none. */
+/** Announcers introduce every demonstration that starts. Some editions have none, and neither has a slow lesson. */
 const hosts = interlude(stage, { rate: () => speed, said: () => raise() });
+const introduces = (journey: Journey) => mode !== 'howto' && hosts.knows(journey.id);
+let opened = false;
 function tell(slot: Slot | undefined, message: ToFrame) { slot?.frame.contentWindow?.postMessage(message, '*'); }
 function drop(slot: Slot | undefined) { slot?.frame.remove(); }
 
@@ -47,7 +49,7 @@ function cue(journey: Journey, { variant, chosen = false }: { variant?: Variant;
   drop(coming);
   coming = undefined;
   $('fallback').hidden = true;
-  if (document.hidden) { waiting = { journey, ...(variant ? { variant } : {}) }; return; }
+  if (document.hidden) { waiting = { journey, ...(variant ? { variant } : {}), begun: false }; return; }
   const count = plays.get(journey.id) ?? 0;
   const pick = variant ?? variantFor(journey, count);
   if (!variant) plays.set(journey.id, count + 1);
@@ -114,7 +116,7 @@ function giveUp() {
   if (mode === 'showcase') after('again', AGAIN, restart);
   sync();
 }
-function restart() { failures = 0; between = true; cue(playlist(mode)[0]!); if (coming) arrive(coming); }
+function restart() { failures = 0; between = true; cue(playlist(mode)[0]!); start(); }
 function clear() {
   for (const name of ['load', 'patience', 'settle', 'results', 'again', 'said']) stopTimer(name);
   hosts.close();
@@ -124,7 +126,7 @@ function clear() {
   say();
 }
 
-/** Chosen by the viewer, so it plays even if the last one was paused. */
+/** Chosen by the viewer, so it plays even if the last one was paused. With a variant it is the same one again, which needs no introduction. */
 function select(journey: Journey, variant?: Variant) {
   failures = 0;
   for (const name of ['again', 'results', 'settle']) stopTimer(name);
@@ -138,10 +140,11 @@ function select(journey: Journey, variant?: Variant) {
   cue(journey, { ...(variant ? { variant } : {}), chosen: true });
   show(journey);
   address({ journey, ...(variant ? { variant } : {}) });
+  if (!variant) start();
 }
 function step(by: 1 | -1) {
   // They are talking about the next one, so going on means going there.
-  if (hosts.on && by === 1) { if (paused) setPaused(false); hosts.skip(); }
+  if (hosts.talking && by === 1) { if (paused) setPaused(false); hosts.skip(); }
   else select(neighbor(playlist(mode), shownJourney, by));
 }
 
@@ -182,7 +185,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     stopTimer('patience');
     failures = 0;
     slot.state = 'finished';
-    const next = neighbor(playlist(mode), slot.journey, 1), introduced = !coming && mode !== 'howto' && hosts.knows(next.id);
+    const next = neighbor(playlist(mode), slot.journey, 1), introduced = !coming && introduces(next);
     const rest = slot.journey.interstitial ? 0 : (introduced ? SIGN_OFF : RESULTS) / speed;
     resultsUntil = performance.now() + rest;
     if (!coming) cue(next);
@@ -197,8 +200,22 @@ function introduce(slot: Slot) {
   between = false;
   say();
   show(slot.journey);
-  hosts.open(slot.journey, live?.state === 'finished' ? live.journey.id : undefined);
+  const last = live;
+  if (slot.chosen) {
+    // Nobody goes back to the one that was left, so it goes as soon as they cover it.
+    live = undefined;
+    setTimeout(() => drop(last), 260);
+    // The controls that it was chosen with would lie over the banner.
+    until = 0;
+  }
+  hosts.open(slot.journey, { ...(live?.state === 'finished' ? { last: live.journey.id } : {}), ...(opened ? {} : { opening: isLocked ? 'locked' : 'free' }) });
+  opened = true;
   sync();
+}
+/** The one on its way is a new one, so it gets its introduction. */
+function start() {
+  if (!coming) return;
+  if (introduces(coming.journey)) introduce(coming); else arrive(coming);
 }
 /** The filmstrip moves on ahead of the demonstration. A character has the screen alone. */
 function arrive(slot: Slot) {
@@ -208,19 +225,20 @@ function arrive(slot: Slot) {
 }
 
 // ── Leaving and coming back ──
-let waiting: { journey: Journey; variant?: Variant } | undefined;
+let waiting: { journey: Journey; variant?: Variant; begun: boolean } | undefined;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     // A hidden page is throttled and may be thrown away, so start this one fresh on return.
     const slot = coming?.chosen || !live || live.state === 'finished' ? coming ?? live : live;
-    if (slot) waiting = { journey: slot.journey, variant: slot.variant };
+    if (slot) waiting = { journey: slot.journey, variant: slot.variant, begun: slot === live };
     if (waiting) clear();
   } else if (waiting) {
-    const { journey, variant } = waiting;
+    const { journey, variant, begun } = waiting;
     waiting = undefined;
     between = true;
     cue(journey, variant ? { variant } : {});
     show(journey);
+    if (!begun) start();
   }
 });
 matchMedia('(orientation: portrait)').addEventListener('change', () => {
@@ -343,7 +361,9 @@ addEventListener('pointermove', event => {
   if (!moved) return;
   awake();
   // Reading the titles takes longer than looking for the controls. A mouse left lying on them does not hold them open.
-  if (event.pointerType === 'mouse') reveal(controls.matches(':hover') ? 10_000 : LOOK);
+  // The announcers' banner is under the controls, so a hand that only leaves the mouse does not cover it for long.
+  const over = controls.matches(':hover');
+  if (event.pointerType === 'mouse') reveal(hosts.on ? over ? LOOK : 1600 : over ? 10_000 : LOOK);
 });
 stage.addEventListener('click', event => {
   if ((event.target as Element).closest('#fallback')) return;
@@ -408,7 +428,7 @@ $('sound').onclick = () => {
   // A silent demonstration has no speakers to turn on, so it starts again with them. So does one still on its way.
   const waiting = coming && !coming.frame.src.includes('sound=on') ? coming : undefined;
   if (live && !live.sound && live.state !== 'finished') select(live.journey, live.variant);
-  else if (waiting && live) cue(waiting.journey, { variant: waiting.variant, chosen: waiting.chosen });
+  else if (waiting && (live || hosts.on)) cue(waiting.journey, { variant: waiting.variant, chosen: waiting.chosen });
   else if (waiting) select(waiting.journey, waiting.variant);
 };
 
@@ -438,7 +458,7 @@ function openBrowse() {
 $('all').onclick = openBrowse;
 $('close').onclick = () => browse.close();
 browse.onclick = event => { if (event.target === browse) browse.close(); };
-browse.onclose = () => { if (wasPlaying && paused) setPaused(false); wasPlaying = false; reveal(); };
+browse.onclose = () => { if (wasPlaying && paused) setPaused(false); wasPlaying = false; if (hosts.on) sync(); else reveal(); };
 for (const button of browse.querySelectorAll<HTMLElement>('[data-mode]')) button.onclick = () => {
   mode = button.dataset.mode as Mode;
   fillFilm();
@@ -477,6 +497,7 @@ $('shelves').append(...shelves(catalog, true));
 fillFilm();
 cue(shownJourney, asked.variant ? { variant: asked.variant } : {});
 show(shownJourney);
+start();
 sync();
 awake();
 // Explore without a destination starts with the shelves.

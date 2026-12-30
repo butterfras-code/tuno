@@ -1,4 +1,15 @@
 {
+  "welcome": {
+    "title": "tUno plays itself",
+    "about": "Sit back and watch, or move the mouse or tap to take the controls.",
+    "locked": "Sit back and watch. These are the real apps, running by themselves.",
+    "turns": [
+      { "who": "steph", "says": "Welcome to Watch! tUno plays itself!" },
+      { "who": "carl", "says": "An app that practices for me? At last.", "mood": "cheer" },
+      { "who": "steph", "says": "That’s not how it works, Carl." },
+      { "who": "carl", "says": "Then wake me when the dogs lose.", "mood": "dry" }
+    ]
+  },
   "yard-guard": {
     "about": "A note-reading game. Right answers feed the dogs guarding the yard.",
     "takes": [

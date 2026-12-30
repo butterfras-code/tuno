@@ -1,13 +1,19 @@
 import { announcers } from '../official/watch/booth/announcers.ts';
 import { getTheme } from '../shared/theme/state.ts';
 
+export interface Before {
+  /** The one that just played to its end. */
+  last?: string;
+  /** Watch opens with this one. Its controls may be locked. */
+  opening?: 'free' | 'locked';
+}
 /** An edition's own hosts. They draw a moment that they are given and keep no time themselves. */
 export interface Announcers {
   node: HTMLElement;
   /** They have something to say about this journey. */
   knows(id: string): boolean;
-  /** What they will say between the one that just ended and this one, and how long it takes. */
-  announce(next: { id: string; title: string }, last?: string): number;
+  /** What they will say before this one, and how long it takes. */
+  announce(next: { id: string; title: string }, before: Before): number;
   /** True once everything has been said. */
   draw(time: number, how: { still: boolean; theme: string }): boolean;
 }
@@ -18,7 +24,7 @@ const FASTEST = 1.5;
 const SWAY = 4000;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** The hosts between two demonstrations. The next one loads behind them, and they stay until it is there. */
+/** The hosts before a demonstration. The next one loads behind them, and they stay until it is there. */
 export function interlude(stage: HTMLElement, { rate, said }: { rate: () => number; said: () => void }) {
   let hosts: Announcers | undefined, request = 0, time = 0, length = 0, last = 0, held = false, talking = false, on = false;
   const known = (id: string) => Boolean(announcers && (hosts ??= announcers()).knows(id));
@@ -47,9 +53,9 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
     get on() { return on; },
     /** They have not finished, so nothing may take their place. */
     get talking() { return talking; },
-    open(next: { id: string; title: string }, previous?: string) {
+    open(next: { id: string; title: string }, before: Before) {
       if (!known(next.id)) return;
-      length = hosts!.announce(next, previous);
+      length = hosts!.announce(next, before);
       time = 0; talking = on = true;
       hosts!.draw(0, { still: calm.matches, theme: getTheme() });
       hosts!.node.id = 'interlude';

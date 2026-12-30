@@ -16,6 +16,7 @@ button:disabled { opacity: .5; cursor: default; }
 [aria-pressed=true] { background: var(--pine); color: var(--cream); border-color: var(--pine); }
 button[aria-pressed=true]:hover { background-color: #26614f; }
 input[type=range] { accent-color: var(--pine); }
+[hidden] { display: none !important; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .seg { display: flex; flex-wrap: wrap; gap: 3px; }
 .hint { color: var(--quiet); font-weight: 600; }

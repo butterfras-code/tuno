@@ -37,7 +37,7 @@ The [companion](../../src/official/shared/ui/squirrel-performer.ts) samples inte
 
 ## Down with Dogs
 
-The [booth](../../src/official/watch/booth/scene.ts) has the breaks in [Watch](../watch.md#between-demonstrations), where `npm run commentary` edits what they say. To use it elsewhere, create `makeBooth()` once, mount its `node` between activities and call `draw(moment, elapsedMs, { family, still })`. A moment says who speaks, the line, the mood and what the banner announces, if anything. Remove the node on interruption or completion. The host owns navigation, the clock and cancellation.
+The [booth](../../src/official/watch/booth/scene.ts) has the breaks in [Watch](../watch.md#the-announcers), where `npm run commentary` edits what they say. To use it elsewhere, create `makeBooth()` once, mount its `node` between activities and call `draw(moment, elapsedMs, { family, still })`. A moment says who speaks, the line, the mood and what the banner announces, if anything. Remove the node on interruption or completion. The host owns navigation, the clock and cancellation.
 
 The Workshop's [eight introductions](../../src/official/watch/booth/cues.ts) work out their moments with `cueAt(id, elapsedMs)`. The first line appears at 240 ms, the second at 2380 ms, the bubble clears at 4900 ms and `done` follows at 5230 ms. They are silent and leave active play unobstructed. The Workshop demonstrates the handoff on its own.
 
