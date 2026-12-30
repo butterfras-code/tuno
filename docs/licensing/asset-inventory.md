@@ -341,7 +341,7 @@ Justin requested current-family artwork for inactive practice tools. Codex drew 
 
 The maintainer chose the blue and orange plaid bow in a supplied Joytale product screenshot and requested a whipping tail, alternating paws starting on screen left with a satisfied expression, a head and shoulder accent and a sardine for the regular toast. Codex drew [the bow](../../src/official/shared/ui/ollie/collar.js) as tapered checks, adapted the existing Classic fish into [a sardine](../../src/official/shared/ui/ollie/sardine.ts) and animated the existing rigs. The retail image was a visual reference only. It is outside the repository and rights to it are unknown. The existing project grant is unchanged. Separate rights in the AI-assisted work are unverified.
 
-The maintainer identified the inverted forehead marking in a screenshot of Classic Ollie. Codex redrew the project’s tabby stripes as an upright M across the character poses, tuner and tiger. No outside artwork was added.
+The maintainer identified the inverted forehead marking in a screenshot of Classic Ollie. Codex redrew the project’s tabby stripes as an upright M across the character poses, tuner and tiger. The maintainer also asked for a slimmer band and a small O tag below the bow. Codex adapted the original cream tag and drew its ring under the knot. No outside artwork was added.
 
 ### Ollie's daydream
 

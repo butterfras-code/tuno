@@ -18,7 +18,7 @@
 
 ## His collar
 
-He wears a blue and orange plaid bow tie. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
+He wears a slim blue collar with a blue and orange plaid bow tie. A little cream O tag hangs from the knot. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
 
 His regular toast uses the same [sardine](../../src/official/shared/ui/ollie/sardine.ts) as his other catches in both looks.
 

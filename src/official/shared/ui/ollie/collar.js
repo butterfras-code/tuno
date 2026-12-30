@@ -10,27 +10,34 @@ export function bow(x, y, scale, angle = -6) {
     <path d="M23 -10L39 -13L40 -5L24 -3Z" fill="#aa4429"/>
     <path d="M16 -13Q20 0 16 14M42 -22Q48 -2 42 21M10 -9L46 -17" fill="none" stroke="${LIGHT}" stroke-width="1.6" opacity=".86"/>
     <path d="M7 8Q16 4 35 5Q19 7 11 12Z" fill="#172e42" opacity=".8"/>`;
-  return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">
+  return `<g transform="translate(${x} ${y}) scale(${scale})">
+    <g fill="none" stroke="#43251f" stroke-width="2.6">
+      <ellipse cx="0" cy="13" rx="3.2" ry="6"/>
+      <circle cx="0" cy="29" r="12.5" fill="#fff1cf"/>
+      <ellipse cx="0" cy="29" rx="4.6" ry="6.4" stroke="${DEEP}" stroke-width="3"/>
+    </g>
+    <g transform="rotate(${angle}) scale(.94 .77)">
     ${wing}<g transform="scale(-1 1)">${wing}</g>
     <path d="M-9 -12Q0 -14 9 -12Q12 0 9 12Q0 14 -9 12Q-12 0 -9 -12Z" fill="${BLUE}" stroke="#40251f" stroke-width="2.6"/>
     <path d="M-9 -6H9V0H-9Z M-3 -11H2V12H-3Z" fill="#ea7138"/>
     <path d="M-8 7Q0 9 8 7V11Q0 13 -8 11Z" fill="${DEEP}" opacity=".7"/>
+    </g>
   </g>`;
 }
 const looks = {
   Storybook: {
     part: 'Chest', before: '<g id="Storybook-Tail-curl"', ink: '#43251f', line: 2.4,
-    band: 'M133 206C152 235 210 227 242 163C250 167 256 175 257 185C224 246 155 259 132 231C128 224 129 213 133 206Z',
-    shade: 'M130 221C156 249 220 236 254 176C256 179 257 182 257 185C224 246 155 259 132 231C130 228 130 224 130 221Z',
-    light: 'M141 219C162 234 205 228 236 187',
-    asleep: 'M192 186C246 200 252 274 168 297L166 285C236 276 230 210 188 198Z',
+    band: 'M133 209C153 237 211 229 244 166C250 170 253 174 254 180C221 241 155 251 132 225C130 220 130 214 133 209Z',
+    shade: 'M131 220C155 247 218 237 252 176L254 180C221 241 155 251 132 225Z',
+    light: 'M141 221C162 236 205 230 236 189',
+    asleep: 'M191 189C242 202 247 274 168 294L166 287C238 276 233 208 189 196Z',
   },
   Classic: {
     part: 'Throat', before: '<g id="Classic-Head"', ink: '#462217', line: 6,
-    band: 'M126 268C150 298 230 298 286 228C297 233 306 243 309 254C246 322 152 324 131 294C126 286 124 276 126 268Z',
-    shade: 'M127 284C152 312 238 310 305 245C307 248 308 251 309 254C246 322 152 324 131 294C129 291 128 288 127 284Z',
-    light: 'M140 284C164 300 222 297 270 258',
-    asleep: 'M218 176C274 190 286 288 212 318L206 302C262 280 256 204 212 192Z',
+    band: 'M127 272C151 302 232 301 290 232C297 236 302 242 304 248C243 316 152 317 130 289C127 284 126 278 127 272Z',
+    shade: 'M128 283C152 311 240 311 302 243L304 248C243 316 152 317 130 289Z',
+    light: 'M140 286C164 302 222 299 270 260',
+    asleep: 'M217 179C271 193 281 286 211 315L207 305C266 281 259 201 213 189Z',
   },
 };
 export function dress(svg, style) {
@@ -43,7 +50,7 @@ export function dress(svg, style) {
     p('shade', shade, `fill="${DEEP}"`) +
     p('light', light, none(LIGHT, line * 0.7)) +
     p('edge', band, `fill="none" stroke="${ink}" stroke-width="${line}" stroke-linejoin="round"`) +
-    `<g id="${style}-Bow">` + (style === 'Storybook' ? bow(171, 250, 1.08) : bow(184, 318, 1.3)) + '</g>' +
+    `<g id="${style}-Bow">` + (style === 'Storybook' ? bow(171, 242, 1.02) : bow(184, 311, 1.2)) + '</g>' +
     '</g>';
   if (!svg.includes(before)) throw new Error('Nowhere to put his collar: ' + style);
   return svg.replace(before, art + before);

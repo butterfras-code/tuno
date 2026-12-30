@@ -99,8 +99,8 @@ function beast(cat,{u,o=0,lid=0,tilt=0,lift=0,wag=0,puff=0,}){
  const sh=poly(smooth(pt([[178,262],[182,240],[204,226],[246,224],[272,238],[270,268],[200,276]],[[180,252],[186,220],[226,214],[272,226],[280,268],[262,300],[200,300]])));
  const shoulder=P(sh,`url(#ollie-tiger-Body)`)+ink([[242,288],[222,280],[204,288]],[[278,236],[274,268],[250,300]],[7,7,1],[15,12,1],blk)+ink([[262,226],[246,240],[222,254]],[[252,214],[244,240],[224,262]],[4,8,1],[14,12,1],blk);
  // --- his collar, let out as far as it goes
- const band=poly(go('collar',()=>pathOf(cat,'Chest-Collar-band'),()=>smooth([[102,232],[130,282],[186,298],[242,272],[292,204],[308,220],[260,298],[190,327],[118,311],[92,256]])));
- const collar=P(band,BLUE)+edge(band)+bow(f(w(171,180)),f(w(250,330)),w(1.08,1.5));
+ const band=poly(go('collar',()=>pathOf(cat,'Chest-Collar-band'),()=>smooth([[102,232],[130,282],[186,298],[242,272],[292,204],[303,215],[254,289],[189,317],[122,301],[95,248]])));
+ const collar=P(band,BLUE)+edge(band)+bow(f(w(171,180)),f(w(242,318)),w(1.02,1.4));
 
  // --- head
  const Mf=matOf(cat,'Head-Far-ear'),Mn=matOf(cat,'Head-Near-ear');

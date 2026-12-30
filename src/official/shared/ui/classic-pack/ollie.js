@@ -367,15 +367,15 @@ function along(p,far){
 function collar(front,back,q,tilt,tf){
  const down=ramp(q,.45,1),both=(a,b,u=down)=>a.map((v,i)=>mix(v,b[i],u)),s=p=>n(p[0])+' '+n(p[1]);
  const a=front.match(num).slice(0,8).map(Number),z=back.match(num).slice(-8).map(Number),b=[6,7,4,5,2,3,0,1].map(i=>z[i]);
- const A=both(along(a,21),[150,232]),B=both(along(a,34),[148,244]),D=both(along(b,27),[168,176]),C=both(along(b,41),[176,166]);
+ const A=both(along(a,23),[150,234]),B=both(along(a,31),[149,242]),D=both(along(b,29),[169,174]),C=both(along(b,38),[174,168]);
  const w=Math.hypot(C[0]-B[0],C[1]-B[1])||1,ux=(C[0]-B[0])/w,uy=(C[1]-B[1])/w,move=(p,x,y)=>[p[0]+ux*x-uy*y,p[1]+uy*x+ux*y];
  const sag=mix(.27,.52,down)*w,edge=(p,r,y)=>'C'+s(move(both(p,r,.26),0,y))+' '+s(move(both(p,r,.74),0,y))+' '+s(r);
  const [a1,b1,c1,d1]=[move(A,-1,0),move(B,-1,0),move(C,1,0),move(D,1,0)];
  const band='M'+s(a1)+edge(a1,d1,sag)+'Q'+s(move(both(d1,c1,.5),3.5,0))+' '+s(c1)+edge(c1,b1,sag+4*down)+'Q'+s(move(both(b1,a1,.5),-3.5,0))+' '+s(a1)+'Z';
  const la=both(a1,b1,.34),ld=both(d1,c1,.34),l1=move(both(la,ld,.09),0,sag*.25),l2=move(both(la,ld,.86),0,sag*.36);
  const hang=move(both(b1,c1,.36),0,sag*.7+9),x=mix(hang[0],130,down),y=mix(hang[1],212,down);
- return group('collar',tf,'<path d="'+band+'" fill="'+BLUE+'"/><path d="M'+s(l1)+edge(l1,l2,sag*.72)+'" fill="none" stroke="'+LIGHT+'" stroke-width="2.2" opacity="'+n(1-down)+'"/><path d="'+band+'" fill="none" stroke="#432119" stroke-width="3.4"/>'+
-  group('bow',rot(-.35*tilt,x,y-12),bow(n(x),n(y-3),.66)));
+ return group('collar',tf,'<path d="'+band+'" fill="'+BLUE+'"/><path d="M'+s(l1)+edge(l1,l2,sag*.72)+'" fill="none" stroke="'+LIGHT+'" stroke-width="1.5" opacity="'+n(1-down)+'"/><path d="'+band+'" fill="none" stroke="#432119" stroke-width="3.4"/>'+
+  group('bow',rot(-.35*tilt,x,y-12),bow(n(x),n(y-3),.62)));
 
 }
 function hip(q,stretch){
