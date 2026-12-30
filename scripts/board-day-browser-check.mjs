@@ -954,6 +954,30 @@ try {
     await field.press('Enter');
     await button('Rename period 1 (2)').waitFor();
     assert.equal(await open(), 'Period 1');
+    await p.keyboard.press('Escape');
+    // A second quick press on Copy finds the new card's controls under it, and must not end the naming.
+    await p.setViewportSize({ width: 1366, height: 650 });
+    await menu();
+    const landed = [];
+    for (const name of await names()) {
+      await button('Copy ' + name).scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await button('Copy ' + name).boundingBox();
+      const at = [x + width / 2, y + height / 2];
+      await p.mouse.click(...at);
+      await field.waitFor();
+      landed.push(await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.ariaLabel, at));
+      await p.mouse.click(...at);
+      assert(await field.evaluate((n) => n === document.activeElement), name + ' is still being named');
+      const made = await field.inputValue();
+      await field.press('Escape');
+      await click('Delete ' + made);
+      await click('Delete board');
+      await button('Delete ' + made).waitFor({ state: 'detached' });
+    }
+    assert(landed.includes('Save name'), 'a second press landed on Save: ' + landed);
+    await p.keyboard.press('Escape');
+    await p.setViewportSize(size);
+    await menu();
     // One press copies without names, and the new title is ready to type over.
     await click('Copy Period 1');
     assert.equal(await field.inputValue(), 'Period 1 copy');
@@ -972,25 +996,8 @@ try {
     assert(await button('Pick a name').isVisible());
     await switchBoard('Period 1 copy');
     assert(await button('Add names').isVisible());
-    // A second quick press on Copy finds the new card's controls under it, and must not end the naming.
-    await p.setViewportSize({ width: 1366, height: 650 });
     await menu();
-    await p.locator('.recent').evaluate((n) => (n.scrollTop = n.scrollHeight));
-    const spot = await button('Copy period 1 (2)').boundingBox();
-    const press = () => p.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-    await press();
-    await field.waitFor();
-    for (const name of ['Save name', 'Cancel name']) {
-      const { x, y, width, height } = await button(name).boundingBox();
-      await p.mouse.click(x + width / 2, y + height / 2);
-    }
-    await press();
-    assert.equal(await field.evaluate((n) => n === document.activeElement && n.value), 'period 1 (2) copy');
     // Deleting the original takes its names along. The copy keeps the name being typed, and offers nothing more.
-    await p.waitForTimeout(600);
-    await button('Cancel name').click();
-    await click('Delete period 1 (2) copy');
-    await click('Delete board');
     await click('Copy With names');
     await field.fill('Unfinished');
     await click('Delete With names');

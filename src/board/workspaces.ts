@@ -253,9 +253,13 @@ export function workspaces(
     );
   }
   // The new card can arrive under a finger that is already pressing Copy again. That press belongs to the old list.
-  let copiedAt = -Infinity;
-  const again = (e: Event) => {
-    if (!draft?.copy || performance.now() - copiedAt > 500 || (e as MouseEvent).detail === 0) return;
+  let copiedAt = -Infinity,
+    pressed = { x: 0, y: 0 };
+  const again = (e: MouseEvent) => {
+    const { clientX: x, clientY: y, detail } = e;
+    if (!draft?.copy) pressed = { x, y };
+    if (!draft?.copy || !detail || performance.now() - copiedAt > 500 || Math.hypot(x - pressed.x, y - pressed.y) > 24)
+      return;
     e.preventDefault();
     e.stopPropagation();
   };
@@ -440,7 +444,7 @@ export function workspaces(
   const recent = el('div', 'recent');
   recent.role = 'group';
   recent.ariaLabel = 'Recent boards';
-  for (const event of ['mousedown', 'click']) recent.addEventListener(event, again, true);
+  for (const event of ['mousedown', 'click'] as const) menu.addEventListener(event, again, true);
   recent.addEventListener('input', () => (copiedAt = -Infinity));
   let search = input('Find a board', '', titleLimit);
   function filter() {
