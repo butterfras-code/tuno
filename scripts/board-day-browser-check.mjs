@@ -1964,6 +1964,43 @@ try {
       }
       await shot('metronome-' + w + 'x' + h);
     }
+    // Whatever shape Arrange gives the panel, from its minimum up, nothing in it is cut off or scrolls.
+    const cut = await met.evaluate((panel) => {
+      const kept = panel.style.cssText;
+      const at = (selector) => panel.querySelector(selector);
+      const box = (node) => node.getBoundingClientRect();
+      const type = (selector) => parseFloat(getComputedStyle(at(selector)).fontSize);
+      const faults = [];
+      const sizes = [278, 370, 440, 480, 600, 651, 879, 1200, 1500, 1880, 2600].flatMap((w) =>
+        [216, 230, 244, 245, 260, 300, 350, 380, 381, 386, 410, 450, 520, 521, 560, 625, 700, 900].map((h) => [w, h, 1]),
+      );
+      // Arrange shrinks a panel that has less than its minimum, and its header grows to stay usable (windows.ts).
+      for (const zoom of [0.9, 0.75, 0.65, 0.6, 0.45, 0.3])
+        sizes.push(...[278, 480, 940, 1500].map((w) => [w, 230, zoom]), ...[245, 260, 300, 400, 530].map((h) => [278, h, zoom]));
+      for (const [w, h, zoom] of sizes) {
+        panel.style.width = w + 'px';
+        panel.style.height = h + 'px';
+        panel.style.zoom = zoom;
+        panel.style.setProperty('--board-handle', 44 / zoom + 'px');
+        panel.classList.toggle('tiny-tool', zoom < 0.65);
+        const body = at('.widget-body');
+        const face = box(at('.met-face'));
+        const size = w + ' by ' + h + ' at ' + zoom + ': ';
+        if (body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1) faults.push(size + 'scrolls');
+        for (const node of body.querySelectorAll('button, .beat, .tempo-grip')) {
+          if (!node.checkVisibility()) continue;
+          const r = box(node);
+          const room = node.closest('.met-face') ? face : box(body);
+          if (r.top < room.top - 1 || r.bottom > room.bottom + 1 || r.left < room.left - 1 || r.right > room.right + 1)
+            faults.push(size + (node.ariaLabel || node.textContent || node.className) + ' is cut off');
+        }
+        if (type('.bpm input') <= type('[data-by="1"]')) faults.push(size + 'the number is not the largest');
+      }
+      panel.style.cssText = kept;
+      panel.classList.remove('tiny-tool');
+      return faults;
+    });
+    assert.deepEqual(cut, []);
     await p.setViewportSize(size);
     // Accents are saved with the board.
     await p.waitForTimeout(400);
