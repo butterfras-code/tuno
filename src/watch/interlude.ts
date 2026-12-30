@@ -24,7 +24,8 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
   const rounds = new Map<string, number>();
   const known = (id: string) => Boolean(announcers && (hosts ??= announcers()).knows(id));
   function tick(now: number) {
-    time += Math.min(100, now - last) * PACE * Math.min(FASTEST, rate());
+    // Their lines keep to real time on a slow computer. A longer gap than this is a computer that slept.
+    time += Math.min(250, now - last) * PACE * Math.min(FASTEST, rate());
     last = now;
     const done = hosts!.draw(time, { still: calm.matches, theme: getTheme() });
     request = requestAnimationFrame(tick);

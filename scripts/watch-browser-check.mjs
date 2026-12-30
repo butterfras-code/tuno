@@ -55,6 +55,12 @@ async function viewer(browser, options = usual, { expectErrors = false } = {}) {
       // Hold the picture exactly where it is when a comparison asks for it.
       if (window.holdAt === event.data.milestone && window.holdAt) document.querySelector('#play').click();
     });
+    // Every line the announcers give, as it appears. On a busy computer a short one can pass between two looks from outside.
+    window.announced = [];
+    new MutationObserver(() => {
+      const booth = document.querySelector('#interlude'), speaker = booth?.querySelector('.broadcast-line')?.dataset.speaker;
+      if (speaker && speaker !== window.announced.at(-1)?.speaker) window.announced.push({ speaker, title: booth.querySelector('strong')?.textContent, away: document.body.classList.contains('away') });
+    }).observe(document, { subtree: true, childList: true, attributeFilter: ['data-speaker'] });
   });
   return { context, page, errors, requests, async close() { if (!expectErrors) assert.deepEqual(errors, []); await context.close(); } };
 }
@@ -149,12 +155,13 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   const next = neighbor(list, journey, 1);
   if (!community) {
     // The announcers have the screen alone, say which one comes next and leave when it is there.
-    await page.locator('#interlude .broadcast-line[data-speaker=carl]').waitFor({ timeout: 12_000 });
-    assert.equal(await page.locator('#interlude strong').textContent(), next.title);
-    assert.ok(await away(page), 'No controls over the announcers');
+    await page.waitForFunction(() => window.announced.some(item => item.speaker === 'carl'), null, { timeout: 30_000 });
+    const { title, away } = await page.evaluate(() => window.announced.find(item => item.speaker === 'carl'));
+    assert.equal(title, next.title);
+    assert.ok(away, 'No controls over the announcers');
   }
   await onScreen(page, next.id, 20_000);
-  await page.locator('#interlude').waitFor({ state: 'detached' });
+  await page.locator('#interlude').waitFor({ state: 'detached', timeout: 20_000 });
   if (!next.interstitial) await settles(page, false, 1000);
   assert.equal(await marked(page), next.id);
   assert.equal(await page.locator('iframe').count(), 1);
@@ -173,7 +180,7 @@ const onAir = page => {
   const booth = page.locator('#interlude');
   return {
     booth,
-    said: who => booth.locator(`.broadcast-line[data-speaker=${who}]`).waitFor({ timeout: 12_000 }),
+    said: who => booth.locator(`.broadcast-line[data-speaker=${who}]`).waitFor({ timeout: 30_000 }),
     from: async id => { await page.goto(`${home}?mode=showcase&journey=${id}&speed=2`); await booth.waitFor({ timeout: 40_000 }); },
   };
 };
