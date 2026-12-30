@@ -1,6 +1,12 @@
 // A 320 × 204 illustration stage. Nest the original paths so every download
 // is independent, including when the image is rendered offline in an <img>.
 import type { ThemeId } from '../../shared/theme/registry.ts';
+import type { Buddy } from '../../shared/theme/buddy.ts';
+import { homeBuddy } from '../shared/ui/home-buddy.ts';
+import { drummers } from '../shared/ui/storybook/drummers.ts';
+import { classicDrummer } from '../shared/ui/squirrel-roles.ts';
+import { snare, stick } from '../shared/ui/snare.ts';
+import display from '../assets/character/show-tail.svg' with { type: 'text' };
 import { dog, repeat, ink } from '../shared/ui/drummer.ts';
 import { cardDrum, cardGames, cardNotes, cardTune, resources } from '../shared/ui/uno/story/stills.js';
 import sitting from '../assets/character/classic/sit.svg' with { type: 'text' };
@@ -71,15 +77,44 @@ function skyDetails(theme: ThemeId, index: number) {
     `<circle cx="${(i * 59 + 17 * index) % 320}" cy="${(i * i * 13 + 7 * i) % 129}" r="${i % 3 + .6}" opacity=".85"/>`
   )}</g><path d="M0 138Q83 116 174 138T320 130" fill="none" stroke="#fffaf0" stroke-width="7"/>`;
 }
-function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,compact:boolean,theme:ThemeId){
+// Place the buddies behind the instruments, leaving room for both squirrels.
+function companion(id: Buddy, area: Scene[0], flat: boolean) {
+  switch (area) {
+    case 'tune':
+    case 'notes': {
+      const prop = area === 'tune' ? dial : music;
+      const friend = id === 'Squirrels' ? homeBuddy(id, 137, -18, 181, 202)
+        : id === 'Trooper' && !flat ? homeBuddy(id, 118, -20, 208, 216)
+        : homeBuddy(id, 143, 6, 174, 180);
+      return friend + prop;
+    }
+    case 'rhythm': {
+      const draw = flat ? (id === 'Squirrels' ? classicDrummer : undefined) : drummers[id];
+      if (draw) return dog(draw({ left: .93, right: 0 }), 44, 2, 232, 196);
+      // Rest the sticks across the snare for seated portraits.
+      return homeBuddy(id, 52, -2, 216, 190) +
+        `<g transform="translate(16 11) scale(.9)">${snare}${stick(137,124,10)}${stick(178,124,169)}</g>`;
+    }
+    case 'arcade':
+      return homeBuddy(id, 54, id === 'Squirrels' ? -28 : 0, 212, 180) +
+        `<g transform="translate(160 151) rotate(-8) scale(.83)">${pad}</g>` + glints;
+  }
+}
+
+const svgUrl = (svg: string) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+function scene([area,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,compact:boolean,theme:ThemeId,id:Buddy){
+ if(theme==='classic') {
+   if(id==='Uno') return classic[area];
+   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 204" stroke-linecap="round" stroke-linejoin="round">${companion(id, area, true)}</svg>`);
+ }
  if(theme==='under'){
    sky='#1b3347';light='#91bdb2';mid='#315e61';near='#193942';
  }else if(theme==='wonderland'){
    sky='#8eb9d2';light='#fff0d2';mid='#79a6a0';near='#25554e';
  }
  const sun=80+index*41;
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${compact?-58:0} 320 ${compact?320:204}" width="320" height="${compact?320:204}" stroke-linejoin="round" stroke-linecap="round" role="img">
- <title>${title}</title>
+ return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${compact?-58:0} 320 ${compact?320:204}" width="320" height="${compact?320:204}" stroke-linejoin="round" stroke-linecap="round" role="img">
+ <title>${id==='Uno'?title:id + ' · ' + area}</title>
  <defs>
   <linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset=".87" stop-color="${light}"/></linearGradient>
   <linearGradient id="floor" x2=".2" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${mid}"/></linearGradient>
@@ -96,7 +131,7 @@ function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,comp
  ${compact?`<path fill="${mid}" d="M0 204H320V262H0Z"/><path fill="${light}" opacity=".34" d="M0 204H320V240Q158 199 0 240Z"/><path fill="${near}" d="M0 198Q110 253 136 247Q260 229 320 197V262H0Z"/>`:''}
  ${skyDetails(theme,index)}
  <ellipse cx="160" cy="176" rx="135" ry="12" fill="${near}" opacity=".2"/>
- ${index<2?prop+dog(pose,...box):dog(pose,...box)+prop}
+ ${id !== 'Uno' ? companion(id, area, false) : index < 2 ? prop + dog(pose,...box) : dog(pose,...box) + prop}
  ${[false,true].map(mirror=>`<g transform="${mirror?'translate(320) scale(-1 1)':''}">
  <path d="M0 203V141Q20 149 20 172Q34 154 52 165L36 188Q67 178 79 204Z" fill="${mid}"/>
  <path d="M0 213V162Q18 171 21 194Q38 169 52 176L34 202Q69 187 94 205Z" fill="${near}"/>
@@ -106,10 +141,10 @@ function scene([,title,pose,box,prop,sky,light,mid,near]:Scene,index:number,comp
  <path d="M-12-55Q-9 21 3 32Z" fill="${near}"/>
  </g>`).join('')}</g>`).join('')}
  ${[[index<2?137:96,25],[268,47],[283,31],[31,94],[294,155],[55,189],[267,192]].map(([x,y],j)=>`<path transform="translate(${x} ${y}) scale(${j%2?1:.62})" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" fill="#fff8ce"/>`).join('')}
- </svg>`;
+ </svg>`);
 }
 export const illustrations=studies.map((study,index)=>({
- id:study[0],source:(compact:boolean,theme:ThemeId)=>theme==='classic' ? classic[study[0]] : 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(scene(study,index,compact,theme))
+ id:study[0],source:(compact:boolean,theme:ThemeId,id:Buddy='Uno')=>scene(study,index,compact,theme,id)
 }));
 
 // Slide one corner under the muzzle, leaving the collar, blaze and paws visible.
@@ -127,7 +162,17 @@ const score = `<g id="sheet-music" stroke="#372536" stroke-width="3" stroke-line
     <path d="M-60 60V32L-34 24V51H-38V32L-56 38V60ZM-17 61V30H-13V61Z"/>
   </g>
 </g>`;
-export function resourceArt(theme: ThemeId) {
+export function homeDisplay(id: Buddy, original: string) {
+  if (id === 'Uno') return original;
+  const frame = display.slice(0, display.indexOf('<g id="shoulders"')).replace('Uno', id);
+  return svgUrl(`${frame}<clipPath id="screen"><rect width="320" height="216"/></clipPath>
+    <g clip-path="url(#screen)">${homeBuddy(id, 36, 3, 248, 250, true)}</g></svg>`);
+}
+
+export function resourceArt(theme: ThemeId, id: Buddy = 'Uno') {
+  if (id !== 'Uno') return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
+    ${homeBuddy(id, 15, id === 'Squirrels' ? -34 : 0, 290, 300)}
+    <g transform="translate(213 196) rotate(-10) scale(1.03)">${score}</g></svg>`);
   if (theme !== 'classic') return 'data:image/svg+xml,' + encodeURIComponent(resources(score));
   // Classic draws the forelegs last. Layer them behind the head for this pose.
   const pose = sitting.replace(/(    <g id="head"[\s\S]*?)(    <g id="forelegs"[\s\S]*?\n    <\/g>)/, '$2$1');

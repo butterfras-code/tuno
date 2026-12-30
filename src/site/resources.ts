@@ -1,7 +1,9 @@
 import { community, names } from '../shared/brand/names.ts';
 import { displayArt, displayLink } from '../shared/ui/display-link.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
-import { resourceArt } from '../official/site/scenes.ts';
+import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
+import { onUnmount } from '../shared/ui/unmount.ts';
+import { homeDisplay, resourceArt } from '../official/site/scenes.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { getTheme, subscribeTheme } from '../shared/theme/state.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
@@ -31,11 +33,13 @@ function link(href: string, label: string, style: string) {
   return a;
 }
 
-function illustration() {
+function illustration(personal = false) {
   const image = el('img', 'resource-uno');
   image.alt = '';
-  image.src = resourceArt(getTheme());
-  subscribeTheme(theme => { image.src = resourceArt(theme); });
+  const update = () => { image.src = resourceArt(getTheme(), personal ? getBuddy() : 'Uno'); };
+  update();
+  onUnmount(image, subscribeTheme(update));
+  if (personal) onUnmount(image, subscribeBuddy(update));
   return image;
 }
 
@@ -53,7 +57,16 @@ const destinations = [
 function destinationLinks(compact: boolean) {
   const nav = el('nav', compact ? 'resource-shortcuts' : 'launcher-cards resource-grid');
   nav.ariaLabel = 'Teaching tools and printables';
-  if (compact) nav.append(displayLink('resource-shortcut'));
+  if (compact) {
+    const link = displayLink('resource-shortcut');
+    const image = link.querySelector('img')!;
+    const original = image.src;
+    const update = () => { image.src = homeDisplay(getBuddy(), original); };
+    update();
+    onUnmount(image, subscribeTheme(update));
+    onUnmount(image, subscribeBuddy(update));
+    nav.append(link);
+  }
   else {
     const display = link('/board/', '', 'launcher-card display-card');
     const title = el('h2', '', names.board);
@@ -64,7 +77,7 @@ function destinationLinks(compact: boolean) {
   }
   for (const { badge, title, description, href } of destinations) {
     const card = link(href, '', compact ? 'resource-shortcut' : 'launcher-card');
-    card.append(createArcadeArtwork(badge), el(compact ? 'span' : 'h2', '', title));
+    card.append(createArcadeArtwork(badge, compact), el(compact ? 'span' : 'h2', '', title));
     if (!compact) card.append(el('p', '', description));
     nav.append(card);
   }
@@ -78,7 +91,7 @@ export function resourceCard() {
   copy.append(el('h2', '', 'Teacher Resources'), el('span', 'browse', 'Browse all →'));
   const arrow = el('span', 'resource-chevron', '›');
   arrow.ariaHidden = 'true';
-  home.append(illustration(), copy, arrow);
+  home.append(illustration(true), copy, arrow);
   row.append(home, destinationLinks(true));
   return row;
 }

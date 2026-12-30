@@ -23,6 +23,46 @@ try {
   context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
+  // Compare pixels, since SVG ids can change between mounts of the same pose.
+  const homeArt = () => page.locator('.story img, .resource-card img').evaluateAll(async images =>
+    Promise.all(images.map(async image => {
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 48;
+      canvas.getContext('2d').drawImage(image, 0, 0, 48, 48);
+      return canvas.toDataURL();
+    })));
+  await page.goto(url('/'));
+  for (const theme of ['sunny', 'classic']) {
+    await page.locator('.theme-toggle').click();
+    await page.locator('[data-choice='+theme+']').click();
+    const uno = await homeArt();
+    assert.equal(uno.length, 10);
+    for (const id of ids.slice(1)) {
+      await pick(page, id);
+      const chosen = await homeArt();
+      assert.equal(chosen.length, uno.length);
+      chosen.forEach((image, i) => assert(image !== uno[i], theme+' '+id+' home image '+i+' still shows Uno'));
+    }
+    await pick(page, 'Uno');
+    assert.deepEqual(await homeArt(), uno);
+  }
+  await pick(page, 'Squirrels');
+  const saved = await homeArt();
+  await page.reload();
+  assert.deepEqual(await homeArt(), saved);
+  await page.locator('.story[href="/notes/"]').click();
+  await page.locator('.shell-home').click();
+  assert.deepEqual(await homeArt(), saved);
+  for (const {id, viewport} of viewportProfiles) {
+    await page.setViewportSize(viewport);
+    await reviewScreenshot(page, {path:out+'/home-'+id+'.png', fullPage:true});
+  }
+  await page.setViewportSize({width:1366,height:650});
+  await pick(page, 'Uno');
+  await page.locator('.theme-toggle').click();
+  await page.locator('.appearance-picker input[type=checkbox]').check();
+  await page.keyboard.press('Escape');
   await page.goto(url('/notes/'));
   const toggle = page.locator('.theme-toggle');
   const group = page.locator('.buddy-picker');

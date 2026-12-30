@@ -6,6 +6,7 @@ import './styles.css';
 import './yard.css';
 import './classic.css';
 import { mountColoring, mountHub, resourceCard } from './resources.ts';
+import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
 import { illustrations } from '../official/site/scenes.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
@@ -89,10 +90,12 @@ if (arcade) {
   ] as const;
   illustrations.forEach((scene,i)=>{
     const image=el('img'); image.alt='';
-    const update=()=>{image.src=scene.source(compact.matches, getTheme())};
+    const update=()=>{image.src=scene.source(compact.matches, getTheme(), getBuddy())};
     update();
     compact.addEventListener('change',update);
-    subscribeTheme(update);
+    onUnmount(image, subscribeTheme(update));
+    onUnmount(image, subscribeBuddy(update));
+    onUnmount(image, () => compact.removeEventListener('change',update));
     const [name,subtitle]=labels[i]!;
     cards.append(launcherCard(name,subtitle,'/'+scene.id+'/',image));
   });
