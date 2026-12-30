@@ -54,7 +54,7 @@ export function windows(
   let big: Item | undefined;
   let stacked = false,
     snap = true,
-    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; auto?: true }>; hidden: Set<Item> }) | undefined;
+    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; auto?: true; compact?: true }>; hidden: Set<Item> }) | undefined;
   let scroll = 0;
   const vertical = el('div', 'guide vertical'),
     horizontal = el('div', 'guide horizontal');
@@ -69,12 +69,21 @@ export function windows(
   function position(item: Item, r: Rect) {
     shown.set(item, r);
     const { x, y, w, h } = r;
-    Object.assign(views.get(item)!.frame.style, {
-      left: x + 'px',
-      top: y + 'px',
-      width: w + 'px',
-      height: h + 'px',
+    const frame = views.get(item)!.frame;
+    const t = tools[item.data.kind];
+    // Keep the live view mounted at a usable internal size, even in a tiny overview.
+    const zoom = item.compact && !big ? Math.max(0.05, Math.min(1, w / t.minW, h / Math.max(t.minH, 230))) : 1;
+    Object.assign(frame.style, {
+      zoom: zoom === 1 ? '' : String(zoom),
+      left: x / zoom + 'px', top: y / zoom + 'px',
+      width: w / zoom + 'px', height: h / zoom + 'px',
     });
+    const preview = zoom < 0.8;
+    frame.classList.toggle('tiny-tool', preview);
+    for (const child of frame.querySelectorAll<HTMLElement>(':scope > .widget-head, :scope > .widget-body, :scope > .widget-editor'))
+      child.inert = preview;
+    frame.querySelector<HTMLButtonElement>('.open-tiny')!.hidden = !preview;
+    frame.style.setProperty('--board-handle', 44 / zoom + 'px');
   }
   const visible = () => board.items.filter((item) => !item.hidden);
   function sync() {
@@ -123,11 +132,11 @@ export function windows(
   }
   function arrangeNow() {
     if (board.locked || !visible().length) return;
-    arrangeBoard(area, board, ({ boxes, cast, spots }) => {
+    arrangeBoard(area, board, ({ boxes, cast, spots, compact }) => {
       if (big) expand();
       cancelDrag?.();
       previous = {
-        items: new Map(visible().map(i => [i, { box: i.box, auto: i.auto }])),
+        items: new Map(visible().map(i => [i, { box: i.box, auto: i.auto, compact: i.compact }])),
         hidden: new Set(),
         cast: board.cast,
         spots: board.spots,
@@ -142,6 +151,8 @@ export function windows(
           item.hidden = true;
           continue;
         }
+        if (compact) item.compact = true;
+        else delete item.compact;
         item.box = box;
         delete item.auto;
       }
@@ -159,6 +170,8 @@ export function windows(
     else delete board.spots;
     for (const [item, saved] of previous.items) {
       if (previous.hidden.has(item)) delete item.hidden;
+      if (saved.compact) item.compact = true;
+      else delete item.compact;
       item.box = saved.box;
       if (saved.auto) item.auto = true;
       else delete item.auto;
@@ -240,7 +253,7 @@ export function windows(
     b.replaceWith(next);
     reflow();
     if (!big) area.scrollTop = scroll;
-    next.focus({ preventScroll: true });
+    (frame.querySelector<HTMLButtonElement>('.open-tiny:not([hidden])') ?? next).focus({ preventScroll: true });
     if (!big && target === visiting) {
       visiting = undefined;
       // A clock that only came for the view leaves with it, unless it now has an alarm to keep.
@@ -286,7 +299,7 @@ export function windows(
     const blocked = () => board.locked || big || stacked;
     const raw = (r: Rect, dx: number, dy: number, W: number, H: number) =>
       resize
-        ? { ...r, w: clamp(r.w + dx, t.minW, W - r.x), h: clamp(r.h + dy, t.minH, H - r.y) }
+        ? { ...r, w: clamp(r.w + dx, Math.min(r.w, t.minW), W - r.x), h: clamp(r.h + dy, Math.min(r.h, t.minH), H - r.y) }
         : { ...r, x: clamp(r.x + dx, 0, W - r.w), y: clamp(r.y + dy, 0, H - r.h) };
     function commit(r: Rect, W: number, H: number) {
       item.box = relative(r, W, H);
@@ -308,8 +321,8 @@ export function windows(
         [...shown.values()].filter((r) => r !== start),
         W,
         H,
-        t.minW,
-        t.minH,
+        Math.min(start.w, t.minW),
+        Math.min(start.h, t.minH),
         resize,
       );
       const touch = e.pointerType !== 'mouse';
@@ -417,7 +430,10 @@ export function windows(
     });
     close.classList.add('remove');
     head.append(move, controls, max, close);
-    frame.append(head, body, resize);
+    const open = sym('Enlarge ' + t.name, 'expand', () => expand(item));
+    open.classList.add('open-tiny');
+    open.hidden = true;
+    frame.append(head, body, open, resize);
     // A browser may suppress the next compatibility click immediately after
     // a touch resize. Recognize a stationary transport tap on release, while
     // allowing a swipe across the same button to scroll the reading view.

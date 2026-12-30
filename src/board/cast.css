@@ -96,3 +96,24 @@
   .keep-list :is(img, svg) { width: 20px; height: 20px; }
   .busy-board h2 { font-size: 21px; }
 }
+
+/* Tiny live previews open as a whole. The resize corner stays a full-size target. */
+.board .tiny-tool .open-tiny {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  align-items: start;
+  justify-content: end;
+  background: transparent;
+  cursor: zoom-in;
+}
+.tiny-tool .open-tiny:focus-visible { outline-offset: -4px; }
+.board .tiny-tool .widget-head { opacity: 0; }
+.board .tiny-tool .resize {
+  width: var(--board-handle);
+  height: var(--board-handle);
+}
+.board-dialog.busy-board .b-row > .ui-control { white-space: normal; }
+.busy-board strong { font-size: 14px; }
+.busy-board .keep-all { font-weight: 850; }
