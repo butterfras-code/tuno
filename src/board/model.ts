@@ -14,6 +14,7 @@ import {
   type Meter,
 } from '../music/tool-options.ts';
 import { validTicketPart, type TicketPart } from './ticket-parts.ts';
+import { maxText, validFormat, type Format } from './rich-text.ts';
 import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
@@ -73,6 +74,8 @@ export type Content =
       italic: boolean;
       align: 'left' | 'center' | 'right';
       size: number;
+      /** Written only when parts of the message differ. `text` always holds the plain words. */
+      format?: Format;
     }
   | { kind: 'picker'; names: string[]; used: number[]; avoid: boolean; out?: number[] }
   | { kind: 'classroom'; pins: Favorite[]; needsSetup?: true }
@@ -326,6 +329,7 @@ function valid(d: Content) {
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner' || d.kind === 'ticket') && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
+        (d.kind === 'announcement' && d.format !== undefined ? ' format' : '') +
         (d.kind === 'metronome' && d.accents !== undefined ? ' accents' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
         (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
@@ -335,7 +339,8 @@ function valid(d: Content) {
   switch (d.kind) {
     case 'announcement':
       return (
-        str(d.text, 4000) &&
+        str(d.text, maxText) &&
+        (d.format === undefined || validFormat(d.format, d.text)) &&
         bool(d.bold) &&
         bool(d.italic) &&
         ['left', 'center', 'right'].includes(d.align) &&

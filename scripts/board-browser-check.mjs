@@ -122,17 +122,17 @@ try {
     assert.equal(await leaning(), 0, 'and sits up again');
   }
   await click(p, 'Announcement');
-  await widget(p, 'announcement').locator('textarea').fill('Get out your instrument, pencil, and page 42.');
+  await widget(p, 'announcement').locator('.message').fill('Get out your instrument, pencil, and page 42.');
   const announcement = widget(p, 'announcement');
   await announcement.hover();
   await click(announcement, 'Italic');
-  assert.equal(await announcement.locator('textarea').evaluate((n) => n.style.fontStyle), 'italic');
+  assert.equal(await announcement.locator('.message i').innerText(), 'Get out your instrument, pencil, and page 42.');
   await click(announcement, 'Italic');
   await announcement.getByLabel('Text size').selectOption('24');
   await announcement.getByLabel('Text size').selectOption('0');
   // One letter grows until the panel's width stops it. A width that does not divide by three once froze the page.
   for (const width of [480, 481, 482]) {
-    const message = announcement.locator('textarea');
+    const message = announcement.locator('.message');
     await message.fill('');
     await announcement
       .locator('.widget-body')
@@ -141,7 +141,7 @@ try {
     await p.waitForFunction((n) => parseFloat(n.style.fontSize) > 150, await message.elementHandle());
   }
   await announcement.locator('.widget-body').evaluate((n) => n.removeAttribute('style'));
-  await announcement.locator('textarea').fill('Get out your instrument, pencil, and page 42.');
+  await announcement.locator('.message').fill('Get out your instrument, pencil, and page 42.');
   assert.equal(await p.locator('dialog[open]').count(), 0);
   await click(p, 'Clock & timer');
   await click(widget(p, 'timer'), 'Start');

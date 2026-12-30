@@ -82,7 +82,7 @@ async function rhythm(p) {
 }
 async function three(p) {
   await click(p, 'Announcement');
-  await p.locator('textarea').fill('Concert B♭ warm-up\nListen across the room.');
+  await p.locator('.message').fill('Concert B♭ warm-up\nListen across the room.');
   await click(p, 'Clock & timer');
   await button(widget(p, 'timer'), 'Start').tap();
   await click(p, 'Metronome');
@@ -111,7 +111,7 @@ try {
   if (!community)
     await scenario('visitors', async (p) => {
       await click(p, 'Announcement');
-      await p.locator('textarea').fill('Welcome, beginning band!');
+      await p.locator('.message').fill('Welcome, beginning band!');
       await click(p, 'Board menu');
       for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByRole('checkbox', { name: id, exact: true }).check();
       await p.keyboard.press('Escape');
@@ -150,7 +150,7 @@ try {
   if (!community)
     await scenario('placed', async (p) => {
       await click(p, 'Announcement');
-      await p.locator('textarea').fill('Welcome, beginning band!');
+      await p.locator('.message').fill('Welcome, beginning band!');
       await click(p, 'Board menu');
       for (const id of ['Trooper', 'Daisy']) await p.getByRole('checkbox', { name: id, exact: true }).check();
       await p.keyboard.press('Escape');

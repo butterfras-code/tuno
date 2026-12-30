@@ -502,23 +502,87 @@ button:disabled {
 .widget :focus-visible {
   outline-offset: -3px;
 }
-[data-kind='announcement'] textarea {
+[data-kind='announcement'] .message {
   flex: none;
-  resize: none;
   width: 100%;
-  font: 900 36px/1.12 var(--font-heading);
+  font: 600 36px/1.12 var(--font-heading);
   letter-spacing: -0.025em;
+  overflow: auto;
   overflow-wrap: anywhere;
-  padding: 0;
-  border: none;
-  background: transparent;
+  white-space: pre-wrap;
   color: inherit;
 }
-[data-kind='announcement'] textarea:focus {
+[data-kind='announcement'] .message:focus {
   outline: none;
 }
-[data-kind='announcement'] textarea:focus-visible {
+[data-kind='announcement'] .message:focus-visible {
   box-shadow: inset 0 -2px var(--color-accent);
+}
+.message b {
+  font-weight: 900;
+}
+.message h3 {
+  font: inherit;
+  font-size: 1.4em;
+}
+/* A list stands where the message is aligned, with its own lines in a column. */
+.message :is(ul, ol) {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0 0 0 1.35em;
+  text-align: left;
+}
+.message[style*='text-align: left'] :is(ul, ol) {
+  margin-left: 0;
+}
+.message[style*='text-align: right'] :is(ul, ol) {
+  margin-right: 0;
+}
+/* The invitation takes the place of the words, so it is sized like them. */
+.message.blank {
+  display: grid;
+}
+.message.blank > *,
+.message.blank::before {
+  grid-area: 1 / 1;
+}
+.message.blank::before {
+  content: attr(data-placeholder);
+  color: color-mix(in srgb, var(--color-muted) 80%, transparent);
+  font-weight: 900;
+  pointer-events: none;
+}
+.text-tools {
+  display: contents;
+}
+.text-more {
+  display: none;
+}
+.text-tools [aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+@container (width < 500px) {
+  .widget-head:has(.text-tools) {
+    flex-wrap: wrap;
+  }
+  .inline-controls:has(.text-tools) {
+    display: contents;
+  }
+  .text-more {
+    display: flex;
+  }
+  .text-tools {
+    display: none;
+    order: 1;
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+  }
+  .text-tools.open {
+    display: flex;
+  }
 }
 [data-kind='announcement'] .widget-body {
   padding-inline: 5cqw;
