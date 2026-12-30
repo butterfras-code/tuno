@@ -794,12 +794,25 @@ export function runActiveRoom(
         sessionStorage.setItem(endedNoticeKey, 'Class has ended. Choose an activity to continue.');
         location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.mode === 'rhythm-craft' ? '/rhythm/?game=rhythm-craft' : last.collective ? '/notes/' : '/');
       } else if (role === 'teacher') {
+        window.dispatchEvent(new Event('class-pause'));
+        document.querySelector<HTMLDialogElement>('dialog.class-confirm[open]')?.close();
+        if (onLive) history.replaceState(null, '', '/rhythm/');
         // The activity root may still be hidden or owned by the live rhythm editor.
         document.querySelector('#app, main')?.replaceChildren();
         const panel = el('section', 'class-ended');
         const heading = el('h1', '', 'Class has ended');
         heading.tabIndex = -1;
-        panel.append(heading, link(`Back to ${brandNames.board}`, '/board/'), link(`Go to ${brandNames.tuno}`, '/'));
+        panel.append(heading);
+        const boardTab = namespace(code) + 'boardTab';
+        if (sessionStorage.getItem(boardTab)) {
+          sessionStorage.removeItem(boardTab);
+          panel.append(
+            el('p', '', `Return to your open ${brandNames.board} tab.`),
+            button('Close this tab', () => window.close()),
+            link(`Board tab closed? Open ${brandNames.board}`, '/board/'),
+          );
+        } else panel.append(link(`Back to ${brandNames.board}`, '/board/'));
+        panel.append(link(`Go to ${brandNames.tuno}`, '/'));
         notice.replaceWith(panel);
         heading.focus();
       } else if (!onLive || !mounted) {

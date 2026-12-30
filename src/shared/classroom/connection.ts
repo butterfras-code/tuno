@@ -254,6 +254,13 @@ class Connection {
         token = await response.json() as string;
         sessionStorage.setItem(key, token);
       }
+      // Back can revisit an old teacher URL after finish cleared its key.
+      // Leave any newer class membership in this tab alone.
+      if (!token && this.role === 'teacher') {
+        this.ended = this.stopped = true;
+        this.emit({ kind: 'ended', left: false, removed: false });
+        return;
+      }
       if (!token) throw new RoomError(403, 'Open the room on the browser that started it.');
       await request(this.code, this.role === 'student' ? 'join?connect=1' : 'resume', token);
       const url = new URL('/class-api/' + this.code + '/live', location.href);

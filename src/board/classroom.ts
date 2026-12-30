@@ -1,7 +1,7 @@
 import './classroom.css';
 import { endRoomButton } from '../shared/classroom/dialog.ts';
 import QRCode from 'qrcode';
-import { activeRoom, createRoom, remember } from '../shared/classroom/connection.ts';
+import { activeRoom, createRoom, namespace, remember } from '../shared/classroom/connection.ts';
 import { classActivities, type ClassActivity } from '../shared/classroom/activities.ts';
 import { requireClassSendable } from '../shared/classroom/class-sending.ts';
 import { adapterFor } from '../shared/classroom/projector-demo.ts';
@@ -150,7 +150,10 @@ function label(l: Lesson) {
 function teacher(path = '/?controls=1') {
   // Same-origin opener copies tab-scoped membership, never put the key in a URL.
   const tab = window.open(path, '_blank');
-  if (tab) tab.opener = null;
+  if (tab) {
+    tab.opener = null;
+    if (room) tab.sessionStorage.setItem(namespace(room.code) + 'boardTab', 'open');
+  }
   else notice('Allow pop-ups to open teacher controls.');
 }
 export function classroom(data: Of<'classroom'>, view: View) {
