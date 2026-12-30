@@ -3,8 +3,8 @@ import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { sneak, type Walker } from '../official/shared/ui/sneak.ts';
 import type { Act } from '../shared/ui/celebration.ts';
 import { community } from '../shared/brand/names.ts';
-import type { Buddy } from '../shared/theme/buddy.ts';
-import { friends } from './faces.ts';
+import { isPair, type Buddy } from '../shared/theme/buddy.ts';
+import { friends as everyone } from './faces.ts';
 import { shuffledTurns } from './turns.ts';
 import { el } from './ui.ts';
 
@@ -17,6 +17,11 @@ const SETTING_OFF = 350,
 const HANDOVER = 220;
 /** How long he smiles after a treat. */
 const SMILE = 1800;
+
+/** The five who can earn a seat. The Squirrels are two, and keep to the yard. */
+export const friends: readonly Buddy[] = everyone.filter((id) => !isPair(id));
+/** A cat beside dogs. Sitting, he comes a little over halfway up Uno. */
+const CAT = 0.69;
 
 type Trip = { from: number; to: number; time: number; length: number; stride: number; walker?: Walker; leaving: boolean };
 type Guest = {
@@ -56,8 +61,8 @@ export function noiseStage() {
     g.timers.forEach(clearTimeout);
     g.timers = [];
   }
-  // The drawings fill their squares differently. Bring everyone near Uno's size, a cat a little under it, on one floor.
-  const size = (g: Guest) => (community ? 1 : Math.min(1, g.pet.seat.asleep / 1.35)) * side;
+  // The drawings fill their squares differently. Bring the dogs near Uno's size and Ollie to a cat's, on one floor.
+  const size = (g: Guest) => (community ? 1 : Math.min(1, g.pet.seat.asleep / 1.35) * (g.id === 'Ollie' ? CAT : 1)) * side;
   function place(g: Guest) {
     const w = size(g);
     // Asleep, Ollie lies higher in his square than he sits. His seat sets the floor.

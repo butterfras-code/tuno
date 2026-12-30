@@ -2,10 +2,9 @@ import type { AudioController } from '../audio/controller.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { companionNames } from '../shared/brand/names.ts';
 import { numberInput, select } from '../shared/ui/components.ts';
-import { friends } from './faces.ts';
 import { noiseWaits, type Of } from './model.ts';
 import { dynamicOf, dynamics, levelOf, noiseRules, smoothed } from './noise.ts';
-import { noiseStage } from './noise-stage.ts';
+import { friends, noiseStage } from './noise-stage.ts';
 import { actionButton, btn, el, quick, row, sym, type View } from './ui.ts';
 
 const clock = (ms: number) => {
@@ -78,7 +77,19 @@ export function noisePanel(store: PracticeStore, audio: AudioController, d: Of<'
     paint();
     changed();
   };
-  controls.append(wait, again, stop);
+  // Without the panel behind them, the buddies sit in the yard itself.
+  const bare = sym('Hide background', 'backdrop', () => {
+    if (d.bare) delete d.bare;
+    else d.bare = true;
+    paintBare();
+    changed();
+  });
+  function paintBare() {
+    body.classList.toggle('bare', !!d.bare);
+    bare.ariaPressed = String(!!d.bare);
+  }
+  paintBare();
+  controls.append(wait, bare, again, stop);
 
   let level = 0,
     heardAt = -1,
@@ -91,6 +102,8 @@ export function noisePanel(store: PracticeStore, audio: AudioController, d: Of<'
   const ownSound = () =>
     store.get().metronomePlaying
       ? 'the metronome plays'
+      : store.get().tonePlaying
+        ? 'the tone plays'
       : document.querySelector('.alarm-alert[open]')
         ? 'the alarm is up'
         : document.querySelector('.celebration[open]')

@@ -2178,6 +2178,7 @@ try {
         'Full Rehearsal',
         'Independent Practice',
         'Sectionals',
+        'Advisory',
         'Blank board',
         brand.timeStarter,
       ].entries()) {

@@ -165,3 +165,31 @@
     transition: none;
   }
 }
+/* The panel steps aside and the yard shows. */
+.board .widget:has(> .bare) {
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.widget:has(> .bare) > :is(.widget-head, .resize) {
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+}
+.bare :is(.noise-telling, .noise-level, .noise-marks) {
+  --halo: var(--color-surface);
+  text-shadow:
+    0 0 2px var(--halo),
+    0 0 4px var(--halo),
+    0 0 8px var(--halo),
+    0 0 14px var(--halo);
+}
+.bare .noise-marks i {
+  opacity: 0.85;
+}
+/* Anyone who asks for more contrast or less transparency keeps the panel. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .board .widget:has(> .bare) {
+    background: var(--color-surface);
+  }
+}

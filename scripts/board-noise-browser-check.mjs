@@ -160,6 +160,32 @@ for (const { id, viewport } of primaryViewports) await scenario('fit-' + id, { v
   }
 });
 
+await scenario('bare', {}, async (page, { panel, wait, pass, start, shot }) => {
+  const paint = () => panel.evaluate((n) => getComputedStyle(n).backgroundColor);
+  const solid = await paint();
+  await wait(15); await start(); await pass(66000);
+  const box = async (id) => (await panel.locator(`[data-id=${id}]`).boundingBox()).width;
+  assert(await box('Ollie') < await box('Uno') * 0.65, 'Ollie is a cat beside a dog');
+  const hide = panel.getByRole('button', { name: 'Hide background', exact: true });
+  await hide.click();
+  assert.equal(await hide.getAttribute('aria-pressed'), 'true');
+  assert.equal(await paint(), 'rgba(0, 0, 0, 0)');
+  await shot('controls');
+  await page.mouse.move(1300, 400); await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(1200); await shot('yard');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'under'; }); await page.waitForTimeout(300); await shot('under');
+  await pass(2000); await page.reload(); await panel.waitFor();
+  assert.equal(await paint(), 'rgba(0, 0, 0, 0)', 'the choice is saved');
+  await panel.hover({ position: { x: 100, y: 60 } }); await hide.click(); assert.equal(await paint(), solid);
+});
+
+for (const { id, viewport } of primaryViewports) await scenario('advisory-' + id, { viewport }, async (page, { press, panel, shot }) => {
+  await press('Board menu'); await press('New board'); await press('Advisory'); await press('Create board');
+  await panel.waitFor(); await page.locator('[data-kind=timer] .clock-now').waitFor();
+  assert.equal(await page.locator('.widget').count(), 3);
+  await page.waitForTimeout(400); await shot('board');
+});
+
 // Real time, for the eye: tiptoeing in, holding still at a noise, a super toast and leaving.
 if (only.includes('film')) await scenario('film', { live: true }, async (page, { panel, wait, start, room }) => {
   await wait(15); await panel.hover({ position: { x: 100, y: 60 } });

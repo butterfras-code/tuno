@@ -102,8 +102,8 @@ export type Content =
       accents?: number[];
     }
   | { kind: 'ticket'; buddy?: Buddy; parts: TicketPart[] }
-  /** `line` is the loudest level that counts as quiet, and `wait` the seconds of quiet that bring a buddy. */
-  | { kind: 'noise'; line: number; wait: number }
+  /** `line` is the loudest level that counts as quiet, and `wait` the seconds of quiet that bring a buddy. `bare` hides the panel. */
+  | { kind: 'noise'; line: number; wait: number; bare?: true }
   | { kind: 'tuner'; buddy?: Buddy | 'off'; view?: TunerView; a4: number; transposition: number; accuracy: TunerAccuracy };
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
@@ -345,6 +345,7 @@ function valid(d: Content) {
         (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner' || d.kind === 'ticket') && d.buddy !== undefined ? ' buddy' : '') +
+        (d.kind === 'noise' && d.bare === true ? ' bare' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
         (d.kind === 'announcement' && d.format !== undefined ? ' format' : '') +
         (d.kind === 'metronome' && d.accents !== undefined ? ' accents' : '') +

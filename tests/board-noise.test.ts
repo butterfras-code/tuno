@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dock, docked, initialLibrary } from '../src/board/library.ts';
-import { fresh, tools, validate, type Board } from '../src/board/model.ts';
+import { dock, docked, initialLibrary, starter, templates } from '../src/board/library.ts';
+import { fit, fresh, tools, validate, type Board } from '../src/board/model.ts';
 import { dynamicOf, levelOf, noiseRules, smoothed, type NoiseEvent } from '../src/board/noise.ts';
 
 const LINE = 45, WAIT = 60000, QUIET = 20, LOUD = 55, SHOUT = 90, STEP = 70;
@@ -99,4 +99,26 @@ test('boards validate the meter, and the dock shows it without troubling older v
   assert.ok(!library.visible.includes('noise'));
   const away = dock(library, docked(library).filter((k) => k !== 'noise'));
   assert.ok(!docked(away).includes('noise'));
+});
+
+test('a hidden background is saved only when it is on', () => {
+  const board = fresh();
+  board.items.push({ box: { x: 0, y: 0, w: 1, h: 1 }, data: { ...tools.noise.initial(), bare: true } });
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(board))), board);
+  (board.items[0]!.data as { bare: unknown }).bare = false;
+  assert.throws(() => validate(board));
+});
+
+test('the Advisory starter sets the meter beside a clock over a wide message', () => {
+  const template = templates.find((t) => t.name === 'Advisory')!;
+  for (const [W, H] of [[1862, 853], [1325, 470], [820, 441], [374, 636]] as const) {
+    const board = validate(starter(template, W, H));
+    assert.deepEqual(board.cast, [], 'the meter brings the buddies');
+    assert.deepEqual(board.items.map((item) => item.data.kind), ['noise', 'timer', 'announcement']);
+    if (W < 600) continue;
+    const [noise, clock, message] = board.items.map((item) => fit(item, W, H));
+    assert(noise!.w > clock!.w && Math.abs(noise!.h - clock!.h) < 1);
+    assert(noise!.x + noise!.w < clock!.x && noise!.y + noise!.h < message!.y);
+    assert(Math.abs(message!.w - W) < 1 && Math.abs(message!.y + message!.h - H) < 1);
+  }
 });
