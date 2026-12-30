@@ -614,3 +614,27 @@ test('adding from a phone reserves the buddy on the same desktop surface as the 
   const item = place([], 'timer', 374, 680, homes);
   assert(!intersects(fit(item, 1320, 600), homes(1320, 600)[0]!));
 });
+
+test('the classroom walkthrough uses the deeper space above Trooper for the whiteboard', () => {
+  const W = 1862, H = 891;
+  const kinds: Kind[] = ['tuner', 'classroom', 'picker', 'metronome', 'qr', 'whiteboard', 'timer', 'announcement'];
+  const items = kinds.map(kind => place([], kind, W, H));
+  const pets = [0.68, 0.8, 0.69, 0.81, 0.7].map((y, i) => homeRect({ x: 0.09 + i * 0.204, y }, W, H));
+  const boxes = wrap(items, W, H, pets)!;
+  const used = [...boxes].map(([item, box]) => fit({ ...item, box }, W, H));
+  assert.equal(used.length, 8);
+  assert(boxes.get(items[5]!)!.h * H > 340);
+  assert(used.reduce((n, r) => n + r.w * r.h, 0) > 890000);
+  for (const [i, rect] of used.entries()) {
+    assert(![...pets, ...used.slice(i + 1)].some(other => intersects(rect, other, 12)));
+  }
+});
+
+test('the starter clock stays wide when arranged with a metronome', () => {
+  const W = 1325, H = 494;
+  const board = starter(templates[1], W, H);
+  const homes = (w: number, h: number) => Object.values(board.spots!).map(s => homeRect(s, w, h));
+  board.items.push(place(board.items, 'metronome', W, H, homes));
+  const clock = wrap(board.items, W, H, homes(W, H))!.get(board.items[0]!)!;
+  assert(clock.w * W > clock.h * H);
+});

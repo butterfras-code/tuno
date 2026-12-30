@@ -288,7 +288,8 @@ export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
         const slot = { x: part.x + x * part.w, y: part.y + y * part.h, w: w * part.w, h: h * part.h };
         let room: Rect | undefined, poor = Infinity;
         for (const r of clearings(slot, clear, c.minW - 1e-6, c.minH - 1e-6)) {
-          const fault = misfit(c, r.w, r.h, area) - 2 * r.w * r.h / area;
+          const portrait = isClock(c.item) ? Math.max(0, r.h / r.w - 1) : 0;
+          const fault = misfit(c, r.w, r.h, area) + 4 * portrait - 2 * r.w * r.h / area;
           if (fault < poor) {
             poor = fault;
             room = r;
@@ -304,6 +305,32 @@ export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
     if (used >= free * (items.length === 1 ? 0.22 : 0.5) && score < least) {
       least = score;
       best = result;
+    }
+  }
+  // Below a full row, reach into the deeper openings between staggered buddies.
+  // Give one panel the opening and let its neighbors fill the two shoulders.
+  const ceiling = Math.min(...clear.map(r => r.y)) - gutter;
+  if (ceiling >= 2 * minH + gutter) {
+    for (let n = 1; n < cells.length; n++) {
+      const top = cells.slice(0, n);
+      const h = Math.max(...top.map(c => c.minH));
+      if (!widths(top, W, h)) break;
+      const y = h + gutter;
+      for (const room of rooms) {
+        if (room.y || room.h <= ceiling || room.h - y < minH) continue;
+        for (let k = n; k < cells.length; k++) {
+          const anchor = cells[k]!;
+          if (room.w < anchor.minW || room.h - y < anchor.minH) continue;
+          const groups: [Cell[], Rect][] = [[top, { ...board, h }]];
+          if (k > n) groups.push([cells.slice(n, k), { x: 0, y, w: room.x - gutter, h: ceiling - y }]);
+          groups.push([[anchor], { ...room, y, h: room.h - y }]);
+          if (k + 1 < cells.length) {
+            const x = right(room) + gutter;
+            groups.push([cells.slice(k + 1), { x, y, w: W - x, h: ceiling - y }]);
+          }
+          consider(groups);
+        }
+      }
     }
   }
   consider([[cells, board]]);
