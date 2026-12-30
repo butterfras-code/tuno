@@ -1,7 +1,7 @@
 /* Scoped to the suite shell so activity and dialog footers keep their layouts. */
 html body footer.suite-footer {
   display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:center;
-  margin:8px auto 0; padding:0 0 env(safe-area-inset-bottom); width:100%;
+  margin:2px auto 0; padding:0 0 env(safe-area-inset-bottom); width:100%;
   height:auto; background:none; border:0; box-shadow:none; color:var(--color-ink);
   font:13px/1.4 var(--font-body); text-align:left;
 }
@@ -76,15 +76,38 @@ html body .suite-footer .information-navigation > button.control {
 html body .suite-footer .information-navigation > button.control:is(:hover,:focus-visible,:active) {
   background:var(--color-surface); color:var(--color-accent);
 }
+/* The pill hugs its words. Each button is still at least 44px tall: it reaches past the pill by --reach-top and
+   --reach-bottom, and ::before draws only the part inside. The pill's margin keeps that reach inside the footer, so it
+   never lies over the page, and the row gap keeps wrapped rows apart. */
+.suite-footer { --reach-top:8px; --reach-bottom:8px }
+.suite-footer .information-navigation:not([popover]) {
+  margin-block:calc(var(--reach-top) - 1px) calc(var(--reach-bottom) - 1px);
+  row-gap:calc(var(--reach-top) + var(--reach-bottom));
+}
+html body .suite-footer .information-navigation:not([popover]) > button.control {
+  position:relative; isolation:isolate; margin-block:calc(-1*var(--reach-top)) calc(-1*var(--reach-bottom));
+  padding-block:calc(var(--reach-top) + 4px) calc(var(--reach-bottom) + 4px);
+}
+html body .suite-footer .information-navigation:not([popover]) > button.control:is(:hover,:focus-visible,:active) {
+  background:none; box-shadow:none; outline:none;
+}
+.suite-footer .information-navigation:not([popover]) > button::before {
+  content:''; position:absolute; z-index:-1; inset:var(--reach-top) 0 var(--reach-bottom); border-radius:22px;
+}
+.suite-footer .information-navigation:not([popover]) > button:is(:hover,:focus-visible,:active)::before { background:var(--color-surface) }
+.suite-footer .information-navigation:not([popover]) > button:active::before { box-shadow:inset 0 2px 5px #22170442 }
+.suite-footer .information-navigation:not([popover]) > button:focus-visible::before {
+  outline:3px solid #1966cf; outline-offset:2px; box-shadow:0 0 0 2px white;
+}
 html body .suite-footer .information-navigation .footer-more:popover-open {
-  inset:auto 0 58px; margin-inline:auto; gap:0; text-align:center;
+  inset:auto 0 48px; margin-inline:auto; gap:0; text-align:center;
 }
 .suite-footer-status { padding:8px; color:var(--color-muted) }
 @media(max-width:500px) {
-  html body .suite-footer .information-navigation > button.control { padding:4px 6px; font-size:13px }
+  html body .suite-footer .information-navigation > button.control { padding-inline:6px; font-size:13px }
   .suite-footer .information-navigation { padding:0 2px }
 }
-@media(max-height:690px) { html body footer.suite-footer { margin-top:2px } }
+@media(max-height:690px) { html body footer.suite-footer { margin-top:0 } }
 .suite-footer > :is(#offline-status,div:not(.information-navigation),[role=status]):not(:empty) {
   background:var(--color-surface); padding:4px 10px; border-radius:12px;
 }
