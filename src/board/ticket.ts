@@ -19,7 +19,7 @@ import { community } from '../shared/brand/names.ts';
 import { getBuddy, subscribeBuddy, type Buddy } from '../shared/theme/buddy.ts';
 import { faces } from './faces.ts';
 import type { Of } from './model.ts';
-import { ticketPreset } from './ticket-parts.ts';
+import { tapPrompt, ticketPreset } from './ticket-parts.ts';
 import { partFaces, partName, ticketSetup } from './ticket-setup.ts';
 import { el, sym, type View } from './ui.ts';
 
@@ -46,17 +46,21 @@ export function ticket(d: Of<'ticket'>, view: View) {
   const desk = el('div', 'ticket-desk'),
     card = el('section', 'ticket-card'),
     friend = el('div', 'ticket-friend'),
-    said = el('p', 'ticket-said');
+    said = el('p', 'ticket-said'),
+    // Marks where setup ends. It is never saved, and the first student to start clears it.
+    ready = el('p', 'ticket-ready');
   card.ariaLabel = 'Ticket';
   said.role = 'status';
+  ready.role = 'status';
   desk.append(card, friend);
   const setup = ticketSetup((parts) => {
     d.parts = parts;
     changed();
     editing(false);
     begin(true);
+    ready.textContent = 'Setup is done. Students start here.';
   });
-  body.append(setup.node, desk);
+  body.append(setup.node, ready, desk);
 
   const edit = sym('Change parts and range', 'list', () => {
     if (!setup.node.hidden) {
@@ -69,6 +73,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
   }, 'Setup');
   controls.append(edit);
   function editing(on: boolean) {
+    ready.textContent = '';
     setup.node.hidden = !on;
     desk.hidden = on;
     // A new ticket is already in its setup, with nothing to go back to.
@@ -116,7 +121,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
     end();
     presets.clear();
     for (const part of d.parts) presets.set(part.id, ticketPreset(part));
-    if (d.parts.length === 1) ask(d.parts[0]!.id);
+    if (d.parts.length === 1) ask(d.parts[0]!.id, focus);
     else {
       const band = el('div', 'ticket-band');
       for (const { id, name, art } of partFaces) {
@@ -125,13 +130,16 @@ export function ticket(d: Of<'ticket'>, view: View) {
         b.type = 'button';
         b.dataset.part = id;
         b.append(instrumentIcon(art), el('span', '', name));
-        b.onclick = () => ask(id, true);
+        b.onclick = () => {
+          ready.textContent = '';
+          ask(id, true);
+        };
         band.append(b);
       }
-      const title = el('h3', '', 'What do you play?');
+      const title = el('h3', '', tapPrompt([...presets.keys()]));
       title.tabIndex = -1;
       card.dataset.state = 'choosing';
-      card.replaceChildren(top('One note to get in'), title, band);
+      card.replaceChildren(top('One note to get in'), title, el('p', 'ticket-then', 'Then name the note you see.'), band);
       if (focus) title.focus({ preventScroll: true });
     }
   }
@@ -143,7 +151,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
     const pool = fresh.length ? fresh : preset.pool;
     pitch = pool[Math.floor(Math.random() * pool.length)]!;
     last.set(id, spelling(pitch) + pitch.octave);
-    say('What note is this?');
+    say('What note is this? Tap its name.');
     const paper = el('div', 'ticket-staff');
     const staff = renderStaff(pitch, preset.clef, preset.key, preset.keyless, true, undefined, undefined, 'turn');
     // Room past the staff lines for the name of a wrong answer, kept from the start so the staff never shifts sideways.
@@ -169,7 +177,10 @@ export function ticket(d: Of<'ticket'>, view: View) {
   function rest() {
     clearTimeout(away);
     if (!pitch || (d.parts.length === 1 && !tries)) return;
-    away = window.setTimeout(() => begin(), idle);
+    away = window.setTimeout(() => {
+      ready.textContent = '';
+      begin();
+    }, idle);
   }
   card.addEventListener('pointerdown', rest);
   card.addEventListener('keydown', rest);
@@ -198,6 +209,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
     const written = pitch!,
       name = spelling(written);
     end();
+    ready.textContent = '';
     const pass = el('div', 'ticket-card ticket-pass'),
       words = el('div', 'ticket-welcome');
     pass.role = 'status';

@@ -10,6 +10,7 @@ import {
   placePart,
   recallChoices,
   shapes,
+  tapPrompt,
   ticketPreset,
   validTicketPart,
   type TicketPart,
@@ -34,6 +35,12 @@ test('the whole band matches one octave from concert B flat in the approved octa
     for (const [id, range] of Object.entries(approved))
       assert.equal(placePart(part, shape, 'Bb', findPart(id)!).options[0]!.part.range.join('-'), range, `${first} to ${id}`);
   }
+});
+
+test('the first words suit players, singers and a room with both', () => {
+  assert.equal(tapPrompt(['flute', 'violin', 'keyboards']), 'Tap your instrument');
+  assert.equal(tapPrompt(['soprano', 'bass']), 'Tap your voice part');
+  assert.equal(tapPrompt(['soprano', 'flute']), 'Tap your part');
 });
 
 test('every part, size and key stays inside the instrument, or asks the teacher', () => {
