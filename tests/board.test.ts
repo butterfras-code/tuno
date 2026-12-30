@@ -608,3 +608,9 @@ test('a phone stacks older single tools and arranges two tools without disturbin
   assert.deepEqual(wrap(items, 374, 680, [homeRect({ x: 0.4, y: 0.7 }, 374, 680)]), arrange(items, 374, 680));
   assert.deepEqual(wrap([...items, paper], 374, 380, []), arrange([...items, paper], 374, 380));
 });
+
+test('adding from a phone reserves the buddy on the same desktop surface as the tool', () => {
+  const homes = (w: number, h: number) => [homeRect({ x: 0.35, y: 0.2 }, w, h)];
+  const item = place([], 'timer', 374, 680, homes);
+  assert(!intersects(fit(item, 1320, 600), homes(1320, 600)[0]!));
+});

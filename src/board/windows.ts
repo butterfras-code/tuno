@@ -599,7 +599,7 @@ export function windows(
       notice('Remove a tool to make room for another.');
       return;
     }
-    const item = place(board.items, kind, area.offsetWidth, area.clientHeight, placed(area.offsetWidth, area.clientHeight));
+    const item = place(board.items, kind, area.offsetWidth, area.clientHeight, placed);
     if (item.data.kind === 'qr') editResources(item.data, finish);
     else finish();
     function finish() {

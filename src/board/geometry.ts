@@ -48,7 +48,7 @@ function opening(kind: Kind, occupied: Rect[], W: number, H: number) {
   return best;
 }
 
-export function place(items: Item[], kind: Kind, W: number, H: number, reserved: Rect[] = []): Item {
+export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (width: number, height: number) => Rect[]): Item {
   // Additions made in a reading view get a desktop home whenever possible.
   if (W < 600 || H < 350) {
     W = 1320;
@@ -56,6 +56,7 @@ export function place(items: Item[], kind: Kind, W: number, H: number, reserved:
   }
   const t = tools[kind],
     data = t.initial();
+  const reserved = homes?.(W, H) ?? [];
   const occupied = items.map((i) => fit(i, W, H));
   const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H)) || opening(kind, occupied, W, H);
   if (rect && !items.some((i) => i.auto)) return { data, box: relative(rect, W, H) };
