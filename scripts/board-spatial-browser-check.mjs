@@ -165,12 +165,19 @@ try {
         return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, left: r.x, top: r.y };
       };
       const near = (a, b, what) => assert(Math.hypot(a.x - b.x, a.y - b.y) < 3, `${what}: ${JSON.stringify([a, b])}`);
-      const clear = async (what) => {
-        const boxes = await p.locator('.pet:visible,.widget:visible').evaluateAll((nodes) =>
-          nodes.map((n) => [n.offsetLeft, n.offsetTop, n.offsetLeft + n.offsetWidth, n.offsetTop + n.offsetHeight]));
+      const clear = async (what, { layered = false } = {}) => {
+        const boxes = await p.locator('.pet:visible,.widget:visible').evaluateAll((nodes) => {
+          const area = document.querySelector('.board-area').getBoundingClientRect();
+          return nodes.map((n) => {
+            // Offsets skip a buddy's animation, but Firefox leaves a compact card's zoom out of them.
+            if (n.classList.contains('pet')) return [n.offsetLeft, n.offsetTop, n.offsetLeft + n.offsetWidth, n.offsetTop + n.offsetHeight, true];
+            const r = n.getBoundingClientRect();
+            return [r.left - area.left, r.top - area.top, r.right - area.left, r.bottom - area.top];
+          });
+        });
         for (const [i, r] of boxes.entries())
           for (const b of boxes.slice(i + 1))
-            assert(!(r[0] < b[2] - 1 && r[2] > b[0] + 1 && r[1] < b[3] - 1 && r[3] > b[1] + 1), what);
+            if (!layered || r[4] || b[4]) assert(!(r[0] < b[2] - 1 && r[2] > b[0] + 1 && r[1] < b[3] - 1 && r[3] > b[1] + 1), what);
       };
       const touch = engine === 'chromium' ? await p.context().newCDPSession(p) : undefined;
       // The same hand, as a mouse or as a finger.
@@ -283,7 +290,8 @@ try {
       await click(p, 'Clock & timer');
       await click(p, 'Metronome');
       await click(p, 'Whiteboard');
-      await clear('new tools');
+      // With no gap left a new tool may cover part of another, but never a pinned buddy.
+      await clear('new tools', { layered: true });
       assert.equal(await p.locator('.widget:visible').count(), 4);
       await click(p, 'Arrange');
       await p.waitForTimeout(500);

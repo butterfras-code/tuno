@@ -50,7 +50,8 @@ const surfaceDefects = (page, allowOverlap) =>
         issues.push(kind + ' overlap');
       boxes.push(r);
       for (const node of widget.querySelectorAll('.widget-head,.widget-body,.widget-editor,.inline-controls')) {
-        if (node.scrollWidth > node.clientWidth + 1)
+        // One pixel on screen is more than one in a card shown smaller.
+        if (node.scrollWidth > node.clientWidth + 1 / Math.min(1, widget.currentCSSZoom || 1))
           issues.push(kind + ' ' + node.className + ' width ' + node.scrollWidth + '/' + node.clientWidth);
       }
       for (const node of widget.querySelectorAll(
