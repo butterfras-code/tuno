@@ -1,8 +1,13 @@
 const ns = 'http://www.w3.org/2000/svg';
 type Shape = { d: string; stroke?: number };
 
-/** Shapes for one isolated note, including the barred oval breve. */
+/**
+ * Shapes for one isolated note, including the barred oval breve. The longa and maxima are hollow, as written from the
+ * 1400s on: a square notehead with a stem down from its right side, and the same notehead stretched wide.
+ */
 function noteShapes(rank: number): Shape[] {
+  if (rank === 8) return [{ d: 'M18 14h28v48h-4V36H18z M22 19v12h20V19z' }];
+  if (rank === 9) return [{ d: 'M8 14h48v48h-4V36H8z M12 19v12h40V19z' }];
   if (rank >= 6) return [
     { d: 'M32 23c20 0 20 23 0 23s-20-23 0-23z M28 27c-6 2-1 17 7 15s0-18-7-15z' },
     ...(rank === 7 ? [{ d: 'M12 21h3v27h-3z M49 21h3v27h-3z' }] : []),
@@ -43,19 +48,21 @@ function draw(viewBox: string, groups: readonly { at?: number; shapes: readonly 
 export const doubleWholeSymbol = (rank: number, rest = false) =>
   draw('2 4 60 60', [{ shapes: rest ? restShapes(rank) : noteShapes(rank) }]);
 
-/** A tie from one notehead to the next: under notes whose stems go up, over whole notes. */
+/** A tie from one notehead to the next: under notes whose stems go up, over whole notes and longer ones. */
 function tie(rank: number, from: number, to: number, depth: number, weight: number): Shape {
-  const [y, way] = rank < 6 ? [62, 1] : [19, -1];
+  const [y, way] = rank < 6 ? [62, 1] : [rank === 8 ? 12 : 19, -1];
   const middle = (from + to) / 2;
   return { d: `M${from} ${y}Q${middle} ${y + way * depth} ${to} ${y}Q${middle} ${y + way * (depth - weight)} ${from} ${y}Z` };
 }
 
 /** A heavy tie between the noteheads of two tiles, given each tile's corner and their width in pixels. */
 export function boardTie(rank: number, a: { x: number; y: number }, b: { x: number; y: number }, width: number) {
-  const over = rank === 6, upright = a.x === b.x;
-  // Below stemmed noteheads, above whole notes, and beside notes in the same column.
+  const over = rank >= 6, upright = a.x === b.x;
+  // A longa's notehead sits higher than the others.
+  const lift = rank === 8 ? .09 : 0;
+  // Below stemmed noteheads, above whole and longer notes, and beside notes in the same column.
   const spot = ({ x, y }: { x: number; y: number }) => upright
-    ? [x + width * .32, y + width * (over ? .38 : .59)] as const : [x + width * (over ? .5 : .46), y + width * (over ? .24 : .69)] as const;
+    ? [x + width * .32, y + width * (over ? .38 - lift : .59)] as const : [x + width * (over ? .5 : .46), y + width * (over ? .24 - lift : .69)] as const;
   const [ax, ay] = spot(a), [bx, by] = spot(b);
   const bend = (depth: number) => upright ? `${ax - width * depth} ${(ay + by) / 2}` : `${(ax + bx) / 2} ${ay + width * depth * (over ? -1 : 1)}`;
   const path = document.createElementNS(ns, 'path');

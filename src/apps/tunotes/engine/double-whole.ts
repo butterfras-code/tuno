@@ -1,8 +1,8 @@
 import { add, compare, fraction, type Fraction } from '../../../music/fraction.ts';
 
 // Tile ranks follow successive doublings of a written 32nd note. Zero is empty.
-export const noteNames = ['', '32nd', '16th', 'Eighth', 'Quarter', 'Half', 'Whole', 'Double whole'] as const;
-const plurals = ['', '32nds', '16ths', 'eighths', 'quarters', 'halves', 'wholes', 'double wholes'] as const;
+export const noteNames = ['', '32nd', '16th', 'Eighth', 'Quarter', 'Half', 'Whole', 'Double whole', 'Longa', 'Maxima'] as const;
+const plurals = ['', '32nds', '16ths', 'eighths', 'quarters', 'halves', 'wholes', 'double wholes', 'longas', 'maximas'] as const;
 const counts = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
   'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'] as const;
 const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
@@ -19,6 +19,8 @@ export function valueText(rank: number) {
 
 /** Merge up to one double whole, or keep as many beats on the board as possible until it jams for good. */
 export type Goal = 'double-whole' | 'beats';
+/** Two notes of this rank never merge. The beats goal goes on to the longa and maxima, the longest notes ever in use. */
+export const longestRank = (goal: Goal) => goal === 'beats' ? 9 : 7;
 /** Every note on the board, counted in quarter-note beats. Merging never changes it. */
 export const boardBeats = (board: readonly number[]): Fraction =>
   board.reduce((sum, rank) => rank ? add(sum, fraction(2 ** (rank - 1), 8)) : sum, fraction(0));
@@ -68,7 +70,7 @@ export function openingBoard(random = Math.random, layout: BoardLayout = 4): num
   return board;
 }
 
-export function slide(board: readonly number[], direction: Direction) {
+export function slide(board: readonly number[], direction: Direction, goal: Goal = 'double-whole') {
   const size = Math.sqrt(board.length);
   const cells = Array<number>(board.length).fill(0);
   const travel: { from: number; to: number }[] = [];
@@ -85,7 +87,7 @@ export function slide(board: readonly number[], direction: Direction) {
       let rank = board[from]!;
       travel.push({ from, to });
       const next = occupied[i + 1];
-      if (next !== undefined && board[next] === rank && rank < 7) {
+      if (next !== undefined && board[next] === rank && rank < longestRank(goal)) {
         travel.push({ from: next, to });
         merged.push(rank);
         rank++;
@@ -142,13 +144,13 @@ export function canBury(board: readonly number[], rests: readonly RestRank[]) {
 
 export function boardStatus(board: readonly number[], rests: readonly RestRank[] = [], goal: Goal = 'double-whole') {
   if (finished(board, goal)) return 'won';
-  if (board.includes(0) || directions.some(direction => slide(board, direction).changed)) return 'playing';
+  if (board.includes(0) || directions.some(direction => slide(board, direction, goal).changed)) return 'playing';
   return canBury(board, rests) ? 'needs-rest' : 'lost';
 }
 
 export function move(board: readonly number[], direction: Direction, random = Math.random, goal: Goal = 'double-whole') {
   if (boardStatus(board, [], goal) !== 'playing') return;
-  const result = slide(board, direction);
+  const result = slide(board, direction, goal);
   if (!result.changed) return;
   if (!finished(result.cells, goal)) {
     const empty = result.cells.flatMap((rank, index) => rank ? [] : [index]);

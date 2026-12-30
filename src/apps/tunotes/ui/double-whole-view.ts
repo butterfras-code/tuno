@@ -3,8 +3,9 @@ import { button, el } from '../../../shared/ui/components.ts';
 import { restBed } from './double-whole-bed.ts';
 import { moveLedger, valueChip } from './double-whole-ledger.ts';
 import { compare } from '../../../music/fraction.ts';
-import { beatsLabel, beatsText, boardBeats, boardStatus, buryNotes, directions, move, noteNames, openingBoard, restRanks, valueText, type BoardLayout, type Direction, type Goal, type RestRank } from '../engine/double-whole.ts';
+import { beatsLabel, beatsText, boardBeats, boardStatus, buryNotes, directions, longestRank, move, noteNames, openingBoard, restRanks, valueText, type BoardLayout, type Direction, type Goal, type RestRank } from '../engine/double-whole.ts';
 import { treatStash } from './double-whole-stash.ts';
+import { oldNoteToast } from './double-whole-toast.ts';
 import { boardTie, doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun, type GameAction } from './end-run.ts';
 
@@ -52,6 +53,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   const bed = restBed(openRest);
   const ledger = moveLedger();
   const stash = treatStash();
+  const toast = oldNoteToast();
   bed.node.prepend(stash.node);
   bed.node.append(stash.music);
 
@@ -108,9 +110,11 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     goals.body.append(choice);
     return { value, name, choice };
   });
-  options.append(modes, goals.trigger, restart);
+  options.append(modes, goals.trigger, restart, toast.node);
+  // It must not hide a button someone has reached by keyboard.
+  options.addEventListener('focusin', toast.hide);
   const rules = el('p', '', 'Need room? Drag two or more notes from anywhere on the board into a hole until they add up to that rest. The notes are buried and their squares are free. Each rest works once per game. You can still use one when the board jams.');
-  const beatRules = el('p', '', 'The number on a tile is its length compared with a whole note. The beats are counted in 4/4, so a quarter note, 1/4, is 1 beat and a whole note is 4. Each beat on the board is one treat. New notes add beats. Merging keeps the beats the same. Burying notes loses them. Double wholes do not merge. The game ends when the board is stuck and no rest can help.');
+  const beatRules = el('p', '', 'The number on a tile is its length compared with a whole note. The beats are counted in 4/4, so a quarter note, 1/4, is 1 beat and a whole note is 4. Each beat on the board is one treat. New notes add beats. Merging keeps the beats the same. Burying notes loses them. Notes can grow past the double whole into the longa and the maxima, two very old notes. Maximas do not merge. The game ends when the board is stuck and no rest can help.');
   const lengthRules = el('p', '', 'The number on a tile is its length compared with a whole note. Each merge doubles it, and the color gets deeper.');
   help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes tie together and become the next longer note.'), ladder,
     lengthRules, beatRules, rules);
@@ -149,6 +153,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     stash.node.hidden = stash.music.hidden = !beats;
     if (beats) stash.show(total, layout, best, over);
     beatRules.hidden = !beats;
+    steps.forEach((step, i) => { step.hidden = i + 1 > longestRank(goal); });
     lengthRules.hidden = beats;
     goals.trigger.setAttribute('aria-label', 'Goal: ' + goalChoices.find(item => item.value === goal)!.name);
     goalChoices.forEach(({ value, choice }) => { choice.setAttribute('aria-pressed', String(value === goal)); });
@@ -228,6 +233,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     cells = next.cells;
     moves++;
     ledger.merged(next.merged);
+    toast.merged(next.merged);
     if (assigned) reportStudentStatus('working', classRound);
     render();
     animate(old, before, next.travel);
@@ -292,6 +298,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     available = restRanks;
     opened = undefined;
     picked = [];
+    toast.reset();
     ledger.goal(goal);
     render();
     board.focus();
@@ -387,5 +394,5 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   });
   ledger.goal(goal);
   render();
-  return { node, capture: () => goal === 'beats' ? {layout, goal} : {layout}, beforeLeave, dispose() { document.removeEventListener('keydown', keydown); exit.dismiss(); } };
+  return { node, capture: () => goal === 'beats' ? {layout, goal} : {layout}, beforeLeave, dispose() { document.removeEventListener('keydown', keydown); toast.hide(); exit.dismiss(); } };
 }

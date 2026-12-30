@@ -3,7 +3,7 @@ import test from 'node:test';
 import { add, fraction } from '../src/music/fraction.ts';
 import { mergeAdapter } from '../src/apps/tunotes/arcade-sharing.ts';
 import { requiredFormats } from '../src/shared/classroom/format-needs.ts';
-import { asMusic, beatsLabel, boardBeats, boardStatus, buryNotes, canBury, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
+import { asMusic, beatsLabel, boardBeats, boardStatus, buryNotes, canBury, compareFill, longestRank, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
 
 const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
 
@@ -23,8 +23,8 @@ test('merges compact through gaps, from the leading edge, once per tile', () => 
 });
 
 test('each value is the sum of the pair that makes it', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(valueText), ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2']);
-  for (let rank = 1; rank < 7; rank++) assert.deepEqual(add(noteValue(rank), noteValue(rank)), noteValue(rank + 1));
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(valueText), ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2', '4', '8']);
+  for (let rank = 1; rank < 9; rank++) assert.deepEqual(add(noteValue(rank), noteValue(rank)), noteValue(rank + 1));
 });
 
 test('a slide reports every pair it merged', () => {
@@ -35,11 +35,13 @@ test('a slide reports every pair it merged', () => {
 
 test('the ledger combines equal merges into one true sentence, longest first', () => {
   const lines = (...merged: number[]) => mergeEntries(merged).map(entry => entry.sentence);
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(rank => lines(rank)[0]), [
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(rank => lines(rank)[0]), [
     'Two 32nds made a 16th.', 'Two 16ths made an eighth.', 'Two eighths made a quarter.',
     'Two quarters made a half.', 'Two halves made a whole.', 'Two wholes made a double whole.',
+    'Two double wholes made a longa.', 'Two longas made a maxima.',
   ]);
   assert.deepEqual(lines(2, 2), ['Four 16ths made two eighths.']);
+  assert.deepEqual(lines(7, 7), ['Four double wholes made two longas.']);
   assert.deepEqual(lines(1, 4, 1, 1), ['Two quarters made a half.', 'Six 32nds made three 16ths.']);
   assert.deepEqual(mergeEntries([1, 4, 1]).map(({ rank, pairs }) => [rank, pairs]), [[4, 1], [1, 2]]);
   assert.deepEqual(lines(), []);
@@ -131,8 +133,8 @@ test('burying the last notes starts the board again with an opening pair', () =>
 });
 
 test('beats count quarter notes, and only merging keeps them the same', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(rank => beatsLabel(boardBeats([rank]))),
-    ['⅛ beat', '¼ beat', '½ beat', '1 beat', '2 beats', '4 beats', '8 beats']);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(rank => beatsLabel(boardBeats([rank]))),
+    ['⅛ beat', '¼ beat', '½ beat', '1 beat', '2 beats', '4 beats', '8 beats', '16 beats', '32 beats']);
   assert.deepEqual(boardBeats([2, 2, 0]), boardBeats([3, 0, 0]));
   assert.equal(beatsLabel(boardBeats([5, 4, 3, 1])), '3⅝ beats');
   const start = [1,1,3, 3,4,4, 0,0,2];
@@ -142,18 +144,25 @@ test('beats count quarter notes, and only merging keeps them the same', () => {
   assert.deepEqual(add(boardBeats(buried.cells), fraction(1)), boardBeats(start), 'a quarter rest costs one beat');
 });
 
-test('the beats goal goes on past a double whole, and two of them stay put', () => {
+test('the beats goal goes on to a longa and a maxima, and two maximas stay put', () => {
+  assert.deepEqual([longestRank('double-whole'), longestRank('beats')], [7, 9]);
   const cells = [7,7,0, 1,0,0, 0,0,0];
   assert.equal(boardStatus(cells), 'won');
   assert.equal(boardStatus(cells, restRanks, 'beats'), 'playing');
   assert.equal(move(cells, 'down'), undefined);
-  assert.deepEqual(move(cells, 'right', () => 0, 'beats')!.cells, [1,7,7, 0,0,1, 0,0,0]);
-  assert.equal(move([6,6,0, 0,0,0, 0,0,0], 'left', () => 0, 'beats')!.cells.filter(Boolean).length, 2, 'a new note still arrives');
-  const full = [7,7,7, 7,7,7, 7,3,3];
-  assert.equal(boardStatus(full, [4], 'beats'), 'playing');
-  assert.equal(boardStatus([7,7,7, 7,3,7, 3,7,7], [4], 'beats'), 'needs-rest');
-  assert.equal(boardStatus([7,7,7, 7,3,7, 3,7,7], [5], 'beats'), 'lost');
-  assert.ok(buryNotes([7,7,7, 7,3,7, 3,7,7], [4], 4, [4, 6], Math.random, 'beats'));
+  const longa = move(cells, 'left', () => 0, 'beats')!;
+  assert.deepEqual([longa.cells, longa.merged], [[8,1,0, 1,0,0, 0,0,0], [7]], 'a new note still arrives');
+  const maxima = move([8,8,0, 7,7,0, 0,0,0], 'left', () => 0, 'beats')!;
+  assert.deepEqual([maxima.cells, maxima.merged], [[9,1,0, 8,0,0, 0,0,0], [8, 7]]);
+  assert.deepEqual(boardBeats(slide([8,8,7, 7,0,0, 0,0,0], 'left', 'beats').cells), boardBeats([8,8,7, 7,0,0, 0,0,0]));
+  assert.deepEqual(slide([9,9,0, 0,0,0, 0,0,0], 'right', 'beats').cells, [0,9,9, 0,0,0, 0,0,0]);
+  assert.deepEqual(slide([7,7,0, 0,0,0, 0,0,0], 'left').cells, [7,7,0, 0,0,0, 0,0,0], 'the first goal ends at the double whole');
+  const jammed = [9,9,9, 9,3,9, 3,9,9];
+  assert.equal(boardStatus(jammed, [4], 'beats'), 'needs-rest');
+  assert.equal(boardStatus(jammed, [5], 'beats'), 'lost');
+  assert.ok(buryNotes(jammed, [4], 4, [4, 6], Math.random, 'beats'));
+  assert.equal(boardStatus([9,7,7, 9,3,9, 3,9,9], [], 'beats'), 'playing', 'two double wholes can still merge');
+  assert.equal(beatsLabel(boardBeats(Array(16).fill(9))), '512 beats', 'the most a board could hold');
 });
 
 test('a total reads as measures of 4/4 and playing time', () => {

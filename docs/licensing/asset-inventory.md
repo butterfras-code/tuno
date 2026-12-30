@@ -495,6 +495,7 @@ At Justin’s request, Codex reused the seated Storybook practice portraits betw
 - **AI assistance.** Claude wrote the renderer, CSS and path code.
 - **References.** None beyond the project's own artwork.
 - **Rights.** The open questions in Uno's existing inventory entries apply here too.
+- **Longa and maxima, December 30, 2026.** Claude drew both as plain geometric paths in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts), from Justin's description: a hollow square notehead with a stem down from its right side, and the same notehead stretched wide. They are historical notation signs. No font, manuscript scan or other drawing was copied. Both editions share them.
 
 ### Uno digs with his front paws, u1
 

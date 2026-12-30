@@ -5,6 +5,34 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
+import { directions, move, openingBoard } from '../src/apps/tunotes/engine/double-whole.ts';
+
+/**
+ * A real game that reaches a maxima in about 140 moves, because every new note is a 16th in the most useful square.
+ * Each step has the direction and the two random numbers to feed the page.
+ */
+function helpfulGame() {
+  const path = [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11, 15, 14, 13, 12];
+  // Prefer long notes early on a winding path, and empty squares.
+  const worth = cells => path.reduce((sum, at, i) => sum + 2 ** cells[at] / 2 ** (i + 1) + (cells[at] ? 0 : 30), 0);
+  const steps = [];
+  let cells = openingBoard(() => 0, 4);
+  while (!cells.includes(9)) {
+    let best;
+    for (const direction of directions) for (let square = 0; square < 16; square++) {
+      const rolls = [(square + .5) / 16, .95], queue = [...rolls];
+      const next = move(cells, direction, () => queue.shift(), 'beats');
+      if (!next) break;
+      const score = Math.max(worth(next.cells), ...directions.map(way => move(next.cells, way, () => 0, 'beats')).filter(Boolean).map(after => worth(after.cells)));
+      if (!best || score > best.score) best = { score, cells: next.cells, step: { direction, rolls, made: Math.max(0, ...next.merged) + 1 } };
+    }
+    assert.ok(best && steps.length < 300, 'the helpful game reaches a maxima');
+    cells = best.cells;
+    steps.push(best.step);
+  }
+  return steps;
+}
+const helpful = helpfulGame();
 
 // Every note value keeps one color, the full tile shows it, and the ink on it stays readable.
 const readTiles = nodes => nodes.map(node => {
@@ -20,8 +48,8 @@ const readTiles = nodes => nodes.map(node => {
   };
 });
 const goalText = 'Swipe matching notes together to make a double whole.';
-const values = ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2'];
-let palette;
+const values = ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2', '4', '8'];
+let palette, longPalette;
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 // Each lane has its own browser, because pages in one Firefox share a mouse and would drop each other's drags.
@@ -96,8 +124,8 @@ try {
       assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= viewport.height + 1, id + ': How to play');
       await page.keyboard.press('ArrowLeft');
       assert.equal(await counter.textContent(), '0 moves');
-      const ladder = await page.locator('.dw-example').evaluateAll(readTiles);
-      assert.deepEqual(ladder.map(tile => tile.value), values);
+      const ladder = await page.locator('.dw-example:visible').evaluateAll(readTiles);
+      assert.deepEqual(ladder.map(tile => tile.value), values.slice(0, 7), id + ': the first goal ends at the double whole');
       for (const [i, tile] of ladder.entries()) {
         assert.equal(tile.paper, 'rgba(0, 0, 0, 0)', id + ': no paper over the ' + tile.value + ' tile');
         assert.ok(tile.contrast >= 4.5, id + ': ' + tile.value + ' ink contrast ' + tile.contrast.toFixed(2));
@@ -356,12 +384,12 @@ try {
       assert.equal(await music.isVisible(), true, id + ': the music line at the end');
       assert.match(await music.textContent(), /^Your best: \d+ measures? of 4\/4.* About .* of music at 80 BPM$/);
       await reviewScreenshot(page, { path: out + '/' + id + '-beats-end.png' });
-      // The longest wording a full 4×4 board could need must fit as well, clear of the pile's label.
+      // The longest wording, for a total just past the best simulated game, must fit as well, clear of the pile's label.
       await music.evaluate(line => {
-        line.querySelector('strong').textContent = 'Your best: 31 measures of 4/4 and 3⅞ beats';
-        line.querySelector('span').textContent = 'About 1 minute 35 seconds of music at 80 BPM';
+        line.querySelector('strong').textContent = 'Your best: 47 measures of 4/4 and 3⅞ beats';
+        line.querySelector('span').textContent = 'About 2 minutes 25 seconds of music at 80 BPM';
       });
-      await score.evaluate(node => { node.textContent = '127⅞ beats'; });
+      await score.evaluate(node => { node.textContent = '191⅞ beats'; });
       const fit = await music.evaluate(line => {
         const range = document.createRange(), label = document.createRange(), box = line.closest('.dw-bed').getBoundingClientRect();
         range.selectNodeContents(line); label.selectNodeContents(document.querySelector('.dw-score'));
@@ -370,7 +398,75 @@ try {
       });
       assert.ok(fit.height <= 0 && fit.width <= 0 && fit.foot >= 0 && fit.left >= 0 && fit.gap >= 4, id + ': the longest music line fits ' + JSON.stringify(fit));
       assert.deepEqual(await place(), wide, id + ': the end does not move the board');
-      await chooseGoal('Beat treats', 'Double whole', false);
+      // A longa and a maxima, reached by real moves in a helpful game.
+      await poke(page.getByRole('button', { name: 'Play again' }));
+      const toast = page.locator('.dw-toast');
+      assert.equal(await toast.getAttribute('role'), 'status');
+      await page.evaluate(() => {
+        window.toasts = [];
+        new MutationObserver(changes => { for (const { addedNodes } of changes) for (const node of addedNodes) window.toasts.push(node.textContent); })
+          .observe(document.querySelector('.dw-toast'), { childList: true });
+      });
+      const playSteps = steps => page.evaluate(steps => {
+        for (const { direction, rolls } of steps) {
+          const queue = [...rolls];
+          Math.random = () => queue.shift() ?? 0;
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Arrow' + direction[0].toUpperCase() + direction.slice(1), bubbles: true, cancelable: true }));
+        }
+        Math.random = () => 0;
+      }, steps);
+      const cheer = async (name, beats, shot) => {
+        assert.equal(await toast.textContent(), 'Wow, you made it to ' + name + '! This archaic notation is worth ' + beats + ' beats.');
+        assert.deepEqual(await place(), wide, id + ': the ' + name + ' message does not move the board');
+        await settleTiles();
+        await toast.evaluate(node => Promise.allSettled(node.getAnimations({ subtree: true }).map(animation => animation.finished)));
+        const card = page.locator('.dw-toast-card');
+        const [over, squares, rests, arrows] = await Promise.all([card, page.locator('.dw-board'), page.locator('.dw-holes'), page.locator('.dw-pad')].map(part => part.boundingBox()));
+        const apart = (a, b) => a.x + a.width <= b.x + .5 || b.x + b.width <= a.x + .5 || a.y + a.height <= b.y + .5 || b.y + b.height <= a.y + .5;
+        assert.ok([squares, rests, arrows].every(part => apart(over, part)) && over.y >= 0, id + ': the ' + name + ' message covers no notes, rests or arrows');
+        const room = await card.evaluate(node => {
+          const range = document.createRange(), box = node.getBoundingClientRect();
+          range.selectNodeContents(node.querySelector('p'));
+          const text = range.getBoundingClientRect();
+          return { top: text.top - box.top, foot: box.bottom - text.bottom, right: box.right - text.right, lines: Math.round(text.height / parseFloat(getComputedStyle(node.querySelector('p')).lineHeight)) };
+        });
+        assert.ok(room.top >= 2 && room.foot >= 2 && room.right >= 4, id + ': the ' + name + ' message fits ' + JSON.stringify(room));
+        await reviewScreenshot(page, { path: out + '/' + id + '-' + shot + '.png' });
+      };
+      const longa = helpful.findIndex(step => step.made === 8) + 1;
+      await playSteps(helpful.slice(0, longa));
+      assert.equal(await ledger.locator('.dw-entry').first().textContent(), '2 + 2 = 4 Two double wholes made a longa.');
+      assert.equal(await page.locator('.dw-cell[aria-label$="Longa"]').count(), 1);
+      assert.ok(await ledger.evaluate(node => node.scrollHeight <= node.clientHeight + 1), id + ': the longa sentence fits the ledger');
+      const arrowsAt = await page.locator('.dw-pad').evaluate(pad => pad.offsetTop);
+      await cheer('longa', 16, 'longa');
+      // Play goes on underneath, and a tap puts the message away.
+      await playSteps(helpful.slice(longa, longa + 1));
+      assert.equal(await counter.textContent(), 'Best: ' + (await score.textContent()).replace(/ beats?$/, ''));
+      assert.equal(await toast.locator('.dw-toast-card').count(), 1);
+      await poke(toast.locator('.dw-toast-card'));
+      assert.equal(await toast.textContent(), '');
+      await playSteps(helpful.slice(longa + 1));
+      assert.equal(await ledger.locator('.dw-entry').first().textContent(), '4 + 4 = 8 Two longas made a maxima.');
+      assert.equal(await page.locator('.dw-cell[aria-label$="Maxima"]').count(), 1);
+      assert.equal(await page.locator('.dw-pad').evaluate(pad => pad.offsetTop), arrowsAt, id + ': three merges at once do not move the arrows');
+      await cheer('maxima', 32, 'maxima');
+      assert.equal(await page.evaluate(() => window.toasts.length), 2, id + ': one message for each, though a second longa was made');
+      // Reaching a button by keyboard uncovers it.
+      await newGame.focus();
+      assert.equal(await toast.textContent(), '');
+      await poke(page.getByRole('button', { name: 'How to play' }));
+      const long = await page.locator('.dw-example:visible').evaluateAll(readTiles);
+      assert.deepEqual(long.map(tile => tile.value), values);
+      long.forEach((tile, i) => {
+        assert.ok(tile.contrast >= 4.5, id + ': ' + tile.value + ' ink contrast ' + tile.contrast.toFixed(2));
+        assert.ok(!i || tile.luminance < long[i - 1].luminance, id + ': ' + tile.value + ' is deeper than the note before it');
+      });
+      longPalette ??= long.map(tile => tile.color);
+      assert.deepEqual(long.map(tile => tile.color), longPalette, id + ': the same colors in every theme');
+      await reviewScreenshot(page, { path: out + '/' + id + '-beats-help.png' });
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await chooseGoal('Beat treats', 'Double whole');
       assert.equal(await stash.isVisible(), false);
       assert.equal(await counter.textContent(), '0 moves');
     } catch (error) {

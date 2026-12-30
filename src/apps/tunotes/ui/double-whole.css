@@ -2,7 +2,7 @@
 .double-whole {
   --board-width: clamp(208px, calc(100svh - 228px), 540px);
   display: grid;
-  grid-template: "intro options" auto "board side" auto "pad side" auto / minmax(0, var(--board-width)) minmax(300px, 380px);
+  grid-template: "intro options" auto "board side" auto "pad side" 1fr / minmax(0, var(--board-width)) minmax(300px, 380px);
   gap: 10px clamp(20px, 4vw, 48px);
   justify-content: center;
   align-items: start;
@@ -10,7 +10,7 @@
 }
 /* The goal sits between the board sizes and New Game. */
 .dw-goal-button { flex: 0 0 auto; min-height: 48px; padding: 8px 14px; justify-content: center; border-radius: var(--radius-control); }
-.dw-options { grid-area: options; align-self: center; display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.dw-options { position: relative; grid-area: options; align-self: center; display: flex; align-items: stretch; gap: 8px; min-width: 0; }
 .dw-modes { display: grid; flex: 1 1 0; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 14px; background: var(--color-tint); }
 .dw-modes .control { min-width: 0; min-height: 48px; justify-content: center; padding: 6px 12px; border: 0; border-radius: 11px; background: transparent; color: var(--color-ink); white-space: nowrap; }
 .dw-modes .control:hover:not(:disabled):not([aria-pressed='true']) { background: color-mix(in srgb, var(--color-surface) 50%, transparent); }
@@ -22,6 +22,18 @@
 .dw-new-game { flex: 0 0 auto; min-height: 48px; padding: 8px 18px; justify-content: center; white-space: nowrap; border-radius: var(--radius-control); }
 .dw-new-game:hover:not(:disabled) { background: var(--color-accent-hover); border-color: transparent; }
 .dw-intro { grid-area: intro; }
+/* Over the options for a few seconds, the first time a longa or maxima is made. */
+.dw-toast { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.dw-toast-card {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 3px 10px 3px 5px; box-sizing: border-box; overflow: hidden;
+  border-radius: 14px; background: var(--color-surface); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-accent), 0 3px 10px var(--color-shadow);
+  pointer-events: auto; cursor: pointer; animation: dw-toast .3s ease-out;
+}
+.dw-toast p { margin: 0; font-size: 15px; line-height: 1.25; }
+.dw-toast p > * { display: block; }
+.dw-toast strong { font-family: var(--font-heading); font-weight: 900; color: var(--color-accent); }
+.dw-toast-note { flex: none; width: 40px; height: 42px; padding: 3px 0; box-sizing: border-box; border-radius: 9px; }
+@keyframes dw-toast { from { translate: 0 -10px; opacity: 0; } }
 .dw-board { grid-area: board; width: 100%; }
 .dw-dialog .control { min-height: 48px; }
 .dw-dialog[open] { display: flex; flex-direction: column; max-height: calc(100svh - 24px); }
@@ -52,13 +64,18 @@
 .double-whole [data-rank="5"] { --dw-tile: #536f9e; --dw-ink: #fff; }
 .double-whole [data-rank="6"] { --dw-tile: #634661; --dw-ink: #fff; }
 .double-whole [data-rank="7"] { --dw-tile: #1a2718; --dw-ink: #f0cf7a; }
+.double-whole [data-rank="8"] { --dw-tile: #2c0a44; --dw-ink: #ff9d8a; }
+.double-whole [data-rank="9"] { --dw-tile: #05040f; --dw-ink: #cfe9ff; }
 /* The theme's ink is dark on light boards and light on dark ones, so the edge always shows. */
 .dw-tile, .dw-example {
   display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; row-gap: 2px; container-type: inline-size;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dw-tile) 60%, var(--color-ink));
 }
 .dw-tile { position: absolute; inset: 0; border-radius: inherit; }
-:is(.dw-tile, .dw-example)[data-rank="7"] { box-shadow: inset 0 0 0 4px var(--dw-ink); }
+/* The darkest three are hard to tell apart by color alone, so their rims differ too. The maxima has two. */
+:is(.dw-tile, .dw-example):is([data-rank="7"], [data-rank="8"]) { box-shadow: inset 0 0 0 4px var(--dw-ink); }
+:is(.dw-tile, .dw-example)[data-rank="9"] { box-shadow: inset 0 0 0 2px var(--dw-ink), inset 0 0 0 4px var(--dw-tile), inset 0 0 0 5px var(--dw-ink); }
+.dw-tile:is([data-rank="7"], [data-rank="8"], [data-rank="9"]) .dw-value { padding-bottom: max(7cqi, 7px); }
 .dw-travel { z-index: 1; pointer-events: none; }
 /* A tie across two tiles, just before they merge. The light edge keeps it clear of notes and numbers. */
 .double-whole .dw-ties { position: absolute; inset: 0; z-index: 3; overflow: visible; pointer-events: none; }
@@ -72,8 +89,11 @@
 .dw-pad .dw-help { flex: none; max-width: none; padding: 4px 13px; white-space: nowrap; font-size: 16px; line-height: 1.1; }
 .dw-ladder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(3.4em, 23%)), 1fr)); gap: 10px 4px; list-style: none; padding: 0; margin: 0 0 18px; }
 .dw-ladder li { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.15; }
+.dw-ladder li[hidden] { display: none; }
+.dw-beats .dw-ladder { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dw-example { width: 56px; height: 64px; border-radius: 12px; }
 .dw-example .dw-value { font-size: 15px; padding-bottom: 5px; }
+.dw-example[data-rank="9"] { padding: 3px 0 2px; box-sizing: border-box; }
 .dw-ladder [data-reached] .dw-example { outline: 2px solid var(--color-teal); outline-offset: 1px; }
 .dw-pad .control--primary { flex: none; max-width: none; padding: 8px 22px; font-size: inherit; }
 body:has(.double-whole) .theme-garland { display: none; }
@@ -217,6 +237,7 @@ button.dw-tile:focus-visible { outline: 4px solid var(--color-accent); outline-o
   .dw-open .dw-bed-say { display: block; min-height: 50px; padding-right: 104px; }
   .double-whole .dw-ledger { grid-area: ledger; min-height: 0; height: 50px; padding: 5px 8px; border-radius: 12px; font-size: 13px; line-height: 1.2; overflow-y: auto; }
   .dw-ledger ul { gap: 3px; }
+  .dw-toast p { font-size: 13px; }
   .double-whole .dw-entry > svg { height: 34px; }
   .dw-entry:not(:only-child) .dw-sentence { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .double-whole .dw-entry:not(:only-child) > svg { height: 20px; padding: 0 4px; }
@@ -245,6 +266,10 @@ button.dw-tile:focus-visible { outline: 4px solid var(--color-accent); outline-o
 @media (max-width: 350px) {
   .dw-modes .control { padding: 6px 5px; font-size: 15px; }
   .dw-goal-button { padding: 8px 9px; font-size: 15px; }
+  .dw-toast-note { display: none; }
+  .dw-entry { gap: 6px; }
+  .dw-sentence { font-size: 12px; }
+  .dw-toast-card { padding-left: 10px; }
   .dw-new-game { padding: 8px 14px; font-size: 15px; }
 }
 @media (min-width: 681px) and (max-height: 450px) {
@@ -258,5 +283,5 @@ button.dw-tile:focus-visible { outline: 4px solid var(--color-accent); outline-o
   .double-whole h2 { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.dw-digger, .dw-trench, .dw-entry, .dw-fill > span) { animation: none !important; }
+  :is(.dw-digger, .dw-trench, .dw-entry, .dw-toast-card, .dw-fill > span) { animation: none !important; }
 }

@@ -11,10 +11,14 @@ Two matching notes merge into the note twice as long. Color, number and notation
 | Half | 1/2 | `#536f9e` slate blue | white |
 | Whole | 1 | `#634661` plum | white |
 | Double whole | 2 | `#1a2718` night, gold rim | gold |
+| Longa | 4 | `#2c0a44` violet, coral rim | coral |
+| Maxima | 8 | `#05040f` black, two ice rims | ice |
+
+The longa and maxima appear only in [Beat treats](#beat-treats).
 
 ## Tiles
 
-- **Longer is deeper.** Every step is darker than the one before, so the order also reads in grayscale. The closest two colors are 12 apart (OKLab distance × 100), and at least 9.6 apart with protan, deutan or tritan vision simulated. Color is never the only cue.
+- **Longer is deeper.** Every step is darker than the one before, so the order also reads in grayscale. The closest two colors are 12 apart (OKLab distance × 100), and at least 9.6 apart with protan or deutan vision simulated. With tritan vision simulated, the double whole and longa are only 5.5 apart, because three colors this dark cannot be spread much further. Their rims differ too. Color is never the only cue.
 - **Muted, not dull.** The maintainer asked for quieter colors than the first, vivid set. The original tiles looked washed out because paper covered them, not because the colors were soft.
 - **One color per note in all four themes.** Only the tile edge follows the theme.
 - **No paper on tiles.** Do not mark tile symbols `data-music`: [music.css](../../src/shared/theme/music.css) puts paper behind marked notation. The ledger's notation does sit on paper.
@@ -22,7 +26,7 @@ Two matching notes merge into the note twice as long. Color, number and notation
 
 ## The tie on the board
 
-When two notes are about to merge, a tie pops up across both blocks for about a quarter of a second. Then the blocks slide together and become the longer note. The tie works like a small toast: it points at the notes that are merging, where students are already looking. The move is finished before any of this is drawn, so the next move cuts it short and never waits. A move without a merge slides at once. With reduced motion, the tie shows over the still blocks and then the board changes without sliding. Ties sit under notes with stems, over whole notes and beside notes in the same column.
+When two notes are about to merge, a tie pops up across both blocks for about a quarter of a second. Then the blocks slide together and become the longer note. The tie works like a small toast: it points at the notes that are merging, where students are already looking. The move is finished before any of this is drawn, so the next move cuts it short and never waits. A move without a merge slides at once. With reduced motion, the tie shows over the still blocks and then the board changes without sliding. Ties sit under notes with stems, over whole notes and longer ones, and beside notes in the same column.
 
 ## The ledger
 
@@ -56,12 +60,12 @@ The second goal, on both boards. There is only so much room for treats, and each
 - **Best total.** The total can fall, so the game also shows the best total reached and gives that as the result.
 - **Beats, in 4/4.** The total is counted in 4/4: a quarter note is 1 beat and a whole note is 4. Tiles keep their fractions of a whole note. The heading over the board reads `1/4 = 1 beat`, with 1/4 in the quarter's color, to connect the two. How to play names 4/4 and lists the beats under each note.
 - **The total as music.** A small line turns the beats into measures of 4/4 and playing time at 80 beats per minute, as in “5 measures of 4/4 and 3⅝ beats” and “About 18 seconds of music at 80 BPM”. Times are to the nearest second, or the nearest 5 seconds from a minute on. Wide screens show it under the holes during play. Phones show only the pile and its beats during play, and the line takes the place of the holes when the game ends. At the end it describes the best total.
-- **Double wholes do not merge.** Two of them stay put and use up room. [Longer notes](#longer-notes) are still an open question for the maintainer.
+- **Notes go on growing.** They reach the [longa and the maxima](#longa-and-maxima).
 - **Each rest still works once per game.**
 - **The stash is not a hole to fill.** It is an open pit that breaks the grass, with a round bottom, treats and the score. It holds no rest, never lights up and takes no notes. One treat is one beat, and part of a beat is part of a treat. On phones it is one small pile that shows how full the stash is. Its size is fixed, so the board never moves.
 - **Choosing it.** The Goal button sits beside the board sizes. Links and classes store `goal: 'beats'` only for this goal, so everything made before it still opens the double whole game. Classes use the format name [`merge-beats-1`](../architecture/class-formats.md).
 
-Simulated totals, as the median best in beats and the median number of moves:
+How much rests and good play matter, as the median best in beats and the median number of moves. These games stopped at the double whole. [Longa and maxima](#longa-and-maxima) has the totals now.
 
 | Player | 3×3, no rests | 3×3, rests | 4×4, no rests | 4×4, rests |
 | --- | --- | --- | --- | --- |
@@ -71,22 +75,26 @@ Simulated totals, as the median best in beats and the median number of moves:
 
 Rows are 3,000 games, except careful play with rests on 3×3 (2,678) and careful play on 4×4 (485 and 407). Blind burying taps notes at random. Careful play looks one move ahead.
 
-**The score counts surviving moves.** Every move adds about ⅛ beat whatever the player does, so within one way of playing the best total follows the number of moves almost exactly (correlation 0.86 to 0.998). Good decisions pay by making the game last. That matters most on 3×3, where careful play scores about two and a half times the swiping pattern. On 4×4 it scores about 1.4 times. Every simulated player did better with rests than without, so using all four is right, and the real choices are when and which notes. A 4×4 game is long: careful play took about 490 moves.
+**The score counts surviving moves.** Every move adds about ⅛ beat whatever the player does, so within one way of playing the best total follows the number of moves almost exactly (correlation 0.86 to 0.998). Good decisions pay by making the game last. That matters most on 3×3, where careful play scores about two and a half times the swiping pattern. On 4×4 it scores about 1.4 times. Every simulated player did better with rests than without, so using all four is right, and the real choices are when and which notes. A 4×4 game is long: careful play took about 490 moves here, and takes about 1,060 now.
 
-### Longer notes
+### Longa and maxima
 
-With double wholes left unmerged, a board full of them is 72 beats on 3×3 and 128 on 4×4, so a total such as 200 beats cannot happen. The next real note values are the longa (4 wholes, 16 beats) and the maxima (8 wholes, 32 beats). Both are rare and historical. The app does not have them, and adding either needs the maintainer's decision.
+The maintainer chose to let this goal, and only this goal, go on past the double whole. Two double wholes make a longa (4 wholes, 16 beats) and two longas make a maxima (8 wholes, 32 beats). The maxima is the longest note there has been, and two of them stay put. The double whole goal still ends at the double whole.
 
-Simulated totals with rests, as the median best in beats and the median number of moves:
+- **Shapes.** Both use the hollow style of the 1400s and later: a square notehead with a stem down from its right side for the longa, and the same notehead stretched wide for the maxima. The double whole keeps its oval with bars. The maintainer did not want the square form.
+- **A short message, once per game for each.** “Wow, you made it to longa! This archaic notation is worth 16 beats.” It lies over the board sizes, Goal and New Game for seven seconds. It covers no notes, holes or arrows, moves nothing and never pauses play. Screen readers announce it. A tap puts it away, and so does reaching one of those buttons by keyboard. The ledger still shows the merge.
+- **The pile makes room.** One treat stays one beat. When a game's best total outgrows the pile, the treats get smaller.
 
-| Longest note | 3×3, one pattern | 3×3, careful | 4×4, one pattern | 4×4, careful | 4×4, careful, highest |
+How often each appears in simulated games with rests:
+
+| Player | Longa | Maxima | Median best, in beats | Highest | Median moves |
 | --- | --- | --- | --- | --- | --- |
-| Double whole (now) | 9½, 117 moves | 24, 223 moves | 41⅜, 350 moves | 61, 497 moves | 75 |
-| Longa | 9⅜, 117 moves | 30½, 273 moves | 52, 426 moves | 94, 736 moves | 115⅜ |
-| Maxima | 9⅜, 116 moves | 30½, 272 moves | 54¾, 449 moves | 137¾, 1,057 moves | 183¾ |
-| No limit | 9⅜, 116 moves | 30½, 272 moves | 53¾, 443 moves | 253, 1,889 moves | 482½ |
+| 3×3, one pattern, blind burying | 0.2% | never | 9½ | 23½ | 116 |
+| 3×3, careful | 91%, near move 155 | 10%, near move 292 | 30⅝ | 61½ | 274 |
+| 4×4, one pattern, blind burying | 95%, near move 180 | 58%, near move 336 | 55⅛ | 121¼ | 450 |
+| 4×4, careful | 100%, near move 136 | 100%, near move 263 | 138¾ | 188¾ | 1,060 |
 
-Rows are 2,000 games, except careful play on 4×4 (536, 382, 270 and 160). “One pattern” buries notes at random. No game reached 200 beats with real note values. Longer notes leave a weaker player's 3×3 total unchanged and mostly make a strong player's 4×4 game longer.
+Rows are 3,000, 3,000, 6,000 and 2,879 games. So these notes are rare on 3×3 unless the play is careful, but common on 4×4 even for someone swiping in a pattern. Stopping at the double whole gave careful 4×4 games a median of 61 beats in 497 moves, so the longer notes about double both. No game reached 200 beats.
 
 ## Layout
 
@@ -96,8 +104,8 @@ On wide screens the arrows and How to play sit under the board they control. The
 
 - Do the numbers help students read notes, or let them match numbers instead? Watch for this in class. The maintainer decided against a teacher setting to hide them for now.
 - Do students find the holes without being told?
-- Should Beat treats stop at the double whole, or add the longa or maxima?
+- Are 4×4 Beat treats games too long for class? Careful play takes about 1,000 moves.
 
 ## Checks
 
-The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends, both goals, the stash, the total as music and a still board. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule, jammed boards (compared with trying every group of notes), beats, measures and playing time, and older links.
+The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends, both goals, the stash, the total as music, the longa and maxima with their messages in a planned game, and a still board. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule, jammed boards (compared with trying every group of notes), beats, measures and playing time, and older links.

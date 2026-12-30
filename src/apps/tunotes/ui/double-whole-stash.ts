@@ -3,8 +3,11 @@ import { treat } from '../../../official/ui/tuner-art.ts';
 import type { Fraction } from '../../../music/fraction.ts';
 import { asMusic, beatsLabel, type BoardLayout } from '../engine/double-whole.ts';
 
-/** Room for nearly every game: totals rarely pass 30 beats on the small board or 72 on the large one. */
-const rooms = { 3: { across: 3, down: 11 }, 4: { across: 4, down: 18 } } as const;
+/**
+ * One treat is always one beat. Once a game's best total outgrows the pile, the treats get smaller to make room.
+ * Simulated games never passed 192 beats, so the last room holds them all.
+ */
+const rooms = [{ across: 3, down: 11 }, { across: 4, down: 18 }, { across: 6, down: 32 }] as const;
 /** The art is centered on its origin and about this size in both editions. */
 const art = { width: 126, height: 72 };
 
@@ -34,14 +37,14 @@ export function treatStash() {
   node.append(pit, score);
   /** The same total as measures and playing time. Small screens have room for it only when the game is over. */
   const music = el('p', 'dw-music');
-  let shape: { layout: BoardLayout; heaps: { spots: SVGUseElement[]; each: number }[] } | undefined;
-  function build(layout: BoardLayout) {
-    const { across, down } = rooms[layout];
+  let shape: { room: number; heaps: { spots: SVGUseElement[]; each: number }[] } | undefined;
+  function build(room: number) {
+    const { across, down } = rooms[room]!;
     const large = heap('dw-treat', 88, 184, across, down);
     // Small screens show how full the stash is, not each beat.
     const small = heap('dw-treat-small', 52, 30, 3, 4);
     pit.innerHTML = large.markup + small.markup;
-    shape = { layout, heaps: [{ ...large, each: 1 }, { ...small, each: across * down / 12 }].map(({ each }, i) => ({
+    shape = { room, heaps: [{ ...large, each: 1 }, { ...small, each: across * down / 12 }].map(({ each }, i) => ({
       each, spots: Array.from(pit.children[i]!.querySelectorAll<SVGUseElement>('use')),
     })) };
     return shape.heaps;
@@ -49,7 +52,9 @@ export function treatStash() {
   return {
     node, music,
     show(beats: Fraction, layout: BoardLayout, best: Fraction, over: boolean) {
-      const heaps = shape?.layout === layout ? shape.heaps : build(layout);
+      const fits = rooms.findIndex(({ across, down }, i) => i >= layout - 3 && across * down * best[1] >= best[0]);
+      const room = fits < 0 ? rooms.length - 1 : fits;
+      const heaps = shape?.room === room ? shape.heaps : build(room);
       for (const { spots, each } of heaps) spots.forEach((spot, i) => {
         const part = Math.min(1, Math.max(0, beats[0] / beats[1] / each - i));
         spot.parentElement!.classList.toggle('dw-treat-in', part > 0);
