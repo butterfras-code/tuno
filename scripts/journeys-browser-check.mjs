@@ -225,6 +225,6 @@ try {
       return play(journey, journey.variants[0], profile);
     }),
   ]);
-  await workers(only ? jobs : [noticesChange, repeatsPress, ...jobs], () => ({ chromium, firefox })[engine].launch(), { size: 6 });
+  await workers(only ? jobs : [noticesChange, repeatsPress, ...jobs], () => ({ chromium, firefox })[engine].launch(), { size: 4 });
   console.log(`${engine}: ${jobs.length} performances of ${journeys.length} journeys passed`);
 } finally { await host.close(); }

@@ -879,7 +879,7 @@ try {
       slow.push([Date.now() - began, job.name]);
       await Promise.all(browser.contexts().map(context => context.close()));
     }
-  } })), () => ({ chromium, firefox })[engine].launch(), { size: 8 });
+  } })), () => ({ chromium, firefox })[engine].launch(), { size: 5 });
   console.log(slow.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([ms, name]) => `${name} ${(ms / 1000).toFixed(0)} s`).join(', '));
   console.log(`Watch passed in ${engine}: ${jobs.length} sections`);
 } finally { front.closeAllConnections(); front.close(); await host.close(); }
