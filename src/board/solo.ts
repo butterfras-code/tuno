@@ -1,6 +1,6 @@
 import type { Buddy } from '../shared/theme/buddy.ts';
 import { clearings, gutter, intersects } from './geometry.ts';
-import { isClock, relative, tools, type Board, type Item, type Rect, type Spot } from './model.ts';
+import { isClock, maxBuddyScale, relative, tools, type Board, type Item, type Rect, type Spot } from './model.ts';
 import { GAP, homeRect, middle } from './yard.ts';
 
 // Two banks flank the tool. On a phone they run across the top and bottom.
@@ -38,7 +38,7 @@ function frame(item: Item, W: number, H: number, count: number) {
   return { box, seats };
 }
 
-/** Manual spots, including those from older boards, are fixed obstacles.
+/** Pinned spots, including those from older boards, are fixed obstacles.
  * Try the centered composition first, then the largest useful clearings. */
 export function solo(item: Item, W: number, H: number, ids: Buddy[], saved: Board['spots']) {
   const fixed: Rect[] = [], free: Buddy[] = [];
@@ -80,7 +80,7 @@ export function solo(item: Item, W: number, H: number, ids: Buddy[], saved: Boar
         const w = Math.floor(Math.min(goal.w, space.w, space.h));
         r = { x: space.x, y: space.y, w, h: w };
       }
-      const spot: Spot = { ...middle(r, W, H), scale: Math.max(0.5, Math.min(3, r.w / normal)), auto: true };
+      const spot: Spot = { ...middle(r, W, H), scale: Math.max(0.5, Math.min(maxBuddyScale, r.w / normal)), auto: true };
       const actual = homeRect(spot, W, H);
       if (taken.some(b => intersects(b, actual, GAP))) break;
       taken.push(actual);

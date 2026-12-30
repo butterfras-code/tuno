@@ -55,6 +55,7 @@ const paths = {
   list: 'M4 5h.5 M4 12h.5 M4 19h.5 M9 5h12 M9 12h12 M9 19h12',
   repeat: 'M3 10V8q0-3 3-3h13l-3-3 M16 8l3-3 M21 14v2q0 3-3 3H5l3 3 M8 16l-3 3',
   drag: 'M9 6h.5m5.5 0h.5 M9 12h.5m5.5 0h.5 M9 18h.5m5.5 0h.5',
+  pin: 'M7 3h10l-1 2v5l3 4v1H5v-1l3-4V5z M12 15v7',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 14v3',
   arrange: 'M3 3h11v7H3z M17 3h4v7h-4z M3 13h6v8H3z M12 13h9v8h-9z',
@@ -89,6 +90,12 @@ export function sym(label: string, key: Icon, run?: () => void, caption = '') {
   b.append(icon(key));
   if (caption) b.append(el('span', '', caption));
   return b;
+}
+export function pinButton(name: string, toggle: () => void) {
+  const pin = sym('Pin ' + name, 'pin', toggle);
+  pin.classList.add('layout-pin');
+  pin.ariaDescription = pin.dataset.hint = 'Keep this place and size when you arrange.';
+  return pin;
 }
 export function btn(label: string, run: () => void) {
   const b = button(label, run);
