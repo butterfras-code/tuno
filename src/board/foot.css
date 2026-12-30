@@ -69,6 +69,9 @@ html body .dock .suite-footer > #offline-status {
   padding-inline: 6px;
   color: var(--color-muted);
 }
+.dock > .b-row > .cheer-sound span {
+  display: none;
+}
 .dock > .b-row > .cheer-sound svg {
   width: 22px;
   color: inherit;
@@ -161,6 +164,23 @@ html body .dock .suite-footer > #offline-status {
     inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
     max-height: var(--room);
   }
+  .dock .information-navigation > .cheer-sound {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 13px;
+    border: 0;
+    border-radius: 22px;
+    background: none;
+    font: 850 14px/1.2 var(--font-heading);
+  }
+  .dock .information-navigation > .cheer-sound svg {
+    width: 22px;
+  }
+  .dock .information-navigation > .cheer-sound[aria-pressed='true'] {
+    color: var(--color-accent);
+  }
   html body .dock .suite-footer .footer-more:popover-open {
     inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
     margin: 0;
@@ -224,14 +244,34 @@ html body .dock .suite-footer > #offline-status {
     padding-inline: 2px;
   }
 }
-/* The smallest phones, upright or on their side, have room for the microphone button only while these two step aside. */
+/* The smallest phones, upright or on their side, have room for the microphone button only while the celebration
+   speaker waits in the list under More. */
 @container board (width < 420px) or ((700px <= width < 780px) and (height <= 640px)) {
-  .dock:has(.mic-active:not([hidden])) :is(.cheer-sound, .foot-more) {
+  .dock:has(.mic-active:not([hidden])) > .b-row > .cheer-sound {
     display: none;
   }
 }
-@container board (width < 340px) {
+@container board (700px <= width < 780px) and (height <= 640px) {
+  .dock > .b-row > .mic-active {
+    max-width: 60px;
+    padding: 2px;
+    font-size: 12px;
+  }
+  .dock:has(.mic-active:not([hidden])) :is(.cheer, .dock-foot > .symbol) {
+    min-width: 44px;
+    padding-inline: 2px;
+  }
+}
+@container board (width < 345px) {
   .dock > :not(.tools, .tray) {
     padding-inline: 0;
+  }
+  /* The names of the celebrations, and the board's, are the last to go. Their pictures stay. */
+  .dock:has(.mic-active:not([hidden])) > .b-row > :is(.cheer, [aria-label='Board menu']) span {
+    display: none;
+  }
+  .dock:has(.mic-active:not([hidden])) > .b-row > :is(.cheer, [aria-label='Board menu']) {
+    min-width: 44px;
+    padding-inline: 2px;
   }
 }

@@ -70,7 +70,8 @@ async function start() {
   const menu = el('dialog', 'board-dialog board-menu ui-controls');
   menu.ariaLabel = 'Board menu';
   const mute = muteButton();
-  const foot = dockFoot(dock, mute.node, status);
+  const speaker = celebrationSound();
+  const foot = dockFoot(dock, mute.node, status, speaker);
   const opener = sym(
     'Board menu',
     'menu',
@@ -188,7 +189,7 @@ async function start() {
     },
   });
   const { reflect } = tray;
-  dock.append(row(opener), tray.group, row(mic, cheer, superCheer, celebrationSound()), foot.node, tray.tray);
+  dock.append(row(opener), tray.group, row(mic, cheer, superCheer, speaker), foot.node, tray.tray);
   const starter = btn('Choose a starter', workspace.create);
   starter.style.pointerEvents = 'auto';
   hint.append(starter);

@@ -399,7 +399,7 @@ export function celebrationSound() {
   function sync() {
     node.ariaPressed = String(sound);
     node.dataset.hint = 'Celebration sound is ' + (sound ? 'on' : 'off');
-    node.replaceChildren(icon(sound ? 'sound' : 'quiet'));
+    node.replaceChildren(icon(sound ? 'sound' : 'quiet'), el('span', '', 'Celebration sound'));
   }
   sync();
   return node;

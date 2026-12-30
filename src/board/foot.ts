@@ -6,7 +6,7 @@ import { el, sym } from './ui.ts';
  * What sits under the tools: Mute all and the suite's footer. Phones and short screens have no room for another line,
  * so there the footer's choices open from one small button. foot.css decides which; this only follows.
  */
-export function dockFoot(dock: HTMLElement, mute: HTMLElement, status: HTMLElement) {
+export function dockFoot(dock: HTMLElement, mute: HTMLElement, status: HTMLElement, speaker: HTMLElement) {
   const node = el('div', 'dock-foot'),
     footer = createAppFooter({ status }),
     choices = footer.querySelector<HTMLElement>('.information-navigation')!,
@@ -14,8 +14,7 @@ export function dockFoot(dock: HTMLElement, mute: HTMLElement, status: HTMLEleme
   const dots = sym('More: appearance, accessibility and help', 'more', undefined, 'More');
   dots.classList.add('foot-more');
   node.append(mute, dots, footer);
-  // Ask the layout, not the button, which steps aside for the microphone on the smallest phones.
-  const small = () => getComputedStyle(footer).display === 'contents';
+  const small = () => dots.offsetWidth > 0;
   function fit() {
     if (!dock.offsetWidth) return;
     if (!small()) {
@@ -27,10 +26,20 @@ export function dockFoot(dock: HTMLElement, mute: HTMLElement, status: HTMLEleme
     }
     if (choices.popover && choices.matches(':popover-open')) above(dock, choices, dots);
   }
+  let home: (() => void) | undefined;
   choices.addEventListener('beforetoggle', (e) => {
     if (e.target !== choices) return;
     const opening = (e as ToggleEvent).newState === 'open';
     if (opening) above(dock, choices, dots);
+    // On the smallest phones the microphone button takes the speaker's place, so the speaker waits in this list.
+    if (opening && !speaker.offsetWidth) {
+      const row = speaker.parentElement!;
+      choices.prepend(speaker);
+      home = () => row.append(speaker);
+    } else if (!opening) {
+      home?.();
+      home = undefined;
+    }
     // A connection problem is worth reading here too. Routine progress already lives under More.
     if (opening ? status.parentElement === footer : status.parentElement === choices)
       (opening ? choices : footer).append(status);
