@@ -1,4 +1,4 @@
-import { holdCelebrations, verifySurface } from './board-geometry.mjs';
+import { holdCelebrations, otherCards, verifySurface } from './board-geometry.mjs';
 import { isTrayAction, openTray, closeTray, pressInTray } from './board-press.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -321,6 +321,10 @@ try {
       throw new DOMException('denied', 'NotAllowedError');
     };
   });
+  // This imported board already has overlapping cards. Adding the tuner
+  // must leave the seven existing cards exactly as they were.
+  const beforeTuner = await otherCards(q, 'tuner');
+  assert.equal(beforeTuner.length, 7);
   await click(q, 'Tuner');
   await click(q, 'Start mic');
   await q.getByText(/Microphone permission denied/).waitFor();
@@ -344,7 +348,8 @@ try {
   assert.equal(await q.locator('dialog[open]').count(), 0);
   await q.locator('.pitch-note').filter({ hasText: 'B4' }).waitFor();
   await shot(q, 'listening');
-  await verifySurface(q, 'synthetic mic');
+  assert.deepEqual(await otherCards(q, 'tuner'), beforeTuner);
+  await verifySurface(q, 'synthetic mic', { allowOverlap: true });
   await click(q, 'Stop mic');
   assert.equal(await q.evaluate(() => window.testTrack.readyState), 'ended');
   await click(q, 'Celebrate');
@@ -353,12 +358,12 @@ try {
   for (const { id, viewport } of [...viewportProfiles, { id: 'panel', viewport: { width: 3840, height: 2160 } }]) {
     await q.setViewportSize(viewport);
     await shot(q, id);
-    await verifySurface(q, id);
+    await verifySurface(q, id, { allowOverlap: true });
   }
   await q.setViewportSize({ width: 1366, height: 768 });
   await q.evaluate(() => (document.documentElement.style.zoom = '2'));
   await shot(q, 'zoom');
-  await verifySurface(q, 'zoom');
+  await verifySurface(q, 'zoom', { allowOverlap: true });
   await q.evaluate(() => (document.documentElement.style.zoom = '1'));
   await q.addInitScript(() => {
     const now = Date.now;

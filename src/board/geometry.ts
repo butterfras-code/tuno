@@ -17,10 +17,12 @@ export const readingOrder = (items: Item[]) =>
 // Every maximal free rectangle starts at the board boundary or a far edge.
 // For each possible origin, try widths up to the next obstruction and trim
 // height to the first intersecting row. Prefer full size, then reading order.
-function opening(kind: Kind, occupied: Rect[], W: number, H: number) {
+function opening(kind: Kind, occupied: Rect[], W: number, H: number, scale = 1) {
   const t = tools[kind],
-    w = Math.max(W * t.width, t.minW),
-    h = Math.max(H * t.height, t.minH);
+    minW = Math.ceil(t.minW * scale),
+    minH = Math.ceil(scale === 1 ? t.minH : Math.max(t.minH, 230) * scale),
+    w = Math.max(W * t.width, minW),
+    h = Math.max(H * t.height, minH);
   const origins = (fn: (r: Rect) => number) =>
     [0, ...new Set(occupied.map((r) => fn(r) + gutter))].sort((a, b) => a - b);
   const xs = origins(right),
@@ -29,14 +31,14 @@ function opening(kind: Kind, occupied: Rect[], W: number, H: number) {
     quality = 0;
   for (const y of ys)
     for (const x of xs) {
-      if (x + t.minW > W || y + t.minH > H) continue;
+      if (x + minW > W || y + minH > H) continue;
       const obstacles = occupied.filter((r) => right(r) + gutter > x + 1e-6 && bottom(r) + gutter > y + 1e-6);
       for (const end of [W, ...obstacles.map((r) => r.x - gutter)]) {
         const width = Math.min(w, end - x);
-        if (width < t.minW) continue;
+        if (width < minW) continue;
         let height = Math.min(h, H - y);
         for (const r of obstacles) if (r.x - gutter < x + width - 1e-6) height = Math.min(height, r.y - gutter - y);
-        if (height < t.minH) continue;
+        if (height < minH) continue;
         const score = width * height;
         if (score > quality + 1e-5) {
           quality = score;
@@ -48,21 +50,63 @@ function opening(kind: Kind, occupied: Rect[], W: number, H: number) {
   return best;
 }
 
-export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (width: number, height: number) => Rect[]): Item {
+// A sideways phone can be two cards wide but shorter than one Entry Ticket.
+export const readingScreen = (W: number, H: number) => W < 600 || (W < 900 && H < tools.ticket.minH);
+
+// Pinned cards keep their fractional edges even when a smaller display
+// would normally expand them to the tool minimum.
+export const project = (item: Item, W: number, H: number) =>
+  fit(W >= 600 && item.pinned ? { ...item, compact: true } : item, W, H);
+
+// Overlap changes at the edges of existing rectangles. Prefer any spot
+// clear of pins, then minimize covered tools and finally covered buddies.
+function overlay(w: number, h: number, W: number, H: number, pins: Rect[], cards: Rect[], pets: Rect[]) {
+  const all = [...pins, ...cards, ...pets];
+  const xs = new Set([0, W - w, ...all.flatMap(r => [r.x - w, r.x, right(r) - w, right(r)])]);
+  const ys = new Set([0, H - h, ...all.flatMap(r => [r.y - h, r.y, bottom(r) - h, bottom(r)])]);
+  let best = { x: 0, y: 0, w, h }, fixed = Infinity, covered = Infinity, buddies = Infinity;
+  for (const x of xs) for (const y of ys) {
+    if (x < 0 || y < 0 || x + w > W || y + h > H) continue;
+    const area = (list: Rect[]) => list.reduce((sum, r) => sum +
+      Math.max(0, Math.min(x + w, right(r)) - Math.max(x, r.x)) *
+      Math.max(0, Math.min(y + h, bottom(r)) - Math.max(y, r.y)), 0);
+    const a = area(pins), b = area(cards), c = area(pets);
+    if (a > fixed || (a === fixed && (b > covered || (b === covered && c >= buddies)))) continue;
+    best = { x, y, w, h };
+    fixed = a;
+    covered = b;
+    buddies = c;
+  }
+  return best;
+}
+
+export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (width: number, height: number) => Rect[], pins?: (width: number, height: number) => Rect[]): Item {
   // Additions made in a reading view get a desktop home whenever possible.
-  if (W < 600 || H < 350) {
+  const phone = readingScreen(W, H);
+  if (phone) {
     W = 1320;
     H = 600;
   }
   const t = tools[kind],
     data = t.initial();
   const reserved = homes?.(W, H) ?? [];
-  const occupied = items.map((i) => fit(i, W, H));
-  const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H)) || opening(kind, occupied, W, H);
-  if (rect && !items.some((i) => i.auto)) return { data, box: relative(rect, W, H) };
-  // No vacant slot. Keep it in the reading view until space opens or the
-  // teacher deliberately requests Arrange. Never manufacture a saved overlap.
-  return { data, auto: true, box: { x: 0, y: 0, w: t.width, h: t.height } };
+  const visible = items.filter(i => !i.hidden);
+  const occupied = visible.map(i => project(i, W, H));
+  const fixed = pins?.(W, H) ?? [];
+  for (const scale of phone ? [1] : [1, 0.8]) {
+    const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H, scale)) ||
+      opening(kind, [...occupied, ...fixed], W, H, scale);
+    if (rect) {
+      const item: Item = { data, box: relative(rect, W, H) };
+      if (scale < 1) item.compact = true;
+      return item;
+    }
+  }
+  if (phone) return { data, auto: true, box: { x: 0, y: 0, w: t.width, h: t.height } };
+  const protectedAreas = [...fixed, ...occupied.filter((_, i) => visible[i]!.pinned)];
+  const rect = overlay(Math.ceil(t.minW * 0.8), Math.min(H, Math.ceil(Math.max(230, t.minH) * 0.8)),
+    W, H, protectedAreas, occupied, reserved);
+  return { data, compact: true, box: relative(rect, W, H) };
 }
 
 const columnWidth = (items: Item[]) => Math.max(300, ...items.map(i => tools[i.data.kind].minW));
@@ -77,15 +121,18 @@ export function compactZoom(item: Item, { w, h }: Rect) {
   return Math.max(0.05, Math.min(1, w / t.minW, h / Math.max(t.minH, 230)));
 }
 
-// Project saved fractions onto the actual space left by shell and dock. Only
-// intersections already present in the saved layout are intentional.
+// Only narrow screens switch to the scrolling view.
 export function layout(items: Item[], W: number, H: number, placed = 0) {
   const boxes = new Map<Item, Rect>(),
     sorted = readingOrder(items);
+  if (!readingScreen(W, H)) {
+    for (const item of items) boxes.set(item, project(item, W, H));
+    return { boxes, stacked: false };
+  }
   const minColumn = columnWidth(items);
   let localGrid: Map<Item, Rect> | undefined;
   let stacked =
-    items.some(item => !item.compact) && ((W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
+    items.some(item => !item.compact) && (W >= 600 || (W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
   for (const item of sorted) {
     if (stacked) break;
     const r = item.auto ? opening(item.data.kind, [...boxes.values()], W, H) : fit(item, W, H);
@@ -118,13 +165,6 @@ export function layout(items: Item[], W: number, H: number, placed = 0) {
   }
   if (stacked) {
     boxes.clear();
-    // On a wide, crowded board try a temporary fitted composition first.
-    // Arrange can promote it to editable freeform coordinates.
-    const fitted = W >= minColumn * 2 && W >= H ? plan(sorted, W, H, false) : undefined;
-    if (fitted) {
-      for (const [item, b] of fitted) boxes.set(item, fit({ data: item.data, box: b }, W, H));
-      return { boxes, stacked };
-    }
     const cols = Math.min(items.length, Math.max(1, Math.floor((W + gutter) / (minColumn + gutter))));
     let top = 0;
     for (let n = 0; n < sorted.length; n += cols) {
@@ -201,8 +241,8 @@ function cost(row: Cell[], ws: number[], h: number, area: number) {
 }
 // Compare contiguous reading-order rows. Keep the best partition per row
 // count, then distribute vertical headroom by area demand and aspect ratio.
-function plan(items: Item[], W: number, H: number, content = true) {
-  const order = readingOrder(items).map((item) => ({ item, ...preference(item, content) })),
+export function plan(items: Item[], W: number, H: number, content = true) {
+  const order = items.map((item) => ({ item, ...preference(item, content) })),
     n = order.length;
   const result = new Map<Item, Rect>();
   if (!n) return result;
@@ -259,11 +299,11 @@ function plan(items: Item[], W: number, H: number, content = true) {
 // On a constrained display prepare a useful freeform arrangement for the
 // next larger display. Keep the reading surface usable in the meantime.
 export function arrange(items: Item[], W: number, H: number): Map<Item, Rect> {
-  return plan(items, W, H) ?? arrange(items, Math.max(1320, W), Math.max(600, H * 1.3));
+  return plan(readingOrder(items), W, H) ?? arrange(items, Math.max(1320, W), Math.max(600, H * 1.3));
 }
 
 /** The free rectangles inside `bounds`, each reaching as far as it can. */
-function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
+export function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
   const near = clear.filter((r) => intersects(bounds, r, gutter));
   const found: Rect[] = [];
   for (const x of [bounds.x, ...near.map((r) => right(r) + gutter)])
@@ -280,12 +320,12 @@ function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
 // A deliberate Arrange with placements must succeed on this screen, with every spot intact.
 // Score coverage as well as shape. Try rows spanning the board, then rows split across
 // opposite sides of a buddy. Never accept a partial plan or a scroll-only projection.
-export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
+export function wrap(items: Item[], W: number, H: number, clear: Rect[], ordered = false) {
   if (!items.length) return new Map<Item, Rect>();
   // The reading view stacks tools and temporarily rests the cast. Preserve saved homes.
-  if (!clear.length || (W < columnWidth(items) * 1.85 && !centeredClock(items))) return arrange(items, W, H);
+  if (!clear.length || (!ordered && W < columnWidth(items) * 1.85 && !centeredClock(items))) return arrange(items, W, H);
   if (clear.some((r, i) => clear.slice(i + 1).some((b) => intersects(r, b, 5)))) return;
-  const cells = readingOrder(items).map((item) => ({ item, ...preference(item, true) }));
+  const cells = (ordered ? items : readingOrder(items)).map((item) => ({ item, ...preference(item, true) }));
   const free = W * H - clear.reduce((n, r) => n + r.w * r.h, 0);
   if (sum(cells, c => c.minW * c.minH) > free) return;
   const area = free / sum(cells, (c) => c.grow);
@@ -374,10 +414,10 @@ export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
 }
 
 /** Try smaller panels only after ordinary wrap fails. Keep the buddy footprints fixed. */
-export function tightWrap(items: Item[], W: number, H: number, clear: Rect[]) {
+export function tightWrap(items: Item[], W: number, H: number, clear: Rect[], ordered = false) {
   const scale = 0.85;
   const reserved = clear.map(({ x, y, w, h }) => ({ x: x / scale, y: y / scale, w: w / scale, h: h / scale }));
-  return wrap(items, W / scale, H / scale, reserved);
+  return wrap(items, W / scale, H / scale, reserved, ordered);
 }
 
 /** Maximize the worst panel scale, then prefer fewer empty cells. */

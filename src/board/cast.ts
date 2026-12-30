@@ -3,14 +3,16 @@ import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, names } from '../shared/brand/names.ts';
+import { settleAdded } from './edges.ts';
 import { intersects } from './geometry.ts';
+import { covered } from './layers.ts';
 import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
-import { el, icon, sym } from './ui.ts';
+import { el, icon, pinGrip, showPin, sym } from './ui.ts';
 import { isPlaying, muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
 import { shuffledTurns } from './turns.ts';
-import { clamp, type Board, type Rect } from './model.ts';
+import { clamp, maxBuddyScale, type Board, type Rect } from './model.ts';
 
 const available: readonly Buddy[] = community ? ['Uno'] : buddies;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,7 +34,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
     letGo: (() => void) | undefined;
   const home = (id: Buddy) => board.spots?.[id];
   /** The buddies the teacher has placed, the latest first. */
-  const placed = () => (Object.keys(board.spots ?? {}) as Buddy[]).filter((id) => visitors.has(id));
+  const placed = () => (Object.keys(board.spots ?? {}) as Buddy[]).filter(id => visitors.has(id))
+    .sort((a, b) => Number(!!home(a)?.auto) - Number(!!home(b)?.auto));
   function clear() {
     letGo?.();
     for (const v of visitors.values()) v.dispose();
@@ -51,16 +54,25 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
     const { clientWidth: W, clientHeight: H } = layer.parentElement!;
     letGo?.();
     spots.clear();
-    // Those the teacher has placed come first, and the others find room around them. A tool in the way moves
-    // a buddy only while it is there.
+    // A tool can cover several large buddies. Find seats for the group
+    // on this projection only, so hiding the tool restores every home.
+    const projected = { ...board.spots };
+    if (!hidden && size === 1 && ids.some(id => {
+      const s = projected[id];
+      return s?.auto && occupied.some(r => intersects(r, homeRect(s, W, H), GAP));
+    })) settleAdded(ids, projected, W, H, [...occupied]);
+    // On a wide board only unpinned visitors yield their place to a card.
     for (const id of new Set([...placed(), ...visitors.keys()])) {
       const taken = [...occupied, ...spots.values()],
-        own = home(id);
-      const region = hidden
-        ? undefined
-        : own
-          ? nearestPlace(homeRect(own, W, H, size), W, H, taken)
-          : restingPlace(id, W, H, [...taken, ...restingSpace()], undefined, size);
+        own = projected[id];
+      const home = own && homeRect(own, W, H, size);
+      const fixed = W >= 600 && size === 1 && own && !own.auto;
+      let region = hidden ? undefined : fixed ? home : home
+        ? nearestPlace(home, W, H, taken)
+        : restingPlace(id, W, H, [...taken, ...restingSpace()], undefined, size);
+      if (!region && !hidden && size === 1 && W >= 600) {
+        region = nearestPlace({ x: W / 2 - 30, y: H - 60, w: 60, h: 60 }, W, H, [...taken, ...restingSpace()]);
+      }
       if (region) spots.set(id, region);
       visitors.get(id)!.place(region);
     }
@@ -119,11 +131,23 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       const group = el('div', 'visitor'),
         move = sym('Move ' + buddyName(id), 'drag'),
         resize = sym('Resize ' + buddyName(id), 'buddySize');
+      const pinned = () => !!home(id) && !home(id)?.auto;
+      const tap = pinGrip(move, () => {
+        if (board.locked || held) return;
+        const r = spots.get(id)!;
+        const { clientWidth: W, clientHeight: H } = layer.parentElement!;
+        const scale = r.w / homeRect({ x: 0, y: 0 }, W, H, size).w;
+        (board.spots ??= {})[id] = pinned() ? { ...home(id)!, auto: true }
+          : { ...middle(r, W, H), scale: clamp(scale, 0.5, maxBuddyScale) };
+        showPin(move, pinned());
+        reveal();
+        changed();
+      });
       for (const handle of [move, resize]) {
         handle.classList.add('pet-handle');
         const mark = handle.querySelector('path')!;
         mark.before(mark.cloneNode());
-        handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
+        if (handle === resize) handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
       }
       let timeout = 0;
       function reveal() {
@@ -164,6 +188,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         const bottom = Math.min(H - 44, r.y + r.h - lift);
         const inset = r.w < 90 ? 28 : 12;
         const left = clamp(r.x - inset, 0, W - 88);
+        showPin(move, pinned());
+        group.classList.toggle('over-card', pinned() && !held && size === 1 && W >= 600 && covered(r, occupied, 0.5));
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
@@ -244,7 +270,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       function resized(start: Rect, delta: number) {
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         const normal = homeRect({ x: 0, y: 0 }, W, H, size).w;
-        const scale = clamp((start.w + delta) / normal, 0.5, Math.min(3, W / normal, H / normal));
+        const scale = clamp((start.w + delta) / normal, 0.5, Math.min(maxBuddyScale, W / normal, H / normal));
         const w = homeRect({ x: 0, y: 0, scale }, W, H, size).w;
         return { rect: { x: Math.min(start.x, W - w), y: Math.min(start.y, H - w), w, h: w }, scale };
       }
@@ -274,7 +300,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
           if (handled && !reduce.matches) pet.touch(e);
           return;
         }
-        if (board.locked || (!handled && Math.hypot(dx, dy) < 2)) return;
+        if (board.locked || (!handled && Math.hypot(dx, dy) < (from.pointerType === 'touch' ? 6 : 2))) return;
         handled = true;
         const change = target === resize ? resized(start, Math.abs(dx) > Math.abs(dy) ? dx : dy) : {
           rect: { ...start, x: clamp(start.x + dx, 0, area.clientWidth - start.w), y: clamp(start.y + dy, 0, area.clientHeight - start.h) },
@@ -311,6 +337,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
           if (held?.from.pointerId !== e.pointerId) return;
           drag(e, true);
           lift();
+          if (target === move) tap(handled ? undefined : e);
           reveal();
         };
         target.onpointercancel = target.onlostpointercapture = lift;
@@ -339,6 +366,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         const want = { ...now, x: clamp(now.x + x * step, 0, W - now.w), y: clamp(now.y + y * step, 0, H - now.h) };
         const c = middle(now, W, H);
+        reveal();
         put(id, want, (r) => {
           const n = middle(r, W, H);
           return (n.x - c.x) * x * W + (n.y - c.y) * y * H > 0.5;

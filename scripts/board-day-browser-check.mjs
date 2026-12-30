@@ -4,7 +4,7 @@ import { hostBuild } from './test-host.mjs';
 import { community, names as brand } from './built-brand.mjs';
 import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
-import { holdCelebrations, verifySurface } from './board-geometry.mjs';
+import { holdCelebrations, otherCards, verifySurface } from './board-geometry.mjs';
 import { alarmField, closeTray, isTrayAction, openTray, pressInTray, pressTool } from './board-press.mjs';
 import jsQR from 'jsqr';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
@@ -45,7 +45,12 @@ async function ready() {
 async function scenario(id, run, theme = 'sunny', dpr = 1) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
   if (!mine()) return;
-  const ctx = await browser.newContext({
+  // Headless Chromium normally hides the scrollbar that can steal a word's worth of width.
+  const runner = id === 'message' ? await { chromium, firefox }[engine].launch(
+    engine === 'chromium' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } :
+      { firefoxUserPrefs: { 'widget.gtk.overlay-scrollbars.enabled': false, 'ui.useOverlayScrollbars': 0 } },
+  ) : browser;
+  const ctx = await runner.newContext({
     viewport: size,
     deviceScaleFactor: dpr,
     hasTouch: true,
@@ -76,6 +81,7 @@ async function scenario(id, run, theme = 'sunny', dpr = 1) {
     throw e;
   } finally {
     await ctx.close();
+    if (runner !== browser) await runner.close();
     if (video) {
       await p.video().saveAs(out + '/' + id + '.webm');
       await p.video().delete();
@@ -1086,6 +1092,30 @@ try {
         ]);
       });
       assert.deepEqual(crowded, [], id);
+      // The line is slim and clear of the tools, but a finger still gets 44px, and none of it touches a tool.
+      if (!small) {
+        const line = await p.evaluate(() => {
+          const box = (q) => document.querySelector(q).getBoundingClientRect(),
+            tools = box('.dock > .tools'),
+            nav = document.querySelector('.dock .information-navigation'),
+            // Clear borders make the nav as tall as its targets. The visible pill is what they enclose.
+            pill = { top: nav.getBoundingClientRect().top + nav.clientTop, height: nav.clientHeight },
+            buttons = [...document.querySelectorAll('.dock .mute-all, .dock .information-navigation > button')],
+            at = (y) => buttons.some((b) => b.contains(document.elementFromPoint(b.getBoundingClientRect().x + 20, y)));
+          return {
+            gap: pill.top - tools.bottom,
+            pill: pill.height,
+            total: innerHeight - tools.bottom,
+            targets: buttons.map((b) => b.getBoundingClientRect().height),
+            nearTools: at(tools.bottom + 1.5),
+            nearPill: at(pill.top - 5),
+          };
+        });
+        // Firefox can report 12px as 11.99997.
+        assert(line.gap >= 11.9 && line.pill <= 32 && line.total <= 48.5, id + ' line ' + JSON.stringify(line));
+        assert(line.targets.length === 5 && line.targets.every((h) => h >= 43.9), id + ' targets ' + line.targets);
+        assert(!line.nearTools && line.nearPill, id + ' reach');
+      }
       await shot('footer-' + id);
       if (small) {
         await dots.tap();
@@ -1350,7 +1380,7 @@ try {
   });
   // The clock tells the time first. An alarm is one press away, and it is plain when one is set.
   await scenario('clock', async () => {
-    await p.clock.install({ time: new Date(2026, 8, 8, 10, 2, 30) });
+    await p.clock.install({ time: new Date(2026, 8, 8, 9, 59, 30) });
     await p.reload();
     await ready();
     await click('Clock & timer');
@@ -1358,10 +1388,22 @@ try {
       reads = (text) => timer.locator('.clock-now').filter({ hasText: text }).waitFor();
     await timer.hover();
     await label('Timer mode').selectOption('alarm');
+    await reads(/^9:59\s*AM$/);
+    const position = (rollover = false) => timer.locator('.clock-now > span').evaluateAll((parts, changingHour) =>
+      parts.map((part, i) => {
+        const { left, right, top, bottom } = part.getBoundingClientRect();
+        // Only the leading edge of the hour can move when it gains a digit.
+        return changingHour && !i ? { right, top, bottom } : { left, right, top, bottom };
+      }), rollover,
+    );
+    const beforeTen = await position(true);
+    await p.clock.fastForward(60000);
+    await reads(/^10:00\s*AM$/);
+    assert.deepEqual(await position(true), beforeTen, 'the separator stays put as the hour gains a digit');
+    await p.clock.fastForward(120000);
     await reads(/^10:02\s*AM$/);
     await timer.getByText('Tuesday, September 8').waitFor();
     assert.equal(await button('Set alarm').count(), 0);
-    const position = () => timer.locator('.clock-now span').boundingBox();
     const initial = await position();
     await p.mouse.move(2, 2);
     assert.deepEqual(await position(), initial, 'hiding the clock toolbar keeps the time still');
@@ -1394,14 +1436,14 @@ try {
       timer.evaluate((node) => {
         const edge = node.getBoundingClientRect(),
           issues = [];
-        const digits = node.querySelector('.clock-now span').getBoundingClientRect();
+        const separator = node.querySelector('.clock-separator').getBoundingClientRect();
         const body = node.querySelector('.clock');
-        if (digits.top < node.querySelector('.widget-head').getBoundingClientRect().bottom)
+        if (separator.top < node.querySelector('.widget-head').getBoundingClientRect().bottom)
           issues.push('toolbar over time');
         if (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)
           issues.push('clock scrolls');
-        if (Math.abs(digits.left + digits.width / 2 - (edge.left + edge.width / 2)) > 1)
-          issues.push('clock digits off center');
+        if (Math.abs(separator.left + separator.width / 2 - (edge.left + edge.width / 2)) > 1)
+          issues.push('clock separator off center');
         const boxes = [...node.querySelector('.widget-body').children]
           .filter((n) => n.checkVisibility() && n.getBoundingClientRect().height)
           .map((n) => {
@@ -1492,7 +1534,7 @@ try {
     }
     // Left alone, only the time and the buddies stay.
     await p.waitForTimeout(120);
-    const yardDigits = widget('timer').locator('.clock-now span');
+    const yardDigits = widget('timer').locator('.clock-separator');
     const awake = await yardDigits.boundingBox();
     await p.mouse.move(400, 700);
     await p.locator('main.idle').waitFor({ timeout: 9000 });
@@ -1697,6 +1739,41 @@ try {
       text = label('Announcement');
     const shows = async (want, why) => assert.equal(await text.evaluate((n) => n.innerHTML), want, why);
     const key = (name) => p.keyboard.press(name);
+    const fits = async () => assert(await text.evaluate((n) =>
+      n.scrollHeight <= n.clientHeight && n.scrollWidth <= n.clientWidth &&
+      n.parentElement.scrollHeight <= n.parentElement.clientHeight,
+    ), 'The whole announcement fits without a scrollbar');
+    // Reproduce the short panel from Arrange. A scrollbar used to strand the 1 on a second line.
+    const style = await box.getAttribute('style');
+    await box.evaluate((n) => Object.assign(n.style, { width: '544px', height: '230px' }));
+    await text.fill('Period 1');
+    await fits();
+    await box.hover();
+    await fits();
+    const autoSize = await text.evaluate((n) => n.style.fontSize);
+    await text.fill('Period 1 '.repeat(260));
+    assert(await text.evaluate((n) => {
+      n.scrollTop = n.scrollHeight;
+      return getComputedStyle(n).overflowY === 'auto' && n.scrollTop > 0;
+    }), 'A long message still scrolls at the minimum size');
+    await text.fill('Period 1');
+    await fits();
+    assert.equal(await text.evaluate((n) => n.style.fontSize), autoSize, 'A previous scrollbar cannot shrink Auto');
+    // Half a classroom display is tall enough to tempt Auto into splitting the word.
+    await box.evaluate((n) => Object.assign(n.style, { width: '925px', height: '854px' }));
+    await text.fill('Period 1');
+    await fits();
+    const lines = () => text.evaluate((n) => {
+      const word = document.createRange(), node = document.createTreeWalker(n, NodeFilter.SHOW_TEXT).nextNode();
+      word.setStart(node, 0);
+      word.setEnd(node, node.data.search(/\s|$/));
+      return new Set([...word.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    assert.equal(await lines(), 1, 'Auto keeps a word whole');
+    await text.fill('https://example.com/' + 'music'.repeat(20));
+    await fits();
+    assert(await lines() > 1, 'A long web address may break');
+    await box.evaluate((n, original) => n.setAttribute('style', original), style);
     await text.fill('Get out your music\nPage 42 please');
     await shows('<div><b>Get out your music</b></div><div><b>Page 42 please</b></div>', 'A new message is bold');
     // Only the selection changes, from a button, the keyboard or a button reached by keyboard.
@@ -1725,6 +1802,7 @@ try {
     const done =
       '<h3><b>Get out your music</b></h3><div>Page 42 please<i> now</i>, horns</div><ul><li>Tune</li><li>Play</li></ul><div><br></div>';
     await shows(done, 'A heading and a list');
+    await fits();
     // Undo covers the formatting and the typing.
     for (let i = 0; i < 3; i++) await key('Control+z');
     await shows(done.replace(/h3/g, 'div').replace('<div><br></div>', '').replace('<li>Play</li>', '<li>Play</li><li><br></li>').replace('<li><br></li></ul>', '</ul>'), 'Undo');
@@ -1744,6 +1822,7 @@ try {
     await p.reload();
     await ready();
     await shows(done.replace('<div><br></div>', ''), 'Saved');
+    await fits();
     // Paste through the clipboard, as another page or app would fill it.
     const paste = async (html, words) => {
       await text.fill('x');
@@ -1899,6 +1978,43 @@ try {
       }
       await shot('metronome-' + w + 'x' + h);
     }
+    // Whatever shape Arrange gives the panel, from its minimum up, nothing in it is cut off or scrolls.
+    const cut = await met.evaluate((panel) => {
+      const kept = panel.style.cssText;
+      const at = (selector) => panel.querySelector(selector);
+      const box = (node) => node.getBoundingClientRect();
+      const type = (selector) => parseFloat(getComputedStyle(at(selector)).fontSize);
+      const faults = [];
+      const sizes = [278, 370, 440, 480, 600, 651, 879, 1200, 1500, 1880, 2600].flatMap((w) =>
+        [216, 230, 244, 245, 260, 300, 350, 380, 381, 386, 410, 450, 520, 521, 560, 625, 700, 900].map((h) => [w, h, 1]),
+      );
+      // Arrange shrinks a panel that has less than its minimum, and its header grows to stay usable (windows.ts).
+      for (const zoom of [0.9, 0.75, 0.65, 0.6, 0.45, 0.3])
+        sizes.push(...[278, 480, 940, 1500].map((w) => [w, 230, zoom]), ...[245, 260, 300, 400, 530].map((h) => [278, h, zoom]));
+      for (const [w, h, zoom] of sizes) {
+        panel.style.width = w + 'px';
+        panel.style.height = h + 'px';
+        panel.style.zoom = zoom;
+        panel.style.setProperty('--board-handle', 44 / zoom + 'px');
+        panel.classList.toggle('tiny-tool', zoom < 0.65);
+        const body = at('.widget-body');
+        const face = box(at('.met-face'));
+        const size = w + ' by ' + h + ' at ' + zoom + ': ';
+        if (body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1) faults.push(size + 'scrolls');
+        for (const node of body.querySelectorAll('button, .beat, .tempo-grip')) {
+          if (!node.checkVisibility()) continue;
+          const r = box(node);
+          const room = node.closest('.met-face') ? face : box(body);
+          if (r.top < room.top - 1 || r.bottom > room.bottom + 1 || r.left < room.left - 1 || r.right > room.right + 1)
+            faults.push(size + (node.ariaLabel || node.textContent || node.className) + ' is cut off');
+        }
+        if (type('.bpm input') <= type('[data-by="1"]')) faults.push(size + 'the number is not the largest');
+      }
+      panel.style.cssText = kept;
+      panel.classList.remove('tiny-tool');
+      return faults;
+    });
+    assert.deepEqual(cut, []);
     await p.setViewportSize(size);
     // Accents are saved with the board.
     await p.waitForTimeout(400);
@@ -2068,7 +2184,7 @@ try {
         await create(name, name, i === 0);
         if (name === brand.timeStarter) {
           await widget('timer').locator('.clock-now').waitFor();
-          assert.equal(await p.locator('.pet:visible').count(), community ? 1 : 5);
+          assert.equal(await p.locator('.pet:visible').count(), community ? 1 : 6);
         }
         await shot('template-' + i);
         await pause(880);
@@ -3093,11 +3209,13 @@ try {
       await ready();
       await verifySurface(p, 'long content');
       await shot('long-content');
+      const beforeMetro = await otherCards(p, 'metronome');
       await click('Metronome');
       await tempo(7, '7/4');
       assert.equal(await label('Beats per minute').inputValue(), '30');
       await tempo(224, '7/4');
-      await verifySurface(p, 'seven beats');
+      assert.deepEqual(await otherCards(p, 'metronome'), beforeMetro);
+      await verifySurface(p, 'seven beats', { allowOverlap: true });
       await shot('seven');
       await p.setViewportSize({ width: 360, height: 640 });
       await p.waitForTimeout(240);

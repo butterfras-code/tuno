@@ -18,7 +18,7 @@ import { nextClass, type Board } from './model.ts';
 import { music } from './music.ts';
 import { workspaces } from './workspaces.ts';
 import { openBoard, temporary } from './storage.ts';
-import { actionButton, btn, confirmAction, dialog, el, hints, icon, notice, row, sym } from './ui.ts';
+import { actionButton, btn, confirmAction, dialog, doublePress, el, hints, icon, notice, row, sym } from './ui.ts';
 import { windows } from './windows.ts';
 import { welcome } from './welcome.ts';
 
@@ -178,7 +178,7 @@ async function start() {
     pin: workspace.pin,
     actions: row(yard, arrange, undo, lock, full),
     opening: () => {
-      const any = board.items.some((item) => !item.hidden);
+      const any = board.items.some(item => !item.hidden) || board.cast.some(id => !board.spots?.[id]?.hidden);
       arrange.disabled = board.locked || !any;
       undo.disabled = board.locked;
       undo.hidden = !space.canUndo();
@@ -186,7 +186,12 @@ async function start() {
         ? 'Unlock the layout first'
         : any
           ? ''
-          : 'Add a tool first';
+          : 'Add a tool or buddy first';
+      if (!arrange.disabled) {
+        arrange.dataset.hint = arrange.ariaDescription = area.classList.contains('stacked')
+          ? 'Use a wider screen to pin individual tools.'
+          : 'Arrange leaves pinned items in place. ' + doublePress() + ' the move handle to pin or unpin.';
+      }
     },
   });
   const { reflect } = tray;
