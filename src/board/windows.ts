@@ -72,7 +72,9 @@ export function windows(
     const { x, y, w, h } = r;
     const frame = views.get(item)!.frame;
     // Keep the live view mounted at a usable internal size, even in a tiny overview.
-    const zoom = item.compact && !big ? compactZoom(item, r) : 1;
+    const t = tools[item.data.kind];
+    const small = item.compact || w < t.minW - 0.01 || h < t.minH - 0.01;
+    const zoom = small && !big ? compactZoom(item, r) : 1;
     Object.assign(frame.style, {
       zoom: zoom === 1 ? '' : String(zoom),
       left: x / zoom + 'px', top: y / zoom + 'px',
@@ -118,6 +120,16 @@ export function windows(
     const width = area.offsetWidth,
       height = area.clientHeight;
     const items = visible();
+    // Older overflow cards have no home yet. Give each one a stable box
+    // on its first wide display, just as if it had been added here.
+    if (width >= 600) for (const item of items) {
+      if (!item.auto) continue;
+      if (item.pinned) delete item.auto;
+      else {
+        const home = newHome(item.data.kind, width, height);
+        placeTool(item, home.box, home.compact);
+      }
+    }
     shown.clear();
     const count = placed(width, height).length;
     const projection = layout(items, width, height, count);
@@ -679,6 +691,11 @@ export function windows(
     environment();
     changed();
   }
+  function newHome(kind: Kind, width: number, height: number) {
+    const pins = Object.values(board.spots ?? {}).filter(s => !s.auto && !s.hidden);
+    return place(visible().filter(i => !i.auto || i.pinned), kind, width, height, placed,
+      (w, h) => pins.map(s => homeRect(s, w, h)));
+  }
   function add(kind: Kind) {
     const t = tools[kind],
       existing = board.items.find((i) => i.data.kind === kind);
@@ -694,9 +711,7 @@ export function windows(
       notice('Remove a tool to make room for another.');
       return;
     }
-    const width = area.offsetWidth, height = area.clientHeight;
-    const pins = Object.values(board.spots ?? {}).filter(s => !s.auto && !s.hidden);
-    const item = place(board.items, kind, width, height, placed, (w, h) => pins.map(s => homeRect(s, w, h)));
+    const item = newHome(kind, area.offsetWidth, area.clientHeight);
     if (item.data.kind === 'qr') editResources(item.data, finish);
     else finish();
     function finish() {

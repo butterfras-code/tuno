@@ -6,7 +6,7 @@ import { templates, starter, duplicate, imported, uniqueName } from '../src/boar
 import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
 import { homeRect, middle, nearestPlace, restingPlace } from '../src/board/yard.ts';
-import { arrange, evenGrid, tightWrap, wrap, intersects, layout, place } from '../src/board/geometry.ts';
+import { arrange, compactZoom, evenGrid, tightWrap, wrap, intersects, layout, place } from '../src/board/geometry.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -117,7 +117,9 @@ test('placement uses a smaller empty opening before overflowing, without moving 
   assert(!intersects(t.box, b.items[0]!.box));
   b.items.push(t);
   const another = place(b.items, 'whiteboard', 1200, 500);
-  assert(another.auto);
+  assert(another.compact && !another.auto);
+  assert(compactZoom(another, fit(another, 1200, 500)) >= 0.8);
+  assert(!layout([...b.items, another], 1200, 500).stacked);
   b.items.push(another);
   validate(JSON.parse(JSON.stringify(b)));
   assert.throws(() => validate({ ...b, items: [{ ...another, auto: false }] }));
@@ -169,7 +171,10 @@ test('Arrange and adaptive projection keep dense boards usable, deterministic an
       for (const [i, r] of boxes) {
         assert(r.x >= -1e-5 && r.y >= -1e-5 && r.x + r.w <= W + 1e-5 && (stacked || r.y + r.h <= H + 1e-5));
         // The narrowest phone gives a ticket its whole width.
-        assert(r.w >= Math.min(W, tools[i.data.kind].minW) - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
+        if (W >= 600) {
+          assert(!stacked);
+          assert.deepEqual(r, fit({ ...i, compact: true }, W, H));
+        } else assert(r.w >= Math.min(W, tools[i.data.kind].minW) - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
         for (const [other, p] of boxes) if (other !== i) assert(!intersects(p, r), n + ' at ' + W + 'x' + H);
       }
       if (n <= 8 && W >= 1320) assert(!stacked);
@@ -703,13 +708,34 @@ test('an addition prefers an opening beside a pin but can temporarily cover it',
   const homes = () => [left, right];
   const beside = place([], 'whiteboard', 720, 360, homes, () => [left]);
   assert(!beside.auto && !intersects(fit(beside, 720, 360), left));
-  assert.deepEqual(place([], 'whiteboard', 720, 360, homes, homes), place([], 'whiteboard', 720, 360));
+  const last = place([], 'whiteboard', 720, 360, homes, homes);
+  assert(!last.auto && last.compact);
+  assert(compactZoom(last, fit(last, 720, 360)) >= 0.8);
 });
 
 test('adding from a phone reserves the buddy on the same desktop surface as the tool', () => {
   const homes = (w: number, h: number) => [homeRect({ x: 0.35, y: 0.2 }, w, h)];
   const item = place([], 'timer', 374, 680, homes);
   assert(!intersects(fit(item, 1320, 600), homes(1320, 600)[0]!));
+});
+
+test('a wide board takes a compact gap, then overlaps only the unpinned card', () => {
+  const left = { data: tools.metronome.initial(), pinned: true as const, box: { x: 0, y: 0, w: 0.5, h: 1 } };
+  const right = { data: tools.timer.initial(), box: { x: 0.5, y: 0, w: 0.25, h: 1 } };
+  const items = [left, right];
+  const before = structuredClone(items);
+  const gap = place(items, 'whiteboard', 1060, 350);
+  assert(gap.compact && gap.box.x > 0.75);
+  const next = place([...items, gap], 'picker', 1060, 350, undefined, () => [fit(gap, 1060, 350)]);
+  assert(!next.auto && intersects(next.box, right.box));
+  assert(!intersects(next.box, left.box) && !intersects(next.box, gap.box));
+  assert.deepEqual(items, before);
+  for (const [W, H] of [[1862, 854], [1325, 471], [700, 400]] as const) {
+    const all = layout([...items, gap, next], W, H);
+    assert(!all.stacked);
+    for (const item of items) assert.deepEqual(all.boxes.get(item), layout([item], W, H).boxes.get(item));
+  }
+  assert(layout([...items, gap, next], 374, 636).stacked);
 });
 
 test('the classroom walkthrough uses the deeper space above Trooper for the whiteboard', () => {
