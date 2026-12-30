@@ -54,7 +54,7 @@ export function windows(
   let big: Item | undefined;
   let stacked = false,
     snap = true,
-    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; auto?: true }> }) | undefined;
+    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; auto?: true }>; hidden: Set<Item> }) | undefined;
   let scroll = 0;
   const vertical = el('div', 'guide vertical'),
     horizontal = el('div', 'guide horizontal');
@@ -128,6 +128,7 @@ export function windows(
       cancelDrag?.();
       previous = {
         items: new Map(visible().map(i => [i, { box: i.box, auto: i.auto }])),
+        hidden: new Set(),
         cast: board.cast,
         spots: board.spots,
       };
@@ -136,6 +137,7 @@ export function windows(
       for (const item of visible()) {
         const box = boxes.get(item);
         if (!box) {
+          previous.hidden.add(item);
           views.get(item)!.hide();
           item.hidden = true;
           continue;
@@ -156,7 +158,7 @@ export function windows(
     if (previous.spots) board.spots = previous.spots;
     else delete board.spots;
     for (const [item, saved] of previous.items) {
-      delete item.hidden;
+      if (previous.hidden.has(item)) delete item.hidden;
       item.box = saved.box;
       if (saved.auto) item.auto = true;
       else delete item.auto;
@@ -572,6 +574,7 @@ export function windows(
     const hide = items.some((item) => !views.get(item)!.frame.hidden);
     if (big) expand();
     for (const item of items) {
+      previous?.hidden.delete(item);
       if (hide) {
         views.get(item)!.hide();
         item.hidden = true;
