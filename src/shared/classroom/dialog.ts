@@ -64,7 +64,12 @@ export function confirmClassAction(title: string, detail: string, action: string
     dialog.append(body, row(cancel, accept));
     cancel.autofocus = true;
     document.body.append(dialog);
+    // The click that opened the dialog has finished. A second press may land
+    // right on Accept. Exclude it from hit testing until a fresh pointer-down
+    // is safe, leaving keyboard and assistive activation available throughout.
+    accept.style.pointerEvents = 'none';
     dialog.showModal();
+    window.setTimeout(() => accept.style.removeProperty('pointer-events'), 500);
     // While the teacher considers the action, more seats can submit or disconnect.
     const unsubscribe = room?.subscribe(event => {
       if (event.kind === 'notice' && room.connected) return;

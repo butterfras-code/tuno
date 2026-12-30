@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from '../scripts/test-browsers.mjs';
+import { pressTool } from '../scripts/board-press.mjs';
 import { names } from '../scripts/built-brand.mjs';
 
 const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
@@ -45,6 +46,19 @@ try {
   await p.getByRole('button', { name: 'Start class', exact: true }).waitFor();
   assert.equal(await p.locator('.widget textarea').inputValue(), message);
   assert(!traffic.some((text) => text.includes('Rehearsal fixture') || text.includes('Rehearsal%20fixture')));
+  const cover = await browser.newPage({ viewport: { width: 400, height: 550 }, hasTouch: true });
+  await cover.goto(base + '/board/');
+  await pressTool(cover, 'Classroom');
+  await cover.getByRole('button', { name: 'Start class', exact: true }).tap();
+  await cover.getByRole('button', { name: 'End class', exact: true }).tap();
+  const accept = cover.locator('[data-confirm]');
+  const box = await accept.boundingBox();
+  await cover.waitForTimeout(80);
+  await cover.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await cover.waitForTimeout(550);
+  assert(await accept.isVisible(), 'a second tap must not end the class');
+  await accept.tap();
+  await cover.getByRole('button', { name: 'Start class', exact: true }).waitFor();
   console.log('Board → teacher lobby → end class → saved board with playback stopped passed.');
 } finally {
   await browser.close();
