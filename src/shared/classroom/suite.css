@@ -250,6 +250,35 @@ html[data-theme=wonderland] .projector-board { outline:2px dashed var(--stroke);
 .projector-lobby .class-held { font-size: clamp(1rem, 1.8vw, 2rem); margin: 0 auto 2dvh; }
 .projector-lobby .class-held .control { font-size: inherit; padding: .3em 1em; }
 .teacher-updating { font-weight: 700; }
+.class-ended {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  box-sizing: border-box;
+  width: min(32rem, 94%);
+  margin: 12dvh auto 1rem;
+  padding: clamp(1rem, 5vw, 3rem);
+  text-align: center;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+}
+.class-ended h1 { margin: 0; font: 700 clamp(2rem, 5vw, 3rem)/1.15 var(--font-heading); }
+.class-ended .class-link {
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 1rem;
+  font: 700 1.15rem/1.3 var(--font-body);
+}
+.class-ended .class-link:first-of-type {
+  background: var(--color-accent);
+  color: var(--color-surface);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
 .class-connection {
   text-align: center;
   width: fit-content;

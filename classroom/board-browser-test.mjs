@@ -26,7 +26,8 @@ try {
   await click('End room');
   await p.locator('dialog.class-confirm[open] [data-confirm]').click();
   await p.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
-  await p.getByRole('link', { name: names.board, exact: true }).click();
+  await p.getByRole('heading', { name: 'Class has ended' }).waitFor();
+  await p.getByRole('link', { name: 'Back to ' + names.board, exact: true }).click();
   assert.equal(await p.locator('.widget textarea').inputValue(), message);
   await p.getByRole('button', { name: 'Start', exact: true }).waitFor();
   assert(!traffic.some((text) => text.includes('Rehearsal fixture') || text.includes('Rehearsal%20fixture')));

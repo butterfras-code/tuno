@@ -53,7 +53,7 @@ try {
       if (!(await end.isVisible())) await teacher.locator('summary').filter({hasText:/^Room /}).click();
       await end.click();
       await teacher.getByRole('dialog',{name:'End this class?'}).getByRole('button',{name:'End room'}).click();
-      await teacher.getByText('Room ended or expired.',{exact:true}).waitFor();
+      await teacher.getByText('Class has ended',{exact:true}).waitFor();
     }
   }
   console.log('Verified live submission from a separate browser session without refreshing the teacher screen.');

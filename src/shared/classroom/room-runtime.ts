@@ -794,13 +794,21 @@ export function runActiveRoom(
       } else if (role === 'student' && last) {
         sessionStorage.setItem(endedNoticeKey, 'Class has ended. Choose an activity to continue.');
         location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.mode === 'rhythm-craft' ? '/rhythm/?game=rhythm-craft' : last.collective ? '/notes/' : '/');
+      } else if (role === 'teacher') {
+        // The activity root may still be hidden or owned by the live rhythm editor.
+        document.querySelector('#app, main')?.replaceChildren();
+        const panel = el('section', 'class-ended');
+        const heading = el('h1', '', 'Class has ended');
+        heading.tabIndex = -1;
+        panel.append(heading, link(`Back to ${brandNames.board}`, '/board/'), link(`Go to ${brandNames.tuno}`, '/'));
+        notice.replaceWith(panel);
+        heading.focus();
       } else if (!onLive || !mounted) {
         const root = document.querySelector<HTMLElement>('#app, main');
         if (root) root.hidden = false;
         document.querySelector('#app, main')?.replaceChildren();
         notice.hidden = false;
         notice.replaceChildren(el('span', '', 'Room ended or expired.'), ' ', link(`Return to ${brandNames.tuno}`, '/'));
-        if (role === 'teacher') notice.append(' ', link(brandNames.board, '/board/'));
       }
       return;
     }

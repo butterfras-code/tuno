@@ -477,7 +477,7 @@ try {
   await teacher.locator('.suite-menu > summary').click();
   await button(teacher, 'End room').click();
   await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
-  await teacher.getByText('Room ended or expired.', { exact: true }).waitFor();
+  await teacher.getByText('Class has ended', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     'Class rehearsal passed: lobby, personal/assigned/personal, pause, late join, reconnect, frozen countdown, private preview, projection, next rhythm and end.',

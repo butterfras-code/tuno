@@ -287,7 +287,8 @@ try {
     if (await p.locator('.shell-class').isVisible()) await btn(p,'Class').click();
     await btn(p,'Start class').waitFor();
   }
-  for (const p of [projector, host]) await p.getByText('Room ended or expired.', { exact: true }).waitFor();
+  await host.getByRole('heading', { name: 'Class has ended' }).waitFor();
+  await projector.getByText('Room ended or expired.', { exact: true }).waitFor();
   const solo = await page();
   await solo.goto(base + '/rhythm/');
   await solo.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
