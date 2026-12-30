@@ -12,8 +12,6 @@ const paths = [
   'Torso-Mantle',
   'Chest-Bib',
   'Chest-Collar-band',
-  'Chest-Collar-tag',
-  'Chest-Collar-letter',
   'Far-foreleg-Leg',
   'Near-haunch-Hip-and-hock',
   'Near-foreleg-Leg',

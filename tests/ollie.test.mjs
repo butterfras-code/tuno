@@ -75,3 +75,36 @@ for (const style of ['Classic', 'Storybook'])
         assert.deepEqual(foreleg(p, near, c).skin(190, 440), [190, 440]);
     }
   });
+
+import { biscuits, curlPoint, whip } from '../src/official/shared/ui/ollie/beat.js';
+import { pack } from '../src/official/shared/ui/classic-pack/index.ts';
+
+test('Ollie lands left first and alternates without a jump across beats', () => {
+  assert.deepEqual(biscuits(0, 0), { left: 0, right: 1 });
+  assert.deepEqual(biscuits(1, 0), { left: 1, right: 0 });
+  for (let i = 0; i < 8; i++) assert.deepEqual(biscuits(i, 1), biscuits(i + 1, 0));
+  const side = index => pack.Ollie.beat({ playing: true, mode: 'sides', index });
+  assert.match(side(0), /ollie-far-foreleg" transform=""/);
+  assert.match(side(0), /ollie-near-foreleg" transform="[^"]*scale/);
+  assert.match(side(1), /ollie-far-foreleg" transform="[^"]*scale/);
+  assert.doesNotMatch(side(1), /ollie-near-foreleg" transform="[^"]*scale/);
+});
+
+test('the tip trails the rising tail and lands on the click with the base fixed', () => {
+  const point = (f, x = 190) => {
+    const { lift, lag } = whip(f);
+    return curlPoint(x, 441, lift, lag);
+  };
+  assert.deepEqual(point(0), [190, 441]);
+  assert.deepEqual(point(1), point(0));
+  assert.ok(point(.5)[1] < 355);
+  assert.ok(point(.25)[1] > point(.75)[1]);
+  for (let i = 0; i <= 100; i++) assert.deepEqual(point(i / 100, 380), [380, 441]);
+});
+
+test('only Ollie catches a sardine in Classic', () => {
+  for (const [name, { companion }] of Object.entries(pack)) {
+    const svg = companion.picture(companion.state('rest'), companion.FRAME.practice);
+    assert.equal(svg.includes('data-sardine'), name === 'Ollie');
+  }
+});

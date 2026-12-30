@@ -2,7 +2,7 @@
 // (outlines.js) and travels point by point to the tiger's, so nothing ever fades from one picture to the other.
 import {clamp,curve,hex,ink as line,mix,trace} from '../daisy/ink.js';
 import {alert} from './outlines.js';
-import {CREAM,DEEP,TEAL} from './collar.js';
+import {BLUE,bow} from './collar.js';
 const K='#43251f',D=Math.PI/180,N=96,f=v=>Math.round(v*100)/100,f1=v=>Math.round(v*10)/10;
 let serial=0;
 const clip=(d,art)=>{const id='ollie-tiger-c'+serial++;return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${art}</g>`;};
@@ -99,10 +99,9 @@ function beast(cat,{u,o=0,lid=0,tilt=0,lift=0,wag=0,puff=0,}){
  const sh=poly(smooth(pt([[178,262],[182,240],[204,226],[246,224],[272,238],[270,268],[200,276]],[[180,252],[186,220],[226,214],[272,226],[280,268],[262,300],[200,300]])));
  const shoulder=P(sh,`url(#ollie-tiger-Body)`)+ink([[242,288],[222,280],[204,288]],[[278,236],[274,268],[250,300]],[7,7,1],[15,12,1],blk)+ink([[262,226],[246,240],[222,254]],[[252,214],[244,240],[224,262]],[4,8,1],[14,12,1],blk);
  // --- his collar, let out as far as it goes
- const disc=(x,y,r,q)=>Array.from({length:24},(_,i)=>[x+r*Math.sin(i*Math.PI/12),y-q*Math.cos(i*Math.PI/12)]);
  const band=poly(go('collar',()=>pathOf(cat,'Chest-Collar-band'),()=>smooth([[102,232],[130,282],[186,298],[242,272],[292,204],[308,220],[260,298],[190,327],[118,311],[92,256]])));
- const tagD=poly(go('tag',()=>pathOf(cat,'Chest-Collar-tag'),()=>disc(180,346,25,25))),letter=poly(go('letter',()=>pathOf(cat,'Chest-Collar-letter'),()=>disc(180,346,9,13)));
- const collar=P(band,TEAL)+edge(band)+P(tagD,CREAM)+edge(tagD)+`<path d="${letter}" fill="none" stroke="${DEEP}" stroke-width="${f(w(4.2,6))}"/>`;
+ const collar=P(band,BLUE)+edge(band)+bow(f(w(171,180)),f(w(250,330)),w(1.08,1.5));
+
  // --- head
  const Mf=matOf(cat,'Head-Far-ear'),Mn=matOf(cat,'Head-Near-ear');
  const ear=(n,M,...e)=>{const s=poly(go(n+'s',()=>ap(M,pathOf(cat,`Head-${n}-ear-Shell`)),()=>smooth(earPts(...e,SHELL)))),l=poly(go(n+'l',()=>ap(M,pathOf(cat,`Head-${n}-ear-Lining`)),()=>smooth(earPts(...e,LIN))));return P(s,c('#a87049','#2f1a17'))+P(l,c('#eba586','#fff3dc'))+S(earPts(...e,PINK),'#d79a7e',v)+edge(s);};

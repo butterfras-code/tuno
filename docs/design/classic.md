@@ -8,7 +8,7 @@ Classic is flat, warm and simple: one confident outline, two or three flat color
 | Percy | Broad black head, long low ears, spotted tongue, orange collar with a P |
 | Trooper | Brown coat, dark muzzle, white blaze and paws, dark collar with a blue T tag |
 | Daisy | Tall ears set apart, boxy muzzle, purple harness with a daisy tag, curled tail |
-| Ollie | Orange tabby with an M on his forehead, half-closed green eyes, ringed tail, teal collar with an O |
+| Ollie | Orange tabby with an M on his forehead, half-closed green eyes, ringed tail, blue and orange plaid bow tie |
 
 ## How they work
 

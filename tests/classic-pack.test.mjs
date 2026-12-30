@@ -27,7 +27,7 @@ for (const [id, { companion: buddy, beat, guard }] of Object.entries(pack)) {
     const name = id.toLowerCase();
     assert.deepEqual(seen.names(), ['classic', 'classic-beat', 'classic-guard'].map((scene) => `${name}/${scene}`));
   });
-  test(`${id} shows the beat with the tail alone`, () => {
+  test(`${id} keeps the tail cue with reduced motion`, () => {
     const tail = (mode, index, fraction) => beat({ playing: true, still: true, mode, index, fraction }).split(`id="${id.toLowerCase()}-tail"`)[1].split(/id="[a-z]+-far-hind-leg"/)[0];
     const floor = tail('bounce', 0, 0);
     assert.equal(tail('sides', 0, 0), floor, 'both ways of beating share the floor on the right');

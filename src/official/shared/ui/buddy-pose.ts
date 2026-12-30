@@ -13,15 +13,15 @@ export function buddyPose(flat:boolean, head:SVGElement, treat:SVGElement, targe
     .filter(child=>child!==head && child!==treat && child.localName!=='defs') as SVGElement[];
   const previous = hidden.map(child=>child.style.display);
   hidden.forEach(child=>child.style.display='none');
-  const bone = treat.firstElementChild!;
-  const grip = bone.getAttribute('transform')!;
+  const reward = treat.firstElementChild!;
+  const grip = reward.getAttribute('transform')!;
   const cat=ollie(flat);
   svg.setAttribute('viewBox','-30 0 500 500');
   body.append(...cat.root.children);
   head.before(body);
   portrait.append(cat.part('head'));
   treat.before(portrait);
-  bone.setAttribute('transform','translate(649 577) rotate(10) scale(.72)');
+  reward.setAttribute('transform','translate(649 577) rotate(10) scale(.72)');
   const stage=svg.parentElement!;
   const controller=cat.animate(stage,reduced,({x,y})=>{
     // Keep the reward pivot at the current mouth, cancelling that translation
@@ -33,7 +33,7 @@ export function buddyPose(flat:boolean, head:SVGElement, treat:SVGElement, targe
   function remove() {
     body.remove(); portrait.remove();
     hidden.forEach((child,i)=>child.style.display=previous[i]!);
-    bone.setAttribute('transform',grip);
+    reward.setAttribute('transform',grip);
     svg.setAttribute('viewBox',view);
   }
 }

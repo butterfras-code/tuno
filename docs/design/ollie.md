@@ -10,7 +10,7 @@
 | Tune with the microphone off, board sleep and resting result portraits | The [sleeping body](../../src/official/shared/ui/ollie/sleep.js) supports the seated rig's head in a held slow blink. The [adapter](../../src/official/shared/ui/ollie/index.js) caches one isolated SVG image per family. Waking returns to the seated rig, even during silence. |
 | Tune, tuNotes preview, practice, Challenge, Pass and Play and student practice | The expectant controller retains reward artwork, evidence thresholds and timing. The first wag cue brings Ollie's eyes and ears forward. Beg brings him into Hunting. The shoulders shift above fixed front feet. |
 | Show & Tail visitors, board music and applicable classroom displays | Existing fixed or personal buddy selections use the same expectant and beat controllers. No new classroom identity, persistence or protocol. |
-| UnoMet | Audio supplies phase. Both visualizations return to the low endpoint on the beat. Side mode alternates the reach of the curl on its own side so the foreground tail stays in front of the paws. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
+| UnoMet | Audio supplies phase. In bounce mode the tail whips up and lands on each click. In side mode he makes biscuits, pressing screen left on beat one, then screen right. Accents bring his head and shoulders forward and down. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
 | Uno234 Perform | The seated head and bib fit behind the existing drum and moving grips. Strike timing and wrist paths stay in the drummer. |
 | Rhythm Craft | The seated illustration faces the work area. Hat, eyelids and tool remain local to the head. Other construction crew art is fixed. |
 | Super celebration on Show & Tail | [His daydream](#his-daydream): a tiger twice his size, and then himself again. |
@@ -18,7 +18,9 @@
 
 ## His collar
 
-He wears a teal collar with a cream tag and an O on it. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
+He wears a blue and orange plaid bow tie. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
+
+His regular toast uses the same [sardine](../../src/official/shared/ui/ollie/sardine.ts) as his other catches in both looks.
 
 ## His daydream
 
