@@ -1335,7 +1335,7 @@ try {
   });
   // The clock tells the time first. An alarm is one press away, and it is plain when one is set.
   await scenario('clock', async () => {
-    await p.clock.install({ time: new Date(2026, 8, 8, 10, 2, 30) });
+    await p.clock.install({ time: new Date(2026, 8, 8, 9, 59, 30) });
     await p.reload();
     await ready();
     await click('Clock & timer');
@@ -1343,10 +1343,22 @@ try {
       reads = (text) => timer.locator('.clock-now').filter({ hasText: text }).waitFor();
     await timer.hover();
     await label('Timer mode').selectOption('alarm');
+    await reads(/^9:59\s*AM$/);
+    const position = (rollover = false) => timer.locator('.clock-now > span').evaluateAll((parts, changingHour) =>
+      parts.map((part, i) => {
+        const { left, right, top, bottom } = part.getBoundingClientRect();
+        // Only the leading edge of the hour can move when it gains a digit.
+        return changingHour && !i ? { right, top, bottom } : { left, right, top, bottom };
+      }), rollover,
+    );
+    const beforeTen = await position(true);
+    await p.clock.fastForward(60000);
+    await reads(/^10:00\s*AM$/);
+    assert.deepEqual(await position(true), beforeTen, 'the separator stays put as the hour gains a digit');
+    await p.clock.fastForward(120000);
     await reads(/^10:02\s*AM$/);
     await timer.getByText('Tuesday, September 8').waitFor();
     assert.equal(await button('Set alarm').count(), 0);
-    const position = () => timer.locator('.clock-now span').boundingBox();
     const initial = await position();
     await p.mouse.move(2, 2);
     assert.deepEqual(await position(), initial, 'hiding the clock toolbar keeps the time still');
@@ -1379,14 +1391,14 @@ try {
       timer.evaluate((node) => {
         const edge = node.getBoundingClientRect(),
           issues = [];
-        const digits = node.querySelector('.clock-now span').getBoundingClientRect();
+        const separator = node.querySelector('.clock-separator').getBoundingClientRect();
         const body = node.querySelector('.clock');
-        if (digits.top < node.querySelector('.widget-head').getBoundingClientRect().bottom)
+        if (separator.top < node.querySelector('.widget-head').getBoundingClientRect().bottom)
           issues.push('toolbar over time');
         if (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)
           issues.push('clock scrolls');
-        if (Math.abs(digits.left + digits.width / 2 - (edge.left + edge.width / 2)) > 1)
-          issues.push('clock digits off center');
+        if (Math.abs(separator.left + separator.width / 2 - (edge.left + edge.width / 2)) > 1)
+          issues.push('clock separator off center');
         const boxes = [...node.querySelector('.widget-body').children]
           .filter((n) => n.checkVisibility() && n.getBoundingClientRect().height)
           .map((n) => {
@@ -1477,7 +1489,7 @@ try {
     }
     // Left alone, only the time and the buddies stay.
     await p.waitForTimeout(120);
-    const yardDigits = widget('timer').locator('.clock-now span');
+    const yardDigits = widget('timer').locator('.clock-separator');
     const awake = await yardDigits.boundingBox();
     await p.mouse.move(400, 700);
     await p.locator('main.idle').waitFor({ timeout: 9000 });

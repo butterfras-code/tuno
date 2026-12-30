@@ -33,22 +33,27 @@ export function timer(t: Of<'timer'>, view: View) {
   // The time now, worded the way this device writes it.
   const timeNow = el('div', 'clock-now'),
     hours = el('span'),
+    separator = el('span', 'clock-separator'),
+    minutesNow = document.createTextNode(''),
+    right = el('span'),
     half = el('small'),
     today = el('div', 'clock-day'),
     until = el('span', 'until');
-  timeNow.append(hours, half);
+  right.append(minutesNow, half);
+  timeNow.append(hours, separator, right);
   // The minutes left change on their own. Only the alarm itself is worth announcing.
   until.ariaLive = 'off';
   const wording = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
   function showClock(time: number) {
     const parts = wording.formatToParts(time);
     const period = parts.find((part) => part.type === 'dayPeriod')?.value ?? '';
-    const text = parts
-      .filter((part) => part.type !== 'dayPeriod')
-      .map((part) => part.value)
-      .join('')
-      .trim();
-    if (hours.textContent !== text) hours.textContent = text;
+    // Anchor the device's separator even when the hour gains a digit.
+    const hour = parts.findIndex((part) => part.type === 'hour');
+    const minute = parts.findIndex((part) => part.type === 'minute');
+    const between = parts.slice(hour + 1, minute).map((part) => part.value).join('');
+    if (hours.textContent !== parts[hour]!.value) hours.textContent = parts[hour]!.value;
+    if (separator.textContent !== between) separator.textContent = between;
+    if (minutesNow.data !== parts[minute]!.value) minutesNow.data = parts[minute]!.value;
     if (half.textContent !== period) half.textContent = period;
     const day = new Date(time).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
     if (today.textContent !== day) today.textContent = day;
