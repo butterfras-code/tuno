@@ -183,5 +183,12 @@ export function music() {
       last = active;
     });
   }
-  return { tuner, metronome, watchMic, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
+  function watchSound(set: (on: boolean) => void) {
+    let last = false;
+    store.subscribe((s) => {
+      const on = s.metronomePlaying || s.tonePlaying;
+      if (on !== last) set((last = on));
+    });
+  }
+  return { tuner, metronome, watchMic, watchSound, stopMetronome: audio.stopMetronome, stopMic: audio.stopMic, stop: audio.stopAll };
 }

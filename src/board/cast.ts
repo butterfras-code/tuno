@@ -6,7 +6,7 @@ import { community, companionNames, names } from '../shared/brand/names.ts';
 import { intersects } from './geometry.ts';
 import { buddies, type Buddy } from '../shared/theme/buddy.ts';
 import { el, icon, sym } from './ui.ts';
-import { muteButton } from './mute.ts';
+import { isPlaying, muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
 import { shuffledTurns } from './turns.ts';
@@ -434,7 +434,7 @@ export function celebrate(level: keyof typeof cheers = 'standard', name?: string
     sound ? ring : undefined,
     level === 'super' ? { act: signature(id) } : {},
   );
-  if (sound) {
+  if (sound || isPlaying()) {
     // The celebration covers the dock. Pressing this quiets the room and lets the buddy finish.
     const stage = document.querySelector<HTMLDialogElement>('.celebration')!,
       mute = muteButton();

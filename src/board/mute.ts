@@ -3,9 +3,13 @@ import { el, icon, sym } from './ui.ts';
 
 // One switch for every sound the board makes. It sits after all of them, in the shared output, so clicks, alarms and
 // celebrations keep running and come back as they were. It lasts for the visit: a reload starts with sound.
-let muted = false;
+let muted = false,
+  playing = false;
 const watchers = new Set<() => void>();
 export const isMuted = () => muted;
+/** Whether something on the board plays on by itself, muted or not. */
+export const isPlaying = () => playing;
+/** Hear about both. */
 export function watchMute(run: () => void) {
   watchers.add(run);
   return () => void watchers.delete(run);
@@ -15,7 +19,11 @@ export function setMuted(on: boolean) {
   muteMix(on);
   for (const run of watchers) run();
 }
-/** The dock has one, and so does each full screen moment that makes a sound, because it covers the dock. */
+export function setPlaying(on: boolean) {
+  playing = on;
+  for (const run of watchers) run();
+}
+/** The dock has one, and so does each full screen moment while there is sound, because it covers the dock. */
 export function muteButton() {
   const node = sym('Mute all', 'sound', () => setMuted(!muted), 'Mute all');
   node.classList.add('mute-all');

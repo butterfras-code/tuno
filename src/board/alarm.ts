@@ -2,7 +2,7 @@ import type { Buddy } from '../shared/theme/buddy.ts';
 import type { AlarmSound } from './model.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { mixedOutput } from '../shared/audio/mix.ts';
-import { isMuted, muteButton, watchMute } from './mute.ts';
+import { isMuted, isPlaying, muteButton, watchMute } from './mute.ts';
 import { actionButton, el } from './ui.ts';
 
 let chime: AudioContext | undefined;
@@ -119,9 +119,11 @@ function createAlert(who: Buddy) {
   }
   function label() {
     button.textContent = silence && !isMuted() ? 'Stop alarm' : 'Dismiss';
-    // A silent alarm has nothing to mute.
-    if (!silence) mute.node.remove();
-    else if (!mute.node.isConnected) panel.append(mute.node);
+    // A silent alarm can still cover a metronome. With no sound at all there is nothing to mute.
+    if (!silence && !isPlaying()) {
+      if (document.activeElement === mute.node) button.focus();
+      mute.node.remove();
+    } else if (!mute.node.isConnected) panel.append(mute.node);
   }
   const unwatch = watchMute(label);
   function endLive() {

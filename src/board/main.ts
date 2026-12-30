@@ -13,7 +13,7 @@ import { cast, celebrate, celebrationSound } from './cast.ts';
 import { above, toolDock } from './dock.ts';
 import { dockFoot } from './foot.ts';
 import { fadeWhenIdle, keepAwake } from './idle.ts';
-import { muteButton, watchMute, isMuted } from './mute.ts';
+import { muteButton, watchMute, isMuted, setPlaying } from './mute.ts';
 import { nextClass, type Board } from './model.ts';
 import { music } from './music.ts';
 import { workspaces } from './workspaces.ts';
@@ -34,6 +34,7 @@ async function start() {
     mic.hidden = !on;
     tray?.fit();
   });
+  audio.watchSound(setPlaying);
   const classActions = el('div');
   const startClass = btn('Class', async () => {
     audio.stop();
