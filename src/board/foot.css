@@ -102,94 +102,94 @@ html body .dock .suite-footer > #offline-status {
 .board.muted:is(.idle, .in-yard) > .muted-note {
   display: flex;
 }
-/* The tools give up the height the new line takes, so saved layouts keep their shape. */
-@container board (width >= 700px) and (640px < height <= 1000px) {
-  .dock {
+/* foot.ts picks data-foot from the board's size: a line with room, buttons without. A container query would too, but
+   Firefox tests those against the unscaled size when the page is scaled.
+   With a line, the tools give up the height it takes, so saved layouts keep their shape. */
+@container board (height <= 1000px) {
+  .dock:where([data-foot='line']) {
     margin-top: -3px;
   }
-  .dock > :is(.b-row, .tools) {
+  .dock:where([data-foot='line']) > :is(.b-row, .tools) {
     padding: 3px;
   }
-  .dock > :is(.b-row, .tools) > .symbol {
+  .dock:where([data-foot='line']) > :is(.b-row, .tools) > .symbol {
     min-height: 48px;
     gap: 1px;
     font-size: clamp(13px, 1vw, 16px);
   }
-  .dock > * > .symbol svg {
+  .dock:where([data-foot='line']) > * > .symbol svg {
     width: 24px;
   }
 }
 
 /* Phones and short screens: two buttons in the dock. The footer opens from the second. */
-@container board (width < 700px) or (height <= 640px) {
-  .dock {
-    grid-template-columns: auto minmax(0, max-content) auto auto;
-    gap: 6px;
-  }
-  .dock-foot {
-    grid-column: auto;
-    gap: 2px;
-    padding: 3px;
-    border: var(--rim);
-    border-radius: 22px;
-    background: var(--color-surface);
-    box-shadow: var(--lift);
-  }
-  .dock-foot > .symbol {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 48px;
-    min-height: 46px;
-    padding: 3px 5px;
-    border: 0;
-    border-radius: 16px;
-    background: none;
-    font: 850 12px/1.2 var(--font-heading);
-    white-space: nowrap;
-  }
-  .dock > .dock-foot > .symbol svg {
-    width: 23px;
-  }
-  .dock .foot-more {
-    display: flex;
-  }
-  html body .dock footer.suite-footer {
-    display: contents;
-  }
-  html body .dock .suite-footer > #offline-status {
-    display: none;
-  }
-  html body .dock .suite-footer .information-navigation:popover-open {
-    inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
-    max-height: var(--room);
-  }
-  .dock .information-navigation > .cheer-sound {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 4px 13px;
-    border: 0;
-    border-radius: 22px;
-    background: none;
-    font: 850 14px/1.2 var(--font-heading);
-  }
-  .dock .information-navigation > .cheer-sound svg {
-    width: 22px;
-  }
-  .dock .information-navigation > .cheer-sound[aria-pressed='true'] {
-    color: var(--color-accent);
-  }
-  html body .dock .suite-footer .footer-more:popover-open {
-    inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
-    margin: 0;
-    max-height: var(--room);
-  }
-  .dock > .b-row > .cheer-sound {
-    min-width: 40px;
-    padding-inline: 4px;
-  }
+.dock:where([data-foot='buttons']) {
+  grid-template-columns: auto minmax(0, max-content) auto auto;
+  gap: 6px;
+}
+:where(.dock[data-foot='buttons']) .dock-foot {
+  grid-column: auto;
+  gap: 2px;
+  padding: 3px;
+  border: var(--rim);
+  border-radius: 22px;
+  background: var(--color-surface);
+  box-shadow: var(--lift);
+}
+:where(.dock[data-foot='buttons']) .dock-foot > .symbol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 48px;
+  min-height: 46px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  font: 850 12px/1.2 var(--font-heading);
+  white-space: nowrap;
+}
+.dock:where([data-foot='buttons']) > .dock-foot > .symbol svg {
+  width: 23px;
+}
+.dock:where([data-foot='buttons']) .foot-more {
+  display: flex;
+}
+html body .dock:where([data-foot='buttons']) footer.suite-footer {
+  display: contents;
+}
+html body .dock:where([data-foot='buttons']) .suite-footer > #offline-status {
+  display: none;
+}
+html body .dock:where([data-foot='buttons']) .suite-footer .information-navigation:popover-open {
+  inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
+  max-height: var(--room);
+}
+.dock:where([data-foot='buttons']) .information-navigation > .cheer-sound {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 13px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  font: 850 14px/1.2 var(--font-heading);
+}
+.dock:where([data-foot='buttons']) .information-navigation > .cheer-sound svg {
+  width: 22px;
+}
+.dock:where([data-foot='buttons']) .information-navigation > .cheer-sound[aria-pressed='true'] {
+  color: var(--color-accent);
+}
+html body .dock:where([data-foot='buttons']) .suite-footer .footer-more:popover-open {
+  inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
+  margin: 0;
+  max-height: var(--room);
+}
+.dock:where([data-foot='buttons']) > .b-row > .cheer-sound {
+  min-width: 40px;
+  padding-inline: 4px;
 }
 /* A phone on its side has one line for everything. The six main tools come first, so the gaps give way. */
 @container board (700px <= width < 840px) and (height <= 640px) {

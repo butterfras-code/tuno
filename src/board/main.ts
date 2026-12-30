@@ -266,8 +266,8 @@ async function start() {
   menu.append(workspace.panel, characters, more);
   workspace.reflect();
   // The board fills the page and never depends on the dock, so watching it cannot start a loop.
-  new ResizeObserver(() => {
-    foot.fit();
+  new ResizeObserver(([entry]) => {
+    foot.fit(entry!.contentRect);
     tray!.fit();
   }).observe(main);
   void document.fonts.ready.then(tray.fit);

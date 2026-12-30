@@ -4,7 +4,7 @@ import { el, sym } from './ui.ts';
 
 /**
  * What sits under the tools: Mute all and the suite's footer. Phones and short screens have no room for another line,
- * so there the footer's choices open from one small button. foot.css decides which; this only follows.
+ * so there the footer's choices open from one small button. `fit` decides which, and foot.css draws it.
  */
 export function dockFoot(dock: HTMLElement, mute: HTMLElement, status: HTMLElement, speaker: HTMLElement) {
   const node = el('div', 'dock-foot'),
@@ -15,7 +15,9 @@ export function dockFoot(dock: HTMLElement, mute: HTMLElement, status: HTMLEleme
   dots.classList.add('foot-more');
   node.append(mute, dots, footer);
   const small = () => dots.offsetWidth > 0;
-  function fit() {
+  /** Phones and short screens get the buttons. Pass the board's own size, in its own pixels. */
+  function fit({ width, height }: { width: number; height: number }) {
+    dock.dataset.foot = width < 700 || height <= 640 ? 'buttons' : 'line';
     if (!dock.offsetWidth) return;
     if (!small()) {
       choices.popover = null;
