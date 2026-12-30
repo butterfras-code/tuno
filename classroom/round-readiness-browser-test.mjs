@@ -189,8 +189,7 @@ try {
   await button(teacher, 'Resume class').click();
   await ready('Resume after paused advance and refresh');
   assert((await state(a)).deadline);
-  await teacher.locator('.suite-menu > summary').click();
-  await button(teacher, 'End room').click();
+  await button(teacher, 'End class').click();
   await teacher.locator('dialog.class-confirm[open] [data-confirm]').click();
   assert.deepEqual(errors, []);
 } finally { await browser.close(); }

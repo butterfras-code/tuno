@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from '../scripts/test-browsers.mjs';
+import { pressTool } from '../scripts/board-press.mjs';
 import { names } from '../scripts/built-brand.mjs';
 
 const base = process.env.CLASSROOM_URL ?? 'http://localhost:8787';
@@ -22,15 +23,43 @@ try {
   await click('Start class');
   await p.getByRole('heading', { name: 'Your class is gathering' }).waitFor();
   assert.equal(await p.locator('.widget').count(), 0);
-  await p.locator('.suite-toolbar summary').click();
-  await click('End room');
+  await click('End class');
   await p.locator('dialog.class-confirm[open] [data-confirm]').click();
   await p.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
-  await p.getByRole('link', { name: names.board, exact: true }).click();
+  await p.getByRole('heading', { name: 'Class has ended' }).waitFor();
+  await p.getByRole('link', { name: 'Back to ' + names.board, exact: true }).click();
   assert.equal(await p.locator('.widget .message').innerText(), message);
   await p.getByRole('button', { name: 'Start', exact: true }).waitFor();
+  await click('Classroom');
+  await p.getByText(/Start class opens a room/).waitFor();
+  await click('Start class');
+  const code = await p.locator('.join-code').innerText();
+  await click('End class');
+  const confirm = p.getByRole('dialog', { name: 'End this class?' });
+  await confirm.waitFor();
+  assert(await confirm.getByRole('button', { name: 'Cancel' }).evaluate(b => b === document.activeElement));
+  await p.keyboard.press('Escape');
+  await confirm.waitFor({ state: 'detached' });
+  assert.equal(await p.locator('.join-code').innerText(), code);
+  await click('End class');
+  await confirm.getByRole('button', { name: 'End class' }).click();
+  await p.getByRole('button', { name: 'Start class', exact: true }).waitFor();
+  assert.equal(await p.locator('.widget .message').innerText(), message);
   assert(!traffic.some((text) => text.includes('Rehearsal fixture') || text.includes('Rehearsal%20fixture')));
-  console.log('Board → teacher lobby → end room → saved board with playback stopped passed.');
+  const cover = await browser.newPage({ viewport: { width: 400, height: 550 }, hasTouch: true });
+  await cover.goto(base + '/board/');
+  await pressTool(cover, 'Classroom');
+  await cover.getByRole('button', { name: 'Start class', exact: true }).tap();
+  await cover.getByRole('button', { name: 'End class', exact: true }).tap();
+  const accept = cover.locator('[data-confirm]');
+  const box = await accept.boundingBox();
+  await cover.waitForTimeout(80);
+  await cover.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await cover.waitForTimeout(550);
+  assert(await accept.isVisible(), 'a second tap must not end the class');
+  await accept.tap();
+  await cover.getByRole('button', { name: 'Start class', exact: true }).waitFor();
+  console.log('Board → teacher lobby → end class → saved board with playback stopped passed.');
 } finally {
   await browser.close();
 }

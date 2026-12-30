@@ -147,7 +147,7 @@ export async function request(code: string, action: string, token: string, body?
     throw new RoomError(
       response.status,
       response.status === 410
-        ? 'Room ended or expired.'
+        ? 'Class has ended.'
         : response.status === 409
           ? 'Room or code unavailable.'
           : response.status === 403
@@ -253,6 +253,14 @@ class Connection {
         const response = await request(this.code, 'projector', crypto.randomUUID());
         token = await response.json() as string;
         sessionStorage.setItem(key, token);
+      }
+      // Back can revisit an old teacher URL after finish cleared its key.
+      // Leave any newer class membership in this tab alone.
+      if (!token && this.role === 'teacher' &&
+          (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward') {
+        this.ended = this.stopped = true;
+        this.emit({ kind: 'ended', left: false, removed: false });
+        return;
       }
       if (!token) throw new RoomError(403, 'Open the room on the browser that started it.');
       await request(this.code, this.role === 'student' ? 'join?connect=1' : 'resume', token);
