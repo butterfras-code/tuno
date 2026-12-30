@@ -426,7 +426,7 @@ try {
     // An open editor survives Escape, which stops only the alarm.
     await click('Restart');
     await pressTool(p, 'Resources');
-    const link = label('HTTPS link');
+    const link = label('Link');
     await link.pressSequentially('https://example.org/');
     await soon();
     await button('Stop alarm').waitFor();
@@ -2399,7 +2399,7 @@ try {
       await click('Add resource');
       await click('QR code');
       const url = 'https://example.org/practice?part=' + 'woodwind'.repeat(54);
-      await label('HTTPS link').fill(url);
+      await label('Link').fill(url);
       await label('Title').fill('Practice • long tones');
       await click('Done');
       await fits(widget('qr').locator('.qr-label'));

@@ -1,6 +1,6 @@
 # Show & Tail resources
 
-Choose **Resources** in the dock for a new widget, paste an HTTPS link and select **Done**. Recognized YouTube and Google share links default to **Embed**. Other links open in a new tab. Choose **Link** or **QR code** to override the suggestion. The title defaults to the domain. **Options** contains the description, icon and optional URL or short caption. Suggestions use the address locally. An embed waits for **Load embed**.
+Choose **Resources** in the dock for a new widget, type or paste a web address in **Link** and select **Done**. Try `google.com`. Leaving the field shows the finished HTTPS address. Plain HTTP addresses also switch to HTTPS. Recognized YouTube and Google share links default to **Embed**. Other links open in a new tab. Choose **Link** or **QR code** to override the suggestion. The title defaults to the domain. **Options** contains the description, icon and optional URL or short caption. Suggestions use the address locally. An embed waits for **Load embed**.
 
 Use **+** in a widget’s header to add a link to that widget. You can also paste multiple links separated by spaces or newlines, or choose **Add link** in the editor. Two or more entries make a collection automatically, up to 24 links. Select an entry to edit, move, duplicate or remove it. Returning to one entry restores its presentation. Existing boards keep their saved view until edited. Saving a multi-entry widget shows all its entries.
 

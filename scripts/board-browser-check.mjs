@@ -203,7 +203,7 @@ try {
   await click(p, 'QR code');
   await p.getByLabel('Title', { exact: true }).fill('Today’s warm-up');
   const link = 'https://tuno.cc/notes/';
-  await p.getByLabel('HTTPS link').fill(link);
+  await p.getByLabel('Link', { exact: true }).fill('tuno.cc/notes/');
   await click(p, 'Done');
   await widget(p, 'metronome').hover();
   await p.getByLabel('Meter', { exact: true }).selectOption('3/4');
