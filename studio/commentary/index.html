@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commentary · Steph &amp; Carl</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/panel.css">
+  <script type="module" src="/panel.js"></script>
+</head>
+<body>
+  <header>
+    <div><p>Down with Dogs · Watch</p><h1>Commentary</h1></div>
+    <p id="state" role="status"></p>
+    <button id="revert">Undo unsaved changes</button>
+    <button id="save" class="gold" title="Save (Ctrl+S)">Save</button>
+  </header>
+  <main>
+    <nav id="list" aria-label="Demonstrations"></nav>
+    <section id="editor" aria-label="Lines"></section>
+    <section id="preview" aria-label="Preview">
+      <div class="row">
+        <div class="seg" id="parts" role="group" aria-label="Which break">
+          <button data-part="before">Before it</button><button data-part="after">After it</button>
+        </div>
+        <label><span id="neighbor-label"></span> <select id="neighbor"></select></label>
+      </div>
+      <div id="room"><div id="screen"></div></div>
+      <div id="track" aria-hidden="true"></div>
+      <input type="range" id="time" min="0" step="10" value="0" aria-label="Time in this break">
+      <div class="row">
+        <button id="play" class="gold">Play</button>
+        <span id="clock"></span>
+        <button id="tour" title="The welcome and every break of the Tour in order, without the demonstrations">Play all breaks</button>
+      </div>
+      <div class="row">
+        <div class="seg" id="sizes" role="group" aria-label="Screen"></div>
+        <div class="seg" id="styles" role="group" aria-label="Drawing style">
+          <button data-family="storybook">Storybook</button><button data-family="classic">Classic</button>
+        </div>
+      </div>
+      <ul id="problems" role="status"></ul>
+    </section>
+  </main>
+</body>
+</html>

@@ -11,6 +11,8 @@
     "game.merge.digger": ["official/shared/ui/dig/bury.ts", "bury.ts"],
     "theme.background": ["official/site/landscape.ts", "launcher.ts"],
     "launcher.cards": ["official/site/scenes.ts", "launcher.ts"],
+    "demos.stories": ["official/watch/stories.ts", "stories.ts"],
+    "demos.announcers": ["official/watch/booth/announcers.ts", "announcers.ts"],
     "game.badges": ["official/shared/ui/arcade-badges.ts", "launcher.ts"],
     "feedback.character": ["official/shared/ui/expectant-uno.ts", "feedback.ts"],
     "celebration.signature": ["official/shared/ui/signature.ts", "signature.ts"],

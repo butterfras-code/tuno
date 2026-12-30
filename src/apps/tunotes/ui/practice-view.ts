@@ -1041,6 +1041,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const automatic = activity === 'practice' && selectedPace === 'auto';
       return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.system} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
     },
+    applyInput: answers.applyInput,
     loadActivity: (value: NotesActivity) => {
       if (value.solfege && !namesOnly) {
         answers.setMethod('solfege');

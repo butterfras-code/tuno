@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node scripts/build.mjs --dev",
     "dev:official": "node scripts/build.mjs --dev --official",
+    "commentary": "node studio/commentary/serve.mjs",
     "build:official": "node scripts/build.mjs --official",
     "build": "node scripts/build.mjs",
     "build:community": "node scripts/build.mjs --community",
@@ -29,6 +30,8 @@
     "test:responsive": "npm run build:official && node scripts/viewport-browser-check.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "screenshots:replace": "node scripts/capture-screenshots.mjs --replace",
+    "watch:inventory": "node scripts/watch-inventory.mjs",
+    "watch:thumbnails": "node scripts/watch-thumbnails.mjs",
     "review": "node studio/review/review.mjs",
     "verifyd": "node scripts/verifyd.mjs",
     "verifyd:pin": "node scripts/verifyd/release-pin.mjs",

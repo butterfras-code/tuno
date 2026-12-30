@@ -5,7 +5,7 @@ import { LIMITS } from '../../src/music/tool-options.ts';
 import { actor } from '../../src/official/shared/ui/uno/story/actor.js';
 import { durations, squirrels } from '../../src/official/shared/ui/squirrels/index.js';
 import { pulseOptions, superDuration, superPose } from '../../src/official/shared/ui/squirrel-performer.ts';
-import { introductions, cueTimes } from '../../src/official/watch/booth/cues.ts';
+import { cueAt, introductions, cueTimes } from '../../src/official/watch/booth/cues.ts';
 import { makeBooth } from '../../src/official/watch/booth/scene.ts';
 import { motion } from '../characters/clock.js';
 import { mountFeedback } from '../feedback/index.js';
@@ -142,7 +142,7 @@ function draw() {
     return;
   }
   if (act === 'broadcast') {
-    booth.draw(intro, age, { family, still: options.still, headphones: isOn('phones'), construction: options.construction });
+    booth.draw(cueAt(intro, age), age, { family, still: options.still, headphones: isOn('phones'), construction: options.construction });
   } else {
     art.draw(picture(options));
   }

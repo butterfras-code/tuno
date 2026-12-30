@@ -1,5 +1,15 @@
-#offline-status, .notes-saving-notice { display: none !important }
+#offline-status, .dock-status, .notes-saving-notice { display: none !important }
+/* A paused demonstration. See clock.ts for the parts that CSS cannot hold. */
+.watch-held, .watch-held *, .watch-held ::before, .watch-held ::after, .watch-held ::backdrop { animation-play-state: paused !important }
 #watch-cursor {
+  /* A popover, so that it can sit above the app's own dialogs and menus. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  width: auto;
+  height: auto;
   position: fixed;
   inset: 0 auto auto 0;
   pointer-events: none;
@@ -25,11 +35,13 @@
 }
 #watch-cursor.down { filter: drop-shadow(0 0 5px white) }
 #watch-cursor.down::after { background: white }
+/* A dragged thing sets the pace itself. */
+#watch-cursor.holding { transition: none }
 @media (prefers-reduced-motion: reduce) {
   #watch-cursor { transition: none }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #watch-cursor.down span {
+  #watch-cursor.down:not(.holding) span {
     position: absolute;
     inset: -12px auto auto -12px;
     width: 18px;
@@ -41,6 +53,34 @@
   @keyframes tap { to { scale: 1.8; opacity: 0 } }
 }
 
+/* A hand coming to rest. Each tip starts at the spot it touches. */
+#watch-hand {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  width: auto;
+  height: auto;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#watch-hand span {
+  box-sizing: border-box;
+  position: absolute;
+  width: 34px;
+  height: 116px;
+  margin: -14px 0 0 -17px;
+  transform-origin: 50% 14px;
+  translate: 0 70px;
+  opacity: 0;
+}
+#watch-hand.watch-side span { rotate: -90deg; translate: 70px 0 }
+#watch-hand.down span { translate: none; opacity: .8 }
+@media (prefers-reduced-motion: no-preference) {
+  #watch-hand span { transition: translate 260ms ease-out, opacity 200ms }
+}
 /* The real pads own placement, including landscape and resize. */
 .watch-finger::after {
   content: '';
@@ -50,30 +90,28 @@
   left: 50%;
   width: 48%;
   height: 160%;
+  transform: translateX(-50%);
+  opacity: .65;
+  z-index: 3;
+}
+.watch-finger::after, #watch-hand span {
   border: 3px solid #243d30;
   border-radius: 99px;
   background: radial-gradient(ellipse 36% 10% at 50% 13%, #fff8ce 95%, transparent), #ffce55;
   box-shadow: inset -5px 0 #e29c36;
-  transform: translateX(-50%);
-  opacity: .65;
-  z-index: 3;
 }
 .watch-finger[aria-pressed=true]::after { top: 52%; opacity: .95 }
 @media (prefers-reduced-motion: no-preference) {
   .watch-finger::after { transition: top 180ms, left 180ms, opacity 180ms }
 }
-.watch-side .watch-finger::after {
+.watch-finger.watch-side::after {
   top: 50%;
   left: 92%;
   transform-origin: 50% 0;
   transform: translateX(-50%) rotate(-90deg);
 }
-.watch-side .watch-finger[aria-pressed=true]::after { left: 52% }
+.watch-finger.watch-side[aria-pressed=true]::after { left: 52% }
 @media (prefers-reduced-motion: reduce) {
   .watch-finger::after { top: 64% }
-  .watch-side .watch-finger::after { left: 64% }
-}
-/* Leave room for the count palette and performance pad below the Watch bar. */
-@media (max-height: 580px) and (max-width: 620px) {
-  .watch-passage .rhythm-app :is(.app-header, .level-configuration) { display: none }
+  .watch-finger.watch-side::after { left: 64% }
 }
