@@ -5,7 +5,7 @@
   gap: 0 clamp(6px, 1vw, 18px);
 }
 .board {
-  padding-bottom: max(2px, env(safe-area-inset-bottom));
+  padding-bottom: max(0px, env(safe-area-inset-bottom));
 }
 @media (width < 700px) or (height <= 640px) {
   .board {
@@ -38,8 +38,8 @@ html body .dock .suite-footer > .dock-status {
 }
 .dock .mute-all,
 .muted-note {
-  min-height: 44px;
-  padding: 4px 16px;
+  min-height: 30px;
+  padding: 4px 13px;
   border: 1px solid color-mix(in srgb, var(--stroke) 60%, transparent);
   border-radius: 22px;
   background: var(--color-surface);
@@ -47,8 +47,59 @@ html body .dock .suite-footer > .dock-status {
   white-space: nowrap;
 }
 .dock > .dock-foot > .mute-all svg {
-  width: 21px;
+  width: 20px;
   color: var(--color-accent);
+}
+/* One slim line, well clear of the tools. Each button is still 44px tall: most of its reach is the gap above, and the
+   3px margin leaves the part of the gap nearest the tools to nobody. */
+.dock:where([data-foot='line']) {
+  --reach-top: 9px;
+  --reach-bottom: 5px;
+}
+.dock[data-foot='line'] .suite-footer {
+  --reach-top: inherit;
+  --reach-bottom: inherit;
+}
+.dock:where([data-foot='line']) > .dock-foot {
+  margin-top: 3px;
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all {
+  position: relative;
+  isolation: isolate;
+  min-height: 44px;
+  padding-block: calc(var(--reach-top) + 5px) calc(var(--reach-bottom) + 5px);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--shell-ink);
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all svg {
+  color: inherit;
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--reach-top) 0 var(--reach-bottom);
+  border: 1px solid color-mix(in srgb, var(--stroke) 60%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--shell-tint) var(--shell-alpha), transparent);
+  box-shadow: 0 2px 6px #20180321;
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all:is(:hover, :active)::before {
+  background: var(--color-surface);
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all:focus-visible {
+  outline: none;
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all:focus-visible::before {
+  outline: 3px solid #1966cf;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .dock[data-foot='line'] > .dock-foot > .mute-all::before {
+    background: var(--color-surface);
+  }
 }
 /* A quiet room is easy to forget, so the button stays loud about it. */
 .board .dock .mute-all.on,
@@ -57,6 +108,13 @@ html body .dock .suite-footer > .dock-status {
   border-color: transparent;
   background: var(--color-destructive);
   color: var(--color-surface);
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all.on {
+  background: none;
+}
+.dock[data-foot='line'] > .dock-foot > .mute-all.on::before {
+  border-color: transparent;
+  background: var(--color-destructive);
 }
 .dock > .dock-foot > .mute-all.on svg {
   color: inherit;

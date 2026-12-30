@@ -1071,6 +1071,29 @@ try {
         ]);
       });
       assert.deepEqual(crowded, [], id);
+      // The line is slim and clear of the tools, but a finger still gets 44px, and none of it touches a tool.
+      if (!small) {
+        const line = await p.evaluate(() => {
+          const box = (q) => document.querySelector(q).getBoundingClientRect(),
+            tools = box('.dock > .tools'),
+            nav = document.querySelector('.dock .information-navigation'),
+            // Clear borders make the nav as tall as its targets. The visible pill is what they enclose.
+            pill = { top: nav.getBoundingClientRect().top + nav.clientTop, height: nav.clientHeight },
+            buttons = [...document.querySelectorAll('.dock .mute-all, .dock .information-navigation > button')],
+            at = (y) => buttons.some((b) => b.contains(document.elementFromPoint(b.getBoundingClientRect().x + 20, y)));
+          return {
+            gap: pill.top - tools.bottom,
+            pill: pill.height,
+            total: innerHeight - tools.bottom,
+            targets: buttons.map((b) => b.getBoundingClientRect().height),
+            nearTools: at(tools.bottom + 1.5),
+            nearPill: at(pill.top - 5),
+          };
+        });
+        assert(line.gap >= 12 && line.pill <= 32 && line.total <= 48.5, id + ' line ' + JSON.stringify(line));
+        assert(line.targets.length === 5 && line.targets.every((h) => h >= 44), id + ' targets ' + line.targets);
+        assert(!line.nearTools && line.nearPill, id + ' reach');
+      }
       await shot('footer-' + id);
       if (small) {
         await dots.tap();
