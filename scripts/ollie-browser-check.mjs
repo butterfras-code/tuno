@@ -192,7 +192,7 @@ try {
       if (head().bottom <= before.bottom || head().left >= before.left) throw Error('Missing headbutt');
       dog.accent(0);
       dog.tail(0, false, null, 'bounce', 0);
-      if (part('Far-foreleg').hasAttribute('transform')) throw Error('Paw stayed lifted');
+      if (Math.abs(bottom('Far') - bottom('Near')) > 10) throw Error('Paw stayed lifted');
       dog.tail(0, true, 0, 'bounce', 0);
       dog.dispose();
     });

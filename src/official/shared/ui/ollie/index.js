@@ -1,4 +1,4 @@
-import { biscuits, curlPoint, whip } from './beat.js';
+import { biscuits, curlPoint, knead, whip } from './beat.js';
 import classicArt from './Classic.svg' with { type: 'text' };
 import storyArt from './Storybook.svg' with { type: 'text' };
 import { asleep, dress } from './collar.js';
@@ -78,9 +78,12 @@ export function ollie(flat) {
   // Changing calibration on entry and exit invalidates the rig's cached
   // tail paths, so an idle flick always starts from the original drawing.
   const beatPivots = { ...p, beating: true };
+  const kneadPivots = { ...p, kneading: true };
   const head = id('Head'),
     tail = id(flat ? 'Tail' : 'Tail-curl');
   const curl = flat ? [] : [...tail.querySelectorAll('path')].map(el => [el, el.getAttribute('d')]);
+  const forelegs = ['Far-foreleg', 'Near-foreleg'].map(name =>
+    [...id(name).querySelectorAll('path')].map(el => [el, el.getAttribute('d')]));
   const parts = new Map([
     ['head', head],
     ['tail', tail],
@@ -91,8 +94,15 @@ export function ollie(flat) {
     ['contact', id('Ground')],
   ]);
   function paint(c, clock = null) {
-    const { dx, dy } = render(c, clock && !clock.sides && !flat ? beatPivots : p);
-    if (clock && !clock.sides && !flat) {
+    const pivots = clock?.sides ? kneadPivots : clock && !flat ? beatPivots : p;
+    const { dx, dy, arms } = render(c, pivots);
+    if (clock?.sides) {
+      const { left, right } = biscuits(clock.index, clock.fraction);
+      forelegs.forEach((paths, i) => {
+        const bend = knead(i ? right : left, !!i, false, arms[i].skin);
+        for (const [el, d] of paths) el.setAttribute('d', bend(d));
+      });
+    } else if (clock && !flat) {
       const { lift, lag } = whip(clock.fraction);
       for (const [el, d] of curl) {
         el.setAttribute('d', d.replace(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g,
@@ -139,11 +149,7 @@ export function ollie(flat) {
       if (!land) {
         const bump = active ? accent : 0;
         id('Bow').setAttribute('transform', `translate(${-6 * bump} ${10 * bump})`);
-        if (!beat?.sides) {
-          tail.removeAttribute('transform');
-          id('Far-foreleg').removeAttribute('transform');
-          id('Near-foreleg').removeAttribute('transform');
-        }
+        if (!beat?.sides) tail.removeAttribute('transform');
       }
       const idle =
         still || active || t === 1
@@ -211,11 +217,6 @@ export function ollie(flat) {
             c.whiskers = blink.whiskers;
             // Tuck the foreground curl clear of his screen-right toes.
             tail.setAttribute('transform', 'translate(365 0) scale(.63 1) translate(-365 0)');
-            const { left, right } = biscuits(beat.index, beat.fraction);
-            for (const [leg, amount] of [['Far-foreleg', left], ['Near-foreleg', right]]) {
-              const y = p[leg][1];
-              id(leg).setAttribute('transform', `translate(0 ${y}) scale(1 ${1 - .25 * amount}) translate(0 ${-y})`);
-            }
           } else if (flat) {
             const { lift, lag } = whip(beat.fraction);
             c.tip = -10 + 31 * lift - 15 * lag;

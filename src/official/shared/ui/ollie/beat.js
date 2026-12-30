@@ -1,8 +1,47 @@
-// Both drawings sample the same audio phase. At contact one paw bears the
-// weight while the other is already up, ready for the next beat.
+import { smooth } from './engine.js';
+
+// One paw takes two clicks to press, roll up at the wrist, fold back at
+// the elbow and settle. The other paw is one click ahead.
+function stroke(t) {
+  const rise = (start, end) => smooth((t - start) / (end - start));
+  return {
+    press: 1 - rise(.06, .26) + rise(1.82, 2),
+    wrist: rise(.12, .72) - rise(.83, 1.65),
+    elbow: rise(.4, 1.08) - rise(1.16, 1.95),
+    lift: rise(.16, 1.04) - rise(1.12, 2),
+  };
+}
+
 export function biscuits(index, fraction) {
-  const left = (1 - Math.cos(Math.PI * (index % 2 + fraction))) / 2;
-  return { left, right: 1 - left };
+  const t = (index % 2 + fraction + 2) % 2;
+  return { left: stroke(t), right: stroke((t + 1) % 2) };
+}
+
+// Each drawing has its own joint heights. Bend the sleeve of fur between
+// them, but carry the toes as one piece rotating around the wrist.
+export function knead(pose, near, classic, skin) {
+  const { press, wrist, elbow, lift } = pose;
+  const [shoulderY, elbowY, wristY, wristX, floor] = classic
+    ? (near ? [205, 232, 263, 149, 285] : [213, 235, 260, 124, 282])
+    : (near ? [272, 335, 422, 207, 457] : [270, 332, 416, 174, 451]);
+  const size = classic ? .5 : 1;
+  const angle = -.34 * wrist + .1 * elbow;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  return d => d.replace(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g, (_, a, b) => {
+    const x = +a, y = +b;
+    const [u, v] = skin ? skin(x, y) : [x, y];
+    const hand = smooth((y - elbowY) / (wristY - elbowY));
+    const arm = smooth((y - shoulderY) / (elbowY - shoulderY)) * (1 - hand);
+    const dx = x - wristX, dy = y - wristY;
+    const rollX = (cos - 1) * dx - sin * dy;
+    const rollY = sin * dx + (cos - 1) * dy;
+    const pad = smooth((y - wristY) / (floor - wristY));
+    const px = u + size * (arm * (near ? 15 : 10) * elbow - hand * (16 * wrist + 3 * lift))
+      + hand * rollX + pad * dx * .07 * press;
+    const py = v + size * (arm * (4 * press - 15 * elbow) - hand * (14 * wrist + 30 * lift))
+      + hand * (rollY + 4 * size * press * (1 - pad));
+    return Math.round(px * 100) / 100 + ' ' + Math.round(py * 100) / 100;
+  });
 }
 
 // The root leads on the way up. The tip catches up at the crest, then

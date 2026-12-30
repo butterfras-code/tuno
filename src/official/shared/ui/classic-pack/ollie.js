@@ -1,3 +1,4 @@
+import { knead } from '../ollie/beat.js';
 import { BLUE, LIGHT, bow } from '../ollie/collar.js';
 // Ollie · Classic. Stage coordinates follow the approved 320-unit model sheet.
 const duration = 14;
@@ -410,10 +411,11 @@ function hip(q,stretch){
 }
 
 // The far foot gets a head start. The two feet slide forward, then fold back under the bib.
-// Shorten the reaching foreleg about the shoulder, keeping the toes and
-// stripes together and the haunch planted.
-function knead(amount, shoulder){
- return amount ? tr(0,shoulder)+' scale(1 '+n(1-.32*amount)+') '+tr(0,-shoulder) : '';
+// The outline, toes, stripes and clips all follow the same bent limb.
+function press(leg, pose, near){
+ if(!pose)return leg;
+ const bend=knead(pose,near,true);
+ return leg.replace(/ d="([^"]+)"/g,(_,d)=>' d="'+bend(d)+'"');
 }
 function farSide(q,b,stretch,left){
  const t=key(q,0,0,.16,0,.42,1,.59,2,.71,3);
@@ -427,7 +429,7 @@ function farSide(q,b,stretch,left){
  const foot=offset(bottom,x,y);
  const band=offset(blend(b,'M112 231Q126 239 141 229L140 242Q127 250 113 243Z','M113 242Q126 249 141 241L140 251Q127 259 114 253Z'),x*.54,y);
  const rear=group('far-hind-leg',tr(62*ramp(q,.14,.57),-34*ramp(q,.19,.62)),'<path fill="#c97438" stroke="#432119" stroke-width="3.6" d="'+blend(b,'M137 202C99 209 87 250 112 269L143 272Z','M137 202C99 209 87 250 112 269L132 268Z')+'"/>',q<.62);
- return rear+group('far-foreleg',knead(left,208),'<clipPath id="far-bounds"><path d="'+leg+foot+edge+'Z"/></clipPath>'+path(leg+foot+edge+'Z','shade')+group('far-elbow','','<g clip-path="'+(t===0?'none':'url(#far-bounds)')+'">'+path(band,'stripe')+'</g>'+group('far-wrist',ankle,path('M110 281Q107 276 111 273M119 282Q116 278 120 273','toes')))+path(leg+foot+edge,'outline'),t<3);
+ return rear+press(group('far-foreleg','','<clipPath id="far-bounds"><path d="'+leg+foot+edge+'Z"/></clipPath>'+path(leg+foot+edge+'Z','shade')+group('far-elbow','','<g clip-path="'+(t===0&&!left?'none':'url(#far-bounds)')+'">'+path(band,'stripe')+'</g>'+group('far-wrist',ankle,path('M110 281Q107 276 111 273M119 282Q116 278 120 273','toes')))+path(leg+foot+edge,'outline'),t<3),left,false);
 }
 function offset(d,x,y){
  let i=0;return d.replace(num,v=>' '+n(+v+(i++%2?y:x))+' ');
@@ -466,9 +468,9 @@ function offer(q,a,tap,stretch,right){
  const fore=offered?'M136 207C111 199 84 164 63 182L77 202Q97 224 127 233Z':inside;
  const line=offered?'M127 202C106 195 83 164 63 182M81 206Q100 225 129 233.6':side+bottom;
  const shoulder=planted?'M129 206Q138 230 137 263C121 268 124 284 136 284Q141 287 147 285Q161 287 161 275Q158 244 166 213Z':offered?'M166 192C174 229 145 242 124 232L115 199Q132 207 134 191Z':fill;
- const arm=path(shoulder)+path(planted?'M0 0':offered?outer+'M127 202Q132 202 134 191':outer+'Z',offered?'outline':'armFill')+path(planted?'M0 0':fore)+clip+'<g clip-path="'+(offered||planted?'none':'url(#arm-clip)')+'">'+path(offset(band,-10*stretch,0),'stripe')+'</g>'+path(planted?'M132 216Q138 235 137 263C121 268 124 284 136 284Q141 287 147 285Q161 287 161 275Q159 243 164 228':line,'outline')+paw;
+ const arm=path(shoulder)+path(planted?'M0 0':offered?outer+'M127 202Q132 202 134 191':outer+'Z',offered?'outline':'armFill')+path(planted?'M0 0':fore)+clip+'<g clip-path="'+(offered||planted&&!right?'none':'url(#arm-clip)')+'">'+path(offset(band,-10*stretch,0),'stripe')+'</g>'+path(planted?'M132 216Q138 235 137 263C121 268 124 284 136 284Q141 287 147 285Q161 287 161 275Q159 243 164 228':line,'outline')+paw;
  const taper=path(blend(a,'M130 217L134 216Q131 206 127 203Q129 210 130 217Z','M125 203L129 202Q132 202 134 191Q130 199 125 203Z'),'ink');
- return group('near-foreleg',bent+knead(right,205),group('near-elbow','',arm)+group('crease','',taper,a<.001&&l===0)+group('elbow-line','',path(crease,'outline'),(a>=.001&&a<1)||l>0),l<3);
+ return press(group('near-foreleg',bent,group('near-elbow','',arm)+group('crease','',taper,a<.001&&l===0)+group('elbow-line','',path(crease,'outline'),(a>=.001&&a<1)||l>0),l<3),right,true);
 }
 
 export function channels(seconds){
