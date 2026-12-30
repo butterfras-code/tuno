@@ -91,11 +91,46 @@ export function sym(label: string, key: Icon, run?: () => void, caption = '') {
   if (caption) b.append(el('span', '', caption));
   return b;
 }
-export function pinButton(name: string, toggle: () => void) {
-  const pin = sym('Pin ' + name, 'pin', toggle);
-  pin.classList.add('layout-pin');
-  pin.ariaDescription = pin.dataset.hint = 'Keep this place and size when you arrange.';
-  return pin;
+export function doublePress() {
+  return matchMedia('(pointer: coarse)').matches ? 'Double-tap' : 'Double-click';
+}
+
+export function showPin(grip: HTMLButtonElement, pinned: boolean, action?: string) {
+  if (!action && grip.ariaPressed === String(pinned)) return;
+  action ??= doublePress();
+  const hint = pinned ? 'Pinned. Arrange leaves this here. ' + action + ' to unpin.'
+    : 'Drag to move. ' + action + ' to pin.';
+  grip.dataset.hint = hint;
+  grip.ariaDescription = hint + ' Enter or Space toggles the pin. Arrows move. Shift moves one pixel.' +
+    (grip.classList.contains('move') ? ' Alt skips snapping.' : '');
+  if (grip.ariaPressed === String(pinned)) return;
+  grip.ariaPressed = String(pinned);
+  // Buddy handles draw the same path twice for a contrasting outline.
+  for (const path of grip.querySelectorAll('path')) path.setAttribute('d', paths[pinned ? 'pin' : 'drag']);
+}
+
+// The drag handlers report only stationary releases. Never hold up a drag
+// waiting for the second press, or count a click synthesized after a drag.
+export function pinGrip(grip: HTMLButtonElement, toggle: () => void) {
+  let last: PointerEvent | undefined;
+  grip.addEventListener('pointerenter', e => showPin(grip, grip.ariaPressed === 'true',
+    e.pointerType === 'touch' ? 'Double-tap' : 'Double-click'));
+  grip.onclick = e => {
+    if (e.detail === 0) {
+      last = undefined;
+      toggle();
+    }
+  };
+  return (up?: PointerEvent) => {
+    if (up && last && last.pointerType === up.pointerType && up.timeStamp - last.timeStamp <= 400 &&
+      Math.hypot(up.clientX - last.clientX, up.clientY - last.clientY) <= (up.pointerType === 'mouse' ? 6 : 22)) {
+      last = undefined;
+      toggle();
+    } else {
+      last = up;
+      if (up?.pointerType === 'touch') grip.dispatchEvent(new Event('griptap', { bubbles: true }));
+    }
+  };
 }
 export function btn(label: string, run: () => void) {
   const b = button(label, run);
@@ -168,7 +203,7 @@ export function notice(message: string) {
 }
 
 // A single top-layer hint stays readable above adjacent windows and the dock.
-// Touch uses the visible labels and the active window's controls.
+// A single tap on the move handle offers its otherwise hidden gesture.
 export function hints(root: HTMLElement) {
   const tip = el('div', 'board-hint');
   tip.popover = 'manual';
@@ -180,11 +215,12 @@ export function hints(root: HTMLElement) {
     if (tip.matches(':popover-open')) tip.hidePopover();
   }
   function offer(e: Event) {
+    const tap = e.type === 'griptap';
     hide();
     const target = (e.target as Element).closest<HTMLElement>('.symbol,[data-hint],.ink,.thickness');
     if (!target || target.matches(':disabled') || target.closest('dialog')) return;
     timer = window.setTimeout(() => {
-      if (!target.isConnected || !target.checkVisibility() || !target.matches(':hover,:focus-visible')) return;
+      if (!target.isConnected || !target.checkVisibility() || (!tap && !target.matches(':hover,:focus-visible'))) return;
       const label = target.dataset.hint || target.ariaLabel;
       if (!label || (label === target.textContent && target.querySelector('span')?.offsetWidth)) return;
       tip.textContent = label;
@@ -195,7 +231,8 @@ export function hints(root: HTMLElement) {
       tip.style.left = Math.max(4, Math.min(x, innerWidth / scale - tip.offsetWidth - 4)) + 'px';
       tip.style.top =
         (r.top / scale > tip.offsetHeight + 8 ? r.top / scale - tip.offsetHeight - 6 : r.bottom / scale + 6) + 'px';
-    }, 350);
+      if (tap) timer = window.setTimeout(hide, 2200);
+    }, tap ? 410 : 350);
   }
   root.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'mouse') offer(e);
@@ -203,7 +240,11 @@ export function hints(root: HTMLElement) {
   root.addEventListener('focusin', (e) => {
     if ((e.target as HTMLElement).matches(':focus-visible')) offer(e);
   });
-  for (const event of ['pointerout', 'pointerdown', 'focusout', 'keydown'])
+  root.addEventListener('griptap', offer);
+  root.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'touch') hide();
+  }, true);
+  for (const event of ['pointerdown', 'focusout', 'keydown'])
     root.addEventListener(event, hide, true);
   window.addEventListener('resize', hide);
 }

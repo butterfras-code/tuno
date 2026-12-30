@@ -5,7 +5,7 @@ import { friends } from './faces.ts';
 import { arrange, evenGrid } from './geometry.ts';
 import { homeRect } from './yard.ts';
 import { isClock, tools, type Board, type Item, type Rect } from './model.ts';
-import { btn, dialog, el, icon, row, toggle } from './ui.ts';
+import { btn, dialog, doublePress, el, icon, row, toggle } from './ui.ts';
 
 export type Arrangement = Pick<Board, 'cast' | 'spots'> & { boxes: Map<Item, Rect>; compact?: boolean; unpin?: boolean };
 
@@ -73,8 +73,12 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
   function update() {
     go.disabled = !trial();
     move.hidden = !go.disabled || !pinned || !trial(true);
-    status.textContent = (go.disabled ? pinned ? 'Pins leave too little room.' : 'Turn off a few to make room.' : reading ? '' : 'That fits!') +
-      ' Keep everything unpins and fits all, even unchecked items.';
+    const release = area.classList.contains('stacked')
+      ? 'Use a wider screen to change individual pins.'
+      : doublePress() + ' a pin to release it.';
+    const message = !move.hidden ? 'Pins leave too little room. ' + release
+      : go.disabled ? 'Turn off a few to make room.' : reading ? '' : 'That fits!';
+    status.textContent = message + ' Keep everything unpins and fits all, even unchecked items.';
   }
   function choice<T>(set: Set<T>, key: T, label: string, image: Element) {
     const option = toggle(label, true, on => {

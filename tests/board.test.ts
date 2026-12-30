@@ -413,6 +413,7 @@ test('one tool balances one to six automatic buddies and respects older manual s
           assert(![r, ...pets.slice(i + 1)].some(other => intersects(pet, other, 5)));
           assert(pet.w * pet.h < r.w * r.h);
         }
+        if (n === 2 && W > H) assert(pets.every(pet => pet.w >= W / 4 - 25));
         if (n === 6) assert(pets.reduce((a, b) => a + b.w * b.h, 0) > W * H * 0.25);
       }
       const Uno = { x: 0.15, y: 0.15, scale: 1.25 };
@@ -694,6 +695,15 @@ test('a phone stacks older single tools and arranges two tools without disturbin
   const items = [place([], 'announcement', 1320, 600), place([], 'timer', 1320, 600)];
   assert.deepEqual(wrap(items, 374, 680, [homeRect({ x: 0.4, y: 0.7 }, 374, 680)]), arrange(items, 374, 680));
   assert.deepEqual(wrap([...items, paper], 374, 380, []), arrange([...items, paper], 374, 380));
+});
+
+test('an addition prefers an opening beside a pin but can temporarily cover it', () => {
+  const left = { x: 0, y: 0, w: 360, h: 360 };
+  const right = { ...left, x: 360 };
+  const homes = () => [left, right];
+  const beside = place([], 'whiteboard', 720, 360, homes, () => [left]);
+  assert(!beside.auto && !intersects(fit(beside, 720, 360), left));
+  assert.deepEqual(place([], 'whiteboard', 720, 360, homes, homes), place([], 'whiteboard', 720, 360));
 });
 
 test('adding from a phone reserves the buddy on the same desktop surface as the tool', () => {

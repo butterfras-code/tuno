@@ -12,8 +12,10 @@ function frame(item: Item, W: number, H: number, count: number) {
   const stagger = rows === 3 && length > span * 2.5;
   const t = tools[item.data.kind];
   const depth = stagger ? 2 : 1;
+  // Each bank can use a quarter of the long side, less its clearances.
+  const quarter = (length / 4 - 18) / depth - 6;
   const size = Math.floor(Math.min(
-    Math.sqrt(W * H / (3 * count)), span * 0.46,
+    Math.max(quarter, Math.min(Math.sqrt(W * H / (3 * count)), span * 0.46)),
     (span - 10) / (stagger ? 2 : rows) - 6,
     ((length - (across ? t.minW : t.minH)) / 2 - 18) / depth - 6,
   ));

@@ -1,10 +1,10 @@
 import { tools } from '../src/board/model.ts';
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
-import { closeTray, isTrayAction, openTray, pressInTray } from './board-press.mjs';
+import { closeTray, isTrayAction, openTray, pressInTray, pressTool } from './board-press.mjs';
 import { community, names } from './built-brand.mjs';
 import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 
@@ -278,14 +278,13 @@ try {
       await p.keyboard.press('Shift+ArrowLeft');
       await p.waitForTimeout(300);
       near(await middle('Uno'), { x: start.x - 17, y: start.y }, 'arrow keys');
-      // Adding a tool must leave pinned buddies in place.
+      // Adding a tool may cover a buddy temporarily. Arrange uses the saved spots.
       const spots = [await middle('Uno'), await middle('Trooper')];
       await click(p, 'Clock & timer');
       await click(p, 'Metronome');
       await click(p, 'Whiteboard');
       await clear('new tools');
-      near(await middle('Uno'), spots[0], 'adding tools leaves room for Uno');
-      near(await middle('Trooper'), spots[1], 'adding tools leaves room for Trooper');
+      assert.equal(await p.locator('.widget:visible').count(), 4);
       await click(p, 'Arrange');
       await p.waitForTimeout(500);
       await p.mouse.move(4, 4);
@@ -509,12 +508,110 @@ try {
         await click(p, 'Announcement');
         await click(p, 'Arrange');
         assert.deepEqual(await button(p, 'Uno').boundingBox(), manual);
-        assert.equal(await button(p, 'Pin Uno').getAttribute('aria-pressed'), 'true');
-        await button(p, 'Pin Uno').press('Space');
+        assert.equal(await button(p, 'Move Uno').getAttribute('aria-pressed'), 'true');
+        await button(p, 'Move Uno').press('Space');
         await click(p, 'Arrange');
         assert.equal((await scene())[1].width, start[1].width);
       }
     });
+  for (const setup of ['tool', 'moved', 'legacy']) await scenario('add-' + setup, async p => {
+    await p.setViewportSize({ width: 1366, height: 650 });
+    if (setup === 'legacy') {
+      await click(p, 'Board menu');
+      const old = { version: 1, locked: false, cast: ['Uno'], spots: { Uno: { x: 0.5, y: 0.5 } }, items: [] };
+      await p.locator('input[type=file]').setInputFiles({
+        name: 'Period 1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(old)),
+      });
+      await click(p, 'Import board');
+      await p.waitForFunction(() => document.querySelector('.visitor .pet-handle[aria-pressed=true]'));
+      assert.equal(await button(p, 'Move ' + names.character).getAttribute('aria-pressed'), 'true');
+    }
+    if (setup === 'moved') {
+      await button(p, 'Move ' + names.character).press('ArrowRight');
+      if (!community) await button(p, 'Move Percy').press('ArrowLeft');
+    }
+    await click(p, 'Announcement');
+    if (setup === 'tool') {
+      await click(p, 'Arrange');
+      await button(p, 'Move Announcement with arrow keys').press('Space');
+    }
+    const saved = async () => {
+      await click(p, 'Board menu');
+      await click(p, 'Files & backup');
+      await click(p, 'Download board');
+      const download = p.waitForEvent('download');
+      await click(p, 'Download');
+      const board = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+      await p.keyboard.press('Escape');
+      return board;
+    };
+    const original = await saved();
+    const kinds = ['announcement', 'metronome', 'whiteboard', 'timer', 'tuner', 'picker', 'classroom', 'ticket', 'qr'];
+    for (const [i, kind] of kinds.entries()) {
+      if (i) await pressTool(p, tools[kind].name);
+      if (kind === 'qr') {
+        await click(p, 'QR code');
+        await p.getByLabel('Title', { exact: true }).fill('Period 1');
+        await p.getByLabel('Link', { exact: true }).fill('https://tuno.cc/notes/');
+        await click(p, 'Done');
+      }
+      assert.equal(await p.locator('dialog[open]').count(), 0, kind);
+      const visible = await p.locator('.widget:visible').evaluateAll(ns => ns.map(n => n.dataset.kind));
+      assert.deepEqual(visible.sort(), kinds.slice(0, i + 1).sort());
+    }
+    const full = await saved();
+    assert.deepEqual(full.spots, original.spots);
+    assert.deepEqual(full.items.find(i => i.data.kind === 'announcement'), original.items[0]);
+  });
+  await scenario('pin-grips', async p => {
+    await click(p, 'Announcement');
+    const pet = button(p, names.character), tool = widget(p, 'announcement');
+    for (const [thing, grip] of [[tool, tool.locator('.move')], [pet, button(p, 'Move ' + names.character)]]) {
+      await thing.hover();
+      const state = () => grip.getAttribute('aria-pressed');
+      const mark = () => grip.locator('path').last().getAttribute('d');
+      const dots = await mark(), start = await thing.boundingBox();
+      assert.equal(await state(), 'false');
+      await grip.dblclick();
+      assert.equal(await state(), 'true');
+      assert.notEqual(await mark(), dots);
+      assert.deepEqual(await thing.boundingBox(), start);
+      assert.match(await grip.getAttribute('aria-description'), /Pinned.*unpin/);
+      const r = await grip.boundingBox();
+      const tap = () => p.touchscreen.tap(r.x + Math.min(18, r.width / 2), r.y + r.height / 2);
+      await tap();
+      await tap();
+      assert.equal(await state(), 'false');
+      assert.equal(await mark(), dots);
+      assert.deepEqual(await thing.boundingBox(), start);
+      assert.equal(await p.evaluate(() => visualViewport.scale), 1);
+      if (!community) assert.notEqual(await pet.locator('.uno').getAttribute('data-pose'), 'catch');
+      await tap();
+      await p.locator('.board-hint:popover-open').filter({ hasText: 'Double-tap to pin' }).waitFor();
+      await thing.hover();
+      await grip.click();
+      await p.waitForTimeout(520);
+      await grip.click();
+      assert.equal(await state(), 'false');
+      await grip.press('Enter');
+      assert.equal(await state(), 'true');
+      await grip.press('Space');
+      assert.equal(await state(), 'false');
+      await grip.press('Enter');
+      await grip.click();
+      await drag(p, grip, 45, 0);
+      assert.equal(await state(), 'true');
+      assert.notDeepEqual(await thing.boundingBox(), start);
+      await grip.press('Space');
+      await grip.press('ArrowLeft');
+      assert.equal(await state(), String(thing === pet));
+    }
+    await click(p, 'Lock layout');
+    assert(await tool.locator('.move').isDisabled());
+    assert.equal(await button(p, 'Move ' + names.character).count(), 0);
+    await click(p, 'Unlock layout');
+    assert.equal(await button(p, 'Move ' + names.character).getAttribute('aria-pressed'), 'true');
+  });
   await scenario('pins', async p => {
     await p.setViewportSize({ width: 1366, height: 650 });
     if (!community) {
@@ -522,8 +619,8 @@ try {
       await p.getByRole('checkbox', { name: 'Percy', exact: true }).uncheck();
       await p.keyboard.press('Escape');
     }
-    const pet = button(p, names.character), dogPin = button(p, 'Pin ' + names.character);
-    const tool = widget(p, 'announcement'), toolPin = button(p, 'Pin Announcement');
+    const pet = button(p, names.character), dogPin = button(p, 'Move ' + names.character);
+    const tool = widget(p, 'announcement'), toolPin = button(p, 'Move Announcement with arrow keys');
     const state = async () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
       Object.fromEntries(nodes.map(n => [n.ariaLabel, n.getBoundingClientRect().toJSON()])));
     await click(p, 'Arrange');
@@ -554,7 +651,7 @@ try {
     await button(p, 'Resize ' + names.character).press('ArrowLeft');
     assert.equal(await dogPin.getAttribute('aria-pressed'), 'true');
     await tool.hover();
-    await toolPin.click();
+    await toolPin.dblclick();
     await tool.locator('.resize').press('ArrowLeft');
     assert.equal(await toolPin.getAttribute('aria-pressed'), 'true');
     await p.waitForTimeout(450);
@@ -595,7 +692,7 @@ try {
     await widget(p, 'metronome').hover();
     await grip.press('ArrowLeft');
     await grip.press('ArrowUp');
-    await button(p, 'Pin Metronome').press('Space');
+    await button(p, 'Move Metronome with arrow keys').press('Space');
     const crowded = await state();
     for (const action of ['Unpin everything and arrange', 'Keep everything']) {
       await click(p, 'Arrange');
