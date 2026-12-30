@@ -24,14 +24,19 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   // Compare pixels, since SVG ids can change between mounts of the same pose.
-  const homeArt = () => page.locator('.story img, .resource-card img').evaluateAll(async images =>
-    Promise.all(images.map(async image => {
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 48;
-      canvas.getContext('2d').drawImage(image, 0, 0, 48, 48);
-      return canvas.toDataURL();
-    })));
+  const homeArt = async () => {
+    const art = page.locator('.story img, .resource-card img');
+    await art.nth(9).waitFor({state:'attached'});
+    return art.evaluateAll(async images =>
+      Promise.all(images.map(async image => {
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 48;
+        canvas.getContext('2d').drawImage(image, 0, 0, 48, 48);
+        const pixels = canvas.getContext('2d').getImageData(0, 0, 48, 48).data;
+        return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pixels))).join('-');
+      })));
+  };
   await page.goto(url('/'));
   for (const theme of ['sunny', 'classic']) {
     await page.locator('.theme-toggle').click();
