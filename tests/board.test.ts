@@ -325,6 +325,27 @@ test('the logical sheet preserves circles, margins and staff positions without r
   assert.throws(() => validate(b));
 });
 
+test('the clock starter opens centered, clear of the cast, and travels as an ordinary board', () => {
+  for (const [W, H] of [[1862, 925], [1325, 498], [374, 660], [384, 468]] as const) {
+    const board = starter(templates[1], W, H);
+    const { boxes, stacked } = layout(board.items, W, H, true);
+    assert(!stacked);
+    const clock = board.items[0]!;
+    assert(clock.data.kind === 'timer' && clock.data.alarm && !clock.data.since);
+    const r = boxes.get(clock)!;
+    assert(Math.abs(r.x + r.w / 2 - W / 2) < 1);
+    assert(Math.abs(r.y + r.h / 2 - H / 2) < 1);
+    const occupied = [r];
+    for (const id of board.cast) {
+      const spot = homeRect(board.spots![id]!, W, H);
+      const next = nearestPlace(spot, W, H, occupied);
+      assert(next);
+      occupied.push(next);
+    }
+    assert.deepEqual(imported(portable(board, false), 'Period 1')[0]!.board, board);
+  }
+});
+
 test('templates, duplicates and bundle imports give independent boards and paused timers', () => {
   for (const t of templates) assert.doesNotThrow(() => validate(starter(t, 350, 510)));
   const b = sample();

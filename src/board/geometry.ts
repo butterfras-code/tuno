@@ -1,4 +1,4 @@
-import { clamp, fit, relative, tools, type Item, type Kind, type Rect } from './model.ts';
+import { clamp, fit, isClock, relative, tools, type Item, type Kind, type Rect } from './model.ts';
 
 export const gutter = 12;
 export const right = (r: Rect) => r.x + r.w;
@@ -78,6 +78,11 @@ export function layout(items: Item[], W: number, H: number, placed = false) {
     if (!r) {
       stacked = true;
       break;
+    }
+    // Keep an intentionally centered clock centered when minimums take over on a phone.
+    if (placed && items.length === 1 && isClock(item)) {
+      if (Math.abs(item.box.x * 2 + item.box.w - 1) < 1e-6) r.x = (W - r.w) / 2;
+      if (Math.abs(item.box.y * 2 + item.box.h - 1) < 1e-6) r.y = (H - r.h) / 2;
     }
     for (const [other, b] of boxes) {
       if (intersects(r, b) && !intersects(item.box, other.box)) {
