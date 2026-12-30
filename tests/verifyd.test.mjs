@@ -1247,8 +1247,10 @@ test('a commit with older check scripts runs as many checks as the computer allo
   writeFileSync(join(scripts, 'verification-runner.mjs'), 'export const GLOBAL_RUNNERS = 6;\nexport const TASK_RUNNERS = 3;\n');
   writeFileSync(join(scripts, 'browser-suite.mjs'), "import { GLOBAL_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';\nconsole.log(TASK_RUNNERS, GLOBAL_RUNNERS, process.env.NODE_OPTIONS);\n");
   const preload = fileURLToPath(new URL('../scripts/verifyd/more-runners.mjs', import.meta.url));
+  // An overlapping quick job sets a pool override, which selects pool relocation instead of raising limits.
+  const { TUNO_VERIFYD_POOL, ...env } = process.env;
   const run = async checkout => (await execFileAsync(process.execPath, [join(scripts, 'browser-suite.mjs')], {
-    env: { ...process.env, NODE_OPTIONS: `--import=${preload}`, TUNO_VERIFYD_RUNNERS: '8', TUNO_VERIFYD_CHECKOUT: root, TUNO_VERIFICATION_CHECKOUT: checkout },
+    env: { ...env, NODE_OPTIONS: `--import=${preload}`, TUNO_VERIFYD_RUNNERS: '8', TUNO_VERIFYD_CHECKOUT: root, TUNO_VERIFICATION_CHECKOUT: checkout },
   })).stdout.trim();
   assert.equal(await run(root), '8 8 undefined');
   assert.match(await run('/elsewhere'), /^3 6 /);

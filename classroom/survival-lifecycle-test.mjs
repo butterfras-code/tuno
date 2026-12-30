@@ -3,7 +3,7 @@ import { room, settings, until } from './team-rehearsal.mjs';
 import { spelling } from '../src/apps/tunotes/domain/notation.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const f = await room(8787);
+const f = await room();
 let { teacher, wall } = f;
 const seats = [];
 async function restart(c, role) {
