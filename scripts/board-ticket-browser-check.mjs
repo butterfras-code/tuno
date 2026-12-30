@@ -36,6 +36,15 @@ async function perform(browser, [id, run, { theme = 'sunny', clock = false, who,
       press: name => button(name).click(),
       control: async name => { await ticket.hover({ position: { x: 40, y: 12 } }); await button(name).click(); },
       async setUp(group = 'Whole band') { await button(group).click(); await button('Set the range').click(); await button('Match the others').click(); await button('Good to go').click(); await button('Start here').click(); },
+      // Chromatic Tug, in its window over the board.
+      tug: page.locator('.ticket-notes-window'),
+      async notes({ size, key, start } = {}, open = 'Change notes') {
+        await button(open).click(); await this.tug.waitFor();
+        if (start) await this.tug.getByLabel('Starting pitch', { exact: true }).selectOption({ label: start });
+        if (key) { await this.tug.getByRole('button', { name: 'Major key', exact: true }).click(); await this.tug.locator('.tug-keys').getByRole('button', { name: key + ' major', exact: true }).click(); }
+        if (size) { const field = this.tug.getByLabel('Range size'); await field.fill(String(size)); await field.press('Enter'); }
+      },
+      async apply() { await this.tug.getByRole('button', { name: 'Apply', exact: true }).click(); await this.tug.waitFor({ state: 'detached' }); },
       play: part => ticket.locator(`.ticket-player[data-part=${part}]`).click(),
       note: () => ticket.locator('.ticket-staff .staff').getAttribute('aria-label'),
       // The page never says the answer, so work it out from where the note is printed and the key signature.
@@ -139,7 +148,7 @@ scenario('setup', async h => {
   await h.ticket.getByText('Flute reads B♭4–B♭5.').waitFor();
   await h.shot('setup-range');
   await h.press('Match the others');
-  await h.ticket.getByText('1 octave from concert B♭').waitFor();
+  await h.ticket.getByText('Matched to Flute in concert B♭').waitFor();
   for (const [part, range] of Object.entries(approved)) {
     const card = h.ticket.locator(`[data-part=${part}]`), octave = card.locator('select');
     const text = await octave.count() ? await octave.evaluate(s => s.selectedOptions[0].textContent) : await card.locator('.ticket-only').textContent();
@@ -158,7 +167,7 @@ scenario('setup', async h => {
   await h.press('Match the others');
   assert.equal(await h.ticket.getByLabel('Horn octave').evaluate(s => s.selectedOptions[0].textContent), 'F4–F5 · higher');
   // Setup again goes back without changing anything.
-  await h.press('Back'); await h.press('Eb'.replace('b', '♭')); await h.control('Change parts and range');
+  await h.press('Back'); await h.notes({ key: 'E♭' }); await h.apply(); await h.control('Change parts and range');
   await h.play('horn-f');
   assert.match(await h.note(), /F major/);
 });
@@ -166,12 +175,15 @@ scenario('setup', async h => {
 scenario('own-range', async h => {
   // Two octaves do not fit every part. The ticket waits for a decision instead of changing one.
   await h.press('Choir'); await h.press('Set the range');
-  await h.ticket.getByRole('button', { name: '2 octaves', exact: true }).click();
-  assert(await h.button('Match the others').isDisabled(), 'the first part has to fit');
+  await h.notes({ size: 15 });
+  assert(await h.tug.getByRole('button', { name: 'Apply' }).isDisabled(), 'the first part has to fit');
+  await h.tug.getByText('This part reads C4–F5. Move or shorten the range.').waitFor();
   await h.shot('setup-too-wide');
+  await h.tug.getByRole('button', { name: 'Cancel' }).click();
   await h.press('Back'); await h.ticket.locator('[data-at=flute]').click();
   await h.press('Set the range');
   await h.ticket.getByLabel('Part to set first').selectOption('flute');
+  await h.notes({ start: 'B♭4', size: 15 }); await h.apply();
   await h.press('Match the others');
   assert(await h.button('Good to go').isDisabled());
   assert.equal(await h.ticket.locator('.ticket-match.stuck').count(), 4);
@@ -184,6 +196,98 @@ scenario('own-range', async h => {
   await h.control('Change parts and range'); await h.press('Match the others');
   assert.equal(await h.ticket.getByText('Same key, their own range').count(), 3, 'Setup remembers the exceptions');
 });
+
+// The range picker is Chromatic Tug, over the board and on its own store (Justin, 2026-12-30).
+scenario('tug', async h => {
+  const asked = [];
+  h.page.on('request', r => { if (/ticket-tug/.test(r.url())) asked.push(r.url()); });
+  await h.page.evaluate(() => localStorage.setItem('probe', 'kept'));
+  const stored = () => h.page.evaluate(async () => JSON.stringify([Object.entries(localStorage).filter(([k]) => /notes/i.test(k)), (await indexedDB.databases()).map(d => d.name).filter(n => /notes/i.test(n))]));
+  const before = await stored();
+  await h.press('Whole band'); await h.press('Set the range');
+  assert.equal(asked.length, 0, 'the board waits for the teacher before it loads Tug');
+  const focus = () => h.page.evaluate(() => document.activeElement.textContent);
+  const button = name => h.tug.getByRole('button', { name, exact: true });
+  const reads = text => h.ticket.locator('.ticket-see').getByText(text).waitFor();
+  // The part being edited, with its own notes, and nothing here for another part or a saved range.
+  await h.notes();
+  assert.equal(asked.length, 1);
+  assert.equal(await focus(), 'Flute notes');
+  assert.equal(await h.tug.getByLabel('Starting pitch', { exact: true }).evaluate(s => s.selectedOptions[0].textContent), 'B♭4');
+  assert.equal(await h.tug.getByLabel('Range size').inputValue(), '8');
+  for (const name of ['Presets and Custom', 'Save…', 'On notes']) assert.equal(await button(name).count(), 0, name);
+  assert.equal(await h.tug.getByRole('combobox', { name: 'Part', exact: true }).count(), 0);
+  // Cancel and Escape change nothing, and the focus goes back.
+  await h.tug.locator('.tug-handle').focus(); await h.page.keyboard.press('ArrowRight');
+  assert.equal(await h.tug.getByLabel('Range size').inputValue(), '9');
+  await button('Cancel').click(); await h.tug.waitFor({ state: 'detached' });
+  assert.equal(await focus(), 'Change notes'); await reads('Flute reads B♭4–B♭5.');
+  await h.notes({ start: 'C5' }); await h.tug.locator('.tug-handle').focus();
+  await h.page.keyboard.press('Escape'); await h.tug.waitFor({ state: 'detached' });
+  assert.equal(await focus(), 'Change notes'); await reads('Flute reads B♭4–B♭5.');
+  // What the ticket cannot ask is refused here, with the reason.
+  await h.notes({ size: 22 }); await h.tug.getByText('This part reads B3–C7. Move or shorten the range.').waitFor(); assert(await button('Apply').isDisabled());
+  await h.shot('tug-refused');
+  await h.tug.getByLabel('Range size').fill('8'); await h.tug.getByLabel('Range size').press('Enter'); assert(await button('Apply').isEnabled());
+  // Single notes, and how the others get them.
+  await button('Edit notes').click();
+  const grid = h.tug.locator('.tug-grid');
+  await grid.getByRole('button', { name: 'F♯', exact: true }).click();
+  await grid.getByRole('button', { name: 'E♭', exact: true }).click();
+  await h.shot('tug-edited');
+  await h.apply(); await reads('Added F♯. Left out E♭.');
+  await h.press('Match the others');
+  const card = part => h.ticket.locator(`.ticket-match[data-part=${part}]`);
+  assert.equal(await card('trumpet-bb').locator('.ticket-single').textContent(), 'Added G♯. Left out F.');
+  assert.equal(await card('alto-sax').locator('.ticket-single').textContent(), 'Added D♯. Left out C.');
+  // One part on its own, then back to matching.
+  await h.notes({ size: 5 }, 'Change notes for Tuba');
+  assert.equal(await h.tug.locator('#ticket-notes-title').textContent(), 'Tuba notes');
+  await h.apply();
+  assert.equal(await h.page.evaluate(() => document.activeElement.ariaLabel), 'Change notes for Tuba');
+  await card('tuba').getByText('Set on its own').waitFor();
+  await h.press('Match Tuba again'); assert.equal(await card('tuba').getByText('Set on its own').count(), 0);
+  await h.notes({ size: 5 }, 'Change notes for Tuba'); await h.apply();
+  await h.shot('tug-check');
+  await h.press('Good to go'); await h.press('Start here');
+  // Every note can be answered, and an added one points at its own sign.
+  await h.page.evaluate(() => { const real = Math.random; Math.random = () => window.pick ?? real(); window.pick = 4.5 / 8; });
+  await h.play('flute');
+  assert.match(await h.note(), /B flat major/);
+  assert.equal(await h.ticket.locator('.ticket-staff .note-accidental').count(), 1, 'the F sharp carries its sign');
+  await h.key({ letter: 'F', accidental: 0 }).click();
+  assert.equal(await h.said.textContent(), 'Right letter. Now check the sign beside the note.');
+  await h.key({ letter: 'F', accidental: 1 }).click(); await h.pass.getByText('Yes, F♯!').waitFor();
+  // The board keeps it, and Setup reopens on it.
+  await h.saved(); await h.page.reload(); await h.ready();
+  await h.control('Change parts and range'); await reads('Added F♯. Left out E♭.');
+  await h.press('Match the others'); await card('tuba').getByText('Set on its own').waitFor();
+  assert.equal(await stored(), before, 'the range in tuNotes is not touched');
+});
+for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewports]) scenario('tug-' + id, async h => {
+  const problems = [];
+  await h.press('Whole band'); await h.press('Set the range'); await h.notes();
+  const look = async step => {
+    problems.push(...(await h.tug.evaluate((win, step) => {
+      const issues = [], frame = win.getBoundingClientRect(), body = win.querySelector('.ticket-notes-body'), foot = win.querySelector('.ticket-notes-actions').getBoundingClientRect();
+      if (frame.left < 0 || frame.top < 0 || frame.right > innerWidth + 1 || frame.bottom > innerHeight + 1) issues.push('the window leaves the page');
+      if (body.scrollWidth > body.clientWidth + 1) issues.push('it scrolls sideways');
+      if (foot.bottom > frame.bottom + 1) issues.push('Apply is out of reach');
+      for (const b of win.querySelectorAll('.ticket-notes-actions button')) if (b.getBoundingClientRect().height < 44) issues.push(b.textContent + ' is too low');
+      return issues.map(issue => step + ': ' + issue);
+    }, step)));
+    await h.shot(`tug-${id}-${step}`);
+  };
+  await look('open');
+  const rope = h.tug.locator('.tug-handle'); await rope.scrollIntoViewIfNeeded();
+  const box = await rope.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const size = () => h.tug.getByLabel('Range size').inputValue(), was = await size();
+  await h.page.mouse.move(x, y); await h.page.mouse.down(); await h.page.mouse.move(x - 60, y, { steps: 5 }); await h.page.mouse.up();
+  assert.notEqual(await size(), was, 'the rope can be pulled');
+  await h.tug.getByRole('button', { name: 'Edit notes' }).click(); await look('edit');
+  await h.tug.getByRole('button', { name: 'Apply' }).click(); await h.tug.waitFor({ state: 'detached' });
+  assert.deepEqual(problems, []);
+}, { viewport, hasTouch });
 
 scenario('turn', async h => {
   await h.setUp();
@@ -234,11 +338,10 @@ scenario('turn', async h => {
 scenario('any-answer', async h => {
   await h.ticket.locator('[data-at=trumpet-bb]').click();
   const boards = [];
-  // Trumpet reads a whole step above concert pitch: concert A♭ is B♭ major, and concert C is D major.
-  for (const [concert, name, letter, accidental, wrongs] of [['A♭', 'B flat', 'B', -1, [0, 1]], ['C', 'D', 'F', 1, [0, -1]]]) {
+  for (const [key, name, letter, accidental, wrongs] of [['B♭', 'B flat', 'B', -1, [0, 1]], ['D', 'D', 'F', 1, [0, -1]]]) {
     if (boards.length) await h.control('Change parts and range');
     else await h.press('Set the range');
-    await h.press(concert); await h.press('Good to go'); await h.press('Start here');
+    await h.notes({ key }); await h.apply(); await h.press('Good to go'); await h.press('Start here');
     assert.match(await h.note(), new RegExp(`, ${name} major`));
     for (let tries = 0; (await h.answer()).letter !== letter; tries++) {
       assert(tries < 60, letter + ' comes up');
@@ -314,7 +417,7 @@ scenario('hand-off', async h => {
   // Setup comes back as it was left, from the card or the title bar, and its own button returns to the student screen.
   const higher = () => h.ticket.getByLabel('Horn octave').evaluate(s => s.selectedOptions[0].textContent);
   await h.press('Back to setup'); assert.equal(await higher(), 'F4–F5 · higher');
-  assert.equal(await focus(), '1 octave from concert B♭');
+  assert.equal(await focus(), 'Matched to Flute in concert B♭');
   await h.press('Good to go'); await h.control('Change parts and range'); assert.equal(await higher(), 'F4–F5 · higher');
   await h.control('Change parts and range'); await student('closing Setup');
   await h.control('Change parts and range'); await h.press('Match the others'); await h.press('Good to go');
@@ -342,7 +445,7 @@ scenario('hand-off-one', async h => {
   assert.equal(await h.said.textContent(), 'What note is this? Tap its name.');
   assert(await h.page.evaluate(() => document.activeElement.matches('.answer')), 'the keyboard is at the answers');
   await h.control('Change parts and range'); await h.press('Back');
-  await h.press('Choir'); await h.press('Set the range'); await h.press('Big 5'); await h.press('Match the others');
+  await h.press('Choir'); await h.press('Set the range'); await h.notes({ size: 5 }); await h.apply(); await h.press('Match the others');
   for (const use of await h.ticket.getByRole('button', { name: /^Use / }).all()) await use.click();
   await h.press('Good to go');
   await h.ticket.getByText('Each student taps their voice part, then names one note.').waitFor();
@@ -389,12 +492,12 @@ scenario('sizes-setup', async h => {
   await h.press('Match the others'); await all('check');
   assert.deepEqual(problems, []);
   // A resize never starts the setup over.
-  await h.ticket.getByText('1 octave from concert B♭').waitFor();
+  await h.ticket.getByText('Matched to Flute in concert B♭').waitFor();
   assert.equal(await h.ticket.locator('.ticket-match').count(), 12);
 }, { viewport: { width: 1920, height: 1080 } });
 scenario('sizes-turn', async h => {
   // Concert A gives alto sax six sharps, with an E♯ that shows second names on the board.
-  await h.press('Whole band'); await h.press('Set the range'); await h.press('A'); await h.press('Match the others');
+  await h.press('Whole band'); await h.press('Set the range'); await h.notes({ key: 'A' }); await h.apply(); await h.press('Match the others');
   await h.press('Good to go'); await h.press('Start here');
   const problems = [];
   const all = async step => { for (const [name, [w, ht]] of Object.entries(shapes)) {
