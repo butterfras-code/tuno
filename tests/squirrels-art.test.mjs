@@ -42,6 +42,30 @@ test('four fixed limb segments and seven tail bones stay attached, including bet
   }
 });
 
+test('on the air each has a mood of their own, and moves from any mood to any other', () => {
+  const moods = ['', 'dry', 'cheer', 'protest', 'skeptical', 'sly', 'hopeful', 'down', 'startled', 'asleep'];
+  const pose = (steph, carl, more) => sample({ act: 'broadcast', time: 1200, mood: { steph, carl }, ...more });
+  assert.equal(new Set(moods.map(mood => JSON.stringify(pose(mood, '').steph.face))).size, moods.length, 'No two look alike');
+  for (const mood of moods) {
+    assert.deepEqual(pose(mood, mood), pose('', '', { mood }), 'One mood is for both');
+    assert.deepEqual(pose('dry', mood).steph, pose('dry', '').steph, 'His is not hers');
+    const talks = [...Array(20)].map((_, i) => pose(mood, mood, { speaker: 'carl', time: i * 90 }));
+    assert.ok(new Set(talks.map(({ carl }) => carl.face.open)).size > 5, `He can speak ${mood}`);
+    assert.equal(new Set(talks.map(({ steph }) => steph.face.open)).size, 1, 'and only he does');
+    for (const next of moods) {
+      const last = {};
+      for (let step = 0; step <= 40; step++) {
+        const now = pose(next, next, { transition: { from: pose(mood, mood), progress: step / 40 } });
+        for (const who of names) for (const [side, { elbow }] of Object.entries(solve(who, now[who]).limb)) {
+          const key = who + side, at = world(who, now[who], elbow);
+          if (last[key] && dist(at, last[key]) > 19) assert.fail(`${key} elbow flipped from ${mood || 'as usual'} to ${next || 'as usual'}`);
+          last[key] = at;
+        }
+      }
+    }
+  }
+});
+
 test('the four toes push on the same patch of ground until takeoff', () => {
   const planted = {};
   for (let ms = 890; ms <= 1040; ms += 2) {
