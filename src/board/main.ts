@@ -20,6 +20,7 @@ import { workspaces } from './workspaces.ts';
 import { openBoard, temporary } from './storage.ts';
 import { actionButton, btn, confirmAction, dialog, el, hints, icon, notice, row, sym } from './ui.ts';
 import { windows } from './windows.ts';
+import { welcome } from './welcome.ts';
 
 async function start() {
   const main = document.querySelector('main')!;
@@ -193,20 +194,17 @@ async function start() {
   const starter = btn('Choose a starter', workspace.create);
   starter.style.pointerEvents = 'auto';
   hint.append(starter);
+  const invitation = welcome(hint, board, starter, opener);
+  invitation.open(store.library.entries[0]!.id);
   function buddyChanged() {
     space.forgetArrange();
     changed();
   }
-  let friends = cast(layer, board, buddyChanged);
+  let friends = cast(layer, board, buddyChanged, invitation.restingSpace);
   const awake = keepAwake(() => !!document.fullscreenElement || main.classList.contains('in-yard'));
   let inYard = false;
   const space = windows(area, board, audio, changed, (rects, hidden, enlarged) => {
     reflect((enlarged ? [enlarged] : board.items.filter((item) => !item.hidden)).map((item) => item.data.kind));
-    if (!board.items.length) {
-      // Leave the starter and its illustration clear of resting visitors.
-      const w = hint.offsetWidth, h = hint.offsetHeight;
-      rects.push({ x: hint.offsetLeft - w / 2, y: hint.offsetTop - h / 2, w, h });
-    }
     const yardNow = main.classList.contains('in-yard');
     friends.settle(rects, hidden, yardNow ? 1.5 : 1);
     if (yardNow === inYard) return;
@@ -234,13 +232,14 @@ async function start() {
     reflect();
     if (tray!.tray.matches(':popover-open')) tray!.refresh();
   }
-  function replace(next: Board) {
+  function replace(next: Board, id?: string) {
     audio.stop();
     space.clear();
     friends.clear();
     delete board.spots;
     Object.assign(board, next);
-    friends = cast(layer, board, buddyChanged);
+    invitation.open(id);
+    friends = cast(layer, board, buddyChanged, invitation.restingSpace);
     space.reload();
     updateLock();
   }
