@@ -29,7 +29,7 @@ html body .dock footer.suite-footer {
   padding: 0;
 }
 /* Keep a connection message on the line, so it never takes height from the board. */
-html body .dock .suite-footer > #offline-status {
+html body .dock .suite-footer > .dock-status {
   min-width: 0;
   max-height: 40px;
   overflow: auto;
@@ -157,7 +157,7 @@ html body .dock .suite-footer > #offline-status {
   html body .dock footer.suite-footer {
     display: contents;
   }
-  html body .dock .suite-footer > #offline-status {
+  html body .dock .suite-footer > .dock-status {
     display: none;
   }
   html body .dock .suite-footer .information-navigation:popover-open {

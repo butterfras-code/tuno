@@ -1077,6 +1077,21 @@ try {
       await p.locator('.appearance-picker').waitFor({ state: 'detached' });
       if (small) assert(await dots.evaluate((n) => n === document.activeElement), id + ' focus');
     }
+    // A connection problem has a place on a wide page. On a phone it waits under More, so the board's own button stays.
+    const trouble = 'Offline preparation failed · Reopen online to retry',
+      warning = p.getByText(trouble, { exact: true });
+    await p.locator('#offline-status').evaluate((n, words) => (n.textContent = words), trouble);
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await warning.waitFor();
+    for (const width of [390, 360]) {
+      await p.setViewportSize({ width, height: 844 });
+      await warning.waitFor({ state: 'hidden' });
+      const board = await button('Board menu').boundingBox();
+      assert(board && board.x >= 0 && board.width >= 44 && board.x + board.width <= width, width + ' board button');
+      await button('More: appearance, accessibility and help').tap();
+      await warning.waitFor();
+      await p.keyboard.press('Escape');
+    }
     await p.setViewportSize({ width: 390, height: 844 });
     // The microphone button needs room on the smallest phones. The celebration speaker moves in with the footer's choices.
     const mic = (on) => p.locator('.mic-active').evaluate((n, on) => (n.hidden = !on), on);
@@ -1812,6 +1827,8 @@ try {
     await click('Stop', met);
     // Every size: the steps of 1 and the drag strip always, the steps of 5 wherever they fit. A fingertip fits them all.
     await label('Meter').selectOption('7/4');
+    // The dock and its footer need their own room below the tallest of these.
+    await p.setViewportSize({ width: 1366, height: 900 });
     for (const [w, h, fives] of [[278, 216, false], [278, 250, true], [382, 218, true], [340, 450, true], [537, 410, true], [1000, 600, true]]) {
       await met.evaluate((n, [w, h]) => (n.style.cssText += `left:0;top:0;width:${w}px;height:${h}px`), [w, h]);
       await p.waitForTimeout(60);
@@ -1825,6 +1842,7 @@ try {
       }
       await shot('metronome-' + w + 'x' + h);
     }
+    await p.setViewportSize(size);
     // Accents are saved with the board.
     await p.waitForTimeout(400);
     await p.reload();

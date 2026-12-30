@@ -50,7 +50,7 @@ async function start() {
   startClass.dataset.classSetup = '';
   classActions.append(startClass);
   initTheme();
-  const status = el('div');
+  const status = el('div', 'dock-status');
   prepareSuiteOffline(status);
   const header = el('header', 'suite-header app-header');
   const identity = el('div', 'brand');
