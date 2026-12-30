@@ -225,7 +225,9 @@ export function workspaces(
     after?.();
   }
   const card = (id: string) => panel.querySelector<HTMLElement>('[data-board="' + id + '"]');
-  const focusCard = (id: string, control: string) => card(id)?.querySelector<HTMLElement>(control)?.focus();
+  // A search can leave a card out once it is renamed. The keyboard waits in the search then.
+  const focusCard = (id: string, control: string) =>
+    (card(id)?.querySelector<HTMLElement>(control) ?? search).focus();
   function edit(item: Entry, copy?: Draft['copy']) {
     draft = { id: item.id, ...(copy ? { copy } : {}) };
     filter();
