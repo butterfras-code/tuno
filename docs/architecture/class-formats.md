@@ -11,6 +11,7 @@ So each page says what it can read. It names **formats**, not a version number.
 | `uncommon-names-1` | E♯, B♯, C♭ and F♭ to read and answer by name | Refuse a tuNotes range. In Uno Says and Yard Guard, leave the notes out without a word |
 | `team-survival-1` | Hot Dog Relay as Team Survival ([rules](../doghouse.md)) | Show a relay with no note and no buttons |
 | `chromatic-solfege-1` | Vocal drill ranges or movable Do with altered notes, including adaptive additions | Refuse the range or grade by letter alone |
+| `slide-positions-1` | A game answered with trombone slide positions ([chart](../validation/trombone.md)) | Refuse the game |
 | `level-meter-1` | A UIL level in one chosen time signature, with its figure and rest rules on ([stored form](../rhythm/uil-presets.md#one-time-signature)) | Refuse the exercise |
 
 **The baseline** is every class message that production release `82e9a5a` reads. A page that declares nothing reads the baseline. It is recorded in `tests/fixtures/classroom/baseline-82e9a5a.json` and never grows.

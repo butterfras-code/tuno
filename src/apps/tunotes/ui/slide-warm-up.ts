@@ -57,7 +57,7 @@ export function slideWarmUp(preset: Preset, layouts: SlideLayouts, skip: () => v
     },
     dispose() {
       window.removeEventListener('resize',layout); window.removeEventListener('blur',slide.reset);
-      slide.reset(); slide.stopPlacing(); node.close(); node.remove();
+      slide.dispose(); node.close(); node.remove();
     },
   };
 }

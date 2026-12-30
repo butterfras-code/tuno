@@ -2,7 +2,7 @@ import { slideWarmUpNotes } from '../src/apps/tunotes/engine/slide.ts';
 import { warmUpLesson } from '../src/apps/tunotes/engine/fingering-warm-up.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { practiceInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
+import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/domain/input.ts';
 import { chromatic, pitchLabel, type SpelledPitch } from '../src/apps/tunotes/domain/notation.ts';
 import { instruments, presets, writtenToConcert } from '../src/apps/tunotes/domain/presets.ts';
 import { acceptsFingering, trumpetFingering, type FingeringConfiguration } from '../src/apps/tunotes/domain/fingering.ts';
@@ -32,7 +32,7 @@ function check(chart: FingeringConfiguration, notes: readonly SpelledPitch[], co
 }
 
 // B05, TUNODEVELO-163 and TUNODEVELO-137. Seed each launch separately, including the first draw.
-for (const item of practiceInstruments) {
+for (const item of inputInstruments) {
   if (!item.instrument) continue;
   const slide = item.value === 'trombone';
   const preset = slide ? presets.find(p => p.id === 'trombone-one-octave')! : starter(item.instrument);
@@ -99,7 +99,7 @@ test('different hands keep their own sequence through relay rotations', () => {
     relay.beat(); notes[relay.active]!.push(relay.pitch);
     relay.answer(relay.pitch, relay.prompt, relay.opened);
   }
-  players.forEach(({input,preset}, i) => check(instrumentAvailability(practiceInstruments.find(item => item.value === input)!, preset).chart!, notes[i]!, input));
+  players.forEach(({input,preset}, i) => check(instrumentAvailability(inputInstruments.find(item => item.value === input)!, preset).chart!, notes[i]!, input));
 });
 
 test('mic filters unhearable notes and equal sounds in bags, adaptive draws and lookahead', () => {
@@ -180,7 +180,7 @@ test('500 microphone starts and first transitions per instrument and activity', 
 });
 
 test('authored hand lessons are compatible as written and slide lessons skip overlapping alternates', () => {
-  for (const item of practiceInstruments) {
+  for (const item of inputInstruments) {
     if (!item.instrument || item.value === 'trombone') continue;
     const lesson = warmUpLesson(item.value)!;
     check(lesson.chart, lesson.notes.map(note => note.pitch), item.value);

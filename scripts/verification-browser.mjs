@@ -59,6 +59,7 @@ const releaseSections = {
 export const releaseShards = {
   'notes-games-hand-browser-check.mjs': 2, 'board-day-browser-check.mjs': 3, 'notes-hand-first-browser-check.mjs': 2,
   'board-buddy-browser-check.mjs': 2, 'board-ticket-browser-check.mjs': 2,
+  'notes-slide-games-browser-check.mjs': 4,
 };
 
 // Keep the slowest scenarios off the tail of the queue in both engines.

@@ -26,6 +26,8 @@ function needsUncommonNames(source: Node, notes: readonly unknown[], input: unkn
 function find(value: unknown, input: unknown, found: Set<FormatNeed>) {
   if (!object(value)) return;
   if (typeof value.input === 'string') input = value.input;
+  // Baseline pages refuse a game whose input they do not know.
+  if (value.input === 'trombone') found.add('slide-positions-1');
   if (value.solfege === 'movable') input = 'movable-practice';
   if (value.drill !== undefined) found.add('chromatic-solfege-1');
   if (value.collection !== undefined) {

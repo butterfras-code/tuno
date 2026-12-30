@@ -8,7 +8,7 @@ import { activeRoom, reportStudentStatus } from '../../../shared/classroom/conne
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
 import { AutoEveryClock } from './auto-every-clock.ts';
 import { slideWarmUp } from './slide-warm-up.ts';
-import type { SlideLayouts } from './trombone.ts';
+import { slideLayouts } from './trombone.ts';
 import { slideRestriction } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, rangePreset } from '../sharing.ts';
@@ -27,7 +27,7 @@ import type { NextRound } from '../engine/next-round.ts';
 import { RoundTally } from '../engine/round-outro.ts';
 import type { roundOutro } from './round-outro.ts';
 import { resultInvitation } from './result-invitation.ts';
-import { practiceInstruments as inputInstruments, instrumentAvailability } from '../domain/input.ts';
+import { inputInstruments, instrumentAvailability } from '../domain/input.ts';
 import { warmUpLesson } from '../engine/fingering-warm-up.ts';
 import { askInstrument, fingeringWarmUp } from './fingering-warm-up.ts';
 import { markWarmUpSeen, warmUpUnneeded } from '../persistence/fingering-warm-up.ts';
@@ -169,7 +169,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   let demo = false;
   /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games only ask for a hand. */
   const ownPractice = () => personal && soloPractice();
-  const slideLayouts: SlideLayouts = new Map();
   const answers = noteEntry((answer, token) => submit(answer, token), {
     movableDoAllowed: preset => {
       const active = setup.hidden ? session : undefined;
@@ -183,7 +182,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') { pause.click(); if (!(session instanceof Challenge)) answers.focus(); }
       };
     },
-    slidePractice: personal && !namesOnly ? {enabled:ownPractice,layouts:slideLayouts} : undefined,
     fingering: !namesOnly, allowMic: !namesOnly, shared,
     onMethodChange: () => {
       player.stop();
@@ -691,8 +689,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const microphone = () => answers.micOffset;
   function incompatible(preset: Preset) {
     const chart = inputFingering();
-    const problem = (chart?.instrument === 'trombone' && slideRestriction(preset.pool))
-      || sequenceProblem(preset.pool, { chart, micOffset: microphone() });
+    const problem = sequenceProblem(preset.pool, { chart, micOffset: microphone() });
     if (!problem) return false;
     showSetup();
     inputProblem.hidden = false; inputProblem.textContent = problem;
@@ -814,7 +811,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   /** Instruments that these notes allow. A preset for one instrument already answers the question. */
   const tryChoices = () => {
     const preset = editing();
-    return preset ? inputInstruments.filter(item => item.instrument && (item.value !== 'trombone' || preset.instrument === 'trombone') && (!preset.instrument || item.instrument === preset.instrument)) : [];
+    return preset ? inputInstruments.filter(item => item.instrument && (item.value !== 'trombone' || preset.instrument === 'trombone' || !slideRestriction(preset.pool)) && (!preset.instrument || item.instrument === preset.instrument)) : [];
   };
   const tryButton = button('Try fingerings', () => {
     startControl.close();

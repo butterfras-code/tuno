@@ -7,7 +7,7 @@ import { customized } from '../domain/collection.ts';
 import { editable, stops } from '../domain/tug-range.ts';
 import { naturalAt } from '../domain/tug-edits.ts';
 import { broaderPresets, covers, microphoneHears, microphoneMisses, type Invitation } from './invitation.ts';
-import { instrumentAvailability, practiceInstruments, type InputMode } from '../domain/input.ts';
+import { instrumentAvailability, inputInstruments, type InputMode } from '../domain/input.ts';
 import { instrumentName, noteOffer, praise, roundKind, roundSentence, wayWords, type NoteOffer, type RoundKind, type RoundTally, type Way, type WayOffer, type Words } from './round-outro.ts';
 import { Challenge, describeRules } from './challenge.ts';
 import type { Practice } from './practice.ts';
@@ -113,7 +113,7 @@ export interface RoundContext {
 export function describeRound({ session, player, whole, micHere, steps, input, signature, points, accuracy, treats }: RoundContext, tally: RoundTally): FinishedRound {
   const { attempts, correct } = session, preset = session.activePreset, size = preset.pool.length;
   const kind = roundKind(attempts, correct), transpose = Number(input.mic.transpositionOffset);
-  const chosen = practiceInstruments.find(item => item.value === input.selectedInstrument.value)!;
+  const chosen = inputInstruments.find(item => item.value === input.selectedInstrument.value)!;
   const piano = chosen.value === 'piano', instrument = preset.instrument ?? chosen.instrument;
   const words = (mode: InputMode) => wayWords(mode, { piano, instrument });
   // Asked again when the notes change: the microphone and the fingering charts both have limits.
@@ -143,7 +143,7 @@ export function describeRound({ session, player, whole, micHere, steps, input, s
     if (micHere && input.mode !== 'mic') micNote = micExplains(preset, transpose);
   } else if (kind === 'rough' || kind === 'between') {
     const run = trickyRun(session.preset, preset.pool, tally, targetInput(input.mode));
-    if (run && (chosen.value !== 'trombone' || input.mode !== 'instrument' || suits(input.mode)(run))) notes.push(noteOffer('tricky', run, size));
+    if (run) notes.push(noteOffer('tricky', run, size));
   }
   const mode = tally.modes.size === 1 ? [...tally.modes][0]! : undefined;
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
