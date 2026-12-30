@@ -45,8 +45,9 @@ export const measure = page => page.evaluate(() => {
 export async function steady(page, cents, label, timeout = 8000) {
   const end = Date.now() + timeout;
   for (let last; ;) {
-    const seen = await measure(page), number = Number(seen.shown.replace(/[+−]/, ''));
-    const reads = seen.drawn && seen.shown !== '' && Math.abs(number - Math.abs(cents)) <= 1;
+    // Exactly on a moved target, the stage says so in words, without a number.
+    const seen = await measure(page), on = seen.words === 'On target', number = on ? 0 : Number(seen.shown.replace(/[+−]/, ''));
+    const reads = seen.drawn && (on || seen.shown !== '') && Math.abs(number - Math.abs(cents)) <= 1;
     if (reads && last && Math.abs(seen.pitch - last.pitch) <= .3) return seen;
     assert.ok(Date.now() < end, `${label}: no steady pitch, marker ${seen.drawn ? 'drawn' : 'hidden'}, reads "${seen.shown}", not ${Math.abs(cents)}`);
     last = reads ? seen : undefined;
