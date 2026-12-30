@@ -4,7 +4,7 @@ import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
-import { homeDisplay, resourceArt } from '../official/site/scenes.ts';
+import { resourceArt } from '../official/site/scenes.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { getTheme, subscribeTheme } from '../shared/theme/state.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
@@ -58,16 +58,7 @@ const destinations = [
 function destinationLinks(compact: boolean) {
   const nav = el('nav', compact ? 'resource-shortcuts' : 'launcher-cards resource-grid');
   nav.ariaLabel = 'Teaching tools and printables';
-  if (compact) {
-    const link = displayLink('resource-shortcut');
-    const image = link.querySelector('img')!;
-    const original = image.src;
-    const update = () => { image.src = homeDisplay(getBuddy(), original); };
-    update();
-    onUnmount(image, subscribeTheme(update));
-    onUnmount(image, subscribeBuddy(update));
-    nav.append(link);
-  }
+  if (compact) nav.append(displayLink('resource-shortcut'));
   else {
     const display = link('/board/', '', 'launcher-card display-card');
     const title = el('h2', '', names.board);

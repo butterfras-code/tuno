@@ -25,8 +25,8 @@ try {
   page.setDefaultTimeout(6000);
   // Compare pixels, since SVG ids can change between mounts of the same pose.
   const homeArt = async () => {
-    const art = page.locator('.story img, .resource-card img');
-    await art.nth(9).waitFor({state:'attached'});
+    const art = page.locator('.shell-bar .display-art, .story img, .resource-card img');
+    await art.nth(10).waitFor({state:'attached'});
     return art.evaluateAll(async images =>
       Promise.all(images.map(async image => {
         await image.decode();
@@ -42,7 +42,7 @@ try {
     await page.locator('.theme-toggle').click();
     await page.locator('[data-choice='+theme+']').click();
     const uno = await homeArt();
-    assert.equal(uno.length, 10);
+    assert.equal(uno.length, 11);
     for (const id of ids.slice(1)) {
       await pick(page, id);
       const chosen = await homeArt();

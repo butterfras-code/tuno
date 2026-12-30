@@ -127,7 +127,7 @@ In the official edition, open **Appearance → Choose your practice buddy**. Eac
 | Uno234 | Complete in existing drummer slots | The Perform drummer keeps alternating strokes, drum contact and the existing feedback timing. Treat text follows the selection. |
 | Rhythm Craft | Foreman | Steph holds the selected tool. Both wear hard hats. The rest of the crew keeps its existing roles. |
 | Show & Tail | Yard, widgets and celebrations | The pair shares a draggable spot and performs in both toast levels. A widget selection stays local to its tool. |
-| Home | Personal | The four activity cards, Teacher Resources, Show & Tail and four printable badges follow the practice buddy. The hero keeps its cast. Navigation elsewhere uses the original icons. |
+| Home | Personal | The four activity cards, Teacher Resources, both Show & Tail links and four printable badges follow the practice buddy. The hero keeps its cast. Navigation elsewhere uses the original icons. |
 | Arcade and branding | Fixed roles | Uno Says, Hot Dog, Yard Guard recruitment and results, logos, hero scenes and environmental cameos keep their cast. No new mascot in games or class views without a companion slot. |
 
 See [Uno’s drawing, role map and validation](uno.md) for his figure and the specialized exceptions.
