@@ -1346,6 +1346,17 @@ try {
     await reads(/^10:02\s*AM$/);
     await timer.getByText('Tuesday, September 8').waitFor();
     assert.equal(await button('Set alarm').count(), 0);
+    const position = () => timer.locator('.clock-now span').boundingBox();
+    const initial = await position();
+    await p.mouse.move(2, 2);
+    assert.deepEqual(await position(), initial, 'hiding the clock toolbar keeps the time still');
+    await timer.hover();
+    await label('Timer mode').focus();
+    assert.deepEqual(await position(), initial, 'focusing the toolbar keeps the time still');
+    await click('Lock layout');
+    assert.deepEqual(await position(), initial, 'locking keeps the time still');
+    await click('Unlock layout');
+    assert.deepEqual(await position(), initial, 'unlocking keeps the time still');
     await shot('clock');
     await p.clock.runFor(31000);
     await reads(/^10:03/);
@@ -1369,6 +1380,11 @@ try {
         const edge = node.getBoundingClientRect(),
           issues = [];
         const digits = node.querySelector('.clock-now span').getBoundingClientRect();
+        const body = node.querySelector('.clock');
+        if (digits.top < node.querySelector('.widget-head').getBoundingClientRect().bottom)
+          issues.push('toolbar over time');
+        if (body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)
+          issues.push('clock scrolls');
         if (Math.abs(digits.left + digits.width / 2 - (edge.left + edge.width / 2)) > 1)
           issues.push('clock digits off center');
         const boxes = [...node.querySelector('.widget-body').children]
@@ -1395,7 +1411,7 @@ try {
       if (await button('Back to quick alarms').count()) await click('Back to quick alarms');
       if (state === 'naming') await click('Alarm at…');
       if (state === 'armed') await click('Alarm in 20 min');
-      for (const [w, h] of [[265, 218], [320, 260], [410, 300], [340, 600], [700, 260], [1100, 560]]) {
+      for (const [w, h] of [[265, 218], [320, 260], [410, 300], [340, 600], [700, 260], [730, 218], [1100, 560]]) {
         await timer.evaluate((node, [w, h]) => Object.assign(node.style, { left: 0, top: 0, width: w + 'px', height: h + 'px' }), [w, h]);
         problems.push(...(await crowded()).map((issue) => `${state} ${w}x${h}: ${issue}`));
         await shot(`clock-${state}-${w}x${h}`);
@@ -1460,10 +1476,14 @@ try {
       await p.setViewportSize(size);
     }
     // Left alone, only the time and the buddies stay.
+    await p.waitForTimeout(120);
+    const yardDigits = widget('timer').locator('.clock-now span');
+    const awake = await yardDigits.boundingBox();
     await p.mouse.move(400, 700);
     await p.locator('main.idle').waitFor({ timeout: 9000 });
     await p.waitForFunction(() => getComputedStyle(document.querySelector('.in-yard [data-kind=timer] .widget-head')).opacity === '0');
     assert(await widget('timer').locator('.clock-now').isVisible());
+    assert.deepEqual(await yardDigits.boundingBox(), awake, 'fading Yard controls keeps the time still');
     await shot('yard-resting');
     await p.mouse.move(420, 690);
     assert.equal(await p.locator('main.idle').count(), 0);
