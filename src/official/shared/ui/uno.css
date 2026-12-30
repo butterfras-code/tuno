@@ -50,7 +50,7 @@
 .notes-dog .uno-tail { transform-origin:829px 870px; translate:-21px 0 }
 html[data-theme=classic] .notes-dog .notes-gesture { transform-origin:649px 572px }
 @media(prefers-reduced-motion:no-preference) {
-  .pitch-dog:is([data-pose=wag],[data-pose=beg],[data-pose=happy],[data-pose=catch]) [data-part=tail] {
+  .pitch-dog:not([data-buddy=Squirrels]):is([data-pose=wag],[data-pose=beg],[data-pose=happy],[data-pose=catch]) [data-part=tail] {
     transform-origin:194px 256px;
     animation:classic-wag .25s ease-in-out 6 alternate;
   }
@@ -60,6 +60,8 @@ html[data-theme=classic] .notes-dog .notes-gesture { transform-origin:649px 572p
  .pitch-dog:is([data-pose=wag],[data-pose=beg],[data-pose=happy],[data-pose=catch]) .buddy-wag{animation:buddy-wag .25s ease-in-out 6 alternate}
 }
 @keyframes buddy-wag{from{rotate:0deg}to{rotate:-20deg}}
+/* Each squirrel owns its head placement. A tuNotes nod turns each head about its own center. */
+.notes-dog[data-buddy=Squirrels] .notes-gesture { transform-box:fill-box }
 /* The continuous floor pose shares one drawing with the waking actor. */
 .pitch-dog[data-pose='sleep'] > svg[data-uno] { display:block }
 .pitch-dog[data-pose='sleep']:has(>svg[data-uno]) > img { display:none }

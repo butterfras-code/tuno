@@ -20,12 +20,12 @@ export const toss = (biteMatrix, arc, from) => ({
 });
 
 // He finishes the treat he just caught, and then smiles. `smile(last, t)` blends out of his last bite.
-export function finish(carry, smile) {
+export function finish(carry, smile, duration = 390) {
   const over = Math.max(0, carry.end - carry.offset),
     last = carry.at(carry.end).pose;
   return {
-    end: over + 390,
+    end: over + duration,
     at: (time) =>
-      time < over ? carry.at(time + carry.offset) : { pose: smile(last, (time - over) / 390), flight: -1 },
+      time < over ? carry.at(time + carry.offset) : { pose: smile(last, (time - over) / duration), flight: -1 },
   };
 }

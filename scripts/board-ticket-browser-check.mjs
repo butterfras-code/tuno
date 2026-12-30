@@ -441,7 +441,15 @@ for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewp
   await h.control('Full screen ticket');
   await h.button('Exit full screen ticket').waitFor();
   await look('full-picker', true);
-  await h.play('horn-f'); await h.wrong(); await look('full-miss', true);
+  if (id === 'chromebook-short') {
+    // At 1280 × 600, F3 and a C♯3 guess need the most room after leaving full screen.
+    await h.ticket.locator('.ticket-player[data-part=horn-f]').evaluate(horn => {
+      const random = Math.random;
+      try { Math.random = () => 0; horn.click(); } finally { Math.random = random; }
+    });
+    assert.match(await h.note(), /6 half-space steps below staff/);
+  } else await h.play('horn-f');
+  await h.wrong(); await look('full-miss', true);
   const note = await h.note();
   await h.press('Exit full screen ticket');
   assert.equal(await h.note(), note);
@@ -481,7 +489,7 @@ for (const [id, size] of [['', 0], ['-smallest', [322, 340]], ['-below-wide', [6
 
 // Whenever there is room for the buddy, all of them shows, and no word, staff or button is under them.
 const everything = '.ticket-top > *, .ticket-card h3, .ticket-card p, .ticket-player, .ticket-staff, .answer, .widget-head button, .ticket-setup button';
-const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'];
 for (const who of buddies) scenario('buddy-' + who, async h => {
   const problems = [], seen = new Set(), node = h.ticket.locator('.ticket-friend .uno');
   const look = async step => {

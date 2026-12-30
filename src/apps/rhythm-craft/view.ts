@@ -1,6 +1,6 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
 import { activeRoom, namespace, type RhythmCraftResult, type View } from '../../shared/classroom/connection.ts';
-import { buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { buddyForm, buddyName, getBuddy, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { getTheme, subscribeTheme } from '../../shared/theme/state.ts';
 import { renderConstructionBuddy, type BuddyMood } from '../../official/apps/rhythm-craft/construction-buddy.ts';
 import { craftPlaybackPlan, createCraftPlayer, playbackSeconds, TONE_SOUNDS } from './playback.ts';
@@ -520,7 +520,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   const foremanWrap = el('div', 'rc-foreman');
   const buddyHost = el('div', 'rc-foreman-art');
   const foremanCopy = el('div', 'rc-foreman-copy');
-  const foremanName = el('span', 'rc-foreman-name', `Foreman ${buddyName()}`);
+  const foremanName = el('span', 'rc-foreman-name', `${buddyForm('Foreman', 'Foremen')} ${buddyName()}`);
   const foremanStatus = el('p', 'rc-foreman-speech');
   foremanStatus.setAttribute('role', 'status');
   const classReceipt = el('p', 'rc-class-receipt');
@@ -544,7 +544,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     const theme = getTheme();
     const mood = computeBuddyMood();
     const key = `${buddy}:${activeGoalPath}:${theme}:${mood}`;
-    foremanName.textContent = `Foreman ${buddyName()}`;
+    foremanName.textContent = `${buddyForm('Foreman', 'Foremen')} ${buddyName()}`;
     if (!force && key === lastBuddyRenderKey) return;
     lastBuddyRenderKey = key;
     const present = buddyHost.firstElementChild;

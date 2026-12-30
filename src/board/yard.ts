@@ -10,6 +10,7 @@ const homes: Record<Buddy, [number, number]> = {
   Trooper: [0.48, 0.59],
   Daisy: [0.29, 0.7],
   Ollie: [0.66, 0.96],
+  Squirrels: [0.93, 0.4],
 };
 // Clearance kept from tools and other visitors.
 export const GAP = 5;

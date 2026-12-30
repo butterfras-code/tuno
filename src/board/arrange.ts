@@ -1,4 +1,4 @@
-import { companionNames } from '../shared/brand/names.ts';
+import { buddyName } from '../shared/theme/buddy.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { friends } from './faces.ts';
 import { arrange, evenGrid, tightWrap, wrap } from './geometry.ts';
@@ -106,7 +106,7 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
     const img = el('img');
     img.src = portrait(id, true);
     img.alt = '';
-    choice(buddies, id, companionNames[id], img);
+    choice(buddies, id, buddyName(id), img);
   }
   const d = dialog(reading ? 'Stack the tools or fit everything on screen?' : 'That’s a little busy. Choose what to keep.',
     el('p', '', 'Hidden tools keep their contents. Hiding a timer, metronome or mic stops it.'),

@@ -8,7 +8,7 @@ const BOUNCE = 1676; // two full sways, unless he has something longer to show
 const mix = (a, b, t) => (Array.isArray(b) ? b.map((v, i) => a[i] + (v - a[i]) * t) : a + (b - a) * t);
 const between = (a, b, t) => Object.fromEntries(Object.keys(b).map((key) => [key, mix(a[key], b[key], t)]));
 
-export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => BOUNCE } = uno) {
+export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => BOUNCE, frameGap } = uno) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let from = attitude('idle'),
     to = from,
@@ -22,7 +22,7 @@ export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => 
   };
   // Rhythm Craft finds his parts by these labels. Standing up to celebrate is a new drawing, which needs them again.
   const art = actor(foreman({ tool, helmet }), ({ part }) => {
-    for (const name of ['head', 'eyes', 'eyeset-near', 'eyeset-far']) part(name)?.classList.add('rcb-' + name.replace(/set-.*/, 's'));
+    for (const name of ['head', 'eyes', 'eyeset-near', 'eyeset-far', 'eye-near', 'eye-far']) part(name)?.classList.add('rcb-' + name.replace(/^(?:eyeset|eye)-.*/, 'eyes'));
     for (const name of ['hat', 'tool']) part(name).classList.add('rcb-' + name + '-mount');
   });
   function draw(now) {
@@ -41,7 +41,7 @@ export function onSite(tool, helmet, { attitude, foreman, lively, lasts = () => 
     );
     return time < TURN || bouncing || (mood === 'celebrate' && time < lasts(mood) + TURN) || lids.moving(now);
   }
-  const clock = ticker(art.root, draw);
+  const clock = ticker(art.root, draw, frameGap);
   const lids = blinks(() => {
     if (!reduced.matches) clock.request();
   });

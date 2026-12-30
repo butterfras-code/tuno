@@ -1,5 +1,4 @@
-// The live drummer, for any dog drawn with a `left` and a `right` stick. Input decides when he plays; each call is one stroke, right paw first.
-// His right paw is on the viewer's left.
+// Input decides when the buddy plays. Each call is one stroke, starting on the viewer's left.
 import { actor, blinks, ticker } from './actor.js';
 import { drummer as uno, STROKE, stroke } from './drum.js';
 
@@ -14,13 +13,18 @@ export function drumming(drummer = uno) {
     last = now();
   const art = actor(drummer());
   const clock = ticker(art.root, (t) => {
+    // A frame can see the new preference before the change listener runs.
+    if (reduced.matches) {
+      cancel();
+      return false;
+    }
     // Both sticks rest on the drum while a rhythm in the palette is held down.
     pressed += (Number(held) - pressed) * (1 - Math.exp(-(t - last) / 40));
     if (Math.abs(held - pressed) < 0.01) pressed = Number(held);
     last = t;
     draw(t);
     return t - Math.max(...hits) < STROKE || pressed !== Number(held) || lids.moving(t);
-  });
+  }, drummer.frameGap);
   const lids = blinks(() => {
     if (!reduced.matches) wake();
   });
