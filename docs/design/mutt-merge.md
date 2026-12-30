@@ -18,7 +18,7 @@ Two matching notes merge into the note twice as long. Color, number and notation
 - **Muted, not dull.** The maintainer asked for quieter colors than the first, vivid set. The original tiles looked washed out because paper covered them, not because the colors were soft.
 - **One color per note in all four themes.** Only the tile edge follows the theme.
 - **No paper on tiles.** Do not mark tile symbols `data-music`: [music.css](../../src/shared/theme/music.css) puts paper behind marked notation. The ledger's notation does sit on paper.
-- **Values are fractions of a whole note.** They match the American note names and hold in every meter. Beat counts were rejected because a quarter is one beat only when the quarter gets the beat. `noteValue` in the [engine](../../src/apps/tunotes/engine/double-whole.ts) uses the same exact fractions as the [rhythm model](../rhythm/music-model.md).
+- **Values are fractions of a whole note.** They match the American note names and hold in every meter. Tiles do not show beats, because a quarter is one beat only when the quarter gets the beat. The [beats goal](#beat-treats) counts beats and says so on screen. `noteValue` in the [engine](../../src/apps/tunotes/engine/double-whole.ts) uses the same exact fractions as the [rhythm model](../rhythm/music-model.md).
 
 ## The tie on the board
 
@@ -38,15 +38,39 @@ Both boards have four holes: whole, half, quarter and eighth. Each takes any two
 - **A wrong total costs nothing.** The bar and one line of text say whether it is short or long. Students take notes back one at a time or all at once.
 - **It reuses the Uno234 dig.** Soil, holes and mounds already mean “something is buried here” in that activity. Uno digs on the grass in the official edition and digs harder when a rest is filled. The next move never waits for the dog. The community edition has the same holes without a character.
 - **A jam points to the holes.** The heading says “Stuck? Fill a rest” and the open holes glint. This appears only when two or more notes can fill a remaining rest. Otherwise the game is over.
-- **Both board sizes have rests.** The maintainer chose this for 4×4 knowing the simulation below, and has a further idea for that board. Do not rebalance it before then.
+- **Both board sizes have rests.** The maintainer chose this for 4×4 knowing the simulation below. The beats goal is the other half of that decision: there, rests cost something.
 
-| Share of games won by one swiping pattern, no reading | 3×3 | 4×4 |
+| Double whole goal: games won by one swiping pattern, no reading | 3×3 | 4×4 |
 | --- | --- | --- |
 | Without rests | 2% | 87% |
 | Tapping notes at random until a rest fills | 29%, about 41 taps a rest | 99.8% |
 | Adding carefully | 34%, about 6 taps a rest | 100% |
 
 These are 5,000 simulated games per 3×3 row and 2,000 per 4×4 row, with the two-note rule.
+
+## Beat treats
+
+The second goal, on both boards. There is only so much room for treats, and each beat on the board is one treat. The game goes on past a double whole and ends when the board is stuck and no rest can help. “Infinite” was the working name. “Beat treats” is a proposal and awaits the maintainer.
+
+- **The score is what is on the board now.** Merging never changes it, new notes raise it and burying notes in a rest lowers it. Buried notes are not banked or paid back. That makes a rest a choice between room and total.
+- **Best total.** The total can fall, so the game also shows the best total reached and gives that as the result.
+- **Beats, spelled out.** The heading over the board reads `1/4 = 1 beat`, with 1/4 in the quarter's color. How to play lists the beats under each note. This game counts quarter notes as beats. It does not claim that every meter does.
+- **Double wholes do not merge.** Two of them stay put and use up room. Longer notes are not useful to these students.
+- **Each rest still works once per game.**
+- **The stash is not a hole to fill.** It is an open pit that breaks the grass, with a round bottom, treats and the score. It holds no rest, never lights up and takes no notes. One treat is one beat, and part of a beat is part of a treat. On phones it is one small pile that shows how full the stash is. Its size is fixed, so the board never moves.
+- **Choosing it.** The Goal button sits beside the board sizes. Links and classes store `goal: 'beats'` only for this goal, so everything made before it still opens the double whole game. Classes use the format name [`merge-beats-1`](../architecture/class-formats.md).
+
+Simulated totals, as the median best in beats and the median number of moves:
+
+| Player | 3×3, no rests | 3×3, rests | 4×4, no rests | 4×4, rests |
+| --- | --- | --- | --- | --- |
+| One swiping pattern, blind burying | 5¾, 40 moves | 9½, 116 moves | 27½, 198 moves | 41¾, 353 moves |
+| One swiping pattern, careful burying | | 10¼, 127 moves | | 46, 387 moves |
+| Careful play and burying | 16½, 118 moves | 24, 223 moves | 48⅜, 350 moves | 60¼, 491 moves |
+
+Rows are 3,000 games, except careful play with rests on 3×3 (2,678) and careful play on 4×4 (485 and 407). Blind burying taps notes at random. Careful play looks one move ahead.
+
+**The score counts surviving moves.** Every move adds about ⅛ beat whatever the player does, so within one way of playing the best total follows the number of moves almost exactly (correlation 0.86 to 0.998). Good decisions pay by making the game last. That matters most on 3×3, where careful play scores about two and a half times the swiping pattern. On 4×4 it scores about 1.4 times. Every simulated player did better with rests than without, so using all four is right, and the real choices are when and which notes. A 4×4 game is long: careful play took about 490 moves.
 
 ## Layout
 
@@ -59,4 +83,4 @@ On wide screens the arrows and How to play sit under the board they control. The
 
 ## Checks
 
-The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends and a still board. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule and jammed boards, which are compared with trying every group of notes.
+The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends, both goals, the stash and a still board. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule jammed boards, which are compared with trying every group of notes, beats and older links.

@@ -17,7 +17,8 @@ export function restBed(open: (rest: RestRank | undefined) => void) {
   const cancel = button('Put back', () => open(undefined));
   cancel.setAttribute('aria-label', 'Put back the notes');
   cancel.classList.add('dw-cancel');
-  turf.append(el('strong', '', 'Bury notes in a rest'), dog, cancel);
+  const title = el('strong');
+  turf.append(title, dog, cancel);
   const holes = el('div', 'dw-holes');
   const say = el('p', 'dw-bed-say');
   say.setAttribute('role', 'status');
@@ -40,7 +41,11 @@ export function restBed(open: (rest: RestRank | undefined) => void) {
   return {
     node,
     holeAt: (x: number, y: number) => rows.find(({ hole }) => !hole.disabled && hole.contains(document.elementFromPoint(x, y)))?.rest,
-    contains: (x: number, y: number) => node.contains(document.elementFromPoint(x, y)),
+    /** The stash of treats is only a score, so nothing can be dropped there. */
+    contains(x: number, y: number) {
+      const target = document.elementFromPoint(x, y);
+      return node.contains(target) && !target!.closest('.dw-stash');
+    },
     focus: (rest: RestRank) => rows.find(row => row.rest === rest)!.hole.focus({ preventScroll: true }),
     /** Light the hole a dragged note is over. */
     aim(rest: RestRank | undefined) { rows.forEach(row => row.hole.classList.toggle('dw-aimed', row.rest === rest)); },
@@ -50,7 +55,8 @@ export function restBed(open: (rest: RestRank | undefined) => void) {
       void dog.offsetWidth;
       dog.classList.add('dw-digging');
     },
-    update(state: { available: readonly RestRank[]; opened: RestRank | undefined; notes: readonly number[]; stuck: boolean; over: boolean }) {
+    update(state: { available: readonly RestRank[]; opened: RestRank | undefined; notes: readonly number[]; stuck: boolean; over: boolean; beats: boolean }) {
+      title.textContent = state.beats ? 'Make room' : 'Bury notes in a rest';
       node.classList.toggle('dw-open', state.opened !== undefined);
       node.classList.toggle('dw-stuck', state.stuck && state.opened === undefined);
       cancel.hidden = state.opened === undefined;
@@ -70,7 +76,8 @@ export function restBed(open: (rest: RestRank | undefined) => void) {
           return part;
         }));
       }
-      if (state.opened === undefined) { say.textContent = state.available.length ? 'Drag two or more notes into a hole, or tap a hole.' : 'Every rest is filled.'; return; }
+      if (state.opened === undefined) { say.textContent = !state.available.length ? 'Every rest is filled.' : state.beats
+        ? 'Bury two or more notes in a hole to make room. You lose their beats.' : 'Drag two or more notes into a hole, or tap a hole.'; return; }
       if (!state.notes.length) { say.textContent = 'Drag or tap two or more notes that add up to ' + valueText(state.opened) + '.'; return; }
       const fit = compareFill(state.opened, state.notes);
       say.replaceChildren(el('strong', '', state.notes.map(valueText).join(' + ')),

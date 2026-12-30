@@ -1,26 +1,30 @@
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { restBed } from './double-whole-bed.ts';
-import { moveLedger } from './double-whole-ledger.ts';
-import { boardStatus, buryNotes, directions, move, noteNames, openingBoard, restRanks, valueText, type BoardLayout, type Direction, type RestRank } from '../engine/double-whole.ts';
+import { moveLedger, valueChip } from './double-whole-ledger.ts';
+import { compare } from '../../../music/fraction.ts';
+import { beatsLabel, beatsText, boardBeats, boardStatus, buryNotes, directions, move, noteNames, openingBoard, restRanks, valueText, type BoardLayout, type Direction, type Goal, type RestRank } from '../engine/double-whole.ts';
+import { treatStash } from './double-whole-stash.ts';
 import { boardTie, doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun, type GameAction } from './end-run.ts';
 
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 
-export function doubleWholeView(assigned?: {layout: BoardLayout}) {
+export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}) {
   const classRound = activeRoom()?.state?.round;
   const layouts = [
     { value: 4, name: '4×4' },
     { value: 3, name: '3×3' },
   ] as const;
   let layout: BoardLayout = assigned?.layout ?? 3;
+  let goal: Goal = assigned?.goal ?? 'double-whole';
   let available: readonly RestRank[] = restRanks;
   /** The rest being filled, and the squares whose notes are in its hole. */
   let opened: RestRank | undefined;
   let picked: readonly number[] = [];
   let cells = openingBoard(Math.random, layout);
   let moves = 0;
+  let best = boardBeats(cells);
   /** One finger or mouse on the board. It is a swipe until it carries a note. */
   let press: { id: number; x: number; y: number; at: number; index: number; ghost?: HTMLElement } | undefined;
   const node = el('section', 'double-whole');
@@ -47,6 +51,8 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
   const replay = button('Play again', reset, true);
   const bed = restBed(openRest);
   const ledger = moveLedger();
+  const stash = treatStash();
+  bed.node.prepend(stash.node);
 
   function gameDialog(title: string) {
     const dialog = el('dialog', 'arcade-dialog dw-dialog');
@@ -66,7 +72,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     const icon = el('span', 'dw-example');
     icon.dataset.rank = String(i + 1);
     icon.append(doubleWholeSymbol(i + 1), el('span', 'dw-value', valueText(i + 1)));
-    item.append(icon, el('span', '', name));
+    item.append(icon, el('span', '', name), el('span', 'dw-ladder-beats', beatsLabel(boardBeats([i + 1]))));
     return item;
   });
   ladder.append(...steps);
@@ -85,13 +91,31 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
   modes.append(...layoutButtons);
   const restart = button('New Game', () => beforeLeave(reset, 'restart'), true);
   restart.classList.add('dw-new-game');
-  options.append(modes, restart);
+  const goals = gameDialog('Choose a goal');
+  goals.trigger.textContent = 'Goal';
+  goals.trigger.classList.add('dw-goal-button');
+  const goalChoices = ([
+    ['double-whole', 'Double whole', 'Merge notes until you make one double whole.'],
+    ['beats', 'Beat treats', 'There is only so much room for treats, and each beat is one treat. How many can you fit before the board is stuck?'],
+  ] as const).map(([value, name, about]) => {
+    const choice = button('', () => {
+      goals.dialog.close();
+      if (value !== goal) beforeLeave(() => { goal = value; reset(); }, 'goal');
+    });
+    choice.classList.add('dw-goal-choice');
+    choice.append(el('strong', '', name), el('span', '', about));
+    goals.body.append(choice);
+    return { value, name, choice };
+  });
+  options.append(modes, goals.trigger, restart);
   const rules = el('p', '', 'Need room? Drag two or more notes from anywhere on the board into a hole until they add up to that rest. The notes are buried and their squares are free. Each rest works once per game. You can still use one when the board jams.');
+  const beatRules = el('p', '', 'The number on a tile is its length compared with a whole note. Here a quarter note, 1/4, is 1 beat, and each beat on the board is one treat. New notes add beats. Merging keeps the beats the same. Burying notes loses them. Double wholes do not merge. The game ends when the board is stuck and no rest can help.');
+  const lengthRules = el('p', '', 'The number on a tile is its length compared with a whole note. Each merge doubles it, and the color gets deeper.');
   help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes tie together and become the next longer note.'), ladder,
-    el('p', '', 'The number on a tile is its length compared with a whole note. Each merge doubles it, and the color gets deeper.'), rules);
+    lengthRules, beatRules, rules);
   const side = el('div', 'dw-side');
   side.append(bed.node, ledger.node);
-  node.append(options, intro, board, pad, side, help.dialog, exit.dialog);
+  node.append(options, intro, board, pad, side, help.dialog, goals.dialog, exit.dialog);
 
   function noteFace(rank: number, tag: 'span' | 'button' = 'span') {
     const tile = tag === 'button' ? button('') : el('span');
@@ -114,15 +138,31 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     layoutButtons.forEach((control, i) => {
       control.setAttribute('aria-pressed', String(layouts[i]!.value === layout));
     });
-    const status = boardStatus(cells, available);
+    const status = boardStatus(cells, available, goal);
+    const beats = goal === 'beats', total = boardBeats(cells);
+    if (compare(total, best) > 0) best = total;
     const over = status === 'won' || status === 'lost';
     node.classList.toggle('dw-filling', opened !== undefined);
-    bed.update({ available, opened, notes: picked.map(index => cells[index]!), stuck: status === 'needs-rest', over });
+    node.classList.toggle('dw-beats', beats);
+    stash.node.hidden = !beats;
+    if (beats) stash.show(total, layout);
+    beatRules.hidden = !beats;
+    lengthRules.hidden = beats;
+    goals.trigger.setAttribute('aria-label', 'Goal: ' + goalChoices.find(item => item.value === goal)!.name);
+    goalChoices.forEach(({ value, choice }) => { choice.setAttribute('aria-pressed', String(value === goal)); });
+    bed.update({ available, opened, notes: picked.map(index => cells[index]!), stuck: status === 'needs-rest', over, beats });
     const highest = Math.max(...cells);
     heading.textContent = status === 'won' ? 'You made a double whole!' :
-      status === 'lost' ? 'No moves left' : status === 'needs-rest' ? 'Stuck? Fill a rest' :
+      status === 'lost' ? (beats ? 'No room left' : 'No moves left') : status === 'needs-rest' ? 'Stuck? Fill a rest' :
       layouts.find(item => item.value === layout)!.name + ' board';
-    counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
+    heading.removeAttribute('aria-label');
+    if (beats && status === 'playing') {
+      // The tiles show fractions of a whole note, so say what a beat is here.
+      heading.replaceChildren(valueChip(4), ' = 1 beat');
+      heading.setAttribute('aria-label', 'A quarter note, 1/4, is 1 beat');
+    }
+    counter.textContent = beats ? 'Best: ' + beatsText(best) : moves + (moves === 1 ? ' move' : ' moves');
+    if (beats && over) ledger.result(best, total);
     controls.forEach(control => { control.disabled = status !== 'playing' || opened !== undefined; });
     controls.forEach(control => { control.hidden = over; });
     replay.hidden = !over;
@@ -160,7 +200,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
   function toggleNote(index: number) {
     if (opened === undefined || !cells[index] || exit.dialog.open) return;
     picked = picked.includes(index) ? picked.filter(value => value !== index) : [...picked, index];
-    const result = buryNotes(cells, available, opened, picked);
+    const result = buryNotes(cells, available, opened, picked, Math.random, goal);
     if (!result) {
       render();
       noteButton(index)?.focus({ preventScroll: true });
@@ -179,7 +219,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
 
   function play(direction: Direction) {
     if (exit.dialog.open || opened !== undefined) return;
-    const next = move(cells, direction);
+    const next = move(cells, direction, Math.random, goal);
     if (!next) return;
     const old = slots.map(slot => slot.firstElementChild);
     const before = cells;
@@ -245,17 +285,18 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
 
   function reset() {
     cells = openingBoard(Math.random, layout);
+    best = boardBeats(cells);
     moves = 0;
     available = restRanks;
     opened = undefined;
     picked = [];
-    ledger.goal();
+    ledger.goal(goal);
     render();
     board.focus();
   }
 
   function beforeLeave(leave: () => void, action?: GameAction) {
-    const status = boardStatus(cells, available);
+    const status = boardStatus(cells, available, goal);
     if (moves && (status === 'playing' || status === 'needs-rest')) exit.ask(leave, action);
     else leave();
   }
@@ -328,6 +369,8 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
       toggleNote(index);
       return;
     }
+    // Dropped on the treats, which take no notes. It was not a swipe either.
+    if (ghost && bed.node.contains(document.elementFromPoint(event.clientX, event.clientY))) return;
     if (opened !== undefined) {
       if (!ghost && index >= 0 && Math.hypot(dx, dy) < 12) toggleNote(index);
       return;
@@ -340,7 +383,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     const slot = (event.target as Element).closest<HTMLDivElement>('.dw-cell');
     if (event.detail === 0 && slot) toggleNote(slots.indexOf(slot));
   });
-  ledger.goal();
+  ledger.goal(goal);
   render();
-  return { node, capture: () => ({layout}), beforeLeave, dispose() { document.removeEventListener('keydown', keydown); exit.dismiss(); } };
+  return { node, capture: () => goal === 'beats' ? {layout, goal} : {layout}, beforeLeave, dispose() { document.removeEventListener('keydown', keydown); exit.dismiss(); } };
 }

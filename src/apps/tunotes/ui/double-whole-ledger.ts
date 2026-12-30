@@ -1,5 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
-import { mergeEntries, valueText, type RestRank } from '../engine/double-whole.ts';
+import { compare, type Fraction } from '../../../music/fraction.ts';
+import { beatsLabel, mergeEntries, valueText, type Goal, type RestRank } from '../engine/double-whole.ts';
 import { doubleWholeSymbol, tiedSymbol } from './double-whole-symbol.ts';
 
 export const valueChip = (rank: number) => {
@@ -31,7 +32,13 @@ export function moveLedger() {
   const say = (text: string, className: string) => node.replaceChildren(el('p', className, text));
   return {
     node,
-    goal() { say('Swipe matching notes together to make a double whole.', 'dw-goal'); },
+    goal(goal: Goal) {
+      say(goal === 'beats' ? 'Pile up as many beats as you can. New notes add beats. Merging keeps them the same.'
+        : 'Swipe matching notes together to make a double whole.', 'dw-goal');
+    },
+    result(best: Fraction, end: Fraction) {
+      say('You piled up ' + beatsLabel(best) + (compare(best, end) ? '. ' + beatsLabel(end) + ' left at the end.' : '!'), 'dw-goal');
+    },
     merged(ranks: readonly number[]) {
       const entries = mergeEntries(ranks);
       if (!entries.length) { say('No merge that time.', 'dw-quiet'); return; }

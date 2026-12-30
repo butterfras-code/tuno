@@ -24,12 +24,17 @@ const values = ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2'];
 let palette;
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
-const browser = await ({ chromium, firefox })[engine].launch();
+// Each lane has its own browser, because pages in one Firefox share a mouse and would drop each other's drags.
+const browsers = await Promise.all([1, 2, 3, 4].map(() => ({ chromium, firefox })[engine].launch()));
 const host = await hostBuild();
 const out = 'dist/validation/double-whole-' + engine;
 await mkdir(out, { recursive: true });
 try {
-  for (const { id, viewport, hasTouch } of viewportProfiles) {
+  // Most of each run is waiting for animations, so four screen sizes share the time.
+  const waiting = [...viewportProfiles];
+  const work = async browser => { for (let next; (next = waiting.shift());) await checkProfile(browser, next); };
+  await Promise.all(browsers.map(work));
+  async function checkProfile(browser, { id, viewport, hasTouch }) {
     const page = await browser.newPage({ viewport, hasTouch, reducedMotion: id === 'narrow' ? 'reduce' : 'no-preference' });
     try {
       await page.addInitScript(theme => {
@@ -288,16 +293,50 @@ try {
       assert.equal(await empties(), gaps + 2);
       assert.equal(await ledger.textContent(), '1/4 + 1/4 = 1/2 Two quarters fill a half rest.');
       assert.deepEqual(await place(), wide, id + ': 4×4 board stays in place');
+      // The beats goal: a score that grows with new notes, falls when notes are buried and never moves the board.
+      const chooseGoal = async (from, to) => {
+        await poke(page.getByRole('button', { name: 'Goal: ' + from, exact: true }));
+        const choices = page.getByRole('dialog', { name: 'Choose a goal' });
+        await reviewScreenshot(page, { path: out + '/' + id + '-goal.png' });
+        await poke(choices.getByRole('button', { name: new RegExp('^' + to) }));
+        await poke(page.getByRole('dialog', { name: 'Change goal?' }).getByRole('button', { name: 'Change goal', exact: true }));
+      };
+      await chooseGoal('Double whole', 'Beat treats');
+      const score = page.locator('.dw-score');
+      const stash = page.locator('.dw-stash');
+      const treats = () => page.locator('.dw-pit > svg').first().locator('.dw-treat-in').count();
+      await page.getByRole('heading', { name: 'A quarter note, 1/4, is 1 beat' }).waitFor();
+      assert.equal(await score.textContent(), '¼ beat');
+      assert.equal(await treats(), 1);
+      assert.deepEqual(await place(), wide, id + ': the goal does not move the board');
+      for (let i = 0; i < 72; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      await settleTiles();
+      assert.equal(await score.textContent(), '9¼ beats');
+      assert.equal(await counter.textContent(), 'Best: 9¼');
+      assert.equal(await treats(), 10, id + ': a treat for each beat, and part of one for the rest');
+      assert.deepEqual(await place(), wide, id + ': the pile grows without moving the board');
+      const [stashBox, holeBox, scoreBox, padBox] = await Promise.all([stash, page.locator('.dw-hole').first(), score, page.locator('.dw-pad')].map(part => part.boundingBox()));
+      assert.ok(stashBox.x + stashBox.width <= holeBox.x + 1 && scoreBox.x + scoreBox.width <= holeBox.x + 6, id + ': the stash is left of the holes');
+      assert.ok(padBox.y + padBox.height <= viewport.height && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': fits with the stash');
+      await reviewScreenshot(page, { path: out + '/' + id + '-beats.png' });
+      await carry(pair.first(), stash);
+      assert.equal(await page.locator('.dw-cell button').count(), 0, id + ': the stash takes no notes');
+      await carry(pair.first(), page.locator('.dw-hole[data-rest="5"]'));
+      await poke(pair.last().getByRole('button'));
+      assert.equal(await score.textContent(), '7¼ beats', id + ': buried notes leave the total');
+      assert.equal(await counter.textContent(), 'Best: 9¼');
+      assert.equal(await treats(), 8);
+      assert.deepEqual(await place(), wide, id + ': the pile shrinks without moving the board');
+      await chooseGoal('Beat treats', 'Double whole');
+      assert.equal(await stash.isVisible(), false);
+      assert.equal(await counter.textContent(), '0 moves');
     } catch (error) {
       await captureFailure(browser, error);
       throw error;
     } finally { await page.close(); }
   }
   console.log('Mutt Merge passed at all ' + viewportProfiles.length + ' profiles (' + engine + ').');
-} catch (error) {
-  await captureFailure(browser, error);
-  throw error;
 } finally {
-  await browser.close();
+  await Promise.all(browsers.map(browser => browser.close()));
   await host.close();
 }

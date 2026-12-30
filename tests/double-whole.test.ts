@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { add } from '../src/music/fraction.ts';
-import { boardStatus, buryNotes, canBury, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
+import { add, fraction } from '../src/music/fraction.ts';
+import { mergeAdapter } from '../src/apps/tunotes/arcade-sharing.ts';
+import { requiredFormats } from '../src/shared/classroom/format-needs.ts';
+import { beatsLabel, boardBeats, boardStatus, buryNotes, canBury, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
 
 const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
 
@@ -126,4 +128,39 @@ test('burying the last notes starts the board again with an opening pair', () =>
   const result = buryNotes([0,0,0, 0,3,3, 0,0,0], restRanks, 4, [4, 5], () => 0)!;
   assert.deepEqual(result.cells, openingBoard(() => 0, 3));
   assert.equal(boardStatus(result.cells, result.remaining), 'playing');
+});
+
+test('beats count quarter notes, and only merging keeps them the same', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(rank => beatsLabel(boardBeats([rank]))),
+    ['⅛ beat', '¼ beat', '½ beat', '1 beat', '2 beats', '4 beats', '8 beats']);
+  assert.deepEqual(boardBeats([2, 2, 0]), boardBeats([3, 0, 0]));
+  assert.equal(beatsLabel(boardBeats([5, 4, 3, 1])), '3⅝ beats');
+  const start = [1,1,3, 3,4,4, 0,0,2];
+  assert.deepEqual(boardBeats(slide(start, 'left').cells), boardBeats(start));
+  assert.deepEqual(boardBeats(move(start, 'left', () => 0, 'beats')!.cells), add(boardBeats(start), fraction(1, 8)));
+  const buried = buryNotes(start, restRanks, 4, [2, 3], Math.random, 'beats')!;
+  assert.deepEqual(add(boardBeats(buried.cells), fraction(1)), boardBeats(start), 'a quarter rest costs one beat');
+});
+
+test('the beats goal goes on past a double whole, and two of them stay put', () => {
+  const cells = [7,7,0, 1,0,0, 0,0,0];
+  assert.equal(boardStatus(cells), 'won');
+  assert.equal(boardStatus(cells, restRanks, 'beats'), 'playing');
+  assert.equal(move(cells, 'down'), undefined);
+  assert.deepEqual(move(cells, 'right', () => 0, 'beats')!.cells, [1,7,7, 0,0,1, 0,0,0]);
+  assert.equal(move([6,6,0, 0,0,0, 0,0,0], 'left', () => 0, 'beats')!.cells.filter(Boolean).length, 2, 'a new note still arrives');
+  const full = [7,7,7, 7,7,7, 7,3,3];
+  assert.equal(boardStatus(full, [4], 'beats'), 'playing');
+  assert.equal(boardStatus([7,7,7, 7,3,7, 3,7,7], [4], 'beats'), 'needs-rest');
+  assert.equal(boardStatus([7,7,7, 7,3,7, 3,7,7], [5], 'beats'), 'lost');
+  assert.ok(buryNotes([7,7,7, 7,3,7, 3,7,7], [4], 4, [4, 6], Math.random, 'beats'));
+});
+
+test('links and classes from before the beats goal still open the same game', () => {
+  assert.deepEqual(mergeAdapter.validate({ layout: 4 }), { layout: 4 });
+  assert.deepEqual(requiredFormats({ layout: 4 }), []);
+  assert.deepEqual(mergeAdapter.validate({ layout: 3, goal: 'beats' }), { layout: 3, goal: 'beats' });
+  assert.deepEqual(requiredFormats({ layout: 3, goal: 'beats' }), ['merge-beats-1']);
+  assert.deepEqual(requiredFormats({ goal: 'timed' }, { goal: 'target' }), [], 'Challenge goals are not news');
+  assert.throws(() => mergeAdapter.validate({ layout: 3, goal: 'forever' }));
 });
