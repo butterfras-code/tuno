@@ -53,6 +53,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   const ledger = moveLedger();
   const stash = treatStash();
   bed.node.prepend(stash.node);
+  bed.node.append(stash.music);
 
   function gameDialog(title: string) {
     const dialog = el('dialog', 'arcade-dialog dw-dialog');
@@ -109,7 +110,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   });
   options.append(modes, goals.trigger, restart);
   const rules = el('p', '', 'Need room? Drag two or more notes from anywhere on the board into a hole until they add up to that rest. The notes are buried and their squares are free. Each rest works once per game. You can still use one when the board jams.');
-  const beatRules = el('p', '', 'The number on a tile is its length compared with a whole note. Here a quarter note, 1/4, is 1 beat, and each beat on the board is one treat. New notes add beats. Merging keeps the beats the same. Burying notes loses them. Double wholes do not merge. The game ends when the board is stuck and no rest can help.');
+  const beatRules = el('p', '', 'The number on a tile is its length compared with a whole note. The beats are counted in 4/4, so a quarter note, 1/4, is 1 beat and a whole note is 4. Each beat on the board is one treat. New notes add beats. Merging keeps the beats the same. Burying notes loses them. Double wholes do not merge. The game ends when the board is stuck and no rest can help.');
   const lengthRules = el('p', '', 'The number on a tile is its length compared with a whole note. Each merge doubles it, and the color gets deeper.');
   help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes tie together and become the next longer note.'), ladder,
     lengthRules, beatRules, rules);
@@ -144,8 +145,9 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     const over = status === 'won' || status === 'lost';
     node.classList.toggle('dw-filling', opened !== undefined);
     node.classList.toggle('dw-beats', beats);
-    stash.node.hidden = !beats;
-    if (beats) stash.show(total, layout);
+    node.classList.toggle('dw-over', over);
+    stash.node.hidden = stash.music.hidden = !beats;
+    if (beats) stash.show(total, layout, best, over);
     beatRules.hidden = !beats;
     lengthRules.hidden = beats;
     goals.trigger.setAttribute('aria-label', 'Goal: ' + goalChoices.find(item => item.value === goal)!.name);
@@ -159,7 +161,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     if (beats && status === 'playing') {
       // The tiles show fractions of a whole note, so say what a beat is here.
       heading.replaceChildren(valueChip(4), ' = 1 beat');
-      heading.setAttribute('aria-label', 'A quarter note, 1/4, is 1 beat');
+      heading.setAttribute('aria-label', 'A quarter note, 1/4, is 1 beat in 4/4');
     }
     counter.textContent = beats ? 'Best: ' + beatsText(best) : moves + (moves === 1 ? ' move' : ' moves');
     if (beats && over) ledger.result(best, total);

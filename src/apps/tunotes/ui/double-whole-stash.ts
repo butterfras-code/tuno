@@ -1,7 +1,7 @@
 import { el } from '../../../shared/ui/components.ts';
 import { treat } from '../../../official/ui/tuner-art.ts';
 import type { Fraction } from '../../../music/fraction.ts';
-import { beatsLabel, type BoardLayout } from '../engine/double-whole.ts';
+import { asMusic, beatsLabel, type BoardLayout } from '../engine/double-whole.ts';
 
 /** Room for nearly every game: totals rarely pass 30 beats on the small board or 72 on the large one. */
 const rooms = { 3: { across: 3, down: 11 }, 4: { across: 4, down: 18 } } as const;
@@ -32,6 +32,8 @@ export function treatStash() {
   const pit = el('span', 'dw-pit');
   const score = el('strong', 'dw-score');
   node.append(pit, score);
+  /** The same total as measures and playing time. Small screens have room for it only when the game is over. */
+  const music = el('p', 'dw-music');
   let shape: { layout: BoardLayout; heaps: { spots: SVGUseElement[]; each: number }[] } | undefined;
   function build(layout: BoardLayout) {
     const { across, down } = rooms[layout];
@@ -45,8 +47,8 @@ export function treatStash() {
     return shape.heaps;
   }
   return {
-    node,
-    show(beats: Fraction, layout: BoardLayout) {
+    node, music,
+    show(beats: Fraction, layout: BoardLayout, best: Fraction, over: boolean) {
       const heaps = shape?.layout === layout ? shape.heaps : build(layout);
       for (const { spots, each } of heaps) spots.forEach((spot, i) => {
         const part = Math.min(1, Math.max(0, beats[0] / beats[1] / each - i));
@@ -54,6 +56,8 @@ export function treatStash() {
         spot.style.clipPath = part < 1 ? 'inset(0 ' + (1 - part) * 100 + '% 0 0)' : '';
       });
       score.textContent = beatsLabel(beats);
+      const { measures, time } = asMusic(over ? best : beats);
+      music.replaceChildren(el('strong', '', (over ? 'Your best: ' : '') + measures), ' ', el('span', '', time));
       node.setAttribute('aria-label', 'Beat treats: ' + beatsLabel(beats) + ' on the board');
     },
   };

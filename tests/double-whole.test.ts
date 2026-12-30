@@ -3,7 +3,7 @@ import test from 'node:test';
 import { add, fraction } from '../src/music/fraction.ts';
 import { mergeAdapter } from '../src/apps/tunotes/arcade-sharing.ts';
 import { requiredFormats } from '../src/shared/classroom/format-needs.ts';
-import { beatsLabel, boardBeats, boardStatus, buryNotes, canBury, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
+import { asMusic, beatsLabel, boardBeats, boardStatus, buryNotes, canBury, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
 
 const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
 
@@ -154,6 +154,19 @@ test('the beats goal goes on past a double whole, and two of them stay put', () 
   assert.equal(boardStatus([7,7,7, 7,3,7, 3,7,7], [4], 'beats'), 'needs-rest');
   assert.equal(boardStatus([7,7,7, 7,3,7, 3,7,7], [5], 'beats'), 'lost');
   assert.ok(buryNotes([7,7,7, 7,3,7, 3,7,7], [4], 4, [4, 6], Math.random, 'beats'));
+});
+
+test('a total reads as measures of 4/4 and playing time', () => {
+  const read = (top: number, bottom = 1) => Object.values(asMusic(fraction(top, bottom)));
+  assert.deepEqual(read(200), ['50 measures of 4/4', 'About 2 minutes 30 seconds of music at 80 BPM']);
+  assert.deepEqual(read(1, 4), ['Not a full measure of 4/4 yet', 'Less than a second of music at 80 BPM']);
+  assert.deepEqual(read(7, 2), ['Not a full measure of 4/4 yet', 'About 3 seconds of music at 80 BPM']);
+  assert.deepEqual(read(4), ['1 measure of 4/4', 'About 3 seconds of music at 80 BPM']);
+  assert.deepEqual(read(39, 8), ['1 measure of 4/4 and ⅞ beat', 'About 4 seconds of music at 80 BPM']);
+  assert.deepEqual(read(29, 2), ['3 measures of 4/4 and 2½ beats', 'About 11 seconds of music at 80 BPM']);
+  assert.deepEqual(read(3, 2)[1], 'About 1 second of music at 80 BPM');
+  assert.deepEqual([79, 80, 84, 88].map(beats => read(beats)[1]!.split(' of ')[0]),
+    ['About 59 seconds', 'About 1 minute', 'About 1 minute 5 seconds', 'About 1 minute 5 seconds']);
 });
 
 test('links and classes from before the beats goal still open the same game', () => {

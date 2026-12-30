@@ -54,8 +54,9 @@ The second goal, on both boards. There is only so much room for treats, and each
 
 - **The score is what is on the board now.** Merging never changes it, new notes raise it and burying notes in a rest lowers it. Buried notes are not banked or paid back. That makes a rest a choice between room and total.
 - **Best total.** The total can fall, so the game also shows the best total reached and gives that as the result.
-- **Beats, spelled out.** The heading over the board reads `1/4 = 1 beat`, with 1/4 in the quarter's color. How to play lists the beats under each note. This game counts quarter notes as beats. It does not claim that every meter does.
-- **Double wholes do not merge.** Two of them stay put and use up room. Longer notes are not useful to these students.
+- **Beats, in 4/4.** The total is counted in 4/4: a quarter note is 1 beat and a whole note is 4. Tiles keep their fractions of a whole note. The heading over the board reads `1/4 = 1 beat`, with 1/4 in the quarter's color, to connect the two. How to play names 4/4 and lists the beats under each note.
+- **The total as music.** A small line turns the beats into measures of 4/4 and playing time at 80 beats per minute, as in “5 measures of 4/4 and 3⅝ beats” and “About 18 seconds of music at 80 BPM”. Times are to the nearest second, or the nearest 5 seconds from a minute on. Wide screens show it under the holes during play. Phones show only the pile and its beats during play, and the line takes the place of the holes when the game ends. At the end it describes the best total.
+- **Double wholes do not merge.** Two of them stay put and use up room. [Longer notes](#longer-notes) are still an open question for the maintainer.
 - **Each rest still works once per game.**
 - **The stash is not a hole to fill.** It is an open pit that breaks the grass, with a round bottom, treats and the score. It holds no rest, never lights up and takes no notes. One treat is one beat, and part of a beat is part of a treat. On phones it is one small pile that shows how full the stash is. Its size is fixed, so the board never moves.
 - **Choosing it.** The Goal button sits beside the board sizes. Links and classes store `goal: 'beats'` only for this goal, so everything made before it still opens the double whole game. Classes use the format name [`merge-beats-1`](../architecture/class-formats.md).
@@ -72,6 +73,21 @@ Rows are 3,000 games, except careful play with rests on 3×3 (2,678) and careful
 
 **The score counts surviving moves.** Every move adds about ⅛ beat whatever the player does, so within one way of playing the best total follows the number of moves almost exactly (correlation 0.86 to 0.998). Good decisions pay by making the game last. That matters most on 3×3, where careful play scores about two and a half times the swiping pattern. On 4×4 it scores about 1.4 times. Every simulated player did better with rests than without, so using all four is right, and the real choices are when and which notes. A 4×4 game is long: careful play took about 490 moves.
 
+### Longer notes
+
+With double wholes left unmerged, a board full of them is 72 beats on 3×3 and 128 on 4×4, so a total such as 200 beats cannot happen. The next real note values are the longa (4 wholes, 16 beats) and the maxima (8 wholes, 32 beats). Both are rare and historical. The app does not have them, and adding either needs the maintainer's decision.
+
+Simulated totals with rests, as the median best in beats and the median number of moves:
+
+| Longest note | 3×3, one pattern | 3×3, careful | 4×4, one pattern | 4×4, careful | 4×4, careful, highest |
+| --- | --- | --- | --- | --- | --- |
+| Double whole (now) | 9½, 117 moves | 24, 223 moves | 41⅜, 350 moves | 61, 497 moves | 75 |
+| Longa | 9⅜, 117 moves | 30½, 273 moves | 52, 426 moves | 94, 736 moves | 115⅜ |
+| Maxima | 9⅜, 116 moves | 30½, 272 moves | 54¾, 449 moves | 137¾, 1,057 moves | 183¾ |
+| No limit | 9⅜, 116 moves | 30½, 272 moves | 53¾, 443 moves | 253, 1,889 moves | 482½ |
+
+Rows are 2,000 games, except careful play on 4×4 (536, 382, 270 and 160). “One pattern” buries notes at random. No game reached 200 beats with real note values. Longer notes leave a weaker player's 3×3 total unchanged and mostly make a strong player's 4×4 game longer.
+
 ## Layout
 
 On wide screens the arrows and How to play sit under the board they control. The holes and the ledger stack to the right. On phones the ledger is one line above the board and the holes are one row below it. Opening a hole widens it across the row. The board never moves or changes size during play.
@@ -80,7 +96,8 @@ On wide screens the arrows and How to play sit under the board they control. The
 
 - Do the numbers help students read notes, or let them match numbers instead? Watch for this in class. The maintainer decided against a teacher setting to hide them for now.
 - Do students find the holes without being told?
+- Should Beat treats stop at the double whole, or add the longa or maxima?
 
 ## Checks
 
-The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends, both goals, the stash and a still board. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule jammed boards, which are compared with trying every group of notes, beats and older links.
+The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends, both goals, the stash, the total as music and a still board. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule, jammed boards (compared with trying every group of notes), beats, measures and playing time, and older links.

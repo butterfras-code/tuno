@@ -32,6 +32,25 @@ export function beatsText([top, bottom]: Fraction) {
 /** “½ beat”, “1 beat”, “6½ beats”. */
 export const beatsLabel = (beats: Fraction) => beatsText(beats) + (compare(beats, fraction(1)) > 0 || !beats[0] ? ' beats' : ' beat');
 
+const count = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's');
+/** Playing time is for a sense of scale, so it is rounded: to a second, then to five seconds from a minute on. */
+function playingTime(seconds: number) {
+  if (seconds < 1) return 'Less than a second';
+  const near = seconds < 59.5 ? Math.round(seconds) : Math.round(seconds / 5) * 5;
+  const minutes = Math.floor(near / 60), rest = near % 60;
+  return 'About ' + [...(minutes ? [count(minutes, 'minute')] : []), ...(rest ? [count(rest, 'second')] : [])].join(' ');
+}
+export const musicTempo = 80;
+/** What a total means as music in 4/4, where a quarter is one beat: “3 measures of 4/4 and 2½ beats”. */
+export function asMusic(beats: Fraction) {
+  const measures = Math.floor(beats[0] / beats[1] / 4), extra = add(beats, fraction(-4 * measures));
+  return {
+    measures: !measures ? 'Not a full measure of 4/4 yet'
+      : count(measures, 'measure') + ' of 4/4' + (extra[0] ? ' and ' + beatsLabel(extra) : ''),
+    time: playingTime(beats[0] / beats[1] * 60 / musicTempo) + ' of music at ' + musicTempo + ' BPM',
+  };
+}
+
 export const directions = ['left', 'up', 'down', 'right'] as const;
 export type Direction = typeof directions[number];
 

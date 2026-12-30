@@ -294,18 +294,18 @@ try {
       assert.equal(await ledger.textContent(), '1/4 + 1/4 = 1/2 Two quarters fill a half rest.');
       assert.deepEqual(await place(), wide, id + ': 4×4 board stays in place');
       // The beats goal: a score that grows with new notes, falls when notes are buried and never moves the board.
-      const chooseGoal = async (from, to) => {
+      const chooseGoal = async (from, to, playing = true) => {
         await poke(page.getByRole('button', { name: 'Goal: ' + from, exact: true }));
         const choices = page.getByRole('dialog', { name: 'Choose a goal' });
         await reviewScreenshot(page, { path: out + '/' + id + '-goal.png' });
         await poke(choices.getByRole('button', { name: new RegExp('^' + to) }));
-        await poke(page.getByRole('dialog', { name: 'Change goal?' }).getByRole('button', { name: 'Change goal', exact: true }));
+        if (playing) await poke(page.getByRole('dialog', { name: 'Change goal?' }).getByRole('button', { name: 'Change goal', exact: true }));
       };
       await chooseGoal('Double whole', 'Beat treats');
       const score = page.locator('.dw-score');
       const stash = page.locator('.dw-stash');
       const treats = () => page.locator('.dw-pit > svg').first().locator('.dw-treat-in').count();
-      await page.getByRole('heading', { name: 'A quarter note, 1/4, is 1 beat' }).waitFor();
+      await page.getByRole('heading', { name: 'A quarter note, 1/4, is 1 beat in 4/4' }).waitFor();
       assert.equal(await score.textContent(), '¼ beat');
       assert.equal(await treats(), 1);
       assert.deepEqual(await place(), wide, id + ': the goal does not move the board');
@@ -315,6 +315,9 @@ try {
       assert.equal(await counter.textContent(), 'Best: 9¼');
       assert.equal(await treats(), 10, id + ': a treat for each beat, and part of one for the rest');
       assert.deepEqual(await place(), wide, id + ': the pile grows without moving the board');
+      const music = page.locator('.dw-music');
+      assert.equal(await music.textContent(), '2 measures of 4/4 and 1¼ beats About 7 seconds of music at 80 BPM');
+      assert.equal(await music.isVisible(), viewport.width > 680 && viewport.height > 450, id + ': the music line shows where there is room');
       const [stashBox, holeBox, scoreBox, padBox] = await Promise.all([stash, page.locator('.dw-hole').first(), score, page.locator('.dw-pad')].map(part => part.boundingBox()));
       assert.ok(stashBox.x + stashBox.width <= holeBox.x + 1 && scoreBox.x + scoreBox.width <= holeBox.x + 6, id + ': the stash is left of the holes');
       assert.ok(padBox.y + padBox.height <= viewport.height && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': fits with the stash');
@@ -327,7 +330,47 @@ try {
       assert.equal(await counter.textContent(), 'Best: 9¼');
       assert.equal(await treats(), 8);
       assert.deepEqual(await place(), wide, id + ': the pile shrinks without moving the board');
-      await chooseGoal('Beat treats', 'Double whole');
+      // Play to the end, burying whatever fits. The end screen has room for the music line at every size.
+      const names = ['', '32nd', '16th', 'Eighth', 'Quarter', 'Half', 'Whole', 'Double whole'];
+      const heading = page.locator('.dw-feedback h2');
+      for (let turn = 0; turn < 40 && await heading.textContent() !== 'No room left'; turn++) {
+        // Slide without waiting between moves until the board is stuck.
+        await page.evaluate(() => {
+          const slide = key => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+          for (let i = 0; i < 400 && document.querySelector('.dw-pad [aria-label="Slide up"]:not(:disabled)'); i++) slide('Arrow' + ['Left','Down','Right','Down','Up'][i % 9 === 8 ? 4 : i % 4]);
+        });
+        if (await heading.textContent() !== 'Stuck? Fill a rest') continue;
+        const ranks = await page.locator('.dw-cell').evaluateAll((cells, names) => cells.map(cell => names.indexOf(cell.ariaLabel.split(', ').pop())), names);
+        for (const rest of await page.locator('.dw-hole:not(:disabled)').evaluateAll(holes => holes.map(hole => Number(hole.dataset.rest)))) {
+          let left = 2 ** rest;
+          const notes = ranks.map((rank, i) => ({ rank, i })).filter(({ rank }) => rank > 0 && rank < rest).sort((a, b) => b.rank - a.rank)
+            .filter(({ rank }) => 2 ** rank <= left && (left -= 2 ** rank, true));
+          if (left) continue;
+          await poke(page.locator('.dw-hole[data-rest="' + rest + '"]'));
+          for (const { i } of notes) await poke(page.locator('.dw-cell').nth(i).getByRole('button'));
+          break;
+        }
+      }
+      assert.equal(await heading.textContent(), 'No room left');
+      await settleTiles();
+      assert.equal(await music.isVisible(), true, id + ': the music line at the end');
+      assert.match(await music.textContent(), /^Your best: \d+ measures? of 4\/4.* About .* of music at 80 BPM$/);
+      await reviewScreenshot(page, { path: out + '/' + id + '-beats-end.png' });
+      // The longest wording a full 4×4 board could need must fit as well, clear of the pile's label.
+      await music.evaluate(line => {
+        line.querySelector('strong').textContent = 'Your best: 31 measures of 4/4 and 3⅞ beats';
+        line.querySelector('span').textContent = 'About 1 minute 35 seconds of music at 80 BPM';
+      });
+      await score.evaluate(node => { node.textContent = '127⅞ beats'; });
+      const fit = await music.evaluate(line => {
+        const range = document.createRange(), label = document.createRange(), box = line.closest('.dw-bed').getBoundingClientRect();
+        range.selectNodeContents(line); label.selectNodeContents(document.querySelector('.dw-score'));
+        const text = range.getBoundingClientRect(), beats = label.getBoundingClientRect();
+        return { height: line.scrollHeight - line.clientHeight, width: line.scrollWidth - line.clientWidth, foot: box.bottom - text.bottom, left: beats.left - box.left, gap: beats.bottom <= text.top ? 99 : text.left - beats.right };
+      });
+      assert.ok(fit.height <= 0 && fit.width <= 0 && fit.foot >= 0 && fit.left >= 0 && fit.gap >= 4, id + ': the longest music line fits ' + JSON.stringify(fit));
+      assert.deepEqual(await place(), wide, id + ': the end does not move the board');
+      await chooseGoal('Beat treats', 'Double whole', false);
       assert.equal(await stash.isVisible(), false);
       assert.equal(await counter.textContent(), '0 moves');
     } catch (error) {
