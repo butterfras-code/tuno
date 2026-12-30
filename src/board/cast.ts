@@ -4,7 +4,7 @@ import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, names } from '../shared/brand/names.ts';
 import { intersects } from './geometry.ts';
-import { buddies, buddyName, type Buddy } from '../shared/theme/buddy.ts';
+import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
 import { el, icon, sym } from './ui.ts';
 import { isPlaying, muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
@@ -159,7 +159,9 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       function position(r: Rect) {
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         // Leave the center available for another tap, even on the smallest footprint.
-        const bottom = Math.min(H - 44, r.y + r.h - Math.min(32, r.w * 0.22));
+        // The pair stand higher in their drawing than a buddy on a bed.
+        const lift = isPair(id) ? r.w * 0.25 : Math.min(32, r.w * 0.22);
+        const bottom = Math.min(H - 44, r.y + r.h - lift);
         const inset = r.w < 90 ? 28 : 12;
         const left = clamp(r.x - inset, 0, W - 88);
         move.style.top = resize.style.top = bottom + 'px';
