@@ -9,6 +9,12 @@ import { oldNoteToast } from './double-whole-toast.ts';
 import { boardTie, doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun, type GameAction } from './end-run.ts';
 
+/**
+ * Students mash keys and buttons. Moves are at least `gap` ms apart, and one early press waits its turn, so quick play
+ * loses nothing and mashing cannot pile up. A held key repeats at `repeatGap`. Presses closer than `quick` skip the pause
+ * that shows the tie, and Play again ignores taps meant for the arrows it replaces.
+ */
+const pace = { gap: 70, repeatGap: 140, quick: 350, replay: 700 } as const;
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
 
 export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}) {
@@ -26,6 +32,11 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   let cells = openingBoard(Math.random, layout);
   let moves = 0;
   let best = boardBeats(cells);
+  let movedAt = -Infinity;
+  let pressedAt = -Infinity;
+  let endedAt = -Infinity;
+  /** The one press that came too soon after a move. */
+  let early: number | undefined;
   /** One finger or mouse on the board. It is a swipe until it carries a note. */
   let press: { id: number; x: number; y: number; at: number; index: number; ghost?: HTMLElement } | undefined;
   const node = el('section', 'double-whole');
@@ -45,11 +56,19 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   intro.append(feedback);
   const pad = el('div', 'dw-pad');
   const controls = directions.map(direction => {
-    const control = button(arrows[direction], () => play(direction));
+    const control = button(arrows[direction]);
+    // Moving on the press, not the release, keeps two quick thumbs in step.
+    let pressed = false;
+    control.addEventListener('pointerdown', event => { if (!event.button) { pressed = true; steer(direction); } });
+    control.addEventListener('click', event => {
+      if (!event.detail || !pressed) steer(direction);
+      pressed = false;
+    });
     control.setAttribute('aria-label', 'Slide ' + direction);
     return control;
   });
-  const replay = button('Play again', reset, true);
+  const replay = button('Play again', () => { if (performance.now() - endedAt > pace.replay) reset(); }, true);
+  replay.classList.add('dw-replay');
   const bed = restBed(openRest);
   const ledger = moveLedger();
   const stash = treatStash();
@@ -94,23 +113,23 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   modes.append(...layoutButtons);
   const restart = button('New Game', () => beforeLeave(reset, 'restart'), true);
   restart.classList.add('dw-new-game');
-  const goals = gameDialog('Choose a goal');
-  goals.trigger.textContent = 'Goal';
-  goals.trigger.classList.add('dw-goal-button');
-  const goalChoices = ([
-    ['double-whole', 'Double whole', 'Merge notes until you make one double whole.'],
-    ['beats', 'Beat treats', 'There is only so much room for treats, and each beat is one treat. How many can you fit before the board is stuck?'],
-  ] as const).map(([value, name, about]) => {
-    const choice = button('', () => {
-      goals.dialog.close();
+  // The note to reach, or as many beats as fit. The ledger's opening line says the rest.
+  const goalPill = el('div', 'dw-modes dw-goals');
+  goalPill.setAttribute('role', 'group');
+  goalPill.setAttribute('aria-label', 'Goal');
+  const goalChoices = (['double-whole', 'beats'] as const).map(value => {
+    const choice = button(value === 'beats' ? 'Beats' : '', () => {
       if (value !== goal) beforeLeave(() => { goal = value; reset(); }, 'goal');
     });
-    choice.classList.add('dw-goal-choice');
-    choice.append(el('strong', '', name), el('span', '', about));
-    goals.body.append(choice);
-    return { value, name, choice };
+    if (value !== 'beats') {
+      choice.append(doubleWholeSymbol(7));
+      choice.setAttribute('aria-label', 'Double whole');
+      choice.title = 'Double whole';
+    }
+    goalPill.append(choice);
+    return { value, choice };
   });
-  options.append(modes, goals.trigger, restart, toast.node);
+  options.append(modes, goalPill, restart, toast.node);
   // It must not hide a button someone has reached by keyboard.
   options.addEventListener('focusin', toast.hide);
   const rules = el('p', '', 'Need room? Drag two or more notes from anywhere on the board into a hole until they add up to that rest. The notes are buried and their squares are free. Each rest works once per game. You can still use one when the board jams.');
@@ -120,7 +139,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     lengthRules, beatRules, rules);
   const side = el('div', 'dw-side');
   side.append(bed.node, ledger.node);
-  node.append(options, intro, board, pad, side, help.dialog, goals.dialog, exit.dialog);
+  node.append(options, intro, board, pad, side, help.dialog, exit.dialog);
 
   function noteFace(rank: number, tag: 'span' | 'button' = 'span') {
     const tile = tag === 'button' ? button('') : el('span');
@@ -135,6 +154,8 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   function render() {
     const size = Math.sqrt(cells.length);
     ties?.remove();
+    // The notes may have moved under a finger that has not picked one up yet.
+    if (press && !press.ghost) press.index = -1;
     if (cells.length !== slots.length) {
       slots = cells.map(() => el('div', 'dw-cell'));
       board.replaceChildren(...slots);
@@ -149,13 +170,13 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     const over = status === 'won' || status === 'lost';
     node.classList.toggle('dw-filling', opened !== undefined);
     node.classList.toggle('dw-beats', beats);
+    if (over && replay.hidden) endedAt = performance.now();
     node.classList.toggle('dw-over', over);
     stash.node.hidden = stash.music.hidden = !beats;
     if (beats) stash.show(total, layout, best, over);
     beatRules.hidden = !beats;
     steps.forEach((step, i) => { step.hidden = i + 1 > longestRank(goal); });
     lengthRules.hidden = beats;
-    goals.trigger.setAttribute('aria-label', 'Goal: ' + goalChoices.find(item => item.value === goal)!.name);
     goalChoices.forEach(({ value, choice }) => { choice.setAttribute('aria-pressed', String(value === goal)); });
     bed.update({ available, opened, notes: picked.map(index => cells[index]!), stuck: status === 'needs-rest', over, beats });
     const highest = Math.max(...cells);
@@ -196,6 +217,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   function openRest(rest: RestRank | undefined) {
     if (exit.dialog.open) return;
     const before = opened;
+    dropEarly();
     opened = rest;
     picked = [];
     render();
@@ -214,6 +236,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
       return;
     }
     ledger.buried(result.notes, opened, result.sentence);
+    letGo();
     cells = result.cells;
     available = result.remaining;
     opened = undefined;
@@ -224,10 +247,29 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     board.focus({ preventScroll: true });
   }
 
-  function play(direction: Direction) {
-    if (exit.dialog.open || opened !== undefined) return;
+  function dropEarly() {
+    clearTimeout(early);
+    early = undefined;
+  }
+
+  /** Every way to move comes through here, so no amount of mashing gets ahead of the board. */
+  function steer(direction: Direction, held = false) {
+    const now = performance.now(), since = now - movedAt;
+    if (held && since < pace.repeatGap) return;
+    // Presses that move nothing still count as quick play.
+    const quick = now - pressedAt < pace.quick;
+    pressedAt = now;
+    dropEarly();
+    if (since >= pace.gap) play(direction, quick);
+    else early = window.setTimeout(() => { early = undefined; play(direction, quick); }, pace.gap - since);
+  }
+
+  function play(direction: Direction, quick: boolean) {
+    // A note in the hand belongs to the board as it is now.
+    if (node.querySelector('dialog[open]') || opened !== undefined || press?.ghost) return;
     const next = move(cells, direction, Math.random, goal);
     if (!next) return;
+    movedAt = performance.now();
     const old = slots.map(slot => slot.firstElementChild);
     const before = cells;
     cells = next.cells;
@@ -236,25 +278,26 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     toast.merged(next.merged);
     if (assigned) reportStudentStatus('working', classRound);
     render();
-    animate(old, before, next.travel);
+    animate(old, before, next.travel, quick);
   }
 
   /**
    * A tie pops up across each pair about to merge, then the blocks slide together and become the longer note.
+   * In quick play there is no pause. The tie rides along with the sliding blocks.
    * All of it is drawn over a move that is already finished, so the next move never waits. It clears this one.
    */
-  function animate(old: readonly (Element | null)[], before: readonly number[], travel: readonly { from: number; to: number }[]) {
+  function animate(old: readonly (Element | null)[], before: readonly number[], travel: readonly { from: number; to: number }[], quick: boolean) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pairs = travel.flatMap((step, i) => travel[i + 1]?.to === step.to ? [{ from: step.from, other: travel[i + 1]!.from, to: step.to }] : []);
-    if (still && !pairs.length) return;
-    const hold = pairs.length ? 240 : 0;
-    const slideTime = still ? 0 : 120;
+    if (still && (quick || !pairs.length)) return;
+    const hold = !pairs.length || quick ? 0 : still ? 160 : 110;
+    const slideTime = still ? 0 : quick ? 70 : 85;
     slots.forEach((slot, index) => {
       const merged = pairs.some(pair => pair.to === index);
       slot.firstElementChild?.animate(still ? [{ opacity: 0 }, { opacity: 0 }] : merged
         ? [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1.12, offset: .4 }, { opacity: 1, scale: 1 }]
         : [{ opacity: 0 }, { opacity: 1 }],
-      still ? { duration: hold } : { delay: hold + slideTime - 10, duration: merged ? 190 : 65, fill: 'backwards' });
+      still ? { duration: hold } : { delay: hold + slideTime - 10, duration: merged ? 140 : 50, fill: 'backwards' });
     });
     for (const { from, to } of travel) {
       const tile = old[from];
@@ -282,16 +325,18 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
       layer.append(tie);
       const home = 'translate(' + (end.x - (a.x + b.x) / 2) + 'px,' + (end.y - (a.y + b.y) / 2) + 'px)';
       const total = hold + slideTime;
-      const animation = tie.animate(still ? [{ opacity: 1 }, { opacity: 1 }] : [
-        { opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.1)', offset: 70 / total },
-        { opacity: 1, transform: 'none', offset: 110 / total }, { opacity: 1, transform: 'none', offset: hold / total },
-        { opacity: 0, transform: home + ' scale(.35)' },
+      const animation = tie.animate(still ? [{ opacity: 1 }, { opacity: 1 }] : quick ? [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: home + ' scale(.5)' }] : [
+        { opacity: .4, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.1)', offset: 45 / total },
+        { opacity: 1, transform: 'none', offset: hold / total }, { opacity: 1, transform: home + ' scale(.5)' },
       ], { duration: total });
       animation.onfinish = () => { tie.remove(); if (!layer.childElementCount) layer.remove(); };
     }
   }
 
   function reset() {
+    dropEarly();
+    letGo();
+    movedAt = pressedAt = -Infinity;
     cells = openingBoard(Math.random, layout);
     best = boardBeats(cells);
     moves = 0;
@@ -310,6 +355,9 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
     else leave();
   }
 
+  // Holding Enter on a hole or note would press it many times a second.
+  node.addEventListener('keydown', event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); });
+
   function keydown(event: KeyboardEvent) {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         document.querySelector('dialog[open]') || (document.activeElement !== document.body && !node.contains(document.activeElement))) return;
@@ -325,7 +373,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
       const current = notes.findIndex(note => note === document.activeElement);
       const step = direction === 'left' || direction === 'up' ? -1 : 1;
       notes[current < 0 ? 0 : (current + step + notes.length) % notes.length]?.focus();
-    } else play(direction);
+    } else steer(direction, event.repeat);
   }
   document.addEventListener('keydown', keydown);
 
@@ -385,7 +433,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
       return;
     }
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
-    play(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    steer(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
   });
   // Pointer taps are handled on release. Keyboard and assistive activation use click.
   board.addEventListener('click', event => {
@@ -394,5 +442,5 @@ export function doubleWholeView(assigned?: {layout: BoardLayout; goal?: 'beats'}
   });
   ledger.goal(goal);
   render();
-  return { node, capture: () => goal === 'beats' ? {layout, goal} : {layout}, beforeLeave, dispose() { document.removeEventListener('keydown', keydown); toast.hide(); exit.dismiss(); } };
+  return { node, capture: () => goal === 'beats' ? {layout, goal} : {layout}, beforeLeave, dispose() { document.removeEventListener('keydown', keydown); dropEarly(); toast.hide(); exit.dismiss(); } };
 }

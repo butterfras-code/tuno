@@ -67,6 +67,14 @@ try {
     try {
       await page.addInitScript(theme => {
         Math.random = () => 0;
+        // The game paces moves by this clock. Skipping ahead at each look lets the check play long games at once.
+        const clock = performance.now.bind(performance);
+        let skipped = 0;
+        window.realPace = false;
+        performance.now = () => clock() + (window.realPace ? skipped : skipped += 1000);
+        window.errors = [];
+        addEventListener('error', event => window.errors.push(event.message));
+        addEventListener('unhandledrejection', event => window.errors.push(String(event.reason)));
         localStorage.setItem('tuno.theme.v1', theme);
       }, id === 'phone' || id === 'chromebook' ? 'default' : 'fireside');
       await page.goto(new URL('/arcade/', host.url).href);
@@ -98,15 +106,20 @@ try {
         // Firefox can report a 48 CSS pixel target as 47.99997 at fractional positions.
         assert.ok(box && box.height >= 44 - 0.001 && box.y >= 0 && box.y + box.height <= viewport.height, id + ': first-screen control ' + await control.textContent());
       }
-      const [box4, box3, boxNew] = await Promise.all([pill4.boundingBox(), pill3.boundingBox(), newGame.boundingBox()]);
-      assert.ok(box4 && box3 && boxNew, id + ': option row boxes');
+      const goalPill = page.getByRole('group', { name: 'Goal', exact: true });
+      assert.deepEqual(await goalPill.getByRole('button').evaluateAll(choices => choices.map(choice => [choice.ariaLabel ?? choice.textContent, choice.ariaPressed])), [['Double whole', 'true'], ['Beats', 'false']]);
+      const [box4, box3, boxGoal, boxNew] = await Promise.all([pill4, pill3, goalPill, newGame].map(part => part.boundingBox()));
+      assert.ok(await page.locator('.dw-options button').evaluateAll(choices => choices.every(choice => choice.scrollWidth <= choice.clientWidth && choice.offsetWidth >= 36)), id + ': the option labels fit');
+      assert.ok(box4 && box3 && boxGoal && boxNew, id + ': option row boxes');
       const centerY = box => box.y + box.height / 2;
       assert.ok(
         Math.abs(centerY(box4) - centerY(box3)) <= 6 &&
         Math.abs(centerY(box3) - centerY(boxNew)) <= 6 &&
         box4.x + box4.width <= box3.x + 1 &&
-        box3.x + box3.width <= boxNew.x + 1,
-        id + ': 4×4, 3×3, and New Game share a single row'
+        Math.abs(centerY(boxGoal) - centerY(boxNew)) <= 6 &&
+        box3.x + box3.width <= boxGoal.x + 1 &&
+        boxGoal.x + boxGoal.width <= boxNew.x + 1,
+        id + ': 4×4, 3×3, the goal and New Game share a single row'
       );
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ': no horizontal overflow on opening');
       const board = await page.locator('.dw-board').boundingBox();
@@ -289,7 +302,19 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await settleTiles();
       await reviewScreenshot(page, { path: out + '/' + id + '-board.png' });
-      for (let i = 8; i < 77; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      const kept = await page.evaluate(() => {
+        for (let i = 8; i < 77; i++) {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Arrow' + ['Left','Down','Right','Down'][i % 4], bubbles: true, cancelable: true }));
+          const replay = document.querySelector('.dw-replay');
+          if (replay.hidden) continue;
+          // Play again lands where the arrows were. A tap still on its way to an arrow must not wipe out the win.
+          window.realPace = true;
+          replay.click();
+          window.realPace = false;
+          return document.querySelector('.dw-feedback h2').textContent;
+        }
+      });
+      assert.equal(kept, 'You made a double whole!', id + ': the last taps on the arrows do not start a new game');
       await page.getByRole('heading', { name: 'You made a double whole!' }).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Slide up' }).count(), 0);
       assert.equal(await newGame.isVisible(), true);
@@ -322,14 +347,13 @@ try {
       assert.equal(await ledger.textContent(), '1/4 + 1/4 = 1/2 Two quarters fill a half rest.');
       assert.deepEqual(await place(), wide, id + ': 4×4 board stays in place');
       // The beats goal: a score that grows with new notes, falls when notes are buried and never moves the board.
-      const chooseGoal = async (from, to, playing = true) => {
-        await poke(page.getByRole('button', { name: 'Goal: ' + from, exact: true }));
-        const choices = page.getByRole('dialog', { name: 'Choose a goal' });
-        await reviewScreenshot(page, { path: out + '/' + id + '-goal.png' });
-        await poke(choices.getByRole('button', { name: new RegExp('^' + to) }));
-        if (playing) await poke(page.getByRole('dialog', { name: 'Change goal?' }).getByRole('button', { name: 'Change goal', exact: true }));
+      const chooseGoal = async to => {
+        const choice = goalPill.getByRole('button', { name: to, exact: true });
+        await poke(choice);
+        await poke(page.getByRole('dialog', { name: 'Change goal?' }).getByRole('button', { name: 'Change goal', exact: true }));
+        assert.equal(await choice.getAttribute('aria-pressed'), 'true');
       };
-      await chooseGoal('Double whole', 'Beat treats');
+      await chooseGoal('Beats');
       const score = page.locator('.dw-score');
       const stash = page.locator('.dw-stash');
       const treats = () => page.locator('.dw-pit > svg').first().locator('.dw-treat-in').count();
@@ -361,6 +385,93 @@ try {
       // Play to the end, burying whatever fits. The end screen has room for the music line at every size.
       const names = ['', '32nd', '16th', 'Eighth', 'Quarter', 'Half', 'Whole', 'Double whole'];
       const heading = page.locator('.dw-feedback h2');
+      const onBoard = () => page.locator('.dw-cell').evaluateAll((cells, names) => cells.map(cell => Math.max(0, names.indexOf(cell.ariaLabel.split(', ').pop()))), [...names, 'Longa', 'Maxima']);
+      /** The game at its real pace: quick play loses no moves, and mashing everything at once breaks nothing. */
+      const mash = async () => {
+        await poke(newGame);
+        await poke(page.getByRole('button', { name: 'Start new game', exact: true }));
+        const start = await onBoard();
+        // Forty presses in one instant are one move now and one that waits.
+        await page.evaluate(() => {
+          window.realPace = true;
+          window.slide = (key, repeat = false) => document.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }));
+          for (let i = 0; i < 40; i++) window.slide(i % 2 ? 'ArrowDown' : 'ArrowLeft');
+        });
+        await page.waitForTimeout(200);
+        let expected = ['left', 'down'].reduce((cells, way) => move(cells, way, () => 0, 'beats')?.cells ?? cells, start);
+        assert.deepEqual(await onBoard(), expected, id + ': forty presses at once make two moves');
+        // About eleven presses a second, faster than the tie's pause. Every one counts, and none waits for a picture.
+        const ways = Array.from({ length: 20 }, (_, i) => ['left', 'down', 'right', 'down'][i % 4]);
+        const holds = await page.evaluate(async ways => {
+          const holds = [];
+          for (const way of ways) {
+            window.slide('Arrow' + way[0].toUpperCase() + way.slice(1));
+            holds.push(...document.querySelector('.dw-board').getAnimations({ subtree: true }).filter(({ effect }) => effect.target.matches('.dw-travel')).map(({ effect }) => effect.getTiming().delay));
+            await new Promise(done => setTimeout(done, 90));
+          }
+          return holds;
+        }, ways);
+        expected = ways.reduce((cells, way) => move(cells, way, () => 0, 'beats')?.cells ?? cells, expected);
+        assert.deepEqual(await onBoard(), expected, id + ': quick play loses no moves');
+        assert.ok(holds.every(delay => delay < 80) && (holds.length || id === 'narrow'), id + ': quick play does not pause for the tie ' + holds);
+        // The board holds still while a note is in the hand, so the note that lands is the one that was picked up.
+        const note = await page.locator('.dw-cell > .dw-tile').first().boundingBox(), edge = await page.locator('.dw-board').boundingBox();
+        await page.mouse.move(note.x + note.width / 2, note.y + note.height / 2);
+        await page.mouse.down();
+        await page.waitForTimeout(200);
+        await page.mouse.move(note.x + note.width / 2, edge.y - 6, { steps: 2 });
+        assert.equal(await page.locator('.dw-ghost').count(), 1);
+        await page.evaluate(() => { for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft']) window.slide(key); });
+        await page.waitForTimeout(100);
+        assert.deepEqual(await onBoard(), expected, id + ': the board waits while a note is carried');
+        await page.mouse.move(note.x + note.width / 2, note.y + note.height / 2);
+        await page.mouse.up();
+        // Now everything together: keys, a held Enter, buttons, and drags that end anywhere.
+        const area = await page.locator('.double-whole').boundingBox();
+        const keys = page.evaluate(async () => {
+          let seed = 5;
+          const random = n => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % 997 % n;
+          Math.random = () => random(997) / 997;
+          for (let i = 0; i < 260; i++) {
+            const active = document.activeElement;
+            const keys = ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'Escape'];
+            if (random(5)) for (let k = random(4); k >= 0; k--) window.slide(keys[random(5)], !random(3));
+            else if (random(3)) active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }));
+            else { const all = [...document.querySelectorAll('.double-whole button')].filter(item => item.checkVisibility() && !item.disabled); all[random(all.length)]?.click(); }
+            await new Promise(done => setTimeout(done, random(12)));
+          }
+        });
+        const drags = (async () => {
+          for (let i = 0; i < 14; i++) {
+            const spot = n => [area.x + area.width * ((n * 37 + 11) % 97 / 97), Math.min(viewport.height - 2, area.y + area.height * ((n * 53 + 29) % 89 / 89))];
+            await page.mouse.move(...spot(i));
+            await page.mouse.down();
+            if (i % 3 === 0) await page.waitForTimeout(190);
+            await page.mouse.move(...spot(i + 5), { steps: 3 });
+            await page.mouse.up();
+          }
+        })();
+        await Promise.all([keys, drags]);
+        // Whatever it left open closes, and an ordinary game follows.
+        for (let i = 0; i < 3 && await page.locator('dialog[open]').count(); i++) await page.keyboard.press('Escape');
+        if (await putBack.isVisible()) await poke(putBack);
+        await page.waitForTimeout(150);
+        await settleTiles();
+        assert.deepEqual(await page.evaluate(() => window.errors), [], id + ': mashing throws nothing');
+        assert.equal(await page.locator('.dw-ghost, .dw-tie, .dw-travel').count(), 0, id + ': mashing leaves nothing behind');
+        const cells = await onBoard();
+        assert.ok([9, 16].includes(cells.length) && cells.some(Boolean));
+        assert.deepEqual(await page.locator('.dw-cell').evaluateAll(squares => squares.map(square => [...square.children].map(tile => Number(tile.dataset.rank)))), cells.map(rank => rank ? [rank] : []), id + ': one tile for each note');
+        await page.evaluate(() => { window.realPace = false; Math.random = () => 0; });
+        if (await goalPill.getByRole('button', { name: 'Beats', exact: true }).getAttribute('aria-pressed') !== 'true') {
+          await poke(goalPill.getByRole('button', { name: 'Beats', exact: true }));
+          if (await page.locator('dialog[open]').count()) await poke(page.getByRole('button', { name: 'Change goal', exact: true }));
+        }
+        await poke(newGame);
+        if (await page.locator('dialog[open]').count()) await poke(page.getByRole('button', { name: 'Start new game', exact: true }));
+        await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })));
+        assert.equal(await page.locator('.dw-tie').count(), 1, id + ': play goes on as before');
+      };
       for (let turn = 0; turn < 40 && await heading.textContent() !== 'No room left'; turn++) {
         // Slide without waiting between moves until the board is stuck.
         await page.evaluate(() => {
@@ -466,7 +577,8 @@ try {
       assert.deepEqual(long.map(tile => tile.color), longPalette, id + ': the same colors in every theme');
       await reviewScreenshot(page, { path: out + '/' + id + '-beats-help.png' });
       await dialog.getByRole('button', { name: 'Close' }).click();
-      await chooseGoal('Beat treats', 'Double whole');
+      await mash();
+      await chooseGoal('Double whole');
       assert.equal(await stash.isVisible(), false);
       assert.equal(await counter.textContent(), '0 moves');
     } catch (error) {

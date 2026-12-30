@@ -82,7 +82,7 @@ export const mergeAdapter: ActivityAdapter<MergeSettings> = {
     const raw = record(value,['layout','goal']);
     return {layout:number(raw.layout,3,4) as 3 | 4, ...(raw.goal === undefined ? {} : {goal:choice(raw.goal,['beats'] as const)})};
   },
-  describe: s => `${brandNames.merge} · ` + s.layout + '×' + s.layout + (s.goal ? ' · Beat treats' : ''),
+  describe: s => `${brandNames.merge} · ` + s.layout + '×' + s.layout + (s.goal ? ' · Beats' : ''),
 };
 export interface SweeperSettings { size: 'Small' | 'Medium' | 'Large'; difficulty: 'Easy' | 'Normal' | 'Hard'; key: boolean }
 export const sweeperAdapter: ActivityAdapter<SweeperSettings> = {

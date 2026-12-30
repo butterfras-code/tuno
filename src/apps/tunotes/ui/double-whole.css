@@ -8,8 +8,6 @@
   align-items: start;
   margin: 8px auto 16px;
 }
-/* The goal sits between the board sizes and New Game. */
-.dw-goal-button { flex: 0 0 auto; min-height: 48px; padding: 8px 14px; justify-content: center; border-radius: var(--radius-control); }
 .dw-options { position: relative; grid-area: options; align-self: center; display: flex; align-items: stretch; gap: 8px; min-width: 0; }
 .dw-modes { display: grid; flex: 1 1 0; min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 14px; background: var(--color-tint); }
 .dw-modes .control { min-width: 0; min-height: 48px; justify-content: center; padding: 6px 12px; border: 0; border-radius: 11px; background: transparent; color: var(--color-ink); white-space: nowrap; }
@@ -19,6 +17,9 @@
   color: var(--color-ink);
   box-shadow: 0 1px 4px var(--color-shadow);
 }
+.dw-goals { flex: none; grid-template-columns: auto auto; }
+.double-whole .dw-goals .control { padding: 6px 9px; }
+.double-whole .dw-goals svg { width: 32px; height: 32px; }
 .dw-new-game { flex: 0 0 auto; min-height: 48px; padding: 8px 18px; justify-content: center; white-space: nowrap; border-radius: var(--radius-control); }
 .dw-new-game:hover:not(:disabled) { background: var(--color-accent-hover); border-color: transparent; }
 .dw-intro { grid-area: intro; }
@@ -95,6 +96,12 @@
 .dw-example .dw-value { font-size: 15px; padding-bottom: 5px; }
 .dw-example[data-rank="9"] { padding: 3px 0 2px; box-sizing: border-box; }
 .dw-ladder [data-reached] .dw-example { outline: 2px solid var(--color-teal); outline-offset: 1px; }
+/* Arrows take quick taps from two thumbs without zooming, scrolling or selecting. */
+.dw-pad .control { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dw-hole, .dw-options .control { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+/* It fades in where the arrows were, because it ignores the last taps meant for them. */
+.dw-replay { animation: dw-replay .7s ease-in; }
+@keyframes dw-replay { from { opacity: .15; } }
 .dw-pad .control--primary { flex: none; max-width: none; padding: 8px 22px; font-size: inherit; }
 body:has(.double-whole) .theme-garland { display: none; }
 
@@ -155,7 +162,7 @@ body:has(.double-whole) .theme-garland { display: none; }
 .dw-bed-say { margin: 0; min-height: 46px; padding: 3px 12px 7px; font-size: 14px; line-height: 1.25; }
 
 /*
- * Beat treats: an open pit of treats beside the holes. It only shows the score, so it breaks the grass, has a round
+ * The beats goal: an open pit of treats beside the holes. It only shows the score, so it breaks the grass, has a round
  * bottom and holds no rest. Its size is fixed. Only the treats in it change.
  */
 .dw-stash { position: absolute; left: 12px; top: 26px; z-index: 1; width: 92px; display: grid; justify-items: center; gap: 5px; cursor: default; }
@@ -180,9 +187,6 @@ body:has(.double-whole) .theme-garland { display: none; }
 .dw-beats .dw-trench { width: calc(100% * var(--share)); }
 .dw-beats .dw-hole[data-rest="3"] .dw-trench > svg { left: 50%; right: auto; translate: -50%; }
 .double-whole h2 .dw-chip { font-size: .85em; }
-.dw-goal-choice { display: grid; gap: 4px; width: 100%; margin: 8px 0; padding: 12px 14px; text-align: left; justify-items: start; }
-.dw-goal-choice strong { font: 800 18px var(--font-heading); }
-.dw-goal-choice[aria-pressed="true"] { outline: 3px solid var(--color-accent); }
 .dw-ladder-beats { display: none; font-weight: 400; }
 .dw-beats .dw-ladder-beats { display: block; }
 
@@ -243,6 +247,7 @@ button.dw-tile:focus-visible { outline: 4px solid var(--color-accent); outline-o
   .double-whole .dw-entry:not(:only-child) > svg { height: 20px; padding: 0 4px; }
 }
 @media (max-width: 680px) {
+  .dw-modes .control { padding: 6px 4px; }
   #home:has(.double-whole) { padding-block: 8px; }
   #home:has(.double-whole) > .app-header { margin-bottom: 4px; }
   #home:has(.double-whole) .app-header .wordmark { font-size: clamp(22px, 6.8vw, 30px); }
@@ -261,16 +266,20 @@ button.dw-tile:focus-visible { outline: 4px solid var(--color-accent); outline-o
   .dw-board { width: min(100%, calc(100svh - 396px)); }
 }
 @media (max-width: 385px) {
+  .dw-options { gap: 5px; }
+  .double-whole .dw-goals .control { padding: 6px; }
+  .dw-new-game { padding: 8px 12px; }
   .dw-beats.dw-over .dw-music { padding-top: 5px; font-size: 12px; line-height: 1.12; }
 }
 @media (max-width: 350px) {
-  .dw-modes .control { padding: 6px 5px; font-size: 15px; }
-  .dw-goal-button { padding: 8px 9px; font-size: 15px; }
+  .dw-modes .control { font-size: 15px; }
+  .double-whole .dw-goals svg { width: 27px; }
+  .double-whole .dw-goals .control { padding: 6px 5px; }
   .dw-toast-note { display: none; }
   .dw-entry { gap: 6px; }
   .dw-sentence { font-size: 12px; }
   .dw-toast-card { padding-left: 10px; }
-  .dw-new-game { padding: 8px 14px; font-size: 15px; }
+  .dw-new-game { padding: 8px; font-size: 15px; }
 }
 @media (min-width: 681px) and (max-height: 450px) {
   #home:has(.double-whole) { padding-block-start: 6px; }

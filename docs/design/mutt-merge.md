@@ -14,7 +14,7 @@ Two matching notes merge into the note twice as long. Color, number and notation
 | Longa | 4 | `#2c0a44` violet, coral rim | coral |
 | Maxima | 8 | `#05040f` black, two ice rims | ice |
 
-The longa and maxima appear only in [Beat treats](#beat-treats).
+The longa and maxima appear only in [Beats](#beats).
 
 ## Tiles
 
@@ -22,11 +22,21 @@ The longa and maxima appear only in [Beat treats](#beat-treats).
 - **Muted, not dull.** The maintainer asked for quieter colors than the first, vivid set. The original tiles looked washed out because paper covered them, not because the colors were soft.
 - **One color per note in all four themes.** Only the tile edge follows the theme.
 - **No paper on tiles.** Do not mark tile symbols `data-music`: [music.css](../../src/shared/theme/music.css) puts paper behind marked notation. The ledger's notation does sit on paper.
-- **Values are fractions of a whole note.** They match the American note names and hold in every meter. Tiles do not show beats, because a quarter is one beat only when the quarter gets the beat. The [beats goal](#beat-treats) counts beats and says so on screen. `noteValue` in the [engine](../../src/apps/tunotes/engine/double-whole.ts) uses the same exact fractions as the [rhythm model](../rhythm/music-model.md).
+- **Values are fractions of a whole note.** They match the American note names and hold in every meter. Tiles do not show beats, because a quarter is one beat only when the quarter gets the beat. The [beats goal](#beats) counts beats and says so on screen. `noteValue` in the [engine](../../src/apps/tunotes/engine/double-whole.ts) uses the same exact fractions as the [rhythm model](../rhythm/music-model.md).
 
 ## The tie on the board
 
-When two notes are about to merge, a tie pops up across both blocks for about a quarter of a second. Then the blocks slide together and become the longer note. The tie works like a small toast: it points at the notes that are merging, where students are already looking. The move is finished before any of this is drawn, so the next move cuts it short and never waits. A move without a merge slides at once. With reduced motion, the tie shows over the still blocks and then the board changes without sliding. Ties sit under notes with stems, over whole notes and longer ones, and beside notes in the same column.
+When two notes are about to merge, a tie pops up across both blocks for about a tenth of a second. Then the blocks slide together and become the longer note, all within a fifth of a second. When presses come less than 350 ms apart there is no pause at all: the tie rides along with the sliding blocks. The tie works like a small toast: it points at the notes that are merging, where students are already looking. The move is finished before any of this is drawn, so the next move cuts it short and never waits. A move without a merge slides at once. With reduced motion, the tie shows over the still blocks and then the board changes without sliding. Ties sit under notes with stems, over whole notes and longer ones, and beside notes in the same column.
+
+## Quick play and mashing
+
+Students play fast, and some press everything at once. Every way to move goes through one gate, `steer` in the [view](../../src/apps/tunotes/ui/double-whole-view.ts).
+
+- **Moves are at least 70 ms apart**, about 14 a second. A press that comes sooner waits its turn, and only the newest one waits. Quick play loses nothing, and mashing cannot pile up. A held arrow key moves about 7 times a second.
+- **Arrows act on the press, not the release**, so two thumbs can alternate.
+- **The board holds still while a note is in the hand.** Otherwise the note dropped might not be the one picked up.
+- **Play again ignores taps for 0.7 seconds.** It appears where the arrows were, and a tap meant for an arrow would wipe out the result. It fades in meanwhile.
+- **Holding Enter presses once.**
 
 ## The ledger
 
@@ -52,9 +62,9 @@ Both boards have four holes: whole, half, quarter and eighth. Each takes any two
 
 These are 5,000 simulated games per 3×3 row and 2,000 per 4×4 row, with the two-note rule.
 
-## Beat treats
+## Beats
 
-The second goal, on both boards. There is only so much room for treats, and each beat on the board is one treat. The game goes on past a double whole and ends when the board is stuck and no rest can help. “Infinite” was the working name. “Beat treats” is a proposal and awaits the maintainer.
+The second goal, on both boards. There is only so much room for treats, and each beat on the board is one treat. The game goes on past a double whole and ends when the board is stuck and no rest can help. On screen it is only “Beats”.
 
 - **The score is what is on the board now.** Merging never changes it, new notes raise it and burying notes in a rest lowers it. Buried notes are not banked or paid back. That makes a rest a choice between room and total.
 - **Best total.** The total can fall, so the game also shows the best total reached and gives that as the result.
@@ -63,7 +73,7 @@ The second goal, on both boards. There is only so much room for treats, and each
 - **Notes go on growing.** They reach the [longa and the maxima](#longa-and-maxima).
 - **Each rest still works once per game.**
 - **The stash is not a hole to fill.** It is an open pit that breaks the grass, with a round bottom, treats and the score. It holds no rest, never lights up and takes no notes. One treat is one beat, and part of a beat is part of a treat. On phones it is one small pile that shows how full the stash is. Its size is fixed, so the board never moves.
-- **Choosing it.** The Goal button sits beside the board sizes. Links and classes store `goal: 'beats'` only for this goal, so everything made before it still opens the double whole game. Classes use the format name [`merge-beats-1`](../architecture/class-formats.md).
+- **Choosing it.** A pill beside the board sizes shows both goals: the double whole's own symbol, and “Beats”. The maintainer asked for as few words as possible. The line in the ledger explains the goal when a game starts. Links and classes store `goal: 'beats'` only for this goal, so everything made before it still opens the double whole game. Classes use the format name [`merge-beats-1`](../architecture/class-formats.md).
 
 How much rests and good play matter, as the median best in beats and the median number of moves. These games stopped at the double whole. [Longa and maxima](#longa-and-maxima) has the totals now.
 
@@ -104,8 +114,8 @@ On wide screens the arrows and How to play sit under the board they control. The
 
 - Do the numbers help students read notes, or let them match numbers instead? Watch for this in class. The maintainer decided against a teacher setting to hide them for now.
 - Do students find the holes without being told?
-- Are 4×4 Beat treats games too long for class? Careful play takes about 1,000 moves.
+- Are 4×4 Beats games too long for class? Careful play takes about 1,000 moves.
 
 ## Checks
 
-The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends, both goals, the stash, the total as music, the longa and maxima with their messages in a planned game, and a still board. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule, jammed boards (compared with trying every group of notes), beats, measures and playing time, and older links.
+The [browser check](../../scripts/double-whole-browser-check.mjs) covers contrast, order, matching colors across themes, layout, dragging, tapping and keyboard use of the holes on both boards, the ledger, the tie, moving again before it ends, both goals, the stash, the total as music, the longa and maxima with their messages in a planned game, and a still board. It also plays at eleven presses a second and mashes keys, buttons and drags at the same time. The [unit tests](../../tests/double-whole.test.ts) cover the values, ledger sentences, the two-note rule, jammed boards (compared with trying every group of notes), beats, measures and playing time, and older links.

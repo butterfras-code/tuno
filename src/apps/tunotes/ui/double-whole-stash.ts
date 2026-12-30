@@ -63,7 +63,7 @@ export function treatStash() {
       score.textContent = beatsLabel(beats);
       const { measures, time } = asMusic(over ? best : beats);
       music.replaceChildren(el('strong', '', (over ? 'Your best: ' : '') + measures), ' ', el('span', '', time));
-      node.setAttribute('aria-label', 'Beat treats: ' + beatsLabel(beats) + ' on the board');
+      node.setAttribute('aria-label', 'Treats: ' + beatsLabel(beats) + ' on the board');
     },
   };
 }
