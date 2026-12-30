@@ -76,6 +76,7 @@ for (const style of ['Classic', 'Storybook'])
     }
   });
 
+import { storybookCoat } from '../scripts/ollie-coat.mjs';
 import { biscuits, curlPoint, knead, whip } from '../src/official/shared/ui/ollie/beat.js';
 import { pack } from '../src/official/shared/ui/classic-pack/index.ts';
 
@@ -107,6 +108,26 @@ test('the planted paw rolls forward before the elbow rises and swings back', () 
   assert.ok(fold[2] > roll[2] && fold[3] < roll[3]);
   assert.deepEqual(fold.slice(0, 2), press.slice(0, 2));
   assert.ok(Math.abs(Math.hypot(fold[8] - fold[6], fold[9] - fold[7]) - 20) < .02);
+});
+
+test('both wrists rise over a planted toe before the paw lifts', () => {
+  for (const [classic, near, toe, floor, heel, wrist] of [
+    [false, true, 180, 457, 207, 422], [false, false, 149, 451, 174, 416],
+    [true, true, 131, 285, 149, 263], [true, false, 106, 282, 124, 260],
+  ]) {
+    const roll = knead(biscuits(0, .5).left, near, classic);
+    const [x, y, , top, , back] = roll(`M${toe} ${floor}L${heel} ${wrist}L${heel} ${floor}`).match(/[\d.]+/g).map(Number);
+    assert.deepEqual([x, y], [toe, floor]);
+    assert.ok(top < wrist - (classic ? 9 : 15));
+    assert.ok(back < floor - (classic ? 10 : 15));
+  }
+});
+
+test('Storybook keeps the M clear and the simplified coat on reimport', () => {
+  const svg = readFileSync('src/official/shared/ui/ollie/Storybook.svg', 'utf8');
+  assert.equal(storybookCoat(svg), svg);
+  assert.match(svg, /id="Storybook-Head-Skull-Crown"[^>]*display="none"/);
+  assert.match(svg, /id="color-Storybook-Head-Skull-Face"[^>]*><stop [^>]*\/><\/radialGradient>/);
 });
 
 test('the tip trails the rising tail and lands on the click with the base fixed', () => {

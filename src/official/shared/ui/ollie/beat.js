@@ -6,9 +6,9 @@ function stroke(t) {
   const rise = (start, end) => smooth((t - start) / (end - start));
   return {
     press: 1 - rise(.06, .26) + rise(1.82, 2),
-    wrist: rise(.12, .72) - rise(.83, 1.65),
+    wrist: rise(.08, .64) - rise(.91, 1.78),
     elbow: rise(.4, 1.08) - rise(1.16, 1.95),
-    lift: rise(.16, 1.04) - rise(1.12, 2),
+    lift: rise(.52, 1.06) - rise(1.16, 1.94),
   };
 }
 
@@ -18,27 +18,31 @@ export function biscuits(index, fraction) {
 }
 
 // Each drawing has its own joint heights. Bend the sleeve of fur between
-// them, but carry the toes as one piece rotating around the wrist.
+// them, but carry the toes as one piece rolling over the planted toe.
 export function knead(pose, near, classic, skin) {
   const { press, wrist, elbow, lift } = pose;
   const [shoulderY, elbowY, wristY, wristX, floor] = classic
     ? (near ? [205, 232, 263, 149, 285] : [213, 235, 260, 124, 282])
     : (near ? [272, 335, 422, 207, 457] : [270, 332, 416, 174, 451]);
   const size = classic ? .5 : 1;
-  const angle = -.34 * wrist + .1 * elbow;
+  const toeX = classic ? (near ? 131 : 106) : (near ? 180 : 149);
+  // First lift the heel around the toe. The elbow takes the weight later.
+  const angle = -.86 * wrist + .04 * elbow;
   const cos = Math.cos(angle), sin = Math.sin(angle);
   return d => d.replace(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g, (_, a, b) => {
     const x = +a, y = +b;
     const [u, v] = skin ? skin(x, y) : [x, y];
     const hand = smooth((y - elbowY) / (wristY - elbowY));
     const arm = smooth((y - shoulderY) / (elbowY - shoulderY)) * (1 - hand);
-    const dx = x - wristX, dy = y - wristY;
+    const dx = x - toeX, dy = y - floor;
     const rollX = (cos - 1) * dx - sin * dy;
     const rollY = sin * dx + (cos - 1) * dy;
     const pad = smooth((y - wristY) / (floor - wristY));
-    const px = u + size * (arm * (near ? 15 : 10) * elbow - hand * (16 * wrist + 3 * lift))
-      + hand * rollX + pad * dx * .07 * press;
-    const py = v + size * (arm * (4 * press - 15 * elbow) - hand * (14 * wrist + 30 * lift))
+    const px = u + size * (arm * (near ? 15 : 10) * elbow - hand * 2 * lift)
+      + hand * rollX + pad * (x - wristX) * .07 * press;
+    // Draw the forearm up behind the wrist without pulling the toes off the floor.
+    const flex = smooth((y - shoulderY) / (wristY - shoulderY)) * (1 - pad);
+    const py = v - size * 11 * wrist * flex + size * (arm * (4 * press - 15 * elbow) - hand * 26 * lift)
       + hand * (rollY + 4 * size * press * (1 - pad));
     return Math.round(px * 100) / 100 + ' ' + Math.round(py * 100) / 100;
   });

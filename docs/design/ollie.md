@@ -10,11 +10,15 @@
 | Tune with the microphone off, board sleep and resting result portraits | The [sleeping body](../../src/official/shared/ui/ollie/sleep.js) supports the seated rig's head in a held slow blink. The [adapter](../../src/official/shared/ui/ollie/index.js) caches one isolated SVG image per family. Waking returns to the seated rig, even during silence. |
 | Tune, tuNotes preview, practice, Challenge, Pass and Play and student practice | The expectant controller retains reward artwork, evidence thresholds and timing. The first wag cue brings Ollie's eyes and ears forward. Beg brings him into Hunting. The shoulders shift above fixed front feet. |
 | Show & Tail visitors, board music and applicable classroom displays | Existing fixed or personal buddy selections use the same expectant and beat controllers. No new classroom identity, persistence or protocol. |
-| UnoMet | Audio supplies phase. In bounce mode the tail whips up and lands on each click. In side mode he holds his happy slow blink while making biscuits, pressing screen left on beat one, then screen right. The toes spread under pressure, the wrist rolls forward, then the elbow lifts back toward the haunch. Accents bring his head and shoulders forward and down. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
+| UnoMet | Audio supplies phase. In bounce mode the tail whips up and lands on each click. In side mode he holds his happy slow blink while making biscuits, pressing screen left on beat one, then screen right. The toes spread under pressure and stay planted through the first half beat as the wrist rolls up and forward. The elbow then lifts back toward the haunch and the toes leave the floor. Accents bring his head and shoulders forward and down. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
 | Uno234 Perform | The seated head and bib fit behind the existing drum and moving grips. Strike timing and wrist paths stay in the drummer. |
 | Rhythm Craft | The seated illustration faces the work area. Hat, eyelids and tool remain local to the head. Other construction crew art is fixed. |
 | Super celebration on Show & Tail | [His daydream](#his-daydream): a tiger twice his size, and then himself again. |
 | Launcher, logos, arcade badges, Yard Guard, fixed game casts and coloring sheets | No selectable seated Ollie at those sites. Yard Guard's pack has Uno, Percy, Daisy and Trooper. The old Yard Pack Ollie illustration no longer supplies a live buddy. |
+
+## His coat
+
+The [Storybook import pass](../../scripts/ollie-coat.mjs) keeps the tabby M clear of the brow and hides the fine crown stripes. Broad areas of color and a few shaped shadows model the coat. Keep the green iris gradients and the named paints that his sleeping pose shares. After changing the M, regenerate the daydream outlines so the marking stays in place as he grows.
 
 ## His collar
 

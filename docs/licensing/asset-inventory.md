@@ -343,6 +343,8 @@ The maintainer chose the blue and orange plaid bow in a supplied Joytale product
 
 The maintainer identified the inverted forehead marking in a screenshot of Classic Ollie. Codex redrew the project’s tabby stripes as an upright M across the character poses, tuner and tiger. The maintainer also asked for a slimmer band and a small O tag below the bow. Codex adapted the original cream tag and drew its ring under the knot. No outside artwork was added.
 
+The maintainer requested simpler Storybook shading and a higher wrist roll over planted toes. Codex used the project’s Percy and Daisy portraits as shading references, simplified Ollie’s existing coat and foreleg bands, and cleared the crown around the M. The original eye colors and existing grant remain in place.
+
 ### Ollie's daydream
 
 The maintainer asked for a Super celebration in which Ollie sits up, turns into a tiger twice his size, roars, and shrinks back mid-roar, surprised that it did not last. Claude wrote [the tiger](../../src/official/shared/ui/ollie/tiger.js), [the timing](../../src/official/shared/ui/ollie/dream.js) and [his faces](../../src/official/shared/ui/ollie/dream-poses.js).
