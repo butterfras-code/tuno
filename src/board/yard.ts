@@ -20,8 +20,8 @@ const usual = (W: number, H: number, size: number) => clamp(Math.min(W, H) * 0.2
 
 export const middle = (r: Rect, W: number, H: number): Spot => ({ x: (r.x + r.w / 2) / W, y: (r.y + r.h / 2) / H });
 /** Where a buddy put at `spot` sits when nothing is in the way. */
-export function homeRect({ x, y }: Spot, W: number, H: number, size = 1): Rect {
-  const w = Math.min(Math.floor(usual(W, H, size)), W, H);
+export function homeRect({ x, y, scale = 1 }: Spot, W: number, H: number, size = 1): Rect {
+  const w = Math.min(Math.max(smallest, Math.floor(usual(W, H, size) * scale)), W, H);
   return { x: clamp(x * W - w / 2, 0, W - w), y: clamp(y * H - w / 2, 0, H - w), w, h: w };
 }
 /** The free place nearest `want`. `suits` can turn places down. */

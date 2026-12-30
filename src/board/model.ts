@@ -102,7 +102,7 @@ export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
 /** The middle of a resting place, in fractions of the board. */
-export type Spot = { x: number; y: number };
+export type Spot = { x: number; y: number; scale?: number };
 /** `spots` holds only the buddies a teacher has put somewhere, the latest first. The others choose for themselves. */
 export type Board = {
   version: 1;
@@ -468,7 +468,8 @@ const validSpots = (spots: object, cast: Buddy[]) =>
   typeof spots === 'object' &&
   !Array.isArray(spots) &&
   Object.entries(spots).every(
-    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y') && range(spot.x, 0, 1) && range(spot.y, 0, 1),
+    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, spot?.scale === undefined ? 'x y' : 'x y scale') &&
+      (spot.scale === undefined || range(spot.scale, 0.5, 2)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
   );
 export function validate(raw: unknown): Board {
   const b = raw as Board;
