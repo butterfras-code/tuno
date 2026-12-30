@@ -11,6 +11,8 @@ export type View = {
   onHide?: () => void;
   /** The widget changed what full screen means for it. */
   reshaped?: () => void;
+  /** Opens this widget as its own enlarge button does. */
+  enlarge?: () => void;
   dispose: (fn: () => void) => void;
 };
 const paths = {
