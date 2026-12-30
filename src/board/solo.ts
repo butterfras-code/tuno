@@ -1,5 +1,5 @@
 import type { Buddy } from '../shared/theme/buddy.ts';
-import { clearings, intersects } from './geometry.ts';
+import { clearings, gutter, intersects } from './geometry.ts';
 import { isClock, relative, tools, type Board, type Item, type Rect, type Spot } from './model.ts';
 import { GAP, homeRect, middle } from './yard.ts';
 
@@ -20,7 +20,10 @@ function frame(item: Item, W: number, H: number, count: number) {
   const side = Math.max(60, size);
   const free = length - 2 * (depth * (side + 6) + (size < 60 ? 5 : 18));
   const ratio = isClock(item) ? 1.85 : t.ratio;
-  const w = across ? Math.min(free, H * ratio * 1.16) : W * 0.95;
+  // Leave a usable addition slot on either side when already close to one.
+  const slot = tools.whiteboard.minW + gutter;
+  const width = W - free >= 2 * tools.whiteboard.minW ? Math.min(free, W - 2 * slot) : free;
+  const w = across ? Math.min(width, H * ratio * 1.16) : W * 0.95;
   const h = across ? Math.min(H * 0.94, Math.max(t.minH, w / ratio * 1.12)) : free;
   const box = { x: (W - w) / 2, y: (H - h) / 2, w, h };
   const seats = Array.from({ length: count }, (_, i) => {
