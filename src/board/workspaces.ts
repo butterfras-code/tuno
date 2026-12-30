@@ -252,6 +252,13 @@ export function workspaces(
       () => (draft ? card(item.id)?.querySelector('input')?.focus() : focusCard(item.id, '.rename')),
     );
   }
+  // The new card can arrive under a finger that is already pressing Copy again. That press belongs to the old list.
+  let copiedAt = -Infinity;
+  const again = (e: Event) => {
+    if (!draft?.copy || performance.now() - copiedAt > 500 || (e as MouseEvent).detail === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
   /** One press leaves out names and picks. The other choices wait on the new card while it is being named. */
   function copy(item: Entry) {
     let made: Entry | undefined, source: Board;
@@ -264,7 +271,11 @@ export function workspaces(
         await commit(entries, new Map([[next.id, duplicate(source, usualCopy)]]));
         made = next;
       },
-      () => (made ? edit(made, { from: item.id, source, mode: usualCopy }) : focusCard(item.id, '.copy')),
+      () => {
+        if (!made) return focusCard(item.id, '.copy');
+        copiedAt = performance.now();
+        edit(made, { from: item.id, source, mode: usualCopy });
+      },
     );
   }
   function recopy(item: Entry, chosen: NonNullable<Draft['copy']>, mode: CopyMode) {
@@ -429,6 +440,7 @@ export function workspaces(
   const recent = el('div', 'recent');
   recent.role = 'group';
   recent.ariaLabel = 'Recent boards';
+  for (const event of ['mousedown', 'click']) recent.addEventListener(event, again, true);
   let search = input('Find a board', '', titleLimit);
   function filter() {
     const cards = new Map<string, { picture: HTMLElement; note: HTMLElement }>();
