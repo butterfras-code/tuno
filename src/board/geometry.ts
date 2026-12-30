@@ -79,7 +79,7 @@ export function layout(items: Item[], W: number, H: number, placed = false) {
     sorted = readingOrder(items);
   const minColumn = columnWidth(items);
   let stacked =
-    items.length > 0 && ((W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
+    items.some(item => !item.compact) && ((W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
   for (const item of sorted) {
     if (stacked) break;
     const r = item.auto ? opening(item.data.kind, [...boxes.values()], W, H) : fit(item, W, H);
@@ -301,8 +301,8 @@ export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
         result.set(c.item, relative(room, W, H));
       }
     }
-    // A single panel can only use one opening. For groups leave at most half the usable surface idle.
-    if (used >= free * (items.length === 1 ? 0.22 : 0.5) && score < least) {
+    // A single panel can only use one opening. Allow a group to use a little over a third of the free space.
+    if (used >= free * (items.length === 1 ? 0.22 : 0.35) && score < least) {
       least = score;
       best = result;
     }
@@ -345,7 +345,7 @@ export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
       { ...board, y: bottom(room) + gutter, h: H - bottom(room) - gutter },
     ];
     for (const [i, side] of sides.entries()) {
-      if (side.w < minW || side.h < minH || room.w * room.h + side.w * side.h < free * 0.5) continue;
+      if (side.w < minW || side.h < minH || room.w * room.h + side.w * side.h < free * 0.35) continue;
       for (let n = 1; n < cells.length; n++) {
         const first = cells.slice(0, n), last = cells.slice(n);
         const [a, b] = i < 2 ? [side, room] : [room, side];
@@ -355,4 +355,47 @@ export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
     }
   }
   return best;
+}
+
+/** Try smaller panels only after ordinary wrap fails. Keep the buddy footprints fixed. */
+export function tightWrap(items: Item[], W: number, H: number, clear: Rect[]) {
+  const scale = 0.85;
+  const reserved = clear.map(({ x, y, w, h }) => ({ x: x / scale, y: y / scale, w: w / scale, h: h / scale }));
+  return wrap(items, W / scale, H / scale, reserved);
+}
+
+/** Maximize the worst panel scale, then prefer fewer empty cells. */
+export function evenGrid(items: Item[], W: number, H: number, count: number) {
+  const gap = Math.min(10, W / 50, H / 50);
+  // Split the cast on very narrow screens before shrinking below the 60 px footprint.
+  const buddyRows = Math.ceil(count / Math.max(1, Math.floor(W / 65)));
+  const perRow = Math.ceil(count / Math.max(1, buddyRows));
+  const size = count ? Math.max(60, Math.floor(Math.min(W / perRow - 5, H * 0.18 / buddyRows, Math.min(W, H) * 0.27))) : 0;
+  const height = H - buddyRows * (size + gap);
+  const seats = Array.from({ length: count }, (_, i) => {
+    const row = Math.floor(i / perRow);
+    const length = Math.min(perRow, count - row * perRow);
+    return { x: (i % perRow + 0.5) / length, y: 1 - (size / 2 + row * (size + gap)) / H };
+  });
+  const order = readingOrder(items);
+  let columns = 1, best = 0;
+  for (let n = 1; n <= items.length; n++) {
+    const rows = Math.ceil(items.length / n);
+    const w = (W + gap) / n - gap, h = (height + gap) / rows - gap;
+    const score = Math.min(w / 1.5, h) * items.length / (n * rows);
+    if (score > best) {
+      best = score;
+      columns = n;
+    }
+  }
+  const boxes = new Map<Item, Rect>();
+  const h = (height + gap) / Math.ceil(items.length / columns) - gap;
+  for (let start = 0; start < order.length; start += columns) {
+    const row = order.slice(start, start + columns);
+    const w = (W + gap) / row.length - gap;
+    row.forEach((item, i) => boxes.set(item, relative({
+      x: i * (w + gap), y: start / columns * (h + gap), w, h,
+    }, W, H)));
+  }
+  return { boxes, size, seats };
 }

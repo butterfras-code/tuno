@@ -1,12 +1,12 @@
 import { companionNames } from '../shared/brand/names.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { friends } from './faces.ts';
-import { arrange, wrap } from './geometry.ts';
+import { arrange, evenGrid, tightWrap, wrap } from './geometry.ts';
 import { homeRect } from './yard.ts';
 import { isClock, tools, type Board, type Item, type Rect } from './model.ts';
 import { btn, dialog, el, icon, row, toggle } from './ui.ts';
 
-export type Arrangement = Pick<Board, 'cast' | 'spots'> & { boxes: Map<Item, Rect> };
+export type Arrangement = Pick<Board, 'cast' | 'spots'> & { boxes: Map<Item, Rect>; compact?: boolean };
 
 /** Preview only. Hiding a tool can stop live music, so nothing changes until Apply. */
 export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Arrangement) => void) {
@@ -46,14 +46,29 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
     const clear = ids.flatMap(id => spots[id] ? [homeRect(spots[id], W, H)] : []);
     const boxes = wrap([...kept], W, H, clear);
     if (boxes) return { boxes, spots, cast: selected };
+    const tight = tightWrap([...kept], W, H, clear);
+    if (tight) return { boxes: tight, spots, cast: selected, compact: true };
   }
   const result = trial();
-  if (result) return apply(result);
+  // Long phone boards can opt into an overview without losing the ordinary reading view.
+  const reading = area.classList.contains('stacked') && W < 555 && items.length > 4;
+  if (result && !reading) return apply(result);
 
   const choices = el('div', 'keep-list'), status = el('strong');
   status.role = 'status';
   const cancel = btn('Cancel', () => d.close());
-  const go = btn('Arrange', () => commit(false));
+  const all = btn('Keep everything', () => {
+    const width = area.offsetWidth, height = area.clientHeight;
+    const { boxes, size, seats } = evenGrid(items, width, height, cast.length);
+    const normal = homeRect({ x: 0, y: 0 }, width, height).w;
+    const spots = structuredClone(board.spots!);
+    cast.forEach((id, i) => {
+      spots[id] = { ...seats[i]!, scale: Math.max(0.5, size / normal) };
+    });
+    d.close();
+    apply({ boxes, cast: board.cast, spots, compact: true });
+  });
+  const go = btn(reading ? 'Keep stacked' : 'Arrange', () => commit(false));
   const move = btn('Rearrange the buddies', () => commit(true));
   function commit(relocate: boolean) {
     if (area.offsetWidth !== W || area.clientHeight !== H) {
@@ -69,7 +84,8 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
   function update() {
     go.disabled = !trial();
     move.hidden = !go.disabled || !buddies.size || !trial(true);
-    status.textContent = go.disabled ? 'Turn off a few to make room.' : 'That fits!';
+    status.textContent = (go.disabled ? 'Turn off a few to make room.' : reading ? '' : 'That fits!') +
+      ' Keep everything shows all in small rows, even unchecked items.';
   }
   function choice<T>(set: Set<T>, key: T, label: string, image: Element) {
     const option = toggle(label, true, on => {
@@ -92,9 +108,11 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
     img.alt = '';
     choice(buddies, id, companionNames[id], img);
   }
-  const d = dialog('That’s a little busy. Choose what to keep.',
+  const d = dialog(reading ? 'Stack the tools or fit everything on screen?' : 'That’s a little busy. Choose what to keep.',
     el('p', '', 'Hidden tools keep their contents. Hiding a timer, metronome or mic stops it.'),
-    choices, status, move, row(cancel, go));
+    choices, status, row(move, all), row(cancel, go));
+  all.ariaDescription = 'Fit all tools and buddies in small rows, including unchecked ones.';
+  all.classList.add('keep-all');
   d.classList.add('busy-board');
   update();
 }

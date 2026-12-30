@@ -106,7 +106,7 @@ export type Content =
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
+export type Item = { box: Rect; data: Content; hidden?: true; compact?: true; auto?: true };
 /** The middle of a resting place, in fractions of the board. */
 export type Spot = { x: number; y: number; scale?: number; hidden?: true };
 /** `spots` holds only the buddies a teacher has put somewhere, the latest first. The others choose for themselves. */
@@ -235,10 +235,10 @@ export const tools: { [K in Kind]: Tool<K> } = {
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 // Fractions are never rewritten by a viewport change. Only a deliberate edit
 // commits a new rectangle, so a round trip through a phone is lossless.
-export function fit({ box, data }: Item, W: number, H: number): Rect {
+export function fit({ box, data, compact }: Item, W: number, H: number): Rect {
   const t = tools[data.kind],
-    w = clamp(box.w * W, t.minW, W),
-    h = clamp(box.h * H, t.minH, H);
+    w = clamp(box.w * W, compact ? 0 : t.minW, W),
+    h = clamp(box.h * H, compact ? 0 : t.minH, H);
   return { x: clamp(box.x * W, 0, W - w), y: clamp(box.y * H, 0, H - h), w, h };
 }
 export const relative = ({ x, y, w, h }: Rect, W: number, H: number) => ({
@@ -482,7 +482,7 @@ const validSpots = (spots: object, cast: Buddy[]) =>
   !Array.isArray(spots) &&
   Object.entries(spots).every(
     ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y' + (spot?.scale === undefined ? '' : ' scale') + (spot?.hidden === true ? ' hidden' : '')) &&
-      (spot.scale === undefined || range(spot.scale, 0.5, 2)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
+      (spot.scale === undefined || range(spot.scale, 0.5, 3)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
   );
 export function validate(raw: unknown): Board {
   const b = raw as Board;
@@ -510,7 +510,7 @@ export function validate(raw: unknown): Board {
         old.url ? [resource(old.label, old.url)] : [] };
     }
     if (
-      !shape(item, 'data box' + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
+      !shape(item, 'data box' + (item?.compact === true ? ' compact' : '') + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
       (item.hidden && item.data?.kind === 'timer' && item.data.since !== 0) ||
       !shape(item.box, 'x y w h') ||
       !valid(item.data)

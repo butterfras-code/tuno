@@ -31,13 +31,16 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--color-surface);
-  box-shadow: 0 2px 6px #170e0b36;
+
   cursor: grab;
   touch-action: none;
   opacity: 0;
   pointer-events: none;
 }
+.visitor .pet-handle.symbol:enabled { background: transparent; color: #172926; }
+.visitor .pet-handle svg { stroke-width: 2.6; }
+.visitor .pet-handle path:first-child { stroke: #fff; stroke-width: 5; }
+.visitor .pet-handle:focus-visible { outline: 3px solid #172926; box-shadow: 0 0 0 6px white; }
 .visitor .pet-handle:last-child { cursor: nwse-resize; }
 .visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
   opacity: 1;
@@ -93,3 +96,24 @@
   .keep-list :is(img, svg) { width: 20px; height: 20px; }
   .busy-board h2 { font-size: 21px; }
 }
+
+/* Tiny live previews open as a whole. The resize corner stays a full-size target. */
+.board .tiny-tool .open-tiny {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  align-items: start;
+  justify-content: end;
+  background: transparent;
+  cursor: zoom-in;
+}
+.tiny-tool .open-tiny:focus-visible { outline-offset: -4px; }
+.board .tiny-tool .widget-head { opacity: 0; }
+.board .tiny-tool .resize {
+  width: var(--board-handle);
+  height: var(--board-handle);
+}
+.board-dialog.busy-board .b-row > .ui-control { white-space: normal; }
+.busy-board strong { font-size: 14px; }
+.busy-board .keep-all { font-weight: 850; }
