@@ -287,7 +287,7 @@ try {
     await btn(p,'Start class').waitFor();
   }
   await host.getByRole('heading', { name: 'Class has ended' }).waitFor();
-  await projector.getByText('Room ended or expired.', { exact: true }).waitFor();
+  await projector.getByText('Class has ended.', { exact: true }).waitFor();
   const solo = await page();
   await solo.goto(base + '/rhythm/');
   await solo.waitForFunction(() => document.querySelector('#offline-status')?.textContent === 'Offline ready');
@@ -299,7 +299,7 @@ try {
   await btn(solo, 'Check').click();
   const ended = await page();
   await ended.goto(join);
-  await ended.getByText('Room ended or expired.', { exact: true }).waitFor();
+  await ended.getByText('Class has ended.', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log('Classroom rounds, permissions, responsive layouts and offline practice passed.');
 } finally {

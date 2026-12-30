@@ -147,7 +147,7 @@ export async function request(code: string, action: string, token: string, body?
     throw new RoomError(
       response.status,
       response.status === 410
-        ? 'Room ended or expired.'
+        ? 'Class has ended.'
         : response.status === 409
           ? 'Room or code unavailable.'
           : response.status === 403

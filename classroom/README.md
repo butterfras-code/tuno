@@ -186,7 +186,7 @@ For another local port, start Wrangler with `npm --prefix classroom run dev -- -
 - **Wrangler is missing or assets are missing:** run `npm ci --prefix classroom` and `npm run build:official` from the root, then start Wrangler again.
 - **Client edits are absent:** stop Wrangler, rebuild, restart Wrangler and refresh; Wrangler serves the built output, not TypeScript source. Reopening online fetches current assets; keep all test participants on the same origin.
 - **Two students appear as one:** use separate profiles or browser contexts, not additional tabs in the same profile.
-- **Need a fresh room:** end the room and create a new one. Wrangler persists emulated state under `classroom/.wrangler/state/` by default; restarting the process alone is not a reset. To reset all local rooms, stop Wrangler and remove only that generated local state directory, then restart.
+- **Need a fresh class:** end the class and create a new one. Wrangler persists emulated state under `classroom/.wrangler/state/` by default; restarting the process alone is not a reset. To reset all local rooms, stop Wrangler and remove only that generated local state directory, then restart.
 
 ## Implementation map
 

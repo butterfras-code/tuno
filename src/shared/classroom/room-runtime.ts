@@ -820,7 +820,7 @@ export function runActiveRoom(
         if (root) root.hidden = false;
         document.querySelector('#app, main')?.replaceChildren();
         notice.hidden = false;
-        notice.replaceChildren(el('span', '', 'Room ended or expired.'), ' ', link(`Return to ${brandNames.tuno}`, '/'));
+        notice.replaceChildren(el('span', '', 'Class has ended.'), ' ', link(`Return to ${brandNames.tuno}`, '/'));
       }
       return;
     }

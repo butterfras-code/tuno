@@ -184,7 +184,7 @@ try {
   await button('Start class').waitFor();
   await p.evaluate((data) => Object.assign(sessionStorage, data), expired);
   await p.reload();
-  await p.getByText('Class ended or expired.').waitFor();
+  await p.getByText('Class has ended.').waitFor();
   console.log('Restored credentials for ended room returned HTTP 410 and cleared the stale session.');
   await click('Revised');
   await p.getByText('Live together', { exact: true }).waitFor();

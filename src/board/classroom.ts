@@ -37,7 +37,7 @@ function attach(connection: ReturnType<typeof activeRoom>, first?: ReturnType<ty
       lastRound = undefined;
       observed = undefined;
       pending = undefined;
-      message = 'Class ended or expired.';
+      message = 'Class has ended.';
     } else if (event.kind === 'notice') {
       first = undefined;
       pending = undefined;
@@ -400,7 +400,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
       body.append(actions, links);
     } else {
       body.append(
-        el('strong', 'class-start-cue', 'Students can join with a code or QR scan.'),
+        el('strong', 'class-start-cue', 'Start class opens a room. Students join with a code or QR.'),
         row(
           actionButton('primary', 'Start class', () => start()),
           btn('Class setup', () => document.querySelector<HTMLButtonElement>('[data-class-setup]')?.click()),

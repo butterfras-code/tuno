@@ -31,7 +31,7 @@ try {
   assert.equal(await p.locator('.widget textarea').inputValue(), message);
   await p.getByRole('button', { name: 'Start', exact: true }).waitFor();
   await click('Classroom');
-  await p.getByText(/Students can join/).waitFor();
+  await p.getByText(/Start class opens a room/).waitFor();
   await click('Start class');
   const code = await p.locator('.join-code').innerText();
   await click('End class');
