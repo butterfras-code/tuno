@@ -1,16 +1,20 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { createServer as httpServer } from 'node:http';
 import { availableParallelism, hostname, totalmem } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, keepStumbling, knownFix, launchT3Thread, mergesSince } from './fixes.mjs';
+import { countSecondTries, deservesRerun, failedChecks, fixPrompt, fromDashboard, isDevRun, isNightlyRun, keepStumbling, knownFix, launchT3Thread, mergedIntoDev, mergesSince } from './fixes.mjs';
+import { createCloudflareWatch } from './cloudflare.mjs';
 import { formatBaseUrl } from './network.mjs';
+import { closePages, pageFor, switcher } from './pages.mjs';
+import { createPreviewLane } from './preview-lane.mjs';
 import { contentType, PreviewHub } from './previews.mjs';
 import { ownFolder, refuseOtherSites, safeRef, safeSha } from './guard.mjs';
 import { packCommit } from './handover.mjs';
+import { checkPin, pinIsSet, pushedCommit, SLOW_MS, standing } from './release.mjs';
 import { createDefaultRunner } from './runner.mjs';
 import { estimateSmartMinutes, holdMs, inTurn, lastPassedSha, usualMinutes, VALID_KINDS } from './turns.mjs';
 import {
@@ -218,10 +222,16 @@ export function createVerifydServer({
   localWorkerName = hostname(),
   previewHub,
   runner,
+  previewRunner, // Without one, a test's own runner also builds the previews, in turn.
+  cloudflare = null, // Asks what Cloudflare has built of a commit. Without it there are no links to it.
   gitPollDev = defaultGitPollDev,
   isPublished = commitIsPublished,
+  isMerged = mergedIntoDev,
   estimateMinutes = estimateSmartMinutes,
   launchThread = launchT3Thread,
+  newestCommit = pushedCommit,
+  desk = null, // What promoting dev to main needs from outside. Without it there is no button.
+  pages = [],
   now = () => Date.now(),
 } = {}) {
   const dirs = ensureLayout(home);
@@ -243,12 +253,17 @@ export function createVerifydServer({
   let pumping = false;
   let closing = false;
   let pollingDev = false;
+  let notingMerged = false;
   let watchTimer = null;
   let keepaliveTimer = null;
   let leaseTimer = null;
   let graceTimer = null;
   let passingTimer = null;
   let lastPolledDevSha = state.lastGreenDev?.sha ?? null;
+  let release = null; // What the dashboard shows about promoting the last good dev.
+  let looking = Promise.resolve();
+  let promoting = false;
+  let releaseTimer = null;
 
   const persist = () => {
     state.previews = hub.list();
@@ -298,6 +313,39 @@ export function createVerifydServer({
     ghStatus,
     passing: true,
   });
+
+  const buildPreview = previewRunner ?? (runner ? null : createDefaultRunner({ repoPath, home, evidenceStore, previewHub: hub, previewLane: true }));
+  const lane = buildPreview && createPreviewLane({
+    hub,
+    build: ({ slug, branch, sha, repoPath: from }, signal) => {
+      const id = `preview-${slug}`; // One log for each branch, about its newest build.
+      rmSync(join(dirs.logs, `${id}.log`), { force: true });
+      return buildPreview({ id, kind: 'preview', slug, branch, sha, repoPath: from }, { signal });
+    },
+    takeJob: () => {
+      const job = inTurn(state.jobs).find(item => item.kind === 'preview');
+      if (!job) return null;
+      const { slug, sha } = job;
+      return async () => {
+        await hub.mark(slug, sha, 'building');
+        await runHere(job, { lane: 'preview' });
+        await hub.mark(slug, sha, job.status === 'failed' ? 'failed' : null);
+        if (job.status === 'cancelled') await hub.releaseIfUnpublished(slug);
+      };
+    },
+  });
+  const cloud = cloudflare && createCloudflareWatch({ ask: cloudflare, links: state.cloudflare, now, onUpdate: link => { if (!closing) { persist(); broadcast('cloudflare:updated', link); } } });
+
+  /** Has a commit's previews made: here at once, and Cloudflare's as soon as it is there. */
+  async function showPreviews({ kind, slug, branch, sha, repoPath: from }) {
+    if (['releases', 'classroom-only'].includes(kind)) return;
+    const whole = /^[a-f0-9]{40}$/.test(sha ?? '') ? sha : null;
+    try {
+      if (lane && whole && kind !== 'preview') await lane.want({ slug, branch, sha: whole, repoPath: from });
+      else if (lane) await hub.want(slug, { branch, sha: whole });
+    } catch (error) { console.error(`No preview of ${slug}: ${error.message}`); }
+    if (cloud && branch && whole && !isNightlyRun({ branch })) cloud.watch(branch, whole);
+  }
 
   function getWorkersList() {
     const localWorker = {
@@ -353,12 +401,14 @@ export function createVerifydServer({
         leaseMs: effectiveLeaseMs,
       },
       lastGreenDev: state.lastGreenDev,
+      release,
       stumbling: keepStumbling(state.secondTries, now()),
       activeJob: activeJob ?? remoteRunning[0] ?? null,
       activeJobs: runningJobs,
       queuedJobs: inTurn(state.jobs),
       recentJobs: state.jobs.slice(0, 50),
       previews: hub.list(),
+      cloudflare: Object.values(state.cloudflare),
       workers: getWorkersList(),
     };
   };
@@ -388,6 +438,7 @@ export function createVerifydServer({
     remoteEligible = false,
     preferRemote = false,
     handover = false,
+    against = null,
   }) {
     return {
       id,
@@ -408,6 +459,7 @@ export function createVerifydServer({
       remoteEligible: Boolean(remoteEligible),
       preferRemote: Boolean(preferRemote),
       handover: Boolean(handover),
+      ...(against ? { against } : {}),
       passing: false,
       workerId: null,
       workerName: null,
@@ -482,6 +534,7 @@ export function createVerifydServer({
     const { previous, ...last } = state.lastGreenDev ?? {};
     state.lastGreenDev = { ...stamp, previous: last.sha && last.sha !== stamp.sha ? last : previous ?? null };
     broadcast('green-dev:updated', state.lastGreenDev);
+    void lookAtRelease();
   }
 
   /** An earlier pass no longer counts once a later full run of the same commit fails. */
@@ -489,13 +542,17 @@ export function createVerifydServer({
     if (!job.sha || state.lastGreenDev?.sha !== job.sha || ![job.kind, job.groupKind].some(kind => ['full', 'dev-train', 'verify-only', 'classroom-only'].includes(kind))) return;
     state.lastGreenDev = state.lastGreenDev.previous ?? null;
     broadcast('green-dev:updated', state.lastGreenDev);
+    void lookAtRelease();
   }
 
   function maybeStampGreenDev(job, outcome) {
     if (job.status !== 'passed') return;
+    const whole = sha => /^[a-f0-9]{40}$/.test(sha ?? '');
     if (job.groupId && job.groupKind === 'dev-train') {
       const legs = state.jobs.filter(item => item.groupId === job.groupId);
       if (legs.length < 2 || !legs.every(item => item.status === 'passed')) return;
+      // Both halves must be about the same commit.
+      if (legs.some(item => item.sha !== legs[0].sha)) return;
       if (state.lastGreenDev?.groupId === job.groupId) return;
       const verifyLeg = legs.find(item => item.leg === 'verify') ?? job;
       const reused = legs.reduce((sum, item) => sum + Number(item.progress?.reused ?? 0), 0);
@@ -506,6 +563,7 @@ export function createVerifydServer({
         : (verifyLeg.elapsedMs ?? 0);
       setGreen({
         sha: verifyLeg.sha || job.sha,
+        exact: whole(verifyLeg.sha),
         verifiedAt: new Date(now()).toISOString(),
         elapsedMs,
         reused,
@@ -522,6 +580,7 @@ export function createVerifydServer({
     if (shouldStampGreen) {
       setGreen({
         sha: job.sha,
+        exact: whole(job.sha),
         verifiedAt: job.finishedAt,
         elapsedMs: job.elapsedMs ?? 0,
         reused: outcome?.reused ?? job.progress?.reused ?? 0,
@@ -541,11 +600,16 @@ export function createVerifydServer({
 
     const branch = safeRef(input.branch, 'branch');
     const ref = safeRef(input.ref, 'ref');
-    const sha = safeSha(input.sha);
+    let sha = safeSha(input.sha);
     const repoOverride = ownFolder(input.repoPath, repoPath);
     const pr = input.pr !== undefined && input.pr !== null && input.pr !== '' ? Number(input.pr) : null;
     const fresh = Boolean(input.fresh);
     const supersedeRunning = input.supersedeRunning !== false;
+
+    // Settle on the commit now. Otherwise each computer looks up the branch for itself, and one can have an old copy.
+    if (!sha && (ref || branch)) sha = await newestCommit(repoPath, ref || branch);
+    const against = kind === 'releases' ? (await desk?.sites())?.onLive : null;
+    if (kind === 'releases' && (!against || !sha)) throw Object.assign(new Error('The class test needs a commit, and tuno.cc has to say which version it shows'), { statusCode: 409 });
 
     const slug = slugifyBranch(branch || ref || sha || 'default');
     const primaryId = makeJobId();
@@ -553,13 +617,15 @@ export function createVerifydServer({
     const dashboardUrl = `${baseUrl}/#job=${primaryId}`;
     const tsIso = new Date(now()).toISOString();
 
-    const supersededJobIds = supersedeBranchJobs({
+    // The class test is about the last good dev. It must not push a newer version out of the queue.
+    const supersededJobIds = kind === 'releases' ? [] : supersedeBranchJobs({
       branch,
       sha,
       newJobId: primaryId,
       tsIso,
       supersedeRunning,
     });
+    await showPreviews({ kind, slug, branch, sha, repoPath: repoOverride });
 
     const fetchable = !sha || isPublished(repoPath, sha);
     const canSplit = (kind === 'full' || kind === 'dev-train') && fetchable && hasAvailableRemoteWorker();
@@ -636,7 +702,7 @@ export function createVerifydServer({
     }
 
     const handover = !fetchable && REMOTE_ELIGIBLE_KINDS.has(kind) && /^[a-f0-9]{40}$/.test(sha);
-    const pinnedToHub = (!fetchable && !handover) || kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only';
+    const pinnedToHub = (!fetchable && !handover) || kind === 'preview' || kind === 'full' || kind === 'dev-train' || kind === 'verify-only' || kind === 'releases';
     const remoteEligible = REMOTE_ELIGIBLE_KINDS.has(kind) && !pinnedToHub;
     const job = makeJobRecord({
       id: primaryId,
@@ -655,6 +721,7 @@ export function createVerifydServer({
       remoteEligible,
       preferRemote: false,
       handover,
+      against,
     });
 
     state.jobs.unshift(job);
@@ -701,6 +768,7 @@ export function createVerifydServer({
     let shortestWait = null;
 
     for (const job of inTurn(state.jobs)) {
+      if (lane && job.kind === 'preview') continue;
       const held = holdMs(job, state.jobs, computers(), ts);
       if (held > 0) {
         shortestWait = shortestWait === null ? held : Math.min(shortestWait, held);
@@ -748,11 +816,12 @@ export function createVerifydServer({
       passingTimer.unref?.();
     }
     if (!job) return;
-    await runHere(job, { passing: true });
+    await runHere(job, { lane: 'passing' });
     setImmediate(() => { void processQueue(); });
   }
 
   async function processQueue() {
+    void lane?.pump();
     void startPassing();
     if (pumping || closing) return;
     pumping = true;
@@ -772,14 +841,15 @@ export function createVerifydServer({
     }
   }
 
-  async function runHere(next, { passing = false } = {}) {
-    const controller = new AbortController();
+  async function runHere(next, { lane: place = 'main' } = {}) {
+    const controller = new AbortController(), passing = place === 'passing';
     const leave = () => {
       controllers.delete(next.id);
-      if (passing) { if (passingJob === next) passingJob = null; } else if (activeJob === next) activeJob = null;
+      if (passingJob === next) passingJob = null;
+      else if (activeJob === next) activeJob = null;
     };
     controllers.set(next.id, controller);
-    if (passing) passingJob = next; else activeJob = next;
+    if (passing) passingJob = next; else if (place === 'main') activeJob = next;
     try {
       next.base = lastPassedSha(next, state.jobs);
       next.status = 'running';
@@ -796,7 +866,7 @@ export function createVerifydServer({
       const startedMs = now();
       let outcome;
       try {
-        outcome = await (passing ? passingRunner : jobRunner)(next, {
+        outcome = await (passing ? passingRunner : place === 'preview' ? buildPreview : jobRunner)(next, {
           signal: controller.signal,
           onPhase: phase => {
             if (next.status !== 'running') return;
@@ -815,6 +885,9 @@ export function createVerifydServer({
           elapsedMs: now() - startedMs,
         };
       }
+
+      const wrong = otherCommit(next, outcome?.sha);
+      if (wrong) outcome = { ...outcome, sha: next.sha, status: 'failed', error: wrong, stampGreenDev: false };
 
       const wasAborted = controller.signal.aborted;
       if (closing && wasAborted && !next.supersededBy && outcome?.status !== 'passed') {
@@ -851,11 +924,15 @@ export function createVerifydServer({
 
       leave();
       persist();
+      if (next.kind === 'releases') void lookAtRelease();
       broadcast(finalStatus === 'cancelled' ? 'job:cancelled' : 'job:finished', next);
     } finally {
       leave();
     }
   }
+
+  /** Why a result does not count: it is about another commit than the one the job names. */
+  const otherCommit = (job, tested) => job.sha && tested && !String(tested).startsWith(job.sha) ? `Tested ${String(tested).slice(0, 10)} instead of ${job.sha.slice(0, 10)}` : null;
 
   /** Puts a failed dev job back once. The checks that passed are reused, so only its failures run again. */
   function rerunOnce(job) {
@@ -886,6 +963,24 @@ export function createVerifydServer({
   /** The failed parts of the run this job belongs to. */
   const failedParts = job => state.jobs.filter(item => item.status === 'failed' && (item === job || (job.groupId && item.groupId === job.groupId))).sort((a, b) => (b === job) - (a === job));
 
+  /** Marks a branch's failure as past once the branch is in dev, whose own full check covers it from then on. */
+  async function noteMerged() {
+    if (closing || notingMerged) return;
+    notingMerged = true;
+    try {
+      const newest = new Map();
+      for (const job of state.jobs) if (job.branch && job.kind !== 'preview' && job.status !== 'cancelled' && !newest.has(job.branch)) newest.set(job.branch, job);
+      for (const job of newest.values()) {
+        // A run can be shared by two computers, and either part can be the one that failed.
+        const parts = failedParts(job).filter(part => !part.merged);
+        if (!parts.length || !job.sha || job.branch === 'dev' || isNightlyRun(job) || !await isMerged(repoPath, job.sha)) continue;
+        if (closing) return;
+        for (const part of parts) { part.merged = true; broadcast('job:finished', part); }
+        persist();
+      }
+    } finally { notingMerged = false; }
+  }
+
   async function promptFor(job) {
     const merges = isDevRun(job) ? await mergesSince(repoPath, state.lastGreenDev?.sha, job.sha) : [];
     return fixPrompt(failedParts(job), { baseUrl, lastGreenDev: state.lastGreenDev, merges, often: keepStumbling(state.secondTries, now()) });
@@ -893,13 +988,13 @@ export function createVerifydServer({
 
   async function startFixThread(job) {
     const refuse = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
-    if (job.status !== 'failed' || !isDevRun(job)) throw refuse('Only a failed check of dev can start a fix thread');
+    if (job.status !== 'failed' || !(isDevRun(job) || isNightlyRun(job))) throw refuse('Only a failed check of dev or a nightly one can start a fix thread');
     const starting = job.fix?.status === 'starting' && now() - Date.parse(job.fix.startedAt) < 180_000;
     if (starting) throw refuse('A thread is already starting');
     if (job.fix?.status === 'started') return job.fix;
     const parts = failedParts(job), checks = parts.flatMap(failedChecks);
-    const branch = `fix/dev-${(job.sha ?? 'unknown').slice(0, 8)}-${randomUUID().slice(0, 4)}`;
-    const title = `Fix dev ${(job.sha ?? '').slice(0, 8)}: ${checks.length ? `${checks.length} failed check${checks.length === 1 ? '' : 's'}` : 'failed run'}`;
+    const name = isNightlyRun(job) ? 'nightly' : 'dev', branch = `fix/${name}-${(job.sha ?? 'unknown').slice(0, 8)}-${randomUUID().slice(0, 4)}`;
+    const title = `Fix ${name} ${(job.sha ?? '').slice(0, 8)}: ${checks.length ? `${checks.length} failed check${checks.length === 1 ? '' : 's'}` : 'failed run'}`;
     const set = fix => {
       for (const part of parts) { part.fix = fix; broadcast('job:finished', part); }
       persist();
@@ -913,6 +1008,59 @@ export function createVerifydServer({
       set(null);
       throw refuse(`T3 could not start the thread: ${err.message}`, 502);
     }
+  }
+
+  /** Looks again at what the last good dev still needs before it can go to tuno.cc. One look at a time, in order. */
+  function lookAtRelease() {
+    if (!desk || closing) return Promise.resolve();
+    looking = looking.then(async () => {
+      if (closing) return;
+      const seen = await readRelease().catch(error => ({ sha: state.lastGreenDev?.sha ?? null, state: 'waiting', waiting: `GitHub could not be asked: ${String(error.message).split('\n')[0]}`, changes: [] }));
+      if (closing) return;
+      const { test, ...rest } = seen ?? {}, shown = seen ? rest : null;
+      if (JSON.stringify(shown) !== JSON.stringify(release)) { release = shown; broadcast('release:updated', release); }
+      // The next look waits for this one, so this one must not wait for it.
+      if (test) await enqueueJob({ kind: 'releases', branch: 'dev', sha: shown.sha }).then(() => { void lookAtRelease(); }, () => {});
+    }).catch(error => { console.error(`Could not look at the release: ${error.message}`); });
+    return looking;
+  }
+
+  async function readRelease() {
+    const green = state.lastGreenDev, { promotion } = state.release;
+    if (!green) return null;
+    const { onLive, onBeta } = await desk.sites();
+    const { dev, main, forward, changes } = await desk.branches(green.sha);
+    const about = { sha: green.sha, main, onLive, changes, live: desk.live, beta: desk.beta };
+    if (promotion && !promotion.liveAt && onLive === promotion.sha) {
+      promotion.liveAt = new Date(now()).toISOString();
+      persist();
+    }
+    if (main === green.sha) {
+      if (onLive === green.sha) return { ...about, state: 'live', at: promotion?.sha === green.sha ? promotion.liveAt : null };
+      return { ...about, state: 'building', at: promotion?.sha === green.sha ? promotion.at : null, slow: promotion?.sha === green.sha && now() - Date.parse(promotion.at) > SLOW_MS };
+    }
+    const missing = standing({ green, dev, main, forward, onLive, onBeta, jobs: state.jobs, hasPin: pinIsSet(desk.pin) });
+    return missing ? { ...about, state: 'waiting', ...missing } : { ...about, state: 'ready' };
+  }
+
+  /** Moves main to exactly the commit that was confirmed, after looking at everything once more. */
+  async function promote({ sha, pin, seen }) {
+    const refuse = message => Object.assign(new Error(message), { statusCode: 409 });
+    if (promoting) throw refuse('A promotion is already under way');
+    promoting = true;
+    try {
+      try { checkPin(desk.pin, pin, state.release.tries, now()); } finally { persist(); }
+      if (seen !== true) throw refuse('Look at beta.tuno.cc first');
+      const look = await readRelease();
+      if (look?.state !== 'ready') throw refuse(look?.waiting ?? 'There is nothing to promote');
+      if (look.sha !== sha) throw refuse(`dev is at ${look.sha.slice(0, 8)} now, not ${String(sha).slice(0, 8)}. Look at that version first.`);
+      try { await desk.push(sha); } catch (error) { throw Object.assign(new Error(`GitHub refused: ${String(error.stderr || error.message).trim().split('\n').at(-1)}`), { statusCode: 502 }); }
+      state.release.promotion = { sha, from: look.main, at: new Date(now()).toISOString(), liveAt: null };
+      persist();
+      console.log(`Promoted ${look.main} -> ${sha} to main from the dashboard`);
+    } finally { promoting = false; }
+    await lookAtRelease();
+    return release;
   }
 
   function returnToHub(job, reason) {
@@ -1096,6 +1244,18 @@ export function createVerifydServer({
         return;
       }
 
+      if (method === 'GET' && rawPathname === '/switcher.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(switcher(pages));
+        return;
+      }
+
+      const page = pageFor(pages, rawPathname);
+      if (page) {
+        await page.handle(req, res, rawPathname);
+        return;
+      }
+
       if (method === 'GET' && rawPathname === '/api/health') {
         sendJson(res, 200, { ok: true, pid: process.pid, host: actualHost, port: actualPort, startedAt });
         return;
@@ -1103,6 +1263,15 @@ export function createVerifydServer({
 
       if (method === 'GET' && rawPathname === '/api/state') {
         sendJson(res, 200, snapshot());
+        return;
+      }
+
+      const previewLog = /^\/api\/previews\/([a-z0-9][a-z0-9._-]*)\/log$/.exec(rawPathname);
+      if (method === 'GET' && previewLog) {
+        const file = safeResolveWithin(dirs.logs, `preview-${previewLog[1]}.log`);
+        if (!file || !existsSync(file)) { sendJson(res, 404, { error: 'No log' }); return; }
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        res.end(readTail(file, 64 * 1024).text);
         return;
       }
 
@@ -1247,19 +1416,21 @@ export function createVerifydServer({
           return;
         }
 
-        const finalStatus = ['passed', 'failed', 'cancelled'].includes(body.status) ? body.status : 'failed';
-        if (finalStatus === 'failed' && /^Unable to resolve git commit/.test(body.error || '') && job.attempts < (job.maxAttempts ?? maxJobAttempts)) {
+        let finalStatus = ['passed', 'failed', 'cancelled'].includes(body.status) ? body.status : 'failed';
+        const wrong = finalStatus === 'cancelled' ? null : otherCommit(job, body.sha);
+        if ((wrong || (finalStatus === 'failed' && /^Unable to resolve git commit/.test(body.error || ''))) && job.attempts < (job.maxAttempts ?? maxJobAttempts)) {
           const remote = remoteWorkers.get(workerId);
           if (remote) {
             remote.activeJobId = null;
             broadcast('worker:updated', publicWorker(remote));
           }
-          returnToHub(job, `${job.workerName || workerId} could not fetch the commit`);
+          returnToHub(job, wrong ?? `${job.workerName || workerId} could not fetch the commit`);
           persist();
           setImmediate(() => { void processQueue(); });
           sendJson(res, 200, { ok: true, job });
           return;
         }
+        if (wrong) finalStatus = 'failed';
         if (body.progress && typeof body.progress === 'object') job.progress = body.progress;
         if (finalStatus === 'failed' && rerunOnce(job)) {
           const remote = remoteWorkers.get(workerId);
@@ -1281,8 +1452,8 @@ export function createVerifydServer({
         } else if (job.startedAt) {
           job.elapsedMs = Math.max(0, now() - Date.parse(job.startedAt));
         }
-        if (body.sha) job.sha = String(body.sha);
-        job.error = finalStatus === 'passed' ? null : (body.error || (finalStatus === 'cancelled' ? 'Cancelled' : 'Remote verification failed'));
+        if (body.sha && !wrong) job.sha = String(body.sha);
+        job.error = finalStatus === 'passed' ? null : (wrong || body.error || (finalStatus === 'cancelled' ? 'Cancelled' : 'Remote verification failed'));
 
         if (typeof body.logTail === 'string' && body.logTail.length) {
           const logPath = safeResolveWithin(dirs.logs, `${job.id}.log`);
@@ -1430,6 +1601,7 @@ export function createVerifydServer({
           job.finishedAt = new Date(now()).toISOString();
           job.leaseExpiresAt = null;
           job.error = 'Cancelled by user';
+          if (job.kind === 'preview') await hub.mark(job.slug, job.sha, null);
           await hub.releaseIfUnpublished(job.slug);
           persist();
           broadcast('job:cancelled', job);
@@ -1474,6 +1646,15 @@ export function createVerifydServer({
         if (!tokenMatches(authToken, req.headers.authorization)) { sendJson(res, 401, { error: 'Unauthorized' }); return; }
         if (!fromDashboard(req.headers)) { sendJson(res, 403, { error: 'Use the dashboard to start a thread' }); return; }
         sendJson(res, 200, { ok: true, fix: await startFixThread(job) });
+        return;
+      }
+
+      // Publish the last good dev
+      if (method === 'POST' && rawPathname === '/api/release/promote' && desk) {
+        if (!tokenMatches(authToken, req.headers.authorization)) { sendJson(res, 401, { error: 'Unauthorized' }); return; }
+        if (!req.headers.origin || !fromDashboard(req.headers)) { sendJson(res, 403, { error: 'Use the dashboard to promote' }); return; }
+        const body = await readJsonBody(req);
+        sendJson(res, 200, { ok: true, release: await promote({ sha: body.sha, pin: body.pin, seen: body.seen }) });
         return;
       }
 
@@ -1633,9 +1814,25 @@ export function createVerifydServer({
     for (const job of state.jobs) if (job.status === 'running') job.leaseExpiresAt = now() + effectiveLeaseMs;
     if (state.jobs.some(job => job.status === 'queued')) setImmediate(() => { void processQueue(); });
 
+    // What a restart interrupted, and what an update of the daemon has not shown yet.
+    const seen = new Set(), day = now() - 86_400_000;
+    for (const job of state.jobs) {
+      if (!job.branch || seen.has(job.branch) || job.status === 'cancelled' || ['releases', 'classroom-only'].includes(job.kind) || Date.parse(job.queuedAt) < day) continue;
+      seen.add(job.branch);
+      const shown = hub.get(job.slug);
+      if (['queued', 'running'].includes(job.status) || (shown?.wanted === job.sha && shown.sha !== job.sha && shown.build !== 'failed')) void showPreviews(job);
+      else if (cloud && /^[a-f0-9]{40}$/.test(job.sha ?? '') && !isNightlyRun(job)) cloud.watch(job.branch, job.sha);
+    }
+
     if (watchDev) {
-      watchTimer = setInterval(() => { void pollDevOnce(); }, watchIntervalMs);
+      watchTimer = setInterval(() => { void pollDevOnce().finally(noteMerged); }, watchIntervalMs);
+      void noteMerged();
       watchTimer.unref?.();
+    }
+    if (desk) {
+      void lookAtRelease();
+      releaseTimer = setInterval(() => { void lookAtRelease(); }, watchIntervalMs);
+      releaseTimer.unref?.();
     }
 
     return { host: actualHost, port: actualPort, dashboardUrl: `${baseUrl}/`, close };
@@ -1646,16 +1843,20 @@ export function createVerifydServer({
     closing = true;
     for (const job of state.jobs) if (controllers.has(job.id)) job.interrupted = true;
     persist();
+    if (releaseTimer) { clearInterval(releaseTimer); releaseTimer = null; }
     if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
     if (keepaliveTimer) { clearInterval(keepaliveTimer); keepaliveTimer = null; }
     if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null; }
     if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
     if (passingTimer) { clearTimeout(passingTimer); passingTimer = null; }
+    lane?.close();
+    cloud?.close();
     for (const controller of controllers.values()) controller.abort();
     for (const client of sseClients) {
       try { client.end(); } catch { /* ignore */ }
     }
     sseClients.clear();
+    await closePages(pages);
     await hub.closeAll();
     server.closeAllConnections?.();
     await new Promise(resolve => server.close(() => resolve()));

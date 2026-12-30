@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import http from 'node:http';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fixPrompt, fromDashboard, launchT3Thread } from '../scripts/verifyd/fixes.mjs';
+import { fixPrompt, fromDashboard, launchT3Thread, mergedIntoDev } from '../scripts/verifyd/fixes.mjs';
 import { ownFolder, safeRef, safeSha } from '../scripts/verifyd/guard.mjs';
 import { detectTailscaleIpv4, formatBaseUrl, isTailscaleIpv4, resolveBindConfig } from '../scripts/verifyd/network.mjs';
+import { loadPages, pageFor, parsePages, switcher } from '../scripts/verifyd/pages.mjs';
 import { PreviewHub } from '../scripts/verifyd/previews.mjs';
 import { createDefaultRunner, keepFailureLogs, parseValidationProgress, waitUntilUnused } from '../scripts/verifyd/runner.mjs';
 import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/server.mjs';
@@ -1455,6 +1456,73 @@ test('failed dev checks run once more, and what fails twice can be handed to one
   assert.equal((await press(branch.jobId)).status, 409);
 });
 
+test('a failed nightly check gets one thread from dev, which a dev pass does not end', async t => {
+  const launched = [], outcomes = [];
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), repoPath: makeTempDir(t), previewPortStart: 0, isMerged: async () => true,
+    launchThread: async options => { launched.push(options); return { threadId: 't1', link: 'https://example.com/night' }; },
+    runner: async job => { const names = outcomes.shift(); return { status: names.length ? 'failed' : 'passed', sha: job.sha, progress: { failures: names.map(check => ({ check })) } }; },
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const finish = async (sha, names, kind = 'verify-only', branch = 'nightly') => {
+    outcomes.push(names);
+    const { jobId } = await daemon.enqueueJob({ kind, branch, sha: sha.repeat(40) });
+    const found = () => daemon.getState().recentJobs.find(item => item.id === jobId && item.finishedAt);
+    await waitFor(found);
+    return found();
+  };
+  const hang = part => `offline update, repeated (${part} of 12)`;
+  const first = await finish('a', [hang(6)]);
+  const res = await fetch(`${srv.dashboardUrl}api/jobs/${first.id}/fix-thread`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(res.status, 200);
+  assert.match(launched[0].branch, /^fix\/nightly-a{8}-/);
+  assert.match(launched[0].prompt, /git show a{10}\./);
+  assert.match(launched[0].prompt, /Work on a branch that is up to date with dev/);
+  assert.match(launched[0].prompt, /node scripts\/offline-check\.mjs/);
+  await finish('b', [], 'dev-train', 'dev');
+  assert.equal((await finish('c', [hang(2)])).fix?.link, 'https://example.com/night', 'the same hang in another part, on another night');
+  assert.equal((await finish('d', [hang(2), 'firefox: one.mjs'])).fix, null, 'something new failed too');
+  await finish('e', []);
+  assert.equal((await finish('f', [hang(1)])).fix, null, 'a night has passed since');
+});
+
+test('a branch counts as merged after a merge or a squash, even when dev changed the same lines later', async t => {
+  const repo = makeTempDir(t), git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const commit = text => { writeFileSync(join(repo, 'a.txt'), text); git('add', '.'); git('commit', '-q', '-m', text); return git('rev-parse', 'HEAD'); };
+  const publish = () => git('update-ref', 'refs/remotes/origin/dev', 'dev');
+  git('init', '-q', '-b', 'dev');
+  commit('one'); publish();
+  git('switch', '-q', '-c', 'squashed'); commit('two'); const squashed = commit('three');
+  git('switch', '-q', '-c', 'open', 'dev'); const open = commit('never merged');
+  assert.equal(await mergedIntoDev(repo, squashed), false);
+  git('switch', '-q', 'dev'); git('merge', '-q', '--squash', 'squashed'); git('commit', '-q', '-m', 'squash'); commit('four'); publish();
+  assert.equal(await mergedIntoDev(repo, squashed), true);
+  git('switch', '-q', '-c', 'plain'); const plain = commit('five');
+  git('switch', '-q', 'dev'); git('merge', '-q', '--no-ff', '--no-edit', 'plain'); publish();
+  assert.equal(await mergedIntoDev(repo, plain), true);
+  assert.equal(await mergedIntoDev(repo, open), false);
+  assert.equal(await mergedIntoDev(repo, 'f'.repeat(40)), false, 'a commit that is not here');
+
+  // The hub marks only a branch whose newest result failed.
+  // A run in two parts, of which the older one failed.
+  const shared = [['one', 'passed'], ['two', 'failed']].map(([id, status]) => ({ id, status, kind: 'verify-only', groupId: 'g', branch: 'plain', sha: plain, queuedAt: new Date().toISOString() }));
+  const home = makeTempDir(t);
+  writeFileSync(join(home, 'state.json'), JSON.stringify({ ...loadState(home), jobs: shared }));
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), repoPath: repo, previewPortStart: 0, watchDev: true, watchIntervalMs: 30, gitPollDev: async () => null,
+    runner: async job => ({ status: 'failed', sha: job.sha, progress: { failures: [{ check: 'chromium: one.mjs' }] } }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  await daemon.enqueueJob({ kind: 'quick', branch: 'open', sha: open });
+  await daemon.enqueueJob({ kind: 'quick', branch: 'squashed', sha: squashed });
+  const job = branch => daemon.getState().recentJobs.find(item => item.branch === branch);
+  await waitFor(() => job('squashed').merged && job('open').finishedAt);
+  assert.equal(job('open').merged ?? false, false);
+  assert.equal(daemon.getState().recentJobs.find(item => item.id === 'two').merged, true);
+});
+
 test('a later failure withdraws the pass of the same commit, and checks that keep stumbling are named', async t => {
   const outcomes = [];
   const home = makeTempDir(t), options = { host: '127.0.0.1', port: 0, home, evidenceStore: makeTempDir(t, 'ev-'), repoPath: makeTempDir(t), previewPortStart: 0, estimateMinutes: async () => null };
@@ -1718,4 +1786,41 @@ test('work beside a longer job waits for a check that must run alone', async t =
   const source = readFileSync(new URL('../scripts/verification-runner.mjs', import.meta.url), 'utf8');
   assert.ok(canMovePool(source), 'a passing quick check must find the line that names the shared folder');
   assert.match(movePool(source, '/own'), /\nexport const defaultPool = "\/own";\n/);
+});
+
+test('extra pages are read from one setting, and a mistake in it is refused', () => {
+  assert.deepEqual(parsePages(''), []);
+  assert.deepEqual(parsePages(undefined), []);
+  assert.deepEqual(parsePages('/yard=/srv/yard.mjs, /notes=/srv/notes.mjs'), [{ prefix: '/yard', file: '/srv/yard.mjs' }, { prefix: '/notes', file: '/srv/notes.mjs' }]);
+  for (const bad of ['yard=/srv/yard.mjs', '/yard=yard.mjs', '/api=/srv/a.mjs', '/=/srv/a.mjs', '/a/b=/srv/a.mjs', '/yard', '/a=/x.mjs,/a=/y.mjs']) assert.throws(() => parsePages(bad), undefined, bad);
+  const pages = [{ prefix: '/yard' }];
+  assert.equal(pageFor(pages, '/yard'), pages[0]);
+  assert.equal(pageFor(pages, '/yard/app.js'), pages[0]);
+  assert.equal(pageFor(pages, '/yardstick'), null);
+});
+
+test('the hub serves an extra page behind its own guard, and one that cannot load leaves the rest running', async t => {
+  const home = makeTempDir(t), logged = [];
+  const good = join(home, 'good.mjs'), broken = join(home, 'broken.mjs'), closed = join(home, 'closed');
+  writeFileSync(good, `import { writeFileSync } from 'node:fs';
+export default ({ prefix }) => ({ title: 'Good $& page', handle(req, res, pathname) { if (pathname === prefix + '/fails') throw new Error('no luck'); res.end(req.method + ' ' + pathname); }, close() { writeFileSync(${JSON.stringify(closed)}, 'yes'); } });`);
+  writeFileSync(broken, 'throw new Error("not today");');
+  const pages = await loadPages(parsePages(`/good=${good},/broken=${broken}`), { repoPath: home, log: line => logged.push(line) });
+  const daemon = createVerifydServer({ host: '127.0.0.1', port: 0, home: join(home, 'state'), repoPath: home, pages, runner: async () => ({ ok: true }) });
+  const started = await daemon.start(), base = started.dashboardUrl.replace(/\/$/, '');
+  const read = async (path, options) => { const res = await fetch(base + path, options); return [res.status, await res.text()]; };
+  try {
+    assert.deepEqual(await read('/good/a.js'), [200, 'GET /good/a.js']);
+    assert.deepEqual(await read('/good/send', { method: 'POST' }), [200, 'POST /good/send']);
+    assert.equal((await read('/good/send', { method: 'POST', headers: { origin: 'https://elsewhere.example' } }))[0], 403);
+    assert.match((await read('/'))[1], /<script src="\/switcher\.js">/);
+    assert.ok((await read('/switcher.js'))[1].includes('const places = [{"href":"/","title":"Checks"},{"href":"/good/","title":"Good $& page"},{"href":"/broken/","title":"broken"}];'));
+    assert.ok(switcher([]).includes('const places = [{"href":"/","title":"Checks"}];'));
+    assert.equal((await read('/good/fails'))[0], 500);
+    assert.equal((await read('/broken/'))[0], 503);
+    assert.match(logged.join(), /\/broken did not load: not today/);
+    assert.equal((await read('/api/health'))[0], 200);
+    assert.equal((await read('/goodness'))[0], 404);
+  } finally { await started.close(); }
+  assert.equal(readFileSync(closed, 'utf8'), 'yes');
 });

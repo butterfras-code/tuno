@@ -81,7 +81,13 @@
     .says .bad, .run .bad { color: var(--bad); }
     .says .good, .run .good { color: var(--good); }
     .says .busy, .run .busy { color: var(--busy-ink); }
+    .views { margin: 2px 0 0; font-size: 14px; color: var(--soft); }
+    .views .bad { color: var(--bad); }
+    .views .good { color: var(--good); }
+    .views .busy { color: var(--busy-ink); }
     .strung { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .row-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .row-acts:empty { display: none; }
     .string { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; min-height: 44px; overflow: hidden; justify-content: flex-end; }
     .string::before { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; margin-top: -1px; background: var(--line); }
     .bead { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -122,6 +128,23 @@
     .empty { margin: 0; padding: 32px 0; text-align: center; color: var(--soft); }
     .more { display: flex; justify-content: center; padding: 10px; }
 
+    /* Publishing: a deliberate step, apart from everything else. */
+    .promote { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 22px 24px; border: 0; border-radius: 22px; background: var(--sheet); color: var(--ink); overflow: auto; }
+    .promote::backdrop { background: rgb(12 18 38 / .6); }
+    .promote h2 { margin: 0 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+    .promote h3 { margin: 18px 0 2px; font-size: 16px; }
+    .promote p { margin: 0; }
+    .promote ul { max-height: 190px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+    .promote li { padding: 5px 14px 5px 0; border-bottom: 2px solid var(--dip); overflow-wrap: anywhere; font-size: 15px; }
+    .promote li:last-child { border-bottom: 0; }
+    .promote label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    .promote input[type=checkbox] { flex: none; width: 22px; height: 22px; accent-color: var(--act); }
+    .promote .pin { flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-weight: 700; }
+    .promote .pin input { flex: 1 1 160px; min-width: 0; }
+    .promote .wrong { margin-top: 8px; color: var(--bad); }
+    .promote .wrong:empty { display: none; }
+    .promote .acts { margin-top: 16px; }
+
     details.start { margin: 22px 0 40px; }
     details.start summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; color: var(--soft); }
     details.start form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -136,7 +159,9 @@
       .find select { flex: 1 1 auto; min-width: 0; padding-inline: 6px 0; font-size: 15px; }
       .find input[type=search] { flex-basis: 100%; }
       .open { margin-inline: -6px; padding: 14px; }
-      .strung { gap: 6px; }
+      .strung { gap: 6px; flex-wrap: wrap; }
+      .string { flex-basis: 200px; }
+      .row-acts { margin-left: auto; }
     }
     @media (max-height: 520px) { .find { position: static; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -151,6 +176,7 @@
   </script>
 </head>
 <body>
+  <script src="/switcher.js"></script>
   <header id="word" class="word">
     <div class="wrap">
       <div class="top"><span id="conn" role="status">Connecting…</span><button id="theme" class="btn plain" type="button">Dark</button></div>
@@ -179,7 +205,7 @@
       <summary>Start a check by hand</summary>
       <form id="start">
         <select name="kind" class="field" aria-label="Kind of check">
-          <option value="quick">Quick</option><option value="smart">Smart</option><option value="full">Full</option><option value="dev-train">Full, for dev</option><option value="preview">Preview only</option><option value="browser">Browser checks only</option><option value="classroom">Class rehearsals only</option>
+          <option value="quick">Quick</option><option value="smart">Smart</option><option value="full">Full</option><option value="dev-train">Full, for dev</option><option value="preview">Preview only</option><option value="browser">Browser checks only</option><option value="classroom">Class rehearsals only</option><option value="releases">Classes with old and new pages</option>
         </select>
         <input name="branch" class="field" type="text" placeholder="Branch" aria-label="Branch" autocapitalize="off" autocomplete="off">
         <input name="sha" class="field" type="text" placeholder="Commit (optional)" aria-label="Commit" autocapitalize="off" autocomplete="off">
@@ -190,9 +216,20 @@
     </details>
   </main>
 
+  <dialog id="promote" class="promote" aria-labelledby="promote-title">
+    <form id="promote-form">
+      <h2 id="promote-title">Promote to main</h2>
+      <div id="promote-about"></div>
+      <label><input name="seen" type="checkbox" required> I’ve looked at this version on beta</label>
+      <label class="pin">Release PIN <input name="pin" class="field" type="password" autocomplete="off" required></label>
+      <p id="promote-wrong" class="wrong" role="alert"></p>
+      <div class="acts"><button id="promote-go" class="btn main" type="submit">Promote to main</button><button class="btn" type="button" data-act="unpromote">Cancel</button></div>
+    </form>
+  </dialog>
+
   <script>
     const $ = id => document.getElementById(id);
-    const state = { jobs: new Map(), workers: [], previews: [], green: null, stumbling: [], open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
+    const state = { jobs: new Map(), workers: [], previews: [], cloudflare: [], green: null, release: null, stumbling: [], open: new Set(), logs: new Map(), showLog: new Set(), prompts: new Map(), notes: new Map(), older: false, shown: 40, token: saved.get('verifyd_token') || '' };
     const view = { text: '', kind: '', sort: 'recent', view: 'branches', pick: 'all', ...JSON.parse(saved.get('verifyd_view') || '{}') };
 
     const esc = text => String(text ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -216,7 +253,7 @@
     setInterval(tick, 1000);
 
     // Runs. A full check can be shared by two computers: here it is one run.
-    const KINDS = { quick: 'Quick', smart: 'Smart', full: 'Full', 'dev-train': 'Full', preview: 'Preview', browser: 'Browser', classroom: 'Rehearsals', 'verify-only': 'Full', 'classroom-only': 'Rehearsals' };
+    const KINDS = { quick: 'Quick', smart: 'Smart', full: 'Full', 'dev-train': 'Full', preview: 'Preview', browser: 'Browser', classroom: 'Rehearsals', 'verify-only': 'Full', 'classroom-only': 'Rehearsals', releases: 'Old and new' };
     const PARTS = { verify: 'Checks', classroom: 'Class rehearsals' };
     const family = kind => ['quick', 'smart'].includes(kind) ? kind : ['full', 'dev-train', 'verify-only'].includes(kind) ? 'full' : 'other';
     function toRun(parts) {
@@ -231,7 +268,7 @@
         total: sum('total'), passed: sum('passed'), reused: sum('reused'), failed: sum('failed'),
         failures: parts.flatMap(job => (job.progress?.failures || []).map(item => item.check)), unsteady: parts.flatMap(job => job.unsteady || []),
         rerunning: parts.some(job => job.firstFailures && (job.status === 'queued' || job.status === 'running')), bad: parts.find(job => job.status === 'failed'),
-        preview: parts.find(job => job.previewUrl)?.previewUrl, replaced: parts.some(job => job.supersededBy),
+        replaced: parts.some(job => job.supersededBy),
       };
     }
     function allRuns() {
@@ -239,6 +276,7 @@
       for (const job of state.jobs.values()) { const key = job.groupId || job.id; groups.set(key, [...(groups.get(key) || []), job]); }
       return [...groups.values()].map(parts => toRun(parts.sort((a, b) => (b.leg === 'verify') - (a.leg === 'verify')))).sort((a, b) => b.queued - a.queued);
     }
+    const nightly = name => /^nightly(-without-offline)?$/.test(name);
     const lengthOf = run => run.started ? (run.ended || Date.now()) - run.started : 0;
     function allBranches(runs) {
       const branches = new Map();
@@ -247,9 +285,12 @@
       return [...branches].map(([name, own]) => {
         // A replaced run, or a preview, says nothing about whether the branch is all right.
         // Only a full run speaks for dev: a quick pass there must not hide a full one that failed.
-        const telling = own.filter(run => run.status !== 'cancelled' && (name === 'dev' ? ['full', 'dev-train'].includes(run.kind) : run.kind !== 'preview')), done = telling.find(run => !run.live), live = telling.find(run => run.live);
+        const telling = own.filter(run => run.status !== 'cancelled' && (name === 'dev' ? ['full', 'dev-train'].includes(run.kind) : run.kind !== 'preview')), over = telling.filter(run => !run.live), live = telling.find(run => run.live);
+        // A night's checks are separate runs of one commit, so a pass of one must not hide that another failed.
+        const night = nightly(name) ? over.filter((run, i) => run.sha === over[0].sha && over.findIndex(item => item.kind === run.kind) === i) : [];
+        const done = night.find(run => run.status === 'failed') ?? over[0], merged = Boolean(done?.bad?.merged);
         const smart = telling.find(run => ['smart', 'full', 'dev-train'].includes(run.kind) && run.status === 'passed');
-        return { name, runs: own, done, live, latest: own[0]?.queued || 0, needs: done?.status === 'failed', covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name)?.url };
+        return { name, runs: own, done, live, latest: own[0]?.queued || 0, merged, needs: done?.status === 'failed' && !merged, covered: Boolean(smart && smart.sha === own[0]?.sha), preview: state.previews.find(item => (item.branch || item.slug) === name), cloud: state.cloudflare.find(item => item.branch === name) };
       });
     }
 
@@ -271,16 +312,46 @@
     }
     function sayCheck(name) {
       const [, engine, file, part] = /^(?:(chromium|firefox): )?(\S+?)(?:-browser-check|-check)?\.mjs(.*)$/.exec(name) ?? [];
-      return file ? `<b>${esc(file.replaceAll('-', ' '))}</b>${esc(part)}${engine ? ` in ${engine === 'firefox' ? 'Firefox' : 'Chromium'}` : ''}` : `<b>${esc(name.replace(/^classroom: /, 'Class rehearsal: '))}</b>`;
+      return file ? `<b>${esc(file.replaceAll('-', ' '))}</b>${esc(part)}${engine ? ` in ${engine === 'firefox' ? 'Firefox' : 'Chromium'}` : ''}` : `<b>${esc(name.replace(/^classroom: /, 'Class rehearsal: ').replace(/^old and new: (\w+) in chromium/, 'Class with pages from $1 in Chromium').replace(/^old and new: (\w+) in firefox/, 'Class with pages from $1 in Firefox'))}</b>`;
     }
     const button = (action, id, label, style = '', extra = '') => `<button type="button" class="btn ${style}" data-act="${action}" data-id="${esc(id)}" data-key="${action} ${esc(id)}" ${extra}>${label}</button>`;
-    const link = (href, label, style = '') => `<a class="btn ${style}" href="${esc(href)}" target="_blank" rel="noopener" data-key="${esc(label + href)}">${label}</a>`;
+    const link = (href, label, style = '', extra = '') => `<a class="btn ${style}" ${extra} href="${esc(href)}" target="_blank" rel="noopener" data-key="${esc(label + href)}">${label}</a>`;
     function fixActs(run) {
       const job = run.bad;
       if (!job) return '';
-      const fix = job.fix, dev = job.branch === 'dev' && [job.kind, job.groupKind].includes('dev-train'), note = state.notes.get(job.id);
+      const fix = job.fix, dev = job.branch === 'dev' && (job.kind === 'releases' || [job.kind, job.groupKind].includes('dev-train')) || nightly(job.branch), note = state.notes.get(job.id);
       const thread = !dev ? '' : fix?.status === 'started' ? (fix.link ? link(fix.link, 'Open fix thread', 'main') : `<span>Started: ${esc(fix.title)}</span>`) : button('fix-thread', job.id, fix ? 'Starting…' : 'Start fix thread', 'main', fix ? 'disabled' : '');
       return thread + button('copy-prompt', job.id, 'Copy prompt', dev ? '' : 'main') + (note ? `<span class="note" role="status">${esc(note)}</span>` : '');
+    }
+
+    // Looking at a version. One page is built here, the other by Cloudflare, and either can be a commit behind.
+    const HTTPS = 'title="https, so the microphone and offline use work here too"';
+    const views = branch => (branch.preview ? link(branch.preview.url, 'Preview') : '') + (branch.cloud?.url ? link(branch.cloud.url, 'Cloudflare', '', HTTPS) : '');
+    function sayChecks(sha, runs) {
+      // The newest of each kind, so that a quick pass does not hide that smart failed.
+      const own = runs.filter(run => run.sha === sha && !['preview', 'releases'].includes(run.kind) && run.status !== 'cancelled').filter((run, i, all) => all.findIndex(item => item.kind === run.kind) === i);
+      const run = own.find(item => item.live) ?? own.find(item => item.status === 'failed') ?? own[0];
+      if (!run) return 'not checked';
+      const name = run.name.toLowerCase();
+      return `${esc(name)} check <span class="${tone(run)}">${run.live ? (run.status === 'queued' ? 'waiting' : run.failed ? 'running, with failures' : 'still running') : run.status}</span>`;
+    }
+    function drawViews(branch) {
+      const { preview: here, cloud } = branch, code = sha => `<code>${esc(short(sha))}</code>`, words = [];
+      const shown = here?.status === 'ready' ? here.sha : null;
+      if (shown && cloud?.sha === shown) words.push(`Both previews show ${code(shown)}, ${sayChecks(shown, branch.runs)}.`);
+      else {
+        if (shown) words.push(`Preview shows ${code(shown)}, ${sayChecks(shown, branch.runs)}.`);
+        if (cloud?.url) words.push(`Cloudflare shows ${code(cloud.sha)}, ${sayChecks(cloud.sha, branch.runs)}.`);
+      }
+      if (here?.build === 'failed') words.push(`<span class="bad">${code(here.wanted)} did not build here.</span> <a href="/api/previews/${esc(here.slug)}/log" target="_blank" rel="noopener">Build log</a>.`);
+      else if (here && (here.build || here.status !== 'ready')) words.push(`<span class="busy">Building ${here.wanted || here.sha ? code(here.wanted || here.sha) : 'the preview'} here.</span>`);
+      if (cloud?.build) words.push(cloud.build === 'failed' ? `<span class="bad">Cloudflare did not build ${code(cloud.wanted)}.</span>` : `<span class="busy">Cloudflare is building ${code(cloud.wanted)}.</span>`);
+      return words.length ? `<p class="views">${words.join(' ')}</p>` : '';
+    }
+    /** Links to exactly this version, as long as a preview still shows it. */
+    function viewsOf(run) {
+      const at = list => list.find(item => (item.branch || item.slug) === run.branch && item.sha && item.sha === run.sha && item.status !== 'building');
+      return views({ preview: at(state.previews), cloud: at(state.cloudflare) });
     }
 
     // Drawing. Only what changed is replaced, and focus and scrolling stay where they were.
@@ -328,7 +399,7 @@
         ${run.failures.length ? `<ul class="checks">${run.failures.map(name => `<li>${sayCheck(name)}</li>`).join('')}</ul>` : ''}
         ${run.unsteady.length ? `<p>Unsteady, passed on the second try: ${run.unsteady.map(sayCheck).join(', ')}.</p>` : ''}
         <div class="acts">${fixActs(run)}
-          ${run.preview ? link(run.preview, 'Open preview') : ''}
+          ${viewsOf(run)}
           ${jobs.map(job => button('log', job.id, state.showLog.has(job.id) ? 'Hide log' : jobs.length > 1 ? `${PARTS[job.leg] ?? 'Part'} log` : 'Log')).join('')}
           ${run.live ? button('cancel', run.id, 'Stop') : button('rerun', run.id, 'Run again') + button('fresh', run.id, 'From scratch', 'plain')}
         </div>
@@ -348,9 +419,12 @@
       const beads = runs.slice(0, room).concat(opened.filter(run => !runs.slice(0, room).includes(run))).reverse();
       const line = !now ? (branch.runs.length ? 'No finished checks' : 'Preview only') : `${esc(now.name)} <b class="${tone(now)}">${esc(says(now))}</b> ${now.live ? (branch.needs ? '<span>after a failed one</span>' : '') : agoTag(now.ended) + '.'}`;
       // Before a merge into dev, the whole branch should have passed.
-      const merge = branch.name === 'dev' || !branch.done || branch.live || branch.needs ? '' : branch.covered ? ' <span class="good">Smart-checked on its newest version.</span>' : ' Not smart-checked on its newest version.';
+      const merge = branch.merged ? ' <span class="good">Merged into dev since.</span>' : branch.name === 'dev' || nightly(branch.name) || !branch.done || branch.live || branch.needs ? '' : branch.covered ? ' <span class="good">Smart-checked on its newest version.</span>' : ' Not smart-checked on its newest version.';
+      const { done } = branch, shown = done && state.open.has(done.id);
+      const what = done?.status === 'failed' && runs.includes(done) ? button('open', done.id, shown ? 'Hide what failed' : 'See what failed', '', `aria-expanded="${shown}"`) : '';
       return `<article class="branch"><div class="who"><h3>${esc(branch.name)}</h3><p class="says">${line}${merge}</p></div>
-        <div class="strung"><div class="string">${beads.map(run => bead(run)).join('')}</div>${branch.preview ? link(branch.preview, 'Preview') : ''}</div>
+        <div class="strung"><div class="string">${beads.map(run => bead(run)).join('')}</div><div class="row-acts">${what}${views(branch)}</div></div>
+        ${drawViews(branch)}
         ${opened.map(drawRun).join('')}</article>`;
     }
     const drawLine = run => `<article class="run"><button type="button" class="line" data-act="open" data-id="${esc(run.id)}" data-key="line ${esc(run.id)}" aria-expanded="${state.open.has(run.id)}">
@@ -358,6 +432,15 @@
       <span>${agoTag(run.ended || run.queued)}<span class="took">${run.live && run.started ? `<span data-since="${run.started}">${took(Date.now() - run.started)}</span>` : lengthOf(run) ? took(lengthOf(run)) : ''}</span></span></button>
       ${state.open.has(run.id) ? drawRun(run) : ''}</article>`;
 
+    /** What the last good version still needs before it can go to tuno.cc, as [words, buttons]. */
+    function drawRelease() {
+      const r = state.release;
+      if (!r || r.sha !== state.green?.sha) return ['', ''];
+      if (r.state === 'live') return [` It is on tuno.cc${r.at ? `, ${agoTag(at(r.at))}` : ''}.`, ''];
+      if (r.state === 'building') return [r.slow ? ' It is on main, but tuno.cc still shows the version before. Look at the build in Cloudflare.' : ` It is on main${r.at ? `, ${agoTag(at(r.at))}` : ''}. tuno.cc shows it once Cloudflare has built it.`, ''];
+      if (r.state === 'ready') return [` It is ready for tuno.cc, with ${plural(r.changes.length, 'change')} since the last release.`, button('promote', r.sha, 'Promote to main', 'main') + link(r.beta, 'Open beta')];
+      return [` Before it can go to tuno.cc: ${esc(r.waiting)}`, r.testJob ? button('show', r.testJob, 'See the class test') : ''];
+    }
     function drawWord(branches) {
       const dev = branches.find(item => item.name === 'dev'), green = state.green, done = dev?.done, live = dev?.live;
       const last = green ? `Last good version: <code>${esc(short(green.sha))}</code>, ${agoTag(at(green.verifiedAt))}.` : 'No version of dev has passed a full check yet.';
@@ -369,7 +452,11 @@
         text = `${done.failed ? `${plural(done.failed, 'check')} failed` : 'The check stopped early'} on <code>${esc(short(done.sha))}</code>, ${agoTag(done.ended)}. ${last}${newer}`;
         acts = fixActs(done) + button('show', done.id, 'See what failed');
       } else if (live) { look = 'busy'; title = live.failed ? `dev has ${plural(live.failed, 'failure')} so far` : 'Checking dev'; }
-      else if (green) { look = 'good'; title = 'dev is good'; acts = green.previewUrl ? link(green.previewUrl, 'Open preview') : ''; }
+      else if (green) {
+        const [words, buttons] = drawRelease();
+        look = 'good'; title = 'dev is good'; text += words;
+        acts = buttons + viewsOf({ branch: 'dev', sha: green.sha });
+      }
       $('word').className = 'word ' + look;
       paint($('headline'), [['word', `<div><h1>${title}</h1><p>${text}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`]]);
       document.title = `${title} · Checks`;
@@ -507,6 +594,17 @@
         if (!run || !confirm(`Stop the ${run.name.toLowerCase()} check of ${run.branch}?`)) return;
         for (const job of run.parts) if (['queued', 'running'].includes(job.status)) await ask(`/api/jobs/${encodeURIComponent(job.id)}/cancel`).catch(error => alert(error.message));
       },
+      promote(sha) {
+        const r = state.release;
+        $('promote-form').reset();
+        $('promote-wrong').textContent = '';
+        $('promote').dataset.sha = sha;
+        $('promote-about').innerHTML = `<p>This puts <code>${esc(short(sha))}</code> on tuno.cc for everyone, in place of <code>${esc(short(r.main))}</code>. Best when no class is running.</p>
+          <h3>${plural(r.changes.length, 'change')} since the last release</h3><ul tabindex="0">${r.changes.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul>
+          <div class="acts">${link(r.beta, 'Open beta')}</div>`;
+        $('promote').showModal();
+      },
+      unpromote() { $('promote').close(); },
       rerun: id => again(id, false),
       fresh: id => again(id, true),
     };
@@ -528,6 +626,21 @@
     dark.addEventListener('change', nameTheme);
     $('theme').addEventListener('click', () => { saved.set('verifyd_theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); applyTheme(); nameTheme(); });
     addEventListener('resize', drawSoon);
+    $('promote-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.target, go = $('promote-go');
+      $('promote-wrong').textContent = '';
+      go.disabled = true;
+      go.textContent = 'Promoting…';
+      try {
+        state.release = (await ask('/api/release/promote', { sha: $('promote').dataset.sha, seen: form.seen.checked, pin: form.pin.value })).release;
+        $('promote').close();
+      } catch (error) { $('promote-wrong').textContent = error.message; form.pin.select(); }
+      go.disabled = false;
+      go.textContent = 'Promote to main';
+      draw();
+    });
+    $('promote').addEventListener('close', () => { $('promote-form').reset(); });
     $('start').addEventListener('submit', async event => {
       event.preventDefault();
       const form = new FormData(event.target), text = key => String(form.get(key) || '').trim() || undefined;
@@ -541,7 +654,7 @@
     live.addEventListener('open', () => { $('conn').textContent = 'Live'; });
     live.addEventListener('error', () => { $('conn').textContent = 'The daemon is not answering. Trying again…'; });
     on('snapshot', async snap => {
-      Object.assign(state, { green: snap.lastGreenDev, stumbling: snap.stumbling || [], workers: snap.workers || [], previews: snap.previews || [], jobs: new Map() });
+      Object.assign(state, { green: snap.lastGreenDev, release: snap.release, stumbling: snap.stumbling || [], workers: snap.workers || [], previews: snap.previews || [], cloudflare: snap.cloudflare || [], jobs: new Map() });
       (snap.recentJobs || []).forEach(keep);
       // The snapshot has the newest only. The rest is history to look back on.
       try { for (const job of (await (await fetch('/api/jobs?limit=500')).json()).jobs) if (!state.jobs.has(job.id)) keep(job); } catch { /* The newest are enough. */ }
@@ -553,8 +666,10 @@
     on('worker:updated', worker => { const i = state.workers.findIndex(item => item.id === worker.id); if (i < 0) state.workers.push(worker); else state.workers[i] = worker; });
     on('preview:updated', item => { state.previews = swap(state.previews, item, 'slug'); });
     on('preview:evicted', item => { state.previews = state.previews.filter(other => other.slug !== item.slug); });
+    on('cloudflare:updated', item => { state.cloudflare = swap(state.cloudflare, item, 'branch'); });
     on('stumbling:updated', items => { state.stumbling = items; });
     on('green-dev:updated', green => { state.green = green; });
+    on('release:updated', release => { state.release = release; });
     showView();
   </script>
 </body>

@@ -1,5 +1,6 @@
 /** What the Chromatic Tug result screen says about a finished round. No screen code. See docs/architecture/round-outro.md. */
 import type { InputMode } from '../domain/input.ts';
+import { placementName, positionName, type StringEvidence } from '../domain/string-practice.ts';
 import { pitchLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
 import { instruments, type Preset } from '../domain/presets.ts';
 import { strongRound } from './adaptive.ts';
@@ -20,6 +21,28 @@ export interface NoteTally { asked: number; missed: number; said: Map<string, nu
 /** Every answer of one round, by written note. `Practice` keeps only the last 100. Never saved. */
 export class RoundTally {
   readonly notes = new Map<string, NoteTally>();
+  readonly placements = new Map<string, number>();
+  readonly corrections = new Map<string, number>();
+  readonly stringAttacks = new Map<StringEvidence['result'], number>();
+  stringAttack({ result, cue, corrected }: StringEvidence) {
+    this.stringAttacks.set(result, (this.stringAttacks.get(result) ?? 0) + 1);
+    const target = cue ?? corrected;
+    if (!target) return;
+    const label = positionName(target) + placementName(target.placement) + ' on ' + target.string;
+    const counts = cue ? this.placements : this.corrections;
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  /** P12. Celebrate the pitch reached after a reminder, even via another valid stop. */
+  placementDetails() {
+    const rows: [string, string][] = [];
+    for (const [label, count] of this.placements) {
+      if (count < 2) continue;
+      const corrected = this.corrections.get(label) ?? 0;
+      const success = corrected ? ' You found the note ' + often(corrected) + ' on the next try.' : '';
+      rows.push([label, count + ' reminders.' + success]);
+    }
+    return rows;
+  }
   readonly modes = new Set<InputMode>();
   record({ pitch, answer, correct }: Observation, mode: InputMode) {
     this.modes.add(mode);

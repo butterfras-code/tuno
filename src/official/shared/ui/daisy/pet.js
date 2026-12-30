@@ -1,45 +1,27 @@
 // Petting Daisy. The student's finger is the hand. She holds out for a second, because she has a reputation, and then she leans in.
 // Lying down she only folds her ears and sighs. She is not getting up for this.
 import { bump, clamp, ease } from '../storybook/napper.js';
-import { bodyAt, depth, headPlace } from './figure.js';
 import { ASLEEP, busy, LENGTH, minutePose } from './minute.js';
 
 const HOLD_OUT = 950;
 const mix = (a, b, k) => a + (b - a) * k;
-const inside = (outline, [x, y]) =>
-  outline.reduce((odd, [ax, ay], i) => {
-    const [bx, by] = outline[(i + 1) % outline.length];
-    return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
-  }, false);
 
 /** Her quiet minute, and a hand if there is one. `napping` starts her where she already is. */
 export function pet(napping = false) {
   // `give`, `hold` and `miss` run evenly from 0 to 1 and are eased when drawn, so she can be interrupted anywhere.
   const s = { t: napping ? ASLEEP : 0, on: 0, off: 9e3, give: 0, hold: 0, miss: 0, since: 9e3, clock: 0 };
   // A dog who was already asleep has not pushed her flamingo yet.
-  let pushed = !napping,
-    over = false;
+  let pushed = !napping;
   const base = () => {
     const pose = minutePose(s.t);
     return pushed ? pose : { ...pose, toy: [0, 0, 0] };
   };
-  const feels = (point) => {
-    if (!point) return false;
-    const pose = base(),
-      [x, y] = headPlace(pose),
-      reach = over ? 1.3 : 1;
-    return (
-      Math.hypot((point[0] - x) / (185 * reach), (point[1] - y) / (205 * reach)) < 1 ||
-      inside(bodyAt(depth(pose), pose.breath), point)
-    );
-  };
   return {
     state: s,
-    feels,
-    step(ms, point) {
-      const on = feels(point),
+    /** `hand` is true while one is on her, wherever it is. */
+    step(ms, hand) {
+      const on = Boolean(hand),
         toward = (now, up, rate) => clamp(now + (up ? ms : -ms) / rate);
-      over = on;
       s.on = on ? s.on + ms : 0;
       s.off = on ? 0 : s.off + ms;
       const melting = on && (s.on > HOLD_OUT || s.give > 0);

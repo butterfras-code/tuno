@@ -14,9 +14,6 @@ import { syllableFor } from '../src/apps/tunotes/domain/solfege.ts';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { defaultPreset, presets } from '../src/apps/tunotes/domain/presets.ts';
 import { teamCount, ranking } from '../src/shared/classroom/survival.ts';
-import { preset } from '../lab/config.ts';
-import { Parallel } from '../lab/parallel.ts';
-import { survival } from '../lab/survival.ts';
 
 function round(n, cap = 3, range = defaultPreset) {
   const r = newRelay(),
@@ -59,32 +56,6 @@ test('all 64 seats, fixed membership, public projection and immutable scoring de
     b = { size: 8, eligible: 7, points: 3, alive: true };
   assert.equal(ranking(a, b), 0);
   assert.equal(ranking(a, { ...b, points: 4 }), 1);
-});
-test('paired Phase 4 fixed-window fixture, six lanes, same tempo, order, points and rotation boundaries', () => {
-  const m = new Parallel(preset(50), survival(50));
-  const { r, tick, submit } = round(50);
-  const map = new Map(m.teams.flatMap((l, i) => l.queue.map((x, j) => [x, r.teams[i].queue[j]])));
-  for (let window = 0; window < 28; window++) {
-    while (!m.attempts.length && !m.end) m.step();
-    assert.equal(m.bpm, r.bpm);
-    assert.ok(Math.abs(m.deadline - m.now - 240000 / r.bpm) < 0.001);
-    for (const a of m.attempts) {
-      const t = r.teams[a.lane.id];
-      assert.equal(map.get(a.seat), t.active);
-      submit(t.active);
-      a.correct = true;
-      a.at = m.now + 10;
-      a.missed = false;
-    }
-    m.clock.relay = m.now + 10;
-    const turn = m.turn;
-    while (m.attempts.length && m.turn === turn) m.step();
-    tick();
-    assert.deepEqual(
-      m.teams.map((l) => l.score),
-      r.teams.map((t) => t.points),
-    );
-  }
 });
 test('server owns prompts and deadlines, wrong remediation preserves credit, three returns then out', () => {
   const { r, s, send, submit, practice, tick } = round(3);

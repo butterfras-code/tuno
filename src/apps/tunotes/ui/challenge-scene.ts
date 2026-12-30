@@ -100,7 +100,7 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
       lastPhase = state;
       treat.textContent = `${remaining} more for a treat`;
     },
-    finish(s: Challenge, treats = 0, name?: string) {
+    finish(s: Challenge, treats = 0, name?: string, reminders: [string,string][] = []) {
       this.update(s,0);
       overview.update(s.attempts);
       reward.update(treats,s.qualified ? 'treat' : 'rest');
@@ -120,6 +120,7 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
       detailList.replaceChildren();
       const row = (label: string, content: string) => { detailList.append(el('dt','',label),el('dd','',content)); };
       if (name) row('Player',name);
+      for (const [label,summary] of reminders) row(label,summary);
       row('Preset',s.preset.name); row('Rules',describeRules(s.rules));
       row('Attempts',String(s.attempts)); row('Active time',`${(Math.floor(s.activeMs)/1000).toFixed(2)} seconds`);
       row('Result',s.qualified ? 'Qualified' : `Unranked${s.interrupted ? ' · Interrupted' : s.end !== 'completed' ? ' · Incomplete' : !s.attempts ? ' · No attempts' : ' · Below the accuracy goal'}`);

@@ -251,6 +251,15 @@
   }
 }
 
+/* Leave at least 108px for a 240-unit staff when the low horn note and a
+   lower guess share the stacked ticket. Keep the full height of every key. */
+@container (width < 620px) and (height < 360px) {
+  .ticket-card[data-state='asking'] {
+    padding-block: 0;
+    gap: 1px;
+  }
+}
+
 /* Short and wide: the staff moves beside the answers. */
 @container (width >= 620px) and (height < 480px) {
   .ticket-card[data-state='asking'] {

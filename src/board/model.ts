@@ -13,7 +13,7 @@ import {
   type Meter,
 } from '../music/tool-options.ts';
 import { validTicketPart, type TicketPart } from './ticket-parts.ts';
-import { buddies, type Buddy } from '../shared/theme/buddy.ts';
+import { buddyIds, type Buddy } from '../shared/theme/buddy.ts';
 
 export const inks = ['#183530', '#b43146', '#1267bd', '#7b439c', '#d37609'];
 export const penWidths = [1, 2, 3, 5, 10, 18];
@@ -101,7 +101,16 @@ export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Item = { box: Rect; data: Content; hidden?: true; auto?: true };
-export type Board = { version: 1; locked: boolean; cast: Buddy[]; items: Item[] };
+/** The middle of a resting place, in fractions of the board. */
+export type Spot = { x: number; y: number };
+/** `spots` holds only the buddies a teacher has put somewhere, the latest first. The others choose for themselves. */
+export type Board = {
+  version: 1;
+  locked: boolean;
+  cast: Buddy[];
+  items: Item[];
+  spots?: Partial<Record<Buddy, Spot>>;
+};
 export const fresh = (): Board => ({ version: 1, locked: false, cast: ['Uno', 'Percy'], items: [] });
 type Tool<K extends Kind> = {
   name: string;
@@ -339,7 +348,7 @@ function valid(d: Content) {
             !d.up && !d.since && d.bell && (!!d.alarm || d.elapsed === d.duration))) &&
         bool(d.up) &&
         bool(d.bell) &&
-        (d.buddy === undefined || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || buddyIds.includes(d.buddy)) &&
         (d.sound === undefined || alarmSounds.includes(d.sound)) &&
         (d.alarm === undefined ||
           (!d.up && d.elapsed === 0 && typeof d.alarm === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(d.alarm)))
@@ -377,7 +386,7 @@ function valid(d: Content) {
       );
     case 'tuner':
       return (
-        (d.buddy === undefined || d.buddy === 'off' || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || d.buddy === 'off' || buddyIds.includes(d.buddy)) &&
         (d.view === undefined || TUNER_VIEWS.some((v) => v.value === d.view)) &&
         range(d.a4, LIMITS.a4.min, LIMITS.a4.max) &&
         TUNER_ACCURACIES.some((t) => t.value === d.accuracy) &&
@@ -385,14 +394,14 @@ function valid(d: Content) {
       );
     case 'ticket':
       return (
-        (d.buddy === undefined || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || buddyIds.includes(d.buddy)) &&
         Array.isArray(d.parts) &&
         d.parts.every(validTicketPart) &&
         new Set(d.parts.map((part) => part.id)).size === d.parts.length
       );
     case 'metronome':
       return (
-        (d.buddy === undefined || buddies.includes(d.buddy)) &&
+        (d.buddy === undefined || buddyIds.includes(d.buddy)) &&
         integer(d.tempo, LIMITS.tempo.min, LIMITS.tempo.max) &&
         METERS.some((m) => m.value === d.meter) &&
         integer(d.subdivision, 1, 7) &&
@@ -454,17 +463,25 @@ export function restoreBoard(raw: unknown): Board {
   }
   return validate(raw);
 }
+const validSpots = (spots: object, cast: Buddy[]) =>
+  !!spots &&
+  typeof spots === 'object' &&
+  !Array.isArray(spots) &&
+  Object.entries(spots).every(
+    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y') && range(spot.x, 0, 1) && range(spot.y, 0, 1),
+  );
 export function validate(raw: unknown): Board {
   const b = raw as Board;
   const error = new Error('This isn’t a valid version 1 board. Your board is unchanged.');
   if (
-    !shape(b, 'version items cast locked') ||
+    !shape(b, 'version items cast locked' + (b?.spots === undefined ? '' : ' spots')) ||
     b.version !== 1 ||
     !bool(b.locked) ||
     !Array.isArray(b.cast) ||
-    b.cast.length > buddies.length ||
-    !b.cast.every((id) => buddies.includes(id)) ||
+    b.cast.length > buddyIds.length ||
+    !b.cast.every((id) => buddyIds.includes(id)) ||
     new Set(b.cast).size !== b.cast.length ||
+    (b.spots !== undefined && !validSpots(b.spots, b.cast)) ||
     !Array.isArray(b.items) ||
     b.items.length > maxItems
   )

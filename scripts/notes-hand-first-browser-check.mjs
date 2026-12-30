@@ -68,17 +68,15 @@ scene('horn with the other hand', 'tall', async h => { await h.hand([[110, 600],
 scene('horn, four in a row', 'tall', async h => { await h.hand([[60, 600], [150, 596], [240, 598], [330, 602]]); await h.order('3 2 1 T'); await h.tap('Swap 1 and 3'); await h.order('T 1 2 3'); await h.lesson(); }, { instrument: 'horn-f' });
 scene('swap', 'tall', async h => { await h.hand(low.tall); await h.hold('3'); await h.wait(500); await h.says(/Swap 1 and 3/); await h.shot('swap'); await h.let('3'); await h.wait(250); await h.tap('Swap 1 and 3'); await h.order('3 2 1'); await h.lesson(); });
 
-// ---- Four valves and strings (B04)
+// ---- Four valves (split-hand lessons run in notes-warm-up-browser-check)
 const four = { tall: [[65, 640], [150, 605], [235, 600], [320, 630]], wide: [[520, 300], [600, 280], [680, 280], [760, 300]], small: [[55, 520], [138, 490], [220, 488], [300, 515]], fold: [[65, 520], [155, 490], [245, 488], [335, 515]] };
-for (const size of ['tall', 'wide', 'small', 'fold']) for (const [instrument, order] of [['euphonium-4', '1 2 3 4'], ['violin', '4 3 2 1']]) scene(instrument, size, async h => {
+for (const size of ['tall', 'wide', 'small', 'fold']) for (const [instrument, order] of [['euphonium-4', '1 2 3 4']]) scene(instrument, size, async h => {
   await h.says(/^Rest your four fingers/); await h.hand(four[size]); await h.order(order); await h.shot(`${size}-${instrument}-play`); await h.lesson(); await h.sound();
 }, { instrument, ask: true });
-for (const [instrument, order] of [['tuba-4', '1 2 3 4'], ['viola', '4 3 2 1'], ['cello', '4 3 2 1'], ['double-bass', '4 3 2 1']]) scene(instrument, 'tall', async h => { await h.hand(four.tall); await h.order(order); await h.says(/1 is your index finger|Hold/); await h.lesson(); await h.shot(`other-${instrument}`); }, { instrument, ask: true });
-scene('violin beside the screen', 'tall', async h => { await h.hand([[60, 300], [84, 380], [82, 460], [50, 540]]); await h.order('1 2 3 4'); assert.match(await h.readout(), /left edge.*top to bottom/); await h.lesson(); }, { instrument: 'violin', ask: true });
+for (const [instrument, order] of [['tuba-4', '1 2 3 4']]) scene(instrument, 'tall', async h => { await h.hand(four.tall); await h.order(order); await h.says(/1 is your index finger|Hold/); await h.lesson(); await h.shot(`other-${instrument}`); }, { instrument, ask: true });
 scene('four valves on the right', 'tall', async h => { await h.hand([[330, 300], [306, 380], [308, 460], [340, 540]]); await h.order('4 3 2 1'); await h.tap('Swap 1 and 4'); await h.order('1 2 3 4'); await h.lesson(); }, { instrument: 'euphonium-4', ask: true });
 scene('four valves one at a time', 'tall', async h => { await taps(h, [70, 150, 235, 320]); await h.phase('play'); await h.order('1 2 3 4'); await h.lesson(); }, { instrument: 'tuba-4', ask: true });
 scene('five fingers on four valves', 'tall', async h => { for (const [i, x] of [40, 110, 185, 260, 335].entries()) await h.down(i, x, 600); await h.wait(300); await h.says(/That’s five. Euphonium uses four/); await h.lift(); await h.wait(200); await h.hand(four.tall); }, { instrument: 'euphonium-4', ask: true });
-scene('violin keys', 'keys', async h => { await h.phase('play'); await h.sound(); await h.says(/F, D, S, A or click/); await h.shot('keys-violin'); }, { instrument: 'violin', ask: true });
 
 // ---- One finger at a time
 const taps = async (h, xs, y = 600) => { for (const x of xs) { await h.down(1, x, y); await h.up(1); await h.wait(40); } };
@@ -154,7 +152,7 @@ const intoPractice = async (h, way = /^Skip$/) => {
   const boxes = await h.page.locator('.practice-play .fingering-valve').evaluateAll(nodes => nodes.map(node => { const b = node.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }));
   return boxes;
 };
-for (const [instrument, hands] of [['trumpet-bb', { ...low, 'wide left': [[90, 300], [170, 280], [250, 300]] }], ['horn-f', { ...horn, 'tall top': [[125, 170], [205, 200], [290, 170], [80, 110]] }], ['euphonium-4', four], ['violin', four]]) for (const [where, spots] of Object.entries(hands)) scene(`carries into Practice from ${where} on ${instrument}`, where.split(' ')[0], async h => {
+for (const [instrument, hands] of [['trumpet-bb', { ...low, 'wide left': [[90, 300], [170, 280], [250, 300]] }], ['horn-f', { ...horn, 'tall top': [[125, 170], [205, 200], [290, 170], [80, 110]] }], ['euphonium-4', four]]) for (const [where, spots] of Object.entries(hands)) scene(`carries into Practice from ${where} on ${instrument}`, where.split(' ')[0], async h => {
   await h.hand(spots); const names = h.plan.chart.fingers.map(finger => finger.label), before = []; for (const name of names) before.push(await h.at(name));
   await h.hold('1'); await h.lands(1); await h.let('1'); await h.wait(250);
   const valves = instrument === 'trumpet-bb' || instrument === 'horn-f' ? await intoPractice(h) : await onward(h); await h.shot(`practice-${where}-${instrument}`);
@@ -178,11 +176,11 @@ scene('works beside ?tug', 'tall', async h => { assert.equal(await h.page.locato
 
 // ---- The tightest sizes, a Chromebook, and every theme
 const sizeOf = id => viewportProfiles.find(profile => profile.id === id).viewport;
-for (const [id, instrument] of [['narrow', 'horn-f'], ['narrow', 'violin'], ['phone-landscape', 'horn-f'], ['chromebook', 'trumpet-bb']]) { const { width, height } = sizeOf(id); scene(`size ${id} ${instrument}`, 'any', async h => {
+for (const [id, instrument] of [['narrow', 'horn-f'], ['phone-landscape', 'horn-f'], ['chromebook', 'trumpet-bb']]) { const { width, height } = sizeOf(id); scene(`size ${id} ${instrument}`, 'any', async h => {
   const x = width / 2, y = height * .74, gap = Math.min(85, width * .22), three = [[x - gap, y], [x, y - 22], [x + gap, y - 4]];
-  await h.shot(`size-${id}-${instrument}-1-invite`); await h.hand(instrument === 'violin' ? [-1.5, -.5, .5, 1.5].map(i => [x + i * gap * .95, y - 10]) : instrument === 'horn-f' ? [...three.reverse(), [x + gap + 34, Math.min(height - 20, y + 74)]] : three); await h.shot(`size-${id}-${instrument}-2-play`);
+  await h.shot(`size-${id}-${instrument}-1-invite`); await h.hand(instrument === 'horn-f' ? [...three.reverse(), [x + gap + 34, Math.min(height - 20, y + 74)]] : three); await h.shot(`size-${id}-${instrument}-2-play`);
   await h.lesson(); await h.sound(); await h.shot(`size-${id}-${instrument}-3-done`);
-}, { instrument, viewport: [width, height], query: '', ask: instrument === 'violin' }); }
+}, { instrument, viewport: [width, height], query: '' }); }
 for (const theme of ['sunny', 'under', 'wonderland', 'classic']) scene(`theme ${theme}`, 'tall', async h => { await h.rest(low.tall); await h.shot(`theme-${theme}-1`); await h.lift(); await h.phase('play'); await h.hold('2'); await h.wait(500); await h.shot(`theme-${theme}-2`); await h.let('2'); }, { query: `?theme=${theme}` });
 
 try {

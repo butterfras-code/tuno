@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
 import { adjustHand, handFits, handPage, handSizes, spots } from './hand-stage-helpers.mjs';
+import { captureRange } from '../src/apps/tunotes/sharing.ts';
+import { presets } from '../src/apps/tunotes/domain/presets.ts';
 import { hostBuild } from './test-host.mjs';
 
 // "Fit my hand" in the middle of every activity with fingering pads. The hand decides where the pads go, the activity
@@ -38,13 +40,16 @@ scene('Setup fits the selected instrument before starting', 'tablet', async h =>
 
 // ---- Practice
 const practice = async h => {
-  const { page } = h; await h.choose(); await page.locator('#notes-practice .start-split-main').click();
+  const { page } = h;
+  // Violin starts from its stored range so reload actually tests restoration.
+  if (h.instrument !== 'violin') await h.choose();
+  await page.locator('#notes-practice .start-split-main').click();
   await page.locator('.practice-play:visible, .preview-start:visible').first().waitFor(); if (await page.locator('.preview-start').isVisible()) await page.locator('.preview-start').click();
-  await page.locator('.practice-play .fingering-input[data-docked]').waitFor(); await h.frames();
+  await page.locator('.practice-play :is(.fingering-input[data-docked],.string-input[data-docked] .string-attack)').first().waitFor(); await h.frames();
 };
 const counts = h => h.page.locator('#practice-counts').innerText(), prompt = h => h.page.locator('.practice-play .notehead').first().getAttribute('transform');
 // The narrowest phone and a sideways one leave the least room. Everything larger follows the hand the same way.
-for (const size of ['phone320', 'wide']) for (const instrument of ['trumpet-bb', 'horn-f', 'euphonium-4', 'violin']) scene(`Practice ${instrument}`, size, async h => {
+for (const size of ['phone320', 'wide']) for (const instrument of ['trumpet-bb', 'horn-f', 'euphonium-4']) scene(`Practice ${instrument}`, size, async h => {
   await practice(h); const before = await prompt(h), first = await h.valves(); await h.shot(`practice-${size}-${instrument}-0`);
   const preview = await h.place(); await h.shot(`practice-${size}-${instrument}-1-hand`);
   await h.hold('1'); await h.wait(60); assert.equal(await h.page.locator('.hand-valve').first().getAttribute('aria-pressed'), 'true'); await h.wait(450); await h.let('1');
@@ -54,7 +59,93 @@ for (const size of ['phone320', 'wide']) for (const instrument of ['trumpet-bb',
   assert.equal((await handFits(h.page)).length, 1); await h.wait(500); assert.match(await counts(h), /0 attempts/);
 }, { instrument });
 scene('Practice, a side', 'tall', async h => { await practice(h); const preview = await h.place('right'); await h.done(); close(await h.valves(), preview); await h.fits(['.staff-panel']); assert.equal(await h.page.locator('.fingering-input').getAttribute('data-docked'), 'right'); });
-scene('Practice, violin on either side', 'tall', async h => { await practice(h); for (const where of ['left', 'right']) { const preview = await h.place(where); await h.done(); close(await h.valves(), preview); assert.equal(order(await h.valves(), 1), 'up', 'index at the top (B04)'); } }, { instrument: 'violin' });
+for (const size of ['phone320', 'fold', 'wide', 'tall','tablet']) scene('Practice violin, fit both hands', size, async h => {
+  await practice(h);
+  const before = await prompt(h), dialog = h.page.locator('dialog.string-fit');
+  const fit = () => h.page.locator('.fingering-panel:not([hidden]) .string-actions .move-hand').click();
+  const act = name => dialog.getByRole('button', { name, exact: true }).click();
+  const pads = where => h.pads(where + ' :is(.string-stop,.string-attack)');
+  const playing = '.fingering-panel:not([hidden])';
+  const original = await pads(playing);
+  assert.equal(original.length, 8);
+  assert.equal(order(await h.pads(playing + ' [data-shift=normal]'), 1), 'up', 'index at the top (B04)');
+  await fit();
+  if (size === 'tablet') {
+    const left = [[355,579],[275,542],[187,555],[102,599]];
+    const right = [[645,574],[726,538],[813,555],[902,608]];
+    await h.rest(left); await h.lift();
+    await act('Reverse order');
+    close((await pads('.string-fit')).slice(0,4),[...left].reverse());
+    await act('Undo');
+    await dialog.locator('summary').click();
+    await act('Reverse order');
+    close((await pads('.string-fit')).slice(0,4),[...left].reverse());
+    await act('Reverse order'); await act('Next');
+    for (const [x,y] of right) await h.page.mouse.click(x,y);
+    close(await pads('.string-fit'),[...left,...right]);
+    assert.ok(await dialog.locator('.string-reverse').isVisible());
+    await act('Done'); await h.frames();
+    close(await pads(playing),[...left,...right]);
+    const second = h.page.locator(playing+' .string-stop[data-finger="2"]');
+    await h.page.mouse.move(275,542); await h.page.mouse.down();
+    assert.equal(await second.getAttribute('data-active'),'2');
+    await h.page.mouse.move(300,542);
+    assert.equal(await second.getAttribute('data-active'),'2-');
+    await h.page.mouse.up();
+    assert.match(await counts(h),/0 attempts/);
+    await fit();
+  }
+  if (size === 'fold') {
+    const stops = [[361,207],[354,280],[356,356],[364,429]];
+    const attacks = [[64,591],[155,581],[245,586],[331,600]];
+    await h.rest(stops); await h.lift(); await act('Next');
+    await h.rest(attacks); await h.lift();
+    close(await pads('.string-fit'), [...stops,...attacks]);
+    await act('Done'); await h.frames();
+    close(await pads(playing), [...stops,...attacks]);
+    for (const [y, label] of [[180,'1−'],[207,'1'],[253,'2−'],[280,'2'],[383,'3+'],[404,'4−'],[456,'4+']]) {
+      // Firefox cannot capture synthetic pointer IDs. Use a real pointer for the edge hit test.
+      if (engine === 'firefox') { await h.page.mouse.move(394,y); await h.page.mouse.down(); }
+      else await h.down(1,394,y);
+      assert.equal(await h.page.locator(playing+' .string-stop[aria-pressed=true] span').innerText(), label);
+      if (engine === 'firefox') await h.page.mouse.up();
+      else await h.lift();
+    }
+    assert.match(await counts(h), /0 attempts/);
+    await fit();
+  }
+  if (size === 'tall') {
+    await h.down(1,350,480); await h.cancel();
+    assert.equal(await dialog.locator('.string-print i').count(), 0);
+    await h.rest([[340,613],[352,481],[348,682],[336,545]]);
+    await h.lift();
+    assert.match(await dialog.locator('.string-fit-status').textContent(), /Fitted/);
+  }
+  await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Pad size' }).press('Home');
+  await h.shot('violin-fingers-' + size); await act('Next');
+  if (size === 'tall') {
+    for (const x of [76,146,220,300]) await h.page.mouse.click(x,790);
+    assert.match(await dialog.locator('.string-fit-status').textContent(), /Fitted/);
+  }
+  await dialog.locator('summary').click(); await dialog.getByRole('slider', { name: 'Spacing' }).press('Home');
+  await h.shot('violin-strings-' + size);
+  const shown = await pads('.string-fit');
+  assert.notDeepEqual(shown, original); await act('Done'); await h.frames();
+  close(await pads(playing), shown); await h.shot('violin-play-' + size);
+  assert.equal(await prompt(h), before); assert.match(await counts(h), /0 attempts/);
+  assert.equal((await handFits(h.page)).length, 2);
+  await fit();
+  assert.equal(await dialog.getByRole('slider').count(),0);
+  await dialog.locator('summary').click(); await act('Reset'); await act('Next');
+  await dialog.locator('summary').click(); await act('Reset');
+  await act('Back'); await act('Cancel'); await h.frames();
+  close(await pads(playing), shown);
+  await h.page.reload(); await practice(h); close(await pads(playing), shown);
+}, { instrument:'violin', stored:{
+  'tunotes:instrument-ranges:v1': JSON.stringify(['violin-starter']),
+  'tunotes:class-personal-range': JSON.stringify(captureRange(presets.find(p => p.id === 'violin-starter'),false,true)),
+  'tunotes:fingering-warm-up': 'seen',
+} });
 scene('Practice, Swap', 'tall', async h => { await practice(h); const preview = await h.place(); await h.tap('Swap 1 and 3'); await h.wait(100); const swapped = await h.pads('.hand-valve'); close(swapped, [...preview].reverse()); await h.done(); close(await h.valves(), swapped); });
 scene('Practice, Cancel and Back change nothing', 'tall', async h => {
   await practice(h); const before = await h.valves(); await h.place(); await h.done('Cancel'); close(await h.valves(), before); assert.deepEqual(await handFits(h.page), []);
@@ -85,7 +176,7 @@ async function covered(h) {
     return out;
   }), []);
 }
-for (const [size, instrument] of [['tall', 'horn-f'], ['wide', 'trumpet-bb'], ['wide', 'horn-f'], ['phone320', 'horn-f'], ['fold', 'violin'], ['tablet', 'euphonium-4'], ['keys', 'trumpet-bb'], ['class', 'horn-f']]) scene(`Adjust ${instrument}`, size, async h => {
+for (const [size, instrument] of [['tall', 'horn-f'], ['wide', 'trumpet-bb'], ['wide', 'horn-f'], ['phone320', 'horn-f'], ['tablet', 'euphonium-4'], ['keys', 'trumpet-bb'], ['class', 'horn-f']]) scene(`Adjust ${instrument}`, size, async h => {
   await practice(h); if (sizes[size] === sizes.keys || size === 'class') await h.move(); else await h.place(); await h.tap('Adjust size and spacing'); await h.wait(100); await h.shot(`adjust-${size}-${instrument}`); await covered(h);
   for (const label of ['Left', 'Bottom', 'Right']) { await h.page.locator('.hand-panel').getByRole('button', { name: label, exact: true }).click(); await h.wait(60); await covered(h); }
 }, { instrument });
@@ -170,7 +261,9 @@ scene('nothing offers the old controls', 'tall', async h => { await challenge(h)
 try {
   const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
   const total = scenes.length;
-  await Promise.all(Array.from({ length: 8 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  // As in notes-open-lift, Firefox contexts take focus from each other.
+  // A blur must cancel a held stop, so finish each scene before opening the next.
+  await Promise.all(Array.from({ length: engine === 'firefox' ? 1 : 8 }, async () => { while (scenes.length) await scenes.shift()(); }));
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];

@@ -23,7 +23,7 @@ export async function writeCommunitySource(hostedRoot, inputs, apps, sourceUrl) 
     'LICENSE.txt', 'ASSET-LICENSES.md', 'TRADEMARKS.md', 'README.md', '.nvmrc',
     'package.json', 'package-lock.json', 'tsconfig.json',
     'scripts/release-check.mjs', 'scripts/release-checksums.mjs',
-    'scripts/build.mjs', 'scripts/suite-build.mjs', 'scripts/brand.mjs',
+    'scripts/build.mjs', 'scripts/suite-build.mjs', 'scripts/brand.mjs', 'scripts/chromatic-tug-switch.mjs',
     'scripts/browser-notices.mjs', 'scripts/shared-fonts.mjs', 'scripts/community-source.mjs', 'scripts/install-resources.ts',
     'src/assets/fonts/nunito-OFL.txt', 'src/assets/fonts/nunito-sans-OFL.txt',
     'src/assets.d.ts', 'src/shared/ui/uno-pose.ts', 'src/shared/brand/artwork.json', 'src/shared/brand/install.ts', 'src/shared/brand/community/install.svg',

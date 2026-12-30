@@ -116,7 +116,7 @@ function idle(from, wake) {
     touch(point, first) {
       hand = point && [point.x, point.y];
       if (hand && first) dog.tap(hand);
-      return Boolean(hand && dog.touching(hand));
+      return Boolean(hand);
     },
   };
 }

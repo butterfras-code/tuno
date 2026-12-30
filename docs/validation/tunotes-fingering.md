@@ -49,16 +49,13 @@ Physical iOS/Android hardware and Safari were not tested. Input method and valve
 
 Keyboard observations store their octave-matching rule. Older observations without that flag retain exact-octave grading when imported. The current piano always submits octave-agnostic answers; historical strict results remain importable.
 
-## String Big 5 input
+## Orchestral strings
 
-Violin, viola, cello and double bass are available in the same instrument picker when the exercise pitches are covered by their Big 5 charts. The shared held-input component displays four round fingertip pads, with left index = 1 through little finger = 4. F/D/S/A match those fingers on the keyboard; Space or Open submits an open string. On touch devices in landscape, strings default to the right edge with finger 1 at the top. No string or position selector is required: the displayed pitch is the grading target.
+See the [director review guide](orchestral-strings.md) for written charts, extensions, alternatives, source material and open teaching questions. The older grip and lift accounts below describe the previous surface. For current strings use two independent groups in Fit my hand. The first adjusts the stopping fingers and the second adjusts the string attacks.
 
-The highest held left-hand finger determines a stopped note. Any lower fingers may remain held; right-hand bits are rejected. Violin/viola use 0–1–2–3–4 and accept the next open string instead of finger 4 where available. Violin prioritizes its open strings (G3, D4, A4, E5); D4, A4, and E5 retain all fourth-finger combinations as alternatives. This also enables release-to-open for those violin notes. Cello uses 0–1–3–4–0 across adjacent strings; the A-string Big 5's upper E requires a shift and accepts finger 1. Bass uses written-pitch octaves and 0–1–4–0–1 across adjacent strings; the highest G-string Big 5 uses shifted 1/4 for C/D. This is a limited Big 5 chart, not a general fingerboard, shift trainer or validator of every possible fingering. Unsupported pitches disable that instrument choice.
+Prepare a stop with F, D, S or A. Use the indicated neighboring key below for low or above for high. Tap J, K, L or semicolon from low string to high string. To play open, lift every finger and tap the string. The input takes a 120 ms snapshot window after each attack. A short tap still sounds, holding a string never repeats it, and changing the left hand after that window does nothing until the next attack. Sticky fingers keeps one selection until an attack. A single key per placement means lower fingers may stay down but are never required. [Keyboard rollover varies](https://www.microsoft.com/applied-sciences/projects/anti-ghosting-faq).
 
-Chart references: [Yamaha violin fingering and finger numbering](https://www.yamaha.com/en/musical_instrument_guide/violin/play/play003.html), [Ailbhe McDonagh's cello first-position lesson](https://www.ailbhemcdonagh.com/cello-basics-07-introduction-to-first-position.html), [CelloGuide position chart](https://celloguide.com/wp-content/uploads/2017/09/celloguide-note-chart.pdf), and [Patrick Fowler's double-bass first/third-position lesson](https://www.fowlerbass.com/switching-to-the-double-bass-chapter-2). No chart artwork is reproduced.
-
-Validation includes exhaustive held-mask checks, all 16 string Big 5 preset pools, grading and backup round trips, rolling keyboard input, repeated notes, explicit Open, multitouch cancellation and method switching. Browser coverage uses all primary and secondary viewport profiles for setup, input/feedback, picker and results, plus both landscape regression sizes. Fold8 profiles remain provisional; real-device ergonomics and browser zoom need physical release review.
-
+The shared entry surface checks all pitch alternatives before giving one placement reminder per question. No observation reaches the activity for this cue. Practice and Challenge list repeated reminders under Round details. Timed rounds can still expire. The unscored four-note introduction guides each attack, including the bass crossing to G. Older saved masks are validated against their original charts and never interpreted as string selections.
 
 ## Compact grip controls
 
@@ -103,7 +100,7 @@ Effect on scores and history:
 
 [B05](../pedagogy.md#b05-in-detail) applies before shuffle, adaptive weighting and Auto Every lookahead. Recheck the visible note and preview on input changes. Correct Only keeps a missed question for another attempt. Nothing counts once a round has finished.
 
-What is open comes from the chart: the first listed fingering for winds, and any open string for strings. The viola chart lists fourth finger before the open G, D and A strings. Both answers are right, and lifting now works for them in solo Practice. Horn notes with only an open alternate never answer themselves.
+The first listed fingering determines wind lift credit. Strings always require an attack. Horn notes with only an open alternate never answer themselves.
 
 Tests: `tests/tunotes-open-lift.test.ts`, `scripts/notes-open-lift-browser-check.mjs`, and `OUTRO_ONLY=lift` in `scripts/round-outro-rehearsal.mjs` for the rope result screen. The browser check uses real touches in Chromium. Firefox automation cannot hold a touch, so it holds a mouse pointer. No phone, tablet or student has tried the timing yet.
 
@@ -192,7 +189,7 @@ Validation: Node 24.22.1, `npm run check` (543 tests, typecheck, hosted build), 
 
 ## Ten-position fingering codes
 
-[The fingering model specification](../fingering-model-spec.md) defines
+[The fingering model specification](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/fingering-model-spec.md) defines
 `left|right[|string]`, with five anatomical positions per hand and thumbs in the
 middle. Shared parsing supports simultaneous control groups and canonical ordering.
 Instrument validation and pitch acceptance remain separate from syntax validation.

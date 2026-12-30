@@ -68,11 +68,13 @@ if (arcade) {
     'mutt-merge': { description: 'Slide matching notes together to make a double whole.', art: 'double-whole' },
     'yard-sweeper': { description: 'Read rhythms to find hidden surprises and clear the yard.', art: 'yard-sweeper' },
     'rhythm-craft': { description: `Read ${brandNames.character}’s blueprint and build the matching rhythm.`, art: 'rhythm-craft' },
+    'fingering-explorer': { description: 'Explore strings and brass. Try a fingering and hear the note.', art: 'fingering-explorer' },
   } as const satisfies Record<ArcadeActivity, { description: string; art: Parameters<typeof createArcadeArtwork>[0] }>;
   for (const id of Object.keys(cardsByGame) as ArcadeActivity[]) {
-    const { name, path } = arcadeActivities[id];
+    const { name, path, kind } = arcadeActivities[id];
     const { description, art } = cardsByGame[id];
     const card = launcherCard(name, description, path, createArcadeArtwork(art));
+    if (kind === 'sandbox') card.classList.add('sandbox');
     card.setAttribute('aria-label', 'Play ' + name);
     cards.append(card);
   }

@@ -1,3 +1,4 @@
+import { legacyStringFingerings } from '../src/apps/tunotes/persistence/legacy-strings.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -65,7 +66,7 @@ const legacyCharts = [
 ] as const;
 test('all migrated charts preserve original pitches, primary order and every alternate', () => {
   for (const [instrument, valves, hash] of legacyCharts) {
-    const config = fingeringFor(instrument, valves)!;
+    const config = legacyStringFingerings.find(chart => chart.instrument === instrument) ?? fingeringFor(instrument, valves)!;
     const old = Object.fromEntries(Object.entries(config.pitches).map(([pitch, choices]) => [pitch, choices.map(code => {
       assert.ok(validInstrumentFingering(config, code), `${instrument}: ${code}`);
       const state = parseFingering(code);

@@ -12,7 +12,7 @@ Every buddy should have the same stock set of Storybook animations. Each can als
 | `foreman` | `moods` | Rhythm Craft | [foremen.ts](../../src/official/shared/ui/storybook/foremen.ts) |
 | `guard` | `watch`, `bark`, `bonk`, `leave` (go home) | Yard Guard | [guards.ts](../../src/official/shared/ui/storybook/guards.ts) |
 
-Uno, Trooper and Daisy are in every table. Percy is in the companion table. The rest of his set, and all of Ollie's, still run through older code outside the tables. `gaps` lists the stock acts they lack:
+Uno, Trooper and Daisy are in every table. [Steph and Carl](squirrels.md) share one Squirrels entry in the first four tables. Their Yard Guard acts are in `notApplicable` because they keep their existing role as opponents. Percy is in the companion table. The rest of his set, and all of Ollie's, still run through older code outside the tables. `gaps` lists the stock acts they lack:
 
 | Buddy | Missing |
 | --- | --- |
@@ -30,6 +30,7 @@ The tests fail if a gap appears without being listed, or stays listed after it i
 | Percy | `wrestle`, with his pig |
 | Daisy | `zoomies`, flat out round the whole screen, and `petting` (she holds out for a second, then leans in) |
 | Ollie | `daydream`, in which he is a tiger until he opens his eyes |
+| Squirrels | `highFive` for the catch and `chestBump` for Super |
 
 `petting` is the one special that buddies share. Each answers a hand in their own way.
 
@@ -39,7 +40,7 @@ A screen asks what a buddy can do and is ready for a no. It never checks for a n
 - `dog.performs(act)` answers for the drawing showing now, so it is always no in Classic and in the community edition.
 - `dog.specials` lists the acts that belong to this buddy.
 - `dog.lasts` says how long the act under way has left.
-- `signature(id)` plays the buddy's special celebration, or the stock one of three treats. Classic has [its own five](classic.md#super-toasts).
+- `signature(id)` plays the buddy's special celebration, or the stock one of three treats. [Classic](classic.md#super-toasts) has a performance for each of the six.
 
 Shared code reaches these through the dog object or a registered [artwork role](../architecture/branding.md). It must not import the contract itself, because that would pull official code into the community build.
 

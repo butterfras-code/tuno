@@ -1,0 +1,139 @@
+/* Both hands share one reservation. Only the pads capture touches. */
+.string-input[data-docked] { min-height: 1px; }
+.string-input[data-docked] :is(.string-stop, .string-attack, .string-actions) {
+  position: fixed; z-index: 5;
+}
+.string-input :is(.string-stop, .string-attack) {
+  box-sizing: border-box; margin: 0; padding: 0; border: 2px solid var(--color-line);
+  display: grid; align-content: center; justify-items: center; gap: 2px;
+  color: var(--color-ink); background: var(--color-surface); border-radius: 34%;
+  font: 800 21px/1 var(--font-heading); box-shadow: 0 3px var(--color-line);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  &:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 1px; }
+  & kbd { font: 700 12px/1 var(--font-body); }
+}
+.string-input .string-stop[data-shift=normal] { border-color: var(--color-teal); }
+.string-input .string-attack { border-radius: 18px; background: var(--color-tint); border-color: var(--color-accent); }
+.string-input :is(.string-stop, .string-attack)[aria-pressed=true] {
+  color: var(--color-on-teal); background: var(--color-teal); border-color: var(--color-teal);
+  box-shadow: inset 0 3px 0 #0003; text-decoration: underline;
+}
+@media (pointer: coarse) { .string-input kbd { display: none; } }
+.string-actions:not([hidden]) {
+  display: grid; grid-template: minmax(0,1fr) auto 48px / minmax(0,1fr) 48px; gap: 5px; align-items: center;
+  max-width: 240px; text-align: center; color: var(--color-ink);
+}
+.string-actions > :is(.string-tip,.string-correction,.string-focus,.string-position) { grid-area: 1 / 1 / 2 / -1; }
+.string-actions > :is(.string-tip,.string-correction,.string-focus) {
+  margin: 0; padding: 4px; border-radius: 10px; background: var(--color-surface);
+  font: 600 clamp(13px,1.4vw,16px)/1.2 var(--font-body); text-wrap: balance;
+}
+.string-actions .string-sticky { grid-area: 3 / 1; }
+.string-actions .string-correction { font-weight: 800; }
+.string-actions:has(.string-correction:not(:empty,[hidden])) :is(.string-tip,.string-focus),
+.string-actions:has(.string-focus:not(:empty,[hidden])) .string-tip,
+.string-actions > :is(.string-correction,.string-focus):empty { display: none; }
+.string-actions :is(.ui-control,.string-position) { padding: 2px; min-height: 48px; font-size: 14px; line-height: 1.12; }
+.string-actions .string-position {
+  grid-row: 2; width: 100%; font-weight: 700; border-radius: var(--radius-control); border: 2px solid var(--color-teal);
+  background: var(--color-surface); color: var(--color-ink); text-align: center;
+}
+.string-actions .move-hand { grid-area: 3 / 2; display: grid; place-items: center; }
+.string-input:not([data-docked]) {
+  display: grid; gap: 8px; justify-content: center;
+  & :is(.string-stops,.string-attacks) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  & :is(.string-stop,.string-attack) { min-width: 48px; min-height: 48px; }
+  & .string-actions { margin-inline: auto; }
+}
+
+dialog.string-fit[open] {
+  position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
+  box-sizing: border-box; padding: 0; margin: 0; border: 0; overflow: hidden;
+  color: var(--color-ink); background: var(--color-canvas); zoom: 1;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  & .string-input { pointer-events: none; }
+  & .string-input:not([data-docked]) { display: none; }
+  &:not([data-preview]) .string-input { opacity: 0; }
+  &:not([data-show-strings]) .string-attack { visibility: hidden; }
+  &[data-step=strings] .string-stop { opacity: .55; }
+  &[data-capturing] .string-input { opacity: .22; }
+  &:has(details[open]) .string-editor { visibility: hidden; }
+}
+.string-editor, .string-adjust {
+  position: fixed; inset: 56px 0 0; max-width: 32rem; z-index: 6;
+  margin-inline: auto; padding: 8px; box-sizing: border-box; overflow-y: auto;
+  display: flex; flex-direction: column; justify-content: safe center; gap: 6px;
+  & > * { flex: none; }
+}
+.string-editor {
+  text-align: center; touch-action: none;
+  & > h2 { margin: 0; font: 800 clamp(20px,4vw,28px)/1.1 var(--font-heading); }
+  & > p { margin: 0; font: 600 16px/1.2 var(--font-body); text-wrap: balance; }
+  & .string-fit-status { color: var(--color-teal); font-weight: 800; }
+  & .string-reverse {
+    min-height: 44px; background: none; color: inherit; padding: 0 3px;
+    font: inherit; font-weight: 800; border: none; text-decoration: underline;
+    text-underline-offset: .18em; cursor: pointer;
+  }
+  & .string-fit-adjustment:empty { display: none; }
+  & .string-fit-adjustment { font-size: 14px; }
+}
+.string-adjust {
+  touch-action: pan-y; gap: 0;
+  & label {
+    display: grid; grid-template-columns: 5em minmax(0,1fr) 4em; align-items: center;
+    font: 700 14px var(--font-body);
+  }
+  & output { text-align: right; }
+  & input { width: 100%; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--color-teal); touch-action: none; }
+}
+.string-fit-actions {
+  position: absolute; top: env(safe-area-inset-top); left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+  & .ui-control { min-height: 46px; padding: 4px 12px; }
+  & > button:first-child, & summary {
+    border: 0; background: transparent; box-shadow: none; color: var(--color-ink);
+    font-weight: 700;
+  }
+  & details { margin-left: auto; }
+  & summary { display: grid; place-items: center; cursor: pointer; min-width: 46px; letter-spacing: 2px; }
+  & summary::-webkit-details-marker { display: none; }
+  & details[open] summary { background: var(--color-teal); color: var(--color-on-teal); }
+  & > button:last-child { min-width: 90px; }
+}
+.string-adjust-actions {
+  display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;
+  & .ui-control { font-size: 14px; padding: 4px 8px; }
+}
+.string-print {
+  position: absolute; inset: 0; overflow: hidden; z-index: 7; pointer-events: none;
+  & i {
+    position: absolute; transform: translate(-50%,-50%);
+    width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%;
+    background: var(--color-teal); border: 3px solid var(--color-surface); box-shadow: 0 0 0 2px var(--color-teal);
+  }
+}
+
+/* One visible stop per finger. Alternate activations remain available to
+   screen readers and switch users without another column of targets. */
+.string-input .string-alternate {
+  position: absolute; width: 1px; height: 1px; padding: 0; border: 0;
+  clip-path: inset(50%); overflow: hidden; pointer-events: none;
+}
+.string-input .string-alternate:focus-visible {
+  position: fixed; top: 12px; left: 12px; width: auto; height: auto; padding: 10px; clip-path: none; z-index: 9;
+}
+.string-input[data-docked] :is(.string-stop,.string-attack)::before {
+  content: ''; position: absolute; inset: var(--above) var(--end) var(--below) var(--start); touch-action: none;
+}
+.string-input[data-docked=bottom] .string-actions:not([hidden]) {
+  max-width: none; grid-template: 48px / minmax(0,1fr) 74px 48px;
+  & .string-sticky { grid-area: 1 / 2; }
+  & .move-hand { grid-area: 1 / 3; }
+  & :is(.string-position,.string-tip,.string-correction,.string-focus) { grid-area: 1 / 1; }
+  & .string-position { font-size: 12px; }
+  & :is(.string-tip,.string-correction,.string-focus) { font-size: 12px; padding: 2px; }
+  &:has(.string-position) :is(.string-tip,.string-focus) { display: none; }
+  &:has(.string-position) .string-correction { position: absolute; bottom: 100%; width: 100%; }
+}

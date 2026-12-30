@@ -199,7 +199,7 @@ async function start() {
     inYard = yardNow;
     stir();
     void awake();
-  });
+  }, (W, H) => friends.homes(W, H));
   // Nothing fades while it is needed: an empty board, an open dialog or tray, a live microphone, a warning to read,
   // or a keyboard resting on the controls.
   const stir = fadeWhenIdle(
@@ -223,6 +223,7 @@ async function start() {
     audio.stop();
     space.clear();
     friends.clear();
+    delete board.spots;
     Object.assign(board, next);
     friends = cast(layer, board, changed);
     space.reload();

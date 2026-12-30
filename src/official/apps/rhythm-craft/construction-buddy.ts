@@ -1,6 +1,7 @@
 import { ollie } from '../../shared/ui/ollie/index.js';
 import { hardHat, hardHatBrim, hardHatDome } from '../../shared/ui/hard-hat.ts';
 import { onSite } from '../../shared/ui/uno/story/on-site.js';
+import { classicForeman } from '../../shared/ui/squirrel-roles.ts';
 import { foremen } from '../../shared/ui/storybook/foremen.ts';
 import { onUnmount } from '../../../shared/ui/unmount.ts';
 import percyStory from '../../assets/character/percy-welcome.svg' with { type: 'text' };
@@ -28,7 +29,7 @@ export type BuddyMood =
  * The upper muzzle/lips are layered in front of this group, and the gripped lower jaw
  * is layered behind it so the tool passes physically through the mouth.
  */
-function toolSvg(pathId: CraftPathId, classic: boolean): string {
+export function toolSvg(pathId: CraftPathId, classic: boolean): string {
   const stroke = classic ? '#231820' : '#2b1810';
   const sw = classic ? '4.8' : '4.4';
 
@@ -177,7 +178,7 @@ interface ClassicPackSpec {
   readonly sparkleCoords: readonly [number, number, number, number];
 }
 
-const CLASSIC_PACK_SPECS: Record<Exclude<Buddy, 'Uno'|'Ollie'>, ClassicPackSpec> = {
+const CLASSIC_PACK_SPECS: Record<Exclude<Buddy, 'Uno'|'Ollie'|'Squirrels'>, ClassicPackSpec> = {
   Percy: {
     raw: percyClassic,
     jawId: 'open-grin',
@@ -243,7 +244,7 @@ function sparkleMarkup(coords: readonly [number, number, number, number], scale:
 const working = new WeakMap<Element, ReturnType<typeof onSite>>();
 const sparkles = (mood: BuddyMood) => mood === 'excited' || mood === 'celebrate' || mood === 'happy';
 
-const live = (buddy: Buddy, classic: boolean) => (classic ? undefined : foremen[buddy]);
+const live = (buddy: Buddy, classic: boolean) => (classic ? (buddy === 'Squirrels' ? classicForeman : undefined) : foremen[buddy]);
 
 function onDuty(buddy: Buddy, pathId: CraftPathId, mood: BuddyMood, previous?: Element | null): HTMLElement | undefined {
   const present = previous instanceof HTMLElement && previous.dataset.tool === pathId && previous.dataset.buddy === buddy;
@@ -252,7 +253,7 @@ function onDuty(buddy: Buddy, pathId: CraftPathId, mood: BuddyMood, previous?: E
   const stage = previous as HTMLElement;
   stage.dataset.mood = mood;
   dog.root.querySelector('.rcb-sparkles')?.remove();
-  const places = buddy === 'Uno' ? ([24, -14, 626, 2] as const) : ([-20, 44, 556, 62] as const);
+  const places = buddy === 'Squirrels' ? ([135, 130, 863, 170] as const) : buddy === 'Uno' ? ([24, -14, 626, 2] as const) : ([-20, 44, 556, 62] as const);
   if (sparkles(mood)) dog.root.insertAdjacentHTML('beforeend', sparkleMarkup(places, 1.35));
   dog.mood(mood);
   return stage;
@@ -266,7 +267,8 @@ export function renderConstructionBuddy(
   mood: BuddyMood = 'idle',
   previous?: Element | null,
 ): HTMLElement {
-  if (live(buddy, theme === 'classic')) {
+  const family = theme === 'classic' ? 'classic' : 'storybook';
+  if (previous instanceof HTMLElement && previous.dataset.family === family && live(buddy, theme === 'classic')) {
     const present = onDuty(buddy, pathId, mood, previous);
     if (present) return present;
   }
@@ -275,7 +277,7 @@ export function renderConstructionBuddy(
   wrap.dataset.buddy = buddy;
   wrap.dataset.tool = pathId;
   wrap.dataset.mood = mood;
-  wrap.dataset.family = theme === 'classic' ? 'classic' : 'storybook';
+  wrap.dataset.family = family;
   wrap.setAttribute('aria-hidden', 'true');
 
   const prefix = `rcb${++uidCounter}`;
@@ -304,7 +306,7 @@ export function renderConstructionBuddy(
   }
   const foreman = live(buddy, classic);
   if (foreman) {
-    const dog = onSite(toolSvg(pathId, false), hardHat(false), foreman);
+    const dog = onSite(toolSvg(pathId, classic), hardHat(classic), foreman);
     dog.root.classList.add('rc-buddy-svg');
     wrap.dataset.live = '';
     wrap.append(dog.root);
@@ -417,7 +419,7 @@ export function renderConstructionBuddy(
   }
 
   // Classic Percy, Trooper, Daisy (yard-pack illustrations, flipped horizontally as a whole to face right toward workspace)
-  const spec = CLASSIC_PACK_SPECS[buddy];
+  const spec = CLASSIC_PACK_SPECS[buddy as keyof typeof CLASSIC_PACK_SPECS];
   const namespaced = namespaceSvgIds(spec.raw, prefix);
   const doc = new DOMParser().parseFromString(namespaced, 'image/svg+xml');
   const svg = doc.documentElement as unknown as SVGSVGElement;

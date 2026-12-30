@@ -28,13 +28,18 @@ const pairs = (notes: readonly SpelledPitch[]) => notes.slice(1).map((note, i) =
 const card = (id: string) => presets.find(p => p.id === id)!;
 const fingered = presets.flatMap(preset => chartsFor(preset).map(({ input, chart }) => ({ preset, chart, name: `${preset.id} / ${input}` })));
 
-test('R1 and R2: Uno Says fingering never overlaps neighbours or starts Open, on every eligible card', () => {
-  assert.equal(fingered.length, 41);
+function playableSequence(chart: FingeringConfiguration, notes: readonly SpelledPitch[], name: string) {
+  for (const note of notes) assert.ok(chart.pitches[chromatic(note)]?.length, name + ' ' + pitchLabel(note));
+  if (chart.placements) return; // Each string attack is independent.
+  assert.ok(!chart.pitches[chromatic(notes[0]!)]!.some(isOpenFingering), `${name} starts Open`);
+  for (const [before, after] of pairs(notes))
+    assert.ok(shapes(chart, before).every(shape => !shapes(chart, after).includes(shape)), `${name}: ${labels([before, after])}`);
+}
+
+test('R1 and R2: Uno Says observes chart bounds and separates held wind shapes on every eligible card', () => {
+  assert.equal(fingered.length, 39);
   for (const { preset, chart, name } of fingered) for (const seed of [7, 11, 23]) {
-    const notes = unoSaysNotes(preset, 40, 'fingering', chart, seed);
-    assert.ok(!chart.pitches[chromatic(notes[0]!)]!.some(isOpenFingering), `${name} starts Open`);
-    for (const [before, after] of pairs(notes))
-      assert.ok(shapes(chart, before).every(shape => !shapes(chart, after).includes(shape)), `${name}: ${labels([before, after])}`);
+    playableSequence(chart, unoSaysNotes(preset, 40, 'fingering', chart, seed), name);
   }
 });
 test('R3: Uno Says microphone never repeats a sound, on every card and across enharmonic names', () => {
@@ -45,11 +50,10 @@ test('R3: Uno Says microphone never repeats a sound, on every card and across en
   // An octave is a different sound.
   assert.ok(pairs(unoSaysNotes(selection('F#4 F#5'), 6, 'mic')).every(([a, b]) => Math.abs(chromatic(a) - chromatic(b)) === 12));
 });
-test('R4 and R5: Practice and Yard Guard start fingered and respect every alternate', () => {
+test('R4 and R5: Practice and Yard Guard respect every alternate and the input’s attack rules', () => {
   for (const { preset, chart, name } of fingered) {
     for (const notes of [practiceNotes(preset, 120, { chart }), practiceNotes(preset, 120, { chart, adaptive: true }), yardNotes(preset, chart)]) {
-      assert.ok(!shapes(chart, notes[0]!).includes(OPEN_FINGERING), name);
-      for (const [before, after] of pairs(notes)) assert.ok(shapes(chart, before).every(code => !shapes(chart, after).includes(code)), name);
+      playableSequence(chart, notes, name);
     }
   }
   for (const notes of ['C4 G4 C5', 'C4', 'G4 D4']) {
@@ -203,11 +207,24 @@ test('instrument transpositions keep their sound and octave', () => {
   assert.deepEqual(fingeringFor('trumpet-bb')!.pitches[60], [OPEN_FINGERING]);
   assert.deepEqual(fingeringFor('horn-f')!.pitches[60]!.map(handCode).includes(OPEN_FINGERING), true);
 });
-test('owner review: adaptive Practice can add notes that a string chart does not cover', () => {
-  // The app then leaves fingering input. Wind and brass cards never do this.
+test('R13: string charts stop before shifts, including when Adaptive grows the range', () => {
+  assert.deepEqual(chartsFor(card('cello-starter-a')), []);
+  assert.deepEqual(chartsFor(card('double-bass-starter-g')), []);
   const uncovered = fingered.filter(({ preset, chart }) => expansionPlan(preset).flat().some(note => !chart.pitches[chromatic(note)]));
-  assert.deepEqual([...new Set(uncovered.map(item => item.preset.instrument))].sort(), ['cello', 'double-bass', 'viola', 'violin']);
-  assert.equal(uncovered.length, 16, 'every string starter card');
+  assert.deepEqual(uncovered.map(item => item.preset.id).sort(), [
+    'cello-starter', 'cello-starter-c', 'cello-starter-g',
+    'double-bass-starter', 'double-bass-starter-a', 'double-bass-starter-e',
+  ]);
+});
+test('string attacks can repeat one open or stopped note across Practice, Yard Guard and Uno Says', () => {
+  const chart = fingeringFor('violin')!;
+  for (const pitch of ['D4', 'F4']) {
+    const preset = selection(pitch);
+    for (const notes of [practiceNotes(preset, 10, { chart }), yardNotes(preset, chart), unoSaysNotes(preset, 10, 'fingering', chart)]) {
+      assert.ok(notes.length > 1);
+      assert.ok(notes.every(note => pitchLabel(note) === pitch));
+    }
+  }
 });
 test('a shared Uno Says range keeps notes for its chosen input', () => {
   const whole = resolveSharedPreset(range('F#', { range: ['F4', 'F5'] }), true);

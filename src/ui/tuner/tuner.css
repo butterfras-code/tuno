@@ -173,10 +173,15 @@
 
 @media (max-width: 650px) {
   .tuner-stage { height: clamp(268px, 52vh, 480px); }
-  #app #view-tuner .tuner-options { display: grid; grid-template-columns: 44px 1.25fr .95fr .85fr .85fr; align-items: stretch; gap: 6px; padding-inline: 10px; }
+  #app #view-tuner .tuner-options { display: grid; grid-template-columns: 44px 1.25fr .95fr .85fr minmax(min-content, .85fr); align-items: stretch; gap: 6px; padding-inline: 10px; }
   #app #view-tuner .tuner-options > * { width: 100%; min-width: 0; margin: 0; }
   #app #view-tuner .tuner-reference > .control { height: 100%; white-space: nowrap; }
   #app #view-tuner .tuner-options :is(.control, .ui-control) { width: 100%; min-width: 0; padding: 4px 3px; font-size: 13px; line-height: 1.2; white-space: normal; }
+}
+@media (max-width: 359px) {
+  #app #view-tuner .tuner-options { grid-template-columns: 44px 1.2fr 1fr minmax(44px, .85fr) minmax(44px, min-content); padding-inline: 4px; gap: 4px; }
+  #app #view-tuner .tuner-options :is(.control, .ui-control) { font-size: 12px; padding-inline: 2px; }
+  #app #view-tuner .control--toggle { min-width: 44px; }
 }
 @media (min-width: 651px) and (max-height: 500px) {
   .tuner-stage { height: max(196px, calc(100dvh - 176px)); }

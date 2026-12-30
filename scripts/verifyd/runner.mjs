@@ -10,6 +10,7 @@ import { atomicWriteJson } from './store.mjs';
 
 const MORE_RUNNERS = fileURLToPath(new URL('./more-runners.mjs', import.meta.url));
 const QUICK = fileURLToPath(new URL('./quick.mjs', import.meta.url));
+const CLASS_RELEASES = fileURLToPath(new URL('./class-releases.mjs', import.meta.url));
 const STRIPPED_ENV_PREFIXES = ['TUNO_FINGERING_'];
 const STRIPPED_ENV_KEYS = new Set([
   'TUNO_BROWSER',
@@ -337,10 +338,12 @@ export function createDefaultRunner({
   previewHub,
   ghStatus = false,
   passing = false,
+  previewLane = false,
 } = {}) {
-  // A quick check that passes a longer job has a folder of its own.
-  const worktreeDir = join(home, passing ? 'worktree-passing' : 'worktree');
-  const depsFile = join(home, passing ? 'worktree-passing-deps.json' : 'worktree-deps.json');
+  // What runs beside a longer job has a folder of its own.
+  const folder = passing ? 'worktree-passing' : previewLane ? 'worktree-preview' : 'worktree';
+  const worktreeDir = join(home, folder);
+  const depsFile = join(home, `${folder}-deps.json`);
   const logsDir = join(home, 'logs');
   const artifactsRoot = join(home, 'artifacts');
   const ghRepoSlug = ghStatus ? detectGithubRepoSlug(repoPath) : null;
@@ -350,46 +353,44 @@ export function createDefaultRunner({
     appendFileSync(logFile, `[verifyd] ${line}\n`);
   }
 
+  /**
+   * The commit a job is about. A job that names one gets exactly that one or fails: this computer's copy of the branch
+   * can be old, and a pass on another commit would count for the named one. Without a name, the newest pushed one counts.
+   */
   function resolveCommitSha(job) {
     const sourceRepo = job.repoPath && existsSync(job.repoPath) ? job.repoPath : repoPath;
-    const candidates = [job.sha, job.ref, job.branch].filter(Boolean);
+    const names = [job.ref, job.branch].filter(Boolean);
     const verify = rev => {
       try { return runGit(['rev-parse', '--verify', '--end-of-options', `${rev}^{commit}`], repoPath); } catch { return null; }
     };
-
-    for (const candidate of candidates) {
-      const direct = verify(candidate);
-      if (direct) return direct;
-    }
-
-    if (sourceRepo !== repoPath) {
-      for (const candidate of candidates) {
-        try {
-          runGit(['fetch', '--end-of-options', sourceRepo, candidate], repoPath);
-          const fetched = verify('FETCH_HEAD');
-          if (fetched) return fetched;
-        } catch { /* try next */ }
-      }
-    }
-
+    const fetchFrom = (source, name) => {
+      try { runGit(['fetch', '--end-of-options', source, name], repoPath); } catch { return null; }
+      return job.sha ? verify(job.sha) : verify('FETCH_HEAD');
+    };
     // Prefer branch/ref before raw SHA so remotes that disallow raw-SHA fetches still deliver commits.
-    const fetchOrder = [job.branch, job.ref, job.sha].filter(Boolean);
-    for (const candidate of fetchOrder) {
-      const refName = String(candidate).startsWith('origin/') ? String(candidate).slice('origin/'.length) : String(candidate);
-      try {
-        runGit(['fetch', '--end-of-options', 'origin', refName], repoPath);
-        if (job.sha) {
-          const exact = verify(job.sha);
-          if (exact) return exact;
-        }
-        const fetched = verify('FETCH_HEAD');
-        if (fetched) return fetched;
-      } catch { /* try next */ }
-    }
+    const fromOrigin = () => {
+      for (const name of [job.branch, job.ref, job.sha].filter(Boolean)) {
+        const found = fetchFrom('origin', String(name).replace(/^origin\//, ''));
+        if (found) return found;
+      }
+      return null;
+    };
+    const fromSource = () => {
+      if (sourceRepo === repoPath) return null;
+      for (const name of [job.sha, ...names].filter(Boolean)) {
+        const found = fetchFrom(sourceRepo, name);
+        if (found) return found;
+      }
+      return null;
+    };
 
-    const head = verify('HEAD');
-    if (!candidates.length && head) return head;
-    throw new Error(`Unable to resolve git commit for ${candidates.join(', ') || 'HEAD'}`);
+    const found = job.sha
+      ? verify(job.sha) ?? fromSource() ?? fromOrigin()
+      : names.length
+        ? fromOrigin() ?? names.map(verify).find(Boolean) ?? fromSource()
+        : verify('HEAD');
+    if (found) return found;
+    throw new Error(`Unable to resolve git commit for ${[job.sha, ...names].filter(Boolean).join(', ') || 'HEAD'}`);
   }
 
   function prepareWorktree(sha, logFile) {
@@ -422,7 +423,7 @@ export function createDefaultRunner({
       appendLog(logFile, 'Reusing cached root node_modules (lockfile unchanged)');
     }
 
-    const needsClassroom = ['classroom', 'classroom-only', 'full', 'dev-train', 'smart'].includes(kind);
+    const needsClassroom = ['classroom', 'classroom-only', 'full', 'dev-train', 'smart', 'releases'].includes(kind);
     if (needsClassroom && existsSync(join(worktreeDir, 'classroom/package-lock.json'))) {
       const classLock = sha256File(join(worktreeDir, 'classroom/package-lock.json'));
       const needClassInstall = cached.classroomLock !== classLock || !existsSync(join(worktreeDir, 'classroom/node_modules/.bin/wrangler'));
@@ -445,6 +446,8 @@ export function createDefaultRunner({
     const hostedDir = join(worktreeDir, 'dist/hosted');
     if (!existsSync(join(hostedDir, 'index.html'))) return null;
     if (!previewHub) return null;
+    const shown = previewHub.get(job.slug);
+    if (shown?.status === 'ready' && shown.sha === sha) return shown;
     appendLog(logFile, `Publishing live preview for ${job.slug}`);
     return previewHub.publish(job.slug, hostedDir, {
       branch: job.branch || job.slug,
@@ -530,7 +533,9 @@ export function createDefaultRunner({
       let cancelled = false;
 
       if (job.kind === 'preview') {
-        const res = await step('building', 'npm', ['run', 'build:official']);
+        // Checks that measure time may be running. Leave them most of the processor.
+        if (previewLane) env.GOMAXPROCS = '4';
+        const res = await step('building', ...(previewLane ? ['nice', ['-n', '19', 'npm', 'run', 'build:official']] : ['npm', ['run', 'build:official']]));
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = 'Official build failed';
         else if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
@@ -601,6 +606,13 @@ export function createDefaultRunner({
           cancelled = res.cancelled;
           if (!cancelled && res.code !== 0) failed = 'Classroom rehearsals failed';
         }
+      } else if (job.kind === 'releases') {
+        // The earlier releases it builds are kept here. The system's temporary folder is cleared piece by piece.
+        env.TMPDIR = join(home, 'class-releases');
+        mkdirSync(env.TMPDIR, { recursive: true });
+        const res = await step('old and new', process.execPath, [CLASS_RELEASES, '--live', String(job.against)]);
+        cancelled = res.cancelled;
+        if (!cancelled && res.code !== 0) failed = 'Classes with old and new pages failed';
       } else if (job.kind === 'verify-only') {
         const verifyArgs = ['scripts/verify.mjs'];
         if (fresh) verifyArgs.push('--fresh');

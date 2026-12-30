@@ -5,7 +5,7 @@ export const officialNames = {
   board: 'Show & Tail', tuno: 'tUno', tunotes: 'tuNotes', rhythm: 'Uno234', metronome: 'UnoMet',
   arcade: 'Play Time', character: 'Uno', suite: "Uno's Practice Tools",
   memory: 'Uno Says', relay: 'Hot Dog', merge: 'Mutt Merge', sweeper: 'Yard Sweeper',
-  guard: 'Yard Guard', craft: 'Rhythm Craft',
+  guard: 'Yard Guard', craft: 'Rhythm Craft', explorer: 'Fingering Explorer',
   yardView: 'Yard view', yardCast: 'Who’s in the yard',
   classic: 'tUno Classic', sunny: 'Sunny Yard', under: 'Under the Shed', wonderland: 'Uno’s Christmas Blanket',
 };
@@ -13,7 +13,7 @@ export const communityNames: typeof officialNames = {
   board: 'Studio Board', tuno: 'Studio', tunotes: 'Notes', rhythm: 'Rhythm', metronome: 'Tempo',
   arcade: 'Games', character: 'Pip', suite: 'Music Practice',
   memory: 'Echo', relay: 'Pass the Beat', merge: 'Note Merge', sweeper: 'Rhythm Hunt',
-  guard: 'Note Defense', craft: 'Beat Builder',
+  guard: 'Note Defense', craft: 'Beat Builder', explorer: 'Fingering Explorer',
   yardView: 'Clock view', yardCast: 'Characters',
   classic: 'Classic', sunny: 'Light', under: 'Dark', wonderland: 'Winter',
 };
@@ -22,4 +22,4 @@ export const names = community ? communityNames : officialNames;
 // Simulation keys and saved state keep the original member IDs.
 export const companionNames = community
   ? { Uno: names.character, Daisy: 'Dot', Trooper: 'Dash', Percy: 'Pulse', Ollie: 'Echo' }
-  : { Uno: names.character, Daisy: 'Daisy', Trooper: 'Trooper', Percy: 'Percy', Ollie: 'Ollie' };
+  : { Uno: names.character, Daisy: 'Daisy', Trooper: 'Trooper', Percy: 'Percy', Ollie: 'Ollie', Squirrels: 'Squirrels' };

@@ -240,52 +240,14 @@ test('selected input instrument overrides the preset chart and survives backup e
   store.flush();
 });
 
-test('string Big 5 charts cover every existing preset in written pitch', async () => {
-  const { fingeringFor } = await import('../src/apps/tunotes/domain/fingering.ts');
-  for (const instrument of ['violin','viola','cello','double-bass']) {
-    const chart=fingeringFor(instrument)!;
-    assert.equal(chart.hand,'left'); assert.equal(chart.control,'finger');
-    assert.deepEqual(chart.fingers.map(f=>f.key),['f','d','s','a']);
-    const bigFive=presets.filter(p=>p.instrument===instrument && p.id.includes('starter'));
-    assert.equal(bigFive.length,4);
-    for(const preset of bigFive) for(const note of preset.pool) assert.ok(chart.pitches[chromatic(note)]?.length,`${preset.id}: ${JSON.stringify(note)}`);
-  }
-});
-
-test('string fingerings accept lower held fingers but reject higher fingers and right-hand bits', async () => {
-  const { fingeringFor } = await import('../src/apps/tunotes/domain/fingering.ts');
-  const violin=fingeringFor('violin')!;
-  for(const [pitch,finger] of [['E4',1],['F#4',2],['G4',3],['A4',4]] as const) {
-    for(let bits=0;bits<1024;bits++) {
-      const binary=bits.toString(2).padStart(10,'0');
-      const code=binary.slice(0,5)+'|'+binary.slice(5);
-      const highest=4-binary.slice(0,4).indexOf('1');
-      const expected=(highest===finger && binary.slice(4)==='000000') || pitch==='A4' && bits===0;
-      assert.equal(acceptsFingering(violin,parsePitch(pitch),code),expected,`${pitch}: ${code}`);
-    }
-  }
-  assert.ok(acceptsFingering(fingeringFor('cello')!,parsePitch('F#3'),'01000|00000'));
-  assert.ok(!acceptsFingering(fingeringFor('cello')!,parsePitch('F#3'),'00100|00000'));
-  assert.ok(acceptsFingering(fingeringFor('double-bass')!,parsePitch('F#3'),'10000|00000'));
-  assert.ok(acceptsFingering(fingeringFor('double-bass')!,parsePitch('G3'),OPEN_FINGERING));
-  assert.ok(!acceptsFingering(fingeringFor('double-bass')!,parsePitch('G2'),OPEN_FINGERING));
-  assert.ok(!acceptsFingering(fingeringFor('cello')!,parsePitch('E4'),OPEN_FINGERING));
-});
-
-test('violin open strings are primary without losing fourth-finger alternatives', async () => {
+test('a split-hand answer needs a string and the correct octave', async () => {
   const { fingeringFor } = await import('../src/apps/tunotes/domain/fingering.ts');
   const violin = fingeringFor('violin')!;
-  for (const pitch of ['G3','D4','A4','E5']) {
-    const note = parsePitch(pitch);
-    assert.equal(violin.pitches[chromatic(note)]![0],OPEN_FINGERING,pitch);
-    for (let bits = 0; bits < 1024; bits++) {
-      const binary = bits.toString(2).padStart(10,'0');
-      const code = binary.slice(0,5)+'|'+binary.slice(5);
-      const fourthFinger = binary[0] === '1' && binary.slice(4) === '000000';
-      assert.equal(acceptsFingering(violin,note,code),bits === 0 || pitch !== 'G3' && fourthFinger,`${pitch}: ${code}`);
-    }
-  }
-  assert.notEqual(violin.pitches[chromatic(parsePitch('B5'))]![0],OPEN_FINGERING,'The top-string fourth finger is still required');
+  assert.ok(!acceptsFingering(violin, parsePitch('A4'), OPEN_FINGERING));
+  assert.ok(acceptsFingering(violin, parsePitch('A4'), 'A:0'));
+  assert.ok(acceptsFingering(violin, parsePitch('A4'), 'D:4'));
+  assert.ok(!acceptsFingering(violin, parsePitch('A4'), 'D:4', 'A'));
+  assert.ok(!acceptsFingering(violin, parsePitch('A3'), 'A:0'));
 });
 
 test('string answers grade through the existing activity and survive backup export', async () => {
@@ -293,7 +255,7 @@ test('string answers grade through the existing activity and survive backup expo
   const preset=presets.find(p=>p.id==='violin-starter')!;
   const session=new Practice(preset,false,()=>0,()=>0,{continueAfter:'instant'});
   session.pitch=parsePitch('F#4');
-  session.answer(session.token,{kind:'fingering',code:'00110|00000',instrument:'violin'});
+  session.answer(session.token,{kind:'fingering',code:'D:2',instrument:'violin'});
   assert.equal(session.correct,1);
   const store=new NotesStore();
   store.update(data=>data.profiles.push({id:'strings',name:'Strings',results:[],contexts:[],defaultPresetId:preset.id}));
@@ -532,7 +494,6 @@ test('Uno Says forgives only released partial shapes and preserves shared finger
   t.mock.timers.enable({apis:['setTimeout']});
   for (const [instrument, notes, one, both, wrong] of [
     ['trumpet-bb', ['F4','E4','C4'], '00000|01000', '00000|01100', '00000|01010'],
-    ['violin', ['E4','F#4','D4'], '00010|00000', '00110|00000', '01000|00000'],
   ] as const) {
     const chart = fingeringFor(instrument)!;
     const seen: string[] = [];
@@ -603,12 +564,10 @@ test('Uno Says scores abandoned chords consistently across three- and four-finge
   const { fingeringFor } = await import('../src/apps/tunotes/domain/fingering.ts');
   const { binaryFingering } = await import('../src/shared/input/fingering-code.ts');
   t.mock.timers.enable({apis:['setTimeout']});
-  // B2 accepts 123 or 24. Violin A4 accepts Open or fourth finger with optional lower fingers.
+  // B2 accepts 123 or 24.
   for (const [instrument, note, attack, forgive] of [
     ['euphonium', 'B2', '143', false],
     ['euphonium', 'B2', '1432', false],
-    ['violin', 'A4', '123', true],
-    ['violin', 'B4', '432', false],
   ] as const) {
     const chart = fingeringFor(instrument, 4)!;
     const code = (held: string) => binaryFingering(chart.fingers.filter((_, i) => held.includes(String(i+1))).map(f => f.position));

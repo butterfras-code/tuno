@@ -4,7 +4,7 @@
 
 ## From answer to reaction
 
-[NotesProgress](../../src/apps/tunotes/engine/progress.ts) owns earned milestones, streaks and the next treat. The default ten-correct benchmark gives a look at two, a wag at four, a nod at six and raised paws at eight. Streaks of five, ten and twenty can also request a nod. The first treat leads to happy. Later treats can start directly from happy. A miss keeps the earned posture and the staff supplies the correction. There is no disappointed pose.
+[NotesProgress](../../src/apps/tunotes/engine/progress.ts) owns earned milestones, streaks and the next treat. The rules are in [Treats](../architecture/notes-practice.md#treats). The default ten-correct benchmark gives a look at two, a wag at four, a nod at six and raised paws at eight. Streaks of five, ten and twenty can also request a nod. The first treat leads to happy. Later treats can start directly from happy. A miss keeps the earned posture and the staff supplies the correction. There is no disappointed pose.
 
 Practice, Challenge and each multiplayer lane keep one [notes companion](../../src/apps/tunotes/ui/notes-uno.ts) for the active exercise. Moving between setup and play reuses it. Replacing a lane disposes it. A new answer supersedes the flight even when the underlying milestone is unchanged. The old Practice loop suppressed later poses until a deadline, while multiplayer could hold catch until the next event. Both now use a single cancellable 450 ms recovery per dog. Pause, another pose and disposal clear it. A treat takes precedence over a simultaneous streak nod. The staff, announcements, scoring and input use their own clocks.
 
@@ -12,7 +12,7 @@ The seated SVG stays visible at rest. In the tuner and in Yard Guard almost ever
 
 ## Drawing and timing
 
-This section covers Storybook Ollie's older adapter and the timing everyone shares. Storybook Uno, Trooper, Percy and Daisy follow the same pose, reward and interruption rules through their own figures, and so do all five [Classic buddies](classic.md) ([Uno](uno.md#the-storybook-figure), [Trooper](trooper.md), [Percy](percy.md), [Daisy](daisy.md)).
+This section covers Storybook Ollie's older adapter and the timing everyone shares. Storybook Uno, Trooper, Percy, Daisy and [Squirrels](squirrels.md) follow the same pose, reward and interruption rules through their own figures, and so do all six [Classic buddies](classic.md) ([Uno](uno.md#the-storybook-figure), [Trooper](trooper.md), [Percy](percy.md), [Daisy](daisy.md)).
 
 The existing `pose(value, instant = false)` accepts an optional third [NoteReward](../../src/shared/ui/uno-pose.ts) argument for catch. Its duration is visual time in milliseconds. A marker identifies the score element. With no marker the note preview supplies its own toy and raises the paws before measuring the muzzle. With no reward argument the tuner follows its detector and longer catch. Instant poses remain useful for serialized result portraits. The community renderer can display its static star.
 
@@ -35,6 +35,8 @@ In the tuner, tuNotes and Show & Tail Percy is now [his own figure](percy.md). T
 - Future revisions can keep the shared reward, gesture, phase and interruption code. Give each drawing explicit local pivots, a contact point and a private instance of every paint server and clip. Reuse an elbow or tail model only when the anatomy matches. Check both mounted practice tools and simultaneous tuNotes lanes.
 
 ### Local character Workshop
+
+For the pair, see [Steph and Carl](squirrels.md) for frame inspection, simultaneous gestures, contact timing, the podcast booth and paired portraits.
 
 Start `npm run dev:official`, then run `node studio/characters/build.mjs` in another terminal. Open [Storybook companions](http://127.0.0.1:5173/studio/characters/). Rebuild the panel after edits. The [Workshop entry](../../studio/characters/panel.js) bundles the practice renderer with an isolated clock and fixed buddy choice. No preferences are saved. Normal builds recreate the output directory and omit the panel. Keep this tooling separate from production entry points.
 

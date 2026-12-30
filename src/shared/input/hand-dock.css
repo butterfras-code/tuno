@@ -1,3 +1,5 @@
+@import './string-surface.css';
+@import './string-direction.css';
 /* Pads placed one by one, exactly where the hand screen showed them. The activity takes the room that is left. */
 #home .fingering-input[data-docked] {
   position: fixed; inset: var(--dock-top) auto auto var(--dock-left);

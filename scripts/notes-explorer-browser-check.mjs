@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { chromium, firefox } from './test-browsers.mjs';
+import { hostBuild } from './test-host.mjs';
+import { captureFailure } from './verification-screenshots.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
+const host = await hostBuild();
+try {
+  const page = await browser.newPage({ viewport:{width:400,height:650}, hasTouch:true, serviceWorkers:'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    window.attacks = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function(...args) {
+      window.attacks.push(this.frequency.value);
+      return start.apply(this,args);
+    };
+  });
+  await page.goto(new URL('/notes/?game=fingering-explorer',host.url).href);
+  page.setDefaultTimeout(6000);
+  const keys = page.keyboard, labels = () => page.locator('.explorer-pitch').allTextContents();
+  const instrument = page.getByLabel('Instrument',{exact:true});
+  await instrument.waitFor();
+  assert.deepEqual(await labels(),['G3','D4','A4','E5']);
+  const hints = selector => page.locator(selector).allTextContents();
+  assert.deepEqual(await hints('.string-attack kbd'),['J','K','L',';']);
+  assert.deepEqual(await hints('.string-stop .key-low'),['V','C','Z']);
+  assert.deepEqual(await hints('.string-stop .key-high'),['W','Q']);
+  const play = async (key,code,number) => {
+    await keys.press(key);
+    await page.waitForFunction(([c,n]) => document.querySelector('.explorer-reading').dataset.code === c && window.attacks.length === n,[code,number]);
+  };
+  await keys.down('f'); await keys.down('c');
+  assert.deepEqual(await labels(),['B♭3','F4','C5','G5']);
+  assert.equal(await page.locator('.explorer-reading').getAttribute('data-code'),null);
+  assert.deepEqual(await hints('.string-stop kbd:last-child'),['F','D','S','A']);
+  const fingers = () => page.locator('.explorer-finger-pitch').allTextContents();
+  await keys.down('k');
+  assert.deepEqual(await fingers(),['E4','F4','G4','A4']);
+  await page.waitForFunction(() => window.attacks.length === 1);
+  await keys.up('c');
+  assert.deepEqual(await fingers(),['E4','F♯4','G4','A4']);
+  await keys.up('k');
+  assert.deepEqual(await fingers(),['','','','']);
+  await keys.down('c');
+  await play('k','D:2-',2);
+  await keys.up('c'); await keys.up('f');
+  await keys.down('a'); await play('k','D:4',3); await keys.up('a');
+  await play('l','A:0',4);
+  const attacks = await page.evaluate(() => window.attacks);
+  assert.deepEqual(attacks.slice(-2),[440,440]);
+  for (const [id,clef] of [['viola','alto'], ['cello','bass'], ['double-bass','bass']]) {
+    await instrument.selectOption(id);
+    assert.match(await page.locator('.explorer-staff').getAttribute('aria-label'),new RegExp(clef));
+  }
+  assert.deepEqual(await hints('.string-stop kbd'),['F','D','A']);
+  await keys.down('f');
+  assert.deepEqual(await labels(),['F♯2','B2','E3','A3']);
+  await page.getByLabel('Bass hand position').selectOption('half');
+  assert.deepEqual(await labels(),['F2','B♭2','E♭3','A♭3']);
+  await play('j','E:1@half',5); await keys.up('f');
+  assert.equal(await page.locator('.explorer-reading strong').innerText(),'F2');
+  assert.equal(await page.locator('.explorer-reading small').innerText(),'Sounds F1');
+  assert.ok(Math.abs(await page.evaluate(() => window.attacks.at(-1))-43.65)<.01);
+  await instrument.selectOption('violin');
+  await page.locator('.string-sticky').tap();
+  await page.locator('.string-stop[data-finger="2"]').tap();
+  assert.equal((await labels())[1],'F♯4');
+  await page.locator('.string-attack[data-string=D]').tap();
+  await page.waitForFunction(() => window.attacks.length === 6);
+  assert.equal((await labels())[1],'D4');
+  assert.equal(await page.locator('.explorer-reading strong').innerText(),'F♯4');
+  await page.getByRole('button',{name:'Fit my hand'}).click();
+  const fit = page.locator('.string-fit');
+  await fit.getByText('Next',{exact:true}).click();
+  await fit.getByText('Done',{exact:true}).click();
+  for (const {viewport,id} of viewportProfiles) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const blocked = await page.locator('.string-stop,.string-attack,.move-hand,.string-sticky,.explorer-paper select').evaluateAll(nodes =>
+      nodes.filter(n => {const b = n.getBoundingClientRect(); return !n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}).map(n => n.outerHTML));
+    assert.deepEqual(blocked,[],id);
+  }
+  // A flat desk is independent of both preset edges. The music must stay
+  // above the hands, and the same shape must survive a round trip to cello.
+  await page.setViewportSize({width:1024,height:768});
+  await page.getByRole('button',{name:'Fit my hand'}).click();
+  const left = [[355,579],[275,542],[187,555],[102,599]];
+  const right = [[645,574],[726,538],[813,555],[902,608]];
+  for (const [x,y] of left) await page.mouse.click(x,y);
+  await fit.getByText('Next',{exact:true}).click();
+  for (const [x,y] of right) await page.mouse.click(x,y);
+  await fit.getByText('Done',{exact:true}).click();
+  for (const id of ['violin','cello','violin']) {
+    await instrument.selectOption(id);
+    if (id !== 'violin') continue;
+    const pads = await page.locator('.string-stop,.string-attack').evaluateAll(nodes => nodes.map(n => {
+      const b = n.getBoundingClientRect();
+      return [Math.round(b.x+b.width/2),Math.round(b.y+b.height/2)];
+    }));
+    assert.deepEqual(pads,[...left,...right]);
+    const paper = await page.locator('.explorer-paper').boundingBox();
+    assert.ok(paper.y+paper.height <= 538);
+  }
+  await page.goto(new URL('/notes/?game=fingering-explorer&theme=under',host.url).href);
+  await page.locator('.string-attack[data-string=D]').click();
+  await page.locator('.explorer-staff .notehead').waitFor();
+  const paper = await page.locator('.explorer-staff').evaluate(svg => {
+    const style = getComputedStyle(svg);
+    const sample = document.createElement('div');
+    sample.style.background = 'var(--music-paper)';
+    svg.parentElement.append(sample);
+    const expected = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    return [document.documentElement.dataset.theme, style.backgroundColor, expected];
+  });
+  assert.equal(paper[0],'under');
+  assert.equal(paper[1],paper[2], 'the dark theme keeps ink on notation paper');
+  const current = () => page.locator('.explorer-reading strong').innerText();
+  const partial = () => page.locator('.partial-rail').getAttribute('aria-valuenow');
+  await instrument.selectOption('tuba-4');
+  assert.equal(await current(),'B♭1');
+  await keys.press('3');
+  assert.equal(await current(),'F2');
+  await keys.down('j'); await keys.down('l');
+  await keys.press('ArrowUp');
+  assert.equal(await current(),'F2');
+  await keys.up('j'); await keys.up('l');
+  await keys.down(';');
+  assert.equal(await current(),'F2');
+  await keys.up(';');
+  assert.equal(await partial(),'4');
+  await keys.press('ArrowDown');
+  assert.equal(await partial(),'3');
+  await keys.down('j');
+  await instrument.selectOption('trumpet-bb');
+  await keys.up('j');
+  assert.equal(await partial(),'2');
+  assert.equal(await current(),'C4');
+  await page.evaluate(() => { window.attacks.length = 0; });
+  await keys.press('Space');
+  await page.waitForFunction(() => window.attacks.length > 0);
+  assert.ok(Math.abs(await page.evaluate(() => window.attacks.at(-1))-233.08)<.01);
+  await instrument.selectOption('horn-f');
+  for (const [i,key] of [...'yuiop['].entries()) {
+    await keys.press(key);
+    assert.equal(await partial(),String(i+1));
+  }
+  await keys.press('i');
+  await keys.down('v');
+  assert.equal(await current(),'C4');
+  await keys.up('v');
+  assert.equal(await current(),'G3');
+  await instrument.selectOption('trombone');
+  await keys.press('6'); await keys.press('o');
+  assert.equal(await current(),'F3');
+  assert.equal(await partial(),'4');
+
+  // Real browser pointer capture, including a slide starting *after* the
+  // partial contact (a non-primary touch). Firefox has no CDP touch injector.
+  if (browser.browserType().name() === 'chromium') {
+    const session = await page.context().newCDPSession(page);
+    const point = async (selector,id) => {
+      const b = await page.locator(selector).boundingBox();
+      return {x:b.x+b.width/2,y:b.y+b.height/2,id};
+    };
+    const touch = (type,...touchPoints) => session.send('Input.dispatchTouchEvent',{type,touchPoints});
+    const stop = n => point('.partial-rail span:nth-child('+n+')',1);
+    const position = n => point('.slide-rail span:nth-child('+n+')',2);
+    await touch('touchStart',await stop(2));
+    await touch('touchStart',await stop(2),await position(1));
+    await touch('touchMove',await stop(3),await position(1));
+    await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'F3');
+    await touch('touchMove',await stop(3),await position(3));
+    await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'E♭3');
+    await touch('touchEnd');
+    await instrument.selectOption('tuba');
+    const valve = await point('.fingering-valve:first-child',2);
+    await touch('touchStart',valve);
+    await touch('touchStart',valve,await stop(3));
+    await touch('touchMove',valve,await stop(4));
+    await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'A♭2');
+    await touch('touchEnd');
+    assert.equal(await partial(),'4');
+    assert.equal(await current(),'B♭2');
+    await session.detach();
+  }
+  await instrument.selectOption('violin');
+  assert.deepEqual(await labels(),['G3','D4','A4','E5']);
+  assert.equal(await page.locator('.brass-input').count(),0);
+  assert.deepEqual(errors,[]);
+} catch (error) {
+  await captureFailure(browser,error); throw error;
+} finally {
+  await browser.close(); await host.close();
+}

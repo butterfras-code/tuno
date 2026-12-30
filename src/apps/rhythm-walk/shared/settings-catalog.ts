@@ -15,7 +15,7 @@ export interface SettingsGroup {
   id: string;
   title: string;
   description: string;
-  /** Sections of docs/rhythm/reference/RHYTHM_GAME_HANDOFF.md. */
+  /** Sections of the original rhythm handoff. See docs/rhythm/settings.md. */
   source: string;
   settings: readonly Setting[];
 }

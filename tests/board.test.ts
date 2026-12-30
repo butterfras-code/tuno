@@ -3,7 +3,7 @@ import { placement, ledgers, geometry } from '../src/board/stamps.ts';
 import { templates, starter, duplicate, imported, uniqueName } from '../src/board/library.ts';
 import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
-import { restingPlace } from '../src/board/yard.ts';
+import { homeRect, middle, nearestPlace, restingPlace } from '../src/board/yard.ts';
 import { arrange, intersects, layout, place } from '../src/board/geometry.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -189,12 +189,93 @@ test('snap follows edges, equal gutters, centers and size with release hysteresi
 });
 test('visitors have separate footprints, respect the dock and can retreat', () => {
   const objects = [{ x: 0, y: 0, w: 700, h: 370 }];
-  for (const buddy of ['Uno', 'Percy', 'Daisy', 'Ollie', 'Trooper'] as const) {
+  for (const buddy of ['Uno', 'Percy', 'Daisy', 'Ollie', 'Trooper', 'Squirrels'] as const) {
     const r = restingPlace(buddy, 1320, 600, objects)!;
     assert(r && r.y + r.h <= 600 && r.x + r.w <= 1320 && !objects.some((p) => intersects(r, p)));
     objects.push(r);
   }
   assert.equal(restingPlace('Percy', 1320, 600, [{ x: 0, y: 0, w: 1320, h: 600 }]), undefined);
+});
+
+test('a placed buddy is saved, and a board without one reads and writes as before', () => {
+  const b = sample();
+  assert(!('spots' in b));
+  const placed = { ...b, spots: { Uno: { x: 0.4, y: 1 } } };
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(placed))), placed);
+  for (const spots of [
+    null,
+    [],
+    { Daisy: { x: 0.5, y: 0.5 } },
+    { Uno: { x: 1.2, y: 0.5 } },
+    { Uno: { x: 0.5 } },
+    { Uno: { x: 0.5, y: 0.5, w: 1 } },
+  ])
+    assert.throws(() => validate({ ...b, spots }));
+});
+
+test('a mixed yard keeps the pair as one buddy alongside independent widget choices', () => {
+  const board = sample();
+  board.cast = ['Squirrels', 'Ollie', 'Uno', 'Percy', 'Trooper', 'Daisy'];
+  board.spots = { Squirrels: { x: .3, y: .4 }, Percy: { x: .5, y: .8 } };
+  for (const { data } of board.items) {
+    if (data.kind === 'timer' || data.kind === 'metronome') data.buddy = 'Squirrels';
+    if (data.kind === 'tuner') data.buddy = 'Daisy';
+  }
+  const file = JSON.parse(JSON.stringify(portable(board, false)));
+  assert.deepEqual(validate(file), board);
+  assert.throws(() => validate({ ...file, cast: [...file.cast, 'Squirrels'] }));
+  assert.throws(() => validate({ ...file, cast: ['Steph', 'Carl'] }));
+});
+
+test('a buddy goes to the nearest free place and comes home when the way is clear', () => {
+  const spot = { x: 0.5, y: 0.5 },
+    home = homeRect(spot, 1320, 600);
+  assert.deepEqual(nearestPlace(home, 1320, 600, []), home);
+  assert.deepEqual(middle(home, 1320, 600), spot);
+  const tool = { x: 400, y: 100, w: 400, h: 400 };
+  const beside = nearestPlace(home, 1320, 600, [tool])!;
+  assert(!intersects(beside, tool));
+  assert.equal(beside.x, 805, 'the right side is nearer than the left');
+  // Stepping past a tool keeps going the same way.
+  const left = nearestPlace(home, 1320, 600, [tool], (r) => r.x < home.x)!;
+  assert(left.x + left.w <= 400);
+  assert.equal(nearestPlace(home, 1320, 600, [{ x: 0, y: 0, w: 1320, h: 600 }]), undefined);
+});
+
+test('Arrange leaves room for placed buddies and never overlaps or squeezes a tool', () => {
+  const kinds: Kind[] = ['announcement', 'timer', 'metronome', 'whiteboard', 'picker'];
+  const spots = [{ x: 0.1, y: 0.9 }, { x: 0.5, y: 0.5 }, { x: 0.9, y: 0.1 }, { x: 0.7, y: 0.95 }];
+  const [W, H] = [1500, 820];
+  for (let n = 1; n <= kinds.length; n++) {
+    const items = kinds.slice(0, n).map((kind) => place([], kind, W, H));
+    for (const some of [...spots.map((s) => [s]), spots.slice(0, 2)]) {
+      const pets = some.map((s) => homeRect(s, W, H));
+      const boxes = [...arrange(items, W, H, () => pets)].map(([{ data }, b]) => {
+        const r = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
+        assert(r.w >= tools[data.kind].minW - 0.01 && r.h >= tools[data.kind].minH - 0.01, data.kind);
+        assert(r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= W + 0.01 && r.y + r.h <= H + 0.01);
+        return r;
+      });
+      assert.equal(boxes.length, n);
+      for (const [i, r] of boxes.entries()) {
+        assert(!pets.some((p) => intersects(r, p, 5)), `${n} tools with a buddy at ${JSON.stringify(some)}`);
+        assert(!boxes.slice(i + 1).some((b) => intersects(r, b)));
+      }
+    }
+    // Nobody placed, or nowhere to put them: the usual arrangement.
+    const usual = [...arrange(items, W, H).values()];
+    assert.deepEqual([...arrange(items, W, H, () => []).values()], usual);
+    assert.deepEqual([...arrange(items, W, H, () => [{ x: 0, y: 0, w: W, h: H }]).values()], usual);
+  }
+});
+
+test('a crowded Arrange keeps the buddy placed last', () => {
+  const [W, H] = [1325, 600];
+  const items = (['announcement', 'timer', 'metronome', 'whiteboard'] as Kind[]).map((kind) => place([], kind, W, H));
+  const pets = [[0.42, 0.76], [0.85, 0.36], [0.2, 0.8], [0.7, 0.8]].map(([x, y]) => homeRect({ x: x!, y: y! }, W, H));
+  const boxes = [...arrange(items, W, H, () => pets).values()].map((b) => ({ x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H }));
+  assert(!boxes.some((b) => intersects(b, pets[0]!, 5)));
+  assert(pets.some((p) => boxes.some((b) => intersects(b, p, 5))), 'there is not room for all four');
 });
 
 test('a short instruction leaves more height for the staff than long instructions', () => {

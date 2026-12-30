@@ -58,7 +58,7 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 | Input | Evidence and follow-up |
 | --- | --- |
 | Nunito and Nunito Sans | Local TTFs, two OFL notices and About disclosures. Check both notices with each distribution and retain upstream names and credits. |
-| Photographs and references | Two personal collages removed from the current tree (previously in `docs/design/uno-reference/`) and the [ToneSavvy screenshot](../rhythm/reference/README.md) are outside the project grant. Confirm photographer, reference, publication and adaptation rights. Keep them out of packs and distribution bundles. |
+| Photographs and references | Two personal collages removed from the current tree (previously in `docs/design/uno-reference/`) and the [ToneSavvy screenshot](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/rhythm/reference/README.md) are outside the project grant. Confirm photographer, reference, publication and adaptation rights. Keep them out of packs and distribution bundles. |
 | Browser dependencies | esbuild output inputs in `dist/build-meta.json` and a separate launcher metafile show qrcode and dijkstrajs. Baseline minification lost source credits. [Build notices](../../scripts/browser-notices.mjs) include Arase, Day and Baldwin and MIT terms. Check credits and package paths on upgrades. @xmldom/xmldom is used by MusicXML tests outside these bundles. |
 | Tooling | Review both lockfiles when distributing tools. Root dev dependencies also include jsQR, fake-indexeddb and QR typings. Classroom uses Wrangler for development and deployment. Check each upstream license before redistributing toolchains. See [provenance](../dependencies.md) for pitch-tracker revision and explicit reuse permission. No upstream license was found there. Preserve that evidence and confirm scope for additional imports. |
 
@@ -73,6 +73,52 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 | AI and imported art | No reliable per-asset AI or human authorship record was found. Do not infer process from appearance or Git history. Ask for tool terms, inputs, human-authored sketches, selection, arrangement and revisions. For US review, [Copyright Office guidance](https://www.copyright.gov/newsnet/2025/1060.html) distinguishes human expression from prompting alone. Eligibility and rights in inputs need individual review. |
 
 ## Design revision notes
+
+### Steph and Carl · 2026-12-29
+
+Justin specified one selectable practice pair, the two commentators’ personalities, their
+backyard show *Down with Dogs*, the high five and the airborne chest bump. The
+[editable figures and motion](../../src/official/shared/ui/squirrels/index.js) are
+original code-drawn vectors by Claude Opus 5.6 with Codex direction, integration and
+revision. The shoulders, paws, eyes and tail roots changed after comparison with the
+existing cast and a separate Gemini character study. Codex wrote the
+[booth and exchanges](../../src/official/watch/booth/scene.ts) from Justin’s premise
+and suggested dialogue. New imagery includes the oak, microphone stands, headphones, desk and snack shelf,
+the acorn reward, paws wrapped around the existing drumsticks and tools, and the
+[overhead Trail pair](../../src/official/ui/tuner-art.ts) drawn in SVG by Codex.
+Earlier project references include the squirrel badge, Eyes Up
+art, *Meanwhile Upstairs*, the two existing art families and Daisy’s drawing helpers.
+Keep the studies, photos and review sheets outside both builds and the source archive.
+
+In the December 29 revision, Justin annotated the Workshop frames, chose the
+cheek-to-cheek tuner pose and the Sway and Patty-cake motions, and supplied
+Gemini’s written suggestions on anatomy and silhouette. Codex redrew the skulls,
+ears, eyes, tails, forepaws and seated legs in the editable vectors, revised
+the choreography and changed the view from the oak to look down on the yard.
+Steph now tosses the acorn underhand and Carl peeks as it passes.
+The Workshop dial is original SVG. The marked screenshots remain private
+review material. No new third-party artwork or license terms were added.
+
+In a second review, Justin flagged the house perspective, the acorn exchange, Carl’s
+balance and the Super ending. Codex redrew the [cottage](../../src/official/watch/booth/oak.svg)
+in SVG, planted Carl’s weight over his feet, and animated two answering tail flicks
+and a shared laugh. Three small leaves drawn from the project’s oak motif fall
+behind the pair. The acorn remains in the toss study and the practice reward.
+
+Posture, face, paw and movement references only, with no tracing or embedded photos:
+[Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
+[Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),
+[Hunt et al. on leaping](https://news.berkeley.edu/2021/08/05/leaping-squirrels-parkour-is-one-of-their-many-feats-of-agility/),
+and photographs on Commons of [sitting](https://commons.wikimedia.org/wiki/File:06-06-100002squirrel.jpg),
+[crouching](https://commons.wikimedia.org/wiki/File:1,_Bad_squirrel_by_davidjoyner.jpg),
+[profile](https://commons.wikimedia.org/wiki/File:2,_Bad_squirrel_by_davidjoyner.jpg),
+[resting](https://commons.wikimedia.org/wiki/File:Coast_watch_(1979)_(20471450838).jpg),
+[feeding](https://commons.wikimedia.org/wiki/File:Curious_Squirrel_DSCN.jpg)
+and [a front view](https://commons.wikimedia.org/wiki/File:Door_Is_Open.jpg).
+Proportions are stylized estimates. The project’s existing GPL-3.0-only grant remains
+in place. Final design approval, rights in the individual AI-assisted contributions
+and any separate permission to redistribute reference materials remain unverified.
+No separate licensing is proposed.
 
 On 2026-12-12, Justin Butterfras directed two refinements to existing project artwork. Codex assisted by editing the drawing and animation code and checking rendered frames. Revision `6c496ac` follows `a580aec`. Both changes retain the existing project grant for official distribution. No third-party artwork was added in this revision. Earlier source authorship, permissions and AI use remain open where indicated above. These notes document the edits only.
 
@@ -146,6 +192,10 @@ The maintainer asked for Daisy to be redrawn from photographs to the standard of
 ### Super celebrations · 2026-12-24
 
 Justin asked for a longer Show & Tail celebration using Percy’s approved pig wrestle and Uno’s existing board catch. Claude moved the v4 scene from the Workshop to the [official runtime](../../src/official/shared/ui/percy-wrestle.js) without changing a drawing or its timing, and wrote the [sequencing](../../src/official/shared/ui/signature.ts). The [community version](../../src/shared/brand/community/signature.ts) rearranges the existing Pip and star shapes. The Celebrate and Super buttons use two new geometric line icons in [the board icon set](../../src/board/ui.ts): a dog treat, and the same treat with six rays. Justin asked for the treat and the step up; Claude drew both paths from scratch. Both editions share them. No new character art, external source or permission. This is the scene’s first use in a student-facing build, so the open questions in the Percy entry above apply to it and publication still needs Justin’s approval.
+
+### Fingering Explorer · 2026-12-29
+
+Justin requested an Arcade sandbox for orchestral strings. Codex composed its [badge](../../src/official/shared/ui/arcade-badges.ts) with the existing listening portrait, theme-aware frame and a new code-drawn four-string violin. The [community launcher](../../src/shared/brand/community/launcher.ts) uses a quarter-note symbol. Both use the existing game badge role. No third-party artwork or separate grant was supplied. Existing project terms and uncertainties about the underlying portrait and AI-assisted contributions apply.
 
 ### Shared illustrations through `22b8dd4` and the practice fit pass
 

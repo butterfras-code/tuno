@@ -11,7 +11,9 @@ const run = promisify(execFile);
 // More than this is a broken build or page, not a check that stumbled.
 const MOST_RERUN = 20;
 
-export const isDevRun = job => job.branch === 'dev' && [job.kind, job.groupKind].includes('dev-train');
+export const isDevRun = job => job.branch === 'dev' && (job.kind === 'releases' || [job.kind, job.groupKind].includes('dev-train'));
+/** The 3 am deep check. Its commit is dev with changed check scripts, on no branch, so its fixes start from dev too. */
+export const isNightlyRun = job => /^nightly(-without-offline)?$/.test(job.branch ?? '');
 export const failedChecks = job => (job.progress?.failures ?? []).map(item => item.check);
 
 /** Dev failures run once more before anyone is asked to look. Passes are reused, so only the failures run. */
@@ -37,9 +39,38 @@ export const keepStumbling = (tally, now) => Object.entries(tally)
 
 /** The thread already working on everything that failed here, unless dev has passed since it started. */
 export function knownFix(job, jobs, lastGreenDev) {
+  if (isNightlyRun(job)) return knownNightlyFix(job, jobs);
   const failing = failedChecks(job), since = Date.parse(lastGreenDev?.verifiedAt ?? '') || 0;
   if (!isDevRun(job) || !failing.length) return null;
   return jobs.map(item => item.fix).find(fix => fix?.status === 'started' && Date.parse(fix.startedAt) > since && failing.every(name => fix.checks.includes(name))) ?? null;
+}
+
+/** Daytime runs leave out what the nightly one adds, so only a nightly pass ends its thread. */
+function knownNightlyFix(job, jobs) {
+  const failing = failedChecks(job).map(wholeCheck);
+  if (!failing.length) return null;
+  const nights = jobs.filter(item => item !== job && item.kind === job.kind && isNightlyRun(item));
+  const since = Math.max(0, ...nights.filter(item => item.status === 'passed').map(item => Date.parse(item.queuedAt) || 0));
+  return nights.map(item => item.fix).find(fix => fix?.status === 'started' && Date.parse(fix.startedAt) > since && failing.every(name => fix.checks.map(wholeCheck).includes(name))) ?? null;
+}
+
+/**
+ * Whether dev has everything this commit brought. A squash merge leaves no trace of the commit itself, so this looks
+ * for a version of dev that merging the commit would not have changed. Later work on the same lines does not hide it.
+ */
+export async function mergedIntoDev(repoPath, sha) {
+  const git = async (...args) => (await run('git', args, { cwd: repoPath, timeout: 10_000 })).stdout.trim();
+  try {
+    const base = await git('merge-base', 'origin/dev', sha);
+    if (base === await git('rev-parse', `${sha}^{commit}`)) return true;
+    const versions = (await git('log', '--first-parent', '--reverse', '--format=%H %T', `${base}..origin/dev`)).split('\n').filter(Boolean);
+    for (const version of versions) {
+      const [commit, tree] = version.split(' ');
+      // Git stops with an error where the two conflict.
+      if (await git('merge-tree', '--write-tree', commit, sha).catch(() => null) === tree) return true;
+    }
+  } catch { /* A commit that this computer does not have. */ }
+  return false;
 }
 
 /** Merges that reached dev since it last passed, newest first. */
@@ -49,30 +80,35 @@ export async function mergesSince(repoPath, from, to) {
 }
 
 function rerunCommands(checks) {
-  const browser = new Map(), classes = [];
+  const browser = new Map(), classes = [], releases = [], offline = checks.some(check => check.startsWith('offline update, repeated'));
   for (const check of checks) {
     const [, engine, file] = /^(chromium|firefox): (\S+\.mjs)/.exec(check) ?? [];
     if (file) browser.set(engine, (browser.get(engine) ?? new Set()).add(file));
-    else if (check.startsWith('classroom: ')) classes.push(check.slice('classroom: '.length).split(' ')[0]);
+    const [, release, engineName] = /^old and new: (\w+) in (\w+)$/.exec(check) ?? [];
+    if (release) releases.push(`TUNO_BROWSER=${engineName} node classroom/mixed-version-rehearsal.mjs --previous ${release}`);
+    if (check.startsWith('classroom: ')) classes.push(check.slice('classroom: '.length).split(' ')[0]);
   }
   return [
     ...[...browser].map(([engine, files]) => `node scripts/browser-suite.mjs --fresh --engine ${engine} ${[...files].map(file => `--check ${file}`).join(' ')}`),
     ...(classes.length ? [`node classroom/rehearse.mjs --fresh ${[...new Set(classes)].join(' ')}`] : []),
+    ...releases,
+    ...(offline ? ['for i in $(seq 100); do TUNO_BROWSER=chromium node scripts/offline-check.mjs || break; done'] : []),
   ];
 }
 
 /** Everything an agent needs to start on a failed run. `jobs` are the failed parts of one run. */
 export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [], often = [] }) {
-  const [job] = jobs, dev = isDevRun(job), sha = (job.sha ?? '').slice(0, 10);
+  const [job] = jobs, nightly = isNightlyRun(job), dev = isDevRun(job) || nightly, sha = (job.sha ?? '').slice(0, 10);
   const failures = jobs.flatMap(item => item.progress?.failures ?? []);
   const checks = failures.map(item => item.check), commands = rerunCommands(checks);
   const unsteady = jobs.flatMap(item => item.unsteady ?? []), again = unsteady.filter(name => often.some(item => item.check === wholeCheck(name))), once = unsteady.filter(name => !again.includes(name));
   const lines = [
-    dev ? `The full check of dev failed at ${sha}. Find out why and fix it.` : `The ${job.kind} check of ${job.branch ?? sha} failed at ${sha}. Find out why and fix it on that branch.`,
+    job.kind === 'releases' ? `Classes that mix pages of earlier releases with dev at ${sha} failed. This has to pass before dev can go to tuno.cc. Find out why and fix it. docs/releasing.md, "Classes with mixed releases", explains the test.` : nightly ? `The nightly deep check of dev failed at ${sha}. Find out why and fix it.` : dev ? `The full check of dev failed at ${sha}. Find out why and fix it.` : `The ${job.kind} check of ${job.branch ?? sha} failed at ${sha}. Find out why and fix it on that branch.`,
     '',
     checks.length ? `Failed checks (${checks.length}):` : `It stopped before its checks: ${job.error ?? 'see the log'}.`,
     ...checks.map(name => `- ${name}`),
   ];
+  if (nightly) lines.push('', `${sha} is dev (${sha}^) with only its check scripts changed. It is on no branch and only on the computer that ran it: git show ${sha}. Every browser check there gets the real offline copy, and the offline update is repeated hundreds of times to catch a rare hang, so one failed round counts. Do not commit those changed scripts.`);
   if (jobs.some(item => item.firstFailures)) lines.push('', 'These failed twice in a row on the same code, so expect real problems.');
   if (once.length) lines.push('', `Passed on the second try, so probably timing. Leave these alone: ${once.join(', ')}.`);
   if (again.length) lines.push('', `Passed on the second try, but these keep needing one: ${again.join(', ')}. That can be a real fault that shows now and then. Report what you can tell from the log of the first try.`);
@@ -83,7 +119,7 @@ export function fixPrompt(jobs, { baseUrl, lastGreenDev, merges = [], often = []
   for (const { check, tail } of shown) lines.push('', check, '~~~~', tail.slice(-2500), '~~~~');
   lines.push('', 'How to work:',
     `1. Read AGENTS.md. ${dev ? 'Work on a branch that is up to date with dev, never on dev itself.' : 'Commit your own work first.'} Several failures may share one cause.`,
-    `2. Reproduce first.${commands.length ? ` After npm ci${commands.some(line => line.startsWith('node classroom')) ? ', npm ci --prefix classroom' : ''} and npm run build:official, run:` : ''}`,
+    `2. Reproduce first.${commands.length ? ` After npm ci${commands.some(line => line.includes('node classroom')) ? ', npm ci --prefix classroom' : ''} and npm run build:official, run:` : ''}`,
     ...commands.map(line => `   ${line}`),
     '3. Fix the cause. Do not weaken or skip a check to make it pass. If a check is out of date with a change that was intended, say so and update it. If you cannot reproduce a failure, report that instead of guessing.',
     '4. Run those same commands again. The quick check uses Chromium only, so it cannot confirm a Firefox fix.',

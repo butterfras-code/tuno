@@ -21,7 +21,7 @@ export class ShuffledBag {
     if (!pool.length || new Set(pool.map(pitchLabel)).size !== pool.length) throw new Error('Bag requires a nonempty, unique pool.');
     this.pool = [...pool]; this.random = random;
   }
-  next(eligible: (pitch: SpelledPitch) => boolean = () => true): SpelledPitch {
+  next(eligible: (pitch: SpelledPitch) => boolean = () => true, allowRepeat = false): SpelledPitch {
     if (!this.bag.length) {
       this.bag = [...this.pool];
       for (let i = this.bag.length - 1; i > 0; i--) {
@@ -31,7 +31,7 @@ export class ShuffledBag {
         [this.bag[i], this.bag[j]] = [this.bag[j]!, this.bag[i]!];
       }
       const last = this.bag.length - 1;
-      if (last > 0 && pitchLabel(this.bag[last]!) === this.previous) [this.bag[0], this.bag[last]] = [this.bag[last]!, this.bag[0]!];
+      if (!allowRepeat && last > 0 && pitchLabel(this.bag[last]!) === this.previous) [this.bag[0], this.bag[last]] = [this.bag[last]!, this.bag[0]!];
     }
     let index = this.bag.length - 1;
     while (index >= 0 && !eligible(this.bag[index]!)) index--;
@@ -92,11 +92,12 @@ export class Practice {
   private restartSequence = false;
   private nextPitch(start = this.restartSequence) {
     const pool = this.activePreset.pool;
-    const candidates = targetChoices(pool, this.input, start ? undefined : this.pitch);
+    const input = this.input;
+    const candidates = targetChoices(pool, input, start ? undefined : this.pitch);
     this.restartSequence = false;
     if (!candidates.length) throw Error(sequenceProblem(pool, this.input) || 'Choose a different input for these notes.');
-    if (!this.adaptive) return this.bag.next(pitch => candidates.includes(pitch));
-    const next = selectAdaptive(this.learning,candidates,this.random); this.learning = next.state; return next.pitch;
+    if (!this.adaptive) return this.bag.next(pitch => candidates.includes(pitch), !!input.chart?.placements);
+    const next = selectAdaptive(this.learning,candidates,this.random,!!input.chart?.placements); this.learning = next.state; return next.pitch;
   }
   private asks(pitch: SpelledPitch) { return this.activePreset.pool.some(p => pitchLabel(p) === pitchLabel(pitch)); }
   /** After a change of input, replace an unanswered note that the new input cannot play. */
@@ -229,7 +230,7 @@ export class Practice {
     const now = this.activeMs;
     const config = fingeringFor('kind' in answer && answer.kind === 'fingering' ? answer.instrument ?? this.preset.instrument : this.preset.instrument, 4);
     if ('kind' in answer && answer.kind === 'fingering' && (!config || !config.pitches[chromatic(this.pitch)])) return false;
-    if ('kind' in answer && answer.kind === 'fingering' && config?.instrument === 'trombone'
+    if ('kind' in answer && answer.kind === 'fingering' && config && (config.instrument === 'trombone' || config.placements)
         && !validInstrumentFingering(config,answer.code)) return false;
     const correct = this.accepts(this.pitch,answer);
     answer = this.normalizedAnswer(answer);

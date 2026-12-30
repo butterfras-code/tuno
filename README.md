@@ -6,7 +6,7 @@ tUno aims to make a dependable tuner, metronome, and reference tones available w
 
 tUno is a hosted, installable PWA with verified offline caching. Standalone HTML downloads are retired; open or install the tools from https://tuno.cc.
 
-The app provides a responsive tuner, reference-note keyboard, and metronome with shared session state. Microphone capture, live pitch detection, reference-tone playback, tap tempo, meter, subdivisions, accents, and click volume/sound work. Hosted builds prepare their essential resources for offline use and verify readiness. Installation controls open the browser’s native prompt when available and provide menu guidance otherwise. The suite also includes tuNotes, Uno234, six Arcade games, and optional live Class Mode for teacher, student and projector devices. Physical-device acceptance remains separate from browser automation.
+The app provides a responsive tuner, reference-note keyboard, and metronome with shared session state. Microphone capture, live pitch detection, reference-tone playback, tap tempo, meter, subdivisions, accents, and click volume/sound work. Hosted builds prepare their essential resources for offline use and verify readiness. Installation controls open the browser’s native prompt when available and provide menu guidance otherwise. The suite also includes tuNotes, Uno234, six Arcade games, Fingering Explorer, and optional live Class Mode for teacher, student and projector devices. Physical-device acceptance remains separate from browser automation.
 
 ## Project documents and info
 
@@ -14,14 +14,14 @@ The app provides a responsive tuner, reference-note keyboard, and metronome with
 
 - [Uno234: current direction](docs/rhythm/README.md) and [shared activity contract](docs/rhythm/unified-activity.md): one exercise with Counts and Perform panels.
 - [Class Mode and local Wrangler emulation](classroom/README.md): teacher/student/projector workflows, local setup, integration rehearsals and Worker deployment.
-- [tuNotes specification](docs/tuNotes_spec.md) and [staged build plan](docs/tuNotes_build-plan.md): note-reading design and implementation history. Current entry points include Practice, Challenge, local multiplayer and the games below.
+- [How tuNotes Practice and Challenge work](docs/architecture/notes-practice.md): answering, Adaptive, Challenge, Multi Player, treats and results. Start here before changing a tuNotes round.
 
 - [Hosting setup](docs/hosting.md): Cloudflare Pages, tuno.cc, automatic production deployments, and the feature-branch/PR workflow.
-- [Release validation](docs/release-validation.md): candidate thresholds, automated results, and remaining device checks.
+- [Release validation](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/release-validation.md): candidate thresholds, automated results, and remaining device checks.
 - [Release instructions](docs/releasing.md): verification, artifacts, and deployment handoff.
 - [Project charter](docs/charter.md): why tUno exists, who it serves, and the principles that guide scope.
 - [Distribution architecture](docs/architecture.md): PWA installation, shared core, and offline guarantees.
-- [Prototype plan](docs/prototype-plan.md): what to build first and how to decide whether it works well enough.
+- [Prototype plan](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/prototype-plan.md): what to build first and how to decide whether it works well enough.
 
 Read these in order. Keep commitments in the charter, distribution decisions in the architecture, and implementation milestones and validation results in the prototype plan. Add architecture decisions as implementation establishes them, rather than documenting an imagined finished system.
 
@@ -107,7 +107,7 @@ On Coloring Pages, choose **Download all pages** for the complete packet, select
 
 ## Games and Class Mode
 
-**Play Time** at `/arcade/` links six games. Game query parameters select views inside the existing apps; games do not have separate bundles or PWA installations.
+**Play Time** at `/arcade/` links six games and a free-play string sandbox. Game query parameters select views inside the existing apps; games do not have separate bundles or PWA installations.
 
 | Game | URL | Browser check in `scripts/` |
 | --- | --- | --- |
@@ -116,6 +116,7 @@ On Coloring Pages, choose **Download all pages** for the complete packet, select
 | Yard Guard | `/notes/?game=yard-guard` | `yard-guard-browser-check.mjs` |
 | Mutt Merge | `/notes/?game=mutt-merge` | `double-whole-browser-check.mjs` |
 | Yard Sweeper | `/notes/?game=yard-sweeper` | `yard-sweeper-browser-check.mjs` |
+| Fingering Explorer (solo) | `/notes/?game=fingering-explorer` | `notes-explorer-browser-check.mjs` |
 | Rhythm Craft | `/rhythm/?game=rhythm-craft` | `rhythm-craft-browser-check.mjs`, `rhythm-craft-melody-browser-check.mjs`, `rhythm-craft-listen-browser-check.mjs`, `rhythm-craft-perform-browser-check.mjs` |
 
 `src/shared/classroom/activities.ts` owns the game URLs and supported class activities. `src/site/main.ts` renders the launcher and Arcade; `scripts/suite-build.mjs` emits their entry pages. tuNotes game views live under `src/apps/tunotes/ui/`; Rhythm Craft lives under `src/apps/rhythm-craft/`. Run a focused registered check with, for example, `npm run test:browser -- --check hot-dog-browser-check.mjs --engine chromium`.

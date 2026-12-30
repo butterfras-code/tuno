@@ -1,6 +1,6 @@
-import { community, companionNames } from '../brand/names.ts';
+import { community } from '../brand/names.ts';
 import { portrait } from '../../official/shared/ui/buddies.ts';
-import { buddies, chooseBuddy, getBuddy, subscribeBuddy } from './buddy.ts';
+import { buddies, buddyName, chooseBuddy, getBuddy, subscribeBuddy } from './buddy.ts';
 import { button, el } from '../ui/components.ts';
 import { onUnmount } from '../ui/unmount.ts';
 import { THEMES, getThemeDefinition } from './registry.ts';
@@ -31,7 +31,7 @@ export function createThemeControl(shortcut = false): HTMLButtonElement {
   const group = el('fieldset','buddy-picker');
   group.append(el('legend','','Choose your practice buddy'));
   const choices = community ? [] : buddies.map(id => {
-    const item = button(companionNames[id], () => { chooseBuddy(id); dialog.close(); });
+    const item = button(buddyName(id), () => { chooseBuddy(id); dialog.close(); });
     item.dataset.buddy = id;
     const image = el('img');
     image.alt = '';
@@ -61,7 +61,7 @@ export function createThemeControl(shortcut = false): HTMLButtonElement {
   dialog.append(label, el('p','','Christmas Blanket from Dec 1–25. Otherwise, match this device’s light or dark setting.'));
   const sync = () => {
     const theme = getTheme();
-    const label = shortcut ? 'Change practice buddy, ' + companionNames[getBuddy()] : 'Appearance, ' + getThemeDefinition(theme).label;
+    const label = shortcut ? 'Change practice buddy, ' + buddyName() : 'Appearance, ' + getThemeDefinition(theme).label;
     control.setAttribute('aria-label',label);
     if (shortcut) control.title = label;
     for (const {id,item} of choices) item.setAttribute('aria-pressed',String(id===getBuddy()));
