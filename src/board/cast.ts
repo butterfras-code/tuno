@@ -246,10 +246,11 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       // Only the two handles can edit a spot. Pointer capture keeps a rub on the body even outside its bounds.
       let held: { from: PointerEvent; target: HTMLButtonElement; start: Rect; timer: number } | undefined;
       let handled = false;
-      function lean() {
+      function lean(rubbing = false) {
         if (!held || held.target !== b) return;
-        handled = true;
-        if (reduce.matches || !pet.performs('petting')) return;
+        const canPet = !reduce.matches && pet.performs('petting');
+        handled = rubbing || canPet;
+        if (!canPet) return;
         // A rub can interrupt a catch. A second quick tap still lets the catch finish.
         awake();
         pet.touch(held.from, true);
@@ -261,9 +262,9 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         const zoom = area.getBoundingClientRect().width / area.offsetWidth;
         const dx = (e.clientX - from.clientX) / zoom, dy = (e.clientY - from.clientY) / zoom;
         if (target === b) {
-          if (!handled && Math.hypot(dx, dy) >= 6) {
+          if (!handled && Math.hypot(dx, dy) >= (from.pointerType === 'touch' ? 12 : 10)) {
             clearTimeout(held.timer);
-            lean();
+            lean(true);
           }
           if (handled && !reduce.matches) pet.touch(e);
           return;
