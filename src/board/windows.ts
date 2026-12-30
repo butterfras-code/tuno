@@ -1,3 +1,4 @@
+import { edgeSpots } from './edges.ts';
 import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
@@ -8,6 +9,7 @@ import { covered, nextCopy, scrolledTo } from './layers.ts';
 import { magnets } from './snap.ts';
 import {
   clamp,
+  fit,
   isClock,
   maxItems,
   relative,
@@ -679,6 +681,10 @@ export function windows(
       if (big) expand();
       previous = undefined;
       board.items.push(item);
+      if (board.spots && !item.auto && visible().length > 1) {
+        const W = area.offsetWidth, H = area.clientHeight;
+        edgeSpots(board.cast.filter(id => !board.spots?.[id]?.hidden), board.spots, W, H, visible().map(i => fit(i, W, H)));
+      }
       mount(item);
       reflow();
       expose(views.get(item)!.frame);

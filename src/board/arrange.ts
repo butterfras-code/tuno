@@ -1,3 +1,4 @@
+import { edgeSpots } from './edges.ts';
 import { solo } from './solo.ts';
 import { buddyName } from '../shared/theme/buddy.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
@@ -52,10 +53,14 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
         });
       }
     }
+    if (!move && kept.size > 1) edgeSpots(ids, spots, W, H);
     const clear = ids.flatMap(id => spots[id] ? [homeRect(spots[id], W, H)] : []);
-    const boxes = wrap([...kept], W, H, clear);
+    // Trimming a row around a buddy can swap the apparent reading order.
+    // Use the stable board order when rebalancing automatic spots.
+    const ordered = ids.some(id => spots[id]?.auto);
+    const boxes = wrap([...kept], W, H, clear, ordered);
     if (boxes) return { boxes, spots, cast: selected };
-    const tight = tightWrap([...kept], W, H, clear);
+    const tight = tightWrap([...kept], W, H, clear, ordered);
     if (tight) return { boxes: tight, spots, cast: selected, compact: true };
   }
   const result = trial();

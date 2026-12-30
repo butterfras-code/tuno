@@ -202,7 +202,7 @@ function cost(row: Cell[], ws: number[], h: number, area: number) {
 // Compare contiguous reading-order rows. Keep the best partition per row
 // count, then distribute vertical headroom by area demand and aspect ratio.
 function plan(items: Item[], W: number, H: number, content = true) {
-  const order = readingOrder(items).map((item) => ({ item, ...preference(item, content) })),
+  const order = items.map((item) => ({ item, ...preference(item, content) })),
     n = order.length;
   const result = new Map<Item, Rect>();
   if (!n) return result;
@@ -259,7 +259,7 @@ function plan(items: Item[], W: number, H: number, content = true) {
 // On a constrained display prepare a useful freeform arrangement for the
 // next larger display. Keep the reading surface usable in the meantime.
 export function arrange(items: Item[], W: number, H: number): Map<Item, Rect> {
-  return plan(items, W, H) ?? arrange(items, Math.max(1320, W), Math.max(600, H * 1.3));
+  return plan(readingOrder(items), W, H) ?? arrange(items, Math.max(1320, W), Math.max(600, H * 1.3));
 }
 
 /** The free rectangles inside `bounds`, each reaching as far as it can. */
@@ -280,12 +280,12 @@ export function clearings(bounds: Rect, clear: Rect[], minW: number, minH: numbe
 // A deliberate Arrange with placements must succeed on this screen, with every spot intact.
 // Score coverage as well as shape. Try rows spanning the board, then rows split across
 // opposite sides of a buddy. Never accept a partial plan or a scroll-only projection.
-export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
+export function wrap(items: Item[], W: number, H: number, clear: Rect[], ordered = false) {
   if (!items.length) return new Map<Item, Rect>();
   // The reading view stacks tools and temporarily rests the cast. Preserve saved homes.
   if (!clear.length || (W < columnWidth(items) * 1.85 && !centeredClock(items))) return arrange(items, W, H);
   if (clear.some((r, i) => clear.slice(i + 1).some((b) => intersects(r, b, 5)))) return;
-  const cells = readingOrder(items).map((item) => ({ item, ...preference(item, true) }));
+  const cells = (ordered ? items : readingOrder(items)).map((item) => ({ item, ...preference(item, true) }));
   const free = W * H - clear.reduce((n, r) => n + r.w * r.h, 0);
   if (sum(cells, c => c.minW * c.minH) > free) return;
   const area = free / sum(cells, (c) => c.grow);
@@ -374,10 +374,10 @@ export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
 }
 
 /** Try smaller panels only after ordinary wrap fails. Keep the buddy footprints fixed. */
-export function tightWrap(items: Item[], W: number, H: number, clear: Rect[]) {
+export function tightWrap(items: Item[], W: number, H: number, clear: Rect[], ordered = false) {
   const scale = 0.85;
   const reserved = clear.map(({ x, y, w, h }) => ({ x: x / scale, y: y / scale, w: w / scale, h: h / scale }));
-  return wrap(items, W / scale, H / scale, reserved);
+  return wrap(items, W / scale, H / scale, reserved, ordered);
 }
 
 /** Maximize the worst panel scale, then prefer fewer empty cells. */
