@@ -172,16 +172,16 @@ try {
   await shortcut.tap();
   await phone.waitForURL('**/board/');
   await phone.getByRole('button',{name:'Announcement',exact:true}).tap();
-  const announcement = phone.locator('.widget textarea');
+  const announcement = phone.locator('.widget .message');
   const message = 'Brass · warm up on concert F';
   await announcement.fill(message);
   await phone.waitForTimeout(350);
   await visit(phone,'resources','sunny');
   await phone.locator('.display-card').press('Enter');
   await phone.waitForURL('**/board/');
-  assert.equal(await announcement.inputValue(), message);
+  await announcement.waitFor(); assert.equal(await announcement.innerText(), message);
   await phone.reload();
-  assert.equal(await announcement.inputValue(), message);
+  await announcement.waitFor(); assert.equal(await announcement.innerText(), message);
   assert.equal(await phone.evaluate(() => sessionStorage.getItem('tuno.class.seat')), null);
   console.log(engine+': shared anchors, alpha, press, focus, touch, rotation and zoom passed.');
 } catch (error) {

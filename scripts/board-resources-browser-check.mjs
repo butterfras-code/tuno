@@ -41,12 +41,12 @@ await ctx.route(provider, fixture);
 try {
   await goto('sunny');
   await click('Resources');
-  assert(await field('HTTPS link').evaluate((node) => node === document.activeElement));
+  assert(await field('Link').evaluate((node) => node === document.activeElement));
   await p.keyboard.press('Escape');
   assert.equal(await widgets.count(), 0);
   await click('Resources');
   const paste = async (text) =>
-    field('HTTPS link').evaluate((node, text) => {
+    field('Link').evaluate((node, text) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData('text/plain', text);
       // Firefox discards clipboardData passed to the synthetic event constructor.
@@ -55,16 +55,20 @@ try {
       node.dispatchEvent(event);
     }, text);
   await paste('https://example.org/ javascript:alert(1)');
-  assert.equal(await field('HTTPS link').inputValue(), '');
-  await paste('https://youtu.be/abcdefghijk\nhttps://example.org/music.pdf');
+  assert.equal(await field('Link').inputValue(), '');
+  await paste(' youtu.be/abcdefghijk\nhttp://example.org/music.pdf ');
+  assert.equal(await field('Link').inputValue(), 'https://youtu.be/abcdefghijk');
   assert.equal(await button('Embed').getAttribute('aria-pressed'), 'true');
   await field('Collection title').fill('Today’s resources');
   await field('Title').fill('Reference recording');
   await click('2. example.org');
   assert(await button('Embed').isDisabled());
+  assert.equal(await field('Link').inputValue(), 'https://example.org/music.pdf');
   await field('Title').fill('Concert music');
   await click('Add link');
-  await field('HTTPS link').fill('https://example.org/practice');
+  await field('Link').fill(' Example.org/practice ');
+  await field('Link').press('Tab');
+  assert.equal(await field('Link').inputValue(), 'https://example.org/practice');
   await field('Title').fill('Sight reading');
   await p.locator('summary').getByText('Options', { exact: true }).click();
   await field('Icon').selectOption('Music');
@@ -83,7 +87,7 @@ try {
   assert.equal(await button('Resources').getAttribute('aria-pressed'), null);
   await button('Resources').tap();
   await p.getByRole('dialog', { name: 'New resource' }).waitFor();
-  await field('HTTPS link').fill('https://docs.google.com/presentation/d/demo/edit');
+  await field('Link').fill('https://docs.google.com/presentation/d/demo/edit');
   await field('Title').fill('Today’s slides');
   await shot('paste');
   await click('Link');
@@ -99,7 +103,7 @@ try {
   await single.hover();
   await button('Add link to this widget', single).press('Enter');
   await p.getByRole('dialog', { name: 'Add to this widget' }).waitFor();
-  await field('HTTPS link').fill('https://example.org/score.pdf');
+  await field('Link').fill('https://example.org/score.pdf');
   await field('Title').fill('Extra score');
   await shot('add-to-widget');
   await click('Done');
@@ -153,7 +157,7 @@ try {
   await click('Edit resources', slides);
   await click('Embed');
   await field('Title').fill('Reference recording');
-  await field('HTTPS link').fill('https://youtu.be/abcdefghijk');
+  await field('Link').fill('https://youtu.be/abcdefghijk');
   await click('Done');
   assert.equal(requests, 0);
   await Promise.all([p.waitForRequest((r) => r.url().includes('youtube-nocookie')), click('Load embed')]);

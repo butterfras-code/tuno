@@ -1,3 +1,4 @@
+import { tools } from '../src/board/model.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
@@ -82,7 +83,7 @@ async function rhythm(p) {
 }
 async function three(p) {
   await click(p, 'Announcement');
-  await p.locator('textarea').fill('Concert B♭ warm-up\nListen across the room.');
+  await p.locator('.message').fill('Concert B♭ warm-up\nListen across the room.');
   await click(p, 'Clock & timer');
   await button(widget(p, 'timer'), 'Start').tap();
   await click(p, 'Metronome');
@@ -111,7 +112,7 @@ try {
   if (!community)
     await scenario('visitors', async (p) => {
       await click(p, 'Announcement');
-      await p.locator('textarea').fill('Welcome, beginning band!');
+      await p.locator('.message').fill('Welcome, beginning band!');
       await click(p, 'Board menu');
       for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByRole('checkbox', { name: id, exact: true }).check();
       await p.keyboard.press('Escape');
@@ -140,7 +141,7 @@ try {
       await shot(p, 'trio');
       await wait(p, 52000);
       for (const k of ['Whiteboard', 'Name picker', 'Resources']) await click(p, k);
-      await p.getByLabel('HTTPS link').fill('https://tuno.cc/');
+      await p.getByLabel('Link', { exact: true }).fill('https://tuno.cc/');
       await click(p, 'Done');
       await p.mouse.move(4, 4);
       assert((await footprints()).length < before.length);
@@ -149,8 +150,10 @@ try {
     });
   if (!community)
     await scenario('placed', async (p) => {
+      // Four tools and four buddies in the middle of the lawn just fit on a board this high. On a shorter one Arrange asks.
+      await p.setViewportSize({ width: 1366, height: 792 });
       await click(p, 'Announcement');
-      await p.locator('textarea').fill('Welcome, beginning band!');
+      await p.locator('.message').fill('Welcome, beginning band!');
       await click(p, 'Board menu');
       for (const id of ['Trooper', 'Daisy']) await p.getByRole('checkbox', { name: id, exact: true }).check();
       await p.keyboard.press('Escape');
@@ -184,8 +187,12 @@ try {
       };
       const carry = async (hand, id, x, y, during) => {
         const from = await middle(id);
-        await hand.down(from.x, from.y);
-        for (let i = 1; i <= 8; i++) await hand.move(from.x + ((x - from.x) * i) / 8, from.y + ((y - from.y) * i) / 8);
+        await button(p, id).focus();
+        await p.keyboard.press('Tab');
+        const grip = await button(p, 'Move ' + id).boundingBox();
+        const a = grip.x + grip.width / 2, b = grip.y + grip.height / 2;
+        await hand.down(a, b);
+        for (let i = 1; i <= 8; i++) await hand.move(a + ((x - from.x) * i) / 8, b + ((y - from.y) * i) / 8);
         await p.waitForTimeout(250);
         await during?.();
         await hand.up();
@@ -193,13 +200,12 @@ try {
       };
       await p.waitForTimeout(1000);
       for (const [name, hand] of Object.entries(hands)) {
-        // Holding, then rubbing anywhere on them is petting: no treat, and they stay where they are.
+        // Rubbing immediately anywhere on them is petting: no treat, and they stay where they are.
         for (const id of ['Trooper', 'Daisy']) {
           const at = await middle(id);
           for (const [fx, fy] of [[0, 0.3], [0.2, -0.25]]) {
             const x = at.x + at.w * fx, y = at.y + at.w * fy;
             await hand.down(x, y);
-            await p.waitForTimeout(450);
             for (let i = 0; i < 10; i++) {
               await hand.move(x + 25 * Math.sin(i), y);
               await p.waitForTimeout(45);
@@ -218,33 +224,23 @@ try {
         assert.equal(await pose('Trooper'), 'catch', name + ': a tap is a treat');
         await p.waitForTimeout(700);
         await hand.down(at.x, at.y);
+        await hand.move(at.x + 20, at.y);
         await p.waitForFunction((n) => n.querySelector('.uno').dataset.pose === 'idle', await button(p, 'Trooper').elementHandle(), { timeout: 4000 });
         await p.waitForTimeout(200);
         await hand.up();
         await p.waitForTimeout(100);
         assert.equal(await pose('Trooper'), 'idle', name + ': petting after a treat is not another treat');
 
-        // Every buddy follows a hand that moves straight away, even a little. After a hold it takes a longer pull.
         for (const id of ['Trooper', 'Daisy', 'Uno', 'Percy']) {
           const was = await middle(id), way = was.x > 683 ? -1 : 1;
           await hand.down(was.x, was.y);
-          for (let i = 1; i <= 4; i++) await hand.move(was.x + way * i * 10, was.y);
-          await p.waitForTimeout(250);
-          near(await middle(id), { x: was.x + way * 40, y: was.y }, `${name}: ${id} follows a short drag`);
+          await hand.move(was.x + way * 80, was.y);
           await hand.up();
-          // Anyone who makes room fades out of the way first.
-          await p.waitForTimeout(700);
-          await clear(`${name}: short drag of ${id}`);
-        }
-        for (const id of ['Trooper', 'Daisy']) {
-          const was = await middle(id), way = was.x > 683 ? -1 : 1;
-          await hand.down(was.x, was.y);
-          await p.waitForTimeout(500);
-          for (let i = 1; i <= 4; i++) await hand.move(was.x + way * i * 20, was.y);
-          await p.waitForTimeout(250);
-          near(await middle(id), { x: was.x + way * 80, y: was.y }, `${name}: ${id} can be pulled out of petting`);
-          await hand.up();
-          await p.waitForTimeout(400);
+          near(await middle(id), was, name + ': rubbing never moves ' + id);
+          assert.notEqual(await pose(id), 'catch');
+          await carry(hand, id, was.x + way * 40, was.y, async () =>
+            near(await middle(id), { x: was.x + way * 40, y: was.y }, name + ': grip moves ' + id));
+          await clear(name + ': grip drag');
         }
         // Dropped on another placed buddy, they take the spot.
         const taken = await middle('Daisy');
@@ -291,6 +287,7 @@ try {
       await click(p, 'Arrange');
       await p.waitForTimeout(500);
       await p.mouse.move(4, 4);
+      assert.equal(await p.locator('dialog[open]').count(), 0, 'Arrange fits without asking');
       await clear('Arrange');
       near(await middle('Uno'), spots[0], 'Arrange leaves room for Uno');
       near(await middle('Trooper'), spots[1], 'Arrange leaves room for Trooper');
@@ -304,9 +301,20 @@ try {
       near(await middle('Uno'), spots[0], 'saved');
       // A locked layout holds them, and they still get treats.
       await click(p, 'Lock layout');
-      await carry(hands.mouse, 'Trooper', 400, 300);
+      assert.equal(await button(p, 'Move Trooper').count(), 0);
+      await button(p, 'Trooper').press('ArrowLeft');
       near(await middle('Trooper'), spots[1], 'locked');
       await click(p, 'Unlock layout');
+      await button(p, 'Trooper').hover();
+      const corner = button(p, 'Resize Trooper');
+      assert.equal(await corner.evaluate(n => getComputedStyle(n).pointerEvents), 'auto');
+      await corner.press('ArrowLeft');
+      const smaller = await middle('Trooper');
+      assert(smaller.w < spots[1].w);
+      await p.waitForTimeout(450);
+      await p.reload();
+      await button(p, 'Trooper').waitFor();
+      assert.equal((await middle('Trooper')).w, smaller.w);
       // Sent away and asked back, a buddy chooses for themselves.
       await click(p, 'Board menu');
       const uno = p.getByRole('checkbox', { name: 'Uno', exact: true });
@@ -315,13 +323,205 @@ try {
       await p.keyboard.press('Escape');
       await clear('chosen again');
       const phone = await middle('Trooper');
+      await p.setViewportSize({ width: 800, height: 500 });
+      await p.waitForTimeout(300);
+      const beforeChoice = await geometry(p);
+      await click(p, 'Arrange');
+      const busy = p.locator('.busy-board');
+      await busy.getByRole('checkbox', { name: 'Trooper' }).uncheck();
+      await button(busy, 'Cancel').click();
+      assert.deepEqual(await geometry(p), beforeChoice);
+      await click(p, 'Arrange');
+      for (const id of ['Trooper', 'Daisy', 'Uno', 'Percy'])
+        await busy.getByRole('checkbox', { name: id, exact: true }).uncheck();
+      await busy.getByText(/That fits!/).waitFor();
+      await button(busy, 'Arrange').click();
+      assert.equal(await p.locator('.widget:visible').count(), 4);
+      await click(p, 'Undo Arrange');
+      assert.deepEqual(await geometry(p), beforeChoice);
+      await p.setViewportSize({ width: 1366, height: 792 });
+      await click(p, 'Whiteboard');
+      await click(p, 'Metronome');
+      await click(p, 'Board menu');
+      for (const id of ['Daisy', 'Uno', 'Percy'])
+        await p.getByRole('checkbox', { name: id, exact: true }).uncheck();
+      await p.keyboard.press('Escape');
       await p.setViewportSize({ width: 390, height: 844 });
       await p.waitForTimeout(300);
+      await click(p, 'Arrange');
+      assert.equal(await busy.count(), 0);
+      assert.equal(await p.locator('.widget:visible').count(), 2);
       await verifySurface(p, 'phone');
-      await p.setViewportSize({ width: 1366, height: 768 });
+      await click(p, 'Undo Arrange');
+      await p.setViewportSize({ width: 1366, height: 792 });
       await p.waitForTimeout(300);
       near(await middle('Trooper'), phone, 'home after a visit to a small screen');
     });
+  if (!community)
+    await scenario('overview', async (p) => {
+      const cast = ['Daisy', 'Trooper', 'Uno', 'Percy', 'Ollie'];
+      const spots = Object.fromEntries(cast.map((id, i) => [id, { x: 0.09 + i * 0.204, y: 0.68 + (i % 2) * 0.12 }]));
+      const kinds = ['tuner', 'classroom', 'picker', 'metronome', 'announcement', 'timer', 'qr', 'whiteboard'];
+      const items = kinds.map((k, i) => ({
+        data: tools[k].initial(),
+        box: { x: (i % 4) / 4, y: Math.floor(i / 4) / 2, w: 0.24, h: 0.47 },
+      }));
+      const board = { version: 1, locked: false, cast, spots, items };
+      await click(p, 'Board menu');
+      await p.locator('input[type=file]').setInputFiles({
+        name: 'Period 1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(board)),
+      });
+      await click(p, 'Import board');
+      await p.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = async () => {
+          const ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+          const source = ac.createOscillator();
+          source.connect(dest);
+          source.start();
+          await ac.resume();
+          window.testTrack = dest.stream.getAudioTracks()[0];
+          return dest.stream;
+        };
+      });
+      await click(p, 'Start mic');
+      await button(p, 'Stop mic').waitFor();
+      await button(widget(p, 'timer'), 'Start').click();
+      await button(widget(p, 'metronome'), 'Start').click();
+      for (const [width, height] of [[1366, 626], [390, 844], [400, 650]]) {
+        await p.setViewportSize({ width, height });
+        await p.waitForTimeout(350);
+        const before = await geometry(p);
+        await click(p, 'Arrange');
+        const dialog = p.locator('.busy-board');
+        await dialog.getByRole('checkbox', { name: 'Trooper' }).uncheck();
+        await dialog.getByRole('checkbox', { name: 'Metronome' }).uncheck();
+        await button(dialog, 'Keep everything').click();
+        await p.waitForTimeout(350);
+        const bounds = await p.locator('.board-area').boundingBox();
+        const rects = await p.locator('.widget:visible,.pet:visible').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+        assert.equal(rects.length, items.length + cast.length);
+        for (const [i, r] of rects.entries()) {
+          assert(r.x >= bounds.x - 1 && r.y >= bounds.y - 1 && r.right <= bounds.x + bounds.width + 1 && r.bottom <= bounds.y + bounds.height + 1);
+          assert(!rects.slice(i + 1).some(b => b.x < r.right && b.right > r.x && b.y < r.bottom && b.bottom > r.y));
+        }
+        assert.equal(await p.evaluate(() => window.testTrack.readyState), 'live');
+        assert.match(await widget(p, 'timer').textContent(), /Pause/);
+        assert.match(await widget(p, 'metronome').textContent(), /Stop/);
+        if (width === 1366) {
+          assert.equal(await p.locator('.tiny-tool').count(), 0);
+          const metro = widget(p, 'metronome');
+          await button(metro, 'Stop').click();
+          await button(metro, 'Start').click();
+          await button(metro, 'Stop').waitFor();
+          await metro.hover();
+          await button(metro, 'Enlarge').click();
+          await click(p, 'Restore size');
+          const cells = () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
+            nodes.map(n => n.getBoundingClientRect().toJSON()));
+          const laptop = await cells();
+          await p.setViewportSize({ width: 390, height: 844 });
+          await p.locator('.board-area.stacked').waitFor();
+          assert.equal(await p.locator('.tiny-tool').count(), 0);
+          assert((await metro.boundingBox()).width > 340);
+          await p.setViewportSize({ width, height });
+          await p.locator('.board-area.stacked').waitFor({ state: 'detached' });
+          await p.waitForTimeout(350);
+          assert.deepEqual(await cells(), laptop);
+        } else {
+          await button(p, 'Enlarge Whiteboard').tap();
+          await click(p, 'Restore size');
+        }
+        await click(p, 'Undo Arrange');
+        await p.waitForTimeout(200);
+        assert.deepEqual(await geometry(p), before);
+      }
+      await p.setViewportSize({ width: 1366, height: 626 });
+      await p.waitForTimeout(350);
+      await click(p, 'Arrange');
+      await click(p, 'Keep everything');
+      const tuner = widget(p, 'tuner');
+      await tuner.hover();
+      const start = await tuner.boundingBox();
+      await drag(p, tuner.locator('.move'), 45, 30);
+      assert((await tuner.boundingBox()).x > start.x + 30);
+      await button(tuner, 'Remove Tuner').click();
+      await tuner.waitFor({ state: 'detached' });
+    });
+  await scenario('welcome', async (p) => {
+    const hint = p.locator('.welcome');
+    const starter = button(p, 'Choose a starter');
+    for (const action of ['click', 'tap', 'Space', 'Enter']) {
+      await starter.hover();
+      await starter.focus();
+      await p.keyboard.press('Tab');
+      assert(await hint.isVisible());
+      if (action === 'click') await starter.click();
+      else if (action === 'tap') await starter.tap();
+      else await starter.press(action);
+      await p.locator('.new-board[open]').waitFor();
+      assert(await p.locator('.new-board :focus').count());
+      await p.keyboard.press('Escape');
+      assert(await button(p, 'Board menu').evaluate(n => n === document.activeElement));
+      await hint.waitFor({ state: 'hidden' });
+      await p.reload();
+      await hint.waitFor();
+    }
+    await p.mouse.click(30, 100);
+    await hint.waitFor({ state: 'hidden' });
+    await click(p, 'Announcement');
+    await widget(p, 'announcement').hover();
+    await click(p, 'Remove Announcement');
+    assert(await hint.isHidden());
+    await p.setViewportSize({ width: 1366, height: 650 });
+    const touch = engine === 'chromium' ? await p.context().newCDPSession(p) : undefined;
+    for (const finger of touch ? [false, true] : [false]) {
+      await p.emulateMedia({ reducedMotion: finger ? 'reduce' : 'no-preference' });
+      await p.reload();
+      await hint.waitFor();
+      const pet = p.locator('.pet:visible').first();
+      const grip = pet.locator('..').locator('.pet-handle').first();
+      await pet.focus();
+      await p.keyboard.press('Tab');
+      const start = await pet.boundingBox(), handle = await grip.boundingBox(), card = await hint.boundingBox();
+      const x = handle.x + 22, y = handle.y + 22;
+      const dx = Math.round(card.x + card.width / 2 - start.x - start.width / 2);
+      const dy = Math.round(card.y + card.height / 2 - start.y - start.height / 2);
+      const send = (type, x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      if (finger) await send('touchStart', x, y);
+      else {
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+      }
+      assert(await hint.evaluate(n => n.inert));
+      assert.deepEqual(await pet.boundingBox(), start);
+      for (let step = 1; step <= 6; step++) {
+        const a = x + dx * step / 6, b = y + dy * step / 6;
+        if (finger) await send('touchMove', a, b);
+        else await p.mouse.move(a, b);
+        assert(await pet.evaluate(n => {
+          const r = n.getBoundingClientRect();
+          return n.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }));
+      }
+      if (finger) await send('touchEnd');
+      else await p.mouse.up();
+      await hint.waitFor({ state: 'hidden' });
+      await p.waitForTimeout(250);
+      const end = await pet.boundingBox();
+      assert(Math.hypot(end.x - start.x - dx, end.y - start.y - dy) <= 1, JSON.stringify({ start, end, dx, dy }));
+      // A placed buddy also keeps the welcome card away after reopening.
+      await p.waitForTimeout(300);
+      await p.reload();
+      await pet.waitFor();
+      assert(await hint.isHidden());
+      if (!finger && touch) {
+        await click(p, 'Board menu');
+        await click(p, 'New board');
+        await click(p, 'Create board');
+        await hint.waitFor();
+      }
+    }
+  });
   await scenario('alignment', async (p) => {
     await three(p);
     const timer = widget(p, 'timer'),
@@ -330,7 +530,9 @@ try {
     const original = await timer.boundingBox();
     await timer.hover();
     await drag(p, timer.locator('.move'), -196, 240);
-    await drag(p, timer.locator('.move'), 193, 42, async () => {
+    // Let go a few pixels off the edge that lines up under its old place.
+    const below = original.y + original.height + 12 - (await timer.boundingBox()).y;
+    await drag(p, timer.locator('.move'), 193, below - 4, async () => {
       await p.locator('.guide.vertical').waitFor();
       await shot(p, 'alignment');
     });
@@ -341,13 +543,11 @@ try {
     await drag(p, timer.locator('.resize'), (await metro.boundingBox()).width - aligned.width - 2, 29);
     assert(Math.abs((await timer.boundingBox()).width - (await metro.boundingBox()).width) < 1);
     assert.equal(await p.locator('.guide:visible').count(), 0);
-    await click(p, 'Board menu');
-    await click(p, 'Options');
-    await p.getByLabel('Snap to edges and centers').uncheck();
-    await p.keyboard.press('Escape');
-    await p.keyboard.press('Escape');
+    // Snapping is always on. Alt skips it for one move.
     await timer.hover();
+    await p.keyboard.down('Alt');
     await drag(p, timer.locator('.move'), -4, -4);
+    await p.keyboard.up('Alt');
     assert(Math.abs((await timer.boundingBox()).x - original.x + 4) < 1);
     await button(p, 'Pause').waitFor();
     await button(p, 'Stop').waitFor();
@@ -362,9 +562,8 @@ try {
     await metro.hover();
     await drag(p, metro.locator('.move'), -300, 140);
     assert.equal(await metro.evaluate((n) => n.style.zIndex), '4');
-    await click(p, 'Board menu');
-    await click(p, 'Options');
-    await click(p.locator('.stack'), 'Clock & timer');
+    // The metronome covers it. The dock brings it forward.
+    await click(p, 'Clock & timer');
     assert.equal(await timer.evaluate((n) => n.style.zIndex), '4');
     await p.mouse.move(4, 4);
     const before = await geometry(p);
@@ -411,7 +610,7 @@ try {
     await click(p, 'Resources');
     await click(p, 'QR code');
     await p.getByLabel('Title', { exact: true }).fill('Practice tracks');
-    await p.getByLabel('HTTPS link').fill('https://tuno.cc/notes/');
+    await p.getByLabel('Link', { exact: true }).fill('https://tuno.cc/notes/');
     await click(p, 'Done');
     await click(p, 'Name picker');
     await click(p, 'Add names');

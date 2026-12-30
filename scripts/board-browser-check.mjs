@@ -131,17 +131,19 @@ try {
     assert.equal(await leaning(), 0, 'and sits up again');
   }
   await click(p, 'Announcement');
-  await widget(p, 'announcement').locator('textarea').fill('Get out your instrument, pencil, and page 42.');
+  await widget(p, 'announcement').locator('.message').fill('Get out your instrument, pencil, and page 42.');
   const announcement = widget(p, 'announcement');
   await announcement.hover();
+  await announcement.locator('.message').press('Control+a');
   await click(announcement, 'Italic');
-  assert.equal(await announcement.locator('textarea').evaluate((n) => n.style.fontStyle), 'italic');
+  assert.equal(await announcement.locator('.message i').innerText(), 'Get out your instrument, pencil, and page 42.');
   await click(announcement, 'Italic');
+  assert.equal(await announcement.locator('.message i').count(), 0);
   await announcement.getByLabel('Text size').selectOption('24');
   await announcement.getByLabel('Text size').selectOption('0');
   // One letter grows until the panel's width stops it. A width that does not divide by three once froze the page.
   for (const width of [480, 481, 482]) {
-    const message = announcement.locator('textarea');
+    const message = announcement.locator('.message');
     await message.fill('');
     await announcement
       .locator('.widget-body')
@@ -150,7 +152,7 @@ try {
     await p.waitForFunction((n) => parseFloat(n.style.fontSize) > 150, await message.elementHandle());
   }
   await announcement.locator('.widget-body').evaluate((n) => n.removeAttribute('style'));
-  await announcement.locator('textarea').fill('Get out your instrument, pencil, and page 42.');
+  await announcement.locator('.message').fill('Get out your instrument, pencil, and page 42.');
   assert.equal(await p.locator('dialog[open]').count(), 0);
   await click(p, 'Clock & timer');
   await click(widget(p, 'timer'), 'Start');
@@ -212,14 +214,15 @@ try {
   await click(p, 'QR code');
   await p.getByLabel('Title', { exact: true }).fill('Today’s warm-up');
   const link = 'https://tuno.cc/notes/';
-  await p.getByLabel('HTTPS link').fill(link);
+  await p.getByLabel('Link', { exact: true }).fill('tuno.cc/notes/');
   await click(p, 'Done');
   await widget(p, 'metronome').hover();
   await p.getByLabel('Meter', { exact: true }).selectOption('3/4');
   await p.getByLabel('Clicks per beat').selectOption('2');
   await click(p, 'Click sound and volume');
-  await p.getByLabel('Accent first beat').uncheck();
   await click(p, 'Click sound and volume');
+  await click(p, 'Accent beat 1');
+  await click(p, 'Accent beat 3');
   await button(p, 'Stop').waitFor();
   await announcement.hover();
   await button(announcement, 'Bold').hover();

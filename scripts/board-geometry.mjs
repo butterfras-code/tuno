@@ -47,7 +47,7 @@ const surfaceDefects = (page) =>
           issues.push(kind + ' ' + node.className + ' width ' + node.scrollWidth + '/' + node.clientWidth);
       }
       for (const node of widget.querySelectorAll(
-        '.widget-body .control--transport,.widget-body .control--primary,.paper,.time,.beats,.tap-friend,.pitch-note,.tuner-stage',
+        '.widget-body .control--transport,.widget-body .control--primary,.paper,.time,.beats,.beat,.tempo button,.tempo input,.tap-friend,.pitch-note,.tuner-stage',
       )) {
         if (!node.checkVisibility()) continue;
         const c = node.getBoundingClientRect();

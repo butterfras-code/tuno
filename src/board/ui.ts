@@ -11,6 +11,8 @@ export type View = {
   onHide?: () => void;
   /** The widget changed what full screen means for it. */
   reshaped?: () => void;
+  /** Opens this widget as its own enlarge button does. */
+  enlarge?: () => void;
   dispose: (fn: () => void) => void;
 };
 const paths = {
@@ -30,6 +32,7 @@ const paths = {
   edit: 'M4 20l1-5L16 4l4 4L9 19z M13.5 6.5l4 4',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
   close: 'M6 6l12 12 M6 18 18 6',
+  buddySize: 'M4 4h7M4 4v7M4 4l16 16M20 20v-7M20 20h-7',
   resize: 'M7 20 20 7 M14 20l6-6',
   expand: 'M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6',
   shrink: 'M10 4v6H4 M20 10h-6V4 M14 20v-6h6 M4 14h6v6',
@@ -43,6 +46,12 @@ const paths = {
   left: 'M3 5h18 M3 10h12 M3 15h18 M3 20h12',
   right: 'M3 5h18 M9 10h12 M3 15h18 M9 20h12',
   sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 4q7 8 0 16',
+  quiet: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6 M22 9l-6 6',
+  copy: 'M9 8h12v13H9z M15 8V3H3v13h6',
+  check: 'M4 13l5 5L20 6',
+  text: 'M2 19 8 5l6 14 M4 14.5h8 M22 12v7 M22 15.5a3.3 3.5 0 1 1-6.6 0 3.3 3.5 0 1 1 6.6 0',
+  heading: 'M5 4v16 M19 4v16 M5 12h14',
+  number: 'M10 5h11 M10 12h11 M10 19h11 M3 4l2-1v6 M3 15q2.600-2 2.800.300-.300 1.700-2.800 4.700h3',
   list: 'M4 5h.5 M4 12h.5 M4 19h.5 M9 5h12 M9 12h12 M9 19h12',
   repeat: 'M3 10V8q0-3 3-3h13l-3-3 M16 8l3-3 M21 14v2q0 3-3 3H5l3 3 M8 16l-3 3',
   drag: 'M9 6h.5m5.5 0h.5 M9 12h.5m5.5 0h.5 M9 18h.5m5.5 0h.5',

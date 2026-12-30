@@ -7,6 +7,7 @@ import {
   allParts,
   concertKeys,
   findPart,
+  partWord,
   placePart,
   recallChoices,
   shapes,
@@ -34,6 +35,12 @@ test('the whole band matches one octave from concert B flat in the approved octa
     for (const [id, range] of Object.entries(approved))
       assert.equal(placePart(part, shape, 'Bb', findPart(id)!).options[0]!.part.range.join('-'), range, `${first} to ${id}`);
   }
+});
+
+test('the word for a part suits players, singers and a room with both', () => {
+  assert.equal(partWord(['flute', 'violin', 'keyboards']), 'instrument');
+  assert.equal(partWord(['soprano', 'bass']), 'voice part');
+  assert.equal(partWord(['soprano', 'flute']), 'part');
 });
 
 test('every part, size and key stays inside the instrument, or asks the teacher', () => {

@@ -1,4 +1,4 @@
-import { clamp, fit, relative, tools, type Item, type Kind, type Rect } from './model.ts';
+import { clamp, fit, isClock, relative, tools, type Item, type Kind, type Rect } from './model.ts';
 
 export const gutter = 12;
 export const right = (r: Rect) => r.x + r.w;
@@ -48,7 +48,7 @@ function opening(kind: Kind, occupied: Rect[], W: number, H: number) {
   return best;
 }
 
-export function place(items: Item[], kind: Kind, W: number, H: number): Item {
+export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (width: number, height: number) => Rect[]): Item {
   // Additions made in a reading view get a desktop home whenever possible.
   if (W < 600 || H < 350) {
     W = 1320;
@@ -56,32 +56,57 @@ export function place(items: Item[], kind: Kind, W: number, H: number): Item {
   }
   const t = tools[kind],
     data = t.initial();
-  const rect = opening(
-    kind,
-    items.map((i) => fit(i, W, H)),
-    W,
-    H,
-  );
+  const reserved = homes?.(W, H) ?? [];
+  const occupied = items.map((i) => fit(i, W, H));
+  const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H)) || opening(kind, occupied, W, H);
   if (rect && !items.some((i) => i.auto)) return { data, box: relative(rect, W, H) };
   // No vacant slot. Keep it in the reading view until space opens or the
   // teacher deliberately requests Arrange. Never manufacture a saved overlap.
   return { data, auto: true, box: { x: 0, y: 0, w: t.width, h: t.height } };
 }
 
+const columnWidth = (items: Item[]) => Math.max(300, ...items.map(i => tools[i.data.kind].minW));
+function centeredClock(items: Item[]) {
+  const item = items[0];
+  return items.length === 1 && item && isClock(item) &&
+    Math.abs(item.box.x * 2 + item.box.w - 1) < 1e-6 && Math.abs(item.box.y * 2 + item.box.h - 1) < 1e-6;
+}
+
+export function compactZoom(item: Item, { w, h }: Rect) {
+  const t = tools[item.data.kind];
+  return Math.max(0.05, Math.min(1, w / t.minW, h / Math.max(t.minH, 230)));
+}
+
 // Project saved fractions onto the actual space left by shell and dock. Only
 // intersections already present in the saved layout are intentional.
-export function layout(items: Item[], W: number, H: number) {
+export function layout(items: Item[], W: number, H: number, placed = 0) {
   const boxes = new Map<Item, Rect>(),
     sorted = readingOrder(items);
-  const minColumn = Math.max(300, ...items.map((i) => tools[i.data.kind].minW));
+  const minColumn = columnWidth(items);
+  let localGrid: Map<Item, Rect> | undefined;
   let stacked =
-    items.length > 0 && (W < minColumn * 1.85 || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
+    items.some(item => !item.compact) && ((W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
   for (const item of sorted) {
     if (stacked) break;
     const r = item.auto ? opening(item.data.kind, [...boxes.values()], W, H) : fit(item, W, H);
     if (!r) {
       stacked = true;
       break;
+    }
+    // A desktop overview can shrink too far on a phone. Still allow a fresh
+    // Keep everything grid on short screens where even that needs tiny cells.
+    if (item.compact && compactZoom(item, r) < 0.45) {
+      localGrid ??= evenGrid(items, W, H, placed).boxes;
+      const local = fit({ ...item, box: localGrid.get(item)! }, W, H);
+      if (compactZoom(item, r) < compactZoom(item, local) * 0.95) {
+        stacked = true;
+        break;
+      }
+    }
+    // Keep an intentionally centered clock centered when minimums take over on a phone.
+    if (placed && centeredClock(items)) {
+      r.x = (W - r.w) / 2;
+      r.y = (H - r.h) / 2;
     }
     for (const [other, b] of boxes) {
       if (intersects(r, b) && !intersects(item.box, other.box)) {
@@ -233,22 +258,8 @@ function plan(items: Item[], W: number, H: number, content = true) {
 
 // On a constrained display prepare a useful freeform arrangement for the
 // next larger display. Keep the reading surface usable in the meantime.
-// `keep` answers with places to leave clear on a display of that size, the most wanted first.
-export function arrange(
-  items: Item[],
-  W: number,
-  H: number,
-  keep: (W: number, H: number) => Rect[] = () => [],
-): Map<Item, Rect> {
-  const usual = plan(items, W, H);
-  if (!usual) return arrange(items, Math.max(1320, W), Math.max(600, H * 1.3), keep);
-  const clear = keep(W, H);
-  // With no room for everyone, the tools come first and then as many places as fit.
-  for (let n = clear.length; n; n--) {
-    const result = around(items, W, H, clear.slice(0, n));
-    if (result) return result;
-  }
-  return usual;
+export function arrange(items: Item[], W: number, H: number): Map<Item, Rect> {
+  return plan(items, W, H) ?? arrange(items, Math.max(1320, W), Math.max(600, H * 1.3));
 }
 
 /** The free rectangles inside `bounds`, each reaching as far as it can. */
@@ -266,38 +277,141 @@ function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
   const holds = (a: Rect, b: Rect) => a.x <= b.x && a.y <= b.y && right(a) >= right(b) && bottom(a) >= bottom(b);
   return found.filter((r, i) => !found.some((b, j) => i !== j && holds(b, r) && (!holds(r, b) || j < i)));
 }
-// Compare trimming the usual rows around the kept places with fitting every tool beside them.
-function around(items: Item[], W: number, H: number, clear: Rect[]) {
-  const cells = items.map((item) => ({ item, ...preference(item, true) }));
-  const area = (W * H) / sum(cells, (c) => c.grow),
-    board = { x: 0, y: 0, w: W, h: H };
-  let best: Map<Item, Rect> | undefined,
-    least = Infinity;
-  for (const part of [board, ...clearings(board, clear, 1, 1)]) {
-    const rows = plan(items, part.w, part.h);
-    if (!rows) continue;
+// A deliberate Arrange with placements must succeed on this screen, with every spot intact.
+// Score coverage as well as shape. Try rows spanning the board, then rows split across
+// opposite sides of a buddy. Never accept a partial plan or a scroll-only projection.
+export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
+  if (!items.length) return new Map<Item, Rect>();
+  // The reading view stacks tools and temporarily rests the cast. Preserve saved homes.
+  if (!clear.length || (W < columnWidth(items) * 1.85 && !centeredClock(items))) return arrange(items, W, H);
+  if (clear.some((r, i) => clear.slice(i + 1).some((b) => intersects(r, b, 5)))) return;
+  const cells = readingOrder(items).map((item) => ({ item, ...preference(item, true) }));
+  const free = W * H - clear.reduce((n, r) => n + r.w * r.h, 0);
+  if (sum(cells, c => c.minW * c.minH) > free) return;
+  const area = free / sum(cells, (c) => c.grow);
+  const board = { x: 0, y: 0, w: W, h: H };
+  const minW = Math.min(...cells.map(c => c.minW)), minH = Math.min(...cells.map(c => c.minH));
+  const rooms = clearings(board, clear, minW, minH);
+  let best: Map<Item, Rect> | undefined, least = Infinity;
+  function consider(groups: [Cell[], Rect][]) {
     const result = new Map<Item, Rect>();
-    let score = 0;
-    for (const c of cells) {
-      const { x, y, w, h } = rows.get(c.item)!;
-      const slot = { x: part.x + x * part.w, y: part.y + y * part.h, w: w * part.w, h: h * part.h };
-      let room: Rect | undefined,
-        poor = Infinity;
-      for (const r of clearings(slot, clear, c.minW - 1e-6, c.minH - 1e-6)) {
-        const fault = misfit(c, r.w, r.h, area);
-        if (fault < poor) {
-          poor = fault;
-          room = r;
+    let score = 0, used = 0;
+    for (const [group, part] of groups) {
+      const rows = plan(group.map(c => c.item), part.w, part.h);
+      if (!rows) return;
+      for (const c of group) {
+        const { x, y, w, h } = rows.get(c.item)!;
+        const slot = { x: part.x + x * part.w, y: part.y + y * part.h, w: w * part.w, h: h * part.h };
+        let room: Rect | undefined, poor = Infinity;
+        for (const r of clearings(slot, clear, c.minW - 1e-6, c.minH - 1e-6)) {
+          const portrait = isClock(c.item) ? Math.max(0, r.h / r.w - 1) : 0;
+          const fault = misfit(c, r.w, r.h, area) + 4 * portrait - 2 * r.w * r.h / area;
+          if (fault < poor) {
+            poor = fault;
+            room = r;
+          }
         }
+        if (!room) return;
+        score += poor;
+        used += room.w * room.h;
+        result.set(c.item, relative(room, W, H));
       }
-      if (!room) break;
-      score += poor;
-      result.set(c.item, relative(room, W, H));
     }
-    if (result.size === cells.length && score < least) {
+    // A single panel can only use one opening. Allow a group to use a little over a third of the free space.
+    if (used >= free * (items.length === 1 ? 0.22 : 0.35) && score < least) {
       least = score;
       best = result;
     }
   }
+  // Below a full row, reach into the deeper openings between staggered buddies.
+  // Give one panel the opening and let its neighbors fill the two shoulders.
+  const ceiling = Math.min(...clear.map(r => r.y)) - gutter;
+  if (ceiling >= 2 * minH + gutter) {
+    for (let n = 1; n < cells.length; n++) {
+      const top = cells.slice(0, n);
+      const h = Math.max(...top.map(c => c.minH));
+      if (!widths(top, W, h)) break;
+      const y = h + gutter;
+      for (const room of rooms) {
+        if (room.y || room.h <= ceiling || room.h - y < minH) continue;
+        for (let k = n; k < cells.length; k++) {
+          const anchor = cells[k]!;
+          if (room.w < anchor.minW || room.h - y < anchor.minH) continue;
+          const groups: [Cell[], Rect][] = [[top, { ...board, h }]];
+          if (k > n) groups.push([cells.slice(n, k), { x: 0, y, w: room.x - gutter, h: ceiling - y }]);
+          groups.push([[anchor], { ...room, y, h: room.h - y }]);
+          if (k + 1 < cells.length) {
+            const x = right(room) + gutter;
+            groups.push([cells.slice(k + 1), { x, y, w: W - x, h: ceiling - y }]);
+          }
+          consider(groups);
+        }
+      }
+    }
+  }
+  consider([[cells, board]]);
+  for (const room of rooms) {
+    consider([[cells, room]]);
+    if (cells.length < 2) continue;
+    // Extend the second region to the edges, trimming its individual cells around the remaining spots.
+    const sides = [
+      { ...board, w: room.x - gutter },
+      { ...board, h: room.y - gutter },
+      { ...board, x: right(room) + gutter, w: W - right(room) - gutter },
+      { ...board, y: bottom(room) + gutter, h: H - bottom(room) - gutter },
+    ];
+    for (const [i, side] of sides.entries()) {
+      if (side.w < minW || side.h < minH || room.w * room.h + side.w * side.h < free * 0.35) continue;
+      for (let n = 1; n < cells.length; n++) {
+        const first = cells.slice(0, n), last = cells.slice(n);
+        const [a, b] = i < 2 ? [side, room] : [room, side];
+        if (sum(first, c => c.minW * c.minH) > a.w * a.h || sum(last, c => c.minW * c.minH) > b.w * b.h) continue;
+        consider([[first, a], [last, b]]);
+      }
+    }
+  }
   return best;
+}
+
+/** Try smaller panels only after ordinary wrap fails. Keep the buddy footprints fixed. */
+export function tightWrap(items: Item[], W: number, H: number, clear: Rect[]) {
+  const scale = 0.85;
+  const reserved = clear.map(({ x, y, w, h }) => ({ x: x / scale, y: y / scale, w: w / scale, h: h / scale }));
+  return wrap(items, W / scale, H / scale, reserved);
+}
+
+/** Maximize the worst panel scale, then prefer fewer empty cells. */
+export function evenGrid(items: Item[], W: number, H: number, count: number) {
+  const gap = Math.min(10, W / 50, H / 50);
+  // Split the cast on very narrow screens before shrinking below the 60 px footprint.
+  const buddyRows = Math.ceil(count / Math.max(1, Math.floor(W / 65)));
+  const perRow = Math.ceil(count / Math.max(1, buddyRows));
+  const size = count ? Math.max(60, Math.floor(Math.min(W / perRow - 5, H * 0.18 / buddyRows, Math.min(W, H) * 0.27))) : 0;
+  const height = H - buddyRows * (size + gap);
+  const seats = Array.from({ length: count }, (_, i) => {
+    const row = Math.floor(i / perRow);
+    const length = Math.min(perRow, count - row * perRow);
+    return { x: (i % perRow + 0.5) / length, y: 1 - (size / 2 + row * (size + gap)) / H };
+  });
+  const order = readingOrder(items);
+  let columns = 1, best = 0;
+  for (let n = 1; n <= items.length; n++) {
+    const rows = Math.ceil(items.length / n);
+    const w = (W + gap) / n - gap, h = (height + gap) / rows - gap;
+    const score = Math.min(w / 1.5, h) * items.length / (n * rows);
+    if (score > best) {
+      best = score;
+      columns = n;
+    }
+  }
+  const boxes = new Map<Item, Rect>();
+  const h = (height + gap) / Math.ceil(items.length / columns) - gap;
+  for (let start = 0; start < order.length; start += columns) {
+    const row = order.slice(start, start + columns);
+    const w = (W + gap) / row.length - gap;
+    row.forEach((item, i) => boxes.set(item, relative({
+      x: i * (w + gap), y: start / columns * (h + gap), w, h,
+    }, W, H)));
+  }
+  return { boxes, size, seats };
 }
