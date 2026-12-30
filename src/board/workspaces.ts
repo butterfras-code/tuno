@@ -441,6 +441,7 @@ export function workspaces(
   recent.role = 'group';
   recent.ariaLabel = 'Recent boards';
   for (const event of ['mousedown', 'click']) recent.addEventListener(event, again, true);
+  recent.addEventListener('input', () => (copiedAt = -Infinity));
   let search = input('Find a board', '', titleLimit);
   function filter() {
     const cards = new Map<string, { picture: HTMLElement; note: HTMLElement }>();
