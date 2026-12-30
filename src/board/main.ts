@@ -1,22 +1,24 @@
 import './styles.css';
 import './dock.css';
 import './menu.css';
+import './foot.css';
 import './clock.css';
 import { displayArt } from '../shared/ui/display-link.ts';
 import { names } from '../shared/brand/names.ts';
-import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { shellBar } from '../shared/ui/shell.ts';
 import { initTheme } from '../shared/theme/state.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { cast, celebrate, celebrationSound } from './cast.ts';
 import { above, toolDock } from './dock.ts';
+import { dockFoot } from './foot.ts';
 import { fadeWhenIdle, keepAwake } from './idle.ts';
-import { nextClass, tools, type Board } from './model.ts';
+import { muteButton, watchMute, isMuted, setPlaying } from './mute.ts';
+import { nextClass, type Board } from './model.ts';
 import { music } from './music.ts';
 import { workspaces } from './workspaces.ts';
 import { openBoard, temporary } from './storage.ts';
-import { actionButton, btn, confirmAction, dialog, el, hints, icon, notice, row, sym, toggle } from './ui.ts';
+import { actionButton, btn, confirmAction, dialog, el, hints, icon, notice, row, sym } from './ui.ts';
 import { windows } from './windows.ts';
 
 async function start() {
@@ -25,12 +27,14 @@ async function start() {
   const audio = music();
   // The dock needs the board, which opens below.
   let tray: ReturnType<typeof toolDock> | undefined;
+  let press: ReturnType<typeof windows>['verb'] | undefined;
   const mic = btn('Mic on · stop', audio.stopMic);
   mic.classList.add('mic-active');
   audio.watchMic((on) => {
     mic.hidden = !on;
     tray?.fit();
   });
+  audio.watchSound(setPlaying);
   const classActions = el('div');
   const startClass = btn('Class', async () => {
     audio.stop();
@@ -65,9 +69,9 @@ async function start() {
   dock.ariaLabel = 'Board controls';
   const menu = el('dialog', 'board-dialog board-menu ui-controls');
   menu.ariaLabel = 'Board menu';
-  const settings = el('dialog', 'board-dialog ui-controls');
-  settings.ariaLabel = 'Board options';
-  const footer = createAppFooter({ status });
+  const mute = muteButton();
+  const speaker = celebrationSound();
+  const foot = dockFoot(dock, mute.node, status, speaker);
   const opener = sym(
     'Board menu',
     'menu',
@@ -116,7 +120,12 @@ async function start() {
     space.yard();
   }, names.yardView);
   yard.ariaDescription = 'A large clock with the buddies. The controls fade until you move.';
-  main.append(header, warning, area, dock, menu, settings);
+  // The dock can fade or make way for Yard view. A quiet room still says why.
+  const quiet = el('p', 'muted-note');
+  quiet.ariaHidden = 'true';
+  quiet.append(icon('quiet'), 'Muted');
+  watchMute(() => main.classList.toggle('muted', isMuted()));
+  main.append(header, warning, area, dock, menu, quiet);
   hints(main);
   mountLandscape(header);
   main.inert = true;
@@ -163,6 +172,7 @@ async function start() {
     board,
     toggle: (k) => space.toggleTool(k),
     add: (k) => space.add(k),
+    verb: (k) => press?.(k) ?? 'Show',
     pinned: workspace.pinned,
     pin: workspace.pin,
     actions: row(yard, arrange, undo, lock, full),
@@ -179,7 +189,7 @@ async function start() {
     },
   });
   const { reflect } = tray;
-  dock.append(row(opener), tray.group, row(mic, cheer, superCheer), tray.tray);
+  dock.append(row(opener), tray.group, row(mic, cheer, superCheer, speaker), foot.node, tray.tray);
   const starter = btn('Choose a starter', workspace.create);
   starter.style.pointerEvents = 'auto';
   hint.append(starter);
@@ -200,6 +210,7 @@ async function start() {
     stir();
     void awake();
   }, (W, H) => friends.homes(W, H));
+  press = space.verb;
   // Nothing fades while it is needed: an empty board, an open dialog or tray, a live microphone, a warning to read,
   // or a keyboard resting on the controls.
   const stir = fadeWhenIdle(
@@ -244,55 +255,21 @@ async function start() {
     );
   }
   const characters = el('section', 'yard-cast');
-  const stack = el('div', 'stack'),
-    layers = el('section', 'layers');
-  layers.append(el('h3', '', 'Bring forward'), stack);
-  function options() {
-    const counts = new Map<string, number>();
-    stack.replaceChildren(
-      ...board.items.map((item) => {
-        const name = tools[item.data.kind].name,
-          n = (counts.get(name) ?? 0) + 1;
-        counts.set(name, n);
-        return btn(name + (n > 1 ? ' ' + n : '') + (item.hidden ? ' · hidden' : ''), () => {
-          settings.close();
-          menu.close();
-          space.reveal(item);
-        });
-      }),
-    );
-    layers.hidden = !board.items.length;
-    settings.showModal();
-  }
-  const forget = btn('Delete this board', () => {
-    settings.close();
-    workspace.remove();
+  // A press outside the menu puts it away.
+  menu.addEventListener('pointerdown', (e) => {
+    const { left, right, top, bottom } = menu.getBoundingClientRect();
+    if (e.target === menu && (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom))
+      menu.close();
   });
-  forget.classList.add('control--destructive');
-  settings.append(
-    row(
-      el('h2', '', 'Options'),
-      sym('Close', 'close', () => settings.close()),
-    ),
-    toggle('Snap to edges and centers', true, space.setSnap),
-    celebrationSound(),
-    layers,
-    footer,
-    forget,
-  );
-  // A press outside either panel puts it away.
-  for (const panel of [menu, settings])
-    panel.addEventListener('pointerdown', (e) => {
-      const { left, right, top, bottom } = panel.getBoundingClientRect();
-      if (e.target === panel && (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom))
-        panel.close();
-    });
-  const more = row(btn('Duplicate', workspace.copy), btn('Files & backup', workspace.files), btn('Options', options));
+  const more = row(btn('Files & backup', workspace.files));
   more.classList.add('menu-foot');
   menu.append(workspace.panel, characters, more);
   workspace.reflect();
   // The board fills the page and never depends on the dock, so watching it cannot start a loop.
-  new ResizeObserver(tray.fit).observe(main);
+  new ResizeObserver(() => {
+    foot.fit();
+    tray!.fit();
+  }).observe(main);
   void document.fonts.ready.then(tray.fit);
   updateLock();
   main.inert = false;

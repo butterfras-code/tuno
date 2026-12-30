@@ -611,14 +611,14 @@ scenario('missed', async h => {
   // Dismiss leaves the browser's full screen alone.
   await miss();
   await h.page.waitForFunction(() => document.fullscreenElement);
-  await alert.getByRole('button').click();
+  await alert.locator('.control--primary').click();
   await alert.waitFor({ state: 'detached' });
   assert(await h.page.evaluate(() => !!document.fullscreenElement));
   await fresh();
   await h.press('Exit full screen ticket');
   // Coming back to the tab also offers the next class. The notice comes first and the ticket is still there after both.
   await miss(true);
-  await alert.getByRole('button').click();
+  await alert.locator('.control--primary').click();
   await alert.waitFor({ state: 'detached' });
   await offer.click();
   await fresh();
@@ -675,7 +675,7 @@ scenario('board', async h => {
   // The same tickets come back, ready for a new student, after a reload, in a copy and from a file.
   const same = async () => { await h.ready(); assert.equal(await h.ticket.getByText('What do you play?').count(), 2); assert.equal(await h.page.locator('.ticket-theirs').count(), 0); assert.deepEqual(setups(await download()), tickets); };
   await h.page.reload(); await same();
-  await press('Board menu'); await press('Duplicate'); await press('Create copy'); await same();
+  await press('Board menu'); await h.page.locator('.board-card[aria-current] .copy').click(); await press('Save name'); await h.page.locator('.board-card:has(.rename:focus) .card-open').click({ position: { x: 12, y: 12 } }); await same();
   await press('Board menu');
   await h.page.locator('input[type=file]').setInputFiles({ name: 'door.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
   await press('Import board'); await same();

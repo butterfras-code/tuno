@@ -35,6 +35,12 @@ export function uniqueName(value: string, entries: Entry[]) {
   }
   return name;
 }
+/** “Period 3” copies to “Period 3 copy”, and that copies to “Period 3 copy (2)”. */
+export function copyName(value: string, entries: Entry[]) {
+  const suffix = ' copy',
+    base = value.replace(/ copy(?: \(\d+\))?$/, '');
+  return uniqueName(base.slice(0, titleLimit - suffix.length).trim() + suffix, entries);
+}
 export function entry(name: string, others: Entry[] = []): Entry {
   return { id: crypto.randomUUID(), name: uniqueName(name, others) };
 }

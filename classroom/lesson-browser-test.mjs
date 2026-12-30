@@ -133,7 +133,7 @@ try {
   await click('Import board');
   await count(2);
   await click('Board menu');
-  await click('Switch to My board');
+  await button('Switch to My board').click({ position: { x: 12, y: 12 } });
   await count(2);
   console.log('Board export, pin import, switch and public data checks passed.');
   await click('Recent');

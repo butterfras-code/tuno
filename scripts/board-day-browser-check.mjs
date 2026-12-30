@@ -25,7 +25,8 @@ const widget = (k) => p.locator('[data-kind="' + k + '"]');
 const pause = (ms) => p.waitForTimeout(video ? ms : 65);
 async function click(name, scope) {
   if (!scope && isTrayAction(name)) await pressInTray(p, name);
-  else await button(name, scope).click();
+  // A board's own controls sit on its card, so press the card near its corner.
+  else await button(name, scope).click(name.startsWith('Switch to ') ? { position: { x: 12, y: 12 } } : {});
   await pause(370);
 }
 const shot = async (id) => {
@@ -101,13 +102,17 @@ async function switchBoard(name) {
   assert.equal(await button('Board menu').textContent(), name);
 }
 async function copy(name, mode = 'anonymous') {
+  const from = await button('Board menu').textContent();
   await menu();
-  await click('Duplicate');
+  await click('Copy ' + from);
+  // The first press already made the copy. Naming it is where the other choices are.
+  if (mode !== 'anonymous') await label('Copy options').selectOption(mode);
+  await p.locator('.board-menu:not([inert])').waitFor();
   await label('Board name').fill(name);
-  await label('Copy options').selectOption(mode);
   await shot('copy-' + mode);
   await pause(750);
-  await click('Create copy');
+  await label('Board name').press('Enter');
+  await p.locator('.board-card:has(.rename:focus) .card-open').click({ position: { x: 12, y: 12 } });
   await ready();
 }
 async function download(include = false, all = false) {
@@ -658,7 +663,7 @@ try {
       for (const { id: name, viewport } of [...primaryViewports, { id: 'display', viewport: size }]) {
         const { width, height } = viewport;
         await p.setViewportSize({ width, height });
-        for (const part of [alert, alert.locator('.alarm-titles'), alert.getByRole('button')]) {
+        for (const part of [alert, alert.locator('.alarm-titles'), alert.locator('.control--primary')]) {
           const box = await part.boundingBox();
           assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, id + name);
         }
@@ -911,6 +916,347 @@ try {
       await shot('menu-' + id);
       await p.keyboard.press('Escape');
     }
+  });
+  // Every board is managed from its own card, without opening it.
+  await scenario('cards', async () => {
+    const field = label('Board name'),
+      open = () => button('Board menu').textContent(),
+      names = () => p.locator('.board-card[data-board]').evaluateAll((nodes) => nodes.map((n) => n.ariaLabel)),
+      focused = () => p.evaluate(() => document.activeElement.ariaLabel);
+    await create('Sectionals', 'Period 2');
+    await create('Independent Practice', 'Period 1');
+    for (const { id, viewport } of primaryViewports) {
+      await p.setViewportSize(viewport);
+      await menu();
+      await p.getByRole('heading', { name: 'My boards' }).waitFor();
+      await p.locator('[data-board] .card-text small').getByText('Used today').first().waitFor();
+      const cramped = await p.locator('.board-menu').evaluate((node) =>
+        [...node.querySelectorAll('.board-card .symbol')].filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).map((b) => b.ariaLabel));
+      assert.deepEqual(cramped, [], id);
+      await shot('cards-' + id);
+      await p.keyboard.press('Escape');
+    }
+    await p.setViewportSize(size);
+    await menu();
+    assert.deepEqual(await names(), ['Period 1', 'Period 2', 'My board']);
+    // Rename another board. Enter saves, Escape leaves it alone, and neither closes the menu or opens the board.
+    await click('Rename Period 2');
+    assert.equal(await field.evaluate((n) => n === document.activeElement && n.value.slice(n.selectionStart, n.selectionEnd)), 'Period 2');
+    await field.fill('Not this');
+    await field.press('Escape');
+    assert.equal(await focused(), 'Rename Period 2');
+    await p.keyboard.press('Enter');
+    await field.fill('   ');
+    await field.press('Enter');
+    assert.equal(await field.count(), 1, 'a board needs a name');
+    await field.fill('period 1');
+    await field.press('Enter');
+    await button('Rename period 1 (2)').waitFor();
+    assert.equal(await open(), 'Period 1');
+    // One press copies without names, and the new title is ready to type over.
+    await click('Copy Period 1');
+    assert.equal(await field.inputValue(), 'Period 1 copy');
+    assert.equal(await label('Copy options').inputValue(), 'anonymous');
+    await field.press('Escape');
+    assert.deepEqual(await names(), ['Period 1', 'Period 1 copy', 'period 1 (2)', 'My board'], 'canceling the name keeps the copy');
+    await button('Copy Period 1').tap();
+    await field.fill('With names');
+    await label('Copy options').selectOption('all');
+    await p.locator('.board-menu:not([inert])').waitFor();
+    assert.equal(await field.inputValue(), 'With names', 'choosing what to copy keeps the typing');
+    await shot('cards-copy');
+    await button('Save name').tap();
+    await click('Switch to With names');
+    await ready();
+    assert(await button('Pick a name').isVisible());
+    await switchBoard('Period 1 copy');
+    assert(await button('Add names').isVisible());
+    // A second quick press on Copy finds the new card's controls under it, and must not end the naming.
+    await p.setViewportSize({ width: 1366, height: 650 });
+    await menu();
+    await p.locator('.recent').evaluate((n) => (n.scrollTop = n.scrollHeight));
+    const spot = await button('Copy period 1 (2)').boundingBox();
+    const press = () => p.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await press();
+    await field.waitFor();
+    for (const name of ['Save name', 'Cancel name']) {
+      const { x, y, width, height } = await button(name).boundingBox();
+      await p.mouse.click(x + width / 2, y + height / 2);
+    }
+    await press();
+    assert.equal(await field.evaluate((n) => n === document.activeElement && n.value), 'period 1 (2) copy');
+    // Deleting the original takes its names along. The copy keeps the name being typed, and offers nothing more.
+    await p.waitForTimeout(600);
+    await button('Cancel name').click();
+    await click('Delete period 1 (2) copy');
+    await click('Delete board');
+    await click('Copy With names');
+    await field.fill('Unfinished');
+    await click('Delete With names');
+    await click('Delete board');
+    await button('Rename Unfinished').waitFor();
+    assert.equal(await field.count() + (await label('Copy options').count()), 0);
+    await click('Delete Unfinished');
+    await click('Delete board');
+    await button('Delete Unfinished').waitFor({ state: 'detached' });
+    // A renamed or deleted card can drop out of a search. The keyboard waits in the search.
+    while ((await names()).length < 6) {
+      await click('Copy My board');
+      await field.press('Escape');
+    }
+    const find = label('Find a board');
+    await find.fill('copy (2)');
+    await click('Rename My board copy (2)');
+    await field.fill('Elsewhere');
+    await field.press('Enter');
+    await p.getByText('No matching boards').waitFor();
+    assert.equal(await focused(), 'Find a board');
+    await find.fill('elsewhere');
+    await click('Delete Elsewhere');
+    await click('Delete board');
+    await p.getByText('No matching boards').waitFor();
+    assert.equal(await focused(), 'Find a board');
+    await find.fill('');
+    for (const name of (await names()).filter((name) => /My board copy/.test(name))) {
+      await click('Delete ' + name);
+      await click('Delete board');
+      await button('Delete ' + name).waitFor({ state: 'detached' });
+    }
+    await p.keyboard.press('Escape');
+    await p.setViewportSize(size);
+    // Delete a board that is not open, then the open one, then the last one.
+    await menu();
+    await click('Delete period 1 (2)');
+    await p.getByRole('dialog', { name: 'Delete “period 1 (2)”?' }).waitFor();
+    await click('Delete board');
+    await button('Delete period 1 (2)').waitFor({ state: 'detached' });
+    assert.equal(await open(), 'Period 1 copy');
+    for (let left = 3; left; left--) {
+      if (!(await p.locator('.board-menu').isVisible())) await menu();
+      assert.equal((await names()).length, left);
+      await click('Delete ' + (await open()));
+      await click('Delete board');
+      await ready();
+    }
+    assert.equal(await open(), 'My board');
+    assert(await p.locator('.welcome').isVisible());
+  });
+  // The footer sits under the tools. Where there is no room for a line, one button opens it.
+  await scenario('footer', async () => {
+    await create('Full Rehearsal', 'Period 1');
+    for (const { id, viewport } of viewportProfiles) {
+      await p.setViewportSize(viewport);
+      await p.waitForTimeout(100);
+      await verifySurface(p, id + ' footer');
+      const dots = button('More: appearance, accessibility and help'),
+        look = p.getByRole('button', { name: /^Appearance/ }),
+        small = await dots.isVisible();
+      assert.equal(small, viewport.width < 700 || viewport.height <= 640, id);
+      const crowded = await p.evaluate(() => {
+        const boxes = [...document.querySelectorAll('.dock button')]
+          .filter((b) => b.checkVisibility() && !b.closest('.tray'))
+          .map((b) => [b.ariaLabel || b.textContent, b.getBoundingClientRect()]);
+        return boxes.flatMap(([name, a], i) => [
+          ...(a.left < 0 || a.right > innerWidth || a.bottom > innerHeight ? [name + ' off the page'] : []),
+          ...boxes.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+            .map(([other]) => name + ' over ' + other),
+        ]);
+      });
+      assert.deepEqual(crowded, [], id);
+      await shot('footer-' + id);
+      if (small) {
+        await dots.tap();
+        const list = await p.locator('.information-navigation').boundingBox();
+        assert(list.x >= 0 && list.y >= 0 && list.x + list.width <= viewport.width, id + ' list');
+        await shot('footer-open-' + id);
+      }
+      await look.tap();
+      await p.locator('.appearance-picker[open]').waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('.appearance-picker').waitFor({ state: 'detached' });
+      if (small) assert(await dots.evaluate((n) => n === document.activeElement), id + ' focus');
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+    // The microphone button needs room on the smallest phones. The celebration speaker moves in with the footer's choices.
+    const mic = (on) => p.locator('.mic-active').evaluate((n, on) => (n.hidden = !on), on);
+    const speaker = button('Celebration sound');
+    await mic(true);
+    assert(await speaker.isHidden());
+    await button('More: appearance, accessibility and help').tap();
+    await speaker.tap();
+    assert.equal(await speaker.getAttribute('aria-pressed'), 'true');
+    assert(await p.getByRole('button', { name: /^Appearance/ }).isVisible());
+    await shot('footer-open-mic');
+    await p.keyboard.press('Escape');
+    await mic(false);
+    assert(await speaker.isVisible(), 'the speaker is back beside Super');
+    // About and its neighbors come back to the list they were opened from, even inside the small one.
+    await button('More: appearance, accessibility and help').tap();
+    await p.locator('.information-navigation > button').getByText('More', { exact: true }).tap();
+    await click('Privacy');
+    await p.locator('#privacy-information').getByRole('button', { name: 'Close' }).click();
+    assert(await button('Privacy').evaluate((n) => n === document.activeElement && n.checkVisibility()));
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator(':popover-open').count(), 0);
+  });
+  // One press quiets everything the board plays. The beat and the news go on without sound.
+  await scenario('mute', async () => {
+    // Listen to what reaches the speakers.
+    await p.addInitScript(() => {
+      const connect = AudioNode.prototype.connect,
+        ears = [];
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to instanceof AudioDestinationNode && !(this.context instanceof OfflineAudioContext)) {
+          const ear = this.context.createAnalyser();
+          ear.fftSize = 32768;
+          connect.call(this, ear);
+          ears.push(ear);
+        }
+        return connect.call(this, to, ...rest);
+      };
+      window.loudness = () =>
+        Math.max(0, ...ears.map((ear) => {
+          const wave = new Float32Array(ear.fftSize);
+          ear.getFloatTimeDomainData(wave);
+          return wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+        }));
+    });
+    await p.reload();
+    await ready();
+    const sounding = () => p.waitForFunction(() => window.loudness() > 0.01);
+    // The listening window is under a second long. Every sound in it must be gone.
+    const silent = async (what) => {
+      await p.waitForTimeout(900);
+      for (let i = 0; i < 4; i++) {
+        assert((await p.evaluate(() => window.loudness())) < 0.001, what);
+        await p.waitForTimeout(200);
+      }
+    };
+    const back = 'Muted. Turn sound back on';
+    await click('Metronome');
+    await click('Start', widget('metronome'));
+    await sounding();
+    await click('Mute all');
+    await silent('metronome');
+    const beat = () => p.locator('.beats').getAttribute('data-current');
+    const now = await beat();
+    await p.waitForFunction((was) => document.querySelector('.beats').dataset.current !== was, now);
+    await shot('muted');
+    await click(back);
+    await sounding();
+    // A silent celebration or alarm covers the dock too, and the metronome plays on under it.
+    await click('Celebrate');
+    await click('Mute all', p.locator('.celebration'));
+    await silent('metronome under a silent celebration');
+    await p.locator('.celebration').waitFor({ state: 'detached' });
+    await click(back);
+    await click('Clock & timer');
+    const timer = widget('timer');
+    const quietly = async () => {
+      await click('Start', timer);
+      await p.evaluate(() => {
+        const now = Date.now, later = now() + 3600000;
+        Date.now = () => later;
+        window.restoreTime = () => (Date.now = now);
+      });
+      await p.locator('.alarm-alert[open]').waitFor();
+      await p.evaluate(() => window.restoreTime());
+    };
+    await quietly();
+    await click('Mute all', p.locator('.alarm-alert'));
+    await silent('metronome under a silent alarm');
+    await click(back, p.locator('.alarm-alert'));
+    await click('Dismiss', p.locator('.alarm-alert'));
+    await click('Stop', widget('metronome'));
+    // An alarm covers the dock, so it carries the same switch, and the news stays up.
+    await click('Reset', timer);
+    await timer.hover();
+    await timer.locator('select').filter({ hasText: 'Chime' }).selectOption({ label: 'Chime' });
+    const finish = async () => {
+      await click('Start', timer);
+      await p.evaluate(() => {
+        const later = Date.now() + 121000;
+        Date.now = () => later;
+      });
+      await p.locator('.alarm-alert[open]').waitFor();
+    };
+    await finish();
+    await sounding();
+    const alert = p.locator('.alarm-alert');
+    await click('Mute all', alert);
+    await silent('alarm');
+    assert(await button('Dismiss', alert).isVisible());
+    await shot('muted-alarm');
+    await button(back, alert).press('Enter');
+    await sounding();
+    await button('Stop alarm', alert).press('Enter');
+    await alert.waitFor({ state: 'detached' });
+    // Celebrations keep their own small speaker, and Mute all leaves it as it was.
+    const speaker = button('Celebration sound');
+    await click('Celebration sound');
+    await click('Celebrate');
+    await sounding();
+    await click('Mute all', p.locator('.celebration'));
+    assert.equal(await p.locator('.celebration').count(), 1, 'the buddy finishes');
+    await p.keyboard.press('Escape');
+    await silent('celebration');
+    await click('Celebrate');
+    await silent('muted celebration');
+    await p.locator('.celebration').waitFor({ state: 'detached' });
+    assert.equal(await speaker.getAttribute('aria-pressed'), 'true');
+    // A quiet room says so after the controls fade. A reload starts with sound.
+    assert(await p.locator('.muted-note').isHidden());
+    await p.locator('main').evaluate((n) => n.classList.add('idle'));
+    assert(await p.locator('.muted-note').isVisible());
+    await p.reload();
+    await ready();
+    assert(await button('Mute all').isVisible());
+  });
+  // A dock button brings a covered or far away tool into view before it hides anything.
+  await scenario('forward', async () => {
+    const data = (kind, more) => ({ kind, ...more });
+    const time = (duration) => data('timer', { duration, elapsed: 0, since: 0, up: false, bell: false });
+    const at = (item, x, y, w, h) => ({ data: item, box: { x, y, w, h } });
+    const file = {
+      version: 1, locked: true, cast: [],
+      items: [
+        at(time(60000), 0, 0, 0.4, 0.5), at(time(120000), 0.05, 0.05, 0.4, 0.5),
+        at(data('announcement', { text: 'On top', align: 'center', size: 0, bold: true, italic: false }), 0, 0, 0.6, 0.7),
+      ],
+    };
+    await load({ name: 'Covered.board.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+    const dock = button('Clock & timer');
+    const top = () => p.locator('.widget:visible').evaluateAll((nodes) => {
+      const last = nodes.sort((a, b) => a.style.zIndex - b.style.zIndex).at(-1);
+      return last.dataset.kind + ' ' + (last.querySelector('.time')?.innerText.replace(/\s/g, '') ?? '');
+    });
+    assert.match(await top(), /^announcement/);
+    const seen = new Set();
+    for (let i = 0; i < 2; i++) {
+      await dock.focus();
+      assert.equal(await dock.getAttribute('data-hint'), 'Show Clock & timer (2)');
+      await dock.press('Enter');
+      assert.equal(await p.locator('[data-kind=timer]:visible').count(), 2);
+      seen.add(await top());
+    }
+    assert.equal(seen.size, 2, 'each copy had its turn on top');
+    assert.equal(await dock.getAttribute('data-hint'), 'Hide Clock & timer (2)');
+    await dock.press('Enter');
+    assert.equal(await p.locator('[data-kind=timer]:visible').count(), 0);
+    await dock.press('Enter');
+    assert.equal(await p.locator('[data-kind=timer]:visible').count(), 2);
+    // On a phone the tools are one under another. The button scrolls to the one it names.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.locator('.board-area.stacked').waitFor();
+    await p.locator('.board-area').evaluate((n) => (n.scrollTop = 0));
+    await p.waitForTimeout(100);
+    await widget('announcement').locator('textarea').waitFor();
+    for (let i = 0; i < 4 && (await p.locator('[data-kind=timer]:visible').count()); i++) {
+      await dock.tap();
+      await p.waitForTimeout(100);
+    }
+    assert.equal(await p.locator('[data-kind=timer]:visible').count(), 0);
   });
   // Controls nobody is using fade, and the touch that brings them back does nothing else.
   await scenario('resting', async () => {
@@ -1451,7 +1797,7 @@ try {
       }
       await menu();
       await label('Find a board').fill('full');
-      assert.equal(await p.locator('.recent button').count(), 1);
+      assert.equal(await p.locator('.recent .card-open').count(), 1);
       await click('Switch to Full Rehearsal');
       await ready();
       await click('All tools');
@@ -2196,6 +2542,35 @@ try {
     assert.equal(await label('Announcement').inputValue(), 'Separate tab copy');
     await second.close();
   });
+  // Deleting is a promise. Edits another tab still held do not bring the board back.
+  await scenario('deleted', async () => {
+    await create('Independent Practice', 'Period 1');
+    const second = await p.context().newPage();
+    await second.goto(p.url());
+    const other = second.locator('textarea');
+    await other.waitFor();
+    await menu();
+    await click('Delete Period 1');
+    await click('Delete board');
+    await ready();
+    await other.fill('Late edit');
+    await second.locator('.storage-warning').filter({ hasText: 'Another tab' }).waitFor();
+    await second.close({ runBeforeUnload: true });
+    const records = () => p.evaluate(() => new Promise((done) => {
+      indexedDB.open('tuno.board').onsuccess = (e) => {
+        const all = e.target.result.transaction('boards').objectStore('boards').getAllKeys();
+        all.onsuccess = () => { e.target.result.close(); done(all.result.length); };
+      };
+    }));
+    for (let i = 0; i < 20 && (await records()) < 3; i++) await p.waitForTimeout(100);
+    assert.equal(await records(), 3, 'the other tab left its edits behind');
+    await p.reload();
+    await ready();
+    assert.equal(await p.getByText(/edits were recovered/).count(), 0);
+    await menu();
+    assert.deepEqual(await p.locator('.board-card[data-board]').evaluateAll((n) => n.map((b) => b.ariaLabel)), ['My board']);
+    assert.equal(await records(), 2, 'only the catalog and the one board');
+  });
   await scenario('quota', async () => {
     await click('Clock & timer');
     await p.waitForTimeout(400);
@@ -2295,9 +2670,11 @@ try {
       buffer: Buffer.from(JSON.stringify(old)),
     });
     await menu();
-    await click('Rename board');
+    await click('Rename ' + (await button('Board menu').textContent()));
     await label('Board name').fill('Warm-ups');
-    await click('Rename');
+    await click('Save name');
+    await button('Rename Warm-ups').waitFor();
+    await click('Close');
     await ready();
     await click('Name picker');
     await names('Example section, Other section');
@@ -2309,14 +2686,13 @@ try {
     assert(await button('Add names').isVisible());
     assert(await button('Undo').isDisabled());
     await menu();
-    await click('Options');
-    await click('Delete this board');
+    await click('Delete Scratch');
+    await p.getByText('Delete “Scratch”?').waitFor();
     await click('Cancel');
     await p.keyboard.press('Escape');
     assert.equal(await button('Board menu').textContent(), 'Scratch');
     await menu();
-    await click('Options');
-    await click('Delete this board');
+    await click('Delete Scratch');
     await click('Delete board');
     await ready();
     assert.equal(await button('Board menu').textContent(), 'Warm-ups (2)');
@@ -2331,12 +2707,12 @@ try {
     await p.locator('input[type=file]').setInputFiles({ ...full, buffer: Buffer.from(JSON.stringify(data)) });
     await p.getByText(/Cannot open/).waitFor();
     await p.keyboard.press('Escape');
-    assert.equal(await p.locator('.recent button').count(), 2);
+    assert.equal(await p.locator('.recent .card-open').count(), 2);
     await p.keyboard.press('Escape');
     await load(clean, true);
     assert.equal(await button('Board menu').textContent(), 'Warm-ups (2) (2)');
     await menu();
-    assert.equal(await p.locator('.recent button').count(), 5);
+    assert.equal(await p.locator('.recent .card-open').count(), 5);
     await p.keyboard.press('Escape');
     // Throw during the catalog write after staging other writes. The entire
     // transaction should roll back and leave the teaching surface intact.
@@ -2355,7 +2731,7 @@ try {
     await p.reload();
     await ready();
     await menu();
-    assert.equal(await p.locator('.recent button').count(), 5);
+    assert.equal(await p.locator('.recent .card-open').count(), 5);
     await p.keyboard.press('Escape');
   });
   await scenario('damaged', async () => {

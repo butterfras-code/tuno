@@ -1,6 +1,8 @@
 import type { Buddy } from '../shared/theme/buddy.ts';
 import type { AlarmSound } from './model.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
+import { mixedOutput } from '../shared/audio/mix.ts';
+import { isMuted, isPlaying, muteButton, watchMute } from './mute.ts';
 import { actionButton, el } from './ui.ts';
 
 let chime: AudioContext | undefined;
@@ -39,7 +41,7 @@ function play(sound: AlarmSound, peak: number, alert = false) {
     // Hold the attack for an audible pulse, then decay before the next note.
     if (alert) gain.gain.setValueAtTime(peak, at + Math.min(gap * 0.7, length * 0.75));
     gain.gain.exponentialRampToValueAtTime(0.001, at + length);
-    note.connect(gain).connect(ac.destination);
+    note.connect(gain).connect(mixedOutput(ac));
     note.start(at);
     note.stop(at + length + 0.01);
     return note;
@@ -78,6 +80,8 @@ function createAlert(who: Buddy) {
   // The buddy of the timer named first looks up and greets. No treat: this is news, not praise.
   let buddy = animatedUno('time-up-', false, who);
   const button = actionButton('primary', 'Dismiss', answer);
+  // This screen covers the dock, so it brings its own way to quiet the room and leave the news up.
+  const mute = muteButton();
   const live = new Set<Live>();
   const missed: Missed[] = [];
   let silence: (() => void) | undefined;
@@ -96,7 +100,7 @@ function createAlert(who: Buddy) {
     titles.style.setProperty('--lines', String(messages.size));
     titles.style.setProperty('--length', String(Math.max(...[...messages].map((m) => m.length))));
     panel.ariaLabel = [...messages].join(', ');
-    button.textContent = silence ? 'Stop alarm' : 'Dismiss';
+    label();
     const next = ([...live][0] ?? missed[0]!).buddy;
     if (panel.open && next === who) return;
     if (next !== who) {
@@ -113,6 +117,15 @@ function createAlert(who: Buddy) {
     buddy.pose('rest', true);
     buddy.pose('wag');
   }
+  function label() {
+    button.textContent = silence && !isMuted() ? 'Stop alarm' : 'Dismiss';
+    // A silent alarm can still cover a metronome. With no sound at all there is nothing to mute.
+    if (!silence && !isPlaying()) {
+      if (document.activeElement === mute.node) button.focus();
+      mute.node.remove();
+    } else if (!mute.node.isConnected) panel.append(mute.node);
+  }
+  const unwatch = watchMute(label);
   function endLive() {
     live.clear();
     render();
@@ -154,7 +167,8 @@ function createAlert(who: Buddy) {
     answer();
   };
   panel.onclick = (event) => {
-    if (!button.contains(event.target as Node)) answer();
+    const target = event.target as Node;
+    if (!button.contains(target) && !mute.node.contains(target)) answer();
   };
   // Browsers spend Escape on leaving full screen. End a ringing or passing screen with that same press.
   // Switching tabs also leaves full screen, and that event can arrive after the teacher returns.
@@ -164,6 +178,7 @@ function createAlert(who: Buddy) {
   };
   document.addEventListener('fullscreenchange', exited);
   panel.onkeydown = (e) => {
+    if (e.target === mute.node && (e.key === 'Enter' || e.key === ' ')) return;
     if (words.take(e)) return e.preventDefault();
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
@@ -187,10 +202,12 @@ function createAlert(who: Buddy) {
     document.addEventListener('keyup', up, true);
   };
   panel.onkeyup = (e) => {
-    if (e.key === ' ') e.preventDefault();
+    if (e.key === ' ' && e.target !== mute.node) e.preventDefault();
   };
   function close() {
     active = undefined;
+    unwatch();
+    mute.dispose();
     document.removeEventListener('fullscreenchange', exited);
     buddy.dispose();
     panel.close();

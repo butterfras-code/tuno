@@ -1,0 +1,277 @@
+/* Mute all and the suite's footer. With room, they are one line under the tools. */
+.dock {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) auto;
+  gap: 0 clamp(6px, 1vw, 18px);
+}
+.board {
+  padding-bottom: max(2px, env(safe-area-inset-bottom));
+}
+@media (width < 700px) or (height <= 640px) {
+  .board {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+.dock-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+html body .dock footer.suite-footer {
+  display: flex;
+  gap: 8px;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+/* Keep a connection message on the line, so it never takes height from the board. */
+html body .dock .suite-footer > #offline-status {
+  min-width: 0;
+  max-height: 40px;
+  overflow: auto;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.dock .mute-all,
+.muted-note {
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 1px solid color-mix(in srgb, var(--stroke) 60%, transparent);
+  border-radius: 22px;
+  background: var(--color-surface);
+  font: 850 14px/1.2 var(--font-heading);
+  white-space: nowrap;
+}
+.dock > .dock-foot > .mute-all svg {
+  width: 21px;
+  color: var(--color-accent);
+}
+/* A quiet room is easy to forget, so the button stays loud about it. */
+.board .dock .mute-all.on,
+:is(.alarm-alert, .celebration) .mute-all.on,
+.muted-note {
+  border-color: transparent;
+  background: var(--color-destructive);
+  color: var(--color-surface);
+}
+.dock > .dock-foot > .mute-all.on svg {
+  color: inherit;
+}
+.dock .foot-more {
+  display: none;
+}
+.dock > .b-row > .cheer-sound {
+  min-width: 44px;
+  padding-inline: 6px;
+  color: var(--color-muted);
+}
+.dock > .b-row > .cheer-sound span {
+  display: none;
+}
+.dock > .b-row > .cheer-sound svg {
+  width: 22px;
+  color: inherit;
+}
+.dock > .b-row > .cheer-sound[aria-pressed='true'] {
+  color: var(--color-accent);
+}
+.muted-note {
+  position: absolute;
+  z-index: 3;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  pointer-events: none;
+}
+.muted-note svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.board.muted:is(.idle, .in-yard) > .muted-note {
+  display: flex;
+}
+/* The tools give up the height the new line takes, so saved layouts keep their shape. */
+@container board (width >= 700px) and (640px < height <= 1000px) {
+  .dock {
+    margin-top: -3px;
+  }
+  .dock > :is(.b-row, .tools) {
+    padding: 3px;
+  }
+  .dock > :is(.b-row, .tools) > .symbol {
+    min-height: 48px;
+    gap: 1px;
+    font-size: clamp(13px, 1vw, 16px);
+  }
+  .dock > * > .symbol svg {
+    width: 24px;
+  }
+}
+
+/* Phones and short screens: two buttons in the dock. The footer opens from the second. */
+@container board (width < 700px) or (height <= 640px) {
+  .dock {
+    grid-template-columns: auto minmax(0, max-content) auto auto;
+    gap: 6px;
+  }
+  .dock-foot {
+    grid-column: auto;
+    gap: 2px;
+    padding: 3px;
+    border: var(--rim);
+    border-radius: 22px;
+    background: var(--color-surface);
+    box-shadow: var(--lift);
+  }
+  .dock-foot > .symbol {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 48px;
+    min-height: 46px;
+    padding: 3px 5px;
+    border: 0;
+    border-radius: 16px;
+    background: none;
+    font: 850 12px/1.2 var(--font-heading);
+    white-space: nowrap;
+  }
+  .dock > .dock-foot > .symbol svg {
+    width: 23px;
+  }
+  .dock .foot-more {
+    display: flex;
+  }
+  html body .dock footer.suite-footer {
+    display: contents;
+  }
+  html body .dock .suite-footer > #offline-status {
+    display: none;
+  }
+  html body .dock .suite-footer .information-navigation:popover-open {
+    inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
+    max-height: var(--room);
+  }
+  .dock .information-navigation > .cheer-sound {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 13px;
+    border: 0;
+    border-radius: 22px;
+    background: none;
+    font: 850 14px/1.2 var(--font-heading);
+  }
+  .dock .information-navigation > .cheer-sound svg {
+    width: 22px;
+  }
+  .dock .information-navigation > .cheer-sound[aria-pressed='true'] {
+    color: var(--color-accent);
+  }
+  html body .dock .suite-footer .footer-more:popover-open {
+    inset: auto auto var(--above) max(8px, min(var(--from), 100vw - 268px));
+    margin: 0;
+    max-height: var(--room);
+  }
+  .dock > .b-row > .cheer-sound {
+    min-width: 40px;
+    padding-inline: 4px;
+  }
+}
+/* A phone on its side has one line for everything. The six main tools come first, so the gaps give way. */
+@container board (700px <= width < 840px) and (height <= 640px) {
+  .dock {
+    gap: 2px;
+  }
+  .dock > :is(.b-row, .tools) {
+    padding: 3px;
+  }
+  .dock[data-labels='none'] > .tools > .symbol,
+  .dock[data-labels='none'] > .b-row > [aria-label='Board menu'] {
+    min-width: 44px;
+    padding-inline: 4px;
+  }
+}
+/* A narrow page: tools on the first line, everything else on the second. */
+@container board ((width < 700px) and (height > 500px)) or (width < 480px) {
+  .dock {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px 4px;
+  }
+  .dock > :not(.tools, .tray) {
+    grid-row: 2;
+  }
+  .dock > .b-row:first-child {
+    grid-column: 1;
+    justify-self: stretch;
+  }
+  .dock[data-labels] > .b-row > [aria-label='Board menu'] {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 44px;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .dock[data-labels] > .b-row > [aria-label='Board menu'] span {
+    max-width: 100%;
+  }
+  .dock > .b-row {
+    gap: 0;
+  }
+  .dock > .b-row > .cheer {
+    padding-inline: 3px;
+  }
+}
+@container board (width < 420px) {
+  .dock {
+    column-gap: 2px;
+  }
+  .dock-foot > .symbol {
+    min-width: 44px;
+    padding-inline: 2px;
+  }
+}
+/* The smallest phones, upright or on their side, have room for the microphone button only while the celebration
+   speaker waits in the list under More. */
+@container board (width < 420px) or ((700px <= width < 780px) and (height <= 640px)) {
+  .dock:has(.mic-active:not([hidden])) > .b-row > .cheer-sound {
+    display: none;
+  }
+}
+@container board (700px <= width < 780px) and (height <= 640px) {
+  .dock > .b-row > .mic-active {
+    max-width: 60px;
+    padding: 2px;
+    font-size: 12px;
+  }
+  .dock:has(.mic-active:not([hidden])) :is(.cheer, .dock-foot > .symbol) {
+    min-width: 44px;
+    padding-inline: 2px;
+  }
+}
+@container board (width < 345px) {
+  .dock > :not(.tools, .tray) {
+    padding-inline: 0;
+  }
+  /* The names of the celebrations, and the board's, are the last to go. Their pictures stay. */
+  .dock:has(.mic-active:not([hidden])) > .b-row > :is(.cheer, [aria-label='Board menu']) span {
+    display: none;
+  }
+  .dock:has(.mic-active:not([hidden])) > .b-row > :is(.cheer, [aria-label='Board menu']) {
+    min-width: 44px;
+    padding-inline: 2px;
+  }
+}

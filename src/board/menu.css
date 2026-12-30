@@ -14,7 +14,6 @@
 }
 .workspaces,
 .yard-cast,
-.layers,
 .recent {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -38,10 +37,6 @@
   font-size: 25px;
   line-height: 1.12;
 }
-.board-menu h2.long-title {
-  font-size: 19px;
-  text-wrap: balance;
-}
 .save-state {
   display: block;
   margin-top: 3px;
@@ -50,6 +45,8 @@
 }
 .recent {
   gap: 8px;
+  /* A full list scrolls. Its cards keep their height. */
+  grid-auto-rows: max-content;
   max-height: max(156px, 34dvh);
   overflow: auto;
   overscroll-behavior: contain;
@@ -70,20 +67,102 @@
   text-align: start;
 }
 .board-card:is(button):hover,
+.board-card:has(> .card-open:hover),
 .board-card[aria-current] {
   border-color: var(--color-accent);
   background: var(--color-tint);
 }
-.board-card:focus-visible {
+:is(.board-card, .card-open):focus-visible {
   outline-offset: -3px;
 }
+/* The name, its pencil and the last use, then Copy and Delete. The card's own button lies under them all. */
+div.board-card {
+  position: relative;
+  gap: 2px;
+  padding-inline-end: 4px;
+}
+.card-open {
+  position: absolute;
+  inset: -1.5px;
+  border: 0;
+  border-radius: 17px;
+  background: none;
+}
+.board-card > :is(.mini-layout, .card-text) {
+  pointer-events: none;
+}
+.board-card .symbol {
+  position: relative;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--color-muted);
+  pointer-events: auto;
+}
+.board-card .symbol svg {
+  width: 20px;
+  height: 20px;
+}
+.board-card .symbol:hover {
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
+  color: var(--color-accent);
+}
+.board-card .symbol.delete:hover {
+  background: var(--color-destructive-tint);
+  color: var(--color-destructive);
+}
 .card-text {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto 1fr;
+  align-items: center;
   min-width: 0;
+  margin-inline-start: 12px;
+}
+.card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.card-text small {
+  grid-column: 1 / -1;
+}
+.board-card.editing {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-color: var(--color-accent);
+}
+.name-editor {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.name-editor .ui-control {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  /* Phones zoom the page into any smaller field. */
+  font-size: 16px;
+}
+.board-card .save-name,
+.board-card .save-name:hover {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.copy-options {
+  font: 700 14px/1.3 var(--font-body);
+}
+.copy-options .ui-control {
+  min-height: 44px;
+  font-size: 15px;
 }
 .card-text small {
   display: block;
   min-height: 1.3em;
-  margin-top: 2px;
+  margin-top: -4px;
   font: 650 13px/1.3 var(--font-body);
   color: var(--color-muted);
 }
@@ -195,19 +274,41 @@
   padding-inline: 10px;
   font-size: 15px;
 }
-.board-dialog > .control--destructive {
-  justify-self: start;
-}
-.board-dialog .suite-footer {
-  margin: 0;
+/* A phone gives the name the whole first line, and puts Copy and Delete on the second. */
+@media (max-width: 440px) {
+  div.board-card:not(.editing) {
+    display: grid;
+    grid-template-columns: 66px minmax(0, 1fr) auto auto;
+    padding-block: 4px;
+  }
+  .board-card .mini-layout {
+    grid-row: 1 / 3;
+    width: 66px;
+  }
+  .card-text {
+    grid-row: 1 / 3;
+    grid-column: 2 / -1;
+    grid-template-columns: minmax(0, max-content) auto 1fr;
+    grid-template-rows: 44px 40px;
+    margin-inline-start: 10px;
+  }
+  .card-text small {
+    margin: 0;
+  }
+  .board-card > .copy {
+    grid-area: 2 / 3;
+  }
+  .board-card > .delete {
+    grid-area: 2 / 4;
+  }
 }
 @media (max-height: 760px) {
   .board-dialog.board-menu {
-    gap: 11px;
-    padding: 14px 18px;
+    gap: 8px;
+    padding: 10px 18px;
   }
   .recent {
-    max-height: 146px;
+    max-height: 152px;
   }
   .board-card {
     min-height: 60px;
@@ -215,6 +316,16 @@
   }
   .buddy-card img {
     height: 40px;
+  }
+  .new-card {
+    min-height: 44px;
+  }
+  .board-menu :is(.workspaces > .ui-control, .menu-foot > .ui-control) {
+    min-height: 44px;
+  }
+  .yard-cast {
+    gap: 6px;
+    padding-top: 8px;
   }
 }
 @media (min-width: 2300px) {
