@@ -8,7 +8,7 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 | Address | What happens |
 | --- | --- |
-| `/watch/` | The **Grand Tour**: the highlights in about five minutes, with two announcers between them, then around again |
+| `/watch/` | The **Grand Tour**: the highlights in about four minutes, with two announcers between them, then around again |
 | `/watch/?mode=explore` | Opens on the shelves with everything in them |
 | `/watch/?journey=chromatic-tug&variant=d-major` | One demonstration, then the rest from there |
 | `/watch/?mode=showcase` | The same highlights left running, for a booth or an open house. Add `&lock=1` to lock the controls. |
