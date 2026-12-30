@@ -5,7 +5,7 @@ import { hostBuild } from './test-host.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { verifySurface } from './board-geometry.mjs';
 import { closeTray, isTrayAction, openTray, pressInTray } from './board-press.mjs';
-import { community } from './built-brand.mjs';
+import { community, names } from './built-brand.mjs';
 import { reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 
 const host = await hostBuild(),
@@ -447,6 +447,55 @@ try {
       await button(tuner, 'Remove Tuner').click();
       await tuner.waitFor({ state: 'detached' });
     });
+  await scenario('solo', async p => {
+    const count = community ? 1 : 6;
+    const pet = p.locator('.pet:visible').first();
+    const scene = () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
+      nodes.map(n => n.getBoundingClientRect().toJSON()));
+    await p.setViewportSize({ width: 1366, height: 650 });
+    await click(p, 'Choose a starter');
+    await click(p, names.timeStarter);
+    await click(p, 'Create board');
+    await widget(p, 'timer').locator('.clock-now').waitFor();
+    await p.waitForTimeout(350);
+    const original = await scene();
+    assert.equal(original.length, count + 1);
+    await click(p, 'Arrange');
+    assert.deepEqual(await scene(), original);
+    await button(p, 'Resize ' + names.character).press('ArrowLeft');
+    await p.waitForTimeout(400);
+    const resized = await pet.boundingBox();
+    assert(resized.width < original[0].width);
+    await p.reload();
+    await pet.waitFor();
+    await p.waitForTimeout(300);
+    const manual = await scene();
+    await click(p, 'Arrange');
+    assert.deepEqual(await pet.boundingBox(), resized);
+    assert.equal((await scene()).length, count + 1);
+    await click(p, 'Undo Arrange');
+    assert.deepEqual(await scene(), manual);
+    await click(p, 'Board menu');
+    await click(p, 'New board');
+    await click(p, 'Create board');
+    await p.locator('.welcome').waitFor();
+    await click(p, 'Announcement');
+    const before = await scene();
+    await click(p, 'Arrange');
+    const arranged = await scene();
+    assert.equal(arranged.length, community ? 2 : 3);
+    assert.notDeepEqual(arranged, before);
+    await click(p, 'Undo Arrange');
+    assert.deepEqual(await scene(), before);
+    await click(p, 'Arrange');
+    await click(p, 'Arrange');
+    assert.deepEqual(await scene(), arranged);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(300);
+    await click(p, 'Arrange');
+    assert.equal((await scene()).length, arranged.length);
+    assert.equal(await p.locator('.board-area.stacked').count(), 0);
+  });
   await scenario('welcome', async (p) => {
     const hint = p.locator('.welcome');
     const starter = button(p, 'Choose a starter');
