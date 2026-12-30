@@ -1856,6 +1856,21 @@ try {
     await label('Meter').selectOption('7/4');
     // The dock and its footer need their own room below the tallest of these.
     await p.setViewportSize({ width: 1366, height: 900 });
+    // The board lays its tools out again for the new window, which would undo the first size below.
+    await met.evaluate(
+      (n) =>
+        new Promise((done) => {
+          let last = '',
+            still = 0;
+          (function look() {
+            const now = innerHeight === 900 ? n.style.cssText : '';
+            still = now && now === last ? still + 1 : 0;
+            last = now;
+            if (still < 12) requestAnimationFrame(look);
+            else done();
+          })();
+        }),
+    );
     for (const [w, h, fives] of [[278, 216, false], [278, 250, true], [382, 218, true], [340, 450, true], [537, 410, true], [1000, 600, true]]) {
       await met.evaluate((n, [w, h]) => (n.style.cssText += `left:0;top:0;width:${w}px;height:${h}px`), [w, h]);
       await p.waitForTimeout(60);
