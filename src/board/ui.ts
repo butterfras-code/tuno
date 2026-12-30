@@ -30,6 +30,7 @@ const paths = {
   edit: 'M4 20l1-5L16 4l4 4L9 19z M13.5 6.5l4 4',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
   close: 'M6 6l12 12 M6 18 18 6',
+  buddySize: 'M4 4h7M4 4v7M4 4l16 16M20 20v-7M20 20h-7',
   resize: 'M7 20 20 7 M14 20l6-6',
   expand: 'M4 10V4h6 M14 4h6v6 M20 14v6h-6 M10 20H4v-6',
   shrink: 'M10 4v6H4 M20 10h-6V4 M14 20v-6h6 M4 14h6v6',

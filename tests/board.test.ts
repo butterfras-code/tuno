@@ -202,12 +202,19 @@ test('a placed buddy is saved, and a board without one reads and writes as befor
   assert(!('spots' in b));
   const placed = { ...b, spots: { Uno: { x: 0.4, y: 1 } } };
   assert.deepEqual(validate(JSON.parse(JSON.stringify(placed))), placed);
+  for (const scale of [2, 3]) {
+    const spot = { x: 0.5, y: 0.5, scale };
+    validate({ ...b, spots: { Uno: spot } });
+    const buddy = homeRect(spot, 1320, 600);
+    assert.equal(buddy.w, 162 * scale);
+    assert(wrap([place([], 'timer', 1320, 600)], 1320, 600, [buddy]));
+  }
   const sized = { ...b, spots: { Uno: { x: 0.4, y: 1, scale: 1.5 } } };
   assert.deepEqual(imported(JSON.parse(JSON.stringify(sized)), 'Period 1')[0]!.board, sized);
   assert.equal(homeRect(sized.spots.Uno, 1320, 600).w, 243);
   for (const spots of [
     { Uno: { x: 0.4, y: 1, scale: 0.49 } },
-    { Uno: { x: 0.4, y: 1, scale: 2.01 } },
+    { Uno: { x: 0.4, y: 1, scale: 3.01 } },
     null,
     [],
     { Daisy: { x: 0.5, y: 0.5 } },

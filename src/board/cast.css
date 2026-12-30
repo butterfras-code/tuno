@@ -31,13 +31,16 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--color-surface);
-  box-shadow: 0 2px 6px #170e0b36;
+
   cursor: grab;
   touch-action: none;
   opacity: 0;
   pointer-events: none;
 }
+.visitor .pet-handle.symbol:enabled { background: transparent; color: #172926; }
+.visitor .pet-handle svg { stroke-width: 2.6; }
+.visitor .pet-handle path:first-child { stroke: #fff; stroke-width: 5; }
+.visitor .pet-handle:focus-visible { outline: 3px solid #172926; box-shadow: 0 0 0 6px white; }
 .visitor .pet-handle:last-child { cursor: nwse-resize; }
 .visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
   opacity: 1;

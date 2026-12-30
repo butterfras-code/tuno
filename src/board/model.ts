@@ -469,7 +469,7 @@ const validSpots = (spots: object, cast: Buddy[]) =>
   !Array.isArray(spots) &&
   Object.entries(spots).every(
     ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y' + (spot?.scale === undefined ? '' : ' scale') + (spot?.hidden === true ? ' hidden' : '')) &&
-      (spot.scale === undefined || range(spot.scale, 0.5, 2)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
+      (spot.scale === undefined || range(spot.scale, 0.5, 3)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
   );
 export function validate(raw: unknown): Board {
   const b = raw as Board;

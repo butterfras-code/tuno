@@ -117,9 +117,11 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       b.ariaDescription = 'Tap for a treat. Use arrows to move. Tab to the handles to move or resize.';
       const group = el('div', 'visitor'),
         move = sym('Move ' + companionNames[id], 'drag'),
-        resize = sym('Resize ' + companionNames[id], 'resize');
+        resize = sym('Resize ' + companionNames[id], 'buddySize');
       for (const handle of [move, resize]) {
         handle.classList.add('pet-handle');
+        const mark = handle.querySelector('path')!;
+        mark.before(mark.cloneNode());
         handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
       }
       let timeout = 0;
@@ -239,7 +241,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       function resized(start: Rect, delta: number) {
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         const normal = homeRect({ x: 0, y: 0 }, W, H, size).w;
-        const scale = clamp((start.w + delta) / normal, 0.5, 2);
+        const scale = clamp((start.w + delta) / normal, 0.5, Math.min(3, W / normal, H / normal));
         const w = homeRect({ x: 0, y: 0, scale }, W, H, size).w;
         return { rect: { x: Math.min(start.x, W - w), y: Math.min(start.y, H - w), w, h: w }, scale };
       }
