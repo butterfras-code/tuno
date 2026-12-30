@@ -349,11 +349,13 @@ try {
       await p.keyboard.press('Escape');
       await p.setViewportSize({ width: 390, height: 844 });
       await p.waitForTimeout(300);
-      await click(p, 'Arrange');
-      assert.equal(await busy.count(), 0);
-      assert.equal(await p.locator('.widget:visible').count(), 2);
       await verifySurface(p, 'phone');
+      await click(p, 'Arrange');
+      await button(busy, 'Unpin everything and arrange').click();
+      assert.equal(await p.locator('.widget:visible').count(), 2);
+      await button(p, 'Trooper').waitFor();
       await click(p, 'Undo Arrange');
+      await verifySurface(p, 'phone after Undo');
       await p.setViewportSize({ width: 1366, height: 792 });
       await p.waitForTimeout(300);
       near(await middle('Trooper'), phone, 'home after a visit to a small screen');
@@ -562,6 +564,75 @@ try {
     const full = await saved();
     assert.deepEqual(full.spots, original.spots);
     assert.deepEqual(full.items.find(i => i.data.kind === 'announcement'), original.items[0]);
+  });
+  for (const [width, height] of [[390, 844], [400, 650]]) await scenario('phone-pins-' + width, async p => {
+    await p.setViewportSize({ width, height });
+    if (!community) {
+      await click(p, 'Board menu');
+      await p.getByRole('checkbox', { name: 'Percy', exact: true }).uncheck();
+      await p.keyboard.press('Escape');
+    }
+    await pressTool(p, 'Announcement');
+    await click(p, 'Arrange');
+    const pet = button(p, names.character), grip = button(p, 'Move ' + names.character);
+    const busy = p.locator('.busy-board'), stack = p.locator('.board-area.stacked');
+    const home = await pet.boundingBox();
+    await pet.tap();
+    await grip.tap();
+    await grip.tap();
+    assert.equal(await grip.getAttribute('aria-pressed'), 'true');
+    await pressTool(p, 'Metronome');
+    await stack.waitFor();
+    const before = await geometry(p);
+    for (const action of ['Cancel', 'Unpin everything and arrange', 'Keep everything']) {
+      await click(p, 'Arrange');
+      await busy.getByText(/Pins leave too little room/).waitFor();
+      await button(busy, action).tap();
+      if (action !== 'Cancel') {
+        await pet.waitFor();
+        assert.equal(await stack.count(), 0);
+        assert.equal(await grip.getAttribute('aria-pressed'), 'false');
+        assert.equal(await p.locator('.widget:visible').count(), 2);
+        await click(p, 'Undo Arrange');
+      }
+      await stack.waitFor();
+      assert.deepEqual(await geometry(p), before);
+    }
+    await pressTool(p, 'Metronome');
+    await pet.waitFor();
+    assert.deepEqual(await pet.boundingBox(), home);
+    assert.equal(await grip.getAttribute('aria-pressed'), 'true');
+    await grip.press('Enter');
+    await p.setViewportSize({ width: 1366, height: 650 });
+    await p.waitForTimeout(300);
+    await pressTool(p, 'Metronome');
+    await click(p, 'Arrange');
+    const tool = widget(p, 'announcement');
+    await tool.locator('.move').press('Space');
+    const pinned = await tool.boundingBox();
+    await p.setViewportSize({ width, height });
+    await stack.waitFor();
+    await click(p, 'Arrange');
+    await button(busy, 'Unpin everything and arrange').tap();
+    await pet.waitFor();
+    assert.equal(await tool.locator('.move').getAttribute('aria-pressed'), 'false');
+    await click(p, 'Undo Arrange');
+    await stack.waitFor();
+    await p.setViewportSize({ width: 1366, height: 650 });
+    await p.waitForTimeout(300);
+    assert.deepEqual(await tool.boundingBox(), pinned);
+    assert.equal(await tool.locator('.move').getAttribute('aria-pressed'), 'true');
+
+    // A third tool still needs the scrolling view even without pins.
+    await tool.locator('.move').press('Space');
+    await grip.press('Enter');
+    await p.setViewportSize({ width, height });
+    await stack.waitFor();
+    await pressTool(p, 'Whiteboard');
+    await click(p, 'Arrange');
+    assert.equal(await busy.count(), 0);
+    assert.equal(await stack.count(), 1);
+    assert.equal(await p.locator('.widget:visible').count(), 3);
   });
   await scenario('pin-grips', async p => {
     await click(p, 'Announcement');

@@ -2,7 +2,7 @@ import { shares } from './edges.ts';
 import { buddyName } from '../shared/theme/buddy.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { friends } from './faces.ts';
-import { arrange, evenGrid } from './geometry.ts';
+import { arrange, evenGrid, layout } from './geometry.ts';
 import { homeRect } from './yard.ts';
 import { isClock, tools, type Board, type Item, type Rect } from './model.ts';
 import { btn, dialog, doublePress, el, icon, row, toggle } from './ui.ts';
@@ -35,6 +35,15 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
     const reading = area.classList.contains('stacked') && ids.some(id => spots[id] && !spots[id]?.auto);
     const result = canStack && (active.length > 2 || reading)
       ? undefined : shares(active, ids, spots, W, H, unpin);
+    // A pinned desktop tool keeps its original minimum size even in a compact plan.
+    // Compare what would actually be shown before accepting a scrolling fallback.
+    if (!unpin && pinned && W < 600 && area.classList.contains('stacked') && ids.length) {
+      const fits = (plan?: Pick<Arrangement, 'boxes' | 'compact'>, release = false) => plan &&
+        !layout(active.map<Item>(i => i.pinned && !release ? i : {
+          data: i.data, box: plan.boxes.get(i)!, compact: plan.compact || undefined,
+        }), W, H, ids.length).stacked;
+      if (!fits(result) && fits(trial(true), true)) return;
+    }
     if (!result && canStack) return { boxes: arrange(active, W, H), cast: selected, spots, unpin };
     if (result) return { ...result, cast: selected, unpin };
   }
