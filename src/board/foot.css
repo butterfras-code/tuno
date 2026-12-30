@@ -53,8 +53,8 @@ html body .dock .suite-footer > .dock-status {
 /* One slim line, well clear of the tools. Each button is still 44px tall: most of its reach is the gap above, and the
    3px margin leaves the part of the gap nearest the tools to nobody. */
 .dock:where([data-foot='line']) {
-  --reach-top: 10px;
-  --reach-bottom: 6px;
+  --reach-top: 9px;
+  --reach-bottom: 5px;
 }
 .dock[data-foot='line'] .suite-footer {
   --reach-top: inherit;
@@ -67,7 +67,7 @@ html body .dock .suite-footer > .dock-status {
   position: relative;
   isolation: isolate;
   min-height: 44px;
-  padding-block: calc(var(--reach-top) + 4px) calc(var(--reach-bottom) + 4px);
+  padding-block: calc(var(--reach-top) + 5px) calc(var(--reach-bottom) + 5px);
   border: 0;
   background: none;
   box-shadow: none;
@@ -80,7 +80,7 @@ html body .dock .suite-footer > .dock-status {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: calc(var(--reach-top) - 1px) 0 calc(var(--reach-bottom) - 1px);
+  inset: var(--reach-top) 0 var(--reach-bottom);
   border: 1px solid color-mix(in srgb, var(--stroke) 60%, transparent);
   border-radius: 22px;
   background: color-mix(in srgb, var(--shell-tint) var(--shell-alpha), transparent);

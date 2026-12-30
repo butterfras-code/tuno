@@ -120,10 +120,10 @@ try {
           const r=n.getBoundingClientRect();
           return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
         })),tag+' footer targets');
-        // The pill hugs its words. The targets reach past it, but never past the footer's own box.
+        // The pill hugs its words. The targets reach past the visible part, but never past the footer's own box.
         assert(await p.locator('.suite-footer').evaluate(footer=>{
           const pill=footer.querySelector('.information-navigation'), room=footer.getBoundingClientRect();
-          return pill.getBoundingClientRect().height<=32 && [...pill.querySelectorAll(':scope > button')].every(n=>{
+          return pill.clientHeight<=32 && pill.getBoundingClientRect().height>=44 && [...pill.querySelectorAll(':scope > button')].every(n=>{
             const r=n.getBoundingClientRect();
             return r.top>=room.top-1 && r.bottom<=room.bottom+1;
           });

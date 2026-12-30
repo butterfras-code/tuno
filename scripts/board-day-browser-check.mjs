@@ -1076,7 +1076,9 @@ try {
         const line = await p.evaluate(() => {
           const box = (q) => document.querySelector(q).getBoundingClientRect(),
             tools = box('.dock > .tools'),
-            pill = box('.dock .information-navigation'),
+            nav = document.querySelector('.dock .information-navigation'),
+            // Clear borders make the nav as tall as its targets. The visible pill is what they enclose.
+            pill = { top: nav.getBoundingClientRect().top + nav.clientTop, height: nav.clientHeight },
             buttons = [...document.querySelectorAll('.dock .mute-all, .dock .information-navigation > button')],
             at = (y) => buttons.some((b) => b.contains(document.elementFromPoint(b.getBoundingClientRect().x + 20, y)));
           return {

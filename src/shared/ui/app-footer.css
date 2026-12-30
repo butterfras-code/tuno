@@ -76,23 +76,31 @@ html body .suite-footer .information-navigation > button.control {
 html body .suite-footer .information-navigation > button.control:is(:hover,:focus-visible,:active) {
   background:var(--color-surface); color:var(--color-accent);
 }
-/* The pill hugs its words. Each button is still at least 44px tall: it reaches past the pill by --reach-top and
-   --reach-bottom, and ::before draws only the part inside. The pill's margin keeps that reach inside the footer, so it
-   never lies over the page, and the row gap keeps wrapped rows apart. */
-.suite-footer { --reach-top:8px; --reach-bottom:8px }
+/* The pill hugs its words at about 30px, inside a box that is still 44px tall. Clear borders, --reach-top and
+   --reach-bottom, make up the difference. The buttons fill the whole box, and each ::before draws only the slim part.
+   The row gap keeps wrapped rows apart. */
+.suite-footer { --reach-top:7px; --reach-bottom:7px }
 .suite-footer .information-navigation:not([popover]) {
-  margin-block:calc(var(--reach-top) - 1px) calc(var(--reach-bottom) - 1px);
+  position:relative; box-shadow:none; background-clip:padding-box;
+  border:solid transparent; border-width:var(--reach-top) 0 var(--reach-bottom);
+  border-radius:15px / calc(15px + var(--reach-top)) calc(15px + var(--reach-top)) calc(15px + var(--reach-bottom)) calc(15px + var(--reach-bottom));
   row-gap:calc(var(--reach-top) + var(--reach-bottom));
 }
+.suite-footer .information-navigation:not([popover])::before {
+  content:''; position:absolute; inset:0; border-radius:15px; pointer-events:none;
+  box-shadow:0 2px 6px #20180321; border:1px solid color-mix(in srgb,var(--stroke) 60%,transparent);
+}
+@media (forced-colors:active) { .suite-footer .information-navigation:not([popover]) { border-color:Canvas } }
 html body .suite-footer .information-navigation:not([popover]) > button.control {
   position:relative; isolation:isolate; margin-block:calc(-1*var(--reach-top)) calc(-1*var(--reach-bottom));
-  padding-block:calc(var(--reach-top) + 4px) calc(var(--reach-bottom) + 4px);
+  padding-block:calc(var(--reach-top) + 5px) calc(var(--reach-bottom) + 5px);
 }
 html body .suite-footer .information-navigation:not([popover]) > button.control:is(:hover,:focus-visible,:active) {
   background:none; box-shadow:none; outline:none;
 }
 .suite-footer .information-navigation:not([popover]) > button::before {
-  content:''; position:absolute; z-index:-1; inset:var(--reach-top) 0 var(--reach-bottom); border-radius:22px;
+  content:''; position:absolute; z-index:-1; border-radius:22px;
+  inset:calc(var(--reach-top) + 1px) 0 calc(var(--reach-bottom) + 1px);
 }
 .suite-footer .information-navigation:not([popover]) > button:is(:hover,:focus-visible,:active)::before { background:var(--color-surface) }
 .suite-footer .information-navigation:not([popover]) > button:active::before { box-shadow:inset 0 2px 5px #22170442 }
