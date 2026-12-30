@@ -229,31 +229,31 @@
     ]
   },
   "note-names": {
-    "about": "Naming notes on the treble staff. Three in a row earns a treat.",
+    "about": "Naming notes on the treble staff. Ten right answers earn a treat.",
     "takes": [
       {
         "before": { "turns": [
-          { "who": "steph", "says": "Note names! Eyes on the staff!" },
-          { "who": "carl", "says": "I love this part. I’m taking notes.", "steph": ["cheer", "dry"], "carl": ["cheer", "dry"] }
+          { "who": "steph", "says": "Oh, look. A staff.", "steph": "dry" },
+          { "who": "carl", "says": "But can they read it?", "steph": "dry", "carl": "skeptical" }
         ] },
         "after": { "turns": [
-          { "who": "steph", "says": "A little slip, and right back to it!" },
-          { "who": "carl", "says": "That’s how you climb a tree.", "steph": "cheer", "carl": "cheer" }
+          { "who": "steph", "says": "Looks that way.", "steph": "dry" },
+          { "who": "carl", "says": "Second line’s G. Where’s MY treat?", "carl": "protest" }
         ] }
       }
     ]
   },
   "trumpet-warm-up": {
-    "about": "Four notes on a B♭ trumpet, one fingering at a time.",
+    "about": "Rest your hand on the screen. Your fingers become trumpet valves.",
     "takes": [
       {
         "before": { "turns": [
-          { "who": "steph", "says": "Trumpet warm-up! Just four notes." },
-          { "who": "carl", "says": "Four good ones. I can’t wait.", "steph": "cheer", "carl": "cheer" }
+          { "who": "carl", "says": "Wait, what’s he doing with his paw?", "steph": "down", "carl": "down" },
+          { "who": "steph", "says": "Looks like he’s putting it on the screen.", "steph": "down", "carl": "down" }
         ] },
         "after": { "turns": [
-          { "who": "steph", "says": "All four, nice and easy!" },
-          { "who": "carl", "says": "Worth the wait.", "steph": "cheer", "carl": "cheer" }
+          { "who": "steph", "says": "Oh, neat! He played it like a trumpet.", "steph": "cheer", "carl": "dry" },
+          { "who": "carl", "says": "yeah. neat. want my headphones, bro?", "steph": "hopeful", "carl": "dry" }
         ] }
       }
     ]
@@ -263,12 +263,13 @@
     "takes": [
       {
         "before": { "turns": [
-          { "who": "steph", "says": "Bass clef, with syllables this time!" },
-          { "who": "carl", "says": "Fa, so good.", "steph": "dry", "carl": "dry" }
+          { "who": "carl", "carl": "asleep" },
+          { "who": "carl", "says": "What is that HOWLING?", "carl": "startled" },
+          { "who": "steph", "says": "Must be choir practice.", "steph": "dry" }
         ] },
         "after": { "turns": [
-          { "who": "steph", "says": "Go on, Carl. You’ve earned one more." },
-          { "who": "carl", "says": "Re-ally? Don’t Mi if I Do.", "steph": "dry", "carl": "dry" }
+          { "who": "steph", "says": "They Do-Re-Did that!", "steph": "cheer" },
+          { "who": "carl", "says": "Maybe Do is inside. Go look!", "steph": "down", "carl": "protest" }
         ] }
       }
     ]
@@ -278,12 +279,12 @@
     "takes": [
       {
         "before": { "turns": [
-          { "who": "steph", "says": "Ten right notes, and the clock’s running!" },
-          { "who": "carl", "says": "Miss one? Shake it off. I always do.", "steph": "dry", "carl": "dry" }
+          { "who": "steph", "says": "A piano too? Oh, really?", "steph": "skeptical" },
+          { "who": "carl", "says": "It does mean quiet. Fingers crossed!", "carl": "hopeful" }
         ] },
         "after": { "turns": [
-          { "who": "steph", "says": "Missed one, and still got all ten!" },
-          { "who": "carl", "says": "Shook it right off. Textbook.", "steph": "cheer", "carl": "cheer" }
+          { "who": "steph", "says": "Well, wasn’t that grand?", "steph": "cheer" },
+          { "who": "carl", "says": "I’d rather they play the pianissimo!", "carl": "dry" }
         ] }
       }
     ]

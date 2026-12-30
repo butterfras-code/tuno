@@ -20,6 +20,8 @@ export interface Stage {
   calm(): Promise<boolean>;
   /** Take hold of something that can be dragged. Quick is for a hand that is already there. */
   grab(selector: string, how?: { quick?: boolean }): Promise<Grip>;
+  /** Rest fingertips on something that senses a hand. */
+  rest(selector: string, tips: readonly Spot[]): Promise<{ lift(): Promise<void> }>;
   /** Rest a hand on these buttons. The keys below play them. */
   hands(names: readonly string[]): Promise<void>;
   hold(key: Key): Promise<void>;
@@ -42,6 +44,8 @@ export interface Grip {
   move(x: number, y: number, ms: number): Promise<void>;
   drop(): Promise<void>;
 }
+/** A place on the screen, in CSS pixels. */
+export interface Spot { x: number; y: number }
 export interface Seen {
   text: string;
   label: string;
@@ -75,6 +79,13 @@ export function describe(nodes: readonly Element[]): Seen[] {
       width: box.width,
     };
   });
+}
+
+/** Fingertips that land on something or leave it. Runs inside the page for both stages, because a browser under test has
+ * only one mouse. */
+export function touch(on: Element, [type, tips]: readonly ['pointerdown' | 'pointerup', readonly Spot[]]) {
+  tips.forEach(({ x, y }, i) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true,
+    pointerId: 100 + i, pointerType: 'touch', isPrimary: !i, button: 0, buttons: type === 'pointerdown' ? 1 : 0, clientX: x, clientY: y, width: 24, height: 24 })));
 }
 
 /** Replaces chance in one page. Runs inside the page for both stages. Idle characters use chance too, at moments that

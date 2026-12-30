@@ -3,7 +3,7 @@ import { areas, catalog } from '../../src/watch/catalog.ts';
 import { scripts } from '../../src/watch/journeys/index.ts';
 import { musician } from '../../src/watch/frame/musician.ts';
 import { stoppableClock } from '../../src/watch/frame/clock.ts';
-import { describe, seedChance } from '../../src/watch/journeys/stage.ts';
+import { describe, seedChance, touch } from '../../src/watch/journeys/stage.ts';
 
 
 /** Names the journey, variant and step in every failure. */
@@ -52,6 +52,12 @@ function browserStage(page, variant, { trail, look, reached }) {
         move: (dx, dy) => step(`drag to ${Math.round(dx)}, ${Math.round(dy)}`, () => page.mouse.move(x + dx, y + dy, { steps: 12 })),
         drop: () => step('let go', () => page.mouse.up()),
       };
+    }),
+    rest: (selector, tips) => pressing('rest fingertips on ' + selector, async () => {
+      const target = page.locator(selector).filter({ visible: true }).first();
+      if (!await target.evaluate((node, tips) => tips.every(({ x, y }) => node.contains(document.elementFromPoint(x, y))), tips)) throw Error('A finger would land on something else');
+      await target.evaluate(touch, ['pointerdown', tips]);
+      return { lift: () => step('lift the hand', () => target.evaluate(touch, ['pointerup', tips])) };
     }),
     hands: names => step('rest a hand', async () => { for (const name of names) await button(name).waitFor(); }),
     hold: key => step('hold ' + key, () => page.keyboard.down(key)),

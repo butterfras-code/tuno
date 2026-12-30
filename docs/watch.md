@@ -132,4 +132,4 @@ A new app also needs an entry in `areas` and a frame in the [build](../scripts/b
 
 A journey that stops early never passes. The check also renames a button on purpose and expects to be told.
 
-The pretend student misses the fourth note on purpose, and the round goes on (P04). The trumpet lifts for Open and never presses it (B03).
+The pretend student misses the fourth note on purpose, and the round goes on (P04). The trumpet begins with three simulated fingertips on the app’s own hand screen, which finds them and puts the valves there. It lifts for Open and never presses it (B03).

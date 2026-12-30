@@ -63,7 +63,7 @@ export function makeBooth() {
     if (line !== lastLine) {
       bubble.dataset.speaker = speaker;
       name.textContent = speaker === 'steph' ? 'Steph' : speaker === 'carl' ? 'Carl' : '';
-      words.textContent = line.replace(/…(?=\S)/g, '…\u2060'); // A word after a pause stays with it.
+      words.textContent = line.replace(/[…-](?=\S)/g, '$&\u2060'); // A word after a pause stays with it, and so do the parts of Do-Re-Mi.
       lastLine = line;
     }
     const looks = [moodOf(mood, 'steph'), moodOf(mood, 'carl')] as const, now = [direction.still ? speaker : voice, ...looks];

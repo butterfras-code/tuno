@@ -6,7 +6,7 @@ export function misfits(set, { steph = [], carl = [], banners = [] }) {
   for (const [who, lines] of Object.entries({ steph, carl })) for (const words of lines) {
     line.dataset.speaker = who;
     line.firstElementChild.textContent = who; // The name takes room too.
-    line.lastElementChild.textContent = words.replace(/…(?=\S)/g, '…\u2060');
+    line.lastElementChild.textContent = words.replace(/[…-](?=\S)/g, '$&\u2060');
     const at = line.getBoundingClientRect();
     if (at.left < all.left || at.right > all.right || at.top < all.top) found.push({ words, why: 'is cut off' });
     if (at.left < lamp.right && at.right > lamp.left && at.top < lamp.bottom && at.bottom > lamp.top) found.push({ words, why: 'covers the lamp' });

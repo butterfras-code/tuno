@@ -1,4 +1,4 @@
-import { describe, until, type Key, type Stage } from '../journeys/stage.ts';
+import { describe, touch, until, type Key, type Stage } from '../journeys/stage.ts';
 
 const codeOf = (key: Key) => /^[a-z]$/.test(key) ? 'Key' + key.toUpperCase() : /^\d$/.test(key) ? 'Digit' + key : key;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -128,17 +128,51 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
         },
       };
     },
+    async rest(selector, tips) {
+      tell.step('rest fingertips on ' + selector);
+      tell.press();
+      const node = await find(selector, () => Array.from(document.querySelectorAll(selector)).find(usable));
+      const hand = document.createElement('div');
+      if (open) {
+        hand.id = 'watch-hand';
+        hand.popover = 'manual';
+        // On a phone lying on its side the hand comes from the right.
+        hand.classList.toggle('watch-side', Math.abs(tips[0]!.y - tips.at(-1)!.y) > Math.abs(tips[0]!.x - tips.at(-1)!.x));
+        for (const { x, y } of tips) {
+          const tip = document.createElement('span');
+          tip.style.left = x + 'px';
+          tip.style.top = y + 'px';
+          hand.append(tip);
+        }
+        document.body.append(hand);
+        hand.showPopover();
+        hand.getBoundingClientRect(); // Start from outside, so that it travels from there.
+        hand.classList.add('down');
+        await wait(calm.matches ? 0 : 320);
+      }
+      touch(node, ['pointerdown', tips]);
+      return {
+        async lift() {
+          tell.step('lift the hand');
+          touch(node, ['pointerup', tips]);
+          hand.classList.remove('down');
+          if (open && !calm.matches) await wait(220);
+          hand.remove();
+        },
+      };
+    },
     async hands(names) {
       tell.step('rest a hand');
       const pads = await Promise.all(names.map(name => button(name)));
-      for (const pad of pads) pad.classList.add('watch-finger');
       const parentOfPads = pads[0]!.parentElement!;
       const align = () => {
         const a = pads[0]!.getBoundingClientRect(), b = pads.at(-1)!.getBoundingClientRect();
         for (const pad of pads) pad.classList.toggle('watch-side', Math.abs(a.y - b.y) > Math.abs(a.x - b.x));
       };
-      new ResizeObserver(align).observe(parentOfPads);
       align();
+      // Turned the right way first, so that no finger swings into place.
+      for (const pad of pads) pad.classList.add('watch-finger');
+      new ResizeObserver(align).observe(parentOfPads);
       cursor.hidden = true;
     },
     async hold(key) {

@@ -55,6 +55,12 @@ const checks = {
     async finished(page) { assert.match(await page.locator('.tug-outro[open]').innerText(), /named 10 of 11 notes/); },
   }),
   'trumpet-warm-up': () => ({
+    // The app found the hand by itself, and nothing is played yet.
+    async hand(page) {
+      assert.equal(await page.locator('.warm-up .hand-stage').getAttribute('data-phase'), 'play');
+      assert.equal(await page.locator('.warm-up .hand-valve:visible').count(), 3);
+      assert.equal(await page.locator('.warm-up-note.is-done').count(), 0);
+    },
     async 'first-valve'(page) { assert.deepEqual(await pressedValves(page), ['Valve 1']); },
     async 'two-valves'(page) { assert.deepEqual(await pressedValves(page), ['Valve 1', 'Valve 2']); },
     // Open is a lift, never a press (B03).
@@ -156,10 +162,10 @@ const play = (journey, variant, profile) => ({ name: `${journey.id} (${variant.i
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Nothing scrolls sideways');
     await reviewScreenshot(page, { path: `${evidence}/${journey.id}-${variant.id}-${profile.id}.png` });
     // The same variant asks for the same things at every size, so a failure can be repeated.
-    // Touch screens add a step that places the hand.
+    // Without a touchscreen there is one more step before a hand can rest.
     // Three differ on purpose. Yard Guard runs on its own clock, so how many notes fit depends on the computer. A phone's
     // board has no dogs, and Rhythm Craft pieces are tapped where they cannot be dragged.
-    const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Place them for me').join(', ');
+    const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Fit my hand').join(', ');
     const key = journey.id + variant.id + (['yard-guard', 'rehearsal-board', 'rhythm-craft'].includes(journey.id) ? profile.id : '');
     assert.equal(asked, presses.get(key) ?? asked, 'One variant always plays the same');
     presses.set(key, asked);

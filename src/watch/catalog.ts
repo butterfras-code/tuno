@@ -73,7 +73,7 @@ export const catalog: readonly Journey[] = [
     thumbnail: 'colored', viewports: ['chromebook', 'phone', 'phone-landscape'],
   },
   {
-    id: 'note-names', area: 'notes', title: 'Note names', about: 'Read the staff and name each note. Three in a row earns a treat.',
+    id: 'note-names', area: 'notes', title: 'Note names', about: 'Read the staff and name each note. Ten right answers earn a treat.',
     experience: 'practice', energy: 'calm',
     sound: true, patience: 45_000,
     variants: [{ id: 'treble', seed: 3, settings: { part: 'Treble clef', method: 'Note names', activity: 'Practice' } }],
@@ -85,7 +85,7 @@ export const catalog: readonly Journey[] = [
     experience: 'practice', energy: 'calm',
     sound: false, patience: 30_000, replayOnTurn: true,
     variants: [{ id: 'first-notes', seed: 1, settings: { instrument: 'B♭ Trumpet' } }],
-    milestones: [{ id: 'first-valve' }, { id: 'two-valves' }, { id: 'open', caption: 'Lift everything for Open' }, { id: 'finished' }],
+    milestones: [{ id: 'hand' }, { id: 'first-valve' }, { id: 'two-valves' }, { id: 'open', caption: 'Lift everything for Open' }, { id: 'finished' }],
     thumbnail: 'two-valves', viewports: ['chromebook', 'phone', 'phone-landscape'],
   },
   {

@@ -40,7 +40,7 @@ Two of the same kind never follow each other. The rest wait on the shelves in Ex
 
 - **Chromatic Tug:** `pulled` (“Pull for more notes”), `raised`, `key`, `colored` (“One note outside the key colors the rope”), `reading`, `added-note` (“There it is”), `rope`
 - **Note names:** `first-answer`, `miss`, `recovered`, `finished`
-- **B♭ trumpet:** `first-valve`, `two-valves`, `open` (“Lift everything for Open”), `finished`
+- **B♭ trumpet:** `hand`, `first-valve`, `two-valves`, `open` (“Lift everything for Open”), `finished`
 - **Bass Fixed Do:** `first-answer`, `miss`, `recovered`, `finished`
 - **Piano Challenge:** `first-answer`, `miss`, `recovered` (“Miss one, keep going”), `finished`
 - **Yard Guard:** `pressure` (“Every note you read earns treats”), `recruit` (“A friend joins the pack”), `pack`, `blast` (“Everybody bark!”), `held`

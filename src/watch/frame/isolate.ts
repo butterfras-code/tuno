@@ -23,6 +23,8 @@ export function isolate(audio: unknown, remembered: Readonly<Record<string, stri
   Object.defineProperty(HTMLElement.prototype, 'autofocus', { get: () => false, set() {} });
   HTMLElement.prototype.focus = () => {};
   document.hasFocus = () => !document.hidden;
+  // An app lets go of every key and finger when its window loses focus. Here that only means the viewer used the player.
+  addEventListener('blur', event => { if (event.target === window) event.stopImmediatePropagation(); }, true);
   // Only a browser's own pointer can be captured.
   Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = () => {};
 }

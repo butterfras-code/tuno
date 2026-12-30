@@ -53,6 +53,34 @@
   @keyframes tap { to { scale: 1.8; opacity: 0 } }
 }
 
+/* A hand coming to rest. Each tip starts at the spot it touches. */
+#watch-hand {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  width: auto;
+  height: auto;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#watch-hand span {
+  box-sizing: border-box;
+  position: absolute;
+  width: 34px;
+  height: 116px;
+  margin: -14px 0 0 -17px;
+  transform-origin: 50% 14px;
+  translate: 0 70px;
+  opacity: 0;
+}
+#watch-hand.watch-side span { rotate: -90deg; translate: 70px 0 }
+#watch-hand.down span { translate: none; opacity: .8 }
+@media (prefers-reduced-motion: no-preference) {
+  #watch-hand span { transition: translate 260ms ease-out, opacity 200ms }
+}
 /* The real pads own placement, including landscape and resize. */
 .watch-finger::after {
   content: '';
@@ -62,13 +90,15 @@
   left: 50%;
   width: 48%;
   height: 160%;
+  transform: translateX(-50%);
+  opacity: .65;
+  z-index: 3;
+}
+.watch-finger::after, #watch-hand span {
   border: 3px solid #243d30;
   border-radius: 99px;
   background: radial-gradient(ellipse 36% 10% at 50% 13%, #fff8ce 95%, transparent), #ffce55;
   box-shadow: inset -5px 0 #e29c36;
-  transform: translateX(-50%);
-  opacity: .65;
-  z-index: 3;
 }
 .watch-finger[aria-pressed=true]::after { top: 52%; opacity: .95 }
 @media (prefers-reduced-motion: no-preference) {
