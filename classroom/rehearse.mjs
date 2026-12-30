@@ -17,9 +17,6 @@ import { collectDependencies } from '../scripts/import-graph.mjs';
 import { Evidence } from '../scripts/verification-evidence.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const home = 8787;
-// These only know that port, so they share the first server.
-const homeOnly = new Set(['hot-dog-browser-test.mjs --band', 'survival-lifecycle-test.mjs', 'survival-bell-test.mjs']);
 // Two processors for each: a rehearsal is several browsers and a server.
 const lanes = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
 const limit = 8 * 60_000; // One rehearsal plays a real five-minute round.
@@ -261,7 +258,6 @@ export async function runRehearsals(args = [], options = {}) {
   const {
     root: projectRoot = root,
     list = rehearsals,
-    homePort = home,
     store,
     env: rawEnv = process.env,
     serverFactory,
@@ -305,16 +301,13 @@ export async function runRehearsals(args = [], options = {}) {
 
   const folder = path.join(projectRoot, 'dist/validation/rehearsals');
   mkdirSync(folder, { recursive: true });
-  const toRun = chosen.filter(name => !reusedResults.has(name));
+  const queue = chosen.filter(name => !reusedResults.has(name));
   const children = new Set();
   const proxies = [];
   const servers = [];
   let state;
 
-  if (toRun.length) {
-    const queue = toRun.filter(name => !homeOnly.has(name));
-    const atHome = toRun.filter(name => homeOnly.has(name));
-    if (atHome.length && await listening(homePort)) throw Error(`Port ${homePort} is in use. Stop the other class server first.`);
+  if (queue.length) {
     if (!serverFactory && !existsSync(path.join(projectRoot, 'classroom/node_modules/.bin/wrangler'))) {
       throw Error('Run npm ci --prefix classroom first.');
     }
@@ -322,24 +315,18 @@ export async function runRehearsals(args = [], options = {}) {
     state = mkdtempSync(path.join(tmpdir(), 'tuno-class-'));
     activeTempDirs.add(state);
     try {
-      const ports = [];
-      if (atHome.length) ports.push(homePort);
-      while (ports.length < Math.min(laneCount, toRun.length)) {
-        const port = await freePort();
-        if (!ports.includes(port)) ports.push(port);
-      }
-      const lanePairs = await Promise.all(ports.map(async listenPort => {
+      const count = Math.min(laneCount, queue.length);
+      await Promise.all(Array.from({ length: count }, async () => {
         const upstream = serverFactory
-          ? await serverFactory({ port: listenPort, projectRoot, state, folder })
+          ? await serverFactory({ projectRoot, state, folder })
           : await classServer(await freePort(), folder, state, projectRoot, cleanEnv, children);
         servers.push(upstream);
-        const proxy = await startRecordingProxy({ projectRoot, listenPort, upstreamPort: upstream.port });
+        const proxy = await startRecordingProxy({ projectRoot, upstreamPort: upstream.port });
         proxies.push(proxy);
-        return { port: proxy.port, proxy, isHome: listenPort === homePort };
       }));
-      await Promise.all(lanePairs.map(async lane => {
-        for (let name; (name = (lane.isHome && atHome.shift()) || queue.shift());) {
-          lane.proxy.reset();
+      await Promise.all(proxies.map(async proxy => {
+        for (let name; (name = queue.shift());) {
+          proxy.reset();
           const [file, ...fileArgs] = name.split(' ');
           const log = path.join(folder, name.replace(/[^a-z0-9.-]+/gi, '-') + '.log');
           const output = createWriteStream(log);
@@ -350,7 +337,7 @@ export async function runRehearsals(args = [], options = {}) {
             ...cleanEnv,
             CI: '1',
             WRANGLER_SEND_METRICS: 'false',
-            CLASSROOM_URL: `http://${name.endsWith('--band') ? '127.0.0.1' : 'localhost'}:${lane.port}`,
+            CLASSROOM_URL: `http://${name.endsWith('--band') ? '127.0.0.1' : 'localhost'}:${proxy.port}`,
             ...(traceDir ? evidence.env(traceDir) : {}),
           };
           const child = start(process.execPath, ['classroom/' + file, ...fileArgs], { cwd: projectRoot, env: childEnv }, children);
@@ -367,7 +354,7 @@ export async function runRehearsals(args = [], options = {}) {
           const seconds = Math.round(elapsedMs / 100) / 10;
           const result = timedOut ? 'timed out' : code === 0 ? 'passed' : 'failed';
           if (cacheable && traceDir) {
-            const extraFiles = [...runtimeFiles, ...lane.proxy.servedFiles()];
+            const extraFiles = [...runtimeFiles, ...proxy.servedFiles()];
             evidence.save(jobFor(name), { result: timedOut ? 'failed' : result, timedOut, elapsedMs, log }, traceDir, extraFiles);
           }
           logLine(`${result.padEnd(9)} ${String(seconds).padStart(6)}s  ${name}`);

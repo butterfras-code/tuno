@@ -1,8 +1,8 @@
 // A real five-minute round. No mocked time, scheduled opens or privileged messages.
-import { room, settings, until } from './team-rehearsal.mjs';
+import { room, localPort, settings, until } from './team-rehearsal.mjs';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
-const { teacher, wall, connect, stats } = await room(Number(process.argv[2] ?? 8787));
+const { teacher, wall, connect, stats } = await room(Number(process.argv[2] ?? localPort()));
 try {
   const seats = [];
   for (let i = 0; i < 3; i++) seats.push(await connect('student'));
