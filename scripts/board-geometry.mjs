@@ -30,7 +30,7 @@ const surfaceDefects = (page, allowOverlap) =>
     const boxes = [];
     // Scroll distances are in local pixels. Compare them with viewport
     // rectangles at the page's zoom, independent of each card's own zoom.
-    const bounds = area.getBoundingClientRect(), scale = bounds.height / area.offsetHeight;
+    const bounds = area.getBoundingClientRect(), scale = area.currentCSSZoom || 1;
     const top = bounds.top - area.scrollTop * scale;
     const bottom = stacked ? top + area.scrollHeight * scale : bounds.bottom;
     for (const widget of area.querySelectorAll('.widget:not([hidden])')) {
