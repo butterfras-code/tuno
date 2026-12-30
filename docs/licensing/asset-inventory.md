@@ -77,7 +77,7 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 
 ### Steph and Carl on air in Watch · 2026-12-30
 
-Justin asked for the pair to announce each Watch demonstration from their booth, like commentators at a sporting event. Claude Opus 5.6 wrote the [lines](../../src/official/watch/booth/calls.ts) from the two established personalities and added the turning desk sign as text and CSS over the existing [desk](../../src/official/watch/booth/desk.svg). The drawings are unchanged. No third-party material was used, and the existing grant applies.
+Justin asked for the pair to announce each Watch demonstration from their booth, like commentators at a sporting event. Claude Opus 5.6 wrote the [lines](../../src/official/watch/booth/calls.ts) from the two established personalities and added the banner under them, at Justin’s request in the style of a golf broadcast, as text and CSS over the existing [desk](../../src/official/watch/booth/desk.svg). The drawings are unchanged. No third-party material was used, and the existing grant applies.
 
 ### Steph and Carl · 2026-12-29
 

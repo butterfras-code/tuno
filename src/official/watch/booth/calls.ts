@@ -46,3 +46,21 @@ export const calls: Readonly<Record<string, readonly Exchange[]>> = {
   'bass-fixed-do': [{ steph: 'Bass clef, with syllables this time!', carl: 'Fa, so good.', mood: 'dry' }],
   'piano-challenge': [{ steph: 'Ten right notes, and the clock’s running!', carl: 'Miss one? Shake it off. I always do.', mood: 'dry' }],
 };
+
+/** The banner under them, in the hushed voice of a golf commentator. It is the plain half: one sentence or two that would
+ * tell a stranger what they are about to see. Leave the jokes to the squirrels. Keep it under 70 characters. */
+export const slates: Readonly<Record<string, string>> = {
+  'yard-guard': 'A note-reading game. Right answers feed the dogs guarding the yard.',
+  'chromatic-tug': 'Practice notes, chosen by pulling a rope. One lies outside the key.',
+  'bugle-call': 'One trumpet fingering plays a bugle call. Then, a trombone slide.',
+  'rehearsal-board': 'The class board. A two-minute timer, and one dog in need of petting.',
+  'mutt-merge': 'Equal notes merge into longer ones. The target is a double whole.',
+  'tuner-trail': 'The tuner, as a dog walk. Straight down the middle is in tune.',
+  'rhythm-craft': 'A rhythm puzzle in note blocks. Solve it, and the crew builds.',
+  'big-dream': 'A celebration on the class board. Ollie dreams that he is a tiger.',
+  'count-then-play': 'The counts go under the rhythm first. Then it is tapped, in time.',
+  'note-names': 'Naming notes on the treble staff. Three in a row earns a treat.',
+  'trumpet-warm-up': 'Four notes on a B♭ trumpet, one fingering at a time.',
+  'bass-fixed-do': 'Notes in bass clef, answered in fixed-do syllables.',
+  'piano-challenge': 'Ten notes to find on the piano keys. A miss costs only the streak.',
+};

@@ -16,16 +16,18 @@ export const introductions = {
 } as const;
 
 export type Introduction = keyof typeof introductions;
+/** What comes next, in its own name and one plain sentence. */
+export interface Coming { title: string; about: string }
 export type Mood = 'protest' | 'cheer' | 'dry';
 /** One exchange written for a host of its own. */
 export interface Exchange {
   steph: string; carl: string;
   /** How Carl takes it. With two, he catches himself halfway. */
   mood?: Mood | readonly [Mood, Mood];
-  /** The sign on the desk turns over to announce this. */
-  next?: string;
+  /** The banner along the bottom says plainly what this is about. */
+  next?: Coming;
 }
-export const cueTimes = { steph: 240, sign: 900, carl: 2380, out: 4900, duration: 5230 } as const;
+export const cueTimes = { steph: 240, banner: 600, carl: 2380, out: 4900, duration: 5230 } as const;
 const CAUGHT = 3670;
 
 // The joke is aimed at the dogs. In the relay Carl catches himself cheering.
@@ -49,6 +51,6 @@ export function cueAt(what: Introduction | Exchange, time: number) {
   return {
     speaker, line: speaker === 'none' ? '' : next[speaker],
     voice: talking ? speaker : 'none', mood: named ? response(what, time) : reaction(next, time), done: time >= cueTimes.duration,
-    sign: time < cueTimes.sign ? undefined : next.next,
+    banner: time < cueTimes.banner ? undefined : next.next,
   } as const;
 }

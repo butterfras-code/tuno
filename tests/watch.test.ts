@@ -4,7 +4,7 @@ import { linkedInstrument, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
 import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
-import { calls } from '../src/official/watch/booth/calls.ts';
+import { calls, slates } from '../src/official/watch/booth/calls.ts';
 import { cueAt, cueTimes } from '../src/official/watch/booth/cues.ts';
 import { areas, catalog, journeyById, rotation } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
@@ -92,15 +92,17 @@ test('the announcers have something short to say before every journey, and somet
   }
   const lines = Object.values(calls).flat().flatMap(call => [call.steph, call.carl]);
   assert.equal(new Set(lines).size, lines.length, 'Nobody repeats a joke');
+  assert.deepEqual(Object.keys(slates).sort(), Object.keys(calls).sort(), 'and each has a plain description');
+  for (const about of Object.values(slates)) assert.ok(about.length < 70, `Too long to read beside the hosts: ${about}`);
 });
 
-test('an exchange turns the sign over and Carl can catch himself', () => {
-  const call = { ...calls['yard-guard']![0]!, next: 'Yard Guard' };
-  assert.equal(cueAt(call, cueTimes.sign - 1).sign, undefined, 'The name of the show comes first');
-  assert.equal(cueAt(call, cueTimes.sign).sign, 'Yard Guard');
-  assert.equal(cueAt(call, cueTimes.duration + 9000).sign, 'Yard Guard', 'It stays while the next one loads');
+test('an exchange brings the banner and Carl can catch himself', () => {
+  const call = { ...calls['yard-guard']![0]!, next: { title: 'Yard Guard', about: slates['yard-guard']! } };
+  assert.equal(cueAt(call, cueTimes.banner - 1).banner, undefined, 'The hosts come first');
+  assert.equal(cueAt(call, cueTimes.banner).banner, call.next);
+  assert.equal(cueAt(call, cueTimes.duration + 9000).banner, call.next, 'It stays while the next one loads');
   assert.deepEqual([1000, 3000, 4000].map(time => cueAt(call, time).mood), [undefined, 'cheer', 'dry']);
-  assert.equal(cueAt('guard', 3000).sign, undefined, 'The Workshop keeps the plain sign');
+  assert.equal(cueAt('guard', 3000).banner, undefined, 'The Workshop has no banner');
 });
 
 test('the Showcase goes round and takes variants in turn', () => {

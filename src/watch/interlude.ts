@@ -13,7 +13,7 @@ export interface Announcers {
 
 /** The lines were timed for four or five words. These are longer, so everyone speaks a little slower, and never faster
  * than people can read, whatever speed the demonstrations have. */
-const PACE = .85, FASTEST = 1.5;
+const PACE = .8, FASTEST = 1.5;
 /** Their idle movement repeats after this long, so skipping ahead by a multiple of it never shows. */
 const SWAY = 4000;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');

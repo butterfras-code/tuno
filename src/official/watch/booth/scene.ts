@@ -1,7 +1,7 @@
 import { el } from '../../../shared/ui/components.ts';
 import { squirrels, type SquirrelOptions } from '../../shared/ui/squirrels/index.js';
 import { actor } from '../../shared/ui/uno/story/actor.js';
-import { cueAt, type Exchange, type Introduction } from './cues.ts';
+import { cueAt, type Coming, type Exchange, type Introduction } from './cues.ts';
 import './scene.css';
 
 type Direction = Pick<SquirrelOptions, 'family' | 'still' | 'headphones' | 'construction'>;
@@ -13,8 +13,7 @@ export function makeBooth() {
   const node = el('div', 'broadcast-set');
   const set = el('div', 'broadcast-frame');
   const sign = el('div', 'broadcast-banner');
-  const show = title.split(' ').map(word => el('span', '', word));
-  sign.append(...show);
+  sign.append(...title.split(' ').map(word => el('span', '', word)));
   const lamp = el('span', 'broadcast-lamp', 'On air');
   const bubble = el('div', 'broadcast-line');
   const name = el('span', 'broadcast-name');
@@ -32,15 +31,17 @@ export function makeBooth() {
   const desk = el('div', 'broadcast-desk');
   desk.append(sign);
   set.append(hosts, desk, lamp, bubble);
+  // The hosts have the jokes. This tells people what they are about to see.
+  const third = el('div', 'broadcast-third');
   node.append(set);
-  let lastLine = '', held = '', announced: string | undefined;
+  let lastLine = '', held = '', announced: Coming | undefined;
 
   function draw(what: Introduction | Exchange, time: number, direction: Direction = {}) {
-    const { speaker, line, done, voice, mood, sign: next } = cueAt(what, time);
-    if (next !== announced) {
-      announced = next;
-      sign.classList.toggle('announcing', Boolean(next));
-      sign.replaceChildren(...next ? [el('small', '', 'Up next'), el('strong', '', next)] : show);
+    const { speaker, line, done, voice, mood, banner } = cueAt(what, time);
+    if (banner !== announced) {
+      announced = banner;
+      if (banner) { third.replaceChildren(el('small', '', 'Up next'), el('strong', '', banner.title), el('p', '', banner.about)); node.append(third); }
+      else third.remove();
     }
     if (line !== lastLine) {
       bubble.dataset.speaker = speaker;

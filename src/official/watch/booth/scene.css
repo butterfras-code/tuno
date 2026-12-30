@@ -59,14 +59,6 @@
 .broadcast-banner span:nth-child(1) { transform: rotate(-2deg); }
 .broadcast-banner span:nth-child(2) { font-size: .77em; transform: rotate(5deg); color: #8b4830; }
 .broadcast-banner span:nth-child(3) { transform: rotate(2deg); }
-.broadcast-banner.announcing { flex-direction: column; gap: .5cqw; letter-spacing: 0; line-height: 1; text-transform: none; text-shadow: none; text-align: center; }
-.broadcast-banner small { font-size: max(11px, 1.9cqw); letter-spacing: .12em; text-transform: uppercase; color: #a24b22; }
-.broadcast-banner strong { font-size: max(16px, 4.3cqw); font-weight: 1000; white-space: nowrap; }
-/* A scoreboard flap, turning on the clips that hold it. */
-@media (prefers-reduced-motion: no-preference) {
-  .broadcast-banner.announcing > * { animation: broadcast-flap .34s ease-out backwards; transform-origin: 50% 0; }
-  @keyframes broadcast-flap { from { opacity: 0; transform: perspective(40cqw) rotateX(-85deg); } }
-}
 .broadcast-line, .broadcast-lamp {
   position: absolute;
   font-weight: 1000;
@@ -148,4 +140,36 @@
    continue the wood under the sign to the bottom of the screen. */
 @container (max-aspect-ratio: 1/1) {
   .broadcast-frame { align-self: center; }
+}
+/* A quiet strip along the bottom, over the front of the desk. It is the plain half of the program: no art, no tilt. */
+.broadcast-third {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  min-height: 19.5cqh;
+  padding: 10px max(16px, 50cqw - 68cqh) max(10px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  align-items: center;
+  gap: clamp(3px, 1cqh, 10px) 12px;
+  border-top: 3px solid #d8b45a;
+  background: #17342c;
+  color: #fffced;
+}
+.broadcast-third small { padding: .3em .6em; border-radius: 3px; background: #d8b45a; color: #17342c; font-size: clamp(11px, 1.9cqh, 17px); font-weight: 900; line-height: 1; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.broadcast-third strong { font-size: clamp(18px, 4.4cqh, 44px); font-weight: 900; line-height: 1.1; }
+.broadcast-third p { grid-column: 1 / -1; margin: 0; font-size: clamp(15px, 3.8cqh, 38px); font-weight: 600; line-height: 1.25; text-wrap: pretty; }
+@container (max-aspect-ratio: 1/1) {
+  .broadcast-third { min-height: 0; padding-block: 16px max(18px, env(safe-area-inset-bottom)); gap: 8px 12px; }
+  .broadcast-third strong { font-size: clamp(20px, 5.6cqw, 36px); }
+  .broadcast-third p { font-size: clamp(16px, 4.4cqw, 27px); }
+}
+@container (max-width: 500px) {
+  .broadcast-third { grid-template-columns: 1fr; justify-items: start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .broadcast-third { animation: broadcast-third .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+  @keyframes broadcast-third { from { transform: translateY(100%); } }
 }

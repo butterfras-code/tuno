@@ -22,11 +22,11 @@ The strip of pictures leaves before the first action and returns with each new d
 
 ### Between demonstrations
 
-Steph and Carl have the break. They sit in the [booth](design/squirrels.md#down-with-dogs) of *Down with Dogs*, the sign on their desk turns over to **Up next** and the title, and each says one line. Meanwhile the next demonstration loads behind them, so nobody sees it get ready. If it needs longer, they wait at their desk.
+Steph and Carl have the break. They sit in the [booth](design/squirrels.md#down-with-dogs) of *Down with Dogs*, and each says one line. A plain banner along the bottom gives the title and describes what is coming in the dry, hushed voice of a golf commentator. The squirrels have the jokes and the banner has the facts, so a stranger who reads only the banner knows what they are about to see. Meanwhile the next demonstration loads behind them, so nobody sees it get ready. If it needs longer, they wait at their desk.
 
 They have the screen alone. A moving mouse, a tap or a key brings the controls as always, a pause holds them in the middle of a word, and **Next** goes straight to the demonstration they are talking about. Whoever chooses a demonstration gets it at once, without them. They speak a little slower than at the Workshop and at most 1.5 times as fast, because people have to read along. With reduced motion they hold still. They make no sound.
 
-Their [lines](../src/official/watch/booth/calls.ts) follow the [two personalities](design/squirrels.md): Steph calls the play, and Carl is against the dogs until he forgets. The joke is on them and never on someone who is learning (P08). Each round of the Tour takes the next exchange.
+Their [lines and banners](../src/official/watch/booth/calls.ts) are together. The lines follow the [two personalities](design/squirrels.md): Steph calls the play, and Carl is against the dogs until he forgets. The joke is on them and never on someone who is learning (P08). Each round of the Tour takes the next exchange.
 
 ### Speed
 
@@ -84,7 +84,7 @@ The player, the stages and the activity journeys are shared. Demonstrations that
 - **The app has the whole screen, and the controls lie over it.** Nothing in the app moves when they come and go. While they are up, they cover the bottom of the app, so they leave before the first action.
 - **Chance is seeded for each variant**, and starts again from the seed at every press. The same questions come up everywhere, whatever an idle character draws from chance in between.
 - **Time inside the frame belongs to the player.** It can run faster, slower or not at all: timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
-- **The next frame loads behind the results and the announcers.** They cost about four seconds for each demonstration and hide up to five seconds of loading. Two frames exist for a moment and never more. Replaced frames are removed and ignored.
+- **The next frame loads behind the results and the announcers.** They cost about five seconds for each demonstration and hide up to five seconds of loading. Two frames exist for a moment and never more. Replaced frames are removed and ignored.
 - **Failures move on.** A journey that fails gives way to the next and leaves its name, variant and last steps in the console. When a whole round fails, the page offers the apps and **Try again**. The Showcase also tries again every minute.
 - **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Its metronome cannot run there, because it loads its beat as a separate file.
 - **Yard Guard and the board's timer keep real time**, in checks as well. How many notes fit depends on the computer, so the check compares what happened and not which buttons were pressed.

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, get } from 'node:http';
-import { calls } from '../src/official/watch/booth/calls.ts';
+import { calls, slates } from '../src/official/watch/booth/calls.ts';
 import { areas, journeyById } from '../src/watch/catalog.ts';
 import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
@@ -416,7 +416,7 @@ const sections = {
     await onScreen(page, 'count-then-play');
     await watch.close();
   },
-  /** Every line they have fits beside the lamp and above their ears, and every title fits the sign, at every size. */
+  /** Every line they have fits beside the lamp and above their ears, and every banner fits under them, at every size. */
   async 'announcers layouts'(browser) {
     const watch = await viewer(browser), { page } = watch, { booth, said, from } = onAir(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -425,12 +425,12 @@ const sections = {
     await booth.locator('strong').waitFor();
     await page.keyboard.press('Space');
     await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
-    const all = Object.values(calls).flat(), lines = { steph: all.map(call => call.steph), carl: all.map(call => call.carl) }, titles = catalog.map(item => item.title);
+    const all = Object.values(calls).flat(), lines = { steph: all.map(call => call.steph), carl: all.map(call => call.carl) }, banners = catalog.map(item => [item.title, slates[item.id]]);
     for (const { id, viewport } of [...viewportProfiles, { id: '1366x768', ...usual }]) {
       await page.setViewportSize(viewport);
-      assert.deepEqual(await page.evaluate(({ lines, titles }) => {
+      assert.deepEqual(await page.evaluate(({ lines, banners }) => {
         const find = selector => document.querySelector('#interlude ' + selector), box = selector => find(selector).getBoundingClientRect(), problems = [];
-        const lamp = box('.broadcast-lamp'), sign = box('.broadcast-banner'), title = find('strong'), line = find('.broadcast-line');
+        const lamp = box('.broadcast-lamp'), title = find('strong'), about = find('.broadcast-third p'), line = find('.broadcast-line');
         for (const [who, all] of Object.entries(lines)) for (const words of all) {
           line.dataset.speaker = who;
           line.lastElementChild.textContent = words;
@@ -439,17 +439,20 @@ const sections = {
           if (at.left < lamp.right && at.right > lamp.left && at.top < lamp.bottom && at.bottom > lamp.top) problems.push('covers the lamp: ' + words);
           if (at.bottom > ears.top + ears.height * .37) problems.push(`covers a face by ${Math.round(at.bottom - ears.top - ears.height * .37)}: ${words}`);
         }
-        for (const words of titles) {
-          title.textContent = words;
-          const at = title.getBoundingClientRect();
-          if (at.left < sign.left || at.right > sign.right || at.bottom > innerHeight) problems.push('leaves the sign: ' + words);
+        const chin = box('.broadcast-hosts svg'), third = find('.broadcast-third');
+        for (const [name, words] of banners) {
+          title.textContent = name;
+          about.textContent = words;
+          const at = third.getBoundingClientRect();
+          if (at.bottom > innerHeight + 1 || third.scrollWidth > innerWidth || third.scrollHeight > at.height + 1) problems.push('leaves the banner: ' + words);
+          if (at.top < chin.top + chin.height * .72) problems.push(`covers the hosts by ${Math.round(chin.top + chin.height * .72 - at.top)}: ${words}`);
         }
         // The longest of each, for the picture.
         const longest = all => all.reduce((a, b) => b.length > a.length ? b : a);
-        title.textContent = longest(titles);
+        [title.textContent, about.textContent] = banners.reduce((a, b) => b[1].length > a[1].length ? b : a);
         line.lastElementChild.textContent = longest(lines.carl);
         return problems;
-      }, { lines, titles }), [], id);
+      }, { lines, banners }), [], id);
       await reviewScreenshot(page, { path: `${evidence}/announcers-${id}.png` });
     }
     await watch.close();

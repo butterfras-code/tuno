@@ -1,6 +1,6 @@
 import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import type { Announcers } from '../../../watch/interlude.ts';
-import { calls } from './calls.ts';
+import { calls, slates } from './calls.ts';
 import type { Exchange } from './cues.ts';
 import { makeBooth } from './scene.ts';
 
@@ -11,7 +11,7 @@ export const announcers: (() => Announcers) | undefined = () => {
   return {
     node: booth.node,
     knows: id => Boolean(calls[id]),
-    announce(id, title, round) { const all = calls[id]!; call = { ...all[round % all.length]!, next: title }; },
+    announce(id, title, round) { const all = calls[id]!; call = { ...all[round % all.length]!, next: { title, about: slates[id]! } }; },
     draw: (time, { still, theme }) => booth.draw(call!, time, { still, family: buddyFamily(theme) }),
   };
 };
