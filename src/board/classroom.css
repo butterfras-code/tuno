@@ -35,3 +35,11 @@
   border-color: var(--color-destructive);
   color: var(--color-destructive);
 }
+
+/* Keep library actions visible below the live controls on a stacked phone. */
+@container (width < 400px) {
+  [data-kind='classroom'] .widget-body { gap: 4px; padding: 0 6px 6px; }
+  [data-kind='classroom'] .widget-body > .b-row { gap: 4px; padding-inline: 0; }
+  [data-kind='classroom'] .board-join .join-code { font-size: 11cqw; }
+  [data-kind='classroom'] .widget-body .class-links .ui-control { padding-inline: 6px; }
+}

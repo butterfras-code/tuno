@@ -22,6 +22,7 @@ import type { Of } from './model.ts';
 // The page owns the connection. Widgets only subscribe to public changes.
 let room: ReturnType<typeof activeRoom>;
 let starting = false;
+let ending: number | undefined;
 let pending: string | undefined;
 let message = '';
 let lastRound: Lesson | undefined;
@@ -32,6 +33,10 @@ function attach(connection: ReturnType<typeof activeRoom>, first?: ReturnType<ty
   room = connection;
   if (!connection || connection.role !== 'teacher') return;
   connection.subscribe((event) => {
+    if (event.kind !== 'state' && ending !== undefined) {
+      clearTimeout(ending);
+      ending = undefined;
+    }
     if (event.kind === 'ended') {
       room = undefined;
       lastRound = undefined;
@@ -309,6 +314,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
       count,
       message,
       starting,
+      ending,
       pending,
       qr,
       data.needsSetup,
@@ -323,7 +329,11 @@ export function classroom(data: Of<'classroom'>, view: View) {
       body.append('Return to the teacher tab to manage a class.');
       return;
     }
-    if (message) body.append(el('span', '', message));
+    if (message || ending !== undefined) {
+      const status = el('span', '', ending !== undefined ? 'Ending class…' : message);
+      status.role = 'status';
+      body.append(status);
+    }
     if (starting || (room && (!room.connected || !state))) {
       if (!message) body.append(starting ? 'Starting class…' : 'Connecting…');
       return;
@@ -393,9 +403,17 @@ export function classroom(data: Of<'classroom'>, view: View) {
       if (last && (mode?.mode === 'lobby' || lastRound)) actions.append(btn('Run again', () => launch(last)));
       const connection = room;
       const end = endRoomButton(() => {
-        if (!connection.send('end')) notice('Check your connection and try ending class again.');
-      });
+        if (!connection.send('end')) return notice('Check your connection and try ending class again.');
+        ending = window.setTimeout(() => {
+          ending = undefined;
+          message = 'Still connected. Try End class again.';
+          refresh();
+        }, 5000);
+        refresh();
+      }, () => body.querySelector<HTMLButtonElement>(room ? '.control--destructive' : '.control--primary')?.focus());
       end.className = 'ui-control control--destructive';
+      end.setAttribute('aria-disabled', String(ending !== undefined));
+      if (ending !== undefined) end.addEventListener('click', event => event.stopImmediatePropagation(), true);
       links.append(end);
       body.append(actions, links);
     } else {
@@ -427,7 +445,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
     body.append(options);
     if (focus)
       Array.from(body.querySelectorAll('button'))
-        .find((b) => b.textContent === focus)
+        .find((b) => b.textContent === (!room && focus === 'End class' ? 'Start class' : focus))
         ?.focus();
   }
   listeners.add(render);

@@ -31,11 +31,13 @@ function responseSummary(state: View) {
   return `${count} of ${seats.length} received · ${seats.length - count} missing`;
 }
 
-export function endRoomButton(end: () => void) {
+export function endRoomButton(end: () => void, restoreFocus?: () => void) {
   const control = button('End class', async () => {
-    if (await confirmClassAction('End this class?',
+    const accepted = await confirmClassAction('End this class?',
       'Everyone disconnects and all responses are deleted. Independent practice can continue on each device.',
-      'End class', 'transition')) end();
+      'End class', 'transition');
+    restoreFocus?.();
+    if (accepted) end();
   });
   control.classList.add('class-destructive');
   return control;
