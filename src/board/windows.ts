@@ -78,7 +78,7 @@ export function windows(
       left: x / zoom + 'px', top: y / zoom + 'px',
       width: w / zoom + 'px', height: h / zoom + 'px',
     });
-    const preview = zoom < 0.8;
+    const preview = zoom < 0.65;
     frame.classList.toggle('tiny-tool', preview);
     for (const child of frame.querySelectorAll<HTMLElement>(':scope > .widget-head, :scope > .widget-body, :scope > .widget-editor'))
       child.inert = preview;
