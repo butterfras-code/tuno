@@ -15,7 +15,7 @@ const symbols = {
   'yard-sweeper': '?', 'rhythm-craft': '▦', 'fingering-explorer': '♩',
 };
 export type Badge = keyof typeof symbols;
-export function arcadeBadge(game: Badge, _theme: ThemeId, _id?: Buddy) {
+export function arcadeBadge(game: Badge, _theme: ThemeId, _face?: string) {
   return tile(symbols[game], '#ffc45c');
 }
 export const illustrations = ([

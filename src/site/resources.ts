@@ -3,6 +3,7 @@ import { displayArt, displayLink } from '../shared/ui/display-link.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
+import { portrait } from '../official/shared/ui/buddies.ts';
 import { homeDisplay, resourceArt } from '../official/site/scenes.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { getTheme, subscribeTheme } from '../shared/theme/state.ts';
@@ -75,9 +76,10 @@ function destinationLinks(compact: boolean) {
       el('p', '', 'Put a tuner, metronome, timers and announcements on one screen. No class code needed.'));
     nav.append(display);
   }
+  const face = () => getBuddy() === 'Uno' ? undefined : portrait(getBuddy(), true);
   for (const { badge, title, description, href } of destinations) {
     const card = link(href, '', compact ? 'resource-shortcut' : 'launcher-card');
-    card.append(createArcadeArtwork(badge, compact), el(compact ? 'span' : 'h2', '', title));
+    card.append(createArcadeArtwork(badge, compact ? face : undefined), el(compact ? 'span' : 'h2', '', title));
     if (!compact) card.append(el('p', '', description));
     nav.append(card);
   }
