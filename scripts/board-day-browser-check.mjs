@@ -999,6 +999,9 @@ try {
       timer.evaluate((node) => {
         const edge = node.getBoundingClientRect(),
           issues = [];
+        const digits = node.querySelector('.clock-now span').getBoundingClientRect();
+        if (Math.abs(digits.left + digits.width / 2 - (edge.left + edge.width / 2)) > 1)
+          issues.push('clock digits off center');
         const boxes = [...node.querySelector('.widget-body').children]
           .filter((n) => n.checkVisibility() && n.getBoundingClientRect().height)
           .map((n) => {
