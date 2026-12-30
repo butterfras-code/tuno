@@ -16,6 +16,8 @@ export class SilentClock extends EventTarget {
   createBiquadFilter() { return part({ frequency: setting(350), Q: setting(1), gain: setting(0), detune: setting(0) }); }
   createOscillator() { return part({ frequency: setting(440), detune: setting(0), start() {}, stop() {}, setPeriodicWave() {} }); }
   createPeriodicWave() { return {}; }
+  createBuffer() { return { copyToChannel: still }; }
+  createBufferSource() { return part({ buffer: null, start() {}, stop() {} }); }
 }
 
 /** The app's own sounds through one volume. Resolves to nothing where the browser will not play them yet. */
