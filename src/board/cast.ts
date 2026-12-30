@@ -3,6 +3,7 @@ import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, names } from '../shared/brand/names.ts';
+import { settleAdded } from './edges.ts';
 import { intersects } from './geometry.ts';
 import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
 import { el, icon, pinButton, sym } from './ui.ts';
@@ -52,11 +53,18 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
     const { clientWidth: W, clientHeight: H } = layer.parentElement!;
     letGo?.();
     spots.clear();
+    // A tool can cover several large buddies. Find seats for the group
+    // on this projection only, so hiding the tool restores every home.
+    const projected = { ...board.spots };
+    if (!hidden && size === 1 && ids.some(id => {
+      const s = projected[id];
+      return s?.auto && occupied.some(r => intersects(r, homeRect(s, W, H), GAP));
+    })) settleAdded(ids, projected, W, H, [...occupied]);
     // Those the teacher has placed come first, and the others find room around them. A tool in the way moves
     // a buddy only while it is there.
     for (const id of new Set([...placed(), ...visitors.keys()])) {
       const taken = [...occupied, ...spots.values()],
-        own = home(id);
+        own = projected[id];
       const region = hidden
         ? undefined
         : own

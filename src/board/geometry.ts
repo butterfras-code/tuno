@@ -59,7 +59,8 @@ export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (
   const reserved = homes?.(W, H) ?? [];
   const occupied = items.map((i) => fit(i, W, H));
   const fixed = pins?.(W, H) ?? [];
-  const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H)) || opening(kind, [...occupied, ...fixed], W, H);
+  const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H)) ||
+    (fixed.length && opening(kind, [...occupied, ...fixed], W, H)) || opening(kind, occupied, W, H);
   if (rect && !items.some((i) => i.auto)) return { data, box: relative(rect, W, H) };
   // No vacant slot. Keep it in the reading view until space opens or the
   // teacher deliberately requests Arrange. Never manufacture a saved overlap.

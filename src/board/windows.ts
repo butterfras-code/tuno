@@ -1,5 +1,4 @@
 import { homeRect } from './yard.ts';
-import { settleAdded, shares } from './edges.ts';
 import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
@@ -10,7 +9,6 @@ import { covered, nextCopy, scrolledTo } from './layers.ts';
 import { magnets } from './snap.ts';
 import {
   clamp,
-  fit,
   isClock,
   maxItems,
   relative,
@@ -703,22 +701,9 @@ export function windows(
     if (item.data.kind === 'qr') editResources(item.data, finish);
     else finish();
     function finish() {
-      // If the new card would force a reading view, first try fitting only
-      // the unpinned things around the pins, including the new card.
-      const ids = board.cast.filter(id => !board.spots?.[id]?.hidden);
-      if (width >= 600 && item.auto && (pins.length || visible().some(i => i.pinned))) {
-        const result = shares([...visible(), item], ids, structuredClone(board.spots ?? {}), width, height);
-        if (!result) return notice('No space beside the pins. Unpin something or make room first.');
-        board.spots = result.spots;
-        for (const [tool, box] of result.boxes) placeTool(tool, box, result.compact);
-      }
       if (big) expand();
       previous = undefined;
       board.items.push(item);
-      if (board.spots && !item.auto && visible().length > 1) {
-        const W = area.offsetWidth, H = area.clientHeight;
-        settleAdded(ids, board.spots, W, H, visible().map(i => fit(i, W, H)));
-      }
       mount(item);
       reflow();
       expose(views.get(item)!.frame);
