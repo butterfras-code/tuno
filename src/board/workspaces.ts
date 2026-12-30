@@ -213,7 +213,8 @@ export function workspaces(
     );
   }
   // One card at a time has its name open for typing. A new copy starts that way.
-  type Draft = { id: string; copy?: { source: Board; mode: CopyMode } };
+  // The snapshot it was copied from can hold names, so it goes when the menu closes or that board is deleted.
+  type Draft = { id: string; copy?: { from: string; source: Board; mode: CopyMode } };
   let draft: Draft | undefined;
   /** Change the library without leaving the menu, then draw it again as it now stands, saved or not. */
   async function manage(fn: () => Promise<void>, after?: () => void) {
@@ -261,7 +262,7 @@ export function workspaces(
         await commit(entries, new Map([[next.id, duplicate(source, usualCopy)]]));
         made = next;
       },
-      () => (made ? edit(made, { source, mode: usualCopy }) : focusCard(item.id, '.copy')),
+      () => (made ? edit(made, { from: item.id, source, mode: usualCopy }) : focusCard(item.id, '.copy')),
     );
   }
   function recopy(item: Entry, chosen: NonNullable<Draft['copy']>, mode: CopyMode) {
@@ -288,7 +289,16 @@ export function workspaces(
         const at = library.entries.findIndex((e) => e.id === item.id);
         void manage(
           async () => {
-            await commit(library.entries.filter((e) => e.id !== item.id), new Map(), item.id);
+            let entries = library.entries.filter((e) => e.id !== item.id);
+            const copied = draft?.copy?.from === item.id ? draft : undefined;
+            if (copied) {
+              // Its other choices went with the board. Keep the name as far as it was typed.
+              const name = card(copied.id)?.querySelector('input')?.value.trim();
+              const others = entries.filter((e) => e.id !== copied.id);
+              if (name) entries = entries.map((e) => (e.id === copied.id ? { ...e, name: uniqueName(name, others) } : e));
+            }
+            await commit(entries, new Map(), item.id);
+            if (copied) draft = undefined;
             seen.delete(item.id);
           },
           // Never leave the keyboard on another board's delete button.
@@ -434,6 +444,11 @@ export function workspaces(
     search.hidden = library.entries.length < 6 && !query;
     void illustrate(cards);
   }
+  menu.addEventListener('close', () => {
+    if (menu.open) return;
+    draft = undefined;
+    recent.replaceChildren();
+  });
   function list() {
     draft = undefined;
     const named = el('div', 'board-name');
