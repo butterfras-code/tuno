@@ -78,7 +78,8 @@ export function describe(nodes: readonly Element[]): Seen[] {
 }
 
 /** Replaces chance in one page. Runs inside the page for both stages. Idle characters use chance too, at moments that
- * depend on the computer, so drawing has a sequence of its own. Every press starts the app's sequence again, before the
+ * depend on the computer, so drawing has a sequence of its own. That includes a timer of three seconds or more: a character
+ * waits that long to blink again, and it may blink while the app still reads its storage after a press. Every press starts the app's sequence again, before the
  * app hears of it. The stage calls the returned function once for each press it means to make: a browser under test may
  * need a second try when the page moves, and that is still the same press. */
 export function seedChance(seed: number) {
@@ -87,10 +88,14 @@ export function seedChance(seed: number) {
   const restart = () => { app = Math.imul(seed + presses * 7919, 2654435761) >>> 0; };
   Math.random = () => (drawing ? art = next(art) : app = next(app)) / 2 ** 32;
   const frame = requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = draw => frame(time => {
+  const idly = <Rest extends unknown[]>(act: (...rest: Rest) => void) => (...rest: Rest) => {
     drawing = true;
-    try { draw(time); } finally { drawing = false; }
-  });
+    try { act(...rest); } finally { drawing = false; }
+  };
+  window.requestAnimationFrame = draw => frame(idly(draw));
+  const later = setTimeout.bind(window) as (act: TimerHandler, ms?: number, ...rest: unknown[]) => number;
+  window.setTimeout = ((act: TimerHandler, ms?: number, ...rest: unknown[]) =>
+    later(typeof act === 'function' && Number(ms) >= 3000 ? idly(act as (...rest: unknown[]) => void) : act, ms, ...rest)) as typeof window.setTimeout;
   for (const type of ['pointerdown', 'pointerup', 'click']) addEventListener(type, restart, true);
   return () => { presses++; };
 }

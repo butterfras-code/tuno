@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { linkedInstrument, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
@@ -8,6 +9,7 @@ import { commentary, commentator, greet, limits, momentAt, planBreak, problems, 
 import { areas, catalog, journeyById, rotation } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
+import { seedChance } from '../src/watch/journeys/stage.ts';
 import { modes, neighbor, nextSpeed, playlist, readAddress, speeds, variantFor, writeAddress } from '../src/watch/program.ts';
 import { turns } from '../src/watch/turns.ts';
 
@@ -141,6 +143,26 @@ test('a break gives every turn its time and keeps the banner for the introductio
   const turn = { who: 'carl' as const, says: 'I was resting my ears.' };
   assert.equal(turnTime({ ...turn, extra: .5 }) - turnTime(turn), 500);
   assert.ok(turnTime(turn, .8) > turnTime(turn) && turnTime(turn) > turnTime({ ...turn, says: 'He has not.' }));
+});
+
+test('a character that blinks at any moment does not change what the app draws by chance', () => {
+  const play = (blink: boolean) => {
+    const timers: [() => void, number][] = [], heard: Record<string, () => void> = {}, page: Record<string, unknown> = {
+      Math: Object.create(Math), requestAnimationFrame: (draw: () => void) => draw(), addEventListener: (type: string, act: () => void) => { heard[type] = act; },
+      setTimeout: (act: () => void, ms: number) => { timers.push([act, ms]); },
+    };
+    page.window = page;
+    const press = runInNewContext(`(${seedChance})(7)`, page) as () => void, { random } = page.Math as Math;
+    const wait = page.setTimeout as (act: () => void, ms: number) => void;
+    wait(() => { random(); }, 3400);
+    let drawn = 0;
+    wait(() => { drawn = random(); }, 900);
+    press(); heard.click!();
+    if (blink) timers[0]![0]();
+    timers[1]![0]();
+    return [drawn, random()];
+  };
+  assert.deepEqual(play(true), play(false));
 });
 
 test('the Showcase goes round and takes variants in turn', () => {
