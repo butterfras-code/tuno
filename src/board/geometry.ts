@@ -64,14 +64,21 @@ export function place(items: Item[], kind: Kind, W: number, H: number, reserved:
   return { data, auto: true, box: { x: 0, y: 0, w: t.width, h: t.height } };
 }
 
+const columnWidth = (items: Item[]) => Math.max(300, ...items.map(i => tools[i.data.kind].minW));
+function centeredClock(items: Item[]) {
+  const item = items[0];
+  return items.length === 1 && item && isClock(item) &&
+    Math.abs(item.box.x * 2 + item.box.w - 1) < 1e-6 && Math.abs(item.box.y * 2 + item.box.h - 1) < 1e-6;
+}
+
 // Project saved fractions onto the actual space left by shell and dock. Only
 // intersections already present in the saved layout are intentional.
 export function layout(items: Item[], W: number, H: number, placed = false) {
   const boxes = new Map<Item, Rect>(),
     sorted = readingOrder(items);
-  const minColumn = Math.max(300, ...items.map((i) => tools[i.data.kind].minW));
+  const minColumn = columnWidth(items);
   let stacked =
-    items.length > 0 && ((W < minColumn * 1.85 && !(placed && items.length === 1)) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
+    items.length > 0 && ((W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
   for (const item of sorted) {
     if (stacked) break;
     const r = item.auto ? opening(item.data.kind, [...boxes.values()], W, H) : fit(item, W, H);
@@ -80,9 +87,9 @@ export function layout(items: Item[], W: number, H: number, placed = false) {
       break;
     }
     // Keep an intentionally centered clock centered when minimums take over on a phone.
-    if (placed && items.length === 1 && isClock(item)) {
-      if (Math.abs(item.box.x * 2 + item.box.w - 1) < 1e-6) r.x = (W - r.w) / 2;
-      if (Math.abs(item.box.y * 2 + item.box.h - 1) < 1e-6) r.y = (H - r.h) / 2;
+    if (placed && centeredClock(items)) {
+      r.x = (W - r.w) / 2;
+      r.y = (H - r.h) / 2;
     }
     for (const [other, b] of boxes) {
       if (intersects(r, b) && !intersects(item.box, other.box)) {
@@ -258,9 +265,9 @@ function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
 // opposite sides of a buddy. Never accept a partial plan or a scroll-only projection.
 export function wrap(items: Item[], W: number, H: number, clear: Rect[]) {
   if (!items.length) return new Map<Item, Rect>();
-  if (!clear.length) return plan(items, W, H);
+  // The reading view stacks tools and temporarily rests the cast. Preserve saved homes.
+  if (!clear.length || (W < columnWidth(items) * 1.85 && !centeredClock(items))) return arrange(items, W, H);
   if (clear.some((r, i) => clear.slice(i + 1).some((b) => intersects(r, b, 5)))) return;
-  if (items.length > 1 && W < Math.max(300, ...items.map(i => tools[i.data.kind].minW)) * 1.85) return;
   const cells = readingOrder(items).map((item) => ({ item, ...preference(item, true) }));
   const free = W * H - clear.reduce((n, r) => n + r.w * r.h, 0);
   if (sum(cells, c => c.minW * c.minH) > free) return;

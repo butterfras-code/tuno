@@ -319,9 +319,8 @@ try {
       await p.keyboard.press('Escape');
       await clear('chosen again');
       const phone = await middle('Trooper');
-      await p.setViewportSize({ width: 390, height: 844 });
+      await p.setViewportSize({ width: 800, height: 500 });
       await p.waitForTimeout(300);
-      await verifySurface(p, 'phone');
       const beforeChoice = await geometry(p);
       await click(p, 'Arrange');
       const busy = p.locator('.busy-board');
@@ -329,12 +328,27 @@ try {
       await button(busy, 'Cancel').click();
       assert.deepEqual(await geometry(p), beforeChoice);
       await click(p, 'Arrange');
-      for (const check of await busy.locator('input').all()) await check.uncheck();
+      for (const id of ['Trooper', 'Daisy', 'Uno', 'Percy'])
+        await busy.getByRole('checkbox', { name: id, exact: true }).uncheck();
       await busy.getByText('That fits!').waitFor();
       await button(busy, 'Arrange').click();
-      assert.equal(await p.locator('.widget:visible').count(), 0);
+      assert.equal(await p.locator('.widget:visible').count(), 4);
       await click(p, 'Undo Arrange');
       assert.deepEqual(await geometry(p), beforeChoice);
+      await p.setViewportSize({ width: 1366, height: 768 });
+      await click(p, 'Whiteboard');
+      await click(p, 'Metronome');
+      await click(p, 'Board menu');
+      for (const id of ['Daisy', 'Uno', 'Percy'])
+        await p.getByRole('checkbox', { name: id, exact: true }).uncheck();
+      await p.keyboard.press('Escape');
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.waitForTimeout(300);
+      await click(p, 'Arrange');
+      assert.equal(await busy.count(), 0);
+      assert.equal(await p.locator('.widget:visible').count(), 2);
+      await verifySurface(p, 'phone');
+      await click(p, 'Undo Arrange');
       await p.setViewportSize({ width: 1366, height: 768 });
       await p.waitForTimeout(300);
       near(await middle('Trooper'), phone, 'home after a visit to a small screen');

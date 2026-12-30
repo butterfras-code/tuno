@@ -597,3 +597,14 @@ test('the tuner stage is enlarged on a projector, reduced in the smallest panel,
   const smallest = stageScale(tools.tuner.minW, tools.tuner.minH - 44);
   assert(smallest > 0.65 && smallest < 1);
 });
+
+test('a phone stacks older single tools and arranges two tools without disturbing placements', () => {
+  const paper = place([], 'whiteboard', 1320, 600);
+  paper.box.x = 0.5;
+  const phone = layout([paper], 374, 680, true);
+  assert(phone.stacked);
+  assert.equal(phone.boxes.get(paper)!.w, 374);
+  const items = [place([], 'announcement', 1320, 600), place([], 'timer', 1320, 600)];
+  assert.deepEqual(wrap(items, 374, 680, [homeRect({ x: 0.4, y: 0.7 }, 374, 680)]), arrange(items, 374, 680));
+  assert.deepEqual(wrap([...items, paper], 374, 380, []), arrange([...items, paper], 374, 380));
+});
