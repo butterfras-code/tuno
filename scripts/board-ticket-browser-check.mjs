@@ -449,6 +449,36 @@ for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewp
   assert.deepEqual(problems, []);
 }, { viewport, hasTouch });
 
+// The checks above draw notes by chance. The staff is smallest when a note at the end of a range meets a guess further out,
+// such as C for a horn's low F, so here every part shows its lowest and highest note with every other letter.
+for (const [id, size] of [['', 0], ['-smallest', [322, 340]], ['-below-wide', [600, 340]]]) scenario('outer-notes' + id, async h => {
+  await h.setUp();
+  await h.page.evaluate(() => { const real = Math.random; Math.random = () => window.pick ?? real(); });
+  const problems = [], seen = new Set(), places = new Set();
+  if (size) await h.size(...size);
+  for (const part of Object.keys(approved)) for (const pick of [0, .999]) {
+    await h.page.evaluate(pick => { window.pick = pick; }, pick);
+    await h.play(part);
+    const { letter } = await h.answer();
+    seen.add(part + letter + (pick ? ' high' : ' low'));
+    const place = () => h.ticket.locator('.answers').evaluate(n => Math.round(n.getBoundingClientRect().top));
+    places.add(await place());
+    for (const guess of 'CDEFGAB'.replace(letter, '')) {
+      await h.key({ letter: guess, accidental: 0 }).dispatchEvent('click');
+      assert.equal(await h.ticket.locator('.ticket-theirs text').textContent(), guess);
+      places.add(await place());
+      problems.push(...(await audit(h.ticket)).map(issue => `${part} ${pick ? 'high' : 'low'} ${letter}, guess ${guess}: ${issue}`));
+    }
+    await h.key({ letter, accidental: (await h.answer()).accidental ? 0 : letter === 'B' || letter === 'E' ? -1 : 1 }).dispatchEvent('click');
+    assert.equal(await h.said.textContent(), 'Right letter. Now check the key signature.');
+    places.add(await place());
+    await h.page.clock.runFor(20100);
+  }
+  assert(seen.has('horn-fF low'), 'the horn starts on its low F');
+  assert.deepEqual(problems, []);
+  assert.equal(places.size, 1, 'no reply moves the answers');
+}, { viewport: size ? { width: 1920, height: 1080 } : secondaryViewports.find(({ id }) => id === 'chromebook-short').viewport, clock: true });
+
 // Whenever there is room for the buddy, all of them shows, and no word, staff or button is under them.
 const everything = '.ticket-top > *, .ticket-card h3, .ticket-card p, .ticket-player, .ticket-staff, .answer, .widget-head button, .ticket-setup button';
 const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];

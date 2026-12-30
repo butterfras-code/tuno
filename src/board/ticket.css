@@ -297,8 +297,19 @@
   }
 }
 
-/* Short and wide: the staff moves beside the answers. */
-@container (width >= 620px) and (height < 480px) {
+/* The lowest tickets: every pixel between the parts goes to the staff. */
+@container (height < 360px) {
+  .ticket-card {
+    gap: 1px;
+  }
+  .ticket-said {
+    min-height: 1.2em;
+    line-height: 1.2;
+  }
+}
+/* Short and wide: the staff moves beside the answers. From 600, because a new ticket on a short Chromebook is 619 wide
+   inside, and the strip above the answers there is too low for a horn's F3 with a guess under it. */
+@container (width >= 600px) and (height < 480px) {
   .ticket-card[data-state='asking'] {
     display: grid;
     grid-template: 'staff said' auto 'staff answers' minmax(0, 1fr) / minmax(0, 1fr) minmax(322px, 1.1fr);
@@ -309,6 +320,11 @@
   }
   .ticket-said {
     grid-area: said;
+    /* Room for two lines from the start, so a longer reply never moves the answers. */
+    min-height: 2.4em;
+    display: grid;
+    align-content: center;
+    line-height: 1.2;
   }
   .ticket-answers {
     grid-area: answers;
