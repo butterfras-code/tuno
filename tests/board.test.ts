@@ -4,7 +4,7 @@ import { templates, starter, duplicate, imported, uniqueName } from '../src/boar
 import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
 import { homeRect, middle, nearestPlace, restingPlace } from '../src/board/yard.ts';
-import { arrange, wrap, intersects, layout, place } from '../src/board/geometry.ts';
+import { arrange, evenGrid, tightWrap, wrap, intersects, layout, place } from '../src/board/geometry.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -644,4 +644,25 @@ test('the starter clock stays wide when arranged with a metronome', () => {
   board.items.push(place(board.items, 'metronome', W, H, homes));
   const clock = wrap(board.items, W, H, homes(W, H))!.get(board.items[0]!)!;
   assert(clock.w * W > clock.h * H);
+});
+
+test('a tighter fit keeps spots, and the overview clears every panel and buddy', () => {
+  const kinds: Kind[] = ['tuner', 'classroom', 'picker', 'metronome', 'announcement', 'timer', 'qr', 'whiteboard'];
+  const items = kinds.map(kind => place([], kind, 1325, 470));
+  const pets = [0.68, 0.8, 0.69, 0.81, 0.7].map((y, i) => homeRect({ x: 0.09 + i * 0.204, y }, 1325, 470));
+  assert(!wrap(items.slice(0, 5), 1325, 470, pets));
+  assert(tightWrap(items.slice(0, 5), 1325, 470, pets));
+  for (const [W, H] of [[1325, 470], [1862, 891], [374, 610], [384, 416], [304, 330]] as const) {
+    const { boxes, size, seats } = evenGrid(items, W, H, pets.length);
+    const board = fresh();
+    board.items = items.map(({ data }, i) => ({ data, box: boxes.get(items[i]!)!, compact: true }));
+    validate(JSON.parse(JSON.stringify(board)));
+    const result = layout(board.items, W, H, true);
+    assert(!result.stacked);
+    const rects = [...result.boxes.values(), ...seats.map(s => homeRect({ ...s, scale: size / homeRect(s, W, H).w }, W, H))];
+    for (const [i, r] of rects.entries()) {
+      assert(r.x >= 0 && r.y >= 0 && r.x + r.w <= W + 0.01 && r.y + r.h <= H + 0.01);
+      assert(!rects.slice(i + 1).some(other => intersects(r, other, 5)));
+    }
+  }
 });
