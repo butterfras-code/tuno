@@ -666,6 +666,9 @@ body.teacher-mode .suite-toolbar .shell-bar .suite-menu { flex:none }
 body.teacher-mode .suite-menu-body .teacher-context { display:grid; gap:4px }
 body.teacher-mode .suite-menu-body .teacher-browse-hint { margin:0 }
 body.teacher-mode:has(.double-whole) .double-whole { --board-width:clamp(175px,calc(100svh - 266px),540px) }
+@media(max-width:680px) {
+  body.teacher-mode .double-whole .dw-board { width:min(100%,max(172px,calc(100svh - 396px))) }
+}
 @media(max-height:450px) {
   body.teacher-mode:has(.double-whole) .double-whole { --board-width:clamp(165px,calc(100svh - 186px),300px) }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { add } from '../src/music/fraction.ts';
-import { boardStatus, buryNotes, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
+import { boardStatus, buryNotes, canBury, compareFill, mergeEntries, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
 
 const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
 
@@ -76,22 +76,22 @@ test('notes from any squares can fill a rest they add up to, once', () => {
   assert.equal(quarter.sentence, 'Two eighths fill a quarter rest.');
   assert.deepEqual(quarter.remaining, [3, 5, 6]);
   assert.equal(boardStatus(quarter.cells, quarter.remaining), 'playing');
-  assert.equal(buryNotes(quarter.cells, quarter.remaining, 4, [4]), undefined, 'each rest works once');
+  assert.equal(buryNotes(jammed, quarter.remaining, 4, [5, 6]), undefined, 'each rest works once');
 
   const whole = buryNotes(jammed, restRanks, 6, [5, 7, 8, 6])!;
   assert.deepEqual(whole.notes, [5, 4, 3, 3]);
   assert.equal(whole.sentence, 'A half, a quarter and two eighths fill a whole rest.');
-  assert.equal(buryNotes(jammed, restRanks, 3, [5])!.sentence, 'An eighth fills an eighth rest.');
 });
 
 test('a rest refuses notes that do not add up', () => {
   const cells = [1,2,1, 2,4,3, 3,5,0];
   assert.equal(buryNotes(cells, restRanks, 4, []), undefined);
+  assert.equal(buryNotes(cells, restRanks, 4, [4]), undefined, 'one note is matching, not adding');
   assert.equal(buryNotes(cells, restRanks, 4, [5]), undefined, 'too short');
   assert.equal(buryNotes(cells, restRanks, 4, [5, 4]), undefined, 'too long');
   assert.equal(buryNotes(cells, restRanks, 4, [5, 5]), undefined, 'one note cannot count twice');
   assert.equal(buryNotes(cells, restRanks, 4, [4, 8]), undefined, 'an empty square is not a note');
-  assert.equal(buryNotes([7, ...cells.slice(1)], restRanks, 4, [4]), undefined, 'the game is won');
+  assert.equal(buryNotes([7, ...cells.slice(1)], restRanks, 4, [5, 6]), undefined, 'the game is won');
 });
 
 test('a jammed board is lost only when no rest left can be filled', () => {
@@ -99,10 +99,31 @@ test('a jammed board is lost only when no rest left can be filled', () => {
   assert.equal(boardStatus(jammed, restRanks), 'needs-rest');
   assert.equal(boardStatus(jammed, [3]), 'lost');
   assert.equal(boardStatus(jammed, [6]), 'needs-rest');
+  assert.equal(boardStatus(jammed, [4, 5]), 'needs-rest', 'two quarters fill the half');
+  assert.equal(boardStatus(jammed, [4]), 'lost', 'a quarter alone does not fill a quarter rest');
 });
 
-test('burying the last note starts the board again with an opening pair', () => {
-  const result = buryNotes([0,0,0, 0,4,0, 0,0,0], restRanks, 4, [4], () => 0)!;
+test('the jam check agrees with trying every pair or larger group, on both boards', () => {
+  let seed = 7;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const seen = new Set<string>();
+  for (let game = 0; game < 400; game++) {
+    const size = game % 8 ? 9 : 16;
+    const cells = Array.from({ length: size }, () => 1 + Math.floor(random() * 6));
+    const rest = restRanks[game % 4]!;
+    let fits = false;
+    for (let group = 1; group < 2 ** size && !fits; group++) {
+      const picked = cells.flatMap((_, i) => group >> i & 1 ? [i] : []);
+      fits = picked.length > 1 && picked.reduce((sum, i) => sum + 2 ** (cells[i]! - 1), 0) === 2 ** (rest - 1);
+    }
+    assert.equal(canBury(cells, [rest]), fits, cells.join() + ' into ' + rest);
+    seen.add(rest + String(fits));
+  }
+  assert.ok(seen.size >= 6);
+});
+
+test('burying the last notes starts the board again with an opening pair', () => {
+  const result = buryNotes([0,0,0, 0,3,3, 0,0,0], restRanks, 4, [4, 5], () => 0)!;
   assert.deepEqual(result.cells, openingBoard(() => 0, 3));
   assert.equal(boardStatus(result.cells, result.remaining), 'playing');
 });

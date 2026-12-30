@@ -2,8 +2,8 @@ import { activeRoom, reportStudentStatus } from '../../../shared/classroom/conne
 import { button, el } from '../../../shared/ui/components.ts';
 import { restBed } from './double-whole-bed.ts';
 import { moveLedger } from './double-whole-ledger.ts';
-import { boardStatus, buryNotes, compareFill, directions, move, noteNames, openingBoard, restRanks, valueText, type BoardLayout, type Direction, type RestRank } from '../engine/double-whole.ts';
-import { doubleWholeSymbol } from './double-whole-symbol.ts';
+import { boardStatus, buryNotes, directions, move, noteNames, openingBoard, restRanks, valueText, type BoardLayout, type Direction, type RestRank } from '../engine/double-whole.ts';
+import { boardTie, doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun, type GameAction } from './end-run.ts';
 
 const arrows = { left: '←', up: '↑', down: '↓', right: '→' } as const;
@@ -15,7 +15,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     { value: 3, name: '3×3' },
   ] as const;
   let layout: BoardLayout = assigned?.layout ?? 3;
-  let available: readonly RestRank[] = layout === 3 ? restRanks : [];
+  let available: readonly RestRank[] = restRanks;
   /** The rest being filled, and the squares whose notes are in its hole. */
   let opened: RestRank | undefined;
   let picked: readonly number[] = [];
@@ -30,6 +30,8 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
   board.setAttribute('role', 'group');
   board.setAttribute('aria-label', 'Note board. Use the arrow keys to slide.');
   let slots: HTMLDivElement[] = [];
+  /** Ties over the pairs that are merging right now. */
+  let ties: SVGSVGElement | undefined;
   const counter = el('strong', 'dw-counter');
   const heading = el('h2');
   const feedback = el('div', 'dw-feedback');
@@ -84,7 +86,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
   const restart = button('New Game', () => beforeLeave(reset, 'restart'), true);
   restart.classList.add('dw-new-game');
   options.append(modes, restart);
-  const rules = el('p', '', 'Need room? Drag notes from anywhere on the board into a hole until they add up to that rest. The notes are buried and their squares are free. Each rest works once per game. You can still use one when the board jams.');
+  const rules = el('p', '', 'Need room? Drag two or more notes from anywhere on the board into a hole until they add up to that rest. The notes are buried and their squares are free. Each rest works once per game. You can still use one when the board jams.');
   help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes tie together and become the next longer note.'), ladder,
     el('p', '', 'The number on a tile is its length compared with a whole note. Each merge doubles it, and the color gets deeper.'), rules);
   const side = el('div', 'dw-side');
@@ -103,6 +105,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
 
   function render() {
     const size = Math.sqrt(cells.length);
+    ties?.remove();
     if (cells.length !== slots.length) {
       slots = cells.map(() => el('div', 'dw-cell'));
       board.replaceChildren(...slots);
@@ -113,8 +116,6 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     });
     const status = boardStatus(cells, available);
     const over = status === 'won' || status === 'lost';
-    rules.hidden = layout !== 3;
-    bed.node.hidden = layout !== 3;
     node.classList.toggle('dw-filling', opened !== undefined);
     bed.update({ available, opened, notes: picked.map(index => cells[index]!), stuck: status === 'needs-rest', over });
     const highest = Math.max(...cells);
@@ -155,16 +156,16 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     else if (before !== undefined) bed.focus(before);
   }
 
-  /** Put a note in the open hole or take it back. The rest fills itself when the notes add up. */
+  /** Put a note in the open hole or take it back. The rest fills itself when two or more notes add up. */
   function toggleNote(index: number) {
     if (opened === undefined || !cells[index] || exit.dialog.open) return;
     picked = picked.includes(index) ? picked.filter(value => value !== index) : [...picked, index];
-    if (compareFill(opened, picked.map(value => cells[value]!)) !== 0) {
+    const result = buryNotes(cells, available, opened, picked);
+    if (!result) {
       render();
       noteButton(index)?.focus({ preventScroll: true });
       return;
     }
-    const result = buryNotes(cells, available, opened, picked)!;
     ledger.buried(result.notes, opened, result.sentence);
     cells = result.cells;
     available = result.remaining;
@@ -181,35 +182,71 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     const next = move(cells, direction);
     if (!next) return;
     const old = slots.map(slot => slot.firstElementChild);
+    const before = cells;
     cells = next.cells;
     moves++;
     ledger.merged(next.merged);
     if (assigned) reportStudentStatus('working', classRound);
     render();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      for (const slot of slots) {
-        slot.firstElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 110, duration: 65, fill: 'backwards' });
-      }
-      for (const { from, to } of next.travel) {
-        const tile = old[from];
-        if (!tile) continue;
-        const origin = slots[from]!;
-        const target = slots[to]!;
-        tile.getAnimations().forEach(animation => animation.cancel());
-        tile.classList.add('dw-travel');
-        tile.setAttribute('aria-hidden', 'true');
-        target.append(tile);
-        const offset = 'translate(' + (origin.offsetLeft - target.offsetLeft) + 'px,' + (origin.offsetTop - target.offsetTop) + 'px)';
-        const animation = tile.animate([{ transform: offset }, { transform: 'none' }], { duration: 115, easing: 'ease-out' });
-        animation.onfinish = () => tile.remove();
-      }
+    animate(old, before, next.travel);
+  }
+
+  /**
+   * A tie pops up across each pair about to merge, then the blocks slide together and become the longer note.
+   * All of it is drawn over a move that is already finished, so the next move never waits. It clears this one.
+   */
+  function animate(old: readonly (Element | null)[], before: readonly number[], travel: readonly { from: number; to: number }[]) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pairs = travel.flatMap((step, i) => travel[i + 1]?.to === step.to ? [{ from: step.from, other: travel[i + 1]!.from, to: step.to }] : []);
+    if (still && !pairs.length) return;
+    const hold = pairs.length ? 240 : 0;
+    const slideTime = still ? 0 : 120;
+    slots.forEach((slot, index) => {
+      const merged = pairs.some(pair => pair.to === index);
+      slot.firstElementChild?.animate(still ? [{ opacity: 0 }, { opacity: 0 }] : merged
+        ? [{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1.12, offset: .4 }, { opacity: 1, scale: 1 }]
+        : [{ opacity: 0 }, { opacity: 1 }],
+      still ? { duration: hold } : { delay: hold + slideTime - 10, duration: merged ? 190 : 65, fill: 'backwards' });
+    });
+    for (const { from, to } of travel) {
+      const tile = old[from];
+      if (!tile) continue;
+      const origin = slots[from]!, target = slots[to]!;
+      tile.getAnimations().forEach(animation => animation.cancel());
+      tile.classList.add('dw-travel');
+      tile.setAttribute('aria-hidden', 'true');
+      target.append(tile);
+      const offset = 'translate(' + (origin.offsetLeft - target.offsetLeft) + 'px,' + (origin.offsetTop - target.offsetTop) + 'px)';
+      const animation = tile.animate([{ transform: offset }, { transform: still ? offset : 'none' }],
+        still ? { duration: hold } : { delay: hold, duration: slideTime, easing: 'ease-in', fill: 'backwards' });
+      animation.onfinish = () => tile.remove();
+    }
+    if (!pairs.length) return;
+    ties = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ties.setAttribute('class', 'dw-ties');
+    ties.setAttribute('aria-hidden', 'true');
+    board.append(ties);
+    const layer = ties;
+    for (const { from, other, to } of pairs) {
+      const corner = (index: number) => ({ x: slots[index]!.offsetLeft, y: slots[index]!.offsetTop });
+      const [a, b, end] = [corner(from), corner(other), corner(to)];
+      const tie = boardTie(before[from]!, a, b, slots[to]!.offsetWidth);
+      layer.append(tie);
+      const home = 'translate(' + (end.x - (a.x + b.x) / 2) + 'px,' + (end.y - (a.y + b.y) / 2) + 'px)';
+      const total = hold + slideTime;
+      const animation = tie.animate(still ? [{ opacity: 1 }, { opacity: 1 }] : [
+        { opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.1)', offset: 70 / total },
+        { opacity: 1, transform: 'none', offset: 110 / total }, { opacity: 1, transform: 'none', offset: hold / total },
+        { opacity: 0, transform: home + ' scale(.35)' },
+      ], { duration: total });
+      animation.onfinish = () => { tie.remove(); if (!layer.childElementCount) layer.remove(); };
     }
   }
 
   function reset() {
     cells = openingBoard(Math.random, layout);
     moves = 0;
-    available = layout === 3 ? restRanks : [];
+    available = restRanks;
     opened = undefined;
     picked = [];
     ledger.goal();

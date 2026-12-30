@@ -81,9 +81,9 @@ const total = (ranks: readonly number[]) => ranks.reduce((sum, rank) => add(sum,
 /** Compare notes with a rest: -1 is too short, 0 fills it exactly, 1 is too long. */
 export const compareFill = (rest: RestRank, ranks: readonly number[]) => compare(total(ranks), noteValue(rest));
 
-/** Bury notes that add up to an unused rest. They leave the board and can come from any squares. */
+/** Bury two or more notes that add up to an unused rest. They leave the board and can come from any squares. */
 export function buryNotes(board: readonly number[], available: readonly RestRank[], rest: RestRank, picked: readonly number[], random = Math.random) {
-  if (board.includes(7) || !available.includes(rest) || new Set(picked).size !== picked.length || picked.some(index => !board[index])) return;
+  if (board.includes(7) || !available.includes(rest) || picked.length < 2 || new Set(picked).size !== picked.length || picked.some(index => !board[index])) return;
   const notes = picked.map(index => board[index]!).sort((a, b) => b - a);
   if (compareFill(rest, notes) !== 0) return;
   const groups = [...new Set(notes)].map(rank => several(notes.filter(value => value === rank).length, rank));
@@ -92,15 +92,16 @@ export function buryNotes(board: readonly number[], available: readonly RestRank
   // An empty board could never move again.
   if (!cells.some(Boolean)) cells = openingBoard(random, Math.sqrt(board.length) as BoardLayout);
   return { cells, notes, remaining: available.filter(value => value !== rest),
-    sentence: capital(list) + (notes.length === 1 ? ' fills ' : ' fill ') + several(1, rest) + ' rest.' };
+    sentence: capital(list) + ' fill ' + several(1, rest) + ' rest.' };
 }
 
-/** Whether some notes on the board add up to one of these rests. */
+/**
+ * Whether two or more notes on the board add up to one of these rests. Only notes shorter than the rest can.
+ * Each is half, a quarter and so on of it, so adding them longest first always lands on it exactly
+ * once they are long enough together.
+ */
 export function canBury(board: readonly number[], rests: readonly RestRank[]) {
-  // Count in 32nds, the shortest note on the board.
-  const sums = new Set([0]);
-  for (const rank of board) if (rank) for (const sum of [...sums]) sums.add(sum + 2 ** (rank - 1));
-  return rests.some(rest => sums.has(2 ** (rest - 1)));
+  return rests.some(rest => compareFill(rest, board.filter(rank => rank && rank < rest)) >= 0);
 }
 
 export function boardStatus(board: readonly number[], rests: readonly RestRank[] = []) {

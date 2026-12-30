@@ -488,10 +488,10 @@ Regenerate the sheet and frame coordinates with `node src/official/shared/ui/dig
 
 At Justin’s request, Codex reused the seated Storybook practice portraits between actions, mirroring seated Uno to face right and Trooper to face away from the hole. Daisy stays unmirrored. Percy and the pile remain in place during side trips. These frames use the same sources and permissions as the existing portraits and films.
 
-### Uno digs in Mutt Merge · December 30, 2026 · awaiting approval
+### Uno digs in Mutt Merge · approved December 30, 2026
 
 - **Source.** [bury.webp](../../src/official/shared/ui/dig/bury.webp) is the approved solo Uno cycle from [uno-film3.mjs](../../src/official/shared/ui/dig/uno-film3.mjs), rendered again at twice the size by [render-bury.mjs](../../src/official/shared/ui/dig/render-bury.mjs). There is no new drawing of Uno. The soil, holes and mounds are CSS in [double-whole.css](../../src/apps/tunotes/ui/double-whole.css), shared by both editions. The eighth rest and tied notes are new SVG path code in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts).
-- **Human decisions.** Justin approved the digging cycle for Uno234. For Mutt Merge they asked for a graphical, game-like way to show that rests can be filled. Reusing the dig was Claude's proposal. **Justin has not reviewed this use.**
+- **Human decisions.** Justin approved the digging cycle for Uno234. For Mutt Merge they asked for a graphical, game-like way to show that rests can be filled. Reusing the dig was Claude's proposal. After looking at the build, Justin chose to keep it on December 30, 2026.
 - **AI assistance.** Claude wrote the renderer, CSS and path code.
 - **References.** None beyond the project's own artwork.
 - **Rights.** The open questions in Uno's existing inventory entries apply here too.

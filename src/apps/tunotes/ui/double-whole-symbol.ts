@@ -43,12 +43,33 @@ function draw(viewBox: string, groups: readonly { at?: number; shapes: readonly 
 export const doubleWholeSymbol = (rank: number, rest = false) =>
   draw('2 4 60 60', [{ shapes: rest ? restShapes(rank) : noteShapes(rank) }]);
 
-/** Two tied notes and the one note they equal, on notation paper. The tie curves away from the stems. */
+/** A tie from one notehead to the next: under notes whose stems go up, over whole notes. */
+function tie(rank: number, from: number, to: number, depth: number, weight: number): Shape {
+  const [y, way] = rank < 6 ? [62, 1] : [19, -1];
+  const middle = (from + to) / 2;
+  return { d: `M${from} ${y}Q${middle} ${y + way * depth} ${to} ${y}Q${middle} ${y + way * (depth - weight)} ${from} ${y}Z` };
+}
+
+/** A heavy tie between the noteheads of two tiles, given each tile's corner and their width in pixels. */
+export function boardTie(rank: number, a: { x: number; y: number }, b: { x: number; y: number }, width: number) {
+  const over = rank === 6, upright = a.x === b.x;
+  // Below stemmed noteheads, above whole notes, and beside notes in the same column.
+  const spot = ({ x, y }: { x: number; y: number }) => upright
+    ? [x + width * .32, y + width * (over ? .38 : .59)] as const : [x + width * (over ? .5 : .46), y + width * (over ? .24 : .69)] as const;
+  const [ax, ay] = spot(a), [bx, by] = spot(b);
+  const bend = (depth: number) => upright ? `${ax - width * depth} ${(ay + by) / 2}` : `${(ax + bx) / 2} ${ay + width * depth * (over ? -1 : 1)}`;
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('class', 'dw-tie');
+  path.setAttribute('d', `M${ax} ${ay}Q${bend(.52)} ${bx} ${by}Q${bend(.32)} ${ax} ${ay}Z`);
+  path.setAttribute('stroke-width', String(width * .07));
+  return path;
+}
+
+/** Two tied notes and the one note they equal, on notation paper. */
 export function tiedSymbol(rank: number) {
-  const y = rank < 6 ? 64 : 50;
   const svg = draw('10 2 176 74', [
     { shapes: noteShapes(rank) }, { at: 50, shapes: noteShapes(rank) },
-    { shapes: [{ d: `M29 ${y}Q53 ${y + 14} 77 ${y}Q53 ${y + 8} 29 ${y}Z` }, { d: 'M115 32h12v4h-12zM115 41h12v4h-12z' }] },
+    { shapes: [tie(rank, 29, 77, 14, 6), { d: 'M115 32h12v4h-12zM115 41h12v4h-12z' }] },
     { at: 125, shapes: noteShapes(rank + 1) },
   ]);
   svg.setAttribute('data-music', 'symbol');

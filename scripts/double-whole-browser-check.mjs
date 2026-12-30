@@ -173,10 +173,21 @@ try {
       assert.equal(await page.locator('.dw-cell button').count(), 0);
       await page.keyboard.press('Enter');
       const notes = await page.locator('.dw-cell button').evaluateAll(tiles => tiles.map(tile => tile.ariaLabel));
-      for (let i = 0; i < notes.findIndex(name => name.endsWith('Half')); i++) await page.keyboard.press('ArrowRight');
+      const reach = async (from, to) => { for (let i = 0; i < (to - from + notes.length) % notes.length; i++) await page.keyboard.press('ArrowRight'); };
+      const half = notes.findIndex(name => name.endsWith('Half'));
+      const quarters = notes.flatMap((name, i) => name.endsWith('Quarter') ? [i] : []);
+      await reach(0, half);
       await page.keyboard.press('Enter');
-      assert.equal(await empties(), 3);
-      assert.equal(await ledger.textContent(), '1/2 = 1/2 A half fills a half rest.');
+      assert.equal(await empties(), 2, id + ': one matching note does not fill a rest');
+      assert.equal(await say.textContent(), '1/2 is a match! Now take it back and make it from shorter notes.');
+      assert.deepEqual(await place(), still, id + ': the match message leaves the board in place');
+      await page.keyboard.press('Enter');
+      await reach(half, quarters[0]);
+      await page.keyboard.press('Enter');
+      await reach(quarters[0], quarters[1]);
+      await page.keyboard.press('Enter');
+      assert.equal(await empties(), 4);
+      assert.equal(await ledger.textContent(), '1/4 + 1/4 = 1/2 Two quarters fill a half rest.');
       await pill3.click();
       assert.equal(await page.getByRole('dialog').count(), 0);
       assert.equal(await counter.textContent(), before);
@@ -194,7 +205,7 @@ try {
       assert.equal(await counter.textContent(), '0 moves');
       assert.equal(await pill4.getAttribute('aria-pressed'), 'true');
       assert.equal(await pill3.getAttribute('aria-pressed'), 'false');
-      assert.equal(await quarter.isVisible(), false);
+      assert.equal(await quarter.isEnabled(), true, id + ': the 4×4 board has rests too');
       assert.equal(await ledger.textContent(), goalText);
       const beforeMerge = await place();
       if (hasTouch && engine === 'chromium') {
@@ -254,6 +265,29 @@ try {
       await reviewScreenshot(page, { path: out + '/' + id + '-win.png' });
       await page.getByRole('button', { name: 'Play again' }).click();
       assert.equal(await counter.textContent(), '0 moves');
+      // A tie links the two notes before they merge, and a second move does not wait for it.
+      const fast = await page.evaluate(() => ['ArrowLeft', 'ArrowDown'].map(key => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        return [document.querySelectorAll('.dw-tie').length, document.querySelector('.dw-counter').textContent];
+      }));
+      assert.deepEqual(fast[0], [1, '1 move']);
+      assert.equal(fast[1][1], '2 moves', id + ': the next move is not delayed');
+      await settleTiles();
+      assert.equal(await page.locator('.dw-tie, .dw-travel').count(), 0);
+      // Fill a rest on the 4×4 board.
+      for (let i = 2; i < 72; i++) await page.keyboard.press('Arrow' + ['Left','Down','Right','Down'][i % 4]);
+      await settleTiles();
+      const wide = await place();
+      const gaps = await empties();
+      const pair = page.locator('.dw-cell[aria-label$="Quarter"]');
+      await carry(pair.first(), page.locator('.dw-hole[data-rest="5"]'));
+      assert.equal(await say.textContent(), '1/4 is too short. Keep adding.');
+      assert.deepEqual(await place(), wide, id + ': 4×4 board stays in place');
+      await reviewScreenshot(page, { path: out + '/' + id + '-4x4-filling.png' });
+      await poke(pair.last().getByRole('button'));
+      assert.equal(await empties(), gaps + 2);
+      assert.equal(await ledger.textContent(), '1/4 + 1/4 = 1/2 Two quarters fill a half rest.');
+      assert.deepEqual(await place(), wide, id + ': 4×4 board stays in place');
     } catch (error) {
       await captureFailure(browser, error);
       throw error;

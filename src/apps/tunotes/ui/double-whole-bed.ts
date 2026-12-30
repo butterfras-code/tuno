@@ -70,10 +70,12 @@ export function restBed(open: (rest: RestRank | undefined) => void) {
           return part;
         }));
       }
-      if (state.opened === undefined) { say.textContent = state.available.length ? 'Drag notes into a hole, or tap a hole to start.' : 'Every rest is filled.'; return; }
-      if (!state.notes.length) { say.textContent = 'Drag or tap notes that add up to ' + valueText(state.opened) + '.'; return; }
+      if (state.opened === undefined) { say.textContent = state.available.length ? 'Drag two or more notes into a hole, or tap a hole.' : 'Every rest is filled.'; return; }
+      if (!state.notes.length) { say.textContent = 'Drag or tap two or more notes that add up to ' + valueText(state.opened) + '.'; return; }
+      const fit = compareFill(state.opened, state.notes);
       say.replaceChildren(el('strong', '', state.notes.map(valueText).join(' + ')),
-        compareFill(state.opened, state.notes) < 0 ? ' is too short. Keep adding.' : ' is too long. Tap a faded note to take it back.');
+        fit < 0 ? ' is too short. Keep adding.' : fit > 0 ? ' is too long. Tap a faded note to take it back.' :
+          ' is a match! Now take it back and make it from shorter notes.');
     },
   };
 }
