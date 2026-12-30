@@ -50,10 +50,10 @@ function opening(kind: Kind, occupied: Rect[], W: number, H: number, scale = 1) 
   return best;
 }
 
-// On a wide board project the saved edges together. Expanding one card
-// to its minimum here could cover a neighbour when the display shrinks.
+// Pinned cards keep their fractional edges even when a smaller display
+// would normally expand them to the tool minimum.
 export const project = (item: Item, W: number, H: number) =>
-  fit(W >= 600 ? { ...item, compact: true } : item, W, H);
+  fit(W >= 600 && item.pinned ? { ...item, compact: true } : item, W, H);
 
 // Overlap changes at the edges of existing rectangles. Prefer any spot
 // clear of pins, then minimize covered tools and finally covered buddies.

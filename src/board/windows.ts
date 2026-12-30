@@ -73,7 +73,7 @@ export function windows(
     const frame = views.get(item)!.frame;
     // Keep the live view mounted at a usable internal size, even in a tiny overview.
     const t = tools[item.data.kind];
-    const small = item.compact || w < t.minW - 0.01 || h < t.minH - 0.01;
+    const small = item.compact || (item.pinned && (w < t.minW - 0.01 || h < t.minH - 0.01));
     const zoom = small && !big ? compactZoom(item, r) : 1;
     Object.assign(frame.style, {
       zoom: zoom === 1 ? '' : String(zoom),
@@ -322,13 +322,15 @@ export function windows(
     const tap = resize ? undefined : pinGrip(node, () => {
       if (blocked() || cancelDrag) return;
       previous = undefined;
-      if (item.pinned) delete item.pinned;
-      else {
+      const current = shown.get(item)!;
+      if (item.pinned) {
+        delete item.pinned;
+        if (current.w < t.minW - 0.01 || current.h < t.minH - 0.01) item.compact = true;
+      } else {
         item.pinned = true;
-        if (item.auto) {
-          item.box = relative(shown.get(item)!, area.clientWidth, area.clientHeight);
-          delete item.auto;
-        }
+        // Pin the visible edges, including any minimum-size adjustment.
+        item.box = relative(current, area.clientWidth, area.clientHeight);
+        delete item.auto;
       }
       showPin(node, !!item.pinned);
       changed();

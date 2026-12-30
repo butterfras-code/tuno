@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 
+// On a full board an addition may layer over existing cards, but cannot shift them.
+export const otherCards = (page, kind) =>
+  page.locator(`.widget:not([data-kind="${kind}"])`).evaluateAll(nodes =>
+    nodes.map(n => n.getBoundingClientRect().toJSON()));
+
 // Test actual layout boxes, including the scrollport under the fixed dock.
 // A stacked item can be below the fold but must be reachable by scrolling.
 export async function verifySurface(page, label, { allowOverlap = false } = {}) {
@@ -32,7 +37,7 @@ const surfaceDefects = (page, allowOverlap) =>
           r.bottom + area.scrollTop > bounds.top + (stacked ? area.scrollHeight : bounds.height) + 1)
         issues.push(kind + ' outside board');
       if (
-        !allowOverlap && boxes.some(
+        (stacked || !allowOverlap) && boxes.some(
           (b) =>
             Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 &&
             Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1,

@@ -1090,7 +1090,8 @@ try {
     ]) {
       await p.setViewportSize({ width, height });
       await shot(p, id);
-      await verifySurface(p, id);
+      await verifySurface(p, id, { allowOverlap: id === 'inner' });
+      if (id === 'inner') assert.equal(await p.locator('.board-area.stacked').count(), 0);
       await wait(p, 950);
       if (width === 400 || width === 390) {
         for (const n of await p.locator('.widget').all()) {
