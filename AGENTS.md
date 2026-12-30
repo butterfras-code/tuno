@@ -87,7 +87,7 @@ Four triage labels, used alongside existing Plane labels, modules and priorities
 
 ### Review rounds
 
-When the maintainer asks for review rounds or a before-and-after guide for a batch of changes, follow `docs/agents/review-rounds.md`. It also holds the short request to paste into a new thread.
+When the maintainer asks for a review round, or to try changes before and after, follow `docs/agents/review-rounds.md`. It uses the guide in `studio/review` (`npm run review`), which sends feedback back to the thread.
 
 ### Domain docs
 
