@@ -35,6 +35,20 @@ async function scenario(id, { time, who, ...options }, run) {
     face: kind => page.locator(`[data-kind=${kind}] .choose-buddy`),
     row: kind => page.locator(`[data-kind=${kind}] .faces`),
     press: name => page.getByRole('button', { name, exact: true }).click(),
+    // Where tools stand one under another, the first press brings a tool that is mostly off the page into full view.
+    // Only a tool the teacher can see goes away, so that takes a second press. No press may do nothing.
+    async putAway(kind) {
+      await h.press(names[kind]);
+      if (await h.widget(kind).isVisible()) {
+        const shown = await h.widget(kind).evaluate(node => {
+          const area = node.closest('.board-area'), box = node.getBoundingClientRect(), view = area.getBoundingClientRect();
+          return area.classList.contains('stacked') && (Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top)) / Math.min(box.height, view.height);
+        });
+        assert(shown > .98, `${kind}: the press neither hid it nor brought it into view (${shown})`);
+        await h.press(names[kind]);
+      }
+      assert(await h.widget(kind).isHidden(), kind + ' is away after two presses');
+    },
     async open(kind) { await h.widget(kind).hover({ position: { x: 90, y: 60 } }); await h.face(kind).click(); await h.row(kind).waitFor(); },
     async pick(kind, buddy) { await h.open(kind); await h.row(kind).locator(`[data-id=${buddy}]`).click(); },
     size: (kind, w, ht) => h.widget(kind).evaluate((node, [w, ht]) => { node.style.width = w + 'px'; node.style.height = ht + 'px'; return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); }, [w, ht]),
@@ -288,7 +302,7 @@ try {
         assert.deepEqual(problems, []);
         await verifySurface(h.page, id);
         // One at a time, so that a small screen has the whole panel in view.
-        for (const kind of Object.keys(names)) await h.press(names[kind]);
+        for (const kind of Object.keys(names)) await h.putAway(kind);
         for (const kind of Object.keys(framed)) {
           await h.press(names[kind]);
           for (const buddy of buddies) {
@@ -296,7 +310,7 @@ try {
             await h.widget(kind).evaluate(node => node.scrollIntoView({ block: 'nearest' }));
             await look(h, kind, `${id} ${buddy}`, problems);
           }
-          await h.press(names[kind]);
+          await h.putAway(kind);
         }
         assert.deepEqual(problems, []);
       });
