@@ -1,6 +1,6 @@
 @import '../shared/ui/celebration.css';
-/* A carried buddy travels behind the tools. If a card has to share a
-   pinned spot, keep its controls usable through the resting buddy. */
+/* Buddies stay behind the tools. One pinned where a card covers most of
+   it shows through instead, and leaves the card's controls usable. */
 .visitor { isolation: isolate; }
 .visitor.over-card { position: relative; z-index: 25; }
 .visitor.over-card .pet { opacity: 0.72; pointer-events: none; }

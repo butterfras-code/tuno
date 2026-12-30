@@ -5,6 +5,7 @@ import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, names } from '../shared/brand/names.ts';
 import { settleAdded } from './edges.ts';
 import { intersects } from './geometry.ts';
+import { covered } from './layers.ts';
 import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
 import { el, icon, pinGrip, showPin, sym } from './ui.ts';
 import { isPlaying, muteButton } from './mute.ts';
@@ -188,7 +189,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         const inset = r.w < 90 ? 28 : 12;
         const left = clamp(r.x - inset, 0, W - 88);
         showPin(move, pinned());
-        group.classList.toggle('over-card', pinned() && !held && size === 1 && W >= 600 && occupied.some(o => intersects(o, r)));
+        group.classList.toggle('over-card', pinned() && !held && size === 1 && W >= 600 && covered(r, occupied, 0.5));
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';

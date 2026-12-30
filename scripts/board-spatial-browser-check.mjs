@@ -596,6 +596,17 @@ try {
     await widget(p, 'tuner').locator('.remove').press('Enter');
     const { tuner, ...rest } = full;
     assert.deepEqual(await scene(), rest);
+    // A card that clips a pinned buddy leaves the rest of it alone. One that covers it lets it show through.
+    board.items = [card('metronome', .36, .24, .28, .52), card('picker', .08, .5, .2, .47)];
+    await load('Period 3');
+    assert.deepEqual((await scene()).Uno, start.Uno);
+    assert.equal(await p.locator('.over-card').count(), 0);
+    await p.mouse.move(start.Uno.left + 25, start.Uno.top + 90);
+    await button(p, 'Move Uno').click({ trial: true });
+    board.items = [card('metronome', .36, .24, .28, .52), card('picker', 0, .5, .2, .47)];
+    await load('Period 4');
+    assert.deepEqual((await scene()).Uno, start.Uno);
+    assert.equal(await p.locator('.over-card').count(), 1);
   });
   for (const setup of ['tool', 'moved', 'legacy']) await scenario('add-' + setup, async p => {
     await p.setViewportSize({ width: 1366, height: 650 });
