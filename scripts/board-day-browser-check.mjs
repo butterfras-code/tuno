@@ -45,7 +45,12 @@ async function ready() {
 async function scenario(id, run, theme = 'sunny', dpr = 1) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
   if (!mine()) return;
-  const ctx = await browser.newContext({
+  // Headless Chromium normally hides the scrollbar that can steal a word's worth of width.
+  const runner = id === 'message' ? await { chromium, firefox }[engine].launch(
+    engine === 'chromium' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } :
+      { firefoxUserPrefs: { 'widget.gtk.overlay-scrollbars.enabled': false, 'ui.useOverlayScrollbars': 0 } },
+  ) : browser;
+  const ctx = await runner.newContext({
     viewport: size,
     deviceScaleFactor: dpr,
     hasTouch: true,
@@ -76,6 +81,7 @@ async function scenario(id, run, theme = 'sunny', dpr = 1) {
     throw e;
   } finally {
     await ctx.close();
+    if (runner !== browser) await runner.close();
     if (video) {
       await p.video().saveAs(out + '/' + id + '.webm');
       await p.video().delete();
@@ -1733,6 +1739,27 @@ try {
       text = label('Announcement');
     const shows = async (want, why) => assert.equal(await text.evaluate((n) => n.innerHTML), want, why);
     const key = (name) => p.keyboard.press(name);
+    const fits = async () => assert(await text.evaluate((n) =>
+      n.scrollHeight <= n.clientHeight && n.scrollWidth <= n.clientWidth &&
+      n.parentElement.scrollHeight <= n.parentElement.clientHeight,
+    ), 'The whole announcement fits without a scrollbar');
+    // Reproduce the short panel from Arrange. A scrollbar used to strand the 1 on a second line.
+    const style = await box.getAttribute('style');
+    await box.evaluate((n) => Object.assign(n.style, { width: '544px', height: '230px' }));
+    await text.fill('Period 1');
+    await fits();
+    await box.hover();
+    await fits();
+    const autoSize = await text.evaluate((n) => n.style.fontSize);
+    await text.fill('Period 1 '.repeat(260));
+    assert(await text.evaluate((n) => {
+      n.scrollTop = n.scrollHeight;
+      return getComputedStyle(n).overflowY === 'auto' && n.scrollTop > 0;
+    }), 'A long message still scrolls at the minimum size');
+    await text.fill('Period 1');
+    await fits();
+    assert.equal(await text.evaluate((n) => n.style.fontSize), autoSize, 'A previous scrollbar cannot shrink Auto');
+    await box.evaluate((n, original) => n.setAttribute('style', original), style);
     await text.fill('Get out your music\nPage 42 please');
     await shows('<div><b>Get out your music</b></div><div><b>Page 42 please</b></div>', 'A new message is bold');
     // Only the selection changes, from a button, the keyboard or a button reached by keyboard.
@@ -1761,6 +1788,7 @@ try {
     const done =
       '<h3><b>Get out your music</b></h3><div>Page 42 please<i> now</i>, horns</div><ul><li>Tune</li><li>Play</li></ul><div><br></div>';
     await shows(done, 'A heading and a list');
+    await fits();
     // Undo covers the formatting and the typing.
     for (let i = 0; i < 3; i++) await key('Control+z');
     await shows(done.replace(/h3/g, 'div').replace('<div><br></div>', '').replace('<li>Play</li>', '<li>Play</li><li><br></li>').replace('<li><br></li></ul>', '</ul>'), 'Undo');
@@ -1780,6 +1808,7 @@ try {
     await p.reload();
     await ready();
     await shows(done.replace('<div><br></div>', ''), 'Saved');
+    await fits();
     // Paste through the clipboard, as another page or app would fill it.
     const paste = async (html, words) => {
       await text.fill('x');

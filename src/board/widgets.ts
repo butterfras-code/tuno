@@ -357,7 +357,11 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
   function fit() {
     text.style.textAlign = d.align;
     if (!body.clientWidth) return;
-    const height = body.clientHeight - parseFloat(getComputedStyle(body).paddingBottom);
+    // Leave one pixel for rounding a fractional panel height, including at compact zoom.
+    const height = body.clientHeight - parseFloat(getComputedStyle(body).paddingBottom) - 1;
+    // Measure at full width. A scrollbar during the 1px height probe can wrap
+    // the last word and keep itself visible even after the panel grows back.
+    text.style.overflow = 'hidden';
     text.style.height = height + 'px';
     // Whole pixels only: with a fractional limit the midpoint rounds back to `lo` and the search never ends.
     let lo = 16,
@@ -388,6 +392,7 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     text.style.fontSize = (d.size || lo) + 'px';
     text.style.height = '1px';
     text.style.height = Math.min(height, text.scrollHeight + 1) + 'px';
+    text.style.removeProperty('overflow');
   }
   const observer = new ResizeObserver(fit);
   observer.observe(body);
