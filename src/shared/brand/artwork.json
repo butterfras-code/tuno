@@ -8,6 +8,7 @@
     "practice.motion": ["official/ui/companion.css", "motion.css"],
     "rhythm.motion": ["official/shared/ui/drummer.css", "motion.css"],
     "rhythm.dig": ["official/shared/ui/dig/art.ts", "dig.ts"],
+    "game.merge.digger": ["official/shared/ui/dig/bury.ts", "bury.ts"],
     "theme.background": ["official/site/landscape.ts", "launcher.ts"],
     "launcher.cards": ["official/site/scenes.ts", "launcher.ts"],
     "game.badges": ["official/shared/ui/arcade-badges.ts", "launcher.ts"],
