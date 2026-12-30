@@ -460,7 +460,7 @@ try {
     await scenario('more-tools', async p => {
       const scene = () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
         nodes.map(n => n.getBoundingClientRect().toJSON()));
-      for (const [width, height] of [[1366, 650], [1920, 1080]]) {
+      for (const [width, height, arrangeBetween] of [[1366, 650], [1920, 1080], [1920, 1080, true]]) {
         await p.setViewportSize({ width, height });
         if (width === 1366) await click(p, 'Choose a starter');
         else {
@@ -484,7 +484,7 @@ try {
           assert(after.slice(6).reduce((sum, r) => sum + r.width * r.height, 0) > area.width * area.height * 0.68);
           await click(p, 'Undo Arrange');
           assert.deepEqual(await scene(), before);
-          if (n === 2) continue; // Add the next tools to the original starter layout.
+          if (n === 2 && !arrangeBetween) continue; // Add the next tools to the original starter layout.
           await click(p, 'Arrange');
           await click(p, 'Arrange');
           assert.deepEqual(await scene(), after);

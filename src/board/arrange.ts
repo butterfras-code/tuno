@@ -53,7 +53,7 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
         });
       }
     }
-    if (!move && kept.size > 1) edgeSpots(ids, spots, W, H);
+    if (!move && kept.size > 1) edgeSpots(ids, spots, W, H, { count: kept.size });
     const clear = ids.flatMap(id => spots[id] ? [homeRect(spots[id], W, H)] : []);
     // Trimming a row around a buddy can swap the apparent reading order.
     // Use the stable board order when rebalancing automatic spots.

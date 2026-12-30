@@ -683,7 +683,8 @@ export function windows(
       board.items.push(item);
       if (board.spots && !item.auto && visible().length > 1) {
         const W = area.offsetWidth, H = area.clientHeight;
-        edgeSpots(board.cast.filter(id => !board.spots?.[id]?.hidden), board.spots, W, H, visible().map(i => fit(i, W, H)));
+        const ids = board.cast.filter(id => !board.spots?.[id]?.hidden);
+        edgeSpots(ids, board.spots, W, H, { occupied: visible().map(i => fit(i, W, H)) });
       }
       mount(item);
       reflow();
