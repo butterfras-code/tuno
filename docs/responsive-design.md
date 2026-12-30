@@ -31,6 +31,8 @@ Use the measured play area after navigation and browser chrome. In [the play sur
 
 The [handoff review](../scripts/pass-and-play-review.mjs) rotates a live turn across the standard profiles plus 667 × 375 and 740 × 360. Inspect the 844 × 390 prompt, accidental placement, pause and resume, and the incoming player's name. Ensure that reflow never starts a turn.
 
+On a phone, tap the tempo steps and Tap tempo quickly, then try the beat accents, octave buttons and piano keys. Repeated taps should stay at the same zoom level. Check that two fingers can still pinch to zoom.
+
 ## Target profiles
 
 - Classroom: 1920 × 1080; secondary 1280 × 720. Prioritize large notation and
