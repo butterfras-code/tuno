@@ -18,7 +18,7 @@ import { nextClass, type Board } from './model.ts';
 import { music } from './music.ts';
 import { workspaces } from './workspaces.ts';
 import { openBoard, temporary } from './storage.ts';
-import { actionButton, btn, confirmAction, dialog, el, hints, icon, notice, row, sym } from './ui.ts';
+import { actionButton, btn, confirmAction, dialog, doublePress, el, hints, icon, notice, row, sym } from './ui.ts';
 import { windows } from './windows.ts';
 import { welcome } from './welcome.ts';
 
@@ -187,6 +187,11 @@ async function start() {
         : any
           ? ''
           : 'Add a tool or buddy first';
+      if (!arrange.disabled) {
+        arrange.dataset.hint = arrange.ariaDescription = area.classList.contains('stacked')
+          ? 'Use a wider screen to pin individual tools.'
+          : 'Arrange leaves pinned items in place. ' + doublePress() + ' the move handle to pin or unpin.';
+      }
     },
   });
   const { reflect } = tray;

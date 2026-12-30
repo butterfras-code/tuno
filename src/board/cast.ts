@@ -6,7 +6,7 @@ import { community, names } from '../shared/brand/names.ts';
 import { settleAdded } from './edges.ts';
 import { intersects } from './geometry.ts';
 import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
-import { el, icon, pinButton, sym } from './ui.ts';
+import { el, icon, pinGrip, showPin, sym } from './ui.ts';
 import { isPlaying, muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
@@ -129,22 +129,22 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         move = sym('Move ' + buddyName(id), 'drag'),
         resize = sym('Resize ' + buddyName(id), 'buddySize');
       const pinned = () => !!home(id) && !home(id)?.auto;
-      const pin = pinButton(buddyName(id), () => {
-        if (board.locked) return;
+      const tap = pinGrip(move, () => {
+        if (board.locked || held) return;
         const r = spots.get(id)!;
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         const scale = r.w / homeRect({ x: 0, y: 0 }, W, H, size).w;
         (board.spots ??= {})[id] = pinned() ? { ...home(id)!, auto: true }
           : { ...middle(r, W, H), scale: clamp(scale, 0.5, maxBuddyScale) };
-        pin.ariaPressed = String(pinned());
+        showPin(move, pinned());
         reveal();
         changed();
       });
-      for (const handle of [move, resize, pin]) {
+      for (const handle of [move, resize]) {
         handle.classList.add('pet-handle');
         const mark = handle.querySelector('path')!;
         mark.before(mark.cloneNode());
-        if (handle !== pin) handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
+        if (handle === resize) handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
       }
       let timeout = 0;
       function reveal() {
@@ -156,7 +156,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       group.onpointerenter = e => group.classList.toggle('pointing', e.pointerType === 'mouse');
       group.onpointerleave = () => group.classList.remove('pointing');
       b.append(pet.node);
-      group.append(b, move, resize, pin);
+      group.append(b, move, resize);
       layer.append(group);
       let busy = false,
         rest = 0,
@@ -185,9 +185,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         const bottom = Math.min(H - 44, r.y + r.h - lift);
         const inset = r.w < 90 ? 28 : 12;
         const left = clamp(r.x - inset, 0, W - 88);
-        pin.ariaPressed = String(pinned());
-        pin.style.top = Math.max(0, bottom - 44) + 'px';
-        pin.style.left = left + 'px';
+        showPin(move, pinned());
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
@@ -298,7 +296,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
           if (handled && !reduce.matches) pet.touch(e);
           return;
         }
-        if (board.locked || (!handled && Math.hypot(dx, dy) < 2)) return;
+        if (board.locked || (!handled && Math.hypot(dx, dy) < (from.pointerType === 'touch' ? 6 : 2))) return;
         handled = true;
         const change = target === resize ? resized(start, Math.abs(dx) > Math.abs(dy) ? dx : dy) : {
           rect: { ...start, x: clamp(start.x + dx, 0, area.clientWidth - start.w), y: clamp(start.y + dy, 0, area.clientHeight - start.h) },
@@ -335,6 +333,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
           if (held?.from.pointerId !== e.pointerId) return;
           drag(e, true);
           lift();
+          if (target === move) tap(handled ? undefined : e);
           reveal();
         };
         target.onpointercancel = target.onlostpointercapture = lift;
@@ -345,7 +344,6 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         handled = false;
       };
       group.onkeydown = (e) => {
-        if (e.target === pin) return;
         if (e.key === 'Escape' && held) {
           e.stopPropagation();
           lift();

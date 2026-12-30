@@ -19,7 +19,7 @@ import {
   type Kind,
   type Rect,
 } from './model.ts';
-import { confirmAction, el, notice, pinButton, sym, type View } from './ui.ts';
+import { confirmAction, el, notice, pinGrip, showPin, sym, type View } from './ui.ts';
 import { picker } from './picker.ts';
 import { ticket } from './ticket.ts';
 import { announcement, timer } from './widgets.ts';
@@ -92,7 +92,7 @@ export function windows(
     area.classList.toggle('empty', !board.items.length);
     board.items.forEach((item, i) => {
       const { frame, move } = views.get(item)!;
-      frame.querySelector<HTMLButtonElement>('.layout-pin')!.ariaPressed = String(!!item.pinned);
+      showPin(move, !!item.pinned);
       frame.style.zIndex = String(i + 1);
       frame.hidden = !!item.hidden || (!!big && item !== big);
       move.disabled = !!big || board.locked || stacked;
@@ -307,6 +307,20 @@ export function windows(
   function handle(node: HTMLButtonElement, item: Item, resize: boolean) {
     const t = tools[item.data.kind];
     const blocked = () => board.locked || big || stacked;
+    const tap = resize ? undefined : pinGrip(node, () => {
+      if (blocked() || cancelDrag) return;
+      previous = undefined;
+      if (item.pinned) delete item.pinned;
+      else {
+        item.pinned = true;
+        if (item.auto) {
+          item.box = relative(shown.get(item)!, area.clientWidth, area.clientHeight);
+          delete item.auto;
+        }
+      }
+      showPin(node, !!item.pinned);
+      changed();
+    });
     const raw = (r: Rect, dx: number, dy: number, W: number, H: number) =>
       resize
         ? { ...r, w: clamp(r.w + dx, Math.min(r.w, t.minW), W - r.x), h: clamp(r.h + dy, Math.min(r.h, t.minH), H - r.y) }
@@ -365,7 +379,7 @@ export function windows(
         if (moved && save && !blocked()) commit(shown.get(item)!, W, H);
         else position(item, start);
       }
-      cancelDrag = () => finish(false);
+      cancelDrag = () => { tap?.(); finish(false); };
       node.setPointerCapture(id);
       node.onpointermove = (ev) => {
         if (ev.pointerId !== id) return;
@@ -378,9 +392,10 @@ export function windows(
         cancelAnimationFrame(frame);
         draw();
         finish(true);
+        tap?.(moved ? undefined : ev);
       };
       node.onpointercancel = node.onlostpointercapture = (ev) => {
-        if (ev.pointerId === id) finish(false);
+        if (ev.pointerId === id) cancelDrag?.();
       };
     };
     node.onkeydown = (e) => {
@@ -410,8 +425,6 @@ export function windows(
     frame.ariaLabel = t.name;
     const move = sym('Move ' + t.name + ' with arrow keys', 'drag', undefined, t.name);
     move.classList.add('move');
-    move.dataset.hint = 'Drag to move · Alt skips snapping';
-    move.ariaDescription = 'Shift and arrow keys move one pixel. Alt ignores snapping while dragging.';
     const controls = el('div', 'inline-controls');
     controls.role = 'group';
     controls.ariaLabel = t.name + ' controls';
@@ -439,21 +452,7 @@ export function windows(
       else remove();
     });
     close.classList.add('remove');
-    const pin = pinButton(t.name, () => {
-      if (board.locked) return;
-      previous = undefined;
-      if (item.pinned) delete item.pinned;
-      else {
-        item.pinned = true;
-        if (item.auto && !stacked) {
-          item.box = relative(shown.get(item)!, area.clientWidth, area.clientHeight);
-          delete item.auto;
-        }
-      }
-      pin.ariaPressed = String(!!item.pinned);
-      changed();
-    });
-    head.append(move, controls, pin, max, close);
+    head.append(move, controls, max, close);
     const open = sym('Enlarge ' + t.name, 'expand', () => expand(item));
     open.classList.add('open-tiny');
     open.hidden = true;

@@ -41,7 +41,7 @@
 .visitor .pet-handle svg { stroke-width: 2.6; }
 .visitor .pet-handle path:first-child { stroke: #fff; stroke-width: 5; }
 .visitor .pet-handle:focus-visible { outline: 3px solid #172926; box-shadow: 0 0 0 6px white; }
-.visitor .pet-handle:nth-child(3) { cursor: nwse-resize; }
+.visitor .pet-handle:last-child { cursor: nwse-resize; }
 .visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
   opacity: 1;
   pointer-events: auto;
@@ -118,41 +118,5 @@
 .busy-board strong { font-size: 14px; }
 .busy-board .keep-all { font-weight: 850; }
 
-/* An outline leans until it is pinned. The filled pin stays upright. */
-.board .layout-pin.symbol {
-  cursor: pointer;
-  min-width: 44px;
-  min-height: 44px;
-}
-.layout-pin[aria-pressed=false] svg { rotate: 36deg; }
-.layout-pin[aria-pressed=true] path:last-child { fill: currentColor; }
-.visitor .layout-pin[aria-pressed=true] path:last-child { fill: #ffc63d; }
-.board-area:is(.locked, .expanded) .layout-pin { display: none; }
-.board .board-area .widget .widget-head .symbol.layout-pin {
-  min-width: var(--board-handle, 44px);
-  min-height: var(--board-handle, 44px);
-}
-@container (width < 420px) {
-  [data-kind='whiteboard'] .widget-head {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) var(--board-handle, 44px) repeat(2, minmax(0, 1fr));
-  }
-}
-@container (width < 405px) {
-  .widget:is([data-kind='timer'], [data-kind='metronome'], [data-kind='tuner']) .widget-head {
-    padding-inline: 0;
-  }
-  .widget-head .inline-controls:has(.choose-buddy) { gap: 0; margin-inline: 0; }
-  .board .widget .widget-head .inline-controls:has(.choose-buddy) .quick {
-    font-size: 12px;
-    padding-inline: 0;
-    appearance: none;
-  }
-  .board .board-area .widget .widget-head .symbol:is(.remove,.maximize,.move) {
-    min-width: 26px;
-    padding-inline: 1px;
-  }
-}
-@container (width < 300px) {
-  .board .board-area .widget[data-kind="tuner"] .widget-head .symbol:is(.remove,.maximize,.move) { min-width: 24px; }
-  .board .widget[data-kind='timer'] .widget-head select:first-child { max-width: 64px; }
-}
+.widget .move[aria-pressed=true] svg { stroke-width: 2; fill: currentColor; }
+.visitor .pet-handle[aria-pressed=true] path:last-child { fill: #ffc63d; }
