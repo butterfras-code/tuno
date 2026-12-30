@@ -1,3 +1,4 @@
+import { biscuits, curlPoint, knead, whip } from './beat.js';
 import classicArt from './Classic.svg' with { type: 'text' };
 import storyArt from './Storybook.svg' with { type: 'text' };
 import { asleep, dress } from './collar.js';
@@ -74,10 +75,15 @@ export function ollie(flat) {
   const poses = Array.from({ length: 6 }, (_, i) => preset(style, i));
   const [neutral, unimpressed, interested, hunting, blink, surprise] = poses;
   const data = { poses: { [style]: neutral }, motion: { channels: [] } };
-  // Use more of the foreground arc on a beat than for a small idle flick.
-  const beatPivots = { ...p, 'Tail-curl-Tip': [315, 436] };
+  // Changing calibration on entry and exit invalidates the rig's cached
+  // tail paths, so an idle flick always starts from the original drawing.
+  const beatPivots = { ...p, beating: true };
+  const kneadPivots = { ...p, kneading: true };
   const head = id('Head'),
     tail = id(flat ? 'Tail' : 'Tail-curl');
+  const curl = flat ? [] : [...tail.querySelectorAll('path')].map(el => [el, el.getAttribute('d')]);
+  const forelegs = ['Far-foreleg', 'Near-foreleg'].map(name =>
+    [...id(name).querySelectorAll('path')].map(el => [el, el.getAttribute('d')]));
   const parts = new Map([
     ['head', head],
     ['tail', tail],
@@ -87,8 +93,22 @@ export function ollie(flat) {
     ['far-haunch', id('Far-haunch')],
     ['contact', id('Ground')],
   ]);
-  function paint(c, clock = false) {
-    const { dx, dy } = render(c, clock && !flat ? beatPivots : p);
+  function paint(c, clock = null) {
+    const pivots = clock?.sides ? kneadPivots : clock && !flat ? beatPivots : p;
+    const { dx, dy, arms } = render(c, pivots);
+    if (clock?.sides) {
+      const { left, right } = biscuits(clock.index, clock.fraction);
+      forelegs.forEach((paths, i) => {
+        const bend = knead(i ? right : left, !!i, false, arms[i].skin);
+        for (const [el, d] of paths) el.setAttribute('d', bend(d));
+      });
+    } else if (clock && !flat) {
+      const { lift, lag } = whip(clock.fraction);
+      for (const [el, d] of curl) {
+        el.setAttribute('d', d.replace(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g,
+          (_, a, b) => curlPoint(+a, +b, lift, lag).join(' ')));
+      }
+    }
     // Match the muzzle's nested translation and head rotation in the authored frame.
     const [x, y] = joint(
       (flat ? 153 : 145) + c.look * 5,
@@ -126,6 +146,11 @@ export function ollie(flat) {
     function draw(now) {
       const still = reduced.matches;
       const active = beat !== null;
+      if (!land) {
+        const bump = active ? accent : 0;
+        id('Bow').setAttribute('transform', `translate(${-6 * bump} ${10 * bump})`);
+        if (!beat?.sides) tail.removeAttribute('transform');
+      }
       const idle =
         still || active || t === 1
           ? neutral
@@ -186,14 +211,23 @@ export function ollie(flat) {
       } else {
         c = { ...c };
         if (active) {
-          const wave = Math.sin(Math.PI * beat.fraction) ** 2;
-          // Both modes land at the bottom on the audio clock. Alternate the
-          // amplitude instead of flipping a foreground tail through planted feet.
-          const lift = wave * (beat.short ? 0.76 : 1);
-          c.tip = (flat ? -10 : -4) + (flat ? 31 : 23) * lift;
-          c.middle = -0.55 + 1.45 * lift;
-          c.curl = lift * 0.38;
-          c.base = -3 + 8 * lift;
+          if (beat.sides) {
+            // Hold the contented slow blink from his happy catch.
+            c.blink = blink.blink;
+            c.whiskers = blink.whiskers;
+            // Tuck the foreground curl clear of his screen-right toes.
+            tail.setAttribute('transform', 'translate(365 0) scale(.63 1) translate(-365 0)');
+          } else if (flat) {
+            const { lift, lag } = whip(beat.fraction);
+            c.tip = -10 + 31 * lift - 15 * lag;
+            c.middle = -0.55 + 1.45 * lift;
+            c.base = -3 + 8 * lift;
+          }
+          c.lean += 2.1 * accent;
+          c.shoulder -= 3.6 * accent;
+          c.lift -= 14 * accent;
+          c.tilt -= 5 * accent;
+          c.pitch += 5 * accent;
         }
         if (!still) {
           const pat = Math.sin(Math.PI * clamp((now - tap) / 300)) ** 2;
@@ -207,7 +241,7 @@ export function ollie(flat) {
       }
       // His neck and chest bend with this tilt, so his head stays on his shoulders.
       if (lean) c = { ...c, tilt: c.tilt + lean };
-      const mouth = paint(c, active);
+      const mouth = paint(c, beat);
       land?.(mouth);
     }
     function tick(now) {
@@ -276,7 +310,7 @@ export function ollie(flat) {
         const was = !!beat;
         beat =
           playing && mode !== 'edges' && !reduced.matches
-            ? { fraction, short: mode === 'sides' && index % 2 }
+            ? { fraction, index, sides: mode === 'sides' }
             : null;
         if ((beat || was) && !document.hidden && visible)
           draw(performance.now());
