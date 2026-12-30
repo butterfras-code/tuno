@@ -131,7 +131,7 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
       window.removeEventListener('blur',reset);
       reset();
       panel?.dispose();
-      bone?.stopPlacing();
+      bone?.dispose();
       node.remove();
     },
   };

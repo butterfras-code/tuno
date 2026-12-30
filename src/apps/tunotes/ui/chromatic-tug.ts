@@ -56,7 +56,7 @@ import {
 import { storedForm } from '../domain/saved-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
 import { customized, EmptyCollection } from '../domain/collection.ts';
-import { encodeInput, practiceInstruments, instrumentAvailability } from '../domain/input.ts';
+import { encodeInput, inputInstruments, instrumentAvailability } from '../domain/input.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 
 const parts = {
@@ -127,9 +127,6 @@ export function chromaticTug(
   };
   dialog.id = answers ? 'solo-tug' : 'multi-tug';
   dialog.setAttribute('aria-label', 'Choose Notes · Chromatic Tug');
-  // Challenge uses note names in place of the Practice-only slide chart.
-  // Keep the draft intact so returning to Practice restores slide positions.
-  const activeMethod = () => draft.method === 'trombone' && !host.canPractice?.() ? 'names' : draft.method;
   const fresh = (): Draft => ({
     source: only?.start ?? startingPreset('vocal-soprano'),
     method: 'movable-do',
@@ -189,7 +186,7 @@ export function chromaticTug(
   string.onchange = () => {
     const focus = string.value || undefined;
     if (!focus) load({ ...draft, focus });
-    else load({ ...draft, focus, source: stringRange(activeMethod(), focus) });
+    else load({ ...draft, focus, source: stringRange(draft.method, focus) });
   };
   for (const id of ['play', 'sing', 'read']) mode.add(new Option(id, id));
   const context = () => parts[mode.value as keyof typeof parts];
@@ -543,7 +540,6 @@ export function chromaticTug(
   setup.node.classList.add('has-tug');
   let published: Draft | undefined;
   let publishedValid = false;
-  let practiceMode: boolean | undefined;
   let syncing = false;
   let selected = setup.selected();
   let lastInput = inputMethod();
@@ -700,17 +696,16 @@ export function chromaticTug(
     // The split control can choose a chart independently of the written part.
     // Keep that explicit choice without suggesting unrelated instruments here.
     if (p && answers && !methods.has(draft.method)) {
-      const chart = practiceInstruments.find(item => item.value === draft.method);
+      const chart = inputInstruments.find(item => item.value === draft.method);
       if (chart && !instrumentAvailability(chart, p).disabled) methods.set(chart.value, chart.label);
     }
-    if (!host.canPractice?.()) methods.delete('trombone');
     if (host.reference) host.reference.hidden = !host.canPractice?.() || kind !== 'sing' || !methods.has('movable-do');
     title.textContent = p?.name ?? source.name;
     title.title = title.textContent;
     const unsupported = !answers && !!p && !fitsStorage(p);
     const refused = p && !unsupported && only?.refuse(p) || '';
-    allowed = !!p && !unsupported && !refused && (!answers || methods.has(activeMethod()));
-    const chart = fingeringFor(activeMethod());
+    allowed = !!p && !unsupported && !refused && (!answers || methods.has(draft.method));
+    const chart = fingeringFor(draft.method);
     string.hidden = !chart?.placements;
     if (chart?.strings) {
       string.replaceChildren(new Option('All strings', ''), ...chart.strings.map(name => new Option(name + ' string', name)));
@@ -718,7 +713,7 @@ export function chromaticTug(
     }
     const outside = !!(p && chart?.placements && draft.focus && p.pool.some(note => !onString(chart, note, draft.focus)));
     if (outside) allowed = false;
-    if (!allowed && activeMethod() === draft.method)
+    if (!allowed)
       methods.set(
         draft.method,
         draft.method === 'movable-do'
@@ -732,7 +727,7 @@ export function chromaticTug(
               : draft.method === 'trombone' ? 'Slide positions' : 'Fingerings',
       );
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
-    method.value = activeMethod();
+    method.value = draft.method;
     message.textContent = !p ? reason : unsupported ? 'This spelling is available in Practice and Challenge only. Undo or choose another key.'
         : refused ? refused
         : outside ? 'Choose notes on the ' + draft.focus + ' string or select All strings.'
@@ -836,16 +831,15 @@ export function chromaticTug(
   // Preview through the existing input control without saving a range. Pointer moves and
   // ResizeObserver redraws must not repeatedly reconfigure the input or chart.
   function publish() {
-    if (drag || (published === draft && publishedValid === allowed && practiceMode === host.canPractice?.())) return;
-    practiceMode = host.canPractice?.();
+    if (drag || (published === draft && publishedValid === allowed)) return;
     published = draft;
     publishedValid = allowed;
     syncing = true;
     try {
       if (answers && current) {
-        answers.setStringFocus(activeMethod(), draft.focus);
+        answers.setStringFocus(draft.method, draft.focus);
         answers.syncPreset(current);
-        if (allowed && inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
+        if (allowed && inputMethod() !== draft.method) answers.applyInput(draft.method);
         lastInput = inputMethod();
       }
       host.preview(current, allowed);
@@ -860,7 +854,7 @@ export function chromaticTug(
       selected = setup.selected();
       if (answers && selected) {
         answers.syncPreset(selected);
-        if (inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
+        if (inputMethod() !== draft.method) answers.applyInput(draft.method);
         lastInput = inputMethod();
       }
       opening = draft;
@@ -894,16 +888,13 @@ export function chromaticTug(
       syncing = true;
       try { answers.syncPreset(p); } finally { syncing = false; }
     }
-    // Challenge temporarily answers by name. Returning from its results
-    // must not erase the slide choice for this same Practice range.
-    const resumeSlide = selected === p && draft.method === 'trombone' && practiceMode === false && inputMethod() === 'names';
     const sameRange = selected === p;
     selected = p;
     lastInput = inputMethod();
     const chart = fingeringFor(lastInput);
     const focus = sameRange && chart?.placements && answers?.stringFocus && p.pool.every(note => onString(chart, note, answers.stringFocus))
       ? answers.stringFocus : undefined;
-    opening = { focus, source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
+    opening = { focus, source: ownSource(p), method: lastInput, signature: setup.showKeySignature() };
     history.length = 0;
     closeGrid();
     load(initial ? { ...opening, source: ownSource(initial.preset), signature: initial.signature } : opening, false);

@@ -2,7 +2,7 @@ import { button, el } from '../../../shared/ui/components.ts';
 import type { Bounds, Point } from '../../../shared/input/hand-geometry.ts';
 import type { PromptToken } from '../../../shared/input/fingering-policy.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
-import { Slide } from '../engine/slide.ts';
+import { Slide, type SlideTiming } from '../engine/slide.ts';
 import { markHandControl } from '../../../shared/input/hand-icon.ts';
 import { fitSlide, positionAt, type Swipe } from '../engine/slide-fit.ts';
 import { slideCodes } from '../domain/fingering.ts';
@@ -45,7 +45,9 @@ function horn() {
 }
 
 export type SlideLayouts = Map<string, Swipe | undefined>;
-export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void, live?: (code: string) => void) {
+/** One placement for every scored activity until the page reloads. */
+export const slideLayouts: SlideLayouts = new Map();
+export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void, live?: (code: string) => void, timing?: SlideTiming) {
   const node = el('div','slide-input'), track = rail(), picture = horn(), label = el('b','','1–7');
   const move = button('Fit my hand', () => place(beforeFit?.() ?? (() => {})));
   markHandControl(move);
@@ -71,19 +73,19 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       track.node.setAttribute('aria-valuenow',String(n));
     }
     label.textContent = n ? ordinal(n) : '1–7';
-  });
+  }, timing);
   if (live) input.reset();
   let contact: number | undefined, anchor: Point | undefined;
   let bounds: Bounds | undefined, fit: ReturnType<typeof fitSlide> | undefined;
   let invalidate: (() => void) | undefined;
-  let dialog: HTMLDialogElement | undefined;
+  let dialog: HTMLDialogElement | undefined, resumeHost: (() => void) | undefined;
   let stopResize: (() => void) | undefined;
   const orientation = () => innerWidth > innerHeight ? 'wide' : 'tall';
   function reset() {
     if (contact !== undefined && track.node.hasPointerCapture(contact)) track.node.releasePointerCapture(contact);
     contact = anchor = undefined; input.reset();
   }
-  function follow(e: PointerEvent) {
+  function follow(e: PointerEvent, fresh = false) {
     if (contact !== e.pointerId || !fit) return;
     const x = e.clientX, y = e.clientY;
     const n = positionAt(fit,x,y,input.position);
@@ -91,14 +93,14 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     // Slow travel through a stop must settle too. Ignore small finger tremors.
     const moving = !anchor || Math.hypot(x-anchor[0],y-anchor[1]) > 5;
     if (moving || input.position !== n) anchor = [x,y];
-    input.select(n,moving);
+    input.select(n,moving,fresh);
   }
   track.node.onpointerdown = e => {
     if ((!live && !e.isPrimary) || e.button !== 0 || contact !== undefined || dialog || !fit) return;
     e.preventDefault(); input.reset(); contact = e.pointerId;
-    track.node.setPointerCapture(contact); follow(e);
+    track.node.setPointerCapture(contact); follow(e,true);
   };
-  track.node.onpointermove = follow;
+  track.node.onpointermove = e => follow(e);
   track.node.onpointerup = track.node.onpointercancel = track.node.onlostpointercapture = e => {
     if (e.pointerId === contact) reset();
   };
@@ -126,11 +128,14 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
   }
   function stopPlacing() {
     stopResize?.(); stopResize = undefined;
-    dialog?.close(); dialog?.remove(); dialog = undefined;
+    dialog?.close(); dialog?.remove(); dialog = resumeHost = undefined;
   }
+  // Runs before the activity's own pause, so what it pauses is the activity as the student left it.
+  const classPause = () => { const resume = resumeHost; stopPlacing(); resume?.(); };
+  window.addEventListener('class-pause',classPause,true);
   function place(resume: () => void) {
     if (dialog) return;
-    reset();
+    reset(); resumeHost = resume;
     const sheet = dialog = el('dialog','slide-place');
     sheet.setAttribute('aria-label','Place your slide');
     const preview = rail(), box = el('div','slide-invite');
@@ -182,6 +187,8 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
   }
   return {
     fit() { place(() => {}); },
+    dispose() { reset(); stopPlacing(); window.removeEventListener('class-pause',classPause,true); },
+    get attackStart() { return input.attackStart; },
     node, dock, reset, stopPlacing, update:input.update.bind(input),
     focus: () => track.node.focus({ preventScroll:true }),
     placeFirst(resume: () => void) {

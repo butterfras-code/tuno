@@ -5,7 +5,7 @@ import { pitchedEvent, quarterBeats, validateAuto } from './auto-every.ts';
 import type { AutoSettings } from './auto-every.ts';
 import { validFingering, canonicalFingering } from '../../../shared/input/fingering-code.ts';
 import type { OpenHand } from '../../../shared/input/fingering-policy.ts';
-import { acceptsNote, fingeringFor, slideRestriction, validInstrumentFingering } from '../domain/fingering.ts';
+import { acceptsNote, fingeringFor, validInstrumentFingering } from '../domain/fingering.ts';
 import type { FingeringConfiguration, NoteAnswer } from '../domain/fingering.ts';
 import { ALGORITHM_VERSION, activePool, initialAdaptive, learn, observe, selectAdaptive } from './adaptive.ts';
 import type { CanAnswer, Learning, NoteHistory, AdaptiveState } from './adaptive.ts';
@@ -198,10 +198,6 @@ export class Practice {
     this.activity = options.activity ?? 'practice'; this.adaptive = options.adaptive ?? false; this.random = random; this.learning = initialAdaptive(options.notes,options.learning);
     this.continueAfter = options.continueAfter ?? (selfPaced ? 'click' : 'delay');
     this.preset = preset; this.selfPaced = this.continueAfter === 'click'; this.clock = clock; this.origin = clock();
-    if (this.inputFingering()?.instrument === 'trombone') {
-      const reason = slideRestriction(preset.pool);
-      if (reason) throw new Error(reason);
-    }
     const problem = sequenceProblem(preset.pool, this.input);
     if (problem) throw Error(problem);
     this.bag = new ShuffledBag(preset.pool, random); this.pitch = this.nextPitch();

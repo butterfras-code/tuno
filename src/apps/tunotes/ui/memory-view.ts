@@ -15,7 +15,7 @@ import { animatedUno } from './notes-uno.ts';
 import { parseFingering } from '../../../shared/input/fingering-code.ts';
 import { chromatic, pitchLabel, soundLabel, spelling, type SpelledPitch } from '../domain/notation.ts';
 import { selectedPitches, playablePreset, clefForPitch, instruments } from '../domain/presets.ts';
-import { acceptsFingering, isPartialFingering, type NoteAnswer } from '../domain/fingering.ts';
+import { acceptsFingering, isPartialFingering, slideCodes, type NoteAnswer } from '../domain/fingering.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { NoteMemory, memoryTiming } from '../engine/memory.ts';
 import {
@@ -216,6 +216,7 @@ export function memoryView(store: NotesStore, assigned?: MemorySettings) {
     }
     if (answer.kind === 'solfege') return answer.syllable;
     if (entry.inputFingering?.placements) return answer.code.replace(':', ' string · ').replace('@', ' in ') + (answer.code.includes('@') ? ' position' : '');
+    if (answer.instrument === 'trombone') return 'position ' + (slideCodes.indexOf(answer.code) + 1);
     const held = parseFingering(answer.code);
     const labels = entry.inputFingering?.fingers.filter(f => held.fingers[f.position].length).map(f => f.label) ?? [];
     return labels.length ? 'fingering ' + labels.join(' + ') : 'open fingering';

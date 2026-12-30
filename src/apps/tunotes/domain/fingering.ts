@@ -84,8 +84,13 @@ export const trumpetFingering: FingeringConfiguration = {
 // One mutually exclusive right-hand control, never a valve combination or Open.
 // Bass-clef concert pitches. Primary first. See docs/validation/trombone.md.
 export const slideCodes = Array.from({ length: 7 }, (_, i) => `00000|0${i+1}000`);
+// E2–B♭4 on a straight tenor. Every pitch follows from the harmonic series: partials 2–9, one semitone per position.
 const slideChart: Record<number, number[]> = {
-  46: [1], 48: [6], 50: [4], 51: [3], 53: [1,6], 55: [4], 57: [2,6], 58: [1,5],
+  40: [7], 41: [6], 42: [5], 43: [4], 44: [3], 45: [2], 46: [1],
+  47: [7], 48: [6], 49: [5], 50: [4], 51: [3], 52: [2,7], 53: [1,6],
+  54: [5], 55: [4], 56: [3,7], 57: [2,6], 58: [1,5],
+  59: [4,7], 60: [3,6], 61: [2,5], 62: [1,4], 63: [3,6], 64: [2,5,7], 65: [1,4,6],
+  66: [5,3], 67: [4,2], 68: [3,5], 69: [2,4], 70: [1,3],
 };
 export const tromboneFingering: FingeringConfiguration = {
   instrument: 'trombone', fingers: [],
@@ -96,9 +101,7 @@ export function primarySlide(pitch: SpelledPitch) {
   return slideChart[chromatic(pitch)]?.[0];
 }
 export function slideRestriction(pool: readonly SpelledPitch[]) {
-  const positions = new Set(pool.map(primarySlide));
-  if (positions.has(undefined)) return 'Use notes from the B♭ scale, B♭2–B♭3.';
-  return sequenceProblem(pool, { chart: tromboneFingering }) ? 'Choose two different notes with no slide position in common.' : '';
+  return pool.some(pitch => !primarySlide(pitch)) ? 'Use notes from E2 to B♭4.' : sequenceProblem(pool, { chart: tromboneFingering });
 }
 
 export function fingeringFor(instrument?: string, valves: 3 | 4 = 3) {

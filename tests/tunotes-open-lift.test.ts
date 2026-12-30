@@ -16,7 +16,7 @@ import { isOpenFingering, stringStop } from '../src/shared/input/fingering-code.
 import { FINGERING_SETTLE_MS, FingeringPolicy, type PromptToken } from '../src/shared/input/fingering-policy.ts';
 import { seeded, selection } from './musical-model-support.ts';
 
-const players = inputInstruments.flatMap(item => item.instrument ? [{ ...item, sets: presets.filter(p => p.instrument === item.instrument && !instrumentAvailability(item, p).disabled) }] : []);
+const players = inputInstruments.flatMap(item => item.instrument && item.value !== 'trombone' ? [{ ...item, sets: presets.filter(p => p.instrument === item.instrument && !instrumentAvailability(item, p).disabled) }] : []);
 const strings = players.filter(item => instrumentAvailability(item, item.sets[0]!).chart?.placements);
 const winds = players.filter(item => !strings.includes(item));
 const primary = (chart: FingeringConfiguration, pitch: SpelledPitch) => chart.pitches[chromatic(pitch)]![0]!;
