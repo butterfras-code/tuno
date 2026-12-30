@@ -171,6 +171,20 @@ html body .dock .suite-footer > #offline-status {
     padding-inline: 4px;
   }
 }
+/* A phone on its side has one line for everything. The six main tools come first, so the gaps give way. */
+@container board (700px <= width < 840px) and (height <= 640px) {
+  .dock {
+    gap: 2px;
+  }
+  .dock > :is(.b-row, .tools) {
+    padding: 3px;
+  }
+  .dock[data-labels='none'] > .tools > .symbol,
+  .dock[data-labels='none'] > .b-row > [aria-label='Board menu'] {
+    min-width: 44px;
+    padding-inline: 4px;
+  }
+}
 /* A narrow page: tools on the first line, everything else on the second. */
 @container board ((width < 700px) and (height > 500px)) or (width < 480px) {
   .dock {
@@ -210,8 +224,8 @@ html body .dock .suite-footer > #offline-status {
     padding-inline: 2px;
   }
 }
-/* The smallest phones have room for the microphone button only while these two step aside. */
-@container board (width < 420px) {
+/* The smallest phones, upright or on their side, have room for the microphone button only while these two step aside. */
+@container board (width < 420px) or ((700px <= width < 780px) and (height <= 640px)) {
   .dock:has(.mic-active:not([hidden])) :is(.cheer-sound, .foot-more) {
     display: none;
   }

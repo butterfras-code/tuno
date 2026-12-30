@@ -14,7 +14,8 @@ export function dockFoot(dock: HTMLElement, mute: HTMLElement, status: HTMLEleme
   const dots = sym('More: appearance, accessibility and help', 'more', undefined, 'More');
   dots.classList.add('foot-more');
   node.append(mute, dots, footer);
-  const small = () => dots.offsetWidth > 0;
+  // Ask the layout, not the button, which steps aside for the microphone on the smallest phones.
+  const small = () => getComputedStyle(footer).display === 'contents';
   function fit() {
     if (!dock.offsetWidth) return;
     if (!small()) {
