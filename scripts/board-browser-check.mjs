@@ -65,10 +65,14 @@ try {
   await shot(p, 'empty');
   if (!community) {
     await click(p, 'Board menu');
-    for (const id of ['Trooper', 'Daisy', 'Ollie']) await p.getByRole('checkbox', { name: id, exact: true }).check();
+    for (const id of ['Trooper', 'Daisy', 'Ollie', 'Squirrels']) await p.getByRole('checkbox', { name: id, exact: true }).check();
     await p.keyboard.press('Escape');
-    for (const id of ['Trooper', 'Daisy'])
+    for (const id of ['Trooper', 'Daisy', 'Squirrels'])
       assert.equal(await button(p, id).locator('.uno').getAttribute('data-pose'), 'idle', id + ' is alive on arrival');
+    const pair = button(p, 'Squirrels');
+    assert.equal(await pair.locator('[data-squirrel]').count(), 2);
+    await pair.tap();
+    await pair.locator('svg[data-pair-act=highFive] .treat').waitFor();
     await button(p, 'Percy').tap();
     await p.waitForTimeout(780);
     await shot(p, 'friends');
@@ -86,10 +90,15 @@ try {
     await p.waitForTimeout(500);
     assert.equal(await eyelid(), '1', 'he does not mind the pointer');
     await p.mouse.down();
-    for (let i = 0; i < 24; i++) await p.mouse.move(x + 8 * Math.sin(i), y + 2 * Math.cos(i), { steps: 3 });
-    // His eyes close under a hand. They open again soon after it stops moving, so look for the moment.
-    await p.waitForFunction((n) => n.getAttribute('opacity') === '0',
-      await trooper.locator('[id$="-catchlight-near"]').first().elementHandle(), { timeout: 3000 });
+    // A full yard can take longer to draw than the gesture lasts. Observe while
+    // the hand is moving, before Trooper opens his eyes again.
+    const eye = await trooper.locator('[id$="-catchlight-near"]').first().elementHandle();
+    await Promise.all([
+      p.waitForFunction((n) => n.getAttribute('opacity') === '0', eye, { timeout: 3000 }),
+      (async () => {
+        for (let i = 0; i < 24; i++) await p.mouse.move(x + 8 * Math.sin(i), y + 2 * Math.cos(i), { steps: 3 });
+      })(),
+    ]);
     await shot(p, 'petting');
     await p.mouse.up();
     await p.waitForTimeout(100);

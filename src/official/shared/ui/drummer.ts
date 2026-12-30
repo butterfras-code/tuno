@@ -6,23 +6,15 @@ import drum from '../../assets/character/classic/drum.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
 import { getTheme, subscribeTheme } from '../../../shared/theme/state.ts';
 import { drumming } from './uno/story/drumming.js';
+import { snare, stick } from './snare.ts';
+export { repeat, ink } from './snare.ts';
+import { classicDrummer } from './squirrel-roles.ts';
 import { drummers } from './storybook/drummers.ts';
 
 // The launcher and Uno234 share a 320 × 204 drawing stage.
 export function dog(source:string,x:number,y:number,width:number,height:number){
   return source.replace(/ (width|height)="[^"]+"/g,'').replace('<svg ',`<svg x="${x}" y="${y}" width="${width}" height="${height}" `);
 }
-export const repeat=(length:number,fn:(i:number)=>string)=>Array.from({length},(_,i)=>fn(i)).join('');
-export const ink='#342528';
-const snare=`<g transform="translate(160 156) rotate(-3)" stroke="${ink}" stroke-width="3">
- <path d="M-61-25V29C-54 53 56 53 61 29V-25Z" fill="#a32b27"/>
- <path d="M-45-12V30Q-11 45 32 34V-8Z" stroke="none" fill="#e84e37"/>
- <path d="M-61 21C-47 44 53 43 61 21V30C48 54-46 55-61 30Z" fill="#ffbc51"/>
- ${repeat(5,i=>`<path d="M${i*26-52} ${-13+Math.sin(i*Math.PI/4)*10}v38" stroke-width="7"/><path d="M${i*26-52} ${-13+Math.sin(i*Math.PI/4)*10}v38" stroke="#ffe7a0"/>`)}
- <path d="M-61-26C-56 1 54 1 61-26V-15C56 11-56 11-61-15Z" fill="#ffb341"/>
- <ellipse cy="-25" rx="61" ry="20" fill="#f7dbb1"/>
- <ellipse class="drumhead" cy="-26" rx="54" ry="15" fill="#fff7dc" stroke="#b98460" stroke-width="2"/>
-</g>`;
 const paw=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y}) rotate(${angle})" stroke="#170f15" stroke-width="2.5">
  <path fill="url(#coat)" d="M-16-6Q-17-18-1-17Q16-17 17-3C22 9 14 14 9 13Q3 19-5 15Q-15 16-17 7Z"/>
  <path fill="#53464a" stroke="none" d="M-14 2Q-17-16 1-15L10-11Q-7-12-14 2"/>
@@ -32,12 +24,8 @@ const arms=`<g stroke="#170f15" stroke-width="3">
  <path fill="url(#coat)" d="M129 94Q106 85 83 120Q80 146 117 140L137 123M192 94Q216 84 238 120Q244 146 203 140L184 120"/>
  <path fill="#53464a" stroke="none" d="M93 110Q110 91 123 95L108 104L113 103L91 118M201 95Q218 91 231 114L213 103Z"/>
 </g>`;
-const beat=(x:number,y:number,angle:number)=>`<g transform="translate(${x} ${y}) rotate(${angle})" stroke="${ink}" stroke-width="2">
- <g class="shaft"><path fill="#ffcb75" d="M-22-4L60-2V2L-22 5Q-26 0-22-4"/>
- <ellipse cx="63" rx="6" ry="5" fill="#ffdf96"/></g>
-</g>`;
 // The row of toes follows the shaft as the wrist turns.
-const grip=(x:number,y:number,angle:number)=>beat(x,y,angle)+paw(x,y,angle);
+const grip=(x:number,y:number,angle:number)=>stick(x,y,angle)+paw(x,y,angle);
 // Arms, sticks and snare for the other Storybook buddies. Uno and Trooper bring their own.
 const coat = `<defs><linearGradient id="coat" x2=".4" y2="1"><stop stop-color="#3c373c"/><stop offset=".56" stop-color="#262228"/><stop offset="1" stop-color="#211c1c"/></linearGradient></defs>`;
 const drawingAt = (left:number, right:number)=>`${coat}${arms}${snare}
@@ -91,12 +79,12 @@ export function createDrummer() {
     replacement?.remove();
     for (const [node,color] of paints) node.setAttribute('fill',color);
     paints.clear();
-    const drawn=flat ? undefined : drummers[id];
+    const drawn=flat ? (id==='Squirrels' ? classicDrummer : undefined) : drummers[id];
     friends.classList.toggle('drum-friends',id==='Uno' || !!drawn);
     own?.dispose();own=undefined;
     if(drawn){own=drumming(drawn);holder.append(own.root)}
     for(const part of seated)part.style.display=id==='Uno'?'':'none';
-    if(id==='Uno' || drawn)return;
+    if(id==='Uno' || id==='Squirrels' || drawn)return;
     const {root,parts}=id==='Trooper' || id==='Daisy' ? buddyDrawing(id,true) : buddyDrawing(id,flat);
     for(const key of ['tail','haunches','forelegs','raised-paws','near-haunch','far-haunch','leg-left','leg-right','paw-left','paw-right','contact'])
       parts.get(key)?.remove();

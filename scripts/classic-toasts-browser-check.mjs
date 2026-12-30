@@ -1,4 +1,4 @@
-// The five Classic super toasts on the real board, with a controlled clock: whole on every screen, in from beyond the edge,
+// The six Classic super toasts on the real board, with a controlled clock: whole on every screen, in from beyond the edge,
 // one message at the right moment, nothing left running after an early exit, and one picture with reduced motion.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -15,13 +15,14 @@ const host = await hostBuild();
 const browser = await { chromium, firefox }[engine].launch();
 const errors = [];
 const stage = '.celebration';
-const names = ['uno', 'percy', 'trooper', 'daisy', 'ollie'];
+const names = ['uno', 'percy', 'trooper', 'daisy', 'ollie', 'squirrels'];
 /** Moments worth a look, and when each is over: its length and a short hold. */
 const films = {
   uno: { at: [250, 700, 2300, 5400], end: 9300 },
   percy: { at: [400, 1900, 4350, 6500], end: 7500 },
   trooper: { at: [400, 2700, 4980, 7300], end: 8300 },
   daisy: { at: [700, 1250, 3900, 7900], end: 8500 },
+  squirrels: { at: [300, 1750, 2300, 2620, 4300], end: 6300 },
   ollie: { at: [400, 3300, 4360, 5600, 7200], end: 9700, reveal: 8520 },
 };
 
@@ -48,10 +49,19 @@ const leave = async (page) => {
   await page.keyboard.press('Escape');
   await page.locator(stage).waitFor({ state: 'detached' });
 };
-const read = (page) =>
-  page.evaluate(() => {
+const read = (page, elapsed) =>
+  page.evaluate((ms) => {
     const at = (node) => { const { left, top, right, bottom, width } = node.getBoundingClientRect(); return { left, top, right, bottom, width }; };
     const node = document.querySelector('.celebration'), title = node.querySelector('h2'), svg = node.querySelector('.wide-act > svg');
+    // Playwright's clock advances the actors, but CSS runs on the document timeline.
+    // Measure the same instant in both. A just-started scale-in can pull a flying biscuit on screen.
+    if (ms !== undefined) {
+      for (const animation of node.getAnimations({ subtree: true })) {
+        if (animation.animationName !== 'pop') continue;
+        animation.pause();
+        animation.currentTime = ms;
+      }
+    }
     const flight = svg.querySelector('[id$="-flight"]');
     return {
       message: getComputedStyle(title).visibility, title: at(title), act: at(svg.parentElement), width: innerWidth, height: innerHeight,
@@ -60,7 +70,7 @@ const read = (page) =>
       // What is drawn of the runner, wherever she is.
       runner: svg.dataset.drawing === 'classic/daisy/run' ? at([...svg.children].find((n) => n.tagName === 'g')) : null,
     };
-  });
+  }, elapsed);
 
 try {
   if (community) console.log('The community edition has no Classic buddies. Skipped.');
@@ -70,17 +80,17 @@ try {
     const each = async (profile) => {
       const page = await open(profile);
       const seen = new Set();
-      // Super deals everyone once a round, so five presses meet all five.
-      for (let turn = 0; turn < 12 && seen.size < 5; turn++) {
+      // Super deals everyone once a round.
+      for (let turn = 0; turn < names.length; turn++) {
         const name = await press(page);
-        if (seen.has(name)) { await leave(page); continue; }
+        assert.ok(names.includes(name) && !seen.has(name), `unexpected or repeated performer ${name}`);
         seen.add(name);
         const film = films[name];
         let last = 0;
         for (const ms of profile.whole ? film.at : film.at.slice(0, 3)) {
           await page.clock.runFor(ms - last);
           last = ms;
-          const now = await read(page), { act, title, width, height } = now, where = `${profile.id} ${name} at ${ms}`;
+          const now = await read(page, ms), { act, title, width, height } = now, where = `${profile.id} ${name} at ${ms}`;
           assert.equal(now.message, film.reveal ? 'hidden' : 'visible', `${where}: the message`);
           assert.equal(new Set(now.ids).size, now.ids.length, `${where}: every id is used once`);
           assert.ok(act.left >= -1 && act.right <= width + 1 && act.top >= -1 && act.bottom <= height + 1, `${where}: fits ${JSON.stringify(act)}`);
@@ -101,14 +111,14 @@ try {
         await page.clock.runFor(film.end + 100 - last);
         await page.locator(stage).waitFor({ state: 'detached' });
       }
-      assert.equal(seen.size, 5, `${profile.id}: everyone had a turn`);
+      assert.equal(seen.size, names.length, `${profile.id}: everyone had a turn`);
       await page.context().close();
     };
     await Promise.all(Array.from({ length: 6 }, async () => { while (profiles.length) await each(profiles.shift()); }));
 
     // Leaving in the middle ends it. The next one starts from its own beginning, without the first one's message.
     const page = await open(primaryViewports[1]);
-    for (let turn = 0; turn < 5; turn++) {
+    for (let turn = 0; turn < names.length; turn++) {
       await press(page);
       await page.clock.runFor(3000);
       await leave(page);
@@ -118,7 +128,7 @@ try {
     await page.context().close();
 
     const still = await open(primaryViewports[0], 'reduce');
-    for (let turn = 0; turn < 5; turn++) {
+    for (let turn = 0; turn < names.length; turn++) {
       const name = await press(still);
       await still.clock.runFor(400);
       assert.equal((await read(still)).message, 'visible', 'reduced motion has nothing to wait for');

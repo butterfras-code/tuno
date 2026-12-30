@@ -300,7 +300,7 @@ try {
   await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(...rest.shift()); }));
   console.log('Words measured from the house passed');
   for (const theme of ['sunny', 'classic']) await joined(theme);
-  for (const [buddy, motion] of [['Uno', 'no-preference'], ['Uno', 'reduce'], ['Ollie', 'no-preference']]) await nose(buddy, motion);
+  for (const [buddy, motion] of [['Uno', 'no-preference'], ['Uno', 'reduce'], ['Ollie', 'no-preference'], ['Squirrels', 'no-preference'], ['Squirrels', 'reduce']]) await nose(buddy, motion);
 } finally {
   await browser.close();
   await host.close();

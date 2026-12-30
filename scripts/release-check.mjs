@@ -16,7 +16,7 @@ const archive = manifestRelease.dirty ? '/source.zip' : `/source-${manifestRelea
 const source = community ? archive : `https://github.com/butterfras-code/tuno/tree/${manifestRelease.revision}`;
 if (community) {
   const files = unzipSync(await readFile(new URL('hosted' + source, dist)));
-  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'src/watch/index.html', 'src/watch/turns.ts', 'src/watch/frame/frame.ts', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
+  for (const file of ['LICENSE.txt', 'scripts/build.mjs', 'scripts/chromatic-tug-switch.mjs', 'src/watch/index.html', 'src/watch/turns.ts', 'src/watch/frame/frame.ts', 'src/shared/brand/community/install.svg', 'classroom/worker.js']) {
     assert.ok(files[file], `Missing community source: ${file}`);
   }
   const declarations = communityDeclarations();

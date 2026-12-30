@@ -1,6 +1,6 @@
 import { elsewhere, isVersion2, openSaved } from '../domain/saved-range.ts';
 import { recentRanges } from '../persistence/class-range.ts';
-import { buddyName } from '../../../shared/theme/buddy.ts';
+import { buddyForm, buddyName } from '../../../shared/theme/buddy.ts';
 import { ensembleIcons, instrumentIcon, voiceIcon } from './catalog-icons.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { control, titleCase } from './preset-picker.ts';
@@ -111,7 +111,8 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
   presetPanel.append(notation,presetChoices,emptyPresets,unreadPresets);
   const adaptivePanel = el('div','range-picker-panel');
   const pendingName = el('p','range-picker-selected-preset');
-  const adaptiveDescription = el('p','muted',`${buddyName()} adds notes when you’re ready and gives extra practice on notes you miss.`);
+  const explanation = () => `${buddyName()} ${buddyForm('adds', 'add')} notes when you’re ready and ${buddyForm('gives', 'give')} extra practice on notes you miss.`;
+  const adaptiveDescription = el('p','muted',explanation());
   const adaptiveChoices = el('div','range-picker-choices range-picker-adaptive');
   for (const [enabled,label] of [[true,`Yes, let ${buddyName()} help`],[false,'Keep this range']] as const) {
     const choice = control(label,() => {
@@ -247,7 +248,7 @@ export function rangePicker(idPrefix: string, selectPreset: (id: string, adaptiv
     dialog.dataset.screen = screen;
     for (const [name,panel] of Object.entries(panels)) panel.hidden = name !== screen;
     if (screen==='Adaptive') {
-      adaptiveDescription.textContent = `${buddyName()} adds notes when you’re ready and gives extra practice on notes you miss.`;
+      adaptiveDescription.textContent = explanation();
       adaptiveChoices.firstElementChild!.textContent = `Yes, let ${buddyName()} help`;
     }
     const stepTitle = {home:'Select range',Clef:'Choose a clef',Instrument:'Choose an instrument',Vocal:'Choose a voice',Custom:'Custom range',Presets:myPresets ? 'My Presets' : `${selectedInstrument?.name ?? titleCase(selectedClef)} presets`,Adaptive:`Let ${buddyName()} add new notes?`,Players:'Copy from player'}[screen];

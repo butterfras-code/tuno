@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steph &amp; Carl · tUno Character Workshop</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="./panel.css">
+  <script type="module" src="./panel.js"></script>
+</head>
+<body>
+  <header>
+    <div class="identity">
+      <svg viewBox="0 0 76 80" aria-hidden="true" class="acorn">
+        <g stroke="#3b3829" stroke-linejoin="round">
+          <path d="M41 32Q36 15 43 7L49 10Q41 20 49 29Z" stroke-width="3" fill="#ac6835"/>
+          <path d="M43 20Q47 2 72 6Q67 27 43 20Z" fill="#8dab4a" stroke-width="2.7"/>
+          <path d="M44 19Q55 15 61 11" fill="none" stroke-width="2"/>
+          <path d="M14 30C3 49 10 62 17 68L20 75L27 72Q53 74 58 44Z" fill="#c46b32" stroke-width="3.5"/>
+          <path d="M17 35Q6 60 26 65Q47 61 48 45Z" fill="#efa34c" stroke="none"/>
+          <path d="M18 42Q15 49 18 54" fill="none" stroke="#ffe5a0" stroke-width="5" stroke-linecap="round"/>
+          <path d="M7 36C7 15 26 12 43 19S72 39 60 54Q57 56 50 51Q31 35 7 36Z" fill="#79482d" stroke-width="3.5"/>
+          <path d="M10 30Q23 9 50 27Q23 21 10 34" stroke="none" fill="#c68245"/>
+          <path d="M24 29L29 26M34 33L39 30M44 38L49 35M55 44L59 41" stroke="#ebb367" stroke-width="3.4" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <div><p>tUno · Character Workshop</p><h1>Steph <em>&amp;</em> Carl</h1></div>
+    </div>
+    <div class="switches">
+      <div class="seg" role="group" aria-label="Drawing style">
+        <button data-family="storybook" aria-pressed="true">Storybook</button>
+        <button data-family="classic" aria-pressed="false">Classic</button>
+      </div>
+      <button id="dark" class="icon" data-icon="moon" aria-label="Dark surroundings" aria-pressed="false" title="Dark surroundings"></button>
+    </div>
+    <a id="try" class="try" href="/tune/" aria-label="Use in Tune" title="Save Squirrels as your practice buddy and open Tune">Use in Tune <span data-icon="open"></span></a>
+  </header>
+  <main>
+    <section class="screen" aria-label="Character stage">
+      <div class="theater">
+        <div id="stage">
+          <div id="frame" class="art-board">
+            <div id="pinned" hidden></div>
+            <div id="performers" role="img" aria-label="Steph and Carl"></div>
+          </div>
+          <div id="gallery" hidden></div>
+          <div id="meter" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <button id="exit" hidden>Back to Workshop</button>
+        </div>
+        <div id="gallery-note" hidden></div>
+        <div id="transport" class="transport">
+          <button id="play" data-icon="pause" class="icon" aria-label="Pause" title="Play or pause (Space)"></button>
+          <button id="replay" data-icon="replay" class="icon" aria-label="Replay" title="Replay (R)"></button>
+          <input type="range" min="0" max="1" step="1" value="0" id="time" aria-label="Animation time">
+          <span id="timecode">0.00 s</span>
+          <div class="steps">
+            <button id="prev" data-icon="prev" class="icon" aria-label="Previous frame" title="Previous frame (Left arrow)"></button>
+            <button id="next" data-icon="next" class="icon" aria-label="Next frame" title="Next frame (Right arrow)"></button>
+          </div>
+          <select id="rate" aria-label="Playback speed">
+            <option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option><option value=".125">⅛×</option>
+          </select>
+        </div>
+      </div>
+      <div class="tools" role="group" aria-label="Inspect this drawing">
+        <button id="joints" data-icon="joints" aria-pressed="false">Anatomy</button>
+        <button id="ink" data-icon="ink" aria-pressed="false">Line art</button>
+        <button id="pin" data-icon="pin" aria-pressed="false" title="Hold this frame on the left for comparison">Pin frame</button>
+        <button id="calm" data-icon="calm" aria-pressed="false">Less motion</button>
+        <button id="feedback" data-icon="feedback" aria-haspopup="dialog" title="Pause, write notes and mark up this view">Notes</button>
+      </div>
+      <div class="scene-note"><strong id="caption"></strong><span id="note"></span></div>
+    </section>
+    <section class="controls" aria-label="Direct the scene">
+      <nav aria-label="Workshop">
+        <button data-page="acts" data-icon="clap" aria-pressed="true">Acting</button>
+        <button data-page="practice" data-icon="note" aria-pressed="false">Practice</button>
+        <button data-page="radio" data-icon="mic" aria-pressed="false">On air</button>
+        <button data-page="cast" data-icon="cast" aria-pressed="false">Cast</button>
+      </nav>
+      <div class="sheet">
+        <div id="players" class="seg" role="group" aria-label="Performers">
+          <button data-who="pair" aria-pressed="true">Together</button>
+          <button data-who="steph" aria-pressed="false">Steph</button>
+          <button data-who="carl" aria-pressed="false">Carl</button>
+        </div>
+        <div id="acts">
+          <div class="features">
+            <button data-act="chestBump" class="gold" data-icon="burst">Chest bump</button>
+            <button data-act="highFive" data-icon="hands">High five</button>
+          </div>
+          <h2>Moods &amp; mischief</h2>
+          <div class="choices" id="moods"></div>
+          <h2>Model views</h2>
+          <div class="choices" id="angles"></div>
+        </div>
+        <div id="practice" hidden>
+          <h2>Tuner</h2>
+          <div class="setting">
+            <label for="pitch">Pitch</label>
+            <output id="offset" for="pitch"></output>
+          </div>
+          <input type="range" id="pitch" min="-50" max="50" value="0" step="1">
+          <div class="presets">
+            <button data-cents="-40">Flat</button>
+            <button data-cents="0">Center</button>
+            <button data-cents="40">Sharp</button>
+          </div>
+          <div class="features"><button data-act="listen">Listen</button><button data-act="sustain" class="gold">Hold in tune</button></div>
+          <h2>Metronome</h2>
+          <div class="setting"><label for="tempo">Tempo</label><output for="tempo" id="bpm"></output></div>
+          <input id="tempo" type="range" value="96">
+          <div class="choices">
+            <button data-act="beat">Keep time</button>
+            <button id="down">Downbeat</button>
+            <button data-act="tap">Tap</button>
+          </div>
+          <div class="seg" id="patterns" role="group" aria-label="Beat motion">
+            <button data-pattern="bounce">Sway</button>
+            <button data-pattern="sides">Patty-cake</button>
+          </div>
+          <h2>Celebrations</h2>
+          <div class="features">
+            <button id="standard" data-icon="hands">Standard toast</button>
+            <button id="super" data-icon="burst">Super-toast</button>
+            <button data-act="superReplay" data-icon="replay">Review Super frame by frame</button>
+          </div>
+          <h2>On the job</h2>
+          <div class="features">
+            <button data-act="drum">Uno234</button>
+            <button data-act="crew">Rhythm Craft</button>
+          </div>
+          <div class="real"><a id="toTune" href="/tune/">Use in Tune ↗</a><a id="toTempo" href="/tempo/">Use in UnoMet ↗</a></div>
+          <p class="hint">These controls are silent. Opening a practice tool saves Squirrels as your buddy.</p>
+        </div>
+        <div id="radio" hidden>
+          <h2 class="show-title">Down with Dogs</h2>
+          <p class="hint">Live from the oak tree. Choose who’s up next.</p>
+          <div class="programs" id="programs"></div>
+          <div class="features">
+            <button id="listen-again" data-icon="replay">Replay intro</button>
+            <button id="phones" aria-pressed="true" data-icon="phones">Headsets</button>
+          </div>
+          <button id="handoff" class="gold wide"></button>
+          <p class="hint" id="destination-note"></p>
+        </div>
+        <div id="cast" hidden>
+          <h2>All six buddies</h2>
+          <div class="programs">
+            <button data-gallery="lineup">The lineup</button>
+            <button data-gallery="portraits">Picker portraits</button>
+            <button data-gallery="sizes">Actual sizes</button>
+            <button data-gallery="styles">Both styles</button>
+            <button data-gallery="studies" hidden>Early studies</button>
+            <button data-gallery="model">Turnaround</button>
+          </div>
+          <h2>Inspect a drawing</h2>
+          <div class="choices">
+            <button data-crop="full">Full body</button>
+            <button data-crop="portrait">Portrait</button>
+            <button data-crop="icon">Icon</button>
+          </div>
+          <p class="hint">Pin one frame, then change the pose, performer or drawing style to compare them.</p>
+        </div>
+        <button id="save" class="wide" data-icon="save">Save editable SVG</button>
+      </div>
+    </section>
+  </main>
+  <div id="notice" role="status" class="sr"></div>
+</body>
+</html>

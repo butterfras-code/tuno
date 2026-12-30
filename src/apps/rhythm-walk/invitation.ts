@@ -1,5 +1,5 @@
 import { actionButton, el } from '../../shared/ui/components.ts';
-import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
+import { buddyForm, buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
 import type { PlayStyle } from './play-policy.ts';
 import { successfulTake } from './results.ts';
@@ -32,8 +32,8 @@ export class InvitationPolicy {
 }
 
 const copy = {
-  tap: { title: (name: string) => `${name} wants to hear it!`, detail: 'Tap the same rhythm you just counted.', action: 'Now tap it!' },
-  hold: { title: (name: string) => `${name} wants to hear it again!`, detail: 'This time, hold each note for its full length.', action: 'Try Tap + Hold' },
+  tap: { title: (name: string) => `${name} ${buddyForm('wants', 'want')} to hear it!`, detail: 'Tap the same rhythm you just counted.', action: 'Now tap it!' },
+  hold: { title: (name: string) => `${name} ${buddyForm('wants', 'want')} to hear it again!`, detail: 'This time, hold each note for its full length.', action: 'Try Tap + Hold' },
 } as const;
 
 export function createInvitation(options: { offers: readonly Invitation[]; playStyle: () => PlayStyle; accept: (kind: Invitation) => void; declined: () => void }) {

@@ -26,7 +26,7 @@ export function performer(
     elapsed?: number,
     point?: DOMPoint,
   ): void;
-  mouth(): DOMPoint;
+  mouth(space?: 'head' | 'stage'): DOMPoint;
   theme(flat: boolean): void;
   dispose(): void;
 };
