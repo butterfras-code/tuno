@@ -206,6 +206,9 @@ export function ollie(flat) {
         c = { ...c };
         if (active) {
           if (beat.sides) {
+            // Hold the contented slow blink from his happy catch.
+            c.blink = blink.blink;
+            c.whiskers = blink.whiskers;
             // Tuck the foreground curl clear of his screen-right toes.
             tail.setAttribute('transform', 'translate(365 0) scale(.63 1) translate(-365 0)');
             const { left, right } = biscuits(beat.index, beat.fraction);

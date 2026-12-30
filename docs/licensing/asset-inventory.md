@@ -339,7 +339,7 @@ Justin requested current-family artwork for inactive practice tools. Codex drew 
 
 ### Ollie's bow, beat and sardine · 2026-12-29
 
-The maintainer chose the blue and orange plaid bow in a supplied Joytale product screenshot and requested a whipping tail, alternating paws starting on screen left, a head and shoulder accent and a sardine for the regular toast. Codex drew [the bow](../../src/official/shared/ui/ollie/collar.js) as tapered checks, adapted the existing Classic fish into [a sardine](../../src/official/shared/ui/ollie/sardine.ts) and animated the existing rigs. The retail image was a visual reference only. It is outside the repository and rights to it are unknown. The existing project grant is unchanged. Separate rights in the AI-assisted work are unverified.
+The maintainer chose the blue and orange plaid bow in a supplied Joytale product screenshot and requested a whipping tail, alternating paws starting on screen left with a satisfied expression, a head and shoulder accent and a sardine for the regular toast. Codex drew [the bow](../../src/official/shared/ui/ollie/collar.js) as tapered checks, adapted the existing Classic fish into [a sardine](../../src/official/shared/ui/ollie/sardine.ts) and animated the existing rigs. The retail image was a visual reference only. It is outside the repository and rights to it are unknown. The existing project grant is unchanged. Separate rights in the AI-assisted work are unverified.
 
 ### Ollie's daydream
 

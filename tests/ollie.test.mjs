@@ -84,6 +84,8 @@ test('Ollie lands left first and alternates without a jump across beats', () => 
   assert.deepEqual(biscuits(1, 0), { left: 1, right: 0 });
   for (let i = 0; i < 8; i++) assert.deepEqual(biscuits(i, 1), biscuits(i + 1, 0));
   const side = index => pack.Ollie.beat({ playing: true, mode: 'sides', index });
+  assert.match(side(0), /M-15 5Q0-11 15 3/); // Happy eyelids throughout the press.
+  assert.doesNotMatch(pack.Ollie.beat({ playing: true, mode: 'bounce' }), /M-15 5Q0-11 15 3/);
   assert.match(side(0), /ollie-far-foreleg" transform=""/);
   assert.match(side(0), /ollie-near-foreleg" transform="[^"]*scale/);
   assert.match(side(1), /ollie-far-foreleg" transform="[^"]*scale/);

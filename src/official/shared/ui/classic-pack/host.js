@@ -213,7 +213,7 @@ export function classic(id, art) {
         tilt: -2 * look - 5 * bump,
         lookX: -look,
         lookY: (dial / 60) * look,
-        glad: 0.5 * accent + 0.35 * tap,
+        glad: kneading ? 1 : 0.5 * accent + 0.35 * tap,
       }),
       { drawing: 'classic-beat', frame: '-35 -26 368 368' },
     );
