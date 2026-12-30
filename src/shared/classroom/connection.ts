@@ -256,7 +256,8 @@ class Connection {
       }
       // Back can revisit an old teacher URL after finish cleared its key.
       // Leave any newer class membership in this tab alone.
-      if (!token && this.role === 'teacher') {
+      if (!token && this.role === 'teacher' &&
+          (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward') {
         this.ended = this.stopped = true;
         this.emit({ kind: 'ended', left: false, removed: false });
         return;
