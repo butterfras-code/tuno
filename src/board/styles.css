@@ -1643,6 +1643,10 @@ button:disabled {
 [data-kind='tuner'] .inline-controls {
   min-width: 0;
 }
+/* The inert preview header cannot fit the selectors at fractional zoom. */
+[data-kind='tuner'].tiny-tool .inline-controls {
+  display: none;
+}
 [data-kind='tuner'] .quick {
   padding-inline: 2px;
 }

@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 
+// On a full board an addition may layer over existing cards, but cannot shift them.
+export const otherCards = (page, kind) =>
+  page.locator(`.widget:not([data-kind="${kind}"])`).evaluateAll(nodes =>
+    nodes.map(n => n.getBoundingClientRect().toJSON()));
+
 // Test actual layout boxes, including the scrollport under the fixed dock.
 // A stacked item can be below the fold but must be reachable by scrolling.
-export async function verifySurface(page, label) {
+export async function verifySurface(page, label, { allowOverlap = false } = {}) {
   // A tool that was just added gets its size in the browser's next layout, before anyone sees it. Look again for up to a
   // second before calling it a defect. Wait out here: some checks stop the page's clock, and its animation frames with it.
-  let defects = await surfaceDefects(page);
-  for (let i = 0; defects.length && i < 10; i++) { await page.waitForTimeout(100); defects = await surfaceDefects(page); }
+  let defects = await surfaceDefects(page, allowOverlap);
+  for (let i = 0; defects.length && i < 10; i++) { await page.waitForTimeout(100); defects = await surfaceDefects(page, allowOverlap); }
   assert.deepEqual(defects, [], label + ': ' + defects.join(', '));
 }
-const surfaceDefects = (page) =>
-  page.evaluate(() => {
+const surfaceDefects = (page, allowOverlap) =>
+  page.evaluate(allowOverlap => {
     const area = document.querySelector('.board-area'),
       dock = document.querySelector('.dock');
     const stacked = area.classList.contains('stacked'),
@@ -23,18 +28,20 @@ const surfaceDefects = (page) =>
     )
       issues.push('dock obstructed');
     const boxes = [];
+    // Scroll distances are in local pixels. Compare them with viewport
+    // rectangles at the page's zoom, independent of each card's own zoom.
+    const bounds = area.getBoundingClientRect(), scale = area.currentCSSZoom || 1;
+    const top = bounds.top - area.scrollTop * scale;
+    const bottom = stacked ? top + area.scrollHeight * scale : bounds.bottom;
     for (const widget of area.querySelectorAll('.widget:not([hidden])')) {
       const kind = widget.dataset.kind;
-      if (
-        widget.offsetLeft < 0 ||
-        widget.offsetTop < 0 ||
-        widget.offsetLeft + widget.offsetWidth > area.clientWidth + 1 ||
-        widget.offsetTop + widget.offsetHeight > (stacked ? area.scrollHeight : area.clientHeight) + 1
-      )
-        issues.push(kind + ' outside board');
+      // CSS zoom changes the painted size of compact cards, not their offsets.
       const r = widget.getBoundingClientRect();
+      if (r.left < bounds.left - 1 || r.right > bounds.right + 1 ||
+          r.top < top - 1 || r.bottom > bottom + 1)
+        issues.push(kind + ' outside board');
       if (
-        boxes.some(
+        (stacked || !allowOverlap) && boxes.some(
           (b) =>
             Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 &&
             Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1,
@@ -56,7 +63,7 @@ const surfaceDefects = (page) =>
       }
     }
     return issues;
-  });
+  }, allowOverlap);
 
 /**
  * A celebration ends by itself after 3.6 s, and a slow screenshot can use all of that. From

@@ -60,16 +60,18 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       const s = projected[id];
       return s?.auto && occupied.some(r => intersects(r, homeRect(s, W, H), GAP));
     })) settleAdded(ids, projected, W, H, [...occupied]);
-    // Those the teacher has placed come first, and the others find room around them. A tool in the way moves
-    // a buddy only while it is there.
+    // On a wide board only unpinned visitors yield their place to a card.
     for (const id of new Set([...placed(), ...visitors.keys()])) {
       const taken = [...occupied, ...spots.values()],
         own = projected[id];
-      const region = hidden
-        ? undefined
-        : own
-          ? nearestPlace(homeRect(own, W, H, size), W, H, taken)
-          : restingPlace(id, W, H, [...taken, ...restingSpace()], undefined, size);
+      const home = own && homeRect(own, W, H, size);
+      const fixed = W >= 600 && size === 1 && own && !own.auto;
+      let region = hidden ? undefined : fixed ? home : home
+        ? nearestPlace(home, W, H, taken)
+        : restingPlace(id, W, H, [...taken, ...restingSpace()], undefined, size);
+      if (!region && !hidden && size === 1 && W >= 600) {
+        region = nearestPlace({ x: W / 2 - 30, y: H - 60, w: 60, h: 60 }, W, H, [...taken, ...restingSpace()]);
+      }
       if (region) spots.set(id, region);
       visitors.get(id)!.place(region);
     }
@@ -186,6 +188,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         const inset = r.w < 90 ? 28 : 12;
         const left = clamp(r.x - inset, 0, W - 88);
         showPin(move, pinned());
+        group.classList.toggle('over-card', pinned() && !held && size === 1 && W >= 600 && occupied.some(o => intersects(o, r)));
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';

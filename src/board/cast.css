@@ -1,8 +1,9 @@
 @import '../shared/ui/celebration.css';
-/* Tools and their controls stay on top, even of a buddy being carried. */
-.cast {
-  isolation: isolate;
-}
+/* A carried buddy travels behind the tools. If a card has to share a
+   pinned spot, keep its controls usable through the resting buddy. */
+.visitor { isolation: isolate; }
+.visitor.over-card { position: relative; z-index: 25; }
+.visitor.over-card .pet { opacity: 0.72; pointer-events: none; }
 .pet {
   position: absolute;
   border: 0;

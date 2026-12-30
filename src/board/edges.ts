@@ -1,6 +1,6 @@
 import type { Buddy } from '../shared/theme/buddy.ts';
-import { clearings, gutter, intersects, plan, tightWrap, wrap } from './geometry.ts';
-import { fit, maxBuddyScale, relative, tools as registry, type Board, type Item, type Rect } from './model.ts';
+import { clearings, gutter, intersects, plan, project, tightWrap, wrap } from './geometry.ts';
+import { maxBuddyScale, relative, tools as registry, type Board, type Item, type Rect } from './model.ts';
 import { GAP, homeRect, middle } from './yard.ts';
 import { solo } from './solo.ts';
 
@@ -33,7 +33,7 @@ export function shares(items: Item[], ids: Buddy[], spots: Spots, W: number, H: 
   const tools = items.filter(i => unpin || !i.pinned);
   const pins = items.filter(i => !unpin && i.pinned);
   const free = ids.filter(id => !spots[id] || spots[id]?.auto);
-  const fixed = [...pins.map(i => fit(i, W, H)), ...ids.flatMap(id => {
+  const fixed = [...pins.map(i => project(i, W, H)), ...ids.flatMap(id => {
     const s = spots[id];
     return s && !s.auto ? [homeRect(s, W, H)] : [];
   })];

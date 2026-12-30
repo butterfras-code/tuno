@@ -516,6 +516,87 @@ try {
         assert.equal((await scene())[1].width, start[1].width);
       }
     });
+  if (!community) await scenario('pinned-additions', async p => {
+    await p.setViewportSize({ width: 1366, height: 650 });
+    const card = (kind, x, y, w, h) => ({ data: tools[kind].initial(), box: { x, y, w, h } });
+    const board = {
+      version: 1, locked: false, cast: ['Uno', 'Percy'],
+      spots: { Uno: { x: 0.065, y: 0.76 }, Percy: { x: 0.925, y: 0.76 } },
+      items: [card('announcement', 0, 0, .34, .45), card('timer', .66, 0, .34, .55),
+        card('picker', .14, .50, .20, .47), { ...card('metronome', .36, .24, .28, .52), pinned: true }],
+    };
+    const load = async name => {
+      await click(p, 'Board menu');
+      await p.locator('input[type=file]').setInputFiles({
+        name: name + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(board)),
+      });
+      await click(p, 'Import board');
+      await p.getByRole('button', { name: 'Board menu' }).filter({ hasText: name }).waitFor();
+      await widget(p, 'metronome').waitFor();
+    };
+    const scene = () => p.locator('.widget:visible,.pet:visible').evaluateAll(ns =>
+      Object.fromEntries(ns.map(n => [n.dataset.kind || n.ariaLabel, n.getBoundingClientRect().toJSON()])));
+    await load('Period 1');
+    const start = await scene();
+    assert.equal(Object.keys(start).length, 6);
+    const bounds = await p.locator('.board-area').boundingBox();
+    for (const kind of ['whiteboard', 'tuner', 'classroom', 'ticket', 'qr']) {
+      const before = await scene();
+      await pressTool(p, tools[kind].name);
+      if (kind === 'qr') {
+        await click(p, 'QR code');
+        await p.getByLabel('Link', { exact: true }).fill('https://tuno.cc/notes/');
+        await click(p, 'Done');
+      }
+      const after = await scene(), r = after[kind];
+      assert.deepEqual(after, { ...before, [kind]: r });
+      assert(r.left >= bounds.x - 1 && r.top >= bounds.y - 1 &&
+        r.right <= bounds.x + bounds.width + 1 && r.bottom <= bounds.y + bounds.height + 1);
+      assert.equal(await p.locator('.board-area.stacked').count(), 0);
+      assert(await widget(p, kind).locator('.move').isEnabled());
+      assert.equal(await widget(p, kind).locator('.widget-head').evaluate(n => n.inert), false);
+      for (const fixed of [start.Uno, start.Percy, start.metronome])
+        assert(r.right <= fixed.left + 1 || r.left >= fixed.right - 1 || r.bottom <= fixed.top + 1 || r.top >= fixed.bottom - 1);
+      if (kind === 'whiteboard') {
+        await click(p, 'Arrange');
+        const arranged = await scene();
+        assert.notDeepEqual(arranged, after);
+        for (const key of ['Uno', 'Percy', 'metronome']) assert.deepEqual(arranged[key], start[key]);
+        await click(p, 'Undo Arrange');
+        assert.deepEqual(await scene(), after);
+        await pressTool(p, 'Whiteboard');
+        assert.deepEqual(await scene(), start);
+        await pressTool(p, 'Whiteboard');
+        assert.deepEqual(await scene(), after);
+      }
+    }
+    const full = await scene();
+    await click(p, 'Arrange');
+    const busy = p.locator('.busy-board');
+    if (await busy.count()) await button(busy, 'Keep everything').click();
+    await click(p, 'Undo Arrange');
+    assert.deepEqual(await scene(), full);
+    await p.waitForTimeout(450);
+    await p.reload();
+    await widget(p, 'qr').waitFor();
+    assert.deepEqual(await scene(), full);
+    await p.setViewportSize({ width: 1920, height: 1080 });
+    await p.waitForTimeout(300);
+    assert.equal(Object.keys(await scene()).length, 11);
+    await p.setViewportSize({ width: 1366, height: 650 });
+    await p.waitForTimeout(300);
+    assert.deepEqual(await scene(), full);
+    board.items.push({ ...card('whiteboard', 0, 0, .44, .5), auto: true });
+    await load('Period 2');
+    assert.deepEqual(await scene(), { ...start, whiteboard: full.whiteboard });
+    await click(p, 'Board menu');
+    await button(p, 'Switch to Period 1').press('Enter');
+    await widget(p, 'qr').waitFor();
+    assert.deepEqual(await scene(), full);
+    await widget(p, 'tuner').locator('.remove').press('Enter');
+    const { tuner, ...rest } = full;
+    assert.deepEqual(await scene(), rest);
+  });
   for (const setup of ['tool', 'moved', 'legacy']) await scenario('add-' + setup, async p => {
     await p.setViewportSize({ width: 1366, height: 650 });
     if (setup === 'legacy') {
@@ -1009,7 +1090,8 @@ try {
     ]) {
       await p.setViewportSize({ width, height });
       await shot(p, id);
-      await verifySurface(p, id);
+      await verifySurface(p, id, { allowOverlap: id === 'inner' });
+      if (id === 'inner') assert.equal(await p.locator('.board-area.stacked').count(), 0);
       await wait(p, 950);
       if (width === 400 || width === 390) {
         for (const n of await p.locator('.widget').all()) {
@@ -1035,7 +1117,8 @@ try {
     await click(p, 'All tools');
     await click(p, 'Add another Clock & timer');
     await click(p, 'Tuner');
-    await verifySurface(p, 'overflow');
+    assert.deepEqual((await geometry(p)).slice(0, before.length), before);
+    await verifySurface(p, 'overflow', { allowOverlap: true });
     await click(p, 'Arrange');
     await verifySurface(p, 'eight tools');
     await shot(p, 'eight');
