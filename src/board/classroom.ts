@@ -397,7 +397,7 @@ export function classroom(data: Of<'classroom'>, view: View) {
       body.append(actions, links);
     } else {
       body.append(
-        el('strong', 'class-start-cue', 'Start a class students can join with a code or QR.'),
+        el('strong', 'class-start-cue', 'Students can join with a code or QR scan.'),
         row(
           actionButton('primary', 'Start class', () => start()),
           btn('Class setup', () => document.querySelector<HTMLButtonElement>('[data-class-setup]')?.click()),

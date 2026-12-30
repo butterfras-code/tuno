@@ -466,6 +466,7 @@ try {
   await teacher.locator('.suite-menu > summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
   await wait(teacher, () => roomView.classMode.warmup === false);
+  await teacher.locator('.suite-menu > summary').click();
   await button(teacher, 'End class').click();
   await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End class'}).click();
   await a.getByText('Class has ended. You can finish your current activity.', { exact: true }).waitFor();
@@ -474,7 +475,6 @@ try {
   await button(teacher, 'Start class').click();
   await teacher.locator('.suite-toolbar').waitFor();
   assert.equal((await state(teacher)).classMode.warmup, false);
-  await teacher.locator('.suite-menu > summary').click();
   await button(teacher, 'End class').click();
   await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End class'}).click();
   await teacher.getByText('Class has ended', { exact: true }).waitFor();

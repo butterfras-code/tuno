@@ -22,7 +22,6 @@ try {
   await click('Start class');
   await p.getByRole('heading', { name: 'Your class is gathering' }).waitFor();
   assert.equal(await p.locator('.widget').count(), 0);
-  await p.locator('.suite-toolbar summary').click();
   await click('End class');
   await p.locator('dialog.class-confirm[open] [data-confirm]').click();
   await p.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
@@ -31,7 +30,7 @@ try {
   assert.equal(await p.locator('.widget textarea').inputValue(), message);
   await p.getByRole('button', { name: 'Start', exact: true }).waitFor();
   await click('Classroom');
-  await p.getByText(/students can join/).waitFor();
+  await p.getByText(/Students can join/).waitFor();
   await click('Start class');
   const code = await p.locator('.join-code').innerText();
   await click('End class');
@@ -46,7 +45,7 @@ try {
   await p.getByRole('button', { name: 'Start class', exact: true }).waitFor();
   assert.equal(await p.locator('.widget textarea').inputValue(), message);
   assert(!traffic.some((text) => text.includes('Rehearsal fixture') || text.includes('Rehearsal%20fixture')));
-  console.log('Board → teacher lobby → end room → saved board with playback stopped passed.');
+  console.log('Board → teacher lobby → end class → saved board with playback stopped passed.');
 } finally {
   await browser.close();
 }

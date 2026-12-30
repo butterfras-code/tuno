@@ -468,7 +468,6 @@ try {
   await clickSlotAt(studentA, sendBlocks[0].measure, sendBlocks[0].relStart);
   assert.equal(await studentA.locator('.rc-placed').count(), 1);
 
-  await teacher.locator('.suite-menu > summary').click();
   await btn(teacher, 'End class').click();
   await teacher.getByRole('dialog', { name: 'End this class?' }).getByRole('button', { name: 'End class' }).click();
 
@@ -495,7 +494,6 @@ try {
   await studentB.locator(`.rc-piece[data-piece-key="${round2Blocks[0].kind}:${round2Blocks[0].type}"]`).click();
   await clickSlotAt(studentB, round2Blocks[0].measure, round2Blocks[0].relStart);
 
-  await teacher.locator('.suite-menu > summary').click();
   await btn(teacher, 'End class').click();
   await teacher.getByRole('dialog', { name: 'End this class?' }).getByRole('button', { name: 'End class' }).click();
 

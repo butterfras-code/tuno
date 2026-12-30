@@ -105,7 +105,6 @@ async function layouts(teacher, student, projector) {
     }
     await button(dialog,'Cancel').click();
     await dialog.waitFor({state:'detached'});
-    await teacher.locator('.suite-menu > summary').click();
     const end = button(teacher,'End class');
     const paint = el => el.evaluate(b=>[getComputedStyle(b).color,getComputedStyle(b).backgroundColor]);
     const initial = await paint(end);
@@ -114,7 +113,6 @@ async function layouts(teacher, student, projector) {
     await shot(dialog,theme+'-end');
     await teacher.keyboard.press('Escape');
     await dialog.waitFor({state:'detached'});
-    await teacher.locator('.suite-menu > summary').click();
     console.log(theme+' passed 13 layouts per role and matching End class colors');
   }
 }
@@ -137,7 +135,6 @@ try {
   const [a,b,c,d] = students;
   const dock = a.locator('.class-student-actions');
   const dialog = teacher.locator('.class-confirm');
-  const menu = teacher.locator('.suite-menu > summary');
   await enter(a,'1');
   await shot(dock,'ready');
   const eraseLeft = () => button(a,'Erase').evaluate(el=>el.getBoundingClientRect().left);
@@ -312,7 +309,6 @@ try {
   await shot(dialog,'end-round');
   await cancel.click();
   await dialog.waitFor({state:'detached'});
-  await menu.click();
   const end = button(teacher,'End class');
   await shot(end,'end-action');
   await end.press('Enter');

@@ -279,7 +279,6 @@ try {
   await btn(host.getByRole('dialog'), 'Start next round').click();
   await wait(a,id => roomView.round !== id && roomView.open,second.round);
   assert.equal((await view(a)).deadline,null);
-  await host.locator('summary').filter({hasText:'Room '+code}).click();
   await btn(host, 'End class').click();
   await host.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End class'}).click();
   for (const p of [...students, late]) {

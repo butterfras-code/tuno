@@ -179,7 +179,6 @@ try {
   }
   await p.setViewportSize({ width: 1366, height: 768 });
   const expired = await p.evaluate(() => ({ ...sessionStorage }));
-  await host.locator('.suite-menu summary').click();
   await click('End class', host);
   await host.locator('dialog.class-confirm[open] [data-confirm]').click();
   await button('Start class').waitFor();
@@ -203,7 +202,7 @@ try {
   assert.equal((await history())[0].activity, 'mutt-merge');
   console.log('Independent game saved and launched through the same contract.');
   assert.deepEqual(errors, []);
-  console.log('End round, fullscreen, all viewports, four themes, end room and fresh class from pin passed.');
+  console.log('End round, fullscreen, all viewports, four themes, end class and fresh class from pin passed.');
 } catch (e) {
   console.log(errors, await p.locator('body').innerText());
   for (const page of context.pages())

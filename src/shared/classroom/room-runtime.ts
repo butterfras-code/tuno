@@ -305,7 +305,6 @@ function teacherToolbar(
     }),
     copied,
     toggle,
-    endRoomButton(() => room.send('end')),
   );
   menu.append(summary, menuBody);
   menu.addEventListener('keydown', event => {
@@ -355,14 +354,14 @@ function teacherToolbar(
   pausedBanner.setAttribute('role', 'status');
   pausedBanner.append(el('strong', '', 'Class paused · Eyes up is on'), button('Resume class', () => room.send('resume')));
   const workspaceNav = el('div', 'teacher-workspace-nav');
+  workspaceNav.setAttribute('role', 'group');
+  workspaceNav.setAttribute('aria-label', 'Your view');
   workspaceNav.append(live, prepare);
-  toolbar.append(bar, joined, pause, projector, workspaceNav, context, pausedBanner);
+  const endClass = endRoomButton(() => room.send('end'));
+  toolbar.append(bar, joined, pause, projector, workspaceNav, endClass, context, pausedBanner);
   context.append(browseHint);
   const stopDemo = button('Return projector to class', () => room.send('clearProjectorDemo'));
   menuBody.append(stopDemo);
-  const danger = el('div', 'teacher-danger');
-  const endRoom = [...menuBody.querySelectorAll('button')].find(control => control.textContent === 'End class')!;
-  danger.append(endRoom); menuBody.append(danger);
   const filters = teacherRosterFilters(() => update(room.state!));
   const results = el('section', 'class-round-results');
   const liveHeading = el('h2');
@@ -431,7 +430,7 @@ function teacherToolbar(
   let init = false;
   let wasConnected = true;
   function connectionChanged(connected: boolean) {
-    pause.disabled = endRound.disabled = !connected;
+    pause.disabled = endRound.disabled = endClass.disabled = !connected;
     livePrimary.inert = !connected;
     results.inert = !connected;
     app.inert = showingLive && onLive && !connected;
@@ -635,12 +634,12 @@ function teacherToolbar(
     const footer = app.querySelector('.suite-footer');
     if (footer) app.after(footer);
     const share = app.querySelector('.suite-header > .activity-share');
-    if (share) menuBody.insertBefore(share, danger);
+    if (share) menuBody.append(share);
     const utilities = app.querySelector('.suite-header > .practice-utilities');
-    if (utilities) menuBody.insertBefore(utilities, danger);
+    if (utilities) menuBody.append(utilities);
     if (params.has('game')) {
-      menuBody.insertBefore(projector, danger);
-      menuBody.insertBefore(context, danger);
+      menuBody.append(projector);
+      menuBody.append(context);
     }
     choose(showingLive, false);
   }
