@@ -4,7 +4,7 @@ import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
 import { names } from '../shared/brand/names.ts';
 import { arrangeBoard } from './arrange.ts';
-import { compactZoom, layout, place } from './geometry.ts';
+import { compactZoom, layout, place, readingScreen } from './geometry.ts';
 import { covered, nextCopy, scrolledTo } from './layers.ts';
 import { magnets } from './snap.ts';
 import {
@@ -122,7 +122,7 @@ export function windows(
     const items = visible();
     // Older overflow cards have no home yet. Give each one a stable box
     // on its first wide display, just as if it had been added here.
-    if (width >= 600) for (const item of items) {
+    if (!readingScreen(width, height)) for (const item of items) {
       if (!item.auto) continue;
       if (item.pinned) delete item.auto;
       else {

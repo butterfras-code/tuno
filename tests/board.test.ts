@@ -171,10 +171,13 @@ test('Arrange and adaptive projection keep dense boards usable, deterministic an
       for (const [i, r] of boxes) {
         assert(r.x >= -1e-5 && r.y >= -1e-5 && r.x + r.w <= W + 1e-5 && (stacked || r.y + r.h <= H + 1e-5));
         // The narrowest phone gives a ticket its whole width.
-        if (W >= 600) {
+        if (W >= 600 && H >= 340) {
           assert(!stacked);
           assert.deepEqual(r, fit(i, W, H));
-        } else assert(r.w >= Math.min(W, tools[i.data.kind].minW) - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
+        } else {
+          assert(stacked);
+          assert(r.w >= Math.min(W, tools[i.data.kind].minW) - 1e-5 && r.h >= tools[i.data.kind].minH - 1e-5);
+        }
         for (const [other, p] of boxes) if (other !== i) {
           // If the plan needed a larger canvas, only the control minimums may overlap.
           assert(stacked ? !intersects(p, r) : !intersects(other.box, i.box), n + ' at ' + W + 'x' + H);

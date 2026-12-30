@@ -50,6 +50,9 @@ function opening(kind: Kind, occupied: Rect[], W: number, H: number, scale = 1) 
   return best;
 }
 
+// A sideways phone can be two cards wide but shorter than one Entry Ticket.
+export const readingScreen = (W: number, H: number) => W < 600 || (W < 900 && H < tools.ticket.minH);
+
 // Pinned cards keep their fractional edges even when a smaller display
 // would normally expand them to the tool minimum.
 export const project = (item: Item, W: number, H: number) =>
@@ -79,7 +82,7 @@ function overlay(w: number, h: number, W: number, H: number, pins: Rect[], cards
 
 export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (width: number, height: number) => Rect[], pins?: (width: number, height: number) => Rect[]): Item {
   // Additions made in a reading view get a desktop home whenever possible.
-  const phone = W < 600;
+  const phone = readingScreen(W, H);
   if (phone) {
     W = 1320;
     H = 600;
@@ -122,14 +125,14 @@ export function compactZoom(item: Item, { w, h }: Rect) {
 export function layout(items: Item[], W: number, H: number, placed = 0) {
   const boxes = new Map<Item, Rect>(),
     sorted = readingOrder(items);
-  if (W >= 600) {
+  if (!readingScreen(W, H)) {
     for (const item of items) boxes.set(item, project(item, W, H));
     return { boxes, stacked: false };
   }
   const minColumn = columnWidth(items);
   let localGrid: Map<Item, Rect> | undefined;
   let stacked =
-    items.some(item => !item.compact) && ((W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
+    items.some(item => !item.compact) && (W >= 600 || (W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
   for (const item of sorted) {
     if (stacked) break;
     const r = item.auto ? opening(item.data.kind, [...boxes.values()], W, H) : fit(item, W, H);
