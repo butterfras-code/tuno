@@ -85,6 +85,10 @@ Work items live in Plane, in tUno Development (`TUNODEVELO`), under the approval
 
 Four triage labels, used alongside existing Plane labels, modules and priorities; `wontfix` is the Cancelled state. See `docs/agents/triage-labels.md`.
 
+### Review rounds
+
+When the maintainer asks for review rounds or a before-and-after guide for a batch of changes, follow `docs/agents/review-rounds.md`. It also holds the short request to paste into a new thread.
+
 ### Domain docs
 
 Single-context, plus the existing canonical docs. See `docs/agents/domain.md`.
