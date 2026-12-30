@@ -158,8 +158,7 @@ function teacher(path = '/?controls=1') {
   if (tab) {
     tab.opener = null;
     if (room) tab.sessionStorage.setItem(namespace(room.code) + 'boardTab', 'open');
-  }
-  else notice('Allow pop-ups to open teacher controls.');
+  } else notice('Allow pop-ups to open teacher controls.');
 }
 export function classroom(data: Of<'classroom'>, view: View) {
   let qr = false;
@@ -375,7 +374,6 @@ export function classroom(data: Of<'classroom'>, view: View) {
       }
       const connected = el('strong', 'class-count', count + ' connected');
       connected.role = 'status';
-      body.append(connected);
       const links = row(
         btn('Teacher controls ↗', () => teacher()),
         btn('Projector ↗', () =>
@@ -392,10 +390,11 @@ export function classroom(data: Of<'classroom'>, view: View) {
         );
 
       if (pending) {
-        body.append('Launching…');
+        body.append(connected, 'Launching…');
         return;
       }
       const actions = row(
+        connected,
         actionButton('primary', mode?.mode === 'lobby' ? 'Launch activity' : 'Choose next activity', () =>
           teacher('/?choose=1'),
         ),

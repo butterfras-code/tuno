@@ -4,7 +4,7 @@
 
 Add **Classroom** in the dock or in **All tools** when the dock has no room for it. **Start class** opens the waiting room in place. **End class** asks before disconnecting everyone and deleting responses. Cancel keeps the class running. Ending leaves the board and its pins in place. Students can enter the code at `/join/` or scan **Show QR**. The count represents connected student seats, regardless of readiness.
 
-**Launch activity** opens the suite in another tab. Select a tool, adjust settings and use the usual class action. Keep that tab on a private display. **Teacher controls** opens live controls and available results. Review results before ending a round or replacing it. The server clears them on transition. **Projector** opens the read-only display. Return to the board by selecting its original tab. The separate **Class setup** shortcut follows the existing header route and leaves the board after flushing edits.
+**Launch activity** opens the suite in another tab. Select a tool, adjust settings and use the usual class action. Keep that tab on a private display. **Teacher controls** opens live controls and available results. Review results before ending a round or replacing it. The server clears them on transition. **Projector** opens the read-only display. After class, choose **Close this tab** to keep working in the original board tab. Use the link to reopen the board only if that tab is closed. If the board shows **Ending class…** without receiving a reply, it offers another attempt after five seconds. The separate **Class setup** shortcut follows the existing header route and leaves the board after flushing edits.
 
 ### Prepare at home
 
