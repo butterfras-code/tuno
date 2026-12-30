@@ -48,7 +48,7 @@ function opening(kind: Kind, occupied: Rect[], W: number, H: number) {
   return best;
 }
 
-export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (width: number, height: number) => Rect[]): Item {
+export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (width: number, height: number) => Rect[], pins?: (width: number, height: number) => Rect[]): Item {
   // Additions made in a reading view get a desktop home whenever possible.
   if (W < 600 || H < 350) {
     W = 1320;
@@ -58,7 +58,8 @@ export function place(items: Item[], kind: Kind, W: number, H: number, homes?: (
     data = t.initial();
   const reserved = homes?.(W, H) ?? [];
   const occupied = items.map((i) => fit(i, W, H));
-  const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H)) || opening(kind, occupied, W, H);
+  const fixed = pins?.(W, H) ?? [];
+  const rect = (reserved.length && opening(kind, [...occupied, ...reserved], W, H)) || opening(kind, [...occupied, ...fixed], W, H);
   if (rect && !items.some((i) => i.auto)) return { data, box: relative(rect, W, H) };
   // No vacant slot. Keep it in the reading view until space opens or the
   // teacher deliberately requests Arrange. Never manufacture a saved overlap.
@@ -201,7 +202,7 @@ function cost(row: Cell[], ws: number[], h: number, area: number) {
 }
 // Compare contiguous reading-order rows. Keep the best partition per row
 // count, then distribute vertical headroom by area demand and aspect ratio.
-function plan(items: Item[], W: number, H: number, content = true) {
+export function plan(items: Item[], W: number, H: number, content = true) {
   const order = items.map((item) => ({ item, ...preference(item, content) })),
     n = order.length;
   const result = new Map<Item, Rect>();
@@ -283,7 +284,7 @@ export function clearings(bounds: Rect, clear: Rect[], minW: number, minH: numbe
 export function wrap(items: Item[], W: number, H: number, clear: Rect[], ordered = false) {
   if (!items.length) return new Map<Item, Rect>();
   // The reading view stacks tools and temporarily rests the cast. Preserve saved homes.
-  if (!clear.length || (W < columnWidth(items) * 1.85 && !centeredClock(items))) return arrange(items, W, H);
+  if (!clear.length || (!ordered && W < columnWidth(items) * 1.85 && !centeredClock(items))) return arrange(items, W, H);
   if (clear.some((r, i) => clear.slice(i + 1).some((b) => intersects(r, b, 5)))) return;
   const cells = (ordered ? items : readingOrder(items)).map((item) => ({ item, ...preference(item, true) }));
   const free = W * H - clear.reduce((n, r) => n + r.w * r.h, 0);

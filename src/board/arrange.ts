@@ -1,14 +1,13 @@
-import { edgeSpots } from './edges.ts';
-import { solo } from './solo.ts';
+import { shares } from './edges.ts';
 import { buddyName } from '../shared/theme/buddy.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { friends } from './faces.ts';
-import { arrange, evenGrid, tightWrap, wrap } from './geometry.ts';
+import { arrange, evenGrid } from './geometry.ts';
 import { homeRect } from './yard.ts';
 import { isClock, tools, type Board, type Item, type Rect } from './model.ts';
 import { btn, dialog, el, icon, row, toggle } from './ui.ts';
 
-export type Arrangement = Pick<Board, 'cast' | 'spots'> & { boxes: Map<Item, Rect>; compact?: boolean };
+export type Arrangement = Pick<Board, 'cast' | 'spots'> & { boxes: Map<Item, Rect>; compact?: boolean; unpin?: boolean };
 
 /** Preview only. Hiding a tool can stop live music, so nothing changes until Apply. */
 export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Arrangement) => void) {
@@ -16,12 +15,8 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
   const cast = friends.filter(id => board.cast.includes(id) && !board.spots?.[id]?.hidden);
   const kept = new Set(items), buddies = new Set(cast);
   const W = area.offsetWidth, H = area.clientHeight;
-  const single = items.length === 1 && cast.length > 0;
-  if (!single && !cast.some(id => board.spots?.[id])) {
-    apply({ boxes: arrange(items, W, H), cast: board.cast, spots: board.spots });
-    return;
-  }
-  function trial(move = false): Arrangement | undefined {
+  const pinned = items.some(i => i.pinned) || cast.some(id => board.spots?.[id] && !board.spots[id]?.auto);
+  function trial(unpin = false): Arrangement | undefined {
     const spots = structuredClone(board.spots ?? {});
     const selected = board.cast.filter(id => {
       if (!cast.includes(id) || buddies.has(id)) return true;
@@ -30,38 +25,18 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
       return true;
     });
     const ids = [...buddies];
-    if (single && ids.length && kept.size) {
-      const item = items[0]!;
-      if (move) for (const id of ids) delete spots[id];
-      const plan = solo(item, W, H, ids, spots);
-      if (!plan) return;
-      return { boxes: new Map([[item, plan.box]]), spots: plan.spots, cast: selected, compact: plan.compact };
+    if (unpin) for (const id of ids) delete spots[id];
+    const active = [...kept];
+    const movable = unpin || !active.some(i => i.pinned);
+    const canStack = W < 600 && active.length > 1 && movable;
+    if (active.length && !ids.length && movable) {
+      return { boxes: arrange(active, W, H), cast: selected, spots, unpin };
     }
-    // Try the bottom edge first. On phones share the top and bottom edges.
-    if (move) {
-      const widths = ids.map(id => homeRect(spots[id] ?? { x: 0, y: 0 }, W, H).w);
-      const split = widths.reduce((n, w) => n + w + 5, 5) > W ? Math.ceil(ids.length / 2) : ids.length;
-      for (const start of [0, split]) {
-        const row = widths.slice(start, start + split);
-        const gap = (W - row.reduce((n, w) => n + w, 0)) / (row.length + 1);
-        if (gap < 5) return;
-        let x = gap;
-        row.forEach((w, i) => {
-          const id = ids[start + i]!;
-          spots[id] = { ...spots[id], auto: true, x: (x + w / 2) / W, y: start ? w / 2 / H : 1 - w / 2 / H };
-          x += w + gap;
-        });
-      }
-    }
-    if (!move && kept.size > 1) edgeSpots(ids, spots, W, H, { count: kept.size });
-    const clear = ids.flatMap(id => spots[id] ? [homeRect(spots[id], W, H)] : []);
-    // Trimming a row around a buddy can swap the apparent reading order.
-    // Use the stable board order when rebalancing automatic spots.
-    const ordered = ids.some(id => spots[id]?.auto);
-    const boxes = wrap([...kept], W, H, clear, ordered);
-    if (boxes) return { boxes, spots, cast: selected };
-    const tight = tightWrap([...kept], W, H, clear, ordered);
-    if (tight) return { boxes: tight, spots, cast: selected, compact: true };
+    const reading = area.classList.contains('stacked') && ids.some(id => spots[id] && !spots[id]?.auto);
+    const result = canStack && (active.length > 2 || reading)
+      ? undefined : shares(active, ids, spots, W, H, unpin);
+    if (!result && canStack) return { boxes: arrange(active, W, H), cast: selected, spots, unpin };
+    if (result) return { ...result, cast: selected, unpin };
   }
   const result = trial();
   // Long phone boards can opt into an overview without losing the ordinary reading view.
@@ -80,10 +55,10 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
       spots[id] = { ...seats[i]!, auto: true, scale: Math.max(0.5, size / normal) };
     });
     d.close();
-    apply({ boxes, cast: board.cast, spots, compact: true });
+    apply({ boxes, cast: board.cast, spots, compact: true, unpin: true });
   });
   const go = btn(reading ? 'Keep stacked' : 'Arrange', () => commit(false));
-  const move = btn('Rearrange the buddies', () => commit(true));
+  const move = btn('Unpin everything and arrange', () => commit(true));
   function commit(relocate: boolean) {
     if (area.offsetWidth !== W || area.clientHeight !== H) {
       d.close();
@@ -97,9 +72,9 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
   }
   function update() {
     go.disabled = !trial();
-    move.hidden = !go.disabled || !buddies.size || !trial(true);
-    status.textContent = (go.disabled ? 'Turn off a few to make room.' : reading ? '' : 'That fits!') +
-      ' Keep everything shows all in small rows, even unchecked items.';
+    move.hidden = !go.disabled || !pinned || !trial(true);
+    status.textContent = (go.disabled ? pinned ? 'Pins leave too little room.' : 'Turn off a few to make room.' : reading ? '' : 'That fits!') +
+      ' Keep everything unpins and fits all, even unchecked items.';
   }
   function choice<T>(set: Set<T>, key: T, label: string, image: Element) {
     const option = toggle(label, true, on => {
@@ -125,7 +100,7 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
   const d = dialog(reading ? 'Stack the tools or fit everything on screen?' : 'That’s a little busy. Choose what to keep.',
     el('p', '', 'Hidden tools keep their contents. Hiding a timer, metronome or mic stops it.'),
     choices, status, row(move, all), row(cancel, go));
-  all.ariaDescription = 'Fit all tools and buddies in small rows, including unchecked ones.';
+  all.ariaDescription = 'Unpin and fit all tools and buddies, including unchecked ones.';
   all.classList.add('keep-all');
   d.classList.add('busy-board');
   update();

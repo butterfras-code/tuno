@@ -1,5 +1,5 @@
 import { buddies } from '../shared/theme/buddy.ts';
-import { solo } from './solo.ts';
+import { shares } from './edges.ts';
 import { community, names } from '../shared/brand/names.ts';
 import { arrange } from './geometry.ts';
 import { fresh, nextClass, portable, tools, restoreBoard, type Board, type Kind } from './model.ts';
@@ -112,9 +112,9 @@ export function starter(template: (typeof templates)[number], width: number, hei
     const clock = board.items[0]!;
     if (clock.data.kind === 'timer') clock.data.alarm = '12:00';
     board.cast = community ? ['Uno'] : [...buddies];
-    const plan = solo(clock, width, height, board.cast, undefined);
+    const plan = shares([clock], board.cast, {}, width, height);
     if (plan) {
-      clock.box = plan.box;
+      clock.box = plan.boxes.get(clock)!;
       board.spots = plan.spots;
       if (plan.compact) clock.compact = true;
     } else clock.box = { x: 0.05, y: 0.25, w: 0.9, h: 0.5 };

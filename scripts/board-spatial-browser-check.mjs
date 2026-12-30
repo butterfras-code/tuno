@@ -278,12 +278,14 @@ try {
       await p.keyboard.press('Shift+ArrowLeft');
       await p.waitForTimeout(300);
       near(await middle('Uno'), { x: start.x - 17, y: start.y }, 'arrow keys');
-      // A tool that arrives on their spot moves them aside. They come home when it goes.
+      // Adding a tool must leave pinned buddies in place.
       const spots = [await middle('Uno'), await middle('Trooper')];
       await click(p, 'Clock & timer');
       await click(p, 'Metronome');
       await click(p, 'Whiteboard');
       await clear('new tools');
+      near(await middle('Uno'), spots[0], 'adding tools leaves room for Uno');
+      near(await middle('Trooper'), spots[1], 'adding tools leaves room for Trooper');
       await click(p, 'Arrange');
       await p.waitForTimeout(500);
       await p.mouse.move(4, 4);
@@ -480,8 +482,9 @@ try {
           await click(p, 'Arrange');
           const after = await scene();
           assert.equal(after.length, n + 6);
-          assert(after.slice(0, 6).every(r => r.width <= area.height * 0.27 + 1));
-          assert(after.slice(6).reduce((sum, r) => sum + r.width * r.height, 0) > area.width * area.height * 0.68);
+          const used = after.slice(6).reduce((sum, r) => sum + r.width * r.height, 0);
+          assert(Math.abs(used / (area.width * area.height) - n / (n + 1)) < 0.06);
+          assert(after.slice(0, 6).every(r => r.width >= 60 && r.width === after[0].width));
           await click(p, 'Undo Arrange');
           assert.deepEqual(await scene(), before);
           if (n === 2 && !arrangeBetween) continue; // Add the next tools to the original starter layout.
@@ -506,9 +509,106 @@ try {
         await click(p, 'Announcement');
         await click(p, 'Arrange');
         assert.deepEqual(await button(p, 'Uno').boundingBox(), manual);
+        assert.equal(await button(p, 'Pin Uno').getAttribute('aria-pressed'), 'true');
+        await button(p, 'Pin Uno').press('Space');
+        await click(p, 'Arrange');
         assert.equal((await scene())[1].width, start[1].width);
       }
     });
+  await scenario('pins', async p => {
+    await p.setViewportSize({ width: 1366, height: 650 });
+    if (!community) {
+      await click(p, 'Board menu');
+      await p.getByRole('checkbox', { name: 'Percy', exact: true }).uncheck();
+      await p.keyboard.press('Escape');
+    }
+    const pet = button(p, names.character), dogPin = button(p, 'Pin ' + names.character);
+    const tool = widget(p, 'announcement'), toolPin = button(p, 'Pin Announcement');
+    const state = async () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
+      Object.fromEntries(nodes.map(n => [n.ariaLabel, n.getBoundingClientRect().toJSON()])));
+    await click(p, 'Arrange');
+    assert((await pet.boundingBox()).height > 440);
+    await click(p, 'Undo Arrange');
+    await click(p, 'Announcement');
+    await click(p, 'Arrange');
+    const board = await p.locator('.board-area').boundingBox();
+    const half = await state();
+    assert(Math.abs(half.Announcement.width / board.width - 0.5) < 0.02);
+    assert(Math.abs(half[names.character].height - board.height) < 2);
+    await click(p, 'Arrange');
+    assert.deepEqual(await state(), half);
+    await click(p, 'Metronome');
+    await click(p, 'Arrange');
+    const thirds = await state();
+    for (const key of ['Announcement', 'Metronome'])
+      assert(Math.abs(thirds[key].width * thirds[key].height / (board.width * board.height) - 1 / 3) < 0.04);
+    assert(Math.abs(thirds[names.character].width / board.width - 1 / 3) < 0.02);
+    await dogPin.press('Space');
+    assert.equal(await dogPin.getAttribute('aria-pressed'), 'true');
+    await click(p, 'Arrange');
+    assert.deepEqual((await state())[names.character], thirds[names.character]);
+    await click(p, 'Undo Arrange');
+    assert.deepEqual(await state(), thirds);
+    await dogPin.press('Enter');
+    assert.equal(await dogPin.getAttribute('aria-pressed'), 'false');
+    await button(p, 'Resize ' + names.character).press('ArrowLeft');
+    assert.equal(await dogPin.getAttribute('aria-pressed'), 'true');
+    await tool.hover();
+    await toolPin.click();
+    await tool.locator('.resize').press('ArrowLeft');
+    assert.equal(await toolPin.getAttribute('aria-pressed'), 'true');
+    await p.waitForTimeout(450);
+    const manual = await state();
+    await p.reload();
+    await tool.waitFor();
+    await p.waitForTimeout(300);
+    assert.equal(await toolPin.getAttribute('aria-pressed'), 'true');
+    assert.equal(await dogPin.getAttribute('aria-pressed'), 'true');
+    await click(p, 'Arrange');
+    for (const key of ['Announcement', names.character]) assert.deepEqual((await state())[key], manual[key]);
+    await click(p, 'Undo Arrange');
+    assert.deepEqual(await state(), manual);
+    await toolPin.press('Space');
+    await tool.locator('.resize').press('ArrowLeft');
+    assert.equal(await toolPin.getAttribute('aria-pressed'), 'false');
+    // Version 1 boards before pins had only manually saved buddy spots.
+    const older = { version: 1, locked: false, cast: ['Uno'], spots: { Uno: { x: 0.85, y: 0.6 } },
+      items: [{ data: tools.announcement.initial(), box: { x: 0, y: 0, w: 0.4, h: 0.55 } }] };
+    await click(p, 'Board menu');
+    await p.locator('input[type=file]').setInputFiles({
+      name: 'Period 1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(older)),
+    });
+    await click(p, 'Import board');
+    await widget(p, 'metronome').waitFor({ state: 'detached' });
+    assert.equal(await dogPin.getAttribute('aria-pressed'), 'true');
+    assert.equal(await toolPin.getAttribute('aria-pressed'), 'false');
+    const oldPet = await pet.boundingBox();
+    await toolPin.press('Space');
+    const oldTool = await tool.boundingBox();
+    await click(p, 'Metronome');
+    await click(p, 'Arrange');
+    assert.deepEqual(await pet.boundingBox(), oldPet);
+    assert.deepEqual(await tool.boundingBox(), oldTool);
+    await click(p, 'Undo Arrange');
+    // Two overlapping pinned tools require consent. Undo restores both pins.
+    const grip = widget(p, 'metronome').locator('.move');
+    await widget(p, 'metronome').hover();
+    await grip.press('ArrowLeft');
+    await grip.press('ArrowUp');
+    await button(p, 'Pin Metronome').press('Space');
+    const crowded = await state();
+    for (const action of ['Unpin everything and arrange', 'Keep everything']) {
+      await click(p, 'Arrange');
+      await p.locator('.busy-board').getByText(/Pins leave too little room/).waitFor();
+      await click(p, action);
+      assert.equal(await toolPin.getAttribute('aria-pressed'), 'false');
+      assert.equal(await dogPin.getAttribute('aria-pressed'), 'false');
+      await click(p, 'Undo Arrange');
+      assert.deepEqual(await state(), crowded);
+      assert.equal(await toolPin.getAttribute('aria-pressed'), 'true');
+      assert.equal(await dogPin.getAttribute('aria-pressed'), 'true');
+    }
+  });
   await scenario('solo', async p => {
     const count = community ? 1 : 6;
     const pet = p.locator('.pet:visible').first();

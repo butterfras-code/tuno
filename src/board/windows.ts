@@ -1,4 +1,5 @@
-import { edgeSpots } from './edges.ts';
+import { homeRect } from './yard.ts';
+import { settleAdded, shares } from './edges.ts';
 import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
@@ -20,7 +21,7 @@ import {
   type Kind,
   type Rect,
 } from './model.ts';
-import { confirmAction, el, notice, sym, type View } from './ui.ts';
+import { confirmAction, el, notice, pinButton, sym, type View } from './ui.ts';
 import { picker } from './picker.ts';
 import { ticket } from './ticket.ts';
 import { announcement, timer } from './widgets.ts';
@@ -56,7 +57,7 @@ export function windows(
   const views = new Map<Item, { frame: HTMLElement; move: HTMLButtonElement; hide: () => void; dispose: () => void }>();
   let big: Item | undefined;
   let stacked = false,
-    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; auto?: true; compact?: true }>; hidden: Set<Item> }) | undefined;
+    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; pinned?: true; auto?: true; compact?: true }>; hidden: Set<Item> }) | undefined;
   let scroll = 0;
   const vertical = el('div', 'guide vertical'),
     horizontal = el('div', 'guide horizontal');
@@ -93,6 +94,7 @@ export function windows(
     area.classList.toggle('empty', !board.items.length);
     board.items.forEach((item, i) => {
       const { frame, move } = views.get(item)!;
+      frame.querySelector<HTMLButtonElement>('.layout-pin')!.ariaPressed = String(!!item.pinned);
       frame.style.zIndex = String(i + 1);
       frame.hidden = !!item.hidden || (!!big && item !== big);
       move.disabled = !!big || board.locked || stacked;
@@ -132,13 +134,21 @@ export function windows(
     if (!stacked || big) area.scrollTop = 0;
     environment();
   }
+  function placeTool(item: Item, box: Rect, compact = false, unpin = false) {
+    if (item.pinned && !unpin) return;
+    if (unpin) delete item.pinned;
+    if (compact) item.compact = true;
+    else delete item.compact;
+    item.box = box;
+    delete item.auto;
+  }
   function arrangeNow() {
-    if (board.locked || !visible().length) return;
-    arrangeBoard(area, board, ({ boxes, cast, spots, compact }) => {
+    if (board.locked) return;
+    arrangeBoard(area, board, ({ boxes, cast, spots, compact, unpin }) => {
       if (big) expand();
       cancelDrag?.();
       previous = {
-        items: new Map(visible().map(i => [i, { box: i.box, auto: i.auto, compact: i.compact }])),
+        items: new Map(visible().map(i => [i, { box: i.box, pinned: i.pinned, auto: i.auto, compact: i.compact }])),
         hidden: new Set(),
         cast: board.cast,
         spots: board.spots,
@@ -153,10 +163,7 @@ export function windows(
           item.hidden = true;
           continue;
         }
-        if (compact) item.compact = true;
-        else delete item.compact;
-        item.box = box;
-        delete item.auto;
+        placeTool(item, box, compact, unpin);
       }
       reflow();
       area.scrollTop = 0;
@@ -172,6 +179,8 @@ export function windows(
     else delete board.spots;
     for (const [item, saved] of previous.items) {
       if (previous.hidden.has(item)) delete item.hidden;
+      if (saved.pinned) item.pinned = true;
+      else delete item.pinned;
       if (saved.compact) item.compact = true;
       else delete item.compact;
       item.box = saved.box;
@@ -432,7 +441,21 @@ export function windows(
       else remove();
     });
     close.classList.add('remove');
-    head.append(move, controls, max, close);
+    const pin = pinButton(t.name, () => {
+      if (board.locked) return;
+      previous = undefined;
+      if (item.pinned) delete item.pinned;
+      else {
+        item.pinned = true;
+        if (item.auto && !stacked) {
+          item.box = relative(shown.get(item)!, area.clientWidth, area.clientHeight);
+          delete item.auto;
+        }
+      }
+      pin.ariaPressed = String(!!item.pinned);
+      changed();
+    });
+    head.append(move, controls, pin, max, close);
     const open = sym('Enlarge ' + t.name, 'expand', () => expand(item));
     open.classList.add('open-tiny');
     open.hidden = true;
@@ -674,17 +697,27 @@ export function windows(
       notice('Remove a tool to make room for another.');
       return;
     }
-    const item = place(board.items, kind, area.offsetWidth, area.clientHeight, placed);
+    const width = area.offsetWidth, height = area.clientHeight;
+    const pins = Object.values(board.spots ?? {}).filter(s => !s.auto && !s.hidden);
+    const item = place(board.items, kind, width, height, placed, (w, h) => pins.map(s => homeRect(s, w, h)));
     if (item.data.kind === 'qr') editResources(item.data, finish);
     else finish();
     function finish() {
+      // If the new card would force a reading view, first try fitting only
+      // the unpinned things around the pins, including the new card.
+      const ids = board.cast.filter(id => !board.spots?.[id]?.hidden);
+      if (width >= 600 && item.auto && (pins.length || visible().some(i => i.pinned))) {
+        const result = shares([...visible(), item], ids, structuredClone(board.spots ?? {}), width, height);
+        if (!result) return notice('No space beside the pins. Unpin something or make room first.');
+        board.spots = result.spots;
+        for (const [tool, box] of result.boxes) placeTool(tool, box, result.compact);
+      }
       if (big) expand();
       previous = undefined;
       board.items.push(item);
       if (board.spots && !item.auto && visible().length > 1) {
         const W = area.offsetWidth, H = area.clientHeight;
-        const ids = board.cast.filter(id => !board.spots?.[id]?.hidden);
-        edgeSpots(ids, board.spots, W, H, { occupied: visible().map(i => fit(i, W, H)) });
+        settleAdded(ids, board.spots, W, H, visible().map(i => fit(i, W, H)));
       }
       mount(item);
       reflow();

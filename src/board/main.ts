@@ -178,7 +178,7 @@ async function start() {
     pin: workspace.pin,
     actions: row(yard, arrange, undo, lock, full),
     opening: () => {
-      const any = board.items.some((item) => !item.hidden);
+      const any = board.items.some(item => !item.hidden) || board.cast.some(id => !board.spots?.[id]?.hidden);
       arrange.disabled = board.locked || !any;
       undo.disabled = board.locked;
       undo.hidden = !space.canUndo();
@@ -186,7 +186,7 @@ async function start() {
         ? 'Unlock the layout first'
         : any
           ? ''
-          : 'Add a tool first';
+          : 'Add a tool or buddy first';
     },
   });
   const { reflect } = tray;

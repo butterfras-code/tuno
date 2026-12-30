@@ -5,12 +5,12 @@ import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, names } from '../shared/brand/names.ts';
 import { intersects } from './geometry.ts';
 import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
-import { el, icon, sym } from './ui.ts';
+import { el, icon, pinButton, sym } from './ui.ts';
 import { isPlaying, muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
 import { shuffledTurns } from './turns.ts';
-import { clamp, type Board, type Rect } from './model.ts';
+import { clamp, maxBuddyScale, type Board, type Rect } from './model.ts';
 
 const available: readonly Buddy[] = community ? ['Uno'] : buddies;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,7 +32,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
     letGo: (() => void) | undefined;
   const home = (id: Buddy) => board.spots?.[id];
   /** The buddies the teacher has placed, the latest first. */
-  const placed = () => (Object.keys(board.spots ?? {}) as Buddy[]).filter((id) => visitors.has(id));
+  const placed = () => (Object.keys(board.spots ?? {}) as Buddy[]).filter(id => visitors.has(id))
+    .sort((a, b) => Number(!!home(a)?.auto) - Number(!!home(b)?.auto));
   function clear() {
     letGo?.();
     for (const v of visitors.values()) v.dispose();
@@ -119,11 +120,23 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       const group = el('div', 'visitor'),
         move = sym('Move ' + buddyName(id), 'drag'),
         resize = sym('Resize ' + buddyName(id), 'buddySize');
-      for (const handle of [move, resize]) {
+      const pinned = () => !!home(id) && !home(id)?.auto;
+      const pin = pinButton(buddyName(id), () => {
+        if (board.locked) return;
+        const r = spots.get(id)!;
+        const { clientWidth: W, clientHeight: H } = layer.parentElement!;
+        const scale = r.w / homeRect({ x: 0, y: 0 }, W, H, size).w;
+        (board.spots ??= {})[id] = pinned() ? { ...home(id)!, auto: true }
+          : { ...middle(r, W, H), scale: clamp(scale, 0.5, maxBuddyScale) };
+        pin.ariaPressed = String(pinned());
+        reveal();
+        changed();
+      });
+      for (const handle of [move, resize, pin]) {
         handle.classList.add('pet-handle');
         const mark = handle.querySelector('path')!;
         mark.before(mark.cloneNode());
-        handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
+        if (handle !== pin) handle.ariaDescription = 'Drag or use arrow keys. Hold Shift for one pixel.';
       }
       let timeout = 0;
       function reveal() {
@@ -135,7 +148,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       group.onpointerenter = e => group.classList.toggle('pointing', e.pointerType === 'mouse');
       group.onpointerleave = () => group.classList.remove('pointing');
       b.append(pet.node);
-      group.append(b, move, resize);
+      group.append(b, move, resize, pin);
       layer.append(group);
       let busy = false,
         rest = 0,
@@ -164,6 +177,9 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         const bottom = Math.min(H - 44, r.y + r.h - lift);
         const inset = r.w < 90 ? 28 : 12;
         const left = clamp(r.x - inset, 0, W - 88);
+        pin.ariaPressed = String(pinned());
+        pin.style.top = Math.max(0, bottom - 44) + 'px';
+        pin.style.left = left + 'px';
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
@@ -244,7 +260,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       function resized(start: Rect, delta: number) {
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         const normal = homeRect({ x: 0, y: 0 }, W, H, size).w;
-        const scale = clamp((start.w + delta) / normal, 0.5, Math.min(3, W / normal, H / normal));
+        const scale = clamp((start.w + delta) / normal, 0.5, Math.min(maxBuddyScale, W / normal, H / normal));
         const w = homeRect({ x: 0, y: 0, scale }, W, H, size).w;
         return { rect: { x: Math.min(start.x, W - w), y: Math.min(start.y, H - w), w, h: w }, scale };
       }
@@ -321,6 +337,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         handled = false;
       };
       group.onkeydown = (e) => {
+        if (e.target === pin) return;
         if (e.key === 'Escape' && held) {
           e.stopPropagation();
           lift();
@@ -339,6 +356,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         const { clientWidth: W, clientHeight: H } = layer.parentElement!;
         const want = { ...now, x: clamp(now.x + x * step, 0, W - now.w), y: clamp(now.y + y * step, 0, H - now.h) };
         const c = middle(now, W, H);
+        reveal();
         put(id, want, (r) => {
           const n = middle(r, W, H);
           return (n.x - c.x) * x * W + (n.y - c.y) * y * H > 0.5;

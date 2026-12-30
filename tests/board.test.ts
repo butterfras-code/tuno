@@ -1,3 +1,4 @@
+import { shares } from '../src/board/edges.ts';
 import { solo } from '../src/board/solo.ts';
 import { stageScale } from '../src/ui/tuner/room.ts';
 import { placement, ledgers, geometry } from '../src/board/stamps.ts';
@@ -215,7 +216,7 @@ test('a placed buddy is saved, and a board without one reads and writes as befor
   assert.equal(homeRect(sized.spots.Uno, 1320, 600).w, 243);
   for (const spots of [
     { Uno: { x: 0.4, y: 1, scale: 0.49 } },
-    { Uno: { x: 0.4, y: 1, scale: 3.01 } },
+    { Uno: { x: 0.4, y: 1, scale: 4.01 } },
     null,
     [],
     { Daisy: { x: 0.5, y: 0.5 } },
@@ -368,6 +369,32 @@ test('the clock starter opens centered, clear of the cast, and travels as an ord
       occupied.push(next);
     }
     assert.deepEqual(imported(portable(board, false), 'Period 1')[0]!.board, board);
+  }
+});
+
+test('Arrange gives the cast one share, keeps pins and saves them in copies and downloads', () => {
+  for (const [W, H] of [[1862, 854], [1325, 471], [374, 636], [384, 442]] as const) {
+    const item = place([], 'announcement', W, H);
+    const first = shares([item], ['Uno'], {}, W, H)!;
+    const panel = first.boxes.get(item)!;
+    assert(Math.abs(panel.w * panel.h - 0.5) < 0.02);
+    const dog = homeRect(first.spots.Uno!, W, H);
+    assert.equal(dog.w, Math.floor(Math.min(W, H, (Math.max(W, H) - 12) / 2)));
+    assert.deepEqual(shares([item], ['Uno'], structuredClone(first.spots), W, H), first);
+    const board = fresh();
+    board.cast = ['Uno'];
+    board.items = [{ ...item, pinned: true, box: panel }];
+    board.spots = first.spots;
+    assert.deepEqual(validate(portable(board, false)), board);
+    assert.deepEqual(duplicate(board, 'all'), board);
+    assert.throws(() => validate({ ...board, items: [{ ...item, pinned: false }] }));
+    const again = shares(board.items, board.cast, board.spots, W, H)!;
+    assert.deepEqual(again.boxes.get(board.items[0]!), panel);
+    if (W < 600) continue;
+    const tools = [item, place([], 'metronome', W, H)];
+    const next = shares(tools, board.cast, first.spots, W, H)!;
+    for (const r of next.boxes.values()) assert(Math.abs(r.w * r.h - 1 / 3) < 0.04);
+    assert.deepEqual(shares(tools, board.cast, structuredClone(next.spots), W, H), next);
   }
 });
 
