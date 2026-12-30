@@ -182,7 +182,8 @@ export function openGuide(folder, { ports, deliver = toThread }) {
 
 export const portsFrom = (port) => ({ guide: port, before: port + 1, after: port + 2, 'class-before': port + 3, 'class-after': port + 4 });
 
-export function listen(folder, { hosts = ['127.0.0.1'], port = 7790, deliver } = {}) {
+/** Starts every address, or none: if a port is taken, the ones that did start are closed again. */
+export async function listen(folder, { hosts = ['127.0.0.1'], port = 7790, deliver } = {}) {
   const ports = portsFrom(port), handlers = openGuide(folder, { ports, deliver }), servers = [];
   for (const host of hosts) for (const side of ['guide', 'before', 'after']) {
     const server = createServer(async (req, res) => {
@@ -191,5 +192,8 @@ export function listen(folder, { hosts = ['127.0.0.1'], port = 7790, deliver } =
     });
     servers.push(new Promise((ok, no) => { server.once('error', no); server.listen(ports[side], host, () => ok(server)); }));
   }
-  return Promise.all(servers);
+  const started = await Promise.allSettled(servers), failed = started.find((s) => s.status === 'rejected');
+  if (!failed) return started.map((s) => s.value);
+  await Promise.all(started.filter((s) => s.value).map((s) => new Promise((ok) => { s.value.close(ok); s.value.closeAllConnections(); })));
+  throw failed.reason;
 }

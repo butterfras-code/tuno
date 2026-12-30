@@ -7,12 +7,19 @@ import { listen } from '../studio/review/server.mjs';
 import { folderOf, tailnet, unsent } from '../studio/review/review.mjs';
 
 const base = (round = 1, more = {}) => ({ title: 'T', round, thread: 'th', before: { commit: 'a' }, after: { commit: 'b' }, items: [{ id: 'A-1', title: 'One', path: '/board/', questions: [{ id: 'q', ask: 'Which?', options: ['x', 'y'] }] }, { id: 'A-2', title: 'Two </script><b>', seed: { localStorage: { k: '</script>' } } }], ...more });
+// Ports below 32768, where Linux does not hand out temporary ones, and another try when something else has one.
+async function start(dir, deliver) {
+  for (let tries = 1; ; tries++) {
+    const port = 20000 + Math.floor(Math.random() * 12000);
+    try { return { port, servers: await listen(dir, { port, deliver }) }; } catch (error) { if (error.code !== 'EADDRINUSE' || tries === 20) throw error; }
+  }
+}
 async function setup(t, deliver = async () => {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'review-')), port = 20000 + Math.floor(Math.random() * 20000);
+  const dir = mkdtempSync(join(tmpdir(), 'review-'));
   for (const s of ['before/board', 'after/board', 'shots']) mkdirSync(join(dir, s), { recursive: true });
   writeFileSync(join(dir, 'after/board/index.html'), '<html><head><title>x</title></head>hi'); writeFileSync(join(dir, 'after/sw.js'), 'x'); writeFileSync(join(dir, 'secret'), 's'); symlinkSync(join(dir, 'secret'), join(dir, 'after/leak'));
   const put = (r) => writeFileSync(join(dir, 'review.json'), JSON.stringify(r)); put(base());
-  const servers = await listen(dir, { port, deliver });
+  const { port, servers } = await start(dir, deliver);
   t.after(() => { servers.forEach((s) => { s.close(); s.closeAllConnections(); }); rmSync(dir, { recursive: true }); });
   const url = `http://127.0.0.1:${port}`;
   const post = (path, body, headers = {}) => fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', origin: url, ...headers }, body: JSON.stringify(body) });
@@ -59,4 +66,10 @@ test('class items open on the class servers, and reviews stay out of the public 
   process.env.TUNO_REVIEW_HOME = join(import.meta.dirname, '../reviews'); assert.throws(() => folderOf('clock'), /outside the tUno folder/);
   process.env.TUNO_REVIEW_HOME = g.dir; assert.equal(folderOf('clock'), join(g.dir, 'clock')); assert.throws(() => folderOf('../x'), /small letters/);
   assert.equal(tailnet({ lo: [{ family: 'IPv4', address: '127.0.0.1' }], a: [{ family: 'IPv4', address: '100.20.1.1' }], b: [{ family: 'IPv4', address: '100.101.2.3' }] }), '100.101.2.3');
+});
+test('starts nothing when one of its ports is taken', async (t) => {
+  // The third port is the running guide's, so the first two start and have to be closed again.
+  const g = await setup(t), port = g.port - 2;
+  await assert.rejects(listen(g.dir, { port, deliver: async () => {} }), { code: 'EADDRINUSE' });
+  for (const p of [port, port + 1]) await assert.rejects(fetch(`http://127.0.0.1:${p}/`), `${p} was closed again`);
 });
