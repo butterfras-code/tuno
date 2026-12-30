@@ -149,6 +149,8 @@ try {
     });
   if (!community)
     await scenario('placed', async (p) => {
+      // Four tools and four buddies in the middle of the lawn just fit on a board this high. On a shorter one Arrange asks.
+      await p.setViewportSize({ width: 1366, height: 792 });
       await click(p, 'Announcement');
       await p.locator('.message').fill('Welcome, beginning band!');
       await click(p, 'Board menu');
@@ -284,6 +286,7 @@ try {
       await click(p, 'Arrange');
       await p.waitForTimeout(500);
       await p.mouse.move(4, 4);
+      assert.equal(await p.locator('dialog[open]').count(), 0, 'Arrange fits without asking');
       await clear('Arrange');
       near(await middle('Uno'), spots[0], 'Arrange leaves room for Uno');
       near(await middle('Trooper'), spots[1], 'Arrange leaves room for Trooper');
@@ -335,7 +338,7 @@ try {
       assert.equal(await p.locator('.widget:visible').count(), 4);
       await click(p, 'Undo Arrange');
       assert.deepEqual(await geometry(p), beforeChoice);
-      await p.setViewportSize({ width: 1366, height: 768 });
+      await p.setViewportSize({ width: 1366, height: 792 });
       await click(p, 'Whiteboard');
       await click(p, 'Metronome');
       await click(p, 'Board menu');
@@ -349,7 +352,7 @@ try {
       assert.equal(await p.locator('.widget:visible').count(), 2);
       await verifySurface(p, 'phone');
       await click(p, 'Undo Arrange');
-      await p.setViewportSize({ width: 1366, height: 768 });
+      await p.setViewportSize({ width: 1366, height: 792 });
       await p.waitForTimeout(300);
       near(await middle('Trooper'), phone, 'home after a visit to a small screen');
     });
