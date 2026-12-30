@@ -1,3 +1,4 @@
+import { solo } from '../src/board/solo.ts';
 import { stageScale } from '../src/ui/tuner/room.ts';
 import { placement, ledgers, geometry } from '../src/board/stamps.ts';
 import { templates, starter, duplicate, imported, uniqueName } from '../src/board/library.ts';
@@ -349,6 +350,8 @@ test('the logical sheet preserves circles, margins and staff positions without r
 test('the clock starter opens centered, clear of the cast, and travels as an ordinary board', () => {
   for (const [W, H] of [[1862, 925], [1325, 498], [374, 660], [384, 468]] as const) {
     const board = starter(templates[1], W, H);
+    assert.equal(templates[1].name, 'Time with the Buddies');
+    assert.deepEqual(board.cast, ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels']);
     const { boxes, stacked } = layout(board.items, W, H, board.cast.length);
     assert(!stacked);
     const clock = board.items[0]!;
@@ -360,10 +363,38 @@ test('the clock starter opens centered, clear of the cast, and travels as an ord
     for (const id of board.cast) {
       const spot = homeRect(board.spots![id]!, W, H);
       const next = nearestPlace(spot, W, H, occupied);
-      assert(next);
+      assert.deepEqual(next, spot);
+      assert(board.spots![id]!.auto);
       occupied.push(next);
     }
     assert.deepEqual(imported(portable(board, false), 'Period 1')[0]!.board, board);
+  }
+});
+
+test('one tool balances one to six automatic buddies and respects older manual spots', () => {
+  for (const [W, H] of [[1862, 853], [1325, 470], [374, 636], [384, 442]] as const) {
+    const board = starter(templates[1], W, H);
+    for (const item of [board.items[0]!, place([], 'announcement', W, H), place([], 'tuner', W, H)]) {
+      for (let n = 1; n <= board.cast.length; n++) {
+        const ids = board.cast.slice(0, n);
+        const plan = solo(item, W, H, ids, undefined)!;
+        assert.deepEqual(solo(item, W, H, ids, plan.spots), plan);
+        const r = fit({ ...item, box: plan.box, compact: plan.compact || undefined }, W, H);
+        assert(Math.abs(r.x * 2 + r.w - W) < 1 && Math.abs(r.y * 2 + r.h - H) < 1);
+        const pets = ids.map(id => homeRect(plan.spots[id]!, W, H));
+        for (const [i, pet] of pets.entries()) {
+          assert(![r, ...pets.slice(i + 1)].some(other => intersects(pet, other, 5)));
+          assert(pet.w * pet.h < r.w * r.h);
+        }
+        if (n === 6) assert(pets.reduce((a, b) => a + b.w * b.h, 0) > W * H * 0.25);
+      }
+      const Uno = { x: 0.15, y: 0.15, scale: 1.25 };
+      const mixed = solo(item, W, H, board.cast, { Uno })!;
+      assert.deepEqual(mixed.spots.Uno, Uno);
+      assert.deepEqual(solo(item, W, H, board.cast, mixed.spots), mixed);
+      assert(mixed.spots.Percy!.auto);
+      assert.throws(() => validate({ ...board, spots: { Uno: { ...Uno, auto: false } } }));
+    }
   }
 });
 

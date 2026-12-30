@@ -2065,7 +2065,7 @@ try {
         await create(name, name, i === 0);
         if (name === brand.timeStarter) {
           await widget('timer').locator('.clock-now').waitFor();
-          assert.equal(await p.locator('.pet:visible').count(), community ? 1 : 5);
+          assert.equal(await p.locator('.pet:visible').count(), community ? 1 : 6);
         }
         await shot('template-' + i);
         await pause(880);

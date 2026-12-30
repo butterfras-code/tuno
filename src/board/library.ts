@@ -1,3 +1,5 @@
+import { buddies } from '../shared/theme/buddy.ts';
+import { solo } from './solo.ts';
 import { community, names } from '../shared/brand/names.ts';
 import { arrange } from './geometry.ts';
 import { fresh, nextClass, portable, tools, restoreBoard, type Board, type Kind } from './model.ts';
@@ -109,15 +111,13 @@ export function starter(template: (typeof templates)[number], width: number, hei
   if (template === timeStarter) {
     const clock = board.items[0]!;
     if (clock.data.kind === 'timer') clock.data.alarm = '12:00';
-    const w = width < 600 ? 0.9 : 0.54;
-    const h = Math.min(1, Math.max(height > width ? 0.46 : 0.41, tools.timer.minH / Math.max(1, height)));
-    clock.box = { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
-    board.cast = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
-    board.spots = { Uno: { x: 0.5, y: 0.865 } };
-    if (!community) Object.assign(board.spots, {
-      Daisy: { x: 0.16, y: 0.14 }, Trooper: { x: 0.84, y: 0.14 },
-      Percy: { x: 0.16, y: 0.86 }, Ollie: { x: 0.84, y: 0.86 },
-    });
+    board.cast = community ? ['Uno'] : [...buddies];
+    const plan = solo(clock, width, height, board.cast, undefined);
+    if (plan) {
+      clock.box = plan.box;
+      board.spots = plan.spots;
+      if (plan.compact) clock.compact = true;
+    } else clock.box = { x: 0.05, y: 0.25, w: 0.9, h: 0.5 };
     return board;
   }
   const small = width < 800 || height < 440;
