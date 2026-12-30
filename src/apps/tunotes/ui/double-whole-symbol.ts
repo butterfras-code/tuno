@@ -1,9 +1,9 @@
 // Draw isolated notes at a consistent optical size, including the barred oval breve.
+// They take their tile's ink and color. Marking them data-music would put paper over the tile.
 export function doubleWholeSymbol(rank: number, rest = false) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('data-music','symbol');
-  svg.setAttribute('viewBox', '0 0 64 68');
+  svg.setAttribute('viewBox', '2 4 60 60');
   svg.setAttribute('aria-hidden', 'true');
   function path(d: string) {
     const shape = document.createElementNS(ns, 'path');

@@ -1,7 +1,7 @@
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
 import { button, el } from '../../../shared/ui/components.ts';
 import { restTray } from './double-whole-rests.ts';
-import { deployRest, restRanks, type RestRank, boardStatus, directions, move, noteNames, openingBoard, type BoardLayout, type Direction } from '../engine/double-whole.ts';
+import { deployRest, restRanks, type RestRank, boardStatus, directions, mergeSentences, move, noteNames, openingBoard, valueText, type BoardLayout, type Direction } from '../engine/double-whole.ts';
 import { doubleWholeSymbol } from './double-whole-symbol.ts';
 import { endRun, type GameAction } from './end-run.ts';
 
@@ -43,7 +43,14 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     selected = rank;
     render();
   }, clearNote);
-  intro.append(feedback, el('p', 'dw-goal', 'Swipe matching notes together to make a double whole.'));
+  // The first merge turns the goal into the sum it made. Both share one space so the board never shifts.
+  const goal = el('p', 'dw-goal', 'Swipe matching notes together to make a double whole.');
+  const sum = el('p', 'dw-sum');
+  sum.setAttribute('role', 'status');
+  let summed = 0;
+  const message = el('div', 'dw-message');
+  message.append(goal, sum);
+  intro.append(feedback, message);
   const tools = el('div', 'dw-tools');
   tools.append(tray.node, pad);
 
@@ -62,7 +69,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     const item = el('li');
     const icon = el('span', 'dw-example');
     icon.dataset.rank = String(i + 1);
-    icon.append(doubleWholeSymbol(i + 1));
+    icon.append(doubleWholeSymbol(i + 1), el('span', 'dw-value', valueText(i + 1)));
     item.append(icon, el('span', '', name));
     return item;
   });
@@ -84,11 +91,29 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
   restart.classList.add('dw-new-game');
   options.append(modes, restart);
   const rules = el('p');
-  help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes merge into the next longer note.'), ladder, rules);
+  help.body.append(el('p', '', 'Swipe the board, press an arrow key, or tap an arrow. Two matching notes merge into the next longer note.'), ladder,
+    el('p', '', 'The number on a tile is its length compared with a whole note. Each merge doubles it, and the color gets deeper.'), rules);
   const menu = el('div', 'dw-menu');
   menu.append(help.trigger);
   tools.append(menu);
   node.append(options, intro, board, tools, help.dialog, exit.dialog);
+
+  function showSum(rank: number) {
+    goal.classList.toggle('dw-waiting', rank > 0);
+    sum.classList.toggle('dw-waiting', !rank);
+    if (rank === summed) return;
+    summed = rank;
+    sum.replaceChildren();
+    if (!rank) return;
+    const chip = (value: number) => {
+      const node = el('span', 'dw-chip', valueText(value));
+      node.dataset.rank = String(value);
+      return node;
+    };
+    const math = el('strong', 'dw-math');
+    math.append(chip(rank), ' + ', chip(rank), ' = ', chip(rank + 1));
+    sum.append(math, ' ', el('span', 'dw-sentence', mergeSentences[rank]!));
+  }
 
   function render() {
     const size = Math.sqrt(cells.length);
@@ -124,7 +149,9 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
       if (!rank) return;
       const tile = el('span', 'dw-tile');
       tile.dataset.rank = String(rank);
-      tile.append(doubleWholeSymbol(rank));
+      const value = el('span', 'dw-value', valueText(rank));
+      value.setAttribute('aria-hidden', 'true');
+      tile.append(doubleWholeSymbol(rank), value);
       slot.append(tile);
       if (rank === selected) {
         const target = button('', () => clearNote(index));
@@ -156,6 +183,8 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     const old = slots.map(slot => slot.firstElementChild);
     cells = next.cells;
     moves++;
+    // Several pairs can merge at once. Show the longest, and keep it until another merge.
+    if (next.merged.length) showSum(Math.max(...next.merged));
     if (assigned) reportStudentStatus('working', classRound);
     render();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -183,6 +212,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     moves = 0;
     available = layout === 3 ? restRanks : [];
     selected = undefined;
+    showSum(0);
     render();
     board.focus();
   }
@@ -231,6 +261,7 @@ export function doubleWholeView(assigned?: {layout: BoardLayout}) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
     play(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
   });
+  showSum(0);
   render();
   return { node, capture: () => ({layout}), beforeLeave, dispose() { document.removeEventListener('keydown', keydown); exit.dismiss(); } };
 }

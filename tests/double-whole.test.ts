@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boardStatus, deployRest, restRanks, move, openingBoard, slide } from '../src/apps/tunotes/engine/double-whole.ts';
+import { add } from '../src/music/fraction.ts';
+import { boardStatus, deployRest, mergeSentences, noteNames, noteValue, restRanks, move, openingBoard, slide, valueText } from '../src/apps/tunotes/engine/double-whole.ts';
 
 const board = (...first: number[]) => [...first, ...Array<number>(16 - first.length).fill(0)];
 
@@ -17,6 +18,21 @@ test('merges compact through gaps, from the leading edge, once per tile', () => 
   assert.deepEqual(slide(board(2, 0, 2, 3), 'right').cells, board(0, 0, 3, 3));
   assert.deepEqual(slide(board(1, 1, 1), 'right').cells, board(0, 0, 1, 2));
   assert.deepEqual(slide(board(2, 0, 0, 0, 2), 'down').cells, board(...Array(12).fill(0), 3));
+});
+
+test('each value is the sum of the pair that makes it', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(valueText), ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2']);
+  for (let rank = 1; rank < 7; rank++) {
+    assert.deepEqual(add(noteValue(rank), noteValue(rank)), noteValue(rank + 1));
+    assert.ok(mergeSentences[rank]!.endsWith(' ' + noteNames[rank + 1]!.toLowerCase() + '.'));
+  }
+  assert.equal(mergeSentences.length, 7);
+});
+
+test('a slide reports every pair it merged', () => {
+  assert.deepEqual(slide(board(1, 1, 3, 3), 'left').merged, [1, 3]);
+  assert.deepEqual(slide(board(1, 2, 1, 2), 'left').merged, []);
+  assert.deepEqual(slide(board(7, 7), 'left').merged, []);
 });
 
 test('only a changed non-winning slide spawns a tile', () => {

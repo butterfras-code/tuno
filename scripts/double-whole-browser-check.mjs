@@ -6,6 +6,22 @@ import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 
+// Every note value keeps one color, the full tile shows it, and the ink on it stays readable.
+const readTiles = nodes => nodes.map(node => {
+  const channels = color => color.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const luminance = color => channels(color).map(v => v / 255)
+    .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const style = getComputedStyle(node);
+  const [light, dark] = [luminance(style.backgroundColor), luminance(style.color)].sort((a, b) => b - a);
+  return {
+    color: style.backgroundColor, luminance: luminance(style.backgroundColor), contrast: (light + 0.05) / (dark + 0.05),
+    paper: getComputedStyle(node.querySelector('svg')).backgroundColor, value: node.querySelector('.dw-value').textContent,
+  };
+});
+const values = ['1/32', '1/16', '1/8', '1/4', '1/2', '1', '2'];
+let palette;
+
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild();
@@ -69,6 +85,15 @@ try {
       assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= viewport.height + 1, id + ': How to play');
       await page.keyboard.press('ArrowLeft');
       assert.equal(await counter.textContent(), '0 moves');
+      const ladder = await page.locator('.dw-example').evaluateAll(readTiles);
+      assert.deepEqual(ladder.map(tile => tile.value), values);
+      for (const [i, tile] of ladder.entries()) {
+        assert.equal(tile.paper, 'rgba(0, 0, 0, 0)', id + ': no paper over the ' + tile.value + ' tile');
+        assert.ok(tile.contrast >= 4.5, id + ': ' + tile.value + ' ink contrast ' + tile.contrast.toFixed(2));
+        assert.ok(!i || tile.luminance < ladder[i - 1].luminance, id + ': ' + tile.value + ' is deeper than the note before it');
+      }
+      palette ??= ladder.map(tile => tile.color);
+      assert.deepEqual(ladder.map(tile => tile.color), palette, id + ': the same colors in every theme');
       await reviewScreenshot(page, { path: out + '/' + id + '-help.png' });
       await dialog.getByRole('button', { name: 'Close' }).click();
       await page.locator('.dw-board').focus();
@@ -125,6 +150,8 @@ try {
       assert.equal(await pill4.getAttribute('aria-pressed'), 'true');
       assert.equal(await pill3.getAttribute('aria-pressed'), 'false');
       assert.equal(await quarter.isVisible(), false);
+      assert.equal(await page.locator('.dw-goal').isVisible(), true);
+      const beforeMerge = await page.locator('.dw-board').evaluate(board => [board.offsetTop, board.offsetHeight]);
       if (hasTouch && engine === 'chromium') {
         const client = await page.context().newCDPSession(page);
         const box = await page.locator('.dw-board').boundingBox();
@@ -141,6 +168,10 @@ try {
       }
       assert.equal(await counter.textContent(), '1 move');
       assert.equal(await page.locator('.dw-cell[aria-label$="16th"]').count(), 1);
+      assert.equal(await page.locator('.dw-sum').textContent(), '1/32 + 1/32 = 1/16 Two 32nds make a 16th.');
+      assert.equal(await page.locator('.dw-goal').isVisible(), false);
+      const afterMerge = await page.locator('.dw-board').evaluate(board => [board.offsetTop, board.offsetHeight]);
+      assert.deepEqual(afterMerge, beforeMerge, id + ': the sum leaves the board in place');
       await newGame.click();
       const restart = page.getByRole('dialog', { name: 'Start a new game?' });
       await restart.waitFor();
@@ -175,6 +206,7 @@ try {
       await page.getByRole('heading', { name: 'You made a double whole!' }).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Slide up' }).count(), 0);
       assert.equal(await newGame.isVisible(), true);
+      assert.equal(await page.locator('.dw-sum').textContent(), '1 + 1 = 2 Two wholes make a double whole.');
       await settleTiles();
       await reviewScreenshot(page, { path: out + '/' + id + '-win.png' });
       await page.getByRole('button', { name: 'Play again' }).click();

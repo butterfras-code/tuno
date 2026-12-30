@@ -13,7 +13,11 @@ export function restTray(board: HTMLElement, select: (rank: RestRank | undefined
   const controls = restRanks.map(rank => {
     const name = noteNames[rank] + ' rest';
     const control = button('');
-    control.append(doubleWholeSymbol(rank, true), el('span', '', name));
+    // The swatch wears the color of the note this rest can clear.
+    const swatch = el('span', 'dw-rest-swatch');
+    swatch.dataset.rank = String(rank);
+    swatch.append(doubleWholeSymbol(rank, true));
+    control.append(swatch, el('span', '', name));
     control.addEventListener('click', event => {
       // Pointer taps are handled on release; keyboard and assistive activation use click.
       if (event.detail !== 0 || drag) return;
@@ -33,6 +37,7 @@ export function restTray(board: HTMLElement, select: (rank: RestRank | undefined
         select(rank);
         ghost = el('span', 'dw-rest-ghost');
         ghost.setAttribute('aria-hidden', 'true');
+        ghost.dataset.rank = String(rank);
         ghost.append(doubleWholeSymbol(rank, true));
         node.append(ghost);
       }
