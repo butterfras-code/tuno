@@ -189,7 +189,7 @@ test('snap follows edges, equal gutters, centers and size with release hysteresi
 });
 test('visitors have separate footprints, respect the dock and can retreat', () => {
   const objects = [{ x: 0, y: 0, w: 700, h: 370 }];
-  for (const buddy of ['Uno', 'Percy', 'Daisy', 'Ollie', 'Trooper'] as const) {
+  for (const buddy of ['Uno', 'Percy', 'Daisy', 'Ollie', 'Trooper', 'Squirrels'] as const) {
     const r = restingPlace(buddy, 1320, 600, objects)!;
     assert(r && r.y + r.h <= 600 && r.x + r.w <= 1320 && !objects.some((p) => intersects(r, p)));
     objects.push(r);
@@ -211,6 +211,20 @@ test('a placed buddy is saved, and a board without one reads and writes as befor
     { Uno: { x: 0.5, y: 0.5, w: 1 } },
   ])
     assert.throws(() => validate({ ...b, spots }));
+});
+
+test('a mixed yard keeps the pair as one buddy alongside independent widget choices', () => {
+  const board = sample();
+  board.cast = ['Squirrels', 'Ollie', 'Uno', 'Percy', 'Trooper', 'Daisy'];
+  board.spots = { Squirrels: { x: .3, y: .4 }, Percy: { x: .5, y: .8 } };
+  for (const { data } of board.items) {
+    if (data.kind === 'timer' || data.kind === 'metronome') data.buddy = 'Squirrels';
+    if (data.kind === 'tuner') data.buddy = 'Daisy';
+  }
+  const file = JSON.parse(JSON.stringify(portable(board, false)));
+  assert.deepEqual(validate(file), board);
+  assert.throws(() => validate({ ...file, cast: [...file.cast, 'Squirrels'] }));
+  assert.throws(() => validate({ ...file, cast: ['Steph', 'Carl'] }));
 });
 
 test('a buddy goes to the nearest free place and comes home when the way is clear', () => {

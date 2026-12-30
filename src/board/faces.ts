@@ -1,12 +1,12 @@
 import { portrait } from '../official/shared/ui/buddies.ts';
-import { community, companionNames } from '../shared/brand/names.ts';
-import { buddies, subscribeBuddy, type Buddy } from '../shared/theme/buddy.ts';
+import { community } from '../shared/brand/names.ts';
+import { buddies, buddyName, subscribeBuddy, type Buddy } from '../shared/theme/buddy.ts';
 import { subscribeTheme } from '../shared/theme/state.ts';
 import { button, el } from '../shared/ui/components.ts';
 import type { View } from './ui.ts';
 
 type Choice = Buddy | 'off';
-const label = (id: Choice) => (id === 'off' ? 'None' : companionNames[id]);
+const label = (id: Choice) => (id === 'off' ? 'None' : buddyName(id));
 /** The buddies this edition can draw. */
 export const friends: readonly Buddy[] = community ? ['Uno'] : buddies;
 
@@ -25,7 +25,7 @@ export function faces(view: View, what: string, get: () => Choice, set: (id: Cho
   function picture(id: Choice) {
     if (id === 'off') return el('span', 'nobody', '–');
     const img = el('img');
-    img.src = portrait(id, true);
+    img.src = portrait(id, 'icon');
     img.alt = '';
     img.draggable = false;
     return img;

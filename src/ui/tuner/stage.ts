@@ -6,8 +6,7 @@ import { animatedUno } from '../../official/shared/ui/expectant-uno.ts';
 import { treat } from '../../official/ui/tuner-art.ts';
 import { fromTarget, LIMITS, pitchReading, type PracticeState, type PracticeStore } from '../../practice/state.ts';
 import { tunerAnimation } from '../../practice/tuner-animation.ts';
-import { companionNames } from '../../shared/brand/names.ts';
-import { getBuddy, subscribeBuddy, type Buddy } from '../../shared/theme/buddy.ts';
+import { buddyName, getBuddy, subscribeBuddy, type Buddy } from '../../shared/theme/buddy.ts';
 import { subscribeTheme } from '../../shared/theme/state.ts';
 import { button, el } from '../../shared/ui/components.ts';
 import micAsset from '../../assets/mic.svg';
@@ -46,7 +45,7 @@ export type Panel = { prefix: string; buddy: () => Buddy };
 /** The gauge, the words beside it, and the buddy. The Tuner and Show & Tail both use this one. */
 export function tunerStage(store: PracticeStore, audio: AudioController, panel?: Panel) {
   const node = el('div', panel ? 'tuner-stage tuner-stage--panel' : 'tuner-stage');
-  const who = panel?.buddy ?? getBuddy, called = () => companionNames[who()];
+  const who = panel?.buddy ?? getBuddy, called = () => buddyName(who());
   const invite = () => panel ? 'Start mic' : `Wake ${called()}!`;
   const ground = layer('tuner-ground'), back = layer('tuner-back'), front = layer('tuner-front');
 
@@ -87,7 +86,6 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
   prize.setAttribute('viewBox', '-66 -48 132 96');
   prize.setAttribute('class', 'hold-treat');
   prize.setAttribute('aria-hidden', 'true');
-  prize.innerHTML = treat();
   caption.append(holdStatus, hold, prize);
 
   // Aim somewhere other than the center of a note: a clarinet barrel wants a sharp F♯, and a third sits low in a chord.
@@ -135,9 +133,10 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     const key = [room.w, room.h, state.tunerView, state.tunerTarget, enterCents, leaveCents, state.showUno, who(), moving].join();
     if (key === drawn) return;
     drawn = key;
+    prize.innerHTML = treat(who());
     const setting = { enter: enterCents, leave: leaveCents, target: state.tunerTarget, moving };
     if (state.tunerView === 'trail') trail.draw(room, setting, state.showUno ? who() : null);
-    else dial.draw(room, setting, state.showUno);
+    else dial.draw(room, setting, state.showUno ? dog.seat : null);
     node.dataset.view = state.tunerView;
     const { x, y } = gauge().grip;
     grip.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
@@ -169,6 +168,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
       const at = dial.seat;
       floor = at.floor;
       size = at.r * (asleep ? shape.asleep * (room.wide ? 1 : 1.07) : shape.awake);
+      if (shape.labelReach) size = Math.min(size, Math.max(1, at.clearance - 4) / shape.labelReach);
       // A tall, narrow panel has room for the head but not always for a tail beside it.
       if (panel && !asleep && shape.reach) size = Math.min(size, (Math.min(at.x, room.w - at.x) - 3) / shape.reach);
       x = at.x - size * (asleep ? shape.ground : shape.head)[0]!;
@@ -236,8 +236,8 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     head += ((live ? goal : 0) - head) * ease(190);
     glad += (Number(tuned) - glad) * ease(90);
     facing += (Number(live && inDial && result.pose !== 'beg' && result.pose !== 'catch') - facing) * ease(120);
-    if (friend.hidden || !inDial) dog.lean(null);
-    else dog.lean({ cents: +head.toFixed(1), glad: +glad.toFixed(2), amount: facing > .99 ? 1 : +facing.toFixed(2) });
+    const lean = { hearing: value !== null, cents: +head.toFixed(1), glad: +glad.toFixed(2), amount: facing > .99 ? 1 : +facing.toFixed(2) };
+    dog.lean(friend.hidden || !inDial ? null : lean);
     const sound = { cents: value, tuned, mode: value !== null ? 'live' as const : live ? 'quiet' as const : 'asleep' as const };
     if (inDial) dial.move(sound);
     else {

@@ -2,9 +2,9 @@ import { showCelebration } from '../shared/ui/celebration.ts';
 import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
-import { community, companionNames, names } from '../shared/brand/names.ts';
+import { community, names } from '../shared/brand/names.ts';
 import { intersects } from './geometry.ts';
-import { buddies, type Buddy } from '../shared/theme/buddy.ts';
+import { buddies, buddyName, type Buddy } from '../shared/theme/buddy.ts';
 import { el, sym, toggle } from './ui.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
@@ -111,7 +111,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       const quick = id === 'Uno' || id === 'Trooper';
       const pace = () => (pet.live && !quick && pet.performs('sleep') ? 2.4 : 1);
       const b = el('button', 'pet');
-      b.ariaLabel = companionNames[id];
+      b.ariaLabel = buddyName(id);
       b.type = 'button';
       b.hidden = true;
       b.ariaDescription = 'Press for a treat. Drag or use arrow keys to move. Shift and arrow keys move one pixel.';
@@ -377,7 +377,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
       };
       img.src = portrait(id, true);
       img.alt = '';
-      card.append(check, img, companionNames[id]);
+      card.append(check, img, buddyName(id));
       group.append(card);
     }
     return group;

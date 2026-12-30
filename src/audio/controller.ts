@@ -4,7 +4,7 @@ import { createReferenceTone, type ReferenceTone } from '../shared/audio/tone.ts
 import { detectPitch } from './detector.ts';
 import { createTapTempo } from '../music/rhythm.ts';
 import { prepareMetronome } from './metronome.ts';
-import type { MetronomeSettings, VisualPulse } from './metronome-renderer.ts';
+import type { BarEdge, MetronomeSettings, VisualPulse } from './metronome-renderer.ts';
 import { toneHz, meterInfo } from '../practice/state.ts';
 import type { AudioState, PracticeStore } from '../practice/state.ts';
 import { PitchDisplay } from '../practice/pitch-display.ts';
@@ -12,6 +12,8 @@ import { PitchDisplay } from '../practice/pitch-display.ts';
 // The original SVG is the raised endpoint: rotating further up merges the tail into the body.
 export const TAIL_RAISED_ANGLE = 0;
 const TAIL_LOWERED_ANGLE = 25;
+
+type PulseFrame = (angle: number, playing: boolean, beatIndex: number | null, accent: number, fraction: number, barEdge?: BarEdge) => void;
 
 /** Application-owned resources. Cancellation generations adapted from pitch-tracker. */
 export function createAudioController(store: PracticeStore) {
@@ -35,7 +37,7 @@ export function createAudioController(store: PracticeStore) {
   let visualFrame = 0;
   let visualQueue: VisualPulse[] = [];
   let visualBeat: VisualPulse | undefined;
-  const pulseListeners = new Set<(angle: number, playing: boolean, beatIndex: number | null, accent: number, fraction: number) => void>();
+  const pulseListeners = new Set<PulseFrame>();
   const tapListeners = new Set<() => void>();
   const tap = createTapTempo();
   const pitchDisplay = new PitchDisplay();
@@ -194,7 +196,7 @@ export function createAudioController(store: PracticeStore) {
       const accentDuration = Math.min(0.24, visualBeat.duration * 0.7);
       const progress = Math.min(1, elapsed / accentDuration);
       const accent = visualBeat.accented ? (progress < 0.2 ? progress / 0.2 : (1 - progress) / 0.8) : 0;
-      pulseListeners.forEach(listener => listener(angle, true, visualBeat!.index, accent, fraction));
+      pulseListeners.forEach(listener => listener(angle, true, visualBeat!.index, accent, fraction, visualBeat!.barEdge));
     }
     if (current && (store.get().currentBeat !== current.beat || store.get().currentPart !== current.part)) update({ currentBeat: current.beat, currentPart: current.part });
     const lastQueued = visualQueue[visualQueue.length - 1];
@@ -293,7 +295,7 @@ export function createAudioController(store: PracticeStore) {
     } else if (metronome && !visualFrame) renderBeat();
   }, startMic, stopMic, playTone, stopTone, stopAll, startMetronome, stopMetronome,
     toggleMetronome: () => metronome || metronomePending ? stopMetronome() : void startMetronome(),
-    onPulseFrame(listener: (angle: number, playing: boolean, beatIndex: number | null, accent: number, fraction: number) => void) {
+    onPulseFrame(listener: PulseFrame) {
       pulseListeners.add(listener);
       return () => pulseListeners.delete(listener);
     },

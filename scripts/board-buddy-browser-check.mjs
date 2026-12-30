@@ -8,6 +8,7 @@ import { buddyInk } from './buddy-ink.mjs';
 import { hostBuild } from './test-host.mjs';
 import { shard } from './shard.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
+import { near, steady } from './tuner-measure.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
 import { reviewScreenshot } from './verification-screenshots.mjs';
 
@@ -53,7 +54,7 @@ async function scenario(id, { time, who, ...options }, run) {
   } finally { await context.close(); }
 }
 
-const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const buddies = ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'];
 const sizes = { timer: [[265, 218]], metronome: [[278, 216]], tuner: [[260, 212]] };
 for (const list of Object.values(sizes)) list.push([320, 260], [410, 300], [340, 600], [700, 260], [1100, 700]);
 
@@ -68,6 +69,22 @@ async function look(h, kind, step, problems) {
   if (kind === 'tuner' && words < 4) problems.push(`${kind} ${step}: only ${words} labels`);
   for (const [side, by] of Object.entries(cut)) problems.push(`${kind} ${step}: ${by}px cut off at the ${side}`);
   if (covered.length) problems.push(`${kind} ${step}: covers ${covered.join(' and ')}`);
+}
+// The dial can crop a torso, but both faces must clear the progress bar.
+async function checkHuddle(h, step, cents) {
+  const { needle, pitch } = await steady(h.page, cents, step);
+  near(needle, pitch, .3, `${step} needle points at the marker`);
+  const margins = await h.widget('tuner').evaluate(panel => {
+    const friend = panel.querySelector('.tuner-friend');
+    const floor = friend.getBoundingClientRect().bottom;
+    const bar = panel.querySelector('.hold-caption').getBoundingClientRect();
+    return [...friend.querySelectorAll('[data-squirrel] [data-part=mouth]')].map(part => {
+      const { left, right, bottom } = part.getBoundingClientRect();
+      return (right > bar.left && left < bar.right ? Math.min(bar.top, floor) : floor) - bottom;
+    });
+  });
+  assert.equal(margins.length, 2, `${step} shows both faces`);
+  assert.ok(margins.every(gap => gap > 0), `${step} cuts off a smile (${margins})`);
 }
 // A pitch for the tuner, so that the buddy is awake and turns to it.
 const singer = page => page.evaluate(() => {
@@ -101,6 +118,21 @@ const fits = (h, kind) => h.widget(kind).evaluate(widget => {
 });
 
 try {
+  await scenario('cast-menu', {}, async h => {
+    for (const width of [390, 455, 456, 475, 476, 1366, 2300]) {
+      await h.page.setViewportSize({ width, height: 800 });
+      await h.press('Board menu');
+      const cards = await h.page.locator('.board-menu[open] .buddy-card').evaluateAll(nodes => nodes.map(node => {
+        const { width, height, top } = node.getBoundingClientRect();
+        return { label: node.textContent, width, height, top, overflow: node.scrollWidth - node.clientWidth };
+      }));
+      assert.deepEqual(cards.map(c => c.label), community ? ['Pip'] : buddies);
+      assert.ok(cards.every(c => c.width >= 44 && c.height >= 44 && c.overflow <= 1), `${width}: ${JSON.stringify(cards)}`);
+      if (community) assert.ok(cards[0].width <= 122, 'Pip keeps a compact card');
+      else assert.equal(new Set(cards.map(c => c.top)).size, width <= 475 ? 2 : 1, `${width}: full rows of buddies`);
+      await h.page.keyboard.press('Escape');
+    }
+  });
   if (community) {
     await scenario('one-buddy', {}, async h => {
       for (const kind of ['timer', 'metronome']) {
@@ -154,6 +186,11 @@ try {
     // Three timers came due while nobody was there, and an alarm rings on top of them.
     await scenario('missed', { time: new Date(2026, 8, 8, 10, 0, 0) }, async h => {
       const { page } = h, alert = page.locator('.alarm-alert'), hour = 3600000;
+      // Advancing the page clock triggers autosave, but IndexedDB commits on its own clock.
+      // The menu keeps its status node when closed, including behind a pending alert.
+      const saved = () => page.locator('.save-state').filter({ hasText: 'Saved in this browser on this device' }).waitFor({ state: 'attached' });
+      await h.press('Board menu');
+      await page.keyboard.press('Escape');
       const timer = n => page.locator('[data-kind=timer]').nth(n);
       const shows = async (buddy, title, action) => {
         await alert.getByRole('button', { name: action, exact: true }).waitFor();
@@ -196,6 +233,7 @@ try {
       await h.press('Dismiss');
       await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
       await page.clock.fastForward(1000);
+      await saved();
       await page.reload();
       await shows('Ollie', /^Time’s up! · 10:02/, 'Dismiss');
       await page.keyboard.press('Escape');
@@ -203,6 +241,9 @@ try {
       await h.press('Dismiss');
       await alert.waitFor({ state: 'detached' });
       await page.clock.fastForward(1000);
+      await h.press('Board menu');
+      await saved();
+      await page.keyboard.press('Escape');
       await page.reload(); await h.ready();
       assert.equal(await alert.count(), 0);
     });
@@ -230,6 +271,8 @@ try {
       // A new buddy joins in without stopping the beat.
       await h.press('Start');
       await h.pick('metronome', 'Ollie');
+      await h.pick('metronome', 'Squirrels');
+      assert.equal(await h.page.locator(drawn.metronome + ' [data-squirrel]').count(), 2);
       await h.press('Stop');
       // The row works on a locked board.
       await pressInTray(h.page, 'Lock layout');
@@ -240,7 +283,8 @@ try {
       const problems = [];
       for (const kind of Object.keys(names)) {
         await h.press(names[kind]);
-        for (const [w, ht] of sizes[kind]) {
+        const boundaries = kind === 'tuner' ? [409, 411, 456, 479, 480] : [409, 411];
+        for (const [w, ht] of [...sizes[kind], ...boundaries.map(width => [width, 300])]) {
           await h.size(kind, w, ht);
           await h.open(kind);
           problems.push(...(await fits(h, kind)).map(issue => `${kind} ${w}x${ht}: ${issue}`));
@@ -270,7 +314,13 @@ try {
       await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}.png` }); });
       await h.press('Start mic'); await page.waitForFunction(() => window.sing, null, { timeout: 30000 });
       await sized('tuner', async at => {
-        for (const cents of [-45, 45, 0]) { await page.evaluate(cents => window.sing(cents), cents); await page.waitForTimeout(700); await look(h, 'tuner', `${at} at ${cents}`, problems); }
+        for (const cents of [-45, 45, 0]) {
+          const step = `${at} at ${cents}`;
+          await page.evaluate(cents => window.sing(cents), cents);
+          await page.waitForTimeout(700);
+          if (who === 'Squirrels') await checkHuddle(h, step, cents);
+          await look(h, 'tuner', step, problems);
+        }
         await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}-awake.png` });
       });
       assert.deepEqual(problems, []);

@@ -18,4 +18,4 @@ export function walker(_buddy: Buddy): string {
 /** The leash is tied 33 along from 0,0. */
 export const hand = () => `<path d="M12 0H33" stroke="#133951" stroke-width="6" stroke-linecap="round"/><circle r="13" fill="#ffc45c" ${line}/><circle r="4" fill="#133951"/>`;
 export const print = () => '<circle cy="2" r="10"/>';
-export const treat = () => '<path fill="#ffc45c" stroke="#133951" stroke-width="5" stroke-linejoin="round" d="M0-42l13 27 30 4-22 21 5 30-26-14-26 14 5-30-22-21 30-4z"/>';
+export const treat = (_buddy?: Buddy) => '<path fill="#ffc45c" stroke="#133951" stroke-width="5" stroke-linejoin="round" d="M0-42l13 27 30 4-22 21 5 30-26-14-26 14 5-30-22-21 30-4z"/>';
