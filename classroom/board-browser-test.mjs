@@ -14,7 +14,7 @@ try {
   p.on('websocket', (ws) => ws.on('framesent', (frame) => traffic.push(String(frame.payload))));
   await p.goto(base + '/board/');
   await click('Announcement');
-  await p.locator('.widget textarea').fill(message);
+  await p.locator('.widget .message').fill(message);
   await click('Metronome');
   await click('Start');
   await p.getByRole('button', { name: 'Stop', exact: true }).waitFor();
@@ -27,7 +27,7 @@ try {
   await p.locator('dialog.class-confirm[open] [data-confirm]').click();
   await p.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
   await p.getByRole('link', { name: names.board, exact: true }).click();
-  assert.equal(await p.locator('.widget textarea').inputValue(), message);
+  assert.equal(await p.locator('.widget .message').innerText(), message);
   await p.getByRole('button', { name: 'Start', exact: true }).waitFor();
   assert(!traffic.some((text) => text.includes('Rehearsal fixture') || text.includes('Rehearsal%20fixture')));
   console.log('Board → teacher lobby → end room → saved board with playback stopped passed.');

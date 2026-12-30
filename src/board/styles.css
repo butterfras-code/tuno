@@ -487,28 +487,92 @@ button:disabled {
 .widget :focus-visible {
   outline-offset: -3px;
 }
-[data-kind='announcement'] textarea {
+[data-kind='announcement'] .message {
   flex: none;
-  resize: none;
   width: 100%;
-  font: 900 36px/1.12 var(--font-heading);
+  font: 600 36px/1.12 var(--font-heading);
   letter-spacing: -0.025em;
+  overflow: auto;
   overflow-wrap: anywhere;
-  padding: 0;
-  border: none;
-  background: transparent;
+  white-space: pre-wrap;
   color: inherit;
 }
 /* The saved text size applies only once there is a message. */
-[data-kind='announcement'] textarea:placeholder-shown {
+[data-kind='announcement'] .message.blank {
   font-size: clamp(16px, min(9cqw, 24cqh), 80px) !important;
   overflow: hidden;
 }
-[data-kind='announcement'] textarea:focus {
+[data-kind='announcement'] .message:focus {
   outline: none;
 }
-[data-kind='announcement'] textarea:focus-visible {
+[data-kind='announcement'] .message:focus-visible {
   box-shadow: inset 0 -2px var(--color-accent);
+}
+.message b {
+  font-weight: 900;
+}
+.message h3 {
+  font: inherit;
+  font-size: 1.4em;
+}
+/* A list stands where the message is aligned, with its own lines in a column. */
+.message :is(ul, ol) {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0 0 0 1.35em;
+  text-align: left;
+}
+.message[style*='text-align: left'] :is(ul, ol) {
+  margin-left: 0;
+}
+.message[style*='text-align: right'] :is(ul, ol) {
+  margin-right: 0;
+}
+/* The invitation takes the place of the words, so it is sized like them. */
+.message.blank {
+  display: grid;
+}
+.message.blank > *,
+.message.blank::before {
+  grid-area: 1 / 1;
+}
+.message.blank::before {
+  content: attr(data-placeholder);
+  color: color-mix(in srgb, var(--color-muted) 80%, transparent);
+  font-weight: 900;
+  pointer-events: none;
+}
+.text-tools {
+  display: contents;
+}
+.text-more {
+  display: none;
+}
+.text-tools [aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+@container (width < 500px) {
+  .widget-head:has(.text-tools) {
+    flex-wrap: wrap;
+  }
+  .inline-controls:has(.text-tools) {
+    display: contents;
+  }
+  .text-more {
+    display: flex;
+  }
+  .text-tools {
+    display: none;
+    order: 1;
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+  }
+  .text-tools.open {
+    display: flex;
+  }
 }
 [data-kind='announcement'] .widget-body {
   padding-inline: 5cqw;
@@ -895,6 +959,39 @@ button:disabled {
   padding: 0;
   min-width: 44px;
   font-size: 26px;
+  touch-action: manipulation;
+}
+.tempo [aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.tempo :is(input, .tempo-grip) {
+  touch-action: none;
+  cursor: ns-resize;
+}
+.tempo input:focus {
+  cursor: text;
+}
+.tempo-grip {
+  position: relative;
+  align-self: stretch;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  margin-left: -10px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tempo-grip img {
+  position: absolute;
+  inset: 2px auto auto calc(50% - 4px);
+  width: 9px;
+  height: calc(100% - 4px);
+}
+.tempo-grip span {
+  display: none;
 }
 .bpm input {
   font: 950 min(17cqw, 26cqh)/1 var(--font-heading);
@@ -915,26 +1012,59 @@ button:disabled {
   font-weight: 900;
   letter-spacing: 0.12em;
 }
-.beats {
-  max-width: 96%;
-  display: flex;
-  gap: clamp(5px, 2cqw, 22px);
-  margin-block: 2px 4px;
-}
-.beats i {
+.bpm {
   display: grid;
-  place-items: center;
+  justify-items: center;
+}
+/* Beats as UnoMet draws them: a pill for each, with a bar under the accented ones. */
+.beats {
+  flex: none;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: clamp(4px, 1.4cqw, 18px);
+  margin-block: 2px;
+}
+.beat {
+  position: relative;
+  flex: 1;
+  max-width: clamp(58px, 16cqw, 180px);
+  height: clamp(32px, 11cqh, 96px);
+  padding: 0 0 clamp(4px, 1.4cqh, 12px);
+  border: 0;
+  border-radius: 99px;
   color: var(--color-ink);
   background: color-mix(in srgb, var(--color-line) 66%, transparent);
-  font: 900 clamp(13px, min(5cqw, 7cqh), 56px)/1 var(--font-heading);
-  border-radius: 50%;
-  width: clamp(22px, min(9cqw, 12cqh), 96px);
-  aspect-ratio: 1;
+  font: 900 clamp(16px, min(5.4cqw, 6.6cqh), 60px)/1 var(--font-heading);
+  touch-action: manipulation;
 }
-.beats i.active {
+/* A finger may land a little above or below. */
+.beat::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+.beat[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 30% clamp(4px, 1.3cqh, 11px);
+  border-bottom: clamp(3px, 0.9cqh, 8px) solid var(--color-accent);
+  border-radius: 4px;
+}
+.beat:enabled:hover {
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+.beat:disabled {
+  color: inherit;
+  max-width: clamp(32px, 11cqh, 96px);
+}
+.beats .beat.active {
   color: var(--color-on-accent);
   background: var(--color-accent);
   box-shadow: 0 0 0 3px var(--cta);
+}
+.beat.active::after {
+  border-color: currentColor;
 }
 @container (width < 320px) {
   .widget-body .ui-control {
@@ -1106,12 +1236,99 @@ button:disabled {
     display: none;
   }
 }
+/* Every size keeps the number, its drag strip and the steps of 1. In the shortest panels everything is in one
+   row, and the steps of 5 need a wider one. */
+@container (width < 440px) {
+  .met-face .tempo .ui-control {
+    min-width: 40px;
+  }
+}
+@container (width < 370px) and (height < 245px) {
+  .tempo :is([data-by='-5'], [data-by='5']) {
+    display: none;
+  }
+}
+@container (370px <= width < 440px) and (height < 245px) {
+  [data-kind='metronome'] .widget-body {
+    padding-inline: 6px;
+  }
+  .bpm input {
+    font-size: min(15.5cqw, 26cqh);
+  }
+}
+/* Otherwise faster is above slower, as in UnoMet: beside the number, */
+@container (height >= 245px) {
+  .tempo {
+    display: grid;
+    grid-template:
+      'bpm grip one five' auto
+      'bpm grip less lesser' auto;
+    gap: 4px;
+  }
+  .tempo [data-by='1'] {
+    grid-area: one;
+  }
+  .tempo [data-by='5'] {
+    grid-area: five;
+  }
+  .tempo [data-by='-1'] {
+    grid-area: less;
+  }
+  .tempo [data-by='-5'] {
+    grid-area: lesser;
+  }
+  .bpm {
+    grid-area: bpm;
+  }
+  .tempo-grip {
+    grid-area: grip;
+  }
+  .met-face .tempo .ui-control {
+    min-width: clamp(42px, 9cqw, 100px);
+    min-height: clamp(44px, 12cqh, 76px);
+    font-size: clamp(20px, min(5cqw, 6.5cqh), 40px);
+  }
+}
+/* or with room to spare, around it. */
+@container (height > 380px) and (width >= 480px) {
+  .tempo {
+    grid-template:
+      'one five grip' auto
+      'bpm bpm grip' auto
+      'less lesser grip' auto / 1fr 1fr auto;
+    gap: 2px 6px;
+  }
+  .met-face .tempo .ui-control {
+    min-height: clamp(44px, 11cqh, 110px);
+    min-width: clamp(56px, 12cqw, 170px);
+    font-size: clamp(22px, min(5cqw, 6cqh), 60px);
+  }
+  .bpm input {
+    font-size: min(17cqw, 22cqh);
+  }
+  .tempo-grip {
+    width: 44px;
+    margin: 0;
+  }
+  .tempo-grip img {
+    left: 6px;
+  }
+  .tempo-grip span {
+    display: block;
+    margin-left: 14px;
+    writing-mode: vertical-rl;
+    color: var(--color-muted);
+    font: 700 clamp(14px, 2cqh, 22px)/1.2 var(--font-body);
+  }
+}
+@container (height > 520px) and (width >= 480px) {
+  .bpm input {
+    font-size: min(17cqw, 24cqh);
+  }
+}
 @container (height < 250px) {
   .bpm small {
     display: none;
-  }
-  .beats i {
-    width: 22px;
   }
 }
 @container (width > 650px) and (height > 385px) {

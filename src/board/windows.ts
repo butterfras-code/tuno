@@ -669,7 +669,7 @@ export function windows(
       views
         .get(item)!
         .frame.querySelector<HTMLElement>(
-          'textarea,.widget-body button.control--transport,.widget-body button.control--primary',
+          '.message,textarea,.widget-body button.control--transport,.widget-body button.control--primary',
         )
         ?.focus({ preventScroll: true });
     }

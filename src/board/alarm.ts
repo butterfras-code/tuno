@@ -3,6 +3,7 @@ import type { AlarmSound } from './model.ts';
 import { animatedUno } from '../official/shared/ui/expectant-uno.ts';
 import { mixedOutput } from '../shared/audio/mix.ts';
 import { isMuted, isPlaying, muteButton, watchMute } from './mute.ts';
+import { holdMessage } from './message.ts';
 import { actionButton, el } from './ui.ts';
 
 let chime: AudioContext | undefined;
@@ -224,7 +225,7 @@ const pauseLength = 900;
 document.addEventListener(
   'keydown',
   (e) => {
-    if ((e.target as Element).matches?.('textarea,input')) typed = performance.now();
+    if ((e.target as Element).matches?.('textarea,input,.message')) typed = performance.now();
   },
   true,
 );
@@ -234,18 +235,27 @@ function keepTyping() {
     field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && /^(text|url)$/.test(field.type))
       ? field
       : undefined;
+  // An announcement keeps its own caret and styles.
+  const message = holdMessage(field);
   let caret = text?.selectionStart ?? 0,
     end = text?.selectionEnd ?? caret;
   // Closing the screen brings the field's focus back, but not always the cursor's place in it.
   const settle = () => {
+    message?.settle();
     if (text && document.activeElement === text) text.setSelectionRange(caret, end);
   };
   const take = (e: KeyboardEvent) => {
     const now = performance.now();
-    if (!text?.isConnected || now - typed > pauseLength || e.ctrlKey || e.metaKey || e.altKey) return false;
-    const line = e.key === 'Enter' && text instanceof HTMLTextAreaElement;
+    if (!(message ? field : text)?.isConnected || now - typed > pauseLength || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const line = e.key === 'Enter' && (!!message || text instanceof HTMLTextAreaElement);
     if (e.key !== 'Backspace' && e.key.length > 1 && !line) return false;
     typed = now;
+    if (message) {
+      if (e.key === 'Backspace') message.erase();
+      else message.type(line ? '\n' : e.key);
+      return true;
+    }
+    if (!text) return false;
     const words = e.key === 'Backspace' ? '' : line ? '\n' : e.key;
     const start = !words && caret === end ? Math.max(0, caret - 1) : caret;
     if (text.maxLength >= 0 && text.value.length - (end - start) + words.length > text.maxLength) return true;

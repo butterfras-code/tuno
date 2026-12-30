@@ -21,7 +21,7 @@ const { mine } = shard();
 let p;
 const button = (name, scope = p) => scope.getByRole('button', { name, exact: true });
 const label = (name) =>
-  name === 'Announcement' ? widget('announcement').locator('textarea') : p.getByLabel(name, { exact: true });
+  name === 'Announcement' ? widget('announcement').locator('.message') : p.getByLabel(name, { exact: true });
 const widget = (k) => p.locator('[data-kind="' + k + '"]');
 const pause = (ms) => p.waitForTimeout(video ? ms : 65);
 async function click(name, scope) {
@@ -1252,7 +1252,7 @@ try {
     await p.locator('.board-area.stacked').waitFor();
     await p.locator('.board-area').evaluate((n) => (n.scrollTop = 0));
     await p.waitForTimeout(100);
-    await widget('announcement').locator('textarea').waitFor();
+    await widget('announcement').locator('.message').waitFor();
     for (let i = 0; i < 4 && (await p.locator('[data-kind=timer]:visible').count()); i++) {
       await dock.tap();
       await p.waitForTimeout(100);
@@ -1634,6 +1634,203 @@ try {
     }
     assert.equal(await stored(), kept);
   });
+  await scenario('message', async () => {
+    await click('Announcement');
+    const box = widget('announcement'),
+      text = label('Announcement');
+    const shows = async (want, why) => assert.equal(await text.evaluate((n) => n.innerHTML), want, why);
+    const key = (name) => p.keyboard.press(name);
+    await text.fill('Get out your music\nPage 42 please');
+    await shows('<div><b>Get out your music</b></div><div><b>Page 42 please</b></div>', 'A new message is bold');
+    // Only the selection changes, from a button, the keyboard or a button reached by keyboard.
+    await key('Control+End');
+    await key('Shift+Home');
+    await click('Bold', box);
+    await shows('<div><b>Get out your music</b></div><div>Page 42 please</div>', 'Bold came off the second line');
+    assert(await text.evaluate((n) => n === document.activeElement), 'The caret stays in the message');
+    await key('End');
+    await key('Control+i');
+    await p.keyboard.type(' now');
+    await key('Control+i');
+    await p.keyboard.type(', horns');
+    await shows('<div><b>Get out your music</b></div><div>Page 42 please<i> now</i>, horns</div>', 'The next words');
+    await key('Enter');
+    await button('Bulleted list', box).focus();
+    await key('Enter');
+    await text.focus();
+    await p.keyboard.type('Tune');
+    await key('Enter');
+    await p.keyboard.type('Play');
+    await key('Enter');
+    await key('Enter');
+    await key('Control+Home');
+    await click('Heading', box);
+    const done =
+      '<h3><b>Get out your music</b></h3><div>Page 42 please<i> now</i>, horns</div><ul><li>Tune</li><li>Play</li></ul><div><br></div>';
+    await shows(done, 'A heading and a list');
+    // Undo covers the formatting and the typing.
+    for (let i = 0; i < 3; i++) await key('Control+z');
+    await shows(done.replace(/h3/g, 'div').replace('<div><br></div>', '').replace('<li>Play</li>', '<li>Play</li><li><br></li>').replace('<li><br></li></ul>', '</ul>'), 'Undo');
+    for (let i = 0; i < 3; i++) await key('Control+y');
+    await shows(done, 'Redo');
+    await key('Control+End');
+    await key('Backspace');
+    // Still sized to fit.
+    assert(await text.evaluate((n) => n.scrollHeight <= n.clientHeight + 1 && parseFloat(n.style.fontSize) > 20));
+    await verifySurface(p, 'formatted message');
+    await shot('message');
+    // An older version can still read the words in the file, and this one opens it the same.
+    const saved = await download(true);
+    const data = JSON.parse(saved.buffer).items[0].data;
+    assert.equal(data.text, 'Get out your music\nPage 42 please now, horns\nTune\nPlay');
+    assert.deepEqual(data.format.lines, ['heading', 'text', 'bullet', 'bullet']);
+    await p.reload();
+    await ready();
+    await shows(done.replace('<div><br></div>', ''), 'Saved');
+    // Paste through the clipboard, as another page or app would fill it.
+    const paste = async (html, words) => {
+      await text.fill('x');
+      await key('Control+a');
+      await p.evaluate(
+        ([html, words]) =>
+          document.addEventListener(
+            'copy',
+            (e) => {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              if (html) e.clipboardData.setData('text/html', html);
+              e.clipboardData.setData('text/plain', words);
+            },
+            { capture: true, once: true },
+          ),
+        [html, words],
+      );
+      await key('Control+c');
+      await key('Control+v');
+    };
+    const docs = `<b style="font-weight:normal" id="docs-internal-guid-1"><h1 style="margin-top:20pt"><span style="font-size:20pt;color:#f00;font-weight:400">Concert day</span></h1><p><span style="font-weight:700">Bring</span><span style="font-weight:400"> your </span><span style="font-style:italic">music</span></p><ul><li><p role="presentation"><span>Black shoes</span></p></li></ul></b><br class="Apple-interchange-newline">`;
+    await paste(docs, 'words');
+    await shows('<h3>Concert day</h3><div><b>Bring</b> your <i>music</i></div><ul><li>Black shoes</li></ul>', 'Google Docs');
+    const word = `<html><head><style>p.MsoNormal {margin:0in}</style></head><body><!--StartFragment--><p class=MsoNormal><b>Low brass</b> in the\nhall<o:p></o:p></p><p class=MsoNormal><o:p>&nbsp;</o:p></p><p class=MsoListParagraph style='mso-list:l1 level1 lfo2'><![if !supportLists]><span style='mso-list:Ignore'>1.<span>&nbsp;&nbsp;</span></span><![endif]>March<o:p></o:p></p><!--EndFragment--></body></html>`;
+    await paste(word, 'words');
+    await shows('<div><b>Low brass</b> in the hall</div><div><br></div><ol><li>March</li></ol>', 'Word');
+    await paste('<span style="font-size:60px;color:red">Plain</span>', 'Plain');
+    await shows('<div><b>Plain</b></div>', 'Words with no style join the message');
+    await paste('<img src="https://example.org/a.png">', 'The words');
+    await shows('<div><b>The words</b></div>', 'The words always come through');
+    // Nothing pasted can run or load. The scenario also fails on any request to another place.
+    await p.evaluate(() => (window.ran = []));
+    await paste(
+      '<b>Hi</b><script>ran.push(1)</script><img src=x onerror="ran.push(2)"><svg onload="ran.push(3)"></svg><a href="javascript:ran.push(4)" onclick="ran.push(5)"> link</a><iframe srcdoc="<script>parent.ran.push(6)</script>"></iframe><style>*{display:none}</style><p style="background:url(https://example.org/b.png)" onmouseover="ran.push(7)">&lt;img src=x onerror=ran.push(8)&gt;</p>',
+      'words',
+    );
+    await shows('<div><b>Hi</b> link</div><div>&lt;img src=x onerror=ran.push(8)&gt;</div>', 'Unsafe');
+    await text.hover();
+    await p.waitForTimeout(300);
+    assert.deepEqual(await p.evaluate(() => window.ran), []);
+    // A narrow panel keeps the rest behind one button, on a line of its own.
+    await box.evaluate((n) => (n.style.cssText += 'left:0;top:0;width:240px;height:200px'));
+    assert(await button('Heading', box).isHidden());
+    await click('More text options', box);
+    await click('Numbered list', box);
+    assert.equal(await box.locator('ol li').count(), 1, 'The line with the caret');
+    await verifySurface(p, 'narrow message');
+    await shot('message-narrow');
+    // A file changed by hand is refused unless its formatting fits.
+    data.format.lines[0] = 'script';
+    const file = JSON.parse(saved.buffer);
+    file.items[0].data = data;
+    await menu();
+    await p.locator('input[type=file]').setInputFiles({ name: 'edited.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+    await p.locator('dialog[open]').filter({ hasText: 'Cannot open this file' }).first().waitFor();
+  });
+  await scenario('metronome', async () => {
+    await click('Metronome');
+    const met = widget('metronome'),
+      bpm = label('Beats per minute');
+    const reads = async (value) => assert.equal(await bpm.inputValue(), String(value));
+    const pressed = (beat) => button('Accent beat ' + beat).getAttribute('aria-pressed');
+    // A new widget has its first accent. The steps are the ones UnoMet has.
+    assert.deepEqual([await pressed(1), await pressed(2)], ['true', 'false']);
+    for (const [name, value] of [['5 BPM faster', 101], ['1 BPM faster', 102], ['5 BPM slower', 97], ['1 BPM slower', 96]]) {
+      await click(name);
+      await reads(value);
+    }
+    // Dragging the number or the strip beside it changes the tempo and never the layout, locked or not.
+    const drag = async (node, dy) => {
+      const b = await node.boundingBox();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + dy, { steps: 5 });
+      await p.mouse.up();
+    };
+    for (const lock of [false, true]) {
+      if (lock) await click('Lock layout');
+      const at = await met.boundingBox();
+      await drag(bpm, -60);
+      await reads(106);
+      await drag(met.locator('.tempo-grip'), 60);
+      await reads(96);
+      assert.deepEqual(await met.boundingBox(), at, 'The widget stays put');
+    }
+    await click('Unlock layout');
+    // The keyboard reaches everything.
+    await bpm.focus();
+    await p.keyboard.press('ArrowUp');
+    await reads(97);
+    await bpm.fill('999');
+    await p.keyboard.press('Enter');
+    await reads(240);
+    assert.equal(await button('5 BPM faster').getAttribute('aria-disabled'), 'true');
+    await met.hover();
+    await click('Enlarge');
+    await p.mouse.move(3, 3);
+    await bpm.focus();
+    await p.keyboard.press('Escape');
+    await button('Restore size').waitFor();
+    await p.keyboard.press('Escape');
+    await button('Enlarge').waitFor({ state: 'attached' });
+    // Changes land while it plays, and every beat still follows the last.
+    await bpm.fill('180');
+    await p.keyboard.press('Enter');
+    await click('Start', met);
+    await p.evaluate(() => {
+      const node = document.querySelector('.beats');
+      window.seen = [];
+      new MutationObserver(() => window.seen.push(Number(node.dataset.current))).observe(node, {
+        attributeFilter: ['data-current'],
+      });
+    });
+    for (const beat of [2, 4, 1]) {
+      await button('Accent beat ' + beat).press('Space');
+      await click(beat === 4 ? '5 BPM slower' : '1 BPM faster');
+      await p.waitForTimeout(400);
+    }
+    const seen = await p.evaluate(() => window.seen);
+    assert(seen.length > 2, 'Beats pass while it plays');
+    seen.slice(1).forEach((beat, i) => assert.equal(beat, (seen[i] + 1) % 4, 'In order: ' + seen));
+    await click('Stop', met);
+    // Every size: the steps of 1 and the drag strip always, the steps of 5 wherever they fit. A fingertip fits them all.
+    await label('Meter').selectOption('7/4');
+    for (const [w, h, fives] of [[278, 216, false], [278, 250, true], [382, 218, true], [340, 450, true], [537, 410, true], [1000, 600, true]]) {
+      await met.evaluate((n, [w, h]) => (n.style.cssText += `left:0;top:0;width:${w}px;height:${h}px`), [w, h]);
+      await p.waitForTimeout(60);
+      const at = w + ' by ' + h;
+      await verifySurface(p, at);
+      assert.equal(await button('5 BPM faster').isVisible(), fives, at);
+      assert(await met.locator('.tempo-grip').isVisible(), at);
+      for (const node of await met.locator('.tempo button:visible, .beat').all()) {
+        const b = await node.boundingBox();
+        assert(b.width > 31.9 && b.height > 31.9, at + ' ' + (await node.getAttribute('aria-label')) + ' ' + b.width + ' by ' + b.height);
+      }
+      await shot('metronome-' + w + 'x' + h);
+    }
+    // Accents are saved with the board.
+    await p.waitForTimeout(400);
+    await p.reload();
+    await ready();
+    assert.equal((await met.locator('.beat').evaluateAll((n) => n.map((b) => (b.ariaPressed === 'true' ? 1 : 0)))).join(''), '0101000');
+  });
   await scenario('dock-toggle', async () => {
     const white = widget('whiteboard');
     const toggle = button('Whiteboard');
@@ -1763,13 +1960,13 @@ try {
     assert.equal(await label('Beats per minute').inputValue(), '116');
     assert.equal(await label('Meter').inputValue(), '6/8');
     assert.equal(await label('Transposition').inputValue(), '7');
-    assert((await label('Announcement').inputValue()).startsWith('Horns'));
+    assert((await label('Announcement').innerText()).startsWith('Horns'));
     assert.equal(await p.locator('.pick-status').innerText(), '2 left');
     await shot('horn');
     await pause(900);
     await switchBoard(clarinet);
     assert.equal(await p.locator('.picked').innerText(), picked);
-    assert.equal(await label('Announcement').inputValue(), text);
+    assert.equal(await label('Announcement').innerText(), text);
     assert.equal(await label('Beats per minute').inputValue(), '88');
     assert.equal(await label('Transposition').inputValue(), '2');
     await button('Resume').waitFor();
@@ -1923,10 +2120,10 @@ try {
       }
     }
     assert.deepEqual(await geometry(), before);
-    assert((await label('Announcement').inputValue()).startsWith('From home'));
+    assert((await label('Announcement').innerText()).startsWith('From home'));
     assert(Math.abs((await proportions()) - ratio) < 0.055);
     await switchBoard('Concert band');
-    assert(!(await label('Announcement').inputValue()).startsWith('From home'));
+    assert(!(await label('Announcement').innerText()).startsWith('From home'));
   });
   const pickBuddy = async (id) => {
     await widget('tuner').hover();
@@ -2493,7 +2690,7 @@ try {
       for (let i = 0; i < count; i++) {
         const title = titles[i % titles.length];
         await switchBoard(title);
-        assert.equal(await label('Announcement').inputValue(), title);
+        assert.equal(await label('Announcement').innerText(), title);
         await click('Clock & timer');
         await click('Start', widget('timer'));
         await widget('timer').hover();
@@ -2533,7 +2730,7 @@ try {
     await p.waitForTimeout(450);
     const second = await p.context().newPage();
     await second.goto(p.url());
-    const other = second.locator('textarea');
+    const other = second.locator('.message');
     await other.waitFor();
     await other.fill('Keep this newer edit');
     await second.waitForTimeout(500);
@@ -2543,9 +2740,9 @@ try {
     await p.reload();
     await p.getByText(/edits were recovered/).waitFor();
     await p.keyboard.press('Escape');
-    assert.equal(await label('Announcement').inputValue(), 'Keep this newer edit');
+    assert.equal(await label('Announcement').innerText(), 'Keep this newer edit');
     await switchBoard('Recovered · My board');
-    assert.equal(await label('Announcement').inputValue(), 'Separate tab copy');
+    assert.equal(await label('Announcement').innerText(), 'Separate tab copy');
     await second.close();
   });
   // Deleting is a promise. Edits another tab still held do not bring the board back.
@@ -2553,7 +2750,7 @@ try {
     await create('Independent Practice', 'Period 1');
     const second = await p.context().newPage();
     await second.goto(p.url());
-    const other = second.locator('textarea');
+    const other = second.locator('[data-kind=announcement] .message');
     await other.waitFor();
     await menu();
     await click('Delete Period 1');
@@ -2662,14 +2859,14 @@ try {
     );
     await p.goto(new URL('/board/', host.url).href);
     await ready();
-    assert.equal(await label('Announcement').inputValue(), 'Old rehearsal');
+    assert.equal(await label('Announcement').innerText(), 'Old rehearsal');
     const migrated = JSON.parse((await download()).buffer);
     assert(migrated.items[1].data.aspect > 0);
     assert.deepEqual(migrated.items[1].data.strokes, old.items[1].data.strokes);
     await label('Announcement').fill('Unsaved rehearsal');
     await p.reload();
     await ready();
-    assert.equal(await label('Announcement').inputValue(), 'Unsaved rehearsal');
+    assert.equal(await label('Announcement').innerText(), 'Unsaved rehearsal');
     await load({
       name: 'Legacy.board.json',
       mimeType: 'application/json',

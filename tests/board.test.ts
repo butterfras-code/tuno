@@ -443,6 +443,14 @@ test('timers and metronomes keep their own buddy, and write it only once it is c
   const note = { ...fresh(), items: [{ box: { x: 0, y: 0, w: 0.5, h: 0.5 }, data: { ...tools.announcement.initial(), buddy: 'Uno' } }] };
   assert.throws(() => validate(note), 'A widget without a buddy does not accept one');
 });
+test('accents after the first beat are optional, so older boards open as they were', () => {
+  const box = { x: 0, y: 0, w: 0.5, h: 0.5 };
+  const holding = (extra: object) => ({ ...fresh(), items: [{ box, data: { ...tools.metronome.initial(), ...extra } }] });
+  assert(!('accents' in validate(holding({})).items[0]!.data));
+  assert.deepEqual(validate(portable(holding({ accents: [2, 4] }), false)), holding({ accents: [2, 4] }));
+  for (const accents of [[], [0], [7], [2, 2], [3, 1], ['1'], 'x', null])
+    assert.throws(() => validate(holding({ accents })), JSON.stringify(accents));
+});
 test('board files accept only known stamp identities and buddy preferences', () => {
   const board = sample();
   for (const item of board.items) {
