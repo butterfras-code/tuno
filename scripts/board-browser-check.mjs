@@ -82,13 +82,22 @@ try {
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await pose(), 'idle');
     await p.waitForTimeout(1000);
-    const eyelid = () =>
-      trooper.locator('[id$="-catchlight-near"]').first().evaluate((n) => n.getAttribute('opacity'));
     const skull = await trooper.locator('[id$="-skull"]').first().boundingBox();
     const [x, y] = [skull.x + skull.width / 2, skull.y + skull.height * 0.3];
     await p.mouse.move(x, y);
-    await p.waitForTimeout(500);
-    assert.equal(await eyelid(), '1', 'he does not mind the pointer');
+    // Being petted shuts his eyes for about 400 ms. A blink of his own takes about 120. He moves at most 120 ms a frame, however slow the page.
+    const shut = await trooper.locator('[id$="-catchlight-near"]').first().evaluate(async (first) => {
+      const id = first.id, start = performance.now();
+      let last = start, run = 0, longest = 0;
+      while (last - start < 900) {
+        const now = await new Promise(requestAnimationFrame);
+        run = document.getElementById(id).getAttribute('opacity') === '1' ? 0 : run + Math.min(120, Math.max(0, now - last));
+        longest = Math.max(longest, run);
+        last = Math.max(last, now);
+      }
+      return longest;
+    });
+    assert(shut < 300, 'he does not mind the pointer: ' + shut);
     await p.mouse.down();
     // A full yard can take longer to draw than the gesture lasts. Observe while
     // the hand is moving, before Trooper opens his eyes again.
