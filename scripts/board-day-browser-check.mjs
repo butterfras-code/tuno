@@ -219,6 +219,21 @@ async function proportions() {
   assert(Math.abs(shape[2] - 1) < 0.04, 'center ' + shape);
   return shape[1];
 }
+/** Resizing and full screen move the drawing and the staff a few frames apart, longer on a busy computer. They must settle together. */
+async function sameStaff(ratio, id) {
+  const until = Date.now() + 3000;
+  for (;;) {
+    let now, wrong;
+    try {
+      now = await proportions();
+    } catch (error) {
+      if (error.code !== 'ERR_ASSERTION') throw error;
+      wrong = error;
+    }
+    if (!wrong && Math.abs(now - ratio) < 0.055) return;
+    if (Date.now() > until) throw wrong ?? new assert.AssertionError({ message: id + ' staff changed', actual: now, expected: ratio, operator: 'sameStaff' });
+  }
+}
 const geometry = () =>
   p
     .locator('.widget')
@@ -2127,7 +2142,7 @@ try {
       await draw();
       const ratio = await proportions();
       const check = async (id) => {
-        assert(Math.abs((await proportions()) - ratio) < 0.055, id + ' staff changed');
+        await sameStaff(ratio, id);
         await shot(id);
         await pause(980);
       };
