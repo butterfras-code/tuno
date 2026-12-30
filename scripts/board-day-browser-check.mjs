@@ -1759,6 +1759,20 @@ try {
     await text.fill('Period 1');
     await fits();
     assert.equal(await text.evaluate((n) => n.style.fontSize), autoSize, 'A previous scrollbar cannot shrink Auto');
+    // Half a classroom display is tall enough to tempt Auto into splitting the word.
+    await box.evaluate((n) => Object.assign(n.style, { width: '925px', height: '854px' }));
+    await text.fill('Period 1');
+    await fits();
+    const lines = () => text.evaluate((n) => {
+      const word = document.createRange(), node = document.createTreeWalker(n, NodeFilter.SHOW_TEXT).nextNode();
+      word.setStart(node, 0);
+      word.setEnd(node, node.data.search(/\s|$/));
+      return new Set([...word.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    assert.equal(await lines(), 1, 'Auto keeps a word whole');
+    await text.fill('https://example.com/' + 'music'.repeat(20));
+    await fits();
+    assert(await lines() > 1, 'A long web address may break');
     await box.evaluate((n, original) => n.setAttribute('style', original), style);
     await text.fill('Get out your music\nPage 42 please');
     await shows('<div><b>Get out your music</b></div><div><b>Page 42 please</b></div>', 'A new message is bold');

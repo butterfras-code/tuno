@@ -362,6 +362,8 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     // Measure at full width. A scrollbar during the 1px height probe can wrap
     // the last word and keep itself visible even after the panel grows back.
     text.style.overflow = 'hidden';
+    // Auto keeps words whole. Only a long run such as a web address may break.
+    text.style.overflowWrap = d.size || /\S{25}/.test(d.text) ? '' : 'normal';
     text.style.height = height + 'px';
     // Whole pixels only: with a fractional limit the midpoint rounds back to `lo` and the search never ends.
     let lo = 16,
