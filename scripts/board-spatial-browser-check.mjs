@@ -444,6 +444,81 @@ try {
       await button(tuner, 'Remove Tuner').click();
       await tuner.waitFor({ state: 'detached' });
     });
+  await scenario('welcome', async (p) => {
+    const hint = p.locator('.welcome');
+    const starter = button(p, 'Choose a starter');
+    for (const action of ['click', 'tap', 'Space', 'Enter']) {
+      await starter.hover();
+      await starter.focus();
+      await p.keyboard.press('Tab');
+      assert(await hint.isVisible());
+      if (action === 'click') await starter.click();
+      else if (action === 'tap') await starter.tap();
+      else await starter.press(action);
+      await p.locator('.new-board[open]').waitFor();
+      assert(await p.locator('.new-board :focus').count());
+      await p.keyboard.press('Escape');
+      assert(await button(p, 'Board menu').evaluate(n => n === document.activeElement));
+      await hint.waitFor({ state: 'hidden' });
+      await p.reload();
+      await hint.waitFor();
+    }
+    await p.mouse.click(30, 100);
+    await hint.waitFor({ state: 'hidden' });
+    await click(p, 'Announcement');
+    await widget(p, 'announcement').hover();
+    await click(p, 'Remove Announcement');
+    assert(await hint.isHidden());
+    await p.setViewportSize({ width: 1366, height: 650 });
+    const touch = engine === 'chromium' ? await p.context().newCDPSession(p) : undefined;
+    for (const finger of touch ? [false, true] : [false]) {
+      await p.emulateMedia({ reducedMotion: finger ? 'reduce' : 'no-preference' });
+      await p.reload();
+      await hint.waitFor();
+      const pet = p.locator('.pet:visible').first();
+      const grip = pet.locator('..').locator('.pet-handle').first();
+      await pet.focus();
+      await p.keyboard.press('Tab');
+      const start = await pet.boundingBox(), handle = await grip.boundingBox(), card = await hint.boundingBox();
+      const x = handle.x + 22, y = handle.y + 22;
+      const dx = Math.round(card.x + card.width / 2 - start.x - start.width / 2);
+      const dy = Math.round(card.y + card.height / 2 - start.y - start.height / 2);
+      const send = (type, x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      if (finger) await send('touchStart', x, y);
+      else {
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+      }
+      assert(await hint.evaluate(n => n.inert));
+      assert.deepEqual(await pet.boundingBox(), start);
+      for (let step = 1; step <= 6; step++) {
+        const a = x + dx * step / 6, b = y + dy * step / 6;
+        if (finger) await send('touchMove', a, b);
+        else await p.mouse.move(a, b);
+        assert(await pet.evaluate(n => {
+          const r = n.getBoundingClientRect();
+          return n.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }));
+      }
+      if (finger) await send('touchEnd');
+      else await p.mouse.up();
+      await hint.waitFor({ state: 'hidden' });
+      await p.waitForTimeout(250);
+      const end = await pet.boundingBox();
+      assert(Math.hypot(end.x - start.x - dx, end.y - start.y - dy) <= 1, JSON.stringify({ start, end, dx, dy }));
+      // A placed buddy also keeps the welcome card away after reopening.
+      await p.waitForTimeout(300);
+      await p.reload();
+      await pet.waitFor();
+      assert(await hint.isHidden());
+      if (!finger && touch) {
+        await click(p, 'Board menu');
+        await click(p, 'New board');
+        await click(p, 'Create board');
+        await hint.waitFor();
+      }
+    }
+  });
   await scenario('alignment', async (p) => {
     await three(p);
     const timer = widget(p, 'timer'),
