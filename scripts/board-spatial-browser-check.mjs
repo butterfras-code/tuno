@@ -413,6 +413,17 @@ try {
           await metro.hover();
           await button(metro, 'Enlarge').click();
           await click(p, 'Restore size');
+          const cells = () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
+            nodes.map(n => n.getBoundingClientRect().toJSON()));
+          const laptop = await cells();
+          await p.setViewportSize({ width: 390, height: 844 });
+          await p.locator('.board-area.stacked').waitFor();
+          assert.equal(await p.locator('.tiny-tool').count(), 0);
+          assert((await metro.boundingBox()).width > 340);
+          await p.setViewportSize({ width, height });
+          await p.locator('.board-area.stacked').waitFor({ state: 'detached' });
+          await p.waitForTimeout(350);
+          assert.deepEqual(await cells(), laptop);
         } else {
           await button(p, 'Enlarge Whiteboard').tap();
           await click(p, 'Restore size');

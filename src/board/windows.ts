@@ -3,7 +3,7 @@ import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
 import { names } from '../shared/brand/names.ts';
 import { arrangeBoard } from './arrange.ts';
-import { layout, place } from './geometry.ts';
+import { compactZoom, layout, place } from './geometry.ts';
 import { magnets } from './snap.ts';
 import {
   clamp,
@@ -70,9 +70,8 @@ export function windows(
     shown.set(item, r);
     const { x, y, w, h } = r;
     const frame = views.get(item)!.frame;
-    const t = tools[item.data.kind];
     // Keep the live view mounted at a usable internal size, even in a tiny overview.
-    const zoom = item.compact && !big ? Math.max(0.05, Math.min(1, w / t.minW, h / Math.max(t.minH, 230))) : 1;
+    const zoom = item.compact && !big ? compactZoom(item, r) : 1;
     Object.assign(frame.style, {
       zoom: zoom === 1 ? '' : String(zoom),
       left: x / zoom + 'px', top: y / zoom + 'px',
@@ -118,12 +117,13 @@ export function windows(
       height = area.clientHeight;
     const items = visible();
     shown.clear();
-    const projection = layout(items, width, height, placed(width, height).length > 0);
+    const count = placed(width, height).length;
+    const projection = layout(items, width, height, count);
     stacked = projection.stacked;
     area.classList.toggle('stacked', stacked && !big);
     const boxes =
       stacked && area.clientWidth !== width
-        ? layout(items, area.clientWidth, height).boxes
+        ? layout(items, area.clientWidth, height, count).boxes
         : projection.boxes;
     for (const [item, r] of boxes) position(item, r);
     sync();

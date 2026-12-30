@@ -335,7 +335,7 @@ test('the logical sheet preserves circles, margins and staff positions without r
 test('the clock starter opens centered, clear of the cast, and travels as an ordinary board', () => {
   for (const [W, H] of [[1862, 925], [1325, 498], [374, 660], [384, 468]] as const) {
     const board = starter(templates[1], W, H);
-    const { boxes, stacked } = layout(board.items, W, H, true);
+    const { boxes, stacked } = layout(board.items, W, H, board.cast.length);
     assert(!stacked);
     const clock = board.items[0]!;
     assert(clock.data.kind === 'timer' && clock.data.alarm && !clock.data.since);
@@ -608,7 +608,7 @@ test('the tuner stage is enlarged on a projector, reduced in the smallest panel,
 test('a phone stacks older single tools and arranges two tools without disturbing placements', () => {
   const paper = place([], 'whiteboard', 1320, 600);
   paper.box.x = 0.5;
-  const phone = layout([paper], 374, 680, true);
+  const phone = layout([paper], 374, 680, 1);
   assert(phone.stacked);
   assert.equal(phone.boxes.get(paper)!.w, 374);
   const items = [place([], 'announcement', 1320, 600), place([], 'timer', 1320, 600)];
@@ -651,13 +651,16 @@ test('a tighter fit keeps spots, and the overview clears every panel and buddy',
   const items = kinds.map(kind => place([], kind, 1325, 470));
   const pets = [0.68, 0.8, 0.69, 0.81, 0.7].map((y, i) => homeRect({ x: 0.09 + i * 0.204, y }, 1325, 470));
   assert(!wrap(items.slice(0, 5), 1325, 470, pets));
-  assert(tightWrap(items.slice(0, 5), 1325, 470, pets));
+  const tight = tightWrap(items.slice(0, 5), 1325, 470, pets)!;
+  const saved = [...tight].map(([{ data }, box]) => ({ data, box, compact: true as const }));
+  assert(layout(saved, 374, 610, pets.length).stacked);
+  assert(!layout(saved, 1325, 470, pets.length).stacked);
   for (const [W, H] of [[1325, 470], [1862, 891], [374, 610], [384, 416], [304, 330]] as const) {
     const { boxes, size, seats } = evenGrid(items, W, H, pets.length);
     const board = fresh();
     board.items = items.map(({ data }, i) => ({ data, box: boxes.get(items[i]!)!, compact: true }));
     validate(JSON.parse(JSON.stringify(board)));
-    const result = layout(board.items, W, H, true);
+    const result = layout(board.items, W, H, pets.length);
     assert(!result.stacked);
     const rects = [...result.boxes.values(), ...seats.map(s => homeRect({ ...s, scale: size / homeRect(s, W, H).w }, W, H))];
     for (const [i, r] of rects.entries()) {
