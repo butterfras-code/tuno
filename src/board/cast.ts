@@ -5,7 +5,8 @@ import { portrait } from '../official/shared/ui/buddies.ts';
 import { community, companionNames, names } from '../shared/brand/names.ts';
 import { intersects } from './geometry.ts';
 import { buddies, type Buddy } from '../shared/theme/buddy.ts';
-import { el, sym, toggle } from './ui.ts';
+import { el, icon, sym } from './ui.ts';
+import { muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
 import { shuffledTurns } from './turns.ts';
@@ -387,11 +388,22 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   show();
   return { clear, choices, settle, homes };
 }
-export const celebrationSound = () =>
-  toggle('Celebration sound', sound, (on) => {
-    sound = on;
-    if (on) arm();
+/** A small speaker beside the two celebration buttons, because it affects nothing else. */
+export function celebrationSound() {
+  const node = sym('Celebration sound', 'quiet', () => {
+    sound = !sound;
+    if (sound) arm();
+    sync();
   });
+  node.classList.add('cheer-sound');
+  function sync() {
+    node.ariaPressed = String(sound);
+    node.dataset.hint = 'Celebration sound is ' + (sound ? 'on' : 'off');
+    node.replaceChildren(icon(sound ? 'sound' : 'quiet'));
+  }
+  sync();
+  return node;
+}
 // Cheer for effort and joining in as well as for playing well.
 const cheers = {
   standard: [
@@ -422,6 +434,14 @@ export function celebrate(level: keyof typeof cheers = 'standard', name?: string
     sound ? ring : undefined,
     level === 'super' ? { act: signature(id) } : {},
   );
+  if (sound) {
+    // The celebration covers the dock. Pressing this quiets the room and lets the buddy finish.
+    const stage = document.querySelector<HTMLDialogElement>('.celebration')!,
+      mute = muteButton();
+    mute.node.addEventListener('click', (e) => e.stopPropagation());
+    stage.append(mute.node);
+    stage.addEventListener('close', mute.dispose, { once: true });
+  }
   if (name) {
     const title = document.querySelector<HTMLElement>('.celebration h2')!;
     title.classList.add('named-cheer');

@@ -330,7 +330,9 @@ try {
     const original = await timer.boundingBox();
     await timer.hover();
     await drag(p, timer.locator('.move'), -196, 240);
-    await drag(p, timer.locator('.move'), 193, 42, async () => {
+    // Let go a few pixels off the edge that lines up under its old place.
+    const below = original.y + original.height + 12 - (await timer.boundingBox()).y;
+    await drag(p, timer.locator('.move'), 193, below - 4, async () => {
       await p.locator('.guide.vertical').waitFor();
       await shot(p, 'alignment');
     });
@@ -341,13 +343,11 @@ try {
     await drag(p, timer.locator('.resize'), (await metro.boundingBox()).width - aligned.width - 2, 29);
     assert(Math.abs((await timer.boundingBox()).width - (await metro.boundingBox()).width) < 1);
     assert.equal(await p.locator('.guide:visible').count(), 0);
-    await click(p, 'Board menu');
-    await click(p, 'Options');
-    await p.getByLabel('Snap to edges and centers').uncheck();
-    await p.keyboard.press('Escape');
-    await p.keyboard.press('Escape');
+    // Snapping is always on. Alt skips it for one move.
     await timer.hover();
+    await p.keyboard.down('Alt');
     await drag(p, timer.locator('.move'), -4, -4);
+    await p.keyboard.up('Alt');
     assert(Math.abs((await timer.boundingBox()).x - original.x + 4) < 1);
     await button(p, 'Pause').waitFor();
     await button(p, 'Stop').waitFor();
@@ -362,9 +362,8 @@ try {
     await metro.hover();
     await drag(p, metro.locator('.move'), -300, 140);
     assert.equal(await metro.evaluate((n) => n.style.zIndex), '4');
-    await click(p, 'Board menu');
-    await click(p, 'Options');
-    await click(p.locator('.stack'), 'Clock & timer');
+    // The metronome covers it. The dock brings it forward.
+    await click(p, 'Clock & timer');
     assert.equal(await timer.evaluate((n) => n.style.zIndex), '4');
     await p.mouse.move(4, 4);
     const before = await geometry(p);

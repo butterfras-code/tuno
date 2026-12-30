@@ -3,6 +3,7 @@ import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
 import { names } from '../shared/brand/names.ts';
 import { arrange, layout, place } from './geometry.ts';
+import { covered, nextCopy, scrolledTo } from './layers.ts';
 import { magnets } from './snap.ts';
 import {
   clamp,
@@ -52,7 +53,6 @@ export function windows(
   const views = new Map<Item, { frame: HTMLElement; move: HTMLButtonElement; hide: () => void; dispose: () => void }>();
   let big: Item | undefined;
   let stacked = false,
-    snap = true,
     previous: Map<Item, { box: Rect; auto?: true }> | undefined;
   let scroll = 0;
   const vertical = el('div', 'guide vertical'),
@@ -148,6 +148,7 @@ export function windows(
   }
   new ResizeObserver(reflow).observe(area);
   function front(item: Item) {
+    turn = undefined;
     if (stacked || board.items.at(-1) === item) return;
     board.items.splice(board.items.indexOf(item), 1);
     board.items.push(item);
@@ -302,7 +303,7 @@ export function windows(
         if (!moved && Math.hypot(dx, dy) < (touch ? 6 : 3)) return;
         if (!moved && resize) views.get(item)!.frame.classList.add('resizing');
         moved = true;
-        const on = snap && !latest.altKey;
+        const on = !latest.altKey;
         area.classList.toggle('manipulating', on);
         const { box, x, y } = adjust(raw(start, dx, dy, W, H), on ? (touch ? 10 : 6) : 0);
         vertical.hidden = x === undefined;
@@ -531,6 +532,7 @@ export function windows(
     if (!stacked) return;
     const y = frame.offsetTop;
     if (y < area.scrollTop || y + frame.offsetHeight > area.scrollTop + area.clientHeight) area.scrollTop = y;
+    settled = area.scrollTop;
   }
   function reveal(item: Item) {
     if (big) expand();
@@ -545,21 +547,74 @@ export function windows(
     frame.tabIndex = -1;
     frame.focus({ preventScroll: true });
   }
-  // Keep mounted editors and drawing history intact. Hide a whole tool family
-  // together so a second tap can restore it without changing its layer order.
+  // Which copies have had their turn in view while one dock button is pressed again and again. Using a tool or
+  // scrolling the board starts over.
+  let turn: { kind: Kind; seen: Set<Item> } | undefined,
+    settled = 0;
+  area.addEventListener(
+    'scroll',
+    () => {
+      if (Math.abs(area.scrollTop - settled) > 1) turn = undefined;
+    },
+    { passive: true },
+  );
+  const copies = (kind: Kind) => board.items.filter((item) => item.data.kind === kind);
+  // Each Resources widget is its own collection, so its button adds one until the layout is locked.
+  const adds = (kind: Kind) => kind === 'qr' && !board.locked;
+  const over = (item: Item, others: (other: Item) => boolean = () => true) =>
+    board.items.slice(board.items.indexOf(item) + 1).filter((o) => !o.hidden && others(o)).map((o) => shown.get(o)!);
+  function inView(item: Item) {
+    if (item.hidden || (big && item !== big)) return false;
+    if (big) return true;
+    // Nothing overlaps in the reading view, but a tool can be further down the page.
+    if (stacked) return adds(item.data.kind) || scrolledTo(shown.get(item)!, area.scrollTop, area.clientHeight);
+    return !covered(shown.get(item)!, over(item));
+  }
+  /** What the next press of a tool's button does. */
+  function verb(kind: Kind): 'Add' | 'Show' | 'Hide' {
+    const items = copies(kind);
+    if (!items.length) return 'Add';
+    const seen = turn?.kind === kind ? turn.seen : undefined;
+    if (big?.data.kind !== kind && items.some((item) => item.hidden || !(inView(item) || seen?.has(item)))) return 'Show';
+    return adds(kind) ? 'Add' : 'Hide';
+  }
+  function raise(items: Item[]) {
+    board.items.splice(0, Infinity, ...board.items.filter((item) => !items.includes(item)), ...items);
+    sync();
+  }
+  // Bring a covered, hidden or far away tool into view first. Put the whole family away only once every copy has been
+  // seen. Mounted editors and drawing history stay intact.
   function toggleTool(kind: Kind) {
-    const items = board.items.filter((item) => item.data.kind === kind);
+    const items = copies(kind);
     if (!items.length) return add(kind);
-    const hide = items.some((item) => !views.get(item)!.frame.hidden);
+    const mine = big?.data.kind === kind,
+      elsewhere = !!big && !mine;
+    if (adds(kind) && (mine || verb(kind) === 'Add')) return add(kind);
     if (big) expand();
-    for (const item of items) {
-      if (hide) {
-        views.get(item)!.hide();
-        item.hidden = true;
-      } else delete item.hidden;
+    if (turn?.kind !== kind) turn = { kind, seen: new Set() };
+    const { seen } = turn;
+    const stranger = (o: Item) => o.data.kind !== kind;
+    const buried = () => !stacked && items.some((item) => covered(shown.get(item)!, over(item, stranger)));
+    if (elsewhere || (!mine && items.some((item) => item.hidden))) {
+      for (const item of items) delete item.hidden;
+      reflow();
+      if (buried()) raise(items);
+      expose(views.get(items[0]!)!.frame);
+    } else if (!mine && buried()) raise(items);
+    else {
+      const next = mine ? undefined : nextCopy(items.map((item) => ({ item, inView: inView(item) })), seen);
+      if (next && stacked) expose(views.get(next)!.frame);
+      else if (next) raise([next]);
+      else {
+        turn = undefined;
+        for (const item of items) {
+          views.get(item)!.hide();
+          item.hidden = true;
+        }
+        reflow();
+      }
     }
-    reflow();
-    if (!hide) expose(views.get(items[0]!)!.frame);
+    environment();
     changed();
   }
   function add(kind: Kind) {
@@ -599,7 +654,7 @@ export function windows(
   function clear() {
     cancelDrag?.();
     previous = undefined;
-    big = visiting = undefined;
+    big = visiting = turn = undefined;
     page().remove('in-yard');
     leaveDoor();
     for (const view of views.values()) view.dispose();
@@ -614,14 +669,13 @@ export function windows(
   return {
     add,
     toggleTool,
+    verb,
     yard,
     clear,
     sync,
-    reveal,
     reload,
     arrangeNow,
     undo,
     canUndo: () => !!previous,
-    setSnap: (v: boolean) => (snap = v),
   };
 }

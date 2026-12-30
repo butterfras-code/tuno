@@ -675,7 +675,7 @@ scenario('board', async h => {
   // The same tickets come back, ready for a new student, after a reload, in a copy and from a file.
   const same = async () => { await h.ready(); assert.equal(await h.ticket.getByText('What do you play?').count(), 2); assert.equal(await h.page.locator('.ticket-theirs').count(), 0); assert.deepEqual(setups(await download()), tickets); };
   await h.page.reload(); await same();
-  await press('Board menu'); await press('Duplicate'); await press('Create copy'); await same();
+  await press('Board menu'); await h.page.locator('.board-card[aria-current] .copy').click(); await press('Save name'); await h.page.locator('.board-card:has(.rename:focus) .card-open').click({ position: { x: 12, y: 12 } }); await same();
   await press('Board menu');
   await h.page.locator('input[type=file]').setInputFiles({ name: 'door.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
   await press('Import board'); await same();
