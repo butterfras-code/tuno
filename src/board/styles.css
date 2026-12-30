@@ -952,13 +952,25 @@ button:disabled {
   /* A wagging tail may swing into the panel's margin. */
   overflow: visible;
 }
+/* A panel Arrange has shrunk keeps its header's buttons full size, so the header takes more of the panel. */
+[data-kind='metronome'] {
+  --met-head: calc(var(--board-handle, 44px) + 2px);
+}
+/* The smallest previews hide the header. It leaves its extra room to the tempo. */
+[data-kind='metronome'].tiny-tool {
+  --met-head: 46px;
+}
+[data-kind='metronome'].tiny-tool .widget-head {
+  height: 46px;
+  overflow: hidden;
+}
 .met-face .tempo {
   flex: none;
 }
 .met-face .tempo .ui-control {
   min-width: clamp(40px, 10cqw, 100px);
-  /* A wide, short panel has less room than its width suggests: 148px is everything above and below this row. */
-  min-height: clamp(43px, min(10cqw, 100cqh - 148px), 100px);
+  /* A wide, short panel has less room than its width suggests: 102px is everything below this row. */
+  min-height: clamp(43px, min(10cqw, 100cqh - 102px - var(--met-head)), 100px);
   font-size: clamp(24px, min(6cqw, 22cqh), 64px);
   line-height: 1;
 }
@@ -1013,7 +1025,7 @@ button:disabled {
   padding: 0;
   width: 1.96em;
   /* The digits are shorter than their box, which would otherwise push the drag strip out of a short panel. */
-  max-height: calc(100cqh - 148px);
+  max-height: calc(100cqh - 102px - var(--met-head));
   color: inherit;
   background: transparent;
   appearance: textfield;
@@ -1295,14 +1307,14 @@ button:disabled {
     grid-area: bpm;
   }
   .bpm input {
-    max-height: calc(100cqh - 172px);
+    max-height: calc(100cqh - 126px - var(--met-head));
   }
   .tempo-grip {
     grid-area: grip;
   }
   .met-face .tempo .ui-control {
     min-width: clamp(42px, 9cqw, 100px);
-    min-height: clamp(44px, 12cqh, 76px);
+    min-height: min(clamp(44px, 12cqh, 76px), 50cqh - 54px - var(--met-head) / 2);
     font-size: clamp(20px, min(5cqw, 6.5cqh), 40px);
   }
 }
