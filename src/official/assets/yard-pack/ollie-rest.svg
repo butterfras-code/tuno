@@ -42,7 +42,7 @@
 <path d="M-62 10Q-51 46 3 46Q46 46 63 11Q58 53 0 54Q-55 53 -62 10" fill="#a46740" stroke="none" stroke-width="0"/>
 <path d="M-65 1Q-51 -4 -36 9Q-52 6 -63 13Z M64 0Q48 -5 35 10Q51 6 63 13Z M61 17Q50 13 39 20Q53 19 56 24Z" fill="#70422c" stroke="none" stroke-width="0"/>
 <g id="tabby-m" transform="translate(0 0)" >
-<path d="M-24 -46L-12 -33L-2 -44L9 -30L24 -46L11 -41L-1 -50L-12 -40Z" fill="#70422c" stroke="none" stroke-width="0"/>
+<path d="M-24 -31L-12 -49L-1 -37L10 -50L24 -31L11 -40L-1 -29L-12 -40Z" fill="#70422c" stroke="none" stroke-width="0"/>
 </g>
 <ellipse cx="0" cy="29" rx="31" ry="22" fill="#ffe1b9"/>
 </g>

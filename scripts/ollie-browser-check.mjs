@@ -128,14 +128,15 @@ try {
     assert(
       await p.evaluate(() => {
         const jaw = document.querySelector('[id$="-Muzzle-and-jaw-Mouth"]'),
-          bone = document.querySelector('.treat>g');
+          grip = document.querySelector('.treat>g');
+        if (!grip.querySelector('[data-sardine]')) throw Error('Missing sardine');
         return jaw.isPointInFill(
           new DOMPoint()
-            .matrixTransform(bone.getScreenCTM())
+            .matrixTransform(grip.getScreenCTM())
             .matrixTransform(jaw.getScreenCTM().inverse()),
         );
       }),
-      'Mouth and bone must coincide',
+      'Mouth and sardine must coincide',
     );
     await run(300, 'Bite');
     await p.evaluate(() => cat.pose('happy'));
@@ -168,7 +169,7 @@ try {
     await p.evaluate(() => {
       for (let bpm = 30; bpm <= 240; bpm++)
         for (let j = 0; j < 4; j++) {
-          dog.tail(0, true, bpm, 'sides', j / 4);
+          dog.tail(0, true, bpm, 'bounce', j / 4);
           const tip = dog.node.querySelector('.buddy-tail [id$="-Tip"]');
           const bounds = tip.getBBox();
           if (
@@ -178,7 +179,20 @@ try {
           )
             throw Error('Tail out of range at ' + bpm);
         }
+      const part = name => dog.node.querySelector('[id$="Storybook-' + name + '"]');
+      const bottom = side => part(side + '-foreleg-Paw').getBoundingClientRect().bottom;
+      const head = () => part('Head-Muzzle-and-jaw-Nose-Leather').getBoundingClientRect();
+      dog.tail(0, true, 0, 'sides', 0);
+      if (bottom('Far') <= bottom('Near')) throw Error('Screen left must land first');
+      dog.tail(0, true, 1, 'sides', 0);
+      if (bottom('Near') <= bottom('Far')) throw Error('Screen right must land second');
+      const before = head();
+      dog.accent(1);
+      dog.tail(0, true, 1, 'sides', 0);
+      if (head().bottom <= before.bottom || head().left >= before.left) throw Error('Missing headbutt');
+      dog.accent(0);
       dog.tail(0, false, null, 'bounce', 0);
+      if (Math.abs(bottom('Far') - bottom('Near')) > 10) throw Error('Paw stayed lifted');
       dog.tail(0, true, 0, 'bounce', 0);
       dog.dispose();
     });

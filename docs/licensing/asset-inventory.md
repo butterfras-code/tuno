@@ -387,6 +387,14 @@ Justin selected the two Buddy Studio interpretations and approved the later Stor
 
 Justin requested current-family artwork for inactive practice tools. Codex drew the [curled bodies, folded paws and ringed tails](../../src/official/shared/ui/ollie/sleep.js) using the project's Pass H tabby markings, colors and contour weights. The head, whiskers, closed eyelids and Storybook paint definitions come from the existing rig. Stopped UnoMet retains the seated drawing for tap tempo. No additional photographs, third-party assets or license changes. The new sleeping compositions await visual review.
 
+### Ollie's bow, beat and sardine · 2026-12-29
+
+The maintainer chose the blue and orange plaid bow in a supplied Joytale product screenshot and requested a whipping tail, alternating paws starting on screen left with a satisfied expression, a head and shoulder accent and a sardine for the regular toast. Codex drew [the bow](../../src/official/shared/ui/ollie/collar.js) as tapered checks, adapted the existing Classic fish into [a sardine](../../src/official/shared/ui/ollie/sardine.ts) and animated the existing rigs. The retail image was a visual reference only. It is outside the repository and rights to it are unknown. The existing project grant is unchanged. Separate rights in the AI-assisted work are unverified.
+
+The maintainer identified the inverted forehead marking in a screenshot of Classic Ollie. Codex redrew the project’s tabby stripes as an upright M across the character poses, tuner and tiger. The maintainer also asked for a slimmer band and a small O tag below the bow. Codex adapted the original cream tag and drew its ring under the knot. No outside artwork was added.
+
+The maintainer requested simpler Storybook shading and a higher wrist roll over planted toes. Codex used the project’s Percy and Daisy portraits as shading references, simplified Ollie’s existing coat and foreleg bands, and cleared the crown around the M. The original eye colors and existing grant remain in place.
+
 ### Ollie's daydream
 
 The maintainer asked for a Super celebration in which Ollie sits up, turns into a tiger twice his size, roars, and shrinks back mid-roar, surprised that it did not last. Claude wrote [the tiger](../../src/official/shared/ui/ollie/tiger.js), [the timing](../../src/official/shared/ui/ollie/dream.js) and [his faces](../../src/official/shared/ui/ollie/dream-poses.js).
