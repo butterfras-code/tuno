@@ -74,11 +74,15 @@ export const relayAdapter: ActivityAdapter<RelaySettings> = {
   },
   describe: s => `${brandNames.relay} · ` + s.players + ' players · ' + s.speed,
 };
-export interface MergeSettings { layout: 3 | 4 }
+/** No goal means a double whole, as in every link and class from before there was a choice. */
+export interface MergeSettings { layout: 3 | 4; goal?: 'beats' }
 export const mergeAdapter: ActivityAdapter<MergeSettings> = {
   app:'mutt-merge', version:1, path: () => arcadeActivities['mutt-merge'].path,
-  validate(value) { return {layout:number(record(value,['layout']).layout,3,4) as 3 | 4}; },
-  describe: s => `${brandNames.merge} · ` + s.layout + '×' + s.layout,
+  validate(value) {
+    const raw = record(value,['layout','goal']);
+    return {layout:number(raw.layout,3,4) as 3 | 4, ...(raw.goal === undefined ? {} : {goal:choice(raw.goal,['beats'] as const)})};
+  },
+  describe: s => `${brandNames.merge} · ` + s.layout + '×' + s.layout + (s.goal ? ' · Beats' : ''),
 };
 export interface SweeperSettings { size: 'Small' | 'Medium' | 'Large'; difficulty: 'Easy' | 'Normal' | 'Hard'; key: boolean }
 export const sweeperAdapter: ActivityAdapter<SweeperSettings> = {

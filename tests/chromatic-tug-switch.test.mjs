@@ -15,7 +15,7 @@ test('Tug is open in every build, and the production switch closes only tuno.cc'
 test('a build contains Tug and its result screen, and a closed one leaves them out', async () => {
   const contents = async open => {
     const { metafile } = await esbuild.build({ entryPoints: ['src/apps/tunotes/main.ts'], bundle: true, write: false, minify: true, metafile: true, format: 'iife', outdir: 'unused', target: 'es2022', logLevel: 'silent',
-      loader: { '.svg': 'empty', '.ttf': 'empty', '.png': 'empty', '.txt': 'text' },
+      loader: { '.svg': 'empty', '.ttf': 'empty', '.png': 'empty', '.webp': 'empty', '.txt': 'text' },
       define: { COMMUNITY_BUILD: 'false', HOSTED_OFFLINE_ENABLED: 'true', FONT_LICENSES: '""', CHROMATIC_TUG_OPEN: String(open) } });
     const app = Object.entries(metafile.outputs).find(([name]) => name.endsWith('.js'))[1];
     return ['chromatic-tug.ts', 'round-outro.ts', 'tug-scene.ts'].map(file => (app.inputs[`src/apps/tunotes/ui/${file}`]?.bytesInOutput ?? 0) > 0);
