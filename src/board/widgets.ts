@@ -421,7 +421,7 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     ),
     'Text size · Auto fits the panel',
   );
-  const undo = sym('Undo', 'undo', editor.undo);
+  const undo = sym('Undo message change', 'undo', editor.undo);
   undo.dataset.hint = 'Undo · Ctrl or ⌘ Z';
   // One row where it fits. A narrow panel keeps these behind a button, on a line of their own under the header.
   const tools = el('div', 'text-tools');

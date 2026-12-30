@@ -125,9 +125,11 @@ try {
   await widget(p, 'announcement').locator('.message').fill('Get out your instrument, pencil, and page 42.');
   const announcement = widget(p, 'announcement');
   await announcement.hover();
+  await announcement.locator('.message').press('Control+a');
   await click(announcement, 'Italic');
   assert.equal(await announcement.locator('.message i').innerText(), 'Get out your instrument, pencil, and page 42.');
   await click(announcement, 'Italic');
+  assert.equal(await announcement.locator('.message i').count(), 0);
   await announcement.getByLabel('Text size').selectOption('24');
   await announcement.getByLabel('Text size').selectOption('0');
   // One letter grows until the panel's width stops it. A width that does not divide by three once froze the page.
