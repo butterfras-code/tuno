@@ -6,26 +6,25 @@ export interface Announcers {
   node: HTMLElement;
   /** They have something to say about this journey. */
   knows(id: string): boolean;
-  announce(id: string, title: string, round: number): void;
+  /** What they will say between the one that just ended and this one, and how long it takes. */
+  announce(next: { id: string; title: string }, last?: string): number;
   /** True once everything has been said. */
   draw(time: number, how: { still: boolean; theme: string }): boolean;
 }
 
-/** The lines were timed for four or five words. These are longer, so everyone speaks a little slower, and never faster
- * than people can read, whatever speed the demonstrations have. */
-const PACE = .8, FASTEST = 1.5;
+/** Never faster than people can read, whatever speed the demonstrations have. */
+const FASTEST = 1.5;
 /** Their idle movement repeats after this long, so skipping ahead by a multiple of it never shows. */
 const SWAY = 4000;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The hosts between two demonstrations. The next one loads behind them, and they stay until it is there. */
 export function interlude(stage: HTMLElement, { rate, said }: { rate: () => number; said: () => void }) {
-  let hosts: Announcers | undefined, request = 0, time = 0, last = 0, held = false, talking = false, on = false;
-  const rounds = new Map<string, number>();
+  let hosts: Announcers | undefined, request = 0, time = 0, length = 0, last = 0, held = false, talking = false, on = false;
   const known = (id: string) => Boolean(announcers && (hosts ??= announcers()).knows(id));
   function tick(now: number) {
     // Their lines keep to real time on a slow computer. A longer gap than this is a computer that slept.
-    time += Math.min(250, now - last) * PACE * Math.min(FASTEST, rate());
+    time += Math.min(250, now - last) * Math.min(FASTEST, rate());
     last = now;
     const done = hosts!.draw(time, { still: calm.matches, theme: getTheme() });
     request = requestAnimationFrame(tick);
@@ -48,11 +47,9 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
     get on() { return on; },
     /** They have not finished, so nothing may take their place. */
     get talking() { return talking; },
-    open(id: string, title: string) {
-      if (!known(id)) return;
-      const round = rounds.get(id) ?? 0;
-      rounds.set(id, round + 1);
-      hosts!.announce(id, title, round);
+    open(next: { id: string; title: string }, previous?: string) {
+      if (!known(next.id)) return;
+      length = hosts!.announce(next, previous);
       time = 0; talking = on = true;
       hosts!.draw(0, { still: calm.matches, theme: getTheme() });
       hosts!.node.id = 'interlude';
@@ -62,7 +59,7 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
     },
     hold(value: boolean) { held = value; run(); },
     /** Someone would rather go on. */
-    skip() { if (talking) time += SWAY * 2; finish(); },
+    skip() { if (talking) time += SWAY * Math.ceil(Math.max(0, length - time) / SWAY); finish(); },
     close({ gently = false } = {}) {
       if (!on) return;
       on = talking = false;

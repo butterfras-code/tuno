@@ -4,8 +4,7 @@ import { linkedInstrument, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
 import { parseSpelling, spoken } from '../src/music/spelling.ts';
 import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
-import { calls, slates } from '../src/official/watch/booth/calls.ts';
-import { cueAt, cueTimes } from '../src/official/watch/booth/cues.ts';
+import { commentary, commentator, momentAt, planBreak, problems, turnTime, type Break } from '../src/official/watch/booth/commentary.ts';
 import { areas, catalog, journeyById, rotation } from '../src/watch/catalog.ts';
 import { scripts } from '../src/watch/journeys/index.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
@@ -84,25 +83,44 @@ test('the Tour and the Showcase change the kind of attention every time', () => 
   for (const journey of all) assert.notEqual(journey.experience, neighbor(all, journey, 1).experience, `${journey.id} and the one after it feel alike`);
 });
 
-test('the announcers have something short to say before every journey, and something new the second time round', () => {
-  assert.deepEqual(Object.keys(calls).sort(), catalog.map(item => item.id).sort());
-  for (const [id, all] of Object.entries(calls)) {
-    assert.ok(all.length >= (rotation.some(item => item === id) ? 2 : 1), id);
-    for (const line of all.flatMap(call => [call.steph, call.carl])) assert.ok(line.length <= 41, `Two seconds are too short for: ${line}`);
+test('the commentary is complete, fits and never repeats a joke', () => {
+  assert.deepEqual(problems(commentary, catalog.map(item => item.id)), []);
+  for (const id of rotation) if (commentary[id]) {
+    assert.ok(commentary[id].takes.length >= 2, `${id} has something new the second time round`);
+    for (const { after } of commentary[id].takes) assert.ok(after?.turns.length, `They look back at ${id}`);
   }
-  const lines = Object.values(calls).flat().flatMap(call => [call.steph, call.carl]);
-  assert.equal(new Set(lines).size, lines.length, 'Nobody repeats a joke');
-  assert.deepEqual(Object.keys(slates).sort(), Object.keys(calls).sort(), 'and each has a plain description');
-  for (const about of Object.values(slates)) assert.ok(about.length < 70, `Too long to read beside the hosts: ${about}`);
+  const bad = { 'yard-guard': { about: '', takes: [{ before: { turns: [{ who: 'steph' as const, says: 'x'.repeat(42), extra: 9 }] } }] } };
+  assert.deepEqual(problems(bad, ['yard-guard', 'mutt-merge']).length, 4, 'A missing demonstration, no description, a long line and a long pause');
 });
 
-test('an exchange brings the banner and Carl can catch himself', () => {
-  const call = { ...calls['yard-guard']![0]!, next: { title: 'Yard Guard', about: slates['yard-guard']! } };
-  assert.equal(cueAt(call, cueTimes.banner - 1).banner, undefined, 'The hosts come first');
-  assert.equal(cueAt(call, cueTimes.banner).banner, call.next);
-  assert.equal(cueAt(call, cueTimes.duration + 9000).banner, call.next, 'It stays while the next one loads');
-  assert.deepEqual([1000, 3000, 4000].map(time => cueAt(call, time).mood), [undefined, 'cheer', 'dry']);
-  assert.equal(cueAt('guard', 3000).banner, undefined, 'The Workshop has no banner');
+const said = ({ cues }: Break) => cues.map(cue => cue.turn.says);
+const lines = (id: string, take: number, part: 'before' | 'after') => commentary[id]!.takes[take]![part]!.turns.map(turn => turn.says);
+test('what they say belongs to the demonstration, in any order', () => {
+  const { between } = commentator(), to = (id: string, last?: string) => said(between({ id, title: id }, last));
+  assert.deepEqual(to('chromatic-tug', 'yard-guard'), [...lines('yard-guard', 0, 'after'), ...lines('chromatic-tug', 0, 'before')]);
+  assert.deepEqual(to('big-dream', 'chromatic-tug'), [...lines('chromatic-tug', 0, 'after'), ...lines('big-dream', 0, 'before')], 'Shuffled');
+  assert.deepEqual(to('mutt-merge'), lines('mutt-merge', 0, 'before'), 'Nothing about one that was skipped');
+  assert.deepEqual(to('yard-guard', 'mutt-merge'), [...lines('mutt-merge', 0, 'after'), ...lines('yard-guard', 1, 'before')], 'The next take, the second time round');
+  assert.deepEqual(to('chromatic-tug', 'yard-guard'), [...lines('yard-guard', 1, 'after'), ...lines('chromatic-tug', 1, 'before')], 'and the end that goes with it');
+  assert.deepEqual(to('yard-guard', 'chromatic-tug').slice(-2), lines('yard-guard', 0, 'before'), 'Then from the top');
+});
+
+test('a break gives every turn its time and keeps the banner for the introduction', () => {
+  const coming = { title: 'Yard Guard', about: 'A note-reading game.' };
+  const plan = planBreak({ turns: [{ who: 'carl', says: 'He was a TIGER!', mood: 'protest', then: 'dry' }] }, { turns: [{ who: 'steph', says: 'Up next!' }, { who: 'carl', mood: 'dry' }] }, coming);
+  const [last, first, look] = plan.cues, at = (time: number) => momentAt(plan, time);
+  assert.equal(at(last!.from).speaker, 'carl');
+  assert.equal(at(last!.from).banner, undefined, 'It waits until they have finished with the last one');
+  assert.deepEqual([at(last!.from).mood, at(last!.to - 1).mood], ['protest', 'dry'], 'He catches himself');
+  assert.equal(at(last!.to - 1).voice, 'none', 'The mouth stops before the bubble');
+  assert.equal(at(first!.from).banner, coming);
+  assert.deepEqual([at(look!.from).speaker, at(look!.from).mood], ['none', 'dry'], 'A look has no bubble');
+  assert.ok(!at(plan.length - 1).done && at(plan.length).done);
+  assert.equal(at(plan.length + 9000).banner, coming, 'It stays while the next one loads');
+  assert.ok(plan.length - plan.banner > 2000, 'However little they say, there is time to read the banner');
+  const turn = { who: 'carl' as const, says: 'I was resting my ears.' };
+  assert.equal(turnTime({ ...turn, extra: .5 }) - turnTime(turn), 500);
+  assert.ok(turnTime(turn, .8) > turnTime(turn) && turnTime(turn) > turnTime({ ...turn, says: 'He has not.' }));
 });
 
 test('the Showcase goes round and takes variants in turn', () => {

@@ -197,7 +197,7 @@ function introduce(slot: Slot) {
   between = false;
   say();
   show(slot.journey);
-  hosts.open(slot.journey.id, slot.journey.title);
+  hosts.open(slot.journey, live?.state === 'finished' ? live.journey.id : undefined);
   sync();
 }
 /** The filmstrip moves on ahead of the demonstration. A character has the screen alone. */

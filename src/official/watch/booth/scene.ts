@@ -1,10 +1,21 @@
 import { el } from '../../../shared/ui/components.ts';
 import { squirrels, type SquirrelOptions } from '../../shared/ui/squirrels/index.js';
 import { actor } from '../../shared/ui/uno/story/actor.js';
-import { cueAt, type Coming, type Exchange, type Introduction } from './cues.ts';
 import './scene.css';
 
 type Direction = Pick<SquirrelOptions, 'family' | 'still' | 'headphones' | 'construction'>;
+export type Speaker = 'steph' | 'carl';
+/** One instant of a program. cues.ts and commentary.ts each work theirs out from the time. */
+export interface Moment {
+  /** Whose bubble is up, and whose mouth moves. */
+  speaker: Speaker | 'none';
+  voice: Speaker | 'none';
+  line: string;
+  mood?: SquirrelOptions['mood'];
+  /** What comes next, in its own name and in plain words. */
+  banner?: { title: string; about: string };
+  done: boolean;
+}
 const title = 'Down with Dogs';
 
 // The host owns time, visibility, navigation and interruption. This whole set
@@ -34,13 +45,12 @@ export function makeBooth() {
   // The hosts have the jokes. This tells people what they are about to see.
   const third = el('div', 'broadcast-third');
   node.append(set);
-  let lastLine = '', held = '', announced: Coming | undefined;
+  let lastLine = '', held = '', announced: Moment['banner'];
 
-  function draw(what: Introduction | Exchange, time: number, direction: Direction = {}) {
-    const { speaker, line, done, voice, mood, banner } = cueAt(what, time);
+  function draw({ speaker, line, done, voice, mood, banner }: Moment, time: number, direction: Direction = {}) {
     if (banner !== announced) {
       announced = banner;
-      if (banner) { third.replaceChildren(el('small', '', 'Up next'), el('strong', '', banner.title), el('p', '', banner.about)); node.append(third); }
+      if (banner) { third.replaceChildren(el('small', '', 'Up next'), el('strong', '', banner.title), el('p', '', banner.about)); if (!third.parentNode) node.append(third); }
       else third.remove();
     }
     if (line !== lastLine) {

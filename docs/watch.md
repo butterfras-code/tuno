@@ -8,7 +8,7 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 | Address | What happens |
 | --- | --- |
-| `/watch/` | The **Grand Tour**: the highlights in about four minutes, with two announcers between them, then around again |
+| `/watch/` | The **Grand Tour**: the highlights in about four and a half minutes, with two announcers between them, then around again |
 | `/watch/?mode=explore` | Opens on the shelves with everything in them |
 | `/watch/?journey=chromatic-tug&variant=d-major` | One demonstration, then the rest from there |
 | `/watch/?mode=showcase` | The same highlights left running, for a booth or an open house. Add `&lock=1` to lock the controls. |
@@ -22,11 +22,15 @@ The strip of pictures leaves before the first action and returns with each new d
 
 ### Between demonstrations
 
-Steph and Carl have the break. They sit in the [booth](design/squirrels.md#down-with-dogs) of *Down with Dogs*, and each says one line. A plain banner along the bottom gives the title and describes what is coming in the dry, hushed voice of a golf commentator. The squirrels have the jokes and the banner has the facts, so a stranger who reads only the banner knows what they are about to see. Meanwhile the next demonstration loads behind them, so nobody sees it get ready. If it needs longer, they wait at their desk.
+Steph and Carl have the break. From the [booth](design/squirrels.md#down-with-dogs) of *Down with Dogs* they look back at what just played, then introduce what comes next. For the introduction, a plain banner along the bottom gives the title and describes it in the dry, hushed voice of a golf commentator. The squirrels have the jokes and the banner has the facts, so a stranger who reads only the banner knows what they are about to see. Meanwhile the next demonstration loads behind them, so nobody sees it get ready. If it needs longer, they wait at their desk.
 
-They have the screen alone. A moving mouse, a tap or a key brings the controls as always, a pause holds them in the middle of a word, and **Next** goes straight to the demonstration they are talking about. Whoever chooses a demonstration gets it at once, without them. They speak a little slower than at the Workshop and at most 1.5 times as fast, because people have to read along. With reduced motion they hold still. They make no sound.
+They have the screen alone. A moving mouse, a tap or a key brings the controls as always, a pause holds them in the middle of a word, and **Next** goes straight to the demonstration that comes next. Whoever chooses a demonstration gets it at once, without them. A break lasts about ten seconds, and at most 1.5 times as fast, because people have to read along. With reduced motion they hold still. They make no sound.
 
-Their [lines and banners](../src/official/watch/booth/calls.ts) are together. The lines follow the [two personalities](design/squirrels.md): Steph calls the play, and Carl is against the dogs until he forgets. The joke is on them and never on someone who is learning (P08). Each round of the Tour takes the next exchange.
+**What they say belongs to the demonstration.** Each one owns its *takes*: the lines before it and the lines after it, written to go together. A break is put together when it happens, from the end of the last demonstration's take and the beginning of the next one's. So a new order, a shuffle or a skipped demonstration needs no new lines. One that was skipped or failed gets no lines after it. Each time a demonstration comes round it has its next take. The cost is that no line may mention a neighbor, and each has to make sense alone.
+
+The words are in [commentary.json](../src/official/watch/booth/commentary.json). A turn is a line or a look by one of them, with an optional reaction (`dry`, `cheer` or `protest`, and a second one for halfway) and `extra` seconds. A turn takes as long as its words need to be read. A `pace` under 1 slows a whole conversation. Steph calls the play, and Carl is against the dogs until he forgets, as [their personalities](design/squirrels.md) have it. The joke is on them and never on someone who is learning (P08). Lines stay under 42 characters and descriptions under 70. [commentary.ts](../src/official/watch/booth/commentary.ts) works out the timing and checks the file.
+
+**To edit it,** run `npm run commentary` and open the address it prints. Every change plays at once in the real booth, after or before any demonstration and at the sizes of a projector, a laptop and a phone. The editor names the lines that do not fit somewhere. **Save** writes that one file in the checkout, for you to review and commit. Until then the browser keeps your changes. Other devices on your Tailscale network can open it too, and anyone on that network can save while it runs. It is a [Workshop tool](../studio/commentary/serve.mjs) and never part of a build.
 
 ### Speed
 
@@ -84,7 +88,7 @@ The player, the stages and the activity journeys are shared. Demonstrations that
 - **The app has the whole screen, and the controls lie over it.** Nothing in the app moves when they come and go. While they are up, they cover the bottom of the app, so they leave before the first action.
 - **Chance is seeded for each variant**, and starts again from the seed at every press. The same questions come up everywhere, whatever an idle character draws from chance in between.
 - **Time inside the frame belongs to the player.** It can run faster, slower or not at all: timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
-- **The next frame loads behind the results and the announcers.** They cost about five seconds for each demonstration and hide up to five seconds of loading. Two frames exist for a moment and never more. Replaced frames are removed and ignored.
+- **The next frame loads behind the results and the announcers.** They cost about nine seconds for each demonstration and hide up to five seconds of loading. Two frames exist for a moment and never more. Replaced frames are removed and ignored.
 - **Failures move on.** A journey that fails gives way to the next and leaves its name, variant and last steps in the console. When a whole round fails, the page offers the apps and **Try again**. The Showcase also tries again every minute.
 - **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Its metronome cannot run there, because it loads its beat as a separate file.
 - **Yard Guard and the board's timer keep real time**, in checks as well. How many notes fit depends on the computer, so the check compares what happened and not which buttons were pressed.
@@ -100,7 +104,7 @@ The differences on screen are the lines about offline use and unsaved boards, wh
 1. **Describe it** in the [catalog](../src/watch/catalog.ts): an id that can stay forever, a short title, one line for the shelves, a variant with a seed, the milestones, the milestone to picture, the sizes that matter, and its `experience` and `energy`. Add it to `rotation` if it belongs in the Tour. A story with the characters goes in the [official stories](../src/official/watch/stories.ts) instead. Give a caption only where the picture is not enough.
 2. **Write the script** in [`src/watch/journeys/`](../src/watch/journeys/) and add it to the [index](../src/watch/journeys/index.ts). Press by accessible name. After each action, wait for the app to show the result, and only then `reach` a milestone. Do not measure pixels that depend on the screen. Everything before `stage.open()` happens behind the curtain. `linger` is time for a person and is skipped in checks; `pass` is time that the app itself needs.
 3. **Say what must be true** at its milestones in the [browser check](../scripts/journeys-browser-check.mjs). Look at the page there. Do not trust the script.
-4. **Give the announcers something to say** in [calls.ts](../src/official/watch/booth/calls.ts), twice if it is in the Tour. A test limits the length, and the Watch check tries every line at every size.
+4. **Give the announcers something to say** with `npm run commentary`: a take before and after it, and two if it is in the Tour. A test limits the length, and the Watch check tries every line at every size.
 5. **Give it a turn** in [turns.ts](../src/watch/turns.ts), and a place in the [Watch check](../scripts/watch-browser-check.mjs).
 6. **Take its picture**, and look at the result before committing it:
 

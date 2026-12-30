@@ -133,13 +133,12 @@
 .broadcast-line[data-speaker=carl] { visibility: visible; right: .8%; }
 .broadcast-line[data-speaker=carl] .broadcast-name { color: #315e65; }
 .broadcast-line[data-speaker=carl]::after { left: 24%; }
-@container (max-width: 405px) {
-  .broadcast-line { top: 0; }
-}
 /* On a tall portrait stage, bring the microphones up to eye level and
    continue the wood under the sign to the bottom of the screen. */
 @container (max-aspect-ratio: 1/1) {
   .broadcast-frame { align-self: center; }
+  /* There is room above, so a long line grows upward and never over a face. */
+  .broadcast-line { top: auto; bottom: 69%; }
 }
 /* A quiet strip along the bottom, over the front of the desk. It is the plain half of the program: no art, no tilt. */
 .broadcast-third {

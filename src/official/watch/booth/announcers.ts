@@ -1,17 +1,16 @@
 import { buddyFamily } from '../../../shared/theme/buddy.ts';
 import type { Announcers } from '../../../watch/interlude.ts';
-import { calls, slates } from './calls.ts';
-import type { Exchange } from './cues.ts';
+import { commentator, momentAt, type Break } from './commentary.ts';
 import { makeBooth } from './scene.ts';
 
-/** Steph and Carl introduce the next demonstration from their booth in the oak. */
+/** Steph and Carl look back at the last demonstration and introduce the next one, from their booth in the oak. */
 export const announcers: (() => Announcers) | undefined = () => {
-  const booth = makeBooth();
-  let call: Exchange | undefined;
+  const booth = makeBooth(), { knows, between } = commentator();
+  let now: Break;
   return {
     node: booth.node,
-    knows: id => Boolean(calls[id]),
-    announce(id, title, round) { const all = calls[id]!; call = { ...all[round % all.length]!, next: { title, about: slates[id]! } }; },
-    draw: (time, { still, theme }) => booth.draw(call!, time, { still, family: buddyFamily(theme) }),
+    knows,
+    announce(next, last) { now = between(next, last); return now.length; },
+    draw: (time, { still, theme }) => booth.draw(momentAt(now, time), time, { still, family: buddyFamily(theme) }),
   };
 };

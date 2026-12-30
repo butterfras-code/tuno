@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, get } from 'node:http';
-import { calls, slates } from '../src/official/watch/booth/calls.ts';
+import { misfits } from '../studio/commentary/fit.js';
+import { commentary } from '../src/official/watch/booth/commentary.ts';
 import { areas, journeyById } from '../src/watch/catalog.ts';
 import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
@@ -58,8 +59,8 @@ async function viewer(browser, options = usual, { expectErrors = false } = {}) {
     // Every line the announcers give, as it appears. On a busy computer a short one can pass between two looks from outside.
     window.announced = [];
     new MutationObserver(() => {
-      const booth = document.querySelector('#interlude'), speaker = booth?.querySelector('.broadcast-line')?.dataset.speaker;
-      if (speaker && speaker !== window.announced.at(-1)?.speaker) window.announced.push({ speaker, title: booth.querySelector('strong')?.textContent, away: document.body.classList.contains('away') });
+      const booth = document.querySelector('#interlude'), bubble = booth?.querySelector('.broadcast-line'), line = bubble?.lastElementChild.textContent.replaceAll('\u2060', '');
+      if (line && line !== window.announced.at(-1)?.line) window.announced.push({ line, title: booth.querySelector('strong')?.textContent, away: document.body.classList.contains('away') });
     }).observe(document, { subtree: true, childList: true, attributeFilter: ['data-speaker'] });
   });
   return { context, page, errors, requests, async close() { if (!expectErrors) assert.deepEqual(errors, []); await context.close(); } };
@@ -154,11 +155,14 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   if (journey.id === 'count-then-play') assert.match(await frame.locator('.performance-guide').textContent(), /Rhythm accuracy 100%/, 'A pause costs the performer nothing');
   const next = neighbor(list, journey, 1);
   if (!community) {
-    // The announcers have the screen alone, say which one comes next and leave when it is there.
-    await page.waitForFunction(() => window.announced.some(item => item.speaker === 'carl'), null, { timeout: 30_000 });
-    const { title, away } = await page.evaluate(() => window.announced.find(item => item.speaker === 'carl'));
-    assert.equal(title, next.title);
-    assert.ok(away, 'No controls over the announcers');
+    // The announcers have the screen alone, look back at this one, introduce the next one and leave when it is there.
+    const after = commentary[journey.id].takes[0].after.turns, before = commentary[next.id].takes[0].before.turns, all = [...after, ...before].flatMap(turn => turn.says ?? []);
+    await page.waitForFunction(line => window.announced.at(-1)?.line === line, all.at(-1), { timeout: 40_000 });
+    const announced = await page.evaluate(() => window.announced);
+    assert.deepEqual(announced.map(item => item.line), all);
+    assert.equal(announced[0].title, undefined, 'The banner waits for the introduction');
+    assert.equal(announced.at(-1).title, next.title);
+    assert.ok(announced.every(item => item.away), 'No controls over the announcers');
   }
   await onScreen(page, next.id, 20_000);
   await page.locator('#interlude').waitFor({ state: 'detached', timeout: 20_000 });
@@ -407,7 +411,8 @@ const sections = {
     const slow = new Promise(done => { arrived = done; });
     await context.route(/watch\/rhythm-app\.js/, async route => { await slow; await route.continue(); });
     await from('big-dream');
-    await said('carl');
+    await said('steph');
+    await page.keyboard.press('ArrowRight');
     await page.locator('#interlude .broadcast-line[data-speaker=none]').waitFor({ state: 'attached' });
     await wait(1200);
     assert.ok(await booth.isVisible());
@@ -425,34 +430,12 @@ const sections = {
     await booth.locator('strong').waitFor();
     await page.keyboard.press('Space');
     await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
-    const all = Object.values(calls).flat(), lines = { steph: all.map(call => call.steph), carl: all.map(call => call.carl) }, banners = catalog.map(item => [item.title, slates[item.id]]);
+    const turns = Object.values(commentary).flatMap(item => item.takes).flatMap(take => [...take.before.turns, ...take.after?.turns ?? []]).filter(turn => turn.says);
+    const words = { ...Object.fromEntries(['steph', 'carl'].map(who => [who, turns.filter(turn => turn.who === who).map(turn => turn.says)])),
+      banners: catalog.map(({ id, title }) => ({ title, about: commentary[id].about })) };
     for (const { id, viewport } of [...viewportProfiles, { id: '1366x768', ...usual }]) {
       await page.setViewportSize(viewport);
-      assert.deepEqual(await page.evaluate(({ lines, banners }) => {
-        const find = selector => document.querySelector('#interlude ' + selector), box = selector => find(selector).getBoundingClientRect(), problems = [];
-        const lamp = box('.broadcast-lamp'), title = find('strong'), about = find('.broadcast-third p'), line = find('.broadcast-line');
-        for (const [who, all] of Object.entries(lines)) for (const words of all) {
-          line.dataset.speaker = who;
-          line.lastElementChild.textContent = words;
-          const at = line.getBoundingClientRect(), ears = box('.broadcast-hosts svg');
-          if (at.left < 0 || at.right > innerWidth || at.top < 0) problems.push('cut off: ' + words);
-          if (at.left < lamp.right && at.right > lamp.left && at.top < lamp.bottom && at.bottom > lamp.top) problems.push('covers the lamp: ' + words);
-          if (at.bottom > ears.top + ears.height * .37) problems.push(`covers a face by ${Math.round(at.bottom - ears.top - ears.height * .37)}: ${words}`);
-        }
-        const chin = box('.broadcast-hosts svg'), third = find('.broadcast-third');
-        for (const [name, words] of banners) {
-          title.textContent = name;
-          about.textContent = words;
-          const at = third.getBoundingClientRect();
-          if (at.bottom > innerHeight + 1 || third.scrollWidth > innerWidth || third.scrollHeight > at.height + 1) problems.push('leaves the banner: ' + words);
-          if (at.top < chin.top + chin.height * .72) problems.push(`covers the hosts by ${Math.round(chin.top + chin.height * .72 - at.top)}: ${words}`);
-        }
-        // The longest of each, for the picture.
-        const longest = all => all.reduce((a, b) => b.length > a.length ? b : a);
-        [title.textContent, about.textContent] = banners.reduce((a, b) => b[1].length > a[1].length ? b : a);
-        line.lastElementChild.textContent = longest(lines.carl);
-        return problems;
-      }, { lines, banners }), [], id);
+      assert.deepEqual(await booth.evaluate(misfits, words), [], id);
       await reviewScreenshot(page, { path: `${evidence}/announcers-${id}.png` });
     }
     await watch.close();

@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node scripts/build.mjs --dev",
     "dev:official": "node scripts/build.mjs --dev --official",
+    "commentary": "node studio/commentary/serve.mjs",
     "build:official": "node scripts/build.mjs --official",
     "build": "node scripts/build.mjs",
     "build:community": "node scripts/build.mjs --community",
