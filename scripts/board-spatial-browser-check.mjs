@@ -439,6 +439,15 @@ try {
       await p.waitForTimeout(350);
       await click(p, 'Arrange');
       await click(p, 'Keep everything');
+      // Reload mounts tools in saved layer order. Compare each named rectangle.
+      const overview = () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
+        Object.fromEntries(nodes.map(n => [n.ariaLabel, n.getBoundingClientRect().toJSON()])));
+      await p.waitForTimeout(450);
+      const saved = await overview();
+      await p.reload();
+      await widget(p, 'tuner').waitFor();
+      await p.waitForTimeout(350);
+      assert.deepEqual(await overview(), saved);
       const tuner = widget(p, 'tuner');
       await tuner.hover();
       const start = await tuner.boundingBox();
@@ -446,6 +455,59 @@ try {
       assert((await tuner.boundingBox()).x > start.x + 30);
       await button(tuner, 'Remove Tuner').click();
       await tuner.waitFor({ state: 'detached' });
+    });
+  if (!community)
+    await scenario('more-tools', async p => {
+      const scene = () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
+        nodes.map(n => n.getBoundingClientRect().toJSON()));
+      for (const [width, height] of [[1366, 650], [1920, 1080]]) {
+        await p.setViewportSize({ width, height });
+        if (width === 1366) await click(p, 'Choose a starter');
+        else {
+          await click(p, 'Board menu');
+          await click(p, 'New board');
+        }
+        await click(p, names.timeStarter);
+        await click(p, 'Create board');
+        await widget(p, 'timer').locator('.clock-now').waitFor();
+        await p.waitForTimeout(350);
+        const start = await scene();
+        const area = await p.locator('.board-area').boundingBox();
+        for (const n of [2, 4]) {
+          for (const kind of n === 2 ? ['Announcement'] : ['Metronome', 'Whiteboard']) await click(p, kind);
+          const before = await scene();
+          assert.equal(before.length, n + 6);
+          await click(p, 'Arrange');
+          const after = await scene();
+          assert.equal(after.length, n + 6);
+          assert(after.slice(0, 6).every(r => r.width <= area.height * 0.27 + 1));
+          assert(after.slice(6).reduce((sum, r) => sum + r.width * r.height, 0) > area.width * area.height * 0.68);
+          await click(p, 'Undo Arrange');
+          assert.deepEqual(await scene(), before);
+          if (n === 2) continue; // Add the next tools to the original starter layout.
+          await click(p, 'Arrange');
+          await click(p, 'Arrange');
+          assert.deepEqual(await scene(), after);
+        }
+        await button(p, 'Resize Uno').press('ArrowLeft');
+        const manual = await button(p, 'Uno').boundingBox();
+        for (const n of [4, 2]) {
+          if (n === 2) {
+            await click(p, 'Whiteboard');
+            await click(p, 'Metronome');
+          }
+          await click(p, 'Arrange');
+          assert.equal((await scene()).length, n + 6);
+          assert.deepEqual(await button(p, 'Uno').boundingBox(), manual);
+          const mixed = await scene();
+          await click(p, 'Arrange');
+          assert.deepEqual(await scene(), mixed);
+        }
+        await click(p, 'Announcement');
+        await click(p, 'Arrange');
+        assert.deepEqual(await button(p, 'Uno').boundingBox(), manual);
+        assert.equal((await scene())[1].width, start[1].width);
+      }
     });
   await scenario('solo', async p => {
     const count = community ? 1 : 6;
