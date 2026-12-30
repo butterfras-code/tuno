@@ -12,7 +12,7 @@ const source = new URL('../src/official/watch/booth/commentary.json', import.met
 test('the commentary file is written the way the editor writes it', async () => {
   const text = await readFile(source, 'utf8');
   assert.equal(format(JSON.parse(text)), text);
-  const all = { 'a-b': { about: 'He said “{ "x", "y" }”.', takes: [{ before: { pace: .8, turns: [{ who: 'carl', says: 'A "b", {c}: 1,"d"', mood: 'cheer', then: 'dry', extra: -.5 }, { who: 'steph' }] }, after: { turns: [] } }] } };
+  const all = { 'a-b': { label: '“, ”', about: 'He said “{ "x", "y" }”.', takes: [{ before: { pace: .8, turns: [{ who: 'carl', says: 'A "b", {c}: 1,"d"', steph: 'cheer', carl: ['asleep', 'dry'], when: .75, extra: -.5 }, { who: 'steph' }] }, after: { turns: [] } }] } };
   const { welcome } = JSON.parse(text), slow = { welcome: { ...welcome, title: '"', pace: .8 } };
   assert.deepEqual(JSON.parse(format(slow)), slow);
   assert.deepEqual(JSON.parse(format(all)), { 'a-b': { ...all['a-b'], takes: [{ before: all['a-b'].takes[0].before }] } }, 'Whatever the words are');

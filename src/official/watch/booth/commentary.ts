@@ -1,4 +1,5 @@
 import words from './commentary.json' with { type: 'json' };
+import type { SquirrelMood } from '../../shared/ui/squirrels/index.js';
 import type { Moment, Speaker } from './scene.ts';
 
 /** What Steph and Carl say in Watch. The words are in commentary.json and `npm run commentary` edits them.
@@ -6,16 +7,19 @@ import type { Moment, Speaker } from './scene.ts';
  * A demonstration owns its takes. A take has the lines before it and the lines after it, written to go together. A break is
  * put together when it happens: what they say after the last demonstration, then what they say before the next one. So a
  * new order, a shuffle or a skipped demonstration never leaves them talking about the wrong thing. */
-export const moods = ['dry', 'cheer', 'protest'] as const;
+export const moods = ['dry', 'cheer', 'protest', 'skeptical', 'sly', 'hopeful', 'down', 'startled', 'asleep'] as const satisfies readonly SquirrelMood[];
 export type Mood = typeof moods[number];
+/** One for the whole turn, or two: the first gives way to the second, for someone who catches himself. */
+export type Reaction = Mood | readonly [Mood, Mood];
 export interface Turn {
   who: Speaker;
   /** Without words it is a look. */
   says?: string;
-  /** How they both take it. */
-  mood?: Mood;
-  /** The mood changes to this halfway, for someone who catches himself. */
-  then?: Mood;
+  /** How each of them takes it. Without one they speak and listen as usual. */
+  steph?: Reaction;
+  carl?: Reaction;
+  /** How far into the turn a pair of reactions changes. Halfway if it does not say. */
+  when?: number;
   /** Seconds on top of the time it takes to read. */
   extra?: number;
 }
@@ -25,6 +29,8 @@ export interface Take { before: Conversation; after?: Conversation }
 export interface Commentary {
   /** For the banner: a plain sentence or two in the hushed voice of a golf commentator. The jokes stay with the squirrels. */
   about: string;
+  /** The banner's small label, if it is not “Up next”. */
+  label?: string;
   takes: readonly Take[];
 }
 /** Once, when Watch opens, before they introduce the first demonstration. The banner says how to take over. */
@@ -38,7 +44,7 @@ export type Words = Readonly<Record<string, Commentary | Welcome>>;
 export const script = words as Words;
 export const { welcome, commentary } = (({ welcome, ...commentary }) => ({ welcome: welcome as Welcome, commentary: commentary as Readonly<Record<string, Commentary>> }))(script);
 
-export const limits = { line: 41, about: 69, title: 24, welcome: 4, pace: [.6, 1.4], extra: [-1, 4] } as const;
+export const limits = { line: 41, about: 69, title: 24, label: 16, welcome: 4, pace: [.6, 1.4], extra: [-1, 4], when: [.1, .9] } as const;
 
 // ── Time, in milliseconds at normal speed ──
 const START = 300, BREATH = 450, LOOK = 1200, END = 350;
@@ -77,18 +83,23 @@ export function planBreak(after: Conversation | undefined, before: Conversation,
 
 export function momentAt({ cues, coming, banner, greeting, length }: Break, time: number): Moment {
   const cue = cues.find(({ from, to }) => time >= from && time < to), next = time < banner ? greeting : coming;
-  const rest = { ...(next ? { banner: next } : {}), done: time >= length };
+  // Between two turns they keep the look they had. The first one is there from the start.
+  const { turn, from, to } = cue ?? cues.filter(cue => time >= cue.to).at(-1) ?? cues[0] ?? { turn: undefined, from: 0, to: 0 };
+  const look = (who: Speaker) => { const it = turn?.[who]; return typeof it === 'string' || !it ? it : it[time < from + (to - from) * (turn!.when ?? .5) ? 0 : 1]; };
+  const done = time >= length, steph = look('steph'), carl = look('carl');
+  const rest = { ...(next ? { banner: next } : {}), ...(!done && (steph || carl) ? { mood: { ...(steph ? { steph } : {}), ...(carl ? { carl } : {}) } } : {}), done };
   if (!cue) return { speaker: 'none', line: '', voice: 'none', ...rest };
-  const { who, says = '', mood, then } = cue.turn, half = (cue.from + cue.to) / 2;
-  const now = then && time >= half ? then : mood;
+  const { who, says = '' } = cue.turn;
   return {
-    speaker: says ? who : 'none', line: says, ...(now ? { mood: now } : {}), ...rest,
+    speaker: says ? who : 'none', line: says, ...rest,
     // The mouth stops before the bubble does.
     voice: says && time < Math.min(cue.to - 400, cue.from + 350 + 45 * says.length) ? who : 'none',
   };
 }
 
 export const greet = ({ title, about, locked, ...talk }: Welcome, isLocked = false) => ({ talk, banner: { label: 'Welcome', title, about: isLocked ? locked : about } });
+
+export const bannerOf = (title: string, { about, label }: Pick<Commentary, 'about' | 'label'>): Coming => ({ ...(label ? { label } : {}), title, about });
 
 /** Keeps track of the takes. A demonstration that comes round again gets its next one. */
 export function commentator(all = commentary) {
@@ -106,7 +117,7 @@ export function commentator(all = commentary) {
       const after = known ? take(known).after : undefined;
       next(id);
       introduced = id;
-      return planBreak(after, take(id).before, { title, about: all[id]!.about }, greeting);
+      return planBreak(after, take(id).before, bannerOf(title, all[id]!), greeting);
     },
   };
 }
@@ -118,10 +129,12 @@ export function problems({ welcome: opening, ...others }: Words, ids: readonly s
   const between = (value: unknown, [low, high]: readonly [number, number]) => value === undefined || typeof value === 'number' && value >= low && value <= high;
   const check = (talk: Conversation, place: string, id: string) => {
     if (!between(talk.pace, limits.pace)) found.push(`${place}: the pace is out of range`);
-    for (const { who, says, mood, then, extra } of talk.turns) {
+    for (const { who, says, steph, carl, when, extra } of talk.turns) {
       const where = `${place}: “${says ?? 'a look'}”`;
       if (who !== 'steph' && who !== 'carl') found.push(`${where} belongs to nobody`);
-      if ([mood, then].some(item => item !== undefined && !moods.includes(item))) found.push(`${where} has an unknown mood`);
+      const reactions = [steph, carl].filter(item => item !== undefined);
+      if (reactions.some(item => Array.isArray(item) && item.length !== 2) || reactions.flat().some(item => !moods.includes(item))) found.push(`${where} has an unknown reaction`);
+      if (!between(when, limits.when)) found.push(`${where} changes too early or too late`);
       if (!between(extra, limits.extra)) found.push(`${where} has too much or too little extra time`);
       if (says === undefined) continue;
       if (!says.trim()) found.push(`${where} is empty`);
@@ -141,10 +154,12 @@ export function problems({ welcome: opening, ...others }: Words, ids: readonly s
     check(hello, 'welcome', 'the welcome');
   }
   for (const id of ids) if (!all[id]) found.push(`${id}: nobody has written anything yet`);
-  for (const [id, { about, takes }] of Object.entries(all)) {
+  for (const [id, { about, label, takes }] of Object.entries(all)) {
     if (!ids.includes(id)) found.push(`${id}: there is no such demonstration`);
     if (!about.trim()) found.push(`${id}: the banner needs a description`);
     if (about.length > limits.about) found.push(`${id}: the banner is ${about.length - limits.about} too long`);
+    if (label !== undefined && !label.trim()) found.push(`${id}: the banner’s label is empty`);
+    if (label && label.length > limits.label) found.push(`${id}: the banner’s label is ${label.length - limits.label} too long`);
     if (!takes.length) found.push(`${id}: needs a take`);
     takes.forEach((take, index) => {
       if (!take.before.turns.length) found.push(`${id}, take ${index + 1}: needs a line before it`);

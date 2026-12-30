@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { createServer, get } from 'node:http';
 import { misfits } from '../studio/commentary/fit.js';
-import { commentary, greet, welcome } from '../src/official/watch/booth/commentary.ts';
+import { bannerOf, commentary, greet, welcome } from '../src/official/watch/booth/commentary.ts';
 import { areas, journeyById } from '../src/watch/catalog.ts';
 import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
@@ -513,7 +513,7 @@ const sections = {
     await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
     const turns = [...welcome.turns, ...Object.values(commentary).flatMap(item => item.takes).flatMap(take => [...take.before.turns, ...take.after?.turns ?? []])].filter(turn => turn.says);
     const words = { ...Object.fromEntries(['steph', 'carl'].map(who => [who, turns.filter(turn => turn.who === who).map(turn => turn.says)])),
-      banners: [...[false, true].map(locked => greet(welcome, locked).banner), ...catalog.map(({ id, title }) => ({ title, about: commentary[id].about }))] };
+      banners: [...[false, true].map(locked => greet(welcome, locked).banner), ...catalog.map(({ id, title }) => bannerOf(title, commentary[id]))] };
     for (const { id, viewport } of [...viewportProfiles, { id: '1366x768', ...usual }]) {
       await page.setViewportSize(viewport);
       assert.deepEqual(await booth.evaluate(misfits, words), [], id);

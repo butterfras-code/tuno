@@ -77,7 +77,7 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 
 ### Steph and Carl on air in Watch · 2026-12-30
 
-Justin asked for the pair to announce each Watch demonstration from their booth, like commentators at a sporting event. Claude Opus 5.6 wrote the [lines](../../src/official/watch/booth/commentary.json) from the two established personalities, apart from the first look back at Yard Guard, which is Justin’s, and added the banner under them, at Justin’s request in the style of a golf broadcast, as text and CSS over the existing [desk](../../src/official/watch/booth/desk.svg). The drawings are unchanged. No third-party material was used, and the existing grant applies.
+Justin asked for the pair to announce each Watch demonstration from their booth, like commentators at a sporting event. Claude Opus 5.6 wrote the first [lines](../../src/official/watch/booth/commentary.json) from the two established personalities and added the banner under them, at Justin’s request in the style of a golf broadcast, as text and CSS over the existing [desk](../../src/official/watch/booth/desk.svg). The welcome and the Tour now use a second script with acting directions from Justin’s planning session. How much of its wording is his and how much came from AI assistance there is not recorded here, so confirm it before relying on it. The four demonstrations outside the Tour keep Claude’s lines. Claude turned the directions into reactions from the existing poses. Five are poses the pair already had, seated, and looking down at the yard is the seated pose with new numbers. The raised paw of a protest moved into view. No artwork was added. No third-party material was used, and the existing grant applies.
 
 ### Steph and Carl · 2026-12-29
 

@@ -1,6 +1,6 @@
 import './panel.css';
 import { viewportProfiles } from '../../scripts/viewport-profiles.mjs';
-import { greet, limits, momentAt, moods, planBreak, problems, turnTime } from '../../src/official/watch/booth/commentary.ts';
+import { bannerOf, greet, limits, momentAt, moods, planBreak, problems, turnTime } from '../../src/official/watch/booth/commentary.ts';
 import { makeBooth } from '../../src/official/watch/booth/scene.ts';
 import { catalog, rotation } from '../../src/watch/catalog.ts';
 import { misfits } from './fit.js';
@@ -12,13 +12,15 @@ const WELCOME = 'welcome', titles = { [WELCOME]: 'The welcome', ...Object.fromEn
 /** Every break as a viewer meets it, until the Tour comes round to the first demonstration again. */
 const breaks = [WELCOME, ...rotation.slice(1), rotation[0]];
 const others = ids.filter(id => !rotation.includes(id));
-const names = { steph: 'Steph', carl: 'Carl' }, feelings = { dry: 'Dry', cheer: 'Cheer', protest: 'Protest' };
+const names = { steph: 'Steph', carl: 'Carl' }, feelings = { dry: 'Dry', cheer: 'Cheer', protest: 'Protest', skeptical: 'Skeptical', sly: 'Sly', hopeful: 'Hopeful', down: 'Looks down', startled: 'Startled', asleep: 'Asleep' };
+/** When a pair of reactions changes, as a share of the turn. */
+const changes = [[.25, 'early'], [.5, 'halfway'], [.75, 'late']];
 const seconds = ms => (ms / 1000).toFixed(1) + ' s';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ── What is being written ──
 const DRAFT = 'tuno.commentary.draft';
-let all, saved, version;
+let all, saved, version, older = false;
 let id = rotation[0], take = 0, part = 'before';
 /** What to try it with. A demonstration that anyone may shuffle has no fixed neighbors, so these start as the Tour's. */
 let last = '', next = '';
@@ -33,8 +35,13 @@ async function load({ draft = true } = {}) {
   saved = JSON.stringify(all);
   const kept = draft && JSON.parse(localStorage.getItem(DRAFT) ?? 'null');
   if (kept && JSON.stringify(kept.all) !== saved) { all = kept.all; version = kept.version; }
-  // A draft from before there was a welcome.
+  // A draft from before there was a welcome, or from when they shared one mood.
   all = { [WELCOME]: JSON.parse(saved)[WELCOME], ...all };
+  for (const talk of Object.values(all).flatMap(({ takes, turns }) => takes ? takes.flatMap(item => [item.before, item.after ?? { turns: [] }]) : { turns })) for (const turn of talk.turns) {
+    if (turn.mood) turn.steph = turn.carl = turn.then ? [turn.mood, turn.then] : turn.mood;
+    delete turn.mood; delete turn.then;
+  }
+  older = Boolean(kept) && version !== response.headers.get('etag') && JSON.stringify(all) !== saved;
   take = Math.max(0, Math.min(take, (all[id].takes?.length ?? 1) - 1));
 }
 function changed({ structure = false } = {}) {
@@ -48,7 +55,7 @@ function drawState(note) {
   const found = problems(all, ids), dirty = JSON.stringify(all) !== saved;
   $('save').disabled = !dirty || found.length > 0;
   $('revert').disabled = !dirty;
-  $('state').textContent = note ?? (found.length ? found[0] : dirty ? 'Not saved yet. This browser keeps your changes.' : 'Saved');
+  $('state').textContent = note ?? (found.length ? found[0] : dirty ? older ? 'These are your unsaved changes. The file has changed since then: undo them to see it.' : 'Not saved yet. This browser keeps your changes.' : 'Saved');
   $('state').classList.toggle('bad', found.length > 0);
   for (const node of document.querySelectorAll('#list button')) node.classList.toggle('bad', found.some(item => item.startsWith(node.dataset.id + ':') || item.startsWith(node.dataset.id + ',')));
 }
@@ -105,15 +112,22 @@ function row(talk, turn, index) {
   const grip = button('⠿', 'Drag to move, or use the arrow keys', undefined, { className: 'grip', draggable: true });
   grip.onkeydown = event => { const by = { ArrowUp: -1, ArrowDown: 1 }[event.key]; if (by) { event.preventDefault(); move(by); } };
   grip.ondragstart = event => { dragged = { turns, turn }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', turn.says ?? ''); event.dataTransfer.setDragImage(node, 10, 20); };
-  const mood = choice('Reaction', [['', 'No reaction'], ...moods.map(item => [item, feelings[item]])], turn.mood, value => {
-    turn.mood = value; if (!value) turn.then = undefined; changed({ structure: true });
-  });
+  // Each has a reaction of their own, or two with a change on the way.
+  const reaction = who => {
+    const [first, second] = [turn[who] ?? []].flat(), set = (...list) => { turn[who] = list[1] ? list : list[0]; if (![turn.steph, turn.carl].some(Array.isArray)) delete turn.when; changed({ structure: true }); };
+    const called = moods.map(item => [item, feelings[item]]);
+    return el('span', { className: 'reaction ' + who }, el('b', { textContent: names[who] }),
+      choice(`${names[who]}’s reaction`, [['', 'as usual'], ...called], first, value => set(value, value && value !== second ? second : undefined)),
+      ...first ? [choice(`${names[who]}’s reaction after that`, [['', 'throughout'], ...called.filter(([item]) => item !== first).map(([item, label]) => [item, 'then ' + label.toLowerCase()])], second, value => set(first, value))] : []);
+  };
+  const when = turn.when ?? .5, timing = changes.some(([value]) => value === when) ? changes : [...changes, [when, `at ${Math.round(when * 100)}%`]].sort(([a], [b]) => a - b);
   const node = el('li', { className: turn.who },
     grip,
-    button(names[turn.who], `${names[turn.who]} says this. Press for ${turn.who === 'steph' ? 'Carl' : 'Steph'}`, () => { turn.who = turn.who === 'steph' ? 'carl' : 'steph'; changed({ structure: true }); }, { className: 'who' }),
+    button(names[turn.who], `${names[turn.who]} says this. Press for ${turn.who === 'steph' ? 'Carl' : 'Steph'}`, () => { Object.assign(turn, { who: turn.who === 'steph' ? 'carl' : 'steph', steph: turn.carl, carl: turn.steph }); changed({ structure: true }); }, { className: 'who' }),
     el('div', { className: 'words' }, text, count),
-    el('div', { className: 'how' }, mood,
-      ...turn.mood ? [choice('Then', [['', 'throughout'], ...moods.filter(item => item !== turn.mood).map(item => [item, 'then ' + feelings[item].toLowerCase()])], turn.then, value => { turn.then = value; changed(); })] : [],
+    el('div', { className: 'how' }, reaction('steph'), reaction('carl'),
+      ...[turn.steph, turn.carl].some(Array.isArray) ? [choice('When it changes', timing.map(([value, label]) => [String(value), label]), String(when), value => { turn.when = Number(value) === .5 ? undefined : Number(value); changed(); })] : []),
+    el('div', { className: 'how' },
       el('span', { className: 'stepper' }, button('−', 'A quarter second less', () => more(-.25)), extra, button('+', 'A quarter second more', () => more(.25))), time,
       button('▶', 'Play from here', () => { show(where); seek(plan.cues.find(cue => cue.turn === turn).from); play(true); }),
       button('✕', 'Remove this turn', () => { turns.splice(index, 1); changed({ structure: true }); })));
@@ -147,15 +161,17 @@ function conversation(where, heading, hint) {
     el('header', {}, el('h3', { textContent: heading }), el('label', { className: 'pace' }, 'Slower', pace, 'Faster', percent)),
     ...talk.turns.length ? [list] : [el('p', { className: 'hint', textContent: hint })],
     el('div', { className: 'row' }, button('+ Line', id === WELCOME ? 'Add a line' : `Add a line ${where} it`, () => { add({ who: who(), says: '' }); $('editor').querySelector(`[data-part=${where}] li:last-child input`).focus(); }),
-      button('+ Look', id === WELCOME ? 'Add a look without words' : `Add a look without words ${where} it`, () => add({ who: 'carl', mood: 'dry' }))));
+      button('+ Look', id === WELCOME ? 'Add a look without words' : `Add a look without words ${where} it`, () => add({ who: 'carl', carl: 'dry' }))));
   section.dataset.part = where;
   return section;
 }
 /** One text of the banner, with what is left of its room. */
-function banner(entry, name, heading, most, onfocus) {
+function banner(entry, name, heading, most, onfocus, usual) {
   const count = el('small', { className: 'count' });
-  const measure = () => { count.textContent = `${entry[name].length}/${most}`; count.classList.toggle('bad', entry[name].length > most); };
-  const text = el('textarea', { value: entry[name], rows: most > 40 ? 2 : 1, ariaLabel: heading, spellcheck: true, oninput() { entry[name] = text.value; measure(); changed(); }, onfocus });
+  const measure = () => { const { length } = entry[name] ?? ''; count.textContent = `${length}/${most}`; count.classList.toggle('bad', length > most); };
+  const text = el('textarea', { value: entry[name] ?? '', placeholder: usual ?? '', rows: most > 40 ? 2 : 1, ariaLabel: heading, spellcheck: true, onfocus,
+    // What is usual stays out of the file.
+    oninput() { if (usual && [usual, ''].includes(text.value.trim())) delete entry[name]; else entry[name] = text.value; measure(); changed(); } });
   measure();
   return [el('header', {}, el('h3', { textContent: heading }), count), text];
 }
@@ -178,7 +194,7 @@ function drawEditor() {
       button('+ Take', 'Add a take', () => { entry.takes.push({ before: { turns: [{ who: 'steph', says: '' }] } }); take = entry.takes.length - 1; changed({ structure: true }); }),
       ...entry.takes.length > 1 ? [button('Remove take', `Remove take ${take + 1}`, () => { entry.takes.splice(take, 1); take = Math.min(take, entry.takes.length - 1); changed({ structure: true }); })] : []),
     conversation('before', 'Before it plays', 'They need at least one line to introduce it.'),
-    el('section', { className: 'talk' }, ...banner(entry, 'about', 'On the banner', limits.about, () => show('before'))),
+    el('section', { className: 'talk' }, ...banner(entry, 'about', 'On the banner', limits.about, () => show('before')), ...banner(entry, 'label', 'Small label, if not “Up next”', limits.label, () => show('before'), 'Up next')),
     conversation('after', 'After it plays', 'Nothing yet. The break then starts with the next introduction.'));
 }
 function drawList() {
@@ -209,7 +225,7 @@ function show(where) { if (where !== part && id !== WELCOME) { part = where; rep
 function replan(restart = false) {
   const hello = id === WELCOME, into = part === 'before' && !hello ? id : next, from = hello ? '' : part === 'before' ? last : id, before = into === id ? current().before : takeOf(into).before;
   const after = !from ? undefined : from === id ? current().after : takeOf(from).after;
-  plan = planBreak(after, before, { title: titles[into], about: all[into].about }, hello ? greet(all[WELCOME], isLocked) : undefined);
+  plan = planBreak(after, before, bannerOf(titles[into], all[into]), hello ? greet(all[WELCOME], isLocked) : undefined);
   if (restart) { time = 0; if (!touring) play(false); }
   time = Math.min(time, plan.length);
   press($('parts').children, node => node.dataset.part === part);
@@ -235,7 +251,7 @@ let checking = 0;
 function check() {
   const lines = { steph: [], carl: [] }, found = new Map();
   const { takes = [{ before: all[id] }], ...entry } = all[id];
-  const banners = id === WELCOME ? [false, true].map(value => greet(entry, value).banner) : [{ title: titles[id], about: entry.about }];
+  const banners = id === WELCOME ? [false, true].map(value => greet(entry, value).banner) : [bannerOf(titles[id], entry)];
   for (const { before, after } of takes) for (const { who, says } of [...before.turns, ...after?.turns ?? []]) if (says) lines[who].push(says);
   for (const { id: name, viewport } of viewportProfiles) {
     bench.style.width = viewport.width + 'px'; bench.style.height = viewport.height + 'px';

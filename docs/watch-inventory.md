@@ -16,7 +16,7 @@ Generated from the [catalog](../src/watch/catalog.ts) by `npm run watch:inventor
 | [One fingering, many notes](https://tuno.cc/watch/?journey=bugle-call)<br>`bugle-call` | tuNotes | explore, lively | Tour, Showcase, Explore | `first-call` | `farthest` | 1366x768, chromebook, phone, phone-landscape | Yes |
 | [Walk the dog](https://tuno.cc/watch/?journey=tuner-trail)<br>`tuner-trail` | tUno | practice, calm | Tour, Showcase, Explore | `two-notes` | `treat` | 1366x768, chromebook, phone, phone-landscape | Yes |
 | [Two minutes to get ready](https://tuno.cc/watch/?journey=rehearsal-board)<br>`rehearsal-board` | Show & Tail | teach, calm | Tour, Showcase, Explore<br>Official only | `beginning-band` | `alarm` | 1366x768, chromebook, phone, phone-landscape, narrow | Yes |
-| [Ollie’s big dream](https://tuno.cc/watch/?journey=big-dream)<br>`big-dream` | Show & Tail | celebrate, exciting | Tour, Showcase, Explore<br>Between demonstrations<br>Official only | `super` | `roar` | 1366x768, chromebook, phone | Yes |
+| [Ollie’s big moment](https://tuno.cc/watch/?journey=big-dream)<br>`big-dream` | Show & Tail | celebrate, exciting | Tour, Showcase, Explore<br>Between demonstrations<br>Official only | `super` | `roar` | 1366x768, chromebook, phone | Yes |
 | [Count, then play](https://tuno.cc/watch/?journey=count-then-play)<br>`count-then-play` | Uno234 | practice, lively | Tour, Showcase, Explore | `first-layer`, `another-rhythm` | `checked` | 1366x768, chromebook, phone, phone-landscape | Yes |
 | [Rhythm Craft](https://tuno.cc/watch/?journey=rhythm-craft)<br>`rhythm-craft` | Uno234 | create, lively | Tour, Showcase, Explore | `doghouse`, `toy` | `building` | 1366x768, chromebook, phone, phone-landscape | Yes |
 
@@ -31,7 +31,7 @@ Every variant plays at 1366 × 768 and the first one also at the other sizes, in
 5. Mutt Merge (play)
 6. Walk the dog (practice)
 7. Rhythm Craft (create)
-8. Ollie’s big dream (celebrate)
+8. Ollie’s big moment (celebrate)
 9. Count, then play (practice)
 
 Two of the same kind never follow each other. The rest wait on the shelves in Explore.
@@ -48,7 +48,7 @@ Two of the same kind never follow each other. The rest wait on the shelves in Ex
 - **One fingering, many notes:** `call` (“A whole bugle call, and no valves”), `lowered` (“Two valves down, and it all moves lower”), `slide` (“Or let one arm do it”), `farthest`
 - **Walk the dog:** `sharp` (“A practice player. No microphone is on.”), `too-far`, `settled` (“Middle of the sidewalk”), `treat`
 - **Two minutes to get ready:** `getting-ready` (“The class has two minutes to get ready”), `distracted` (“So does the teacher”), `alarm`, `one-more`
-- **Ollie’s big dream:** `roar`, `message`, `finished`
+- **Ollie’s big moment:** `roar`, `message`, `finished`
 - **Count, then play:** `counted`, `checked`, `counting-in` (“Now play the same rhythm”), `played`
 - **Rhythm Craft:** `placed` (“A block’s width is how long the note lasts”), `solved`, `building` (“The crew takes it from here”), `built`
 

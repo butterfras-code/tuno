@@ -19,8 +19,8 @@ export const stories: readonly Journey[] = [
     thumbnail: 'alarm', viewports: ['chromebook', 'phone', 'phone-landscape', 'narrow'],
   },
   {
-    id: 'big-dream', area: 'board', title: `${companionNames.Ollie}’s big dream`,
-    about: `For a moment, ${companionNames.Ollie} is a tiger.`,
+    id: 'big-dream', area: 'board', title: `${companionNames.Ollie}’s big moment`,
+    about: `A teacher starts a celebration, and ${companionNames.Ollie} steps up.`,
     experience: 'celebrate', energy: 'exciting',
     interstitial: true, storybook: true, sound: true, patience: 25_000,
     // Buddies take turns at this, and the seed gives him the first one.

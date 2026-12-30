@@ -45,6 +45,11 @@ main { display: grid; grid-template-columns: 210px minmax(430px, 1fr) minmax(400
 .words em { color: var(--quiet); font-weight: 600; }
 .count, .how, .pace { font-size: .85rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .how { grid-column: 1 / -1; display: flex; flex-wrap: wrap;  align-items: center; gap: 6px; }
+.how + .how { margin-top: -2px; }
+.reaction { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.reaction b { font-size: .78rem; color: var(--steph); }
+.reaction.carl b { color: var(--carl); }
+.reaction select { padding-inline: .4rem; }
 .how output { min-width: 3.2em; text-align: right; margin-left: auto; }
 .how button { padding-inline: .55rem; }
 .stepper { display: inline-flex; align-items: center; gap: 4px; }

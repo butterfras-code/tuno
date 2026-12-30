@@ -13,7 +13,8 @@ export function misfits(set, { steph = [], carl = [], banners = [] }) {
     if (at.bottom > hosts.top + hosts.height * .37) found.push({ words, why: 'covers a face' });
   }
   const third = find('.broadcast-third');
-  for (const { title, about } of banners) {
+  for (const { label = 'Up next', title, about } of banners) {
+    third.querySelector('small').textContent = label;
     third.querySelector('strong').textContent = title;
     third.querySelector('p').textContent = about;
     const at = third.getBoundingClientRect();

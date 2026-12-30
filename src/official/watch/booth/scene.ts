@@ -1,5 +1,5 @@
 import { el } from '../../../shared/ui/components.ts';
-import { squirrels, type SquirrelOptions } from '../../shared/ui/squirrels/index.js';
+import { sample, squirrels, type SquirrelFrame, type SquirrelMood, type SquirrelOptions } from '../../shared/ui/squirrels/index.js';
 import { actor } from '../../shared/ui/uno/story/actor.js';
 import './scene.css';
 
@@ -17,6 +17,11 @@ export interface Moment {
   done: boolean;
 }
 const title = 'Down with Dogs';
+/** How long they take to change what they are doing, in milliseconds. */
+const EASE = 380, JOLT = 150, NOD = 900;
+/** A longer step than this is a jump to another moment, not movement. */
+const STEP = 400;
+const moodOf = (mood: Moment['mood'], who: Speaker) => (typeof mood === 'string' ? mood : mood?.[who]) || '';
 
 // The host owns time, visibility, navigation and interruption. This whole set
 // can be removed between journeys without leaving a timer or a global handler.
@@ -46,6 +51,8 @@ export function makeBooth() {
   const third = el('div', 'broadcast-third');
   node.append(set);
   let lastLine = '', held = '', announced: Moment['banner'];
+  // From the pose they were in when something changed, to whatever they do now.
+  let doing: readonly string[] = [], drawn = -Infinity, change: { from: SquirrelFrame; at: number; takes: number } | undefined, options: SquirrelOptions = base;
 
   function draw({ speaker, line, done, voice, mood, banner }: Moment, time: number, direction: Direction = {}) {
     if (banner !== announced) {
@@ -59,10 +66,17 @@ export function makeBooth() {
       words.textContent = line.replace(/…(?=\S)/g, '…\u2060'); // A word after a pause stays with it.
       lastLine = line;
     }
-    const key = direction.still ? [direction.family, direction.headphones, direction.construction, speaker, mood].join('/') : '';
+    const looks = [moodOf(mood, 'steph'), moodOf(mood, 'carl')] as const, now = [direction.still ? speaker : voice, ...looks];
+    const key = direction.still ? [direction.family, direction.headphones, direction.construction, ...now].join('/') : '';
     if (!key || key !== held) {
-      art.draw(squirrels({ ...base, ...direction, speaker: direction.still ? speaker : voice, mood, time }));
-      held = key;
+      const different = now.some((item, index) => item !== doing[index]), begins = (look: SquirrelMood) => looks.some((item, index) => item === look && item !== doing[index + 1]);
+      if (direction.still || time < drawn || time > drawn + STEP || different && time === drawn) change = undefined;
+      else if (different) change = { from: sample(options), at: drawn, takes: begins('startled') ? JOLT : begins('asleep') ? NOD : EASE };
+      const progress = change ? (time - change.at) / change.takes : 1;
+      if (progress >= 1) change = undefined;
+      options = { ...base, ...direction, speaker: now[0] as Moment['speaker'], mood: { steph: looks[0], carl: looks[1] }, time, ...change ? { transition: { from: change.from, progress } } : {} };
+      art.draw(squirrels(options));
+      doing = now; drawn = time; held = key;
     }
     return done;
   }
