@@ -58,22 +58,34 @@
     <use xlink:href="#crown" color="#74a45e" transform="translate(1341 618) scale(1.02)"/>
     <use xlink:href="#crown" color="#79a256" transform="translate(304 644) scale(1.32)"/>
   </g>
-  <!-- Sun on the slates, the chimney pot and the little porch. -->
-  <g transform="translate(36 159) rotate(-15)">
-    <path fill="#567b50" opacity=".58" d="M32 223H419L528 443L157 466Z"/>
-    <path fill="#e8d397" d="M39 233H367V382H39Z"/>
-    <path fill="#b39167" d="M367 239L405 185V311L367 382Z"/>
-    <path fill="#66837d" d="M213 324H266V382H213ZM62 319H148V359H62ZM284 319H337V359H284Z"/>
-    <path fill="#456b70" d="M-21 173L66 53H361L443 166L384 293H10Z"/>
-    <path fill="#91b1a3" d="M-21 173L66 53H361L307 162Z"/>
-    <path fill="#658d88" d="M-21 173L307 162L384 293H10Z"/>
-    <path fill="none" stroke="#bfd0b5" stroke-width="7" opacity=".46" d="M8 210L311 201M19 253L346 246"/>
-    <path fill="none" stroke="#e4dcaa" stroke-width="12" d="M6 295H386L441 167M-21 173L308 162L384 293"/>
-    <path fill="#496970" d="M190 143L281 128L313 162L237 171Z"/>
-    <path fill="#ab6551" d="M185 76H224V150H185Z"/>
-    <path fill="#744c45" d="M224 76L249 59V136L224 150Z"/>
-    <path fill="#ebaa77" d="M176 71L201 51H257L228 75Z"/>
-    <path fill="#754c44" d="M193 65L204 57H236L224 66Z"/>
+  <!-- The long eave runs parallel to the ridge. All four corners and the chimney stay plumb. -->
+  <g>
+    <path fill="#567b50" opacity=".48" d="M63 350L500 304L629 406L400 479L267 427Z"/>
+    <path fill="#cea66f" d="M63 238L286 302V415L63 351Z"/>
+    <path fill="#f0d59b" d="M286 302L393 169L500 240V353L286 415Z"/>
+    <path fill="#965838" opacity=".28" d="M63 238L286 302L393 169L500 240V265L395 194L286 331L63 267Z"/>
+    <!-- Shaded side windows and the sunny gable end. -->
+    <g fill="#557a77" stroke="#f4dea6" stroke-width="6">
+      <path d="M110 293L157 306V352L110 339ZM200 319L247 332V378L200 365Z"/>
+      <path d="M439 288L477 277V319L439 330ZM309 326L347 315V357L309 368Z"/>
+      <ellipse cx="393" cy="252" rx="20" ry="21"/>
+    </g>
+    <path fill="#9c5140" stroke="#fff0bd" stroke-width="6" d="M368 391V313L419 298V376"/>
+    <path fill="#f5c67b" d="M378 347a4 4 0 1 0 0 8a4 4 0 1 0 0 -8"/>
+    <path fill="#c39963" d="M358 394L425 375L443 380L376 399Z"/>
+    <path d="M63 351L286 415L500 353M286 415V303" fill="none" stroke="#f5e3ae" stroke-width="7"/>
+    <!-- One broad plane of slates, with the far slope visible only as the gable trim. -->
+    <path fill="#47686d" d="M36 242L157 91L403 162L524 242V255L403 176L282 326L36 255Z"/>
+    <path fill="#678c88" d="M36 242L157 91L403 162L282 313Z"/>
+    <path fill="none" stroke="#a7c0a7" stroke-width="5" opacity=".62" d="M67 204L313 275M97 166L343 237M127 128L373 199"/>
+    <path fill="none" stroke="#a6b8a1" stroke-width="9" d="M157 91L403 162"/>
+    <path fill="none" stroke="#fae5b4" stroke-width="11" stroke-linejoin="round" d="M36 242L282 313L403 162L524 242"/>
+    <path fill="#3d5d60" opacity=".66" d="M201 187L266 170L315 205L242 199Z"/>
+    <path fill="#ae634d" d="M201 98L242 110V199L201 187Z"/>
+    <path fill="#784c43" d="M242 110L265 103V171L242 199Z"/>
+    <path fill="none" stroke="#7f4840" stroke-width="10" d="M194 100L242 114L272 105"/>
+    <path fill="#edac79" d="M191 97L224 87L275 102L242 112Z"/>
+    <path fill="#623f39" d="M210 98L225 94L256 102L241 106Z"/>
   </g>
   <g transform="translate(1450 414) rotate(22) scale(.9)">
     <path fill="#507a4f" opacity=".5" d="M-282 35H0L120 155H-258Z"/>

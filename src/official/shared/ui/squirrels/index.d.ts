@@ -12,7 +12,7 @@ export interface SquirrelOptions {
   still?: boolean;
   /** Blend out of a single interrupted frame. No host timers or earlier performances are retained. */
   transition?: { from: SquirrelFrame; progress: number };
-  /** Keep the chest bump's acorn layers mounted during its opening and recovery. */
+  /** Keep the chest bump’s leaf layers mounted during its opening nod. */
   jumpLayers?: boolean;
   /** Keep the paws and hat rests planted while the faces act. */
   working?: 'crew' | 'drum';

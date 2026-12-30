@@ -34,7 +34,7 @@ Each buddy has a longer performance for the Super button on Show & Tail, in [toa
 | Trooper | Wiggles until his back end nearly tips him over, looks round at it and goes again |
 | Daisy | Runs past three times and skids. When the dust clears she is sitting there |
 | Ollie | Puffs up into a tiger, roars, shrinks and goes on roaring. The message waits until he has noticed |
-| Squirrels | Steph and Carl spring up, bump chests and land amid falling acorns |
+| Squirrels | Steph and Carl spring up, bump chests and share a laugh as oak leaves fall |
 
 `draw(ms, half)` returns the whole drawing. `half` is how much floor shows on each side of the middle, so Uno's biscuit and Daisy come from beyond the edge of any screen. `BOX` frames the performance, `HELD` is the picture for reduced motion and `REVEAL` holds the message back. [signature.ts](../../src/official/shared/ui/signature.ts) plays them.
 

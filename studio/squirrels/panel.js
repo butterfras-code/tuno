@@ -4,7 +4,7 @@ import { chooseBuddy } from '../../src/shared/theme/buddy.ts';
 import { LIMITS } from '../../src/music/tool-options.ts';
 import { actor } from '../../src/official/shared/ui/uno/story/actor.js';
 import { durations, squirrels } from '../../src/official/shared/ui/squirrels/index.js';
-import { pulseOptions } from '../../src/official/shared/ui/squirrel-performer.ts';
+import { pulseOptions, superDuration, superPose } from '../../src/official/shared/ui/squirrel-performer.ts';
 import { introductions, cueTimes } from '../../src/official/watch/booth/cues.ts';
 import { makeBooth } from '../../src/official/watch/booth/scene.ts';
 import { motion } from '../characters/clock.js';
@@ -31,12 +31,13 @@ const labels = {
   front: 'Front', threeQuarter: '¾ view', profile: 'Profile',
   listen: 'Listen', pitch: 'Pitch', beat: 'Keep time', tap: 'Tap',
   highFive: 'High five', chestBump: 'Chest bump', sustain: 'Hold in tune', broadcast: 'On air',
-  drum: 'Uno234', crew: 'Rhythm Craft',
+  drum: 'Uno234', crew: 'Rhythm Craft', superReplay: 'Super replay',
 };
 const hints = {
-  idle: 'Try a chest bump, or visit the broadcast booth under On air.',
+  idle: 'Watch Steph’s tail. Give Carl a moment to catch on.',
   highFive: 'Standard celebration · Use the arrows to check the paws.',
-  chestBump: 'Super celebration · Slow down the landing with the speed menu.',
+  chestBump: 'Slow down the landing or try the full Super replay under Practice.',
+  superReplay: 'Pause to mark a frame with Notes. Their chests meet at 2.3 seconds.',
   sustain: 'A steady note earns a high five after 2.5 seconds.',
   pitch: 'Move the needle. Watch their eyes when they find the center.',
   beat: 'Sway together or pat knees on beats two, three and four. High five on one.',
@@ -79,7 +80,7 @@ let crop = read('crop', ['icon', 'portrait', 'full'], 'full');
 let act = read('act', Object.keys(labels), qs.has('intro') ? 'broadcast' : 'idle');
 let intro = read('intro', Object.keys(introductions), 'guard');
 let pattern = read('pattern', ['bounce', 'sides'], 'bounce');
-const practice = ['pitch', 'listen', 'beat', 'tap', 'sustain', 'drum', 'crew'];
+const practice = ['pitch', 'listen', 'beat', 'tap', 'sustain', 'drum', 'crew', 'superReplay'];
 let page = read('page', ['acts', 'practice', 'radio', 'cast'], practice.includes(act) ? 'practice' : 'acts');
 let gallery = read('gallery', Object.keys(galleryNames), '');
 if (gallery === 'studies' && !LOCAL_STUDIES) gallery = '';
@@ -109,6 +110,7 @@ function length() {
   if (act === 'beat' || act === 'drum') return Math.round(8 * beatMs());
   if (act === 'crew') return 6000;
   if (act === 'sustain') return sustainedDuration;
+  if (act === 'superReplay') return superDuration;
   return durations[act];
 }
 function pose() {
@@ -120,6 +122,7 @@ function pose() {
     construction: isOn('joints') && !working(), still, ink: isOn('ink') && !working(),
     cents: Number($('pitch').value), index,
     ...act === 'sustain' && sustained(age, still),
+    ...act === 'superReplay' && superPose(age, still),
     ...act === 'beat' && pulseOptions({ playing: true, mode: pattern, still, index, fraction: beat - index,
       barEdge: index % 4 === 0 ? 'first' : index % 4 === 3 ? 'last' : undefined, accent: index % 4 ? 0 : 1 }),
   };
@@ -292,7 +295,7 @@ function paint() {
 function choose(next, tab = page) {
   cancelHandoff();
   act = next; page = tab; age = 0; gallery = ''; crop = 'full';
-  if (working() || ['chestBump', 'highFive', 'sustain', 'broadcast'].includes(act)) who = 'pair';
+  if (working() || ['chestBump', 'highFive', 'sustain', 'superReplay', 'broadcast'].includes(act)) who = 'pair';
   paint();
   play(true);
 }

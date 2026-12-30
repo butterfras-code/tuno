@@ -182,6 +182,7 @@ h2 { margin: 20px 0 10px; }
 .features, .programs { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .features { grid-template-columns: 1.14fr 1fr; }
 .features button { padding-inline: 3px; min-height: 50px; }
+.features [data-act="superReplay"] { grid-column: 1 / -1; }
 .gold,.gold[aria-pressed=true] { background-color: var(--gold); color: #45361b; border-color: #da9f34; box-shadow: 0 3px 0 #b57c2b; font-weight: 1000; }
 .gold:not(:disabled):hover, .gold[aria-pressed=true]:hover { background-color: #ffdc88; }
 .wide { width: 100%; margin-block: 16px 6px; min-height: 48px; }

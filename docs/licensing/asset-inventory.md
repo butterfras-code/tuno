@@ -99,6 +99,12 @@ Steph now tosses the acorn underhand and Carl peeks as it passes.
 The Workshop dial is original SVG. The marked screenshots remain private
 review material. No new third-party artwork or license terms were added.
 
+In a second review, Justin flagged the house perspective, the acorn exchange, Carl’s
+balance and the Super ending. Codex redrew the [cottage](../../src/official/watch/booth/oak.svg)
+in SVG, planted Carl’s weight over his feet, and animated two answering tail flicks
+and a shared laugh. Three small leaves drawn from the project’s oak motif fall
+behind the pair. The acorn remains in the toss study and the practice reward.
+
 Posture, face, paw and movement references only, with no tracing or embedded photos:
 [Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
 [Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),

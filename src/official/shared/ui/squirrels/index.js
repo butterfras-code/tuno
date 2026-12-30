@@ -153,6 +153,14 @@ export function anchors(options = {}) {
   return find(o, stage(o));
 }
 const find = (o, { pose }) => Object.fromEntries(cast(o).map((w) => [w, landmarks(w, pose[w], solve(w, pose[w]))]));
+// A small lobed oak leaf with a bent stem, outlined for the coloring sheet too.
+function leaf([x, y], angle, shown, ink, size, i) {
+  const fill = ink ? '#fff' : ['#e7a439', '#bb6331', '#95ac4b'][i];
+  return `<g data-part="leaf" display="${shown ? 'inline' : 'none'}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(angle)}) scale(${size})"
+    stroke="${ink ? '#141414' : '#644729'}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="${fill}" d="M0 20C-4 11 -24 11 -14 0Q-25 -16 -7 -11C-9 -33 10 -34 8 -12Q27 -19 15 -1C27 10 7 12 0 20Z"/>
+    <path fill="none" d="M-5 28Q2 19 1 -17M1 1L-8 -5M1 6L11 1"/></g>`;
+}
 function draw(o, { pose, box }) {
   const who = cast(o),
     // A shadow stays on the ground and shrinks under a jump.
@@ -166,10 +174,11 @@ function draw(o, { pose, box }) {
           })
           .join('');
   const jump = o.jumpLayers || layered(o.act);
+  const prop = jump ? leaf : acorn;
   const props = huddle
     ? ''
-    : loose(jump && !layered(o.act) ? { ...o, act: 'chestBump', time: 0, still: false } : o)
-        .map(([x, y, a, on, size]) => acorn([x, y], a, on && o.crop === 'full', o.ink, f1(size * 100) / 100))
+    : loose(o)
+        .map(([x, y, a, on, size], i) => prop([x, y], a, on && o.crop === 'full', o.ink, f1(size * 100) / 100, i))
         .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}${huddle ? '/huddle' : ''}${jump ? '/bump' : ''}${o.working ? '/' + o.working : ''}${o.construction ? '/construction' : ''}${o.ink ? '/ink' : ''}">${shadow}${props}${who.map((w) => actor(w, pose[w], o)).join('')}</svg>`;
 }

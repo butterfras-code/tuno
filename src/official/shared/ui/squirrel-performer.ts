@@ -181,24 +181,27 @@ export const classicPair = {
   nap: () => squirrelPortrait('classic', false, true),
 };
 
+// The Workshop can seek the same performance as the toast, including the opening nod.
+const opening = 950;
+export const superDuration = opening + durations.chestBump;
+export function superPose(time: number, still = false): SquirrelOptions {
+  if (still) return { act: 'chestBump', still };
+  const jump = time - opening;
+  if (jump >= 0) return { act: 'chestBump', time: jump };
+  return {
+    act: 'agree', time, jumpLayers: true,
+    transition: jump > -260 ? { from: sample({ act: 'chestBump', time: 0 }), progress: -jump / 260 } : undefined,
+  };
+}
+
 export function chestBump(family: Family) {
   const scene = family === 'classic' ? 'classic/squirrels/chestBump' : 'squirrels/chestBump';
-  const start = sample({ act: 'chestBump', time: 0 });
-  const landed = sample({ act: 'chestBump', time: durations.chestBump });
   return {
-    // Leave time to recognize each other first and settle afterward. Super lasts longer than a standard toast.
-    LENGTH: 6000,
+    LENGTH: superDuration,
     frameGap: 32,
     HELD: 0, // The artist supplies a separate still.
     draw(time: number, _half?: number, still = false) {
-      const jump = time - 950;
-      if (still) return pair(family, scene, { act: 'chestBump', still });
-      if (jump < 0) return pair(family, scene, { act: 'agree', time, jumpLayers: true,
-        transition: jump > -260 ? { from: start, progress: -jump / 260 } : undefined });
-      if (jump <= durations.chestBump) return pair(family, scene, { act: 'chestBump', time: jump });
-      const rest = jump - durations.chestBump;
-      return pair(family, scene, { act: 'idle', time: rest, jumpLayers: true,
-        transition: rest < 380 ? { from: landed, progress: rest / 380 } : undefined });
+      return pair(family, scene, superPose(time, still));
     },
   };
 }

@@ -26,9 +26,9 @@ export const BASE = {
 };
 export const steph = (p = {}) => merge(BASE.steph, p);
 export const carl = (p = {}) => merge(BASE.carl, p);
-// The pair at ease: a paw on his arm, a little air between their faces, and room for whoever just walked in.
+// At ease, each keeps both paws tucked over their own bib. Save the shared reach for a high five.
 export const TOGETHER = {
-  steph: steph({ x: 342, chest: [78, -198], head: [68, -337], tilt: 3, near: { hand: [88, -144], bend: 45, curl: 0.5, fan: 0.06, elbow: 1 }, far: { hand: [223, -212], bend: 36, curl: 0.32, fan: 0.08, elbow: 1 },
+  steph: steph({ x: 342, chest: [50, -202], head: [62, -337], tilt: 3, near: { hand: [66, -156], bend: 25, curl: 0.64 }, far: { hand: [108, -163], bend: 24, curl: 0.65 },
     tail: [191, 224, 242, 267, 283, 336, 445], face: { yaw: 0.42, open: 0.42, smile: 0.95, gaze: [0.12, 0], brows: [0.6, 0.8] } }),
   carl: carl({ x: 666, tilt: 1, head: [24, -351], far: { hand: [94, -156] }, face: { yaw: 0.3, gaze: [0.9, 0.05], smile: 0.12 } }),
 };
@@ -36,7 +36,7 @@ export const TOGETHER = {
 // Portraits have their own staging: heads close together and both tails lifted into a frame behind them.
 export const PORTRAIT = {
   box: '152 172 590 590',
-  steph: merge(TOGETHER.steph, { x: 300, chest: [74, -198], head: [84, -334], tilt: 5, far: { hand: [204,-203], bend: 62 }, tail: [201, 235, 248, 265, 282, 329, 439], puff: 1 }),
+  steph: merge(TOGETHER.steph, { x: 300, chest: [64, -198], head: [84, -334], tilt: 5, tail: [201, 235, 248, 265, 282, 329, 439], puff: 1 }),
   carl: merge(TOGETHER.carl, { x: 604, tilt: 3, tail: [200, 239, 252, 269, 287, 333, 440] }),
 };
 export const ICON = {

@@ -84,6 +84,40 @@ test('high five arrives together, holds briefly and releases', () => {
   assert.ok(gap(420) > 80 && gap(690) > 80);
 });
 
+test('quiet poses leave space between the paws and keep the acorn for the toss and reward', () => {
+  for (const act of ['idle', 'mischief', 'listen', 'rest', 'sleep']) {
+    for (let time = 0; time <= durations[act]; time += 100) {
+      const { steph, carl } = anchors({ act, time });
+      const gap = Math.min(carl.near[0], carl.far[0]) - Math.max(steph.near[0], steph.far[0]);
+      assert.ok(gap > 48, `${act} at ${time} ms leaves room for both sets of fingers`);
+    }
+    for (const time of [0, 190, 1337, 2001, 5700, 7452, 8100]) {
+      assert.ok(!squirrels({ act, time }).includes('data-part="acorn" display="inline"'), `${act} at ${time} ms`);
+    }
+  }
+});
+
+test('Carl folds forward over his planted feet as he slips into sleep', () => {
+  const end = sample({ act: 'rest', time: durations.rest });
+  assert.deepEqual(end, sample({ act: 'sleep', time: 0 }));
+  const start = sample({ act: 'rest', time: 0 }).carl, feet = solve('carl', start).limb;
+  for (const act of ['rest', 'sleep']) {
+    for (let time = 0; time <= durations[act]; time += 40) {
+      const p = sample({ act, time }).carl, { limb } = solve('carl', p);
+      for (const side of ['near', 'far']) {
+        for (const point of ['heel', 'toe']) {
+          const before = world('carl', start, feet[side][point]);
+          const now = world('carl', p, limb[side][point]);
+          assert.ok(dist(before, now) < .01, `${act} ${side} ${point} moved at ${time} ms`);
+        }
+      }
+      if (act === 'rest' && time < durations.rest) continue;
+      assert.ok(p.hip[0] > limb.near.heel[0], 'pelvis comes forward of the back heel');
+      assert.ok(p.head[0] > p.hip[0] && p.head[0] < limb.near.toe[0], 'head settles above the foot');
+    }
+  }
+});
+
 test('short necks, forward-facing soles and separate digits survive both looks', () => {
   for (const act of ['front', 'threeQuarter', 'profile', 'listen', 'sleep', 'rest']) {
     const pose = sample({ act, time: durations[act] });

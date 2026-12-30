@@ -175,8 +175,16 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
     const seen = drawings();
     run(seen, 'chest bump', film.LENGTH, film.draw);
     assert.equal(seen.names().length, 1, 'the six-second performance never remounts the drawing');
-    assert.match(film.draw(950 + durations.chestBump / 2), /data-drawing="[^"]+\/bump"/);
-    assert.match(film.draw(950 + durations.chestBump / 2), /data-pair-act="chestBump"/);
+    assert.match(film.draw(0), /data-pair-act="agree"/);
+    assert.match(film.draw(2310), /data-drawing="[^"]+\/bump"/);
+    assert.equal(film.LENGTH, 6000);
+    for (const time of [950, 2310, 2600, 3000, 3550, 3950, 5551, film.LENGTH]) {
+      const frame = film.draw(time);
+      assert.ok(frame.includes('data-pair-act="chestBump"'), `Super returned to another act at ${time} ms`);
+      assert.ok(!frame.includes('data-part="acorn" display="inline"'), `Super showed an acorn at ${time} ms`);
+    }
+    assert.ok(film.draw(3000).includes('data-part="leaf" display="inline"'));
+    assert.ok(!film.draw(film.LENGTH).includes('data-part="leaf" display="inline"'));
     assert.equal(film.draw(0, undefined, true), film.draw(2000, undefined, true));
     for (const who of ['steph', 'carl']) assert.match(film.draw(0, undefined, true), new RegExp(`data-squirrel="${who}"`));
   });
