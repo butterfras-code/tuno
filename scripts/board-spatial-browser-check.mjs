@@ -407,7 +407,27 @@ try {
         assert.equal(await p.evaluate(() => window.testTrack.readyState), 'live');
         assert.match(await widget(p, 'timer').textContent(), /Pause/);
         assert.match(await widget(p, 'metronome').textContent(), /Stop/);
-        if (width < 500) {
+        if (width === 1366) {
+          assert.equal(await p.locator('.tiny-tool').count(), 0);
+          const metro = widget(p, 'metronome');
+          await button(metro, 'Stop').click();
+          await button(metro, 'Start').click();
+          await button(metro, 'Stop').waitFor();
+          await metro.hover();
+          await button(metro, 'Enlarge').click();
+          await click(p, 'Restore size');
+          const cells = () => p.locator('.widget:visible,.pet:visible').evaluateAll(nodes =>
+            nodes.map(n => n.getBoundingClientRect().toJSON()));
+          const laptop = await cells();
+          await p.setViewportSize({ width: 390, height: 844 });
+          await p.locator('.board-area.stacked').waitFor();
+          assert.equal(await p.locator('.tiny-tool').count(), 0);
+          assert((await metro.boundingBox()).width > 340);
+          await p.setViewportSize({ width, height });
+          await p.locator('.board-area.stacked').waitFor({ state: 'detached' });
+          await p.waitForTimeout(350);
+          assert.deepEqual(await cells(), laptop);
+        } else {
           await button(p, 'Enlarge Whiteboard').tap();
           await click(p, 'Restore size');
         }
@@ -415,6 +435,17 @@ try {
         await p.waitForTimeout(200);
         assert.deepEqual(await geometry(p), before);
       }
+      await p.setViewportSize({ width: 1366, height: 626 });
+      await p.waitForTimeout(350);
+      await click(p, 'Arrange');
+      await click(p, 'Keep everything');
+      const tuner = widget(p, 'tuner');
+      await tuner.hover();
+      const start = await tuner.boundingBox();
+      await drag(p, tuner.locator('.move'), 45, 30);
+      assert((await tuner.boundingBox()).x > start.x + 30);
+      await button(tuner, 'Remove Tuner').click();
+      await tuner.waitFor({ state: 'detached' });
     });
   await scenario('alignment', async (p) => {
     await three(p);

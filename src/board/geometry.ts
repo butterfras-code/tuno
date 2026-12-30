@@ -72,12 +72,18 @@ function centeredClock(items: Item[]) {
     Math.abs(item.box.x * 2 + item.box.w - 1) < 1e-6 && Math.abs(item.box.y * 2 + item.box.h - 1) < 1e-6;
 }
 
+export function compactZoom(item: Item, { w, h }: Rect) {
+  const t = tools[item.data.kind];
+  return Math.max(0.05, Math.min(1, w / t.minW, h / Math.max(t.minH, 230)));
+}
+
 // Project saved fractions onto the actual space left by shell and dock. Only
 // intersections already present in the saved layout are intentional.
-export function layout(items: Item[], W: number, H: number, placed = false) {
+export function layout(items: Item[], W: number, H: number, placed = 0) {
   const boxes = new Map<Item, Rect>(),
     sorted = readingOrder(items);
   const minColumn = columnWidth(items);
+  let localGrid: Map<Item, Rect> | undefined;
   let stacked =
     items.some(item => !item.compact) && ((W < minColumn * 1.85 && !(placed && centeredClock(items))) || H < Math.max(...items.map((i) => tools[i.data.kind].minH)));
   for (const item of sorted) {
@@ -86,6 +92,16 @@ export function layout(items: Item[], W: number, H: number, placed = false) {
     if (!r) {
       stacked = true;
       break;
+    }
+    // A desktop overview can shrink too far on a phone. Still allow a fresh
+    // Keep everything grid on short screens where even that needs tiny cells.
+    if (item.compact && compactZoom(item, r) < 0.45) {
+      localGrid ??= evenGrid(items, W, H, placed).boxes;
+      const local = fit({ ...item, box: localGrid.get(item)! }, W, H);
+      if (compactZoom(item, r) < compactZoom(item, local) * 0.95) {
+        stacked = true;
+        break;
+      }
     }
     // Keep an intentionally centered clock centered when minimums take over on a phone.
     if (placed && centeredClock(items)) {
