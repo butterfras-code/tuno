@@ -1,3 +1,6 @@
+import { buddies } from '../shared/theme/buddy.ts';
+import { shares } from './edges.ts';
+import { community, names } from '../shared/brand/names.ts';
 import { arrange } from './geometry.ts';
 import { fresh, nextClass, portable, tools, restoreBoard, type Board, type Kind } from './model.ts';
 
@@ -35,6 +38,12 @@ export function uniqueName(value: string, entries: Entry[]) {
   }
   return name;
 }
+/** “Period 3” copies to “Period 3 copy”, and that copies to “Period 3 copy (2)”. */
+export function copyName(value: string, entries: Entry[]) {
+  const suffix = ' copy',
+    base = value.replace(/ copy(?: \(\d+\))?$/, '');
+  return uniqueName(base.slice(0, titleLimit - suffix.length).trim() + suffix, entries);
+}
 export function entry(name: string, others: Entry[] = []): Entry {
   return { id: crypto.randomUUID(), name: uniqueName(name, others) };
 }
@@ -65,8 +74,10 @@ export function duplicate(board: Board, mode: 'all' | 'anonymous' | 'clean') {
   if (mode === 'clean') nextClass(copy);
   return copy;
 }
+const timeStarter = { name: names.timeStarter, kinds: ['timer'], text: '' } as const;
 export const templates = [
   { name: 'Blank board', kinds: [], text: '' },
+  timeStarter,
   {
     name: 'Beginning Band',
     kinds: ['announcement', 'timer', 'metronome', 'whiteboard'],
@@ -96,6 +107,18 @@ export function starter(template: (typeof templates)[number], width: number, hei
     if (data.kind === 'whiteboard') data.staff = true;
     if (data.kind === 'picker') data.names = ['Woodwinds', 'Brass', 'Percussion'];
     board.items.push({ data, box: { x: 0, y: i / 4, w: 1, h: 0.25 } });
+  }
+  if (template === timeStarter) {
+    const clock = board.items[0]!;
+    if (clock.data.kind === 'timer') clock.data.alarm = '12:00';
+    board.cast = community ? ['Uno'] : [...buddies];
+    const plan = shares([clock], board.cast, {}, width, height);
+    if (plan) {
+      clock.box = plan.boxes.get(clock)!;
+      board.spots = plan.spots;
+      if (plan.compact) clock.compact = true;
+    } else clock.box = { x: 0.05, y: 0.25, w: 0.9, h: 0.5 };
+    return board;
   }
   const small = width < 800 || height < 440;
   for (const [i, r] of arrange(board.items, small ? 1320 : width, small ? 610 : height)) i.box = r;

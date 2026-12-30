@@ -1,26 +1,59 @@
-/* The clock wears the countdown's digits. The time fills what the date and the alarm leave. */
-.clock {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  place-items: center;
-  align-content: center;
-  gap: clamp(2px, 1.6cqh, 14px);
-  padding-bottom: clamp(8px, 4cqh, 28px);
+/* Float the toolbar, keeping room for it even while it is invisible. */
+.widget:has(> .clock) > .widget-head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+}
+.widget-body.clock {
+  justify-content: center;
+  gap: 0;
+  padding-bottom: 10px;
+}
+.clock > * {
+  flex: none;
+}
+/* Equal space above and below until the toolbar needs the top margin. */
+.clock::before,
+.clock::after {
+  content: '';
+  flex: 1 0 0;
+}
+.clock::before {
+  min-height: 46px;
+}
+.clock > .quick-alarms {
+  margin-top: clamp(4px, 25cqh - 52px, 24px);
+}
+.clock > :is(.timer-status, .alarm-clock, .timer-actions) {
+  margin-top: clamp(2px, 8cqh - 18px, 16px);
 }
 .widget-body:not(.clock) > :is(.clock-now, .clock-day, .quick-alarms) {
   display: none;
 }
 .clock-now {
-  display: flex;
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: baseline;
-  gap: 0.09em;
-  font: 950 min(25cqw, 40cqh)/0.94 var(--font-heading);
+  font: 950 min(22cqw, 36cqh)/0.95 var(--font-heading);
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.clock-now > :first-child {
+  justify-self: end;
+}
+.clock-separator {
+  /* Keep the two dots centered, independent of the digits’ negative tracking. */
+  letter-spacing: normal;
+  margin-inline: -0.02em;
+}
+.clock-now > :last-child {
+  justify-self: start;
+}
 .clock-now small {
-  font-size: 0.31em;
+  margin-inline-start: 0.25em;
+  font-size: 0.3em;
   letter-spacing: 0;
 }
 .clock-day {
@@ -82,10 +115,10 @@
 }
 /* Naming a time or waiting for one uses a second row, so the time gives some back. */
 .clock:has(> .alarm-clock:not([hidden])) .clock-now {
-  font-size: min(22cqw, 24cqh);
+  font-size: min(22cqw, 20cqh);
 }
 .clock:has(> .timer-status:not(:empty)):not(:has(> .alarm-clock:not([hidden]))) .clock-now {
-  font-size: min(25cqw, 34cqh);
+  font-size: min(22cqw, 34cqh);
 }
 @container (width < 330px) {
   .quick-label {
@@ -94,6 +127,11 @@
   .quick-label svg {
     width: 20px;
     height: 20px;
+  }
+}
+@container (height < 300px) {
+  .clock:has(> .timer-status:not(:empty)) {
+    padding-bottom: 4px;
   }
 }
 /* A short clock keeps the time and the alarm. The date is the first to go. */
@@ -115,9 +153,8 @@
   backdrop-filter: none;
   pointer-events: none;
 }
-.in-yard .widget-head {
-  position: absolute;
-  z-index: 1;
+.in-yard .widget:has(> .clock) > .widget-head {
+  left: auto;
   top: max(10px, env(safe-area-inset-top));
   right: max(10px, env(safe-area-inset-right));
   pointer-events: auto;
@@ -131,7 +168,7 @@
   background: color-mix(in srgb, var(--color-surface) 90%, transparent);
   color: var(--color-ink);
 }
-.in-yard .widget-body {
+.in-yard .widget-body.clock {
   position: absolute;
   top: 9cqh;
   left: 50%;
@@ -139,7 +176,6 @@
   flex: none;
   width: min(1100px, 92cqw, 125cqh);
   height: clamp(212px, 50cqh, max(212px, 62cqw));
-  gap: clamp(2px, 1.4cqh, 16px);
   padding: clamp(6px, 2.4cqh, 30px) 3cqw;
   border-radius: clamp(26px, 5cqh, 56px);
   background: color-mix(in srgb, var(--color-surface) 82%, transparent);
@@ -147,9 +183,24 @@
   backdrop-filter: blur(12px);
   pointer-events: auto;
 }
+.in-yard .clock > .quick-alarms {
+  margin-top: clamp(6px, min(4cqw, 3cqh), 24px);
+}
+.in-yard .clock::before {
+  min-height: 0;
+}
 .in-yard .clock .clock-now,
 .in-yard .clock:has(> .timer-status:not(:empty)):not(:has(> .alarm-clock:not([hidden]))) .clock-now {
-  font-size: min(26cqw, 25cqh, 300px);
+  font-size: min(20cqw, 23cqh, 255px);
+}
+.in-yard .clock:has(> .alarm-clock:not([hidden])) {
+  padding-block: 6px;
+}
+.in-yard .clock > :is(.timer-status, .alarm-clock, .timer-actions) {
+  margin-top: clamp(2px, 2cqh - 10px, 10px);
+}
+.in-yard .alarm-clock {
+  font-size: clamp(18px, min(6cqw, 7cqh), 56px);
 }
 .in-yard .clock:has(> .alarm-clock:not([hidden])) .clock-now {
   font-size: min(18cqw, 15cqh);
@@ -190,7 +241,7 @@
   pointer-events: none;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .in-yard .widget-body {
+  .in-yard .widget-body.clock {
     background: var(--color-surface);
     backdrop-filter: none;
   }

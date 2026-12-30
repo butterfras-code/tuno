@@ -466,18 +466,17 @@ try {
   await teacher.locator('.suite-menu > summary').click();
   await teacher.getByLabel('Practice notes in lobby').uncheck();
   await wait(teacher, () => roomView.classMode.warmup === false);
-  await button(teacher, 'End room').click();
-  await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
+  await button(teacher, 'End class').click();
+  await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End class'}).click();
   await a.getByText('Class has ended. You can finish your current activity.', { exact: true }).waitFor();
   assert.equal(await a.evaluate(() => localStorage.getItem('tunotes:yard-guard-settings')), soloPreference);
   await teacher.goto(base + '/class');
   await button(teacher, 'Start class').click();
   await teacher.locator('.suite-toolbar').waitFor();
   assert.equal((await state(teacher)).classMode.warmup, false);
-  await teacher.locator('.suite-menu > summary').click();
-  await button(teacher, 'End room').click();
-  await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End room'}).click();
-  await teacher.getByText('Room ended or expired.', { exact: true }).waitFor();
+  await button(teacher, 'End class').click();
+  await teacher.getByRole('dialog', {name:'End this class?'}).getByRole('button',{name:'End class'}).click();
+  await teacher.getByText('Class has ended', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     'Class rehearsal passed: lobby, personal/assigned/personal, pause, late join, reconnect, frozen countdown, private preview, projection, next rhythm and end.',

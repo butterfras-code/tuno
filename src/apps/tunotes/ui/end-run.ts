@@ -3,6 +3,7 @@ import { button, el } from '../../../shared/ui/components.ts';
 const prompts = {
   restart: { title: 'Start a new game?', confirm: 'Start new game' },
   size: { title: 'Change board size?', confirm: 'Change size' },
+  goal: { title: 'Change goal?', confirm: 'Change goal' },
   difficulty: { title: 'Change difficulty?', confirm: 'Change difficulty' },
   setup: { title: 'Return to setup?', confirm: 'Return to setup' },
   leave: { title: 'Leave this game?', confirm: 'Leave game' },

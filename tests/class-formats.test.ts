@@ -103,7 +103,7 @@ test('a range with double sharps or flats has its own format, which says nothing
 });
 
 /** New since the baseline, with the format that `requiredFormats` reports for it. */
-const registered: Record<string, string> = { collection: 'range-collection-1', drill: 'chromatic-solfege-1', trombone: 'slide-positions-1' };
+const registered: Record<string, string> = { collection: 'range-collection-1', drill: 'chromatic-solfege-1', trombone: 'slide-positions-1', goal: 'merge-beats-1' };
 const advice = `Released pages do not know this. Give it a name in formats.ts, find it in format-needs.ts, and list it in this test. See docs/architecture/class-formats.md.`;
 test('every field, choice and activity that a class can send is in the baseline or has a format name', () => {
   assert.deepEqual(Object.keys(classActivities).filter(id => !baseline.activities[id]), [], 'New activity. ' + advice);
@@ -125,6 +125,6 @@ test('everything that baseline pages can send is still accepted, and needs no fo
 });
 test('the guard notices a new field and a new choice', () => {
   const { validate } = adapterFor('mutt-merge'), examples = baseline.activities['yard-sweeper']!.examples;
-  assert.deepEqual(vocabulary(validate, [{ layout: 3 }]), { '.': ['layout'] });
+  assert.deepEqual(vocabulary(validate, [{ layout: 3 }]), { '.': ['goal', 'layout'] });
   assert.ok(vocabulary(adapterFor('yard-sweeper').validate, examples)['.size=']!.includes('Medium'));
 });

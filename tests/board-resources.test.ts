@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fresh, validate, portable } from '../src/board/model.ts';
 import { duplicate, imported } from '../src/board/library.ts';
-import { resource, embedUrl, presentation, suggestResource, type Resources } from '../src/board/resource.ts';
+import { completeLink, resource, embedUrl, presentation, suggestResource, type Resources } from '../src/board/resource.ts';
 
 const box = { x: 0, y: 0, w: 0.4, h: 0.5 };
 const url = 'https://example.org/score.pdf';
@@ -99,4 +99,19 @@ test('collection view follows count and retains the remaining presentation', () 
     assert.equal(presentation([item, resource()]), 'Collection');
     assert.equal(presentation([item]), action === 'New tab' || action === 'Present' ? 'Link' : action);
   }
+});
+
+test('the editor completes web addresses before applying the saved HTTPS rules', () => {
+  assert.equal(completeLink(' Google.com '), 'https://google.com/');
+  assert.equal(completeLink('www.google.com'), 'https://www.google.com/');
+  assert.equal(completeLink('HTTP://Example.org/Score?part=1#A'), 'https://example.org/Score?part=1#A');
+  assert.equal(completeLink(url), url);
+  assert.equal(completeLink('example.org:8080'), 'https://example.org:8080/');
+  assert.equal(embedUrl(completeLink('youtu.be/abcdefghijk')), 'https://www.youtube-nocookie.com/embed/abcdefghijk');
+  for (const bad of [
+    '', 'hello', 'hello there', 'bad..org', '//example.org', 'https://', 'javascript:alert(1)',
+    'javascript:example.org', 'ftp://example.org', 'mailto:test@example.org', 'user@example.org',
+    'http://user:pass@example.org', 'https://user@example.org', 'example.org/' + 'a'.repeat(500),
+  ]) assert.equal(completeLink(bad), '', bad);
+  assert.throws(() => board({ kind: 'qr', label: 'Period 1', url: 'example.org' }));
 });

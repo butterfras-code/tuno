@@ -19,6 +19,8 @@ export const classFormats = [
   'chromatic-solfege-1',
   /** Trombone slide positions as a game's way to answer. */
   'slide-positions-1',
+  /** Mutt Merge with the beats goal, which goes on past a double whole. */
+  'merge-beats-1',
 ] as const;
 export type ClassFormat = typeof classFormats[number];
 

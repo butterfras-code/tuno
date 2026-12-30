@@ -29,6 +29,7 @@
     "test:responsive": "npm run build:official && node scripts/viewport-browser-check.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "screenshots:replace": "node scripts/capture-screenshots.mjs --replace",
+    "review": "node studio/review/review.mjs",
     "verifyd": "node scripts/verifyd.mjs",
     "verifyd:pin": "node scripts/verifyd/release-pin.mjs",
     "verifyd:worker": "node scripts/verifyd.mjs --worker",

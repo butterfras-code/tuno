@@ -271,6 +271,8 @@ img { display: block; max-width: 100%; }
 .tempo-input, .metronome--numbered .tempo-input { width: 100%; font-size: 91.584px; line-height: 1.2; color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-muted); text-decoration-thickness: 1px; text-underline-offset: .1em; }
 .tempo-input--three, .metronome--numbered .tempo-input--three { font-size: 70px; }
 .tempo-reading .muted { font-size: 17.808px; }
+/* Repeated taps should play or adjust a note or beat. Keep pinch zoom available. */
+.tempo-nudges button, .tool-tap, .beat-number, .keyboard-heading button, .piano-key { touch-action: manipulation; }
 .tempo-nudges .control { min-height: 40.7px; height: 40.7px; padding: 5px 7px; border-radius: 12.72px; font-size: 20.35px; }
 .tempo-drag-hint, .metronome--numbered .tempo-drag-hint { width: 10.6px; height: 279.84px; margin: 0; }
 .pulse-friend { position: relative; width: 279.84px; height: 279.84px; }

@@ -387,6 +387,14 @@ Justin selected the two Buddy Studio interpretations and approved the later Stor
 
 Justin requested current-family artwork for inactive practice tools. Codex drew the [curled bodies, folded paws and ringed tails](../../src/official/shared/ui/ollie/sleep.js) using the project's Pass H tabby markings, colors and contour weights. The head, whiskers, closed eyelids and Storybook paint definitions come from the existing rig. Stopped UnoMet retains the seated drawing for tap tempo. No additional photographs, third-party assets or license changes. The new sleeping compositions await visual review.
 
+### Ollie's bow, beat and sardine · 2026-12-29
+
+The maintainer chose the blue and orange plaid bow in a supplied Joytale product screenshot and requested a whipping tail, alternating paws starting on screen left with a satisfied expression, a head and shoulder accent and a sardine for the regular toast. Codex drew [the bow](../../src/official/shared/ui/ollie/collar.js) as tapered checks, adapted the existing Classic fish into [a sardine](../../src/official/shared/ui/ollie/sardine.ts) and animated the existing rigs. The retail image was a visual reference only. It is outside the repository and rights to it are unknown. The existing project grant is unchanged. Separate rights in the AI-assisted work are unverified.
+
+The maintainer identified the inverted forehead marking in a screenshot of Classic Ollie. Codex redrew the project’s tabby stripes as an upright M across the character poses, tuner and tiger. The maintainer also asked for a slimmer band and a small O tag below the bow. Codex adapted the original cream tag and drew its ring under the knot. No outside artwork was added.
+
+The maintainer requested simpler Storybook shading and a higher wrist roll over planted toes. Codex used the project’s Percy and Daisy portraits as shading references, simplified Ollie’s existing coat and foreleg bands, and cleared the crown around the M. The original eye colors and existing grant remain in place.
+
 ### Ollie's daydream
 
 The maintainer asked for a Super celebration in which Ollie sits up, turns into a tiger twice his size, roars, and shrinks back mid-roar, surprised that it did not last. Claude wrote [the tiger](../../src/official/shared/ui/ollie/tiger.js), [the timing](../../src/official/shared/ui/ollie/dream.js) and [his faces](../../src/official/shared/ui/ollie/dream-poses.js).
@@ -479,6 +487,15 @@ Justin approved the four stills, the two final films and their use in the dig. T
 Regenerate the sheet and frame coordinates with `node src/official/shared/ui/dig/render.mjs` using the project’s Playwright Chromium. The [renderer](../../src/official/shared/ui/dig/render.mjs) uses the approved paired film, the solo Uno cycle for side tunnels and both kicking films. For the working poses the app mirrors only Trooper, adds flying dirt and moves the pair together on the existing hop. There is no new climbing pose.
 
 At Justin’s request, Codex reused the seated Storybook practice portraits between actions, mirroring seated Uno to face right and Trooper to face away from the hole. Daisy stays unmirrored. Percy and the pile remain in place during side trips. These frames use the same sources and permissions as the existing portraits and films.
+
+### Uno digs in Mutt Merge · approved December 30, 2026
+
+- **Source.** [bury.webp](../../src/official/shared/ui/dig/bury.webp) is the approved solo Uno cycle from [uno-film3.mjs](../../src/official/shared/ui/dig/uno-film3.mjs), rendered again at twice the size by [render-bury.mjs](../../src/official/shared/ui/dig/render-bury.mjs). There is no new drawing of Uno. The soil, holes and mounds are CSS in [double-whole.css](../../src/apps/tunotes/ui/double-whole.css), shared by both editions. The pile of treats repeats the existing treat from [tuner-art.ts](../../src/official/ui/tuner-art.ts), or the Community star. The maintainer asked for the pile and has not reviewed its look. The eighth rest and tied notes are new SVG path code in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts).
+- **Human decisions.** Justin approved the digging cycle for Uno234. For Mutt Merge they asked for a graphical, game-like way to show that rests can be filled. Reusing the dig was Claude's proposal. After looking at the build, Justin chose to keep it on December 30, 2026.
+- **AI assistance.** Claude wrote the renderer, CSS and path code.
+- **References.** None beyond the project's own artwork.
+- **Rights.** The open questions in Uno's existing inventory entries apply here too.
+- **Longa and maxima, December 30, 2026.** Claude drew both as plain geometric paths in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts), from Justin's description: a hollow square notehead with a stem down from its right side, and the same notehead stretched wide. They are historical notation signs. No font, manuscript scan or other drawing was copied. Both editions share them.
 
 ### Uno digs with his front paws, u1
 

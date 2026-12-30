@@ -30,6 +30,8 @@ function find(value: unknown, input: unknown, found: Set<FormatNeed>) {
   if (value.input === 'trombone') found.add('slide-positions-1');
   if (value.solfege === 'movable') input = 'movable-practice';
   if (value.drill !== undefined) found.add('chromatic-solfege-1');
+  // Challenge rules have a goal too, with other values that every page reads.
+  if (value.goal === 'beats') found.add('merge-beats-1');
   if (value.collection !== undefined) {
     const version = object(value.collection) && value.collection.version;
     found.add(version === 1 ? 'range-collection-1' : version === 2 ? 'range-collection-2' : 'unregistered');

@@ -165,10 +165,18 @@ try {
     assert.equal(shapes.size,ids.length-1,'Each buddy has its own tail silhouette');
 
     if (theme==='classic') continue;
-    // Alternate the curl on the seated side. Mirroring would cross the paws.
+    // Ollie tucks his tail aside and alternates his paws.
     const bodyButton = peer.locator('.pet-body');
     await bodyButton.press('Enter');
-    await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(catMotion);
+    await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(async tail => {
+      const paws = [...tail.ownerSVGElement.querySelectorAll('[id$="-Paw"]')];
+      const heights = [];
+      for (const start = performance.now(); performance.now() - start < 1600;) {
+        await new Promise(requestAnimationFrame);
+        heights.push(paws[0].getBoundingClientRect().bottom - paws[1].getBoundingClientRect().bottom);
+      }
+      if (Math.min(...heights) >= 0 || Math.max(...heights) <= 0) throw Error('Ollie did not alternate paws');
+    });
     await bodyButton.press('Enter'); // Green edges
     await bodyButton.press('Enter'); // Vertical wag
     // Stopping must leave the same seated rig in place for tap tempo.

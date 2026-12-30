@@ -1,4 +1,4 @@
-import { holdCelebrations, verifySurface } from './board-geometry.mjs';
+import { holdCelebrations, otherCards, verifySurface } from './board-geometry.mjs';
 import { isTrayAction, openTray, closeTray, pressInTray } from './board-press.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -82,13 +82,22 @@ try {
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await pose(), 'idle');
     await p.waitForTimeout(1000);
-    const eyelid = () =>
-      trooper.locator('[id$="-catchlight-near"]').first().evaluate((n) => n.getAttribute('opacity'));
     const skull = await trooper.locator('[id$="-skull"]').first().boundingBox();
     const [x, y] = [skull.x + skull.width / 2, skull.y + skull.height * 0.3];
     await p.mouse.move(x, y);
-    await p.waitForTimeout(500);
-    assert.equal(await eyelid(), '1', 'he does not mind the pointer');
+    // Being petted shuts his eyes for about 400 ms. A blink of his own takes about 120. He moves at most 120 ms a frame, however slow the page.
+    const shut = await trooper.locator('[id$="-catchlight-near"]').first().evaluate(async (first) => {
+      const id = first.id, start = performance.now();
+      let last = start, run = 0, longest = 0;
+      while (last - start < 900) {
+        const now = await new Promise(requestAnimationFrame);
+        run = document.getElementById(id).getAttribute('opacity') === '1' ? 0 : run + Math.min(120, Math.max(0, now - last));
+        longest = Math.max(longest, run);
+        last = Math.max(last, now);
+      }
+      return longest;
+    });
+    assert(shut < 300, 'he does not mind the pointer: ' + shut);
     await p.mouse.down();
     // A full yard can take longer to draw than the gesture lasts. Observe while
     // the hand is moving, before Trooper opens his eyes again.
@@ -131,17 +140,19 @@ try {
     assert.equal(await leaning(), 0, 'and sits up again');
   }
   await click(p, 'Announcement');
-  await widget(p, 'announcement').locator('textarea').fill('Get out your instrument, pencil, and page 42.');
+  await widget(p, 'announcement').locator('.message').fill('Get out your instrument, pencil, and page 42.');
   const announcement = widget(p, 'announcement');
   await announcement.hover();
+  await announcement.locator('.message').press('Control+a');
   await click(announcement, 'Italic');
-  assert.equal(await announcement.locator('textarea').evaluate((n) => n.style.fontStyle), 'italic');
+  assert.equal(await announcement.locator('.message i').innerText(), 'Get out your instrument, pencil, and page 42.');
   await click(announcement, 'Italic');
+  assert.equal(await announcement.locator('.message i').count(), 0);
   await announcement.getByLabel('Text size').selectOption('24');
   await announcement.getByLabel('Text size').selectOption('0');
   // One letter grows until the panel's width stops it. A width that does not divide by three once froze the page.
   for (const width of [480, 481, 482]) {
-    const message = announcement.locator('textarea');
+    const message = announcement.locator('.message');
     await message.fill('');
     await announcement
       .locator('.widget-body')
@@ -150,7 +161,7 @@ try {
     await p.waitForFunction((n) => parseFloat(n.style.fontSize) > 150, await message.elementHandle());
   }
   await announcement.locator('.widget-body').evaluate((n) => n.removeAttribute('style'));
-  await announcement.locator('textarea').fill('Get out your instrument, pencil, and page 42.');
+  await announcement.locator('.message').fill('Get out your instrument, pencil, and page 42.');
   assert.equal(await p.locator('dialog[open]').count(), 0);
   await click(p, 'Clock & timer');
   await click(widget(p, 'timer'), 'Start');
@@ -212,14 +223,15 @@ try {
   await click(p, 'QR code');
   await p.getByLabel('Title', { exact: true }).fill('Today’s warm-up');
   const link = 'https://tuno.cc/notes/';
-  await p.getByLabel('HTTPS link').fill(link);
+  await p.getByLabel('Link', { exact: true }).fill('tuno.cc/notes/');
   await click(p, 'Done');
   await widget(p, 'metronome').hover();
   await p.getByLabel('Meter', { exact: true }).selectOption('3/4');
   await p.getByLabel('Clicks per beat').selectOption('2');
   await click(p, 'Click sound and volume');
-  await p.getByLabel('Accent first beat').uncheck();
   await click(p, 'Click sound and volume');
+  await click(p, 'Accent beat 1');
+  await click(p, 'Accent beat 3');
   await button(p, 'Stop').waitFor();
   await announcement.hover();
   await button(announcement, 'Bold').hover();
@@ -309,6 +321,10 @@ try {
       throw new DOMException('denied', 'NotAllowedError');
     };
   });
+  // This imported board already has overlapping cards. Adding the tuner
+  // must leave the seven existing cards exactly as they were.
+  const beforeTuner = await otherCards(q, 'tuner');
+  assert.equal(beforeTuner.length, 7);
   await click(q, 'Tuner');
   await click(q, 'Start mic');
   await q.getByText(/Microphone permission denied/).waitFor();
@@ -332,7 +348,8 @@ try {
   assert.equal(await q.locator('dialog[open]').count(), 0);
   await q.locator('.pitch-note').filter({ hasText: 'B4' }).waitFor();
   await shot(q, 'listening');
-  await verifySurface(q, 'synthetic mic');
+  assert.deepEqual(await otherCards(q, 'tuner'), beforeTuner);
+  await verifySurface(q, 'synthetic mic', { allowOverlap: true });
   await click(q, 'Stop mic');
   assert.equal(await q.evaluate(() => window.testTrack.readyState), 'ended');
   await click(q, 'Celebrate');
@@ -341,12 +358,12 @@ try {
   for (const { id, viewport } of [...viewportProfiles, { id: 'panel', viewport: { width: 3840, height: 2160 } }]) {
     await q.setViewportSize(viewport);
     await shot(q, id);
-    await verifySurface(q, id);
+    await verifySurface(q, id, { allowOverlap: true });
   }
   await q.setViewportSize({ width: 1366, height: 768 });
   await q.evaluate(() => (document.documentElement.style.zoom = '2'));
   await shot(q, 'zoom');
-  await verifySurface(q, 'zoom');
+  await verifySurface(q, 'zoom', { allowOverlap: true });
   await q.evaluate(() => (document.documentElement.style.zoom = '1'));
   await q.addInitScript(() => {
     const now = Date.now;

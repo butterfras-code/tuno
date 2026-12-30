@@ -10,15 +10,21 @@
 | Tune with the microphone off, board sleep and resting result portraits | The [sleeping body](../../src/official/shared/ui/ollie/sleep.js) supports the seated rig's head in a held slow blink. The [adapter](../../src/official/shared/ui/ollie/index.js) caches one isolated SVG image per family. Waking returns to the seated rig, even during silence. |
 | Tune, tuNotes preview, practice, Challenge, Pass and Play and student practice | The expectant controller retains reward artwork, evidence thresholds and timing. The first wag cue brings Ollie's eyes and ears forward. Beg brings him into Hunting. The shoulders shift above fixed front feet. |
 | Show & Tail visitors, board music and applicable classroom displays | Existing fixed or personal buddy selections use the same expectant and beat controllers. No new classroom identity, persistence or protocol. |
-| UnoMet | Audio supplies phase. Both visualizations return to the low endpoint on the beat. Side mode alternates the reach of the curl on its own side so the foreground tail stays in front of the paws. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
+| UnoMet | Audio supplies phase. In bounce mode the tail whips up and lands on each click. In side mode he holds his happy slow blink while making biscuits, pressing screen left on beat one, then screen right. The toes spread under pressure and stay planted through the first half beat as the wrist rolls up and forward. The elbow then lifts back toward the haunch and the toes leave the floor. Accents bring his head and shoulders forward and down. Edge mode leaves the tail at rest. The sideways Unimpressed glance is confined to metronome idle. |
 | Uno234 Perform | The seated head and bib fit behind the existing drum and moving grips. Strike timing and wrist paths stay in the drummer. |
 | Rhythm Craft | The seated illustration faces the work area. Hat, eyelids and tool remain local to the head. Other construction crew art is fixed. |
 | Super celebration on Show & Tail | [His daydream](#his-daydream): a tiger twice his size, and then himself again. |
 | Launcher, logos, arcade badges, Yard Guard, fixed game casts and coloring sheets | No selectable seated Ollie at those sites. Yard Guard's pack has Uno, Percy, Daisy and Trooper. The old Yard Pack Ollie illustration no longer supplies a live buddy. |
 
+## His coat
+
+The [Storybook import pass](../../scripts/ollie-coat.mjs) keeps the tabby M clear of the brow and hides the fine crown stripes. Broad areas of color and a few shaped shadows model the coat. Keep the green iris gradients and the named paints that his sleeping pose shares. After changing the M, regenerate the daydream outlines so the marking stays in place as he grows.
+
 ## His collar
 
-He wears a teal collar with a cream tag and an O on it. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
+He wears a slim blue collar with a blue and orange plaid bow tie. A little cream O tag hangs from the knot. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
+
+His regular toast uses the same [sardine](../../src/official/shared/ui/ollie/sardine.ts) as his other catches in both looks.
 
 ## His daydream
 
@@ -41,7 +47,7 @@ Generated idle schedules are seeded per mount and renewed each minute. The activ
 
 1. Approve the working version in the private Studio. Incorporate chosen manual adjustments into the model and calibration first. Private snapshots, original photos, Penpot files and review movies stay outside Git.
 2. From the repository root run `node scripts/import-ollie.mjs /absolute/path/to/buddy-studio`. The importer reads local sources only. It copies deterministic neutral construction SVGs, keeps pivot entries, inlines model data and extracts the generated idle schedule. The corrected ear shell and upright Classic curl come from the anatomy and renderer modules. A neutral SVG alone cannot reproduce the working design.
-3. Run `node scripts/ollie-outlines.mjs` so the tiger still starts from his real outline. Review the generated diff, especially the SVG path names, source coordinates, ear overlap, tail return and jaw origin. The importer targets the Pass G module structure. Review it when Studio changes its source layout. Keep suite behavior in the handwritten index adapter and its declaration. Repeating the transfer should produce an identical diff.
+3. Run `node scripts/ollie-outlines.mjs` so the tiger still starts from his real outline. Review the generated diff, especially the SVG path names, source coordinates, ear overlap, tail return and jaw origin. The importer keeps the local upright forehead M in both drawings. The importer targets the Pass G module structure. Review it when Studio changes its source layout. Keep suite behavior in the handwritten index adapter and its declaration. Repeating the transfer should produce an identical diff.
 4. Run `npm run check`, then `node scripts/ollie-browser-check.mjs` and repeat with `TUNO_BROWSER=firefox`. Set `TUNO_EVIDENCE_DIR` outside the repo to preserve evidence across builds. Set `OLLIE_FRAMES=1` for a sequence sampled at approximately 25 fps. Check contact, ears, planted paws, the two tail silhouettes and small-size contrast visually. Run the buddy, notes-motion, animation, drummer, board, viewport and Rhythm Craft browser checks. Rehearse student practice against the local classroom Worker.
 5. Check the community build separately. Log new references, permissions, assistance and artistic decisions in the [asset inventory](../licensing/asset-inventory.md).
 

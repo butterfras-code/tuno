@@ -77,7 +77,7 @@ function makeClassroomFixture(t) {
   const run = (args, extraEnv = {}) => runRehearsals(args, {
     root,
     store,
-    list: ['sample-test.mjs', 'mixed-version-rehearsal.mjs --previous 82e9a5ab3a625404ace68cc2cfcba1c9fe3af023'],
+    list: ['sample-test.mjs', 'survival-bell-test.mjs', 'survival-lifecycle-test.mjs', 'hot-dog-browser-test.mjs --band', 'mixed-version-rehearsal.mjs --previous 82e9a5ab3a625404ace68cc2cfcba1c9fe3af023'],
     env: { ...extraEnv },
     serverFactory,
     laneCount: 1,
@@ -86,6 +86,24 @@ function makeClassroomFixture(t) {
 
   return { root, store, write, run, getStarts: () => serverStarts };
 }
+
+test('survival and band rehearsals use the runner proxy even with port 8787 occupied', async t => {
+  const { write, run } = makeClassroomFixture(t);
+  const listener = http.createServer((_, response) => response.writeHead(503).end());
+  await new Promise((resolve, reject) => {
+    listener.once('error', error => error.code === 'EADDRINUSE' ? resolve() : reject(error));
+    listener.listen(8787, '127.0.0.1', resolve);
+  });
+  t.after(() => listener.close());
+  for (const file of ['survival-bell-test', 'survival-lifecycle-test', 'hot-dog-browser-test']) {
+    write(`classroom/${file}.mjs`, `
+      const url = new URL(process.env.CLASSROOM_URL);
+      if (url.port === '8787' || await (await fetch(url)).text() !== '<html>served</html>') throw Error('wrong server');
+    `);
+  }
+  const result = await run(['survival-', 'hot-dog'], { CLASSROOM_URL: 'http://127.0.0.1:8787' });
+  assert.equal(result.passed, 3);
+});
 
 test('workerRuntimeFiles captures worker.js, transitive imports, and wrangler metadata', () => {
   const files = workerRuntimeFiles();
