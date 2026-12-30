@@ -514,6 +514,11 @@ button:disabled {
   background: transparent;
   color: inherit;
 }
+/* The saved text size applies only once there is a message. */
+[data-kind='announcement'] textarea:placeholder-shown {
+  font-size: clamp(16px, min(9cqw, 24cqh), 80px) !important;
+  overflow: hidden;
+}
 [data-kind='announcement'] textarea:focus {
   outline: none;
 }
@@ -730,7 +735,8 @@ button:disabled {
   overflow-wrap: anywhere;
   text-wrap: balance;
   font-size: clamp(16px, min(30cqh, calc(155cqw / var(--length))), 240px);
-  overflow: auto;
+  line-height: 1.3;
+  overflow: clip;
 }
 .pick-status,
 .timer-status {
@@ -740,10 +746,10 @@ button:disabled {
 }
 .qr-label {
   color: var(--color-accent);
-  font: 900 clamp(16px, 7cqw, 54px)/1.1 var(--font-heading);
+  font: 900 clamp(16px, min(7cqw, 10cqh), 54px)/1.4 var(--font-heading);
   overflow-wrap: anywhere;
   text-decoration-thickness: 1px;
-  max-height: 26%;
+  max-height: max(1.4em, 26%);
   overflow: auto;
   flex: none;
 }

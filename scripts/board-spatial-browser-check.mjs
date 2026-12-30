@@ -140,7 +140,7 @@ try {
       await shot(p, 'trio');
       await wait(p, 52000);
       for (const k of ['Whiteboard', 'Name picker', 'Resources']) await click(p, k);
-      await p.getByLabel('HTTPS link').fill('https://tuno.cc/');
+      await p.getByLabel('Link', { exact: true }).fill('https://tuno.cc/');
       await click(p, 'Done');
       await p.mouse.move(4, 4);
       assert((await footprints()).length < before.length);
@@ -411,7 +411,7 @@ try {
     await click(p, 'Resources');
     await click(p, 'QR code');
     await p.getByLabel('Title', { exact: true }).fill('Practice tracks');
-    await p.getByLabel('HTTPS link').fill('https://tuno.cc/notes/');
+    await p.getByLabel('Link', { exact: true }).fill('https://tuno.cc/notes/');
     await click(p, 'Done');
     await click(p, 'Name picker');
     await click(p, 'Add names');

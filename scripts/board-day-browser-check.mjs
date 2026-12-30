@@ -426,7 +426,7 @@ try {
     // An open editor survives Escape, which stops only the alarm.
     await click('Restart');
     await pressTool(p, 'Resources');
-    const link = label('HTTPS link');
+    const link = label('Link');
     await link.pressSequentially('https://example.org/');
     await soon();
     await button('Stop alarm').waitFor();
@@ -999,6 +999,9 @@ try {
       timer.evaluate((node) => {
         const edge = node.getBoundingClientRect(),
           issues = [];
+        const digits = node.querySelector('.clock-now span').getBoundingClientRect();
+        if (Math.abs(digits.left + digits.width / 2 - (edge.left + edge.width / 2)) > 1)
+          issues.push('clock digits off center');
         const boxes = [...node.querySelector('.widget-body').children]
           .filter((n) => n.checkVisibility() && n.getBoundingClientRect().height)
           .map((n) => {
@@ -2389,12 +2392,20 @@ try {
     'content',
     async () => {
       await create('Independent Practice', 'Independent practice');
+      const fits = async (node) => {
+        await ready();
+        assert(await node.evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth),
+          'No scrolling for ' + await node.evaluate((e) => e.className || e.placeholder));
+      };
+      await label('Announcement').fill('');
+      await fits(label('Announcement'));
       await click('Add resource');
       await click('QR code');
       const url = 'https://example.org/practice?part=' + 'woodwind'.repeat(54);
-      await label('HTTPS link').fill(url);
+      await label('Link').fill(url);
       await label('Title').fill('Practice • long tones');
       await click('Done');
+      await fits(widget('qr').locator('.qr-label'));
       const pixels = await widget('qr')
         .locator('canvas')
         .evaluate((c) => ({
@@ -2402,6 +2413,12 @@ try {
           w: c.width,
         }));
       assert.equal(jsQR(new Uint8ClampedArray(pixels.data), pixels.w, pixels.w)?.data, url);
+      await widget('picker').hover();
+      await click('Edit names');
+      await label('Names').fill('Bo');
+      await click('Save list');
+      await click('Pick a name');
+      await fits(widget('picker').locator('.picked'));
       await widget('picker').hover();
       await click('Edit names');
       await label('Names').fill('Bass clarinets and contrabassoons');
@@ -2432,6 +2449,7 @@ try {
       await p.waitForTimeout(240);
       await verifySurface(p, 'small content');
       await widget('picker').scrollIntoViewIfNeeded();
+      await fits(widget('picker').locator('.picked'));
       await shot('long-name');
     },
     'under',
