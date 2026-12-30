@@ -266,12 +266,18 @@ html body .dock .suite-footer > #offline-status {
   .dock > :not(.tools, .tray) {
     padding-inline: 0;
   }
-  /* The names of the celebrations, and the board's, are the last to go. Their pictures stay. */
-  .dock:has(.mic-active:not([hidden])) > .b-row > :is(.cheer, [aria-label='Board menu']) span {
+  /* Celebrate, Super and the microphone keep their words beside it. These two are known by their pictures. */
+  .dock:has(.mic-active:not([hidden])) :is(.mute-all, .b-row > [aria-label='Board menu']) span {
     display: none;
   }
-  .dock:has(.mic-active:not([hidden])) > .b-row > :is(.cheer, [aria-label='Board menu']) {
+  .dock:has(.mic-active:not([hidden])) > .b-row > [aria-label='Board menu'] {
     min-width: 44px;
     padding-inline: 2px;
+  }
+  .dock:has(.mic-active:not([hidden])) > .b-row > :is(.cheer, .mic-active) {
+    min-width: 44px;
+    max-width: 60px;
+    padding-inline: 1px;
+    font-size: 11px;
   }
 }
