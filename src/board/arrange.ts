@@ -1,3 +1,4 @@
+import { solo } from './solo.ts';
 import { buddyName } from '../shared/theme/buddy.ts';
 import { portrait } from '../official/shared/ui/buddies.ts';
 import { friends } from './faces.ts';
@@ -14,20 +15,28 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
   const cast = friends.filter(id => board.cast.includes(id) && !board.spots?.[id]?.hidden);
   const kept = new Set(items), buddies = new Set(cast);
   const W = area.offsetWidth, H = area.clientHeight;
-  if (!cast.some(id => board.spots?.[id])) {
+  const single = items.length === 1 && cast.length > 0;
+  if (!single && !cast.some(id => board.spots?.[id])) {
     apply({ boxes: arrange(items, W, H), cast: board.cast, spots: board.spots });
     return;
   }
   function trial(move = false): Arrangement | undefined {
-    const spots = structuredClone(board.spots!);
+    const spots = structuredClone(board.spots ?? {});
     const selected = board.cast.filter(id => {
       if (!cast.includes(id) || buddies.has(id)) return true;
       if (!spots[id]) return false;
       spots[id].hidden = true;
       return true;
     });
-    // Try the bottom edge first. On phones share the top and bottom edges.
     const ids = [...buddies];
+    if (single && ids.length && kept.size) {
+      const item = items[0]!;
+      if (move) for (const id of ids) delete spots[id];
+      const plan = solo(item, W, H, ids, spots);
+      if (!plan) return;
+      return { boxes: new Map([[item, plan.box]]), spots: plan.spots, cast: selected, compact: plan.compact };
+    }
+    // Try the bottom edge first. On phones share the top and bottom edges.
     if (move) {
       const widths = ids.map(id => homeRect(spots[id] ?? { x: 0, y: 0 }, W, H).w);
       const split = widths.reduce((n, w) => n + w + 5, 5) > W ? Math.ceil(ids.length / 2) : ids.length;
@@ -38,7 +47,7 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
         let x = gap;
         row.forEach((w, i) => {
           const id = ids[start + i]!;
-          spots[id] = { ...spots[id], x: (x + w / 2) / W, y: start ? w / 2 / H : 1 - w / 2 / H };
+          spots[id] = { ...spots[id], auto: true, x: (x + w / 2) / W, y: start ? w / 2 / H : 1 - w / 2 / H };
           x += w + gap;
         });
       }
@@ -61,9 +70,9 @@ export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Ar
     const width = area.offsetWidth, height = area.clientHeight;
     const { boxes, size, seats } = evenGrid(items, width, height, cast.length);
     const normal = homeRect({ x: 0, y: 0 }, width, height).w;
-    const spots = structuredClone(board.spots!);
+    const spots = structuredClone(board.spots ?? {});
     cast.forEach((id, i) => {
-      spots[id] = { ...seats[i]!, scale: Math.max(0.5, size / normal) };
+      spots[id] = { ...seats[i]!, auto: true, scale: Math.max(0.5, size / normal) };
     });
     d.close();
     apply({ boxes, cast: board.cast, spots, compact: true });

@@ -263,7 +263,7 @@ export function arrange(items: Item[], W: number, H: number): Map<Item, Rect> {
 }
 
 /** The free rectangles inside `bounds`, each reaching as far as it can. */
-function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
+export function clearings(bounds: Rect, clear: Rect[], minW: number, minH: number) {
   const near = clear.filter((r) => intersects(bounds, r, gutter));
   const found: Rect[] = [];
   for (const x of [bounds.x, ...near.map((r) => right(r) + gutter)])
