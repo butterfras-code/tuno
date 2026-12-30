@@ -1,8 +1,10 @@
 import { LIMITS, type PracticeStore } from '../practice/state.ts';
 import { numberInput } from './components.ts';
 
-/** One tempo control for the full views and the compact tool strip. */
-export function tempoInput(store: PracticeStore, label = 'Tempo (BPM)', onDrag?: (active: boolean, angle?: number) => void) {
+type Dispose = (undo: () => void) => void;
+
+/** One tempo control for the full views, the compact tool strip and Show & Tail. A control that can be removed passes `dispose`. */
+export function tempoInput(store: PracticeStore, label = 'Tempo (BPM)', onDrag?: (active: boolean, angle?: number) => void, dispose?: Dispose) {
   const { min, max } = LIMITS.tempo;
   const input = numberInput(min, max, store.get().tempo);
   input.classList.add('tempo-adjust');
@@ -23,7 +25,7 @@ export function tempoInput(store: PracticeStore, label = 'Tempo (BPM)', onDrag?:
     if (event.key === 'Enter') { commit(); input.blur(); }
     if (event.key === 'Escape') { input.value = String(store.get().tempo); input.blur(); }
   });
-  const isDragging = tempoDrag(input, store, onDrag, () => { input.focus(); input.select(); });
+  const isDragging = tempoDrag(input, store, onDrag, () => { input.focus(); input.select(); }, dispose);
   // Suppress the native click after a drag, which otherwise opens the keyboard.
   input.addEventListener('click', (event) => event.preventDefault());
   input.addEventListener('wheel', (event) => {
@@ -31,14 +33,15 @@ export function tempoInput(store: PracticeStore, label = 'Tempo (BPM)', onDrag?:
     event.preventDefault();
     adjust(store.get().tempo - Math.sign(event.deltaY));
   }, { passive: false });
-  store.subscribe((state) => {
+  const unsubscribe = store.subscribe((state) => {
     if (document.activeElement !== input || isDragging()) input.value = String(state.tempo);
   });
+  dispose?.(unsubscribe);
   return input;
 }
 
 /** Shared pointer gesture for the number and the generous target beside its drag marker. */
-export function tempoDrag(target: HTMLElement, store: PracticeStore, onDrag?: (active: boolean, angle?: number) => void, onTap?: () => void) {
+export function tempoDrag(target: HTMLElement, store: PracticeStore, onDrag?: (active: boolean, angle?: number) => void, onTap?: () => void, dispose?: Dispose) {
   let gesture: { id: number; x: number; y: number; tempo: number; dragged: boolean; focus: string } | undefined;
   const finish = () => {
     const current = gesture;
@@ -73,7 +76,13 @@ export function tempoDrag(target: HTMLElement, store: PracticeStore, onDrag?: (a
   target.addEventListener('lostpointercapture', finish);
   target.addEventListener('keydown', event => { if (event.key === 'Escape') finish(); });
   window.addEventListener('blur', finish);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
-  store.subscribe(state => { if (gesture && state.focus !== gesture.focus) finish(); });
+  const hidden = () => { if (document.hidden) finish(); };
+  document.addEventListener('visibilitychange', hidden);
+  const unsubscribe = store.subscribe(state => { if (gesture && state.focus !== gesture.focus) finish(); });
+  dispose?.(() => {
+    window.removeEventListener('blur', finish);
+    document.removeEventListener('visibilitychange', hidden);
+    unsubscribe();
+  });
   return () => Boolean(gesture?.dragged);
 }

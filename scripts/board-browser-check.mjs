@@ -209,8 +209,9 @@ try {
   await p.getByLabel('Meter', { exact: true }).selectOption('3/4');
   await p.getByLabel('Clicks per beat').selectOption('2');
   await click(p, 'Click sound and volume');
-  await p.getByLabel('Accent first beat').uncheck();
   await click(p, 'Click sound and volume');
+  await click(p, 'Accent beat 1');
+  await click(p, 'Accent beat 3');
   await button(p, 'Stop').waitFor();
   await announcement.hover();
   await button(announcement, 'Bold').hover();

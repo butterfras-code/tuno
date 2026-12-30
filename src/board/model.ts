@@ -10,6 +10,7 @@ import {
   type TunerAccuracy,
   type TunerView,
   LIMITS,
+  beatAccentCount,
   type Meter,
 } from '../music/tool-options.ts';
 import { validTicketPart, type TicketPart } from './ticket-parts.ts';
@@ -94,6 +95,8 @@ export type Content =
       clickSound: ClickSound;
       clickVolume: number;
       accent: boolean;
+      /** Accented beats after the first, counted from 0. Written only once a teacher accents one. */
+      accents?: number[];
     }
   | { kind: 'ticket'; buddy?: Buddy; parts: TicketPart[] }
   | { kind: 'tuner'; buddy?: Buddy | 'off'; view?: TunerView; a4: number; transposition: number; accuracy: TunerAccuracy };
@@ -323,6 +326,7 @@ function valid(d: Content) {
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner' || d.kind === 'ticket') && d.buddy !== undefined ? ' buddy' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
+        (d.kind === 'metronome' && d.accents !== undefined ? ' accents' : '') +
         (d.kind === 'whiteboard' && d.aspect !== undefined ? ' aspect' : '') +
         (d.kind === 'whiteboard' && d.spacing !== undefined ? ' spacing' : ''),
     )
@@ -407,7 +411,11 @@ function valid(d: Content) {
         integer(d.subdivision, 1, 7) &&
         CLICK_SOUNDS.some((s) => s.value === d.clickSound) &&
         integer(d.clickVolume, 0, 100) &&
-        bool(d.accent)
+        bool(d.accent) &&
+        (d.accents === undefined ||
+          (Array.isArray(d.accents) &&
+            d.accents.length > 0 &&
+            d.accents.every((beat, i, all) => integer(beat, i ? all[i - 1]! + 1 : 1, beatAccentCount - 1))))
       );
     case 'whiteboard': {
       let count = 0;

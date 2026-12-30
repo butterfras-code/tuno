@@ -1284,6 +1284,93 @@ try {
     }
     assert.equal(await stored(), kept);
   });
+  await scenario('metronome', async () => {
+    await click('Metronome');
+    const met = widget('metronome'),
+      bpm = label('Beats per minute');
+    const reads = async (value) => assert.equal(await bpm.inputValue(), String(value));
+    const pressed = (beat) => button('Accent beat ' + beat).getAttribute('aria-pressed');
+    // A new widget has its first accent. The steps are the ones UnoMet has.
+    assert.deepEqual([await pressed(1), await pressed(2)], ['true', 'false']);
+    for (const [name, value] of [['5 BPM faster', 101], ['1 BPM faster', 102], ['5 BPM slower', 97], ['1 BPM slower', 96]]) {
+      await click(name);
+      await reads(value);
+    }
+    // Dragging the number or the strip beside it changes the tempo and never the layout, locked or not.
+    const drag = async (node, dy) => {
+      const b = await node.boundingBox();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + dy, { steps: 5 });
+      await p.mouse.up();
+    };
+    for (const lock of [false, true]) {
+      if (lock) await click('Lock layout');
+      const at = await met.boundingBox();
+      await drag(bpm, -60);
+      await reads(106);
+      await drag(met.locator('.tempo-grip'), 60);
+      await reads(96);
+      assert.deepEqual(await met.boundingBox(), at, 'The widget stays put');
+    }
+    await click('Unlock layout');
+    // The keyboard reaches everything.
+    await bpm.focus();
+    await p.keyboard.press('ArrowUp');
+    await reads(97);
+    await bpm.fill('999');
+    await p.keyboard.press('Enter');
+    await reads(240);
+    assert.equal(await button('5 BPM faster').getAttribute('aria-disabled'), 'true');
+    await met.hover();
+    await click('Enlarge');
+    await p.mouse.move(3, 3);
+    await bpm.focus();
+    await p.keyboard.press('Escape');
+    await button('Restore size').waitFor();
+    await p.keyboard.press('Escape');
+    await button('Enlarge').waitFor({ state: 'attached' });
+    // Changes land while it plays, and every beat still follows the last.
+    await bpm.fill('180');
+    await p.keyboard.press('Enter');
+    await click('Start', met);
+    await p.evaluate(() => {
+      const node = document.querySelector('.beats');
+      window.seen = [];
+      new MutationObserver(() => window.seen.push(Number(node.dataset.current))).observe(node, {
+        attributeFilter: ['data-current'],
+      });
+    });
+    for (const beat of [2, 4, 1]) {
+      await button('Accent beat ' + beat).press('Space');
+      await click(beat === 4 ? '5 BPM slower' : '1 BPM faster');
+      await p.waitForTimeout(400);
+    }
+    const seen = await p.evaluate(() => window.seen);
+    assert(seen.length > 2, 'Beats pass while it plays');
+    seen.slice(1).forEach((beat, i) => assert.equal(beat, (seen[i] + 1) % 4, 'In order: ' + seen));
+    await click('Stop', met);
+    // Every size: the steps of 1 and the drag strip always, the steps of 5 wherever they fit. A fingertip fits them all.
+    await label('Meter').selectOption('7/4');
+    for (const [w, h, fives] of [[278, 216, false], [278, 250, true], [382, 218, true], [340, 450, true], [537, 410, true], [1000, 600, true]]) {
+      await met.evaluate((n, [w, h]) => (n.style.cssText += `left:0;top:0;width:${w}px;height:${h}px`), [w, h]);
+      await p.waitForTimeout(60);
+      const at = w + ' by ' + h;
+      await verifySurface(p, at);
+      assert.equal(await button('5 BPM faster').isVisible(), fives, at);
+      assert(await met.locator('.tempo-grip').isVisible(), at);
+      for (const node of await met.locator('.tempo button:visible, .beat').all()) {
+        const b = await node.boundingBox();
+        assert(b.width > 31.9 && b.height > 31.9, at + ' ' + (await node.getAttribute('aria-label')) + ' ' + b.width + ' by ' + b.height);
+      }
+      await shot('metronome-' + w + 'x' + h);
+    }
+    // Accents are saved with the board.
+    await p.waitForTimeout(400);
+    await p.reload();
+    await ready();
+    assert.equal((await met.locator('.beat').evaluateAll((n) => n.map((b) => (b.ariaPressed === 'true' ? 1 : 0)))).join(''), '0101000');
+  });
   await scenario('dock-toggle', async () => {
     const white = widget('whiteboard');
     const toggle = button('Whiteboard');
