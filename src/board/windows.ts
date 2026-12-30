@@ -2,7 +2,8 @@ import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
 import { names } from '../shared/brand/names.ts';
-import { arrange, layout, place } from './geometry.ts';
+import { arrangeBoard } from './arrange.ts';
+import { layout, place } from './geometry.ts';
 import { magnets } from './snap.ts';
 import {
   clamp,
@@ -53,7 +54,7 @@ export function windows(
   let big: Item | undefined;
   let stacked = false,
     snap = true,
-    previous: Map<Item, { box: Rect; auto?: true }> | undefined;
+    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; auto?: true }> }) | undefined;
   let scroll = 0;
   const vertical = el('div', 'guide vertical'),
     horizontal = el('div', 'guide horizontal');
@@ -108,7 +109,7 @@ export function windows(
       height = area.clientHeight;
     const items = visible();
     shown.clear();
-    const projection = layout(items, width, height);
+    const projection = layout(items, width, height, placed(width, height).length > 0);
     stacked = projection.stacked;
     area.classList.toggle('stacked', stacked && !big);
     const boxes =
@@ -122,22 +123,40 @@ export function windows(
   }
   function arrangeNow() {
     if (board.locked || !visible().length) return;
-    if (big) expand();
-    cancelDrag?.();
-    previous = new Map(visible().map((i) => [i, { box: i.box, auto: i.auto }]));
-    for (const [item, box] of arrange(visible(), area.offsetWidth, area.clientHeight, placed)) {
-      item.box = box;
-      delete item.auto;
-    }
-    reflow();
-    area.scrollTop = 0;
-    changed();
+    arrangeBoard(area, board, ({ boxes, cast, spots }) => {
+      if (big) expand();
+      cancelDrag?.();
+      previous = {
+        items: new Map(visible().map(i => [i, { box: i.box, auto: i.auto }])),
+        cast: board.cast,
+        spots: board.spots,
+      };
+      board.cast = cast;
+      if (spots) board.spots = spots;
+      for (const item of visible()) {
+        const box = boxes.get(item);
+        if (!box) {
+          views.get(item)!.hide();
+          item.hidden = true;
+          continue;
+        }
+        item.box = box;
+        delete item.auto;
+      }
+      reflow();
+      area.scrollTop = 0;
+      changed();
+    });
   }
   function undo() {
     if (board.locked || !previous) return;
     if (big) expand();
     cancelDrag?.();
-    for (const [item, saved] of previous) {
+    board.cast = previous.cast;
+    if (previous.spots) board.spots = previous.spots;
+    else delete board.spots;
+    for (const [item, saved] of previous.items) {
+      delete item.hidden;
       item.box = saved.box;
       if (saved.auto) item.auto = true;
       else delete item.auto;
@@ -577,7 +596,7 @@ export function windows(
       notice('Remove a tool to make room for another.');
       return;
     }
-    const item = place(board.items, kind, area.offsetWidth, area.clientHeight);
+    const item = place(board.items, kind, area.offsetWidth, area.clientHeight, placed(area.offsetWidth, area.clientHeight));
     if (item.data.kind === 'qr') editResources(item.data, finish);
     else finish();
     function finish() {
@@ -621,6 +640,7 @@ export function windows(
     reload,
     arrangeNow,
     undo,
+    forgetArrange: () => (previous = undefined),
     canUndo: () => !!previous,
     setSnap: (v: boolean) => (snap = v),
   };

@@ -54,3 +54,49 @@
   .visitor .pet-handle { transition: opacity 160ms; }
 }
 .locked .visitor .pet-handle { display: none; }
+
+.board-dialog.busy-board {
+  width: min(600px, 96vw);
+  grid-template-rows: auto auto minmax(80px, 1fr) auto auto auto;
+  gap: 10px;
+}
+.keep-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: auto;
+  gap: 5px;
+}
+.busy-board .keep-list .check {
+  min-height: 46px;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.keep-list label:has(:checked) { background: var(--color-tint); }
+.keep-list :is(img, svg) {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.keep-list svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.keep-list input { flex: none; }
+.busy-board .b-row button:last-child:enabled {
+  background: var(--color-accent);
+  color: var(--color-surface);
+}
+@media (max-width: 520px) {
+  .board-dialog.busy-board { padding: 12px; font-size: 14px; }
+  .busy-board .keep-list .check { font-size: 14px; gap: 4px; }
+}
+.busy-board > .b-row:first-child { flex-wrap: nowrap; }
+.busy-board h2 { text-wrap: balance; }
+@media (max-width: 520px) {
+  .keep-list :is(img, svg) { width: 20px; height: 20px; }
+  .busy-board h2 { font-size: 21px; }
+}

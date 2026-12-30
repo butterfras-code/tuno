@@ -4,7 +4,7 @@ import { templates, starter, duplicate, imported, uniqueName } from '../src/boar
 import { sheet } from '../src/board/paper.ts';
 import { magnets } from '../src/board/snap.ts';
 import { homeRect, middle, nearestPlace, restingPlace } from '../src/board/yard.ts';
-import { arrange, intersects, layout, place } from '../src/board/geometry.ts';
+import { arrange, wrap, intersects, layout, place } from '../src/board/geometry.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -241,7 +241,7 @@ test('Arrange leaves room for placed buddies and never overlaps or squeezes a to
     const items = kinds.slice(0, n).map((kind) => place([], kind, W, H));
     for (const some of [...spots.map((s) => [s]), spots.slice(0, 2)]) {
       const pets = some.map((s) => homeRect(s, W, H));
-      const boxes = [...arrange(items, W, H, () => pets)].map(([{ data }, b]) => {
+      const boxes = [...wrap(items, W, H, pets)!].map(([{ data }, b]) => {
         const r = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
         assert(r.w >= tools[data.kind].minW - 0.01 && r.h >= tools[data.kind].minH - 0.01, data.kind);
         assert(r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= W + 0.01 && r.y + r.h <= H + 0.01);
@@ -253,20 +253,22 @@ test('Arrange leaves room for placed buddies and never overlaps or squeezes a to
         assert(!boxes.slice(i + 1).some((b) => intersects(r, b)));
       }
     }
-    // Nobody placed, or nowhere to put them: the usual arrangement.
+    // No placements keeps the usual arrangement. An impossible layout asks first.
     const usual = [...arrange(items, W, H).values()];
-    assert.deepEqual([...arrange(items, W, H, () => []).values()], usual);
-    assert.deepEqual([...arrange(items, W, H, () => [{ x: 0, y: 0, w: W, h: H }]).values()], usual);
+    assert.deepEqual([...wrap(items, W, H, [])!.values()], usual);
+    assert.equal(wrap(items, W, H, [{ x: 0, y: 0, w: W, h: H }]), undefined);
   }
 });
 
-test('a crowded Arrange keeps the buddy placed last', () => {
-  const [W, H] = [1325, 600];
-  const items = (['announcement', 'timer', 'metronome', 'whiteboard'] as Kind[]).map((kind) => place([], kind, W, H));
-  const pets = [[0.42, 0.76], [0.85, 0.36], [0.2, 0.8], [0.7, 0.8]].map(([x, y]) => homeRect({ x: x!, y: y! }, W, H));
-  const boxes = [...arrange(items, W, H, () => pets).values()].map((b) => ({ x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H }));
-  assert(!boxes.some((b) => intersects(b, pets[0]!, 5)));
-  assert(pets.some((p) => boxes.some((b) => intersects(b, p, 5))), 'there is not room for all four');
+test('the walkthrough board asks before displacing anyone, then fits a smaller selection', () => {
+  const [W, H] = [1325, 500];
+  const kinds: Kind[] = ['tuner', 'classroom', 'picker', 'metronome', 'whiteboard', 'announcement', 'timer', 'qr'];
+  const items = kinds.map(kind => place([], kind, W, H));
+  const pets = [0.68, 0.8, 0.69, 0.81, 0.7].map((y, i) => homeRect({ x: 0.09 + i * 0.204, y }, W, H));
+  assert.equal(wrap(items, W, H, pets), undefined);
+  const result = wrap(items.slice(0, 4), W, H, pets)!;
+  assert.equal(result.size, 4);
+  for (const [item, box] of result) assert(!pets.some(p => intersects(p, fit({ ...item, box }, W, H), 5)));
 });
 
 test('a short instruction leaves more height for the staff than long instructions', () => {

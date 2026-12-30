@@ -183,7 +183,11 @@ async function start() {
   const starter = btn('Choose a starter', workspace.create);
   starter.style.pointerEvents = 'auto';
   hint.append(starter);
-  let friends = cast(layer, board, changed);
+  function buddyChanged() {
+    space.forgetArrange();
+    changed();
+  }
+  let friends = cast(layer, board, buddyChanged);
   const awake = keepAwake(() => !!document.fullscreenElement || main.classList.contains('in-yard'));
   let inYard = false;
   const space = windows(area, board, audio, changed, (rects, hidden, enlarged) => {
@@ -225,7 +229,7 @@ async function start() {
     friends.clear();
     delete board.spots;
     Object.assign(board, next);
-    friends = cast(layer, board, changed);
+    friends = cast(layer, board, buddyChanged);
     space.reload();
     updateLock();
   }

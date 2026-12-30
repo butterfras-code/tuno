@@ -40,10 +40,13 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
     layer.replaceChildren();
   }
   /** `scale` is their size beside the usual one. */
-  function settle(rects: Rect[], hide: boolean, scale = 1) {
+  const active = () => available.filter(id => board.cast.includes(id) && !home(id)?.hidden);
+  function settle(rects: Rect[], hide: boolean, scale = 1): void {
     occupied = rects;
     hidden = hide;
     size = scale;
+    const ids = active();
+    if (ids.length !== visitors.size || ids.some(id => !visitors.has(id))) return show();
     const { clientWidth: W, clientHeight: H } = layer.parentElement!;
     letGo?.();
     spots.clear();
@@ -100,7 +103,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
   }
   function show() {
     clear();
-    for (const id of available.filter((id) => board.cast.includes(id))) {
+    for (const id of active()) {
       const pet = actor(id);
       // Buddies who live a quiet minute between visits also finish their own catch.
       const performs = () => pet.performs('minute');
@@ -369,9 +372,10 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         check = el('input'),
         img = el('img');
       check.type = 'checkbox';
-      check.checked = board.cast.includes(id);
+      check.checked = active().includes(id);
       check.onchange = () => {
-        board.cast = check.checked ? [...board.cast, id] : board.cast.filter((v) => v !== id);
+        if (check.checked && home(id)?.hidden) delete home(id)!.hidden;
+        else board.cast = check.checked ? [...board.cast, id] : board.cast.filter((v) => v !== id);
         // A buddy who comes back later chooses for themselves again.
         if (!check.checked && board.spots) {
           delete board.spots[id];

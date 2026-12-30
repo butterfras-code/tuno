@@ -1,0 +1,100 @@
+import { companionNames } from '../shared/brand/names.ts';
+import { portrait } from '../official/shared/ui/buddies.ts';
+import { friends } from './faces.ts';
+import { arrange, wrap } from './geometry.ts';
+import { homeRect } from './yard.ts';
+import { isClock, tools, type Board, type Item, type Rect } from './model.ts';
+import { btn, dialog, el, icon, row, toggle } from './ui.ts';
+
+export type Arrangement = Pick<Board, 'cast' | 'spots'> & { boxes: Map<Item, Rect> };
+
+/** Preview only. Hiding a tool can stop live music, so nothing changes until Apply. */
+export function arrangeBoard(area: HTMLElement, board: Board, apply: (result: Arrangement) => void) {
+  const items = board.items.filter(i => !i.hidden);
+  const cast = friends.filter(id => board.cast.includes(id) && !board.spots?.[id]?.hidden);
+  const kept = new Set(items), buddies = new Set(cast);
+  const W = area.offsetWidth, H = area.clientHeight;
+  if (!cast.some(id => board.spots?.[id])) {
+    apply({ boxes: arrange(items, W, H), cast: board.cast, spots: board.spots });
+    return;
+  }
+  function trial(move = false): Arrangement | undefined {
+    const spots = structuredClone(board.spots!);
+    const selected = board.cast.filter(id => {
+      if (!cast.includes(id) || buddies.has(id)) return true;
+      if (!spots[id]) return false;
+      spots[id].hidden = true;
+      return true;
+    });
+    // Try the bottom edge first. On phones share the top and bottom edges.
+    const ids = [...buddies];
+    if (move) {
+      const widths = ids.map(id => homeRect(spots[id] ?? { x: 0, y: 0 }, W, H).w);
+      const split = widths.reduce((n, w) => n + w + 5, 5) > W ? Math.ceil(ids.length / 2) : ids.length;
+      for (const start of [0, split]) {
+        const row = widths.slice(start, start + split);
+        const gap = (W - row.reduce((n, w) => n + w, 0)) / (row.length + 1);
+        if (gap < 5) return;
+        let x = gap;
+        row.forEach((w, i) => {
+          const id = ids[start + i]!;
+          spots[id] = { ...spots[id], x: (x + w / 2) / W, y: start ? w / 2 / H : 1 - w / 2 / H };
+          x += w + gap;
+        });
+      }
+    }
+    const clear = ids.flatMap(id => spots[id] ? [homeRect(spots[id], W, H)] : []);
+    const boxes = wrap([...kept], W, H, clear);
+    if (boxes) return { boxes, spots, cast: selected };
+  }
+  const result = trial();
+  if (result) return apply(result);
+
+  const choices = el('div', 'keep-list'), status = el('strong');
+  status.role = 'status';
+  const cancel = btn('Cancel', () => d.close());
+  const go = btn('Arrange', () => commit(false));
+  const move = btn('Rearrange the buddies', () => commit(true));
+  function commit(relocate: boolean) {
+    if (area.offsetWidth !== W || area.clientHeight !== H) {
+      d.close();
+      arrangeBoard(area, board, apply);
+      return;
+    }
+    const result = trial(relocate);
+    if (!result) return;
+    d.close();
+    apply(result);
+  }
+  function update() {
+    go.disabled = !trial();
+    move.hidden = !go.disabled || !buddies.size || !trial(true);
+    status.textContent = go.disabled ? 'Turn off a few to make room.' : 'That fits!';
+  }
+  function choice<T>(set: Set<T>, key: T, label: string, image: Element) {
+    const option = toggle(label, true, on => {
+      if (on) set.add(key);
+      else set.delete(key);
+      update();
+    });
+    option.firstElementChild!.after(image);
+    choices.append(option);
+  }
+  for (const item of items) {
+    const k = item.data.kind;
+    const copies = items.filter(other => other.data.kind === k);
+    const suffix = copies.length > 1 ? ' ' + (copies.indexOf(item) + 1) : '';
+    choice(kept, item, (isClock(item) ? 'Clock & alarm' : tools[k].name) + suffix, icon(isClock(item) ? 'clock' : k));
+  }
+  for (const id of cast) {
+    const img = el('img');
+    img.src = portrait(id, true);
+    img.alt = '';
+    choice(buddies, id, companionNames[id], img);
+  }
+  const d = dialog('That’s a little busy. Choose what to keep.',
+    el('p', '', 'Hidden tools keep their contents. Hiding a timer, metronome or mic stops it.'),
+    choices, status, move, row(cancel, go));
+  d.classList.add('busy-board');
+  update();
+}
