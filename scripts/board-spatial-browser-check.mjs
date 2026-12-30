@@ -1,3 +1,4 @@
+import { tools } from '../src/board/model.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
@@ -330,7 +331,7 @@ try {
       await click(p, 'Arrange');
       for (const id of ['Trooper', 'Daisy', 'Uno', 'Percy'])
         await busy.getByRole('checkbox', { name: id, exact: true }).uncheck();
-      await busy.getByText('That fits!').waitFor();
+      await busy.getByText(/That fits!/).waitFor();
       await button(busy, 'Arrange').click();
       assert.equal(await p.locator('.widget:visible').count(), 4);
       await click(p, 'Undo Arrange');
@@ -352,6 +353,65 @@ try {
       await p.setViewportSize({ width: 1366, height: 768 });
       await p.waitForTimeout(300);
       near(await middle('Trooper'), phone, 'home after a visit to a small screen');
+    });
+  if (!community)
+    await scenario('overview', async (p) => {
+      const cast = ['Daisy', 'Trooper', 'Uno', 'Percy', 'Ollie'];
+      const spots = Object.fromEntries(cast.map((id, i) => [id, { x: 0.09 + i * 0.204, y: 0.68 + (i % 2) * 0.12 }]));
+      const kinds = ['tuner', 'classroom', 'picker', 'metronome', 'announcement', 'timer', 'qr', 'whiteboard'];
+      const items = kinds.map((k, i) => ({
+        data: tools[k].initial(),
+        box: { x: (i % 4) / 4, y: Math.floor(i / 4) / 2, w: 0.24, h: 0.47 },
+      }));
+      const board = { version: 1, locked: false, cast, spots, items };
+      await click(p, 'Board menu');
+      await p.locator('input[type=file]').setInputFiles({
+        name: 'Period 1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(board)),
+      });
+      await click(p, 'Import board');
+      await p.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = async () => {
+          const ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+          const source = ac.createOscillator();
+          source.connect(dest);
+          source.start();
+          await ac.resume();
+          window.testTrack = dest.stream.getAudioTracks()[0];
+          return dest.stream;
+        };
+      });
+      await click(p, 'Start mic');
+      await button(p, 'Stop mic').waitFor();
+      await button(widget(p, 'timer'), 'Start').click();
+      await button(widget(p, 'metronome'), 'Start').click();
+      for (const [width, height] of [[1366, 626], [390, 844], [400, 650]]) {
+        await p.setViewportSize({ width, height });
+        await p.waitForTimeout(350);
+        const before = await geometry(p);
+        await click(p, 'Arrange');
+        const dialog = p.locator('.busy-board');
+        await dialog.getByRole('checkbox', { name: 'Trooper' }).uncheck();
+        await dialog.getByRole('checkbox', { name: 'Metronome' }).uncheck();
+        await button(dialog, 'Keep everything').click();
+        await p.waitForTimeout(350);
+        const bounds = await p.locator('.board-area').boundingBox();
+        const rects = await p.locator('.widget:visible,.pet:visible').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+        assert.equal(rects.length, items.length + cast.length);
+        for (const [i, r] of rects.entries()) {
+          assert(r.x >= bounds.x - 1 && r.y >= bounds.y - 1 && r.right <= bounds.x + bounds.width + 1 && r.bottom <= bounds.y + bounds.height + 1);
+          assert(!rects.slice(i + 1).some(b => b.x < r.right && b.right > r.x && b.y < r.bottom && b.bottom > r.y));
+        }
+        assert.equal(await p.evaluate(() => window.testTrack.readyState), 'live');
+        assert.match(await widget(p, 'timer').textContent(), /Pause/);
+        assert.match(await widget(p, 'metronome').textContent(), /Stop/);
+        if (width < 500) {
+          await button(p, 'Enlarge Whiteboard').tap();
+          await click(p, 'Restore size');
+        }
+        await click(p, 'Undo Arrange');
+        await p.waitForTimeout(200);
+        assert.deepEqual(await geometry(p), before);
+      }
     });
   await scenario('alignment', async (p) => {
     await three(p);
