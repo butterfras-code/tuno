@@ -1,3 +1,5 @@
+import { sardine } from '../ollie/sardine.ts';
+import { biscuits, whip } from '../ollie/beat.js';
 // The Classic buddies in motion. Each figure beside this file has two halves: `channels(t)` is where every joint is at
 // second t of that buddy's 14-second film, and `figure(channels)` draws it. This file chooses which part of the film a
 // screen sees, blends out of whatever was happening before, and adds the treat, the music and the pointer.
@@ -13,10 +15,6 @@ const NOTHING = [0, 0, 0, 0];
 const BONE =
   '<path fill="#ec9945" stroke="#542519" stroke-width="3" d="M-33-7C-44-24-60-7-49 0C-60 13-42 23-33 7H33C44 24 60 8 49 0C60-12 42-23 33-7Z"/>' +
   '<path fill="none" stroke="#ffe29b" stroke-width="3" d="M-33-3H31M-46-8l3-1"/>';
-const FISH =
-  '<path fill="#78a9b8" stroke="#2b4650" stroke-width="3" d="M-48 0C-32-20 0-24 26-4L48-19Q43 0 49 18L26 5C0 23-32 19-48 0Z"/>' +
-  '<path fill="none" stroke="#c4e0e2" stroke-width="3" d="M-28-7Q-8-16 10-7"/><path fill="none" stroke="#2b4650" stroke-width="3" d="M-20-12Q-13 0-20 11"/><circle cx="-33" cy="-3" r="3" fill="#2b4650"/>';
-
 /** @param {{channels:(t:number)=>object, figure:(c:object)=>string, headPlace:(c:object)=>number[], LIPS:number[], NECK:number[]}} art */
 export function classic(id, art) {
   const name = id.toLowerCase();
@@ -148,7 +146,7 @@ export function classic(id, art) {
   }
 
   // ---- the drawing
-  const treat = id === 'Ollie' ? FISH : BONE;
+  const treat = id === 'Ollie' ? sardine : BONE;
   const slot = new RegExp(`(<g id="${name}-treat"[^>]*)>`);
   function draw(pose, { drawing, frame, cushion = '', extra = '' }) {
     const { blink, treat: held } = pose,
@@ -194,20 +192,28 @@ export function classic(id, art) {
     const f = ((fraction % 1) + 1) % 1,
       wagging = playing && mode !== 'edges',
       nod = playing && !still ? Math.exp(-f * 5) * Math.sin(Math.min(1, f * 3) * Math.PI) : 0;
+    const kneading = id === 'Ollie' && wagging && mode === 'sides' && !still;
+    const paws = kneading ? biscuits(index, f) : null;
+    const flick = id === 'Ollie' && !still && wagging && mode === 'bounce' ? whip(f) : null;
+    const bump = id === 'Ollie' && wagging && !still ? accent : 0;
     // The tail is the beat. Sides arrives at a side on each one. Bounce stays on the right and comes down on the floor.
     const sweep = !wagging ? 0 : mode === 'sides' ? Math.cos(Math.PI * ((((index % 2) + 2) % 2) + f)) : 1,
       raise = wagging && mode === 'bounce' ? ((1 - Math.cos(2 * Math.PI * f)) / 2) ** 0.8 : 0,
       beating = wagging ? 1 : 0;
     return draw(
       set({ ...seat, blink }, {
-        sweep,
-        raise,
-        beating,
-        lift: 2 * nod + 7 * tap + accent,
-        tilt: -2 * look,
+        sweep: paws ? 0 : sweep,
+        raise: flick?.lift ?? raise,
+        beating: paws ? 0 : beating,
+        lagTip: flick?.lag ?? 0,
+        left: paws?.left ?? 0,
+        right: paws?.right ?? 0,
+        bump,
+        lift: 2 * nod + 7 * tap + accent + 11 * bump,
+        tilt: -2 * look - 5 * bump,
         lookX: -look,
         lookY: (dial / 60) * look,
-        glad: 0.5 * accent + 0.35 * tap,
+        glad: kneading ? 1 : 0.5 * accent + 0.35 * tap,
       }),
       { drawing: 'classic-beat', frame: '-35 -26 368 368' },
     );

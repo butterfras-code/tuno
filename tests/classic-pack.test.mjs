@@ -51,7 +51,7 @@ for (const [id, { companion: buddy, beat, guard }] of Object.entries(pack)) {
       assert.deepEqual(frame(mode, 2, 0), floor);
     }
   });
-  else test(`${id} shows the beat with the tail alone`, () => {
+  else test(`${id} keeps the tail cue with reduced motion`, () => {
     const tail = (mode, index, fraction) => beat({ playing: true, still: true, mode, index, fraction }).split(`id="${id.toLowerCase()}-tail"`)[1].split(/id="[a-z]+-far-hind-leg"/)[0];
     const floor = tail('bounce', 0, 0);
     assert.equal(tail('sides', 0, 0), floor, 'both ways of beating share the floor on the right');

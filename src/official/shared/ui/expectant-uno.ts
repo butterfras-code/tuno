@@ -1,3 +1,4 @@
+import { sardine } from './ollie/sardine.ts';
 import { getBuddy, isPair, subscribeBuddy, type Buddy } from '../../../shared/theme/buddy.ts';
 import { squirrelPortrait } from './squirrel-performer.ts';
 import { portrait } from './buddies.ts';
@@ -46,9 +47,7 @@ function pack(stage:HTMLElement,prefix:string,reduced:MediaQueryList){
  const head=part('head');
  head.insertAdjacentHTML('beforeend',`<g class="treat">
  <g transform="translate(649 577) rotate(16)">
- <path fill="#ec9945" stroke="#542519" stroke-width="3" d="M-33-7C-44-24-60-7-49 0C-60 13-42 23-33 7H33C44 24 60 8 49 0C60-12 42-23 33-7Z"/>
- <path stroke="#ffe29b" stroke-width="3" d="M-33-3H31M-46-8l3-1"/>
- <path stroke="#a85a30" stroke-width="4" d="M-16 3h0M0 3h0M16 3h0"/>
+ ${sardine}
  </g></g>`);
  head.insertAdjacentHTML('beforeend',`<g class="grin">
  <path fill="#3e1d21" stroke="#170f12" stroke-width="2.5" d="M640 571Q650 564 663 580Q686 594 707 585Q702 604 677 603Q652 599 640 571Z"/>

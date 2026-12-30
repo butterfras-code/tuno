@@ -2,7 +2,7 @@
 // (outlines.js) and travels point by point to the tiger's, so nothing ever fades from one picture to the other.
 import {clamp,curve,hex,ink as line,mix,trace} from '../daisy/ink.js';
 import {alert} from './outlines.js';
-import {CREAM,DEEP,TEAL} from './collar.js';
+import {BLUE,bow} from './collar.js';
 const K='#43251f',D=Math.PI/180,N=96,f=v=>Math.round(v*100)/100,f1=v=>Math.round(v*10)/10;
 let serial=0;
 const clip=(d,art)=>{const id='ollie-tiger-c'+serial++;return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${art}</g>`;};
@@ -65,8 +65,10 @@ function beast(cat,{u,o=0,lid=0,tilt=0,lift=0,wag=0,puff=0,}){
  const edge=(d,wd=sw)=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${f(wd)}"/>`,P=(d,fill,op=1)=>`<path d="${d}" fill="${fill}" opacity="${f(op)}"/>`,S=(p,fill,op=1)=>P(curve(p),fill,op);
  const fadeEdge=(p,y0,y1)=>line([...p,p[0]],[...p,p[0]].map(([,y])=>Math.max(.05,sw*clamp((y-y0)/(y1-y0)))),K,true);
  const T={cream:'#f3d9ae',shade:'#b9601f',lit:'#f6b25c'};
- const grad=(id,x1,y1,x2,y2,A,B)=>`<linearGradient id="ollie-tiger-${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${A.map((a,i)=>`<stop offset="${[0,.45,1][i]}" stop-color="${c(a,B[i])}"/>`).join('')}</linearGradient>`;
- const TG=['#f3a548','#e58a35','#c96a24'],defs=grad('Body',150,210,380,420,['#cd9560','#b98053','#82544a'],TG)+grad('Leg',170,280,250,330,['#dca366','#c08a58','#a9744b'],TG)+grad('Far',120,300,190,330,['#d29a60','#b98152','#a06a45'],['#e8923a','#d97d2d','#b9601f'])+grad('Face',96,70,mix(262,320,v),mix(190,220,v),['#dca766','#bd8556','#87584a'],TG)+grad('Tail',220,430,430,430,['#a8734c','#97603f','#7c472f'],['#e58a35','#e58a35','#e0832f']);
+ // Match the flat coat through the handoff into the daydream.
+ const paint=(id,from,to)=>`<linearGradient id="ollie-tiger-${id}"><stop stop-color="${c(from,to)}"/></linearGradient>`;
+ const defs=['Body','Leg','Face'].map(id=>paint(id,'#ce905a','#e58a35')).join('')+
+   paint('Far','#ba7848','#d97d2d')+paint('Tail','#c3834d','#e58a35');
  // --- tail: lies round his feet, sweeps out along the floor, ends up behind the tiger
  const k0=[[332,384,16],[388,396,18],[398,434,19],[326,440,21],[214,437,18]],k1=[[352,404,18],[424,424,19],[448,452,19],[424,474,18],[366,478,16]],k2=[[372,424,21],[440,440,20],[500,420,18],[516,366,17],[486,322,16]];
  const tk=k0.map((p,i)=>p.map((z,j)=>{const m=k1[i][j],e=k2[i][j];const t=u;return (1-t)*(1-2*t)*z+4*t*(1-t)*m+t*(2*t-1)*e;})).map(([x,y,r],i)=>[x+wag*i*2.2*v,y-Math.abs(wag)*i*.6*v,r]);
@@ -99,10 +101,9 @@ function beast(cat,{u,o=0,lid=0,tilt=0,lift=0,wag=0,puff=0,}){
  const sh=poly(smooth(pt([[178,262],[182,240],[204,226],[246,224],[272,238],[270,268],[200,276]],[[180,252],[186,220],[226,214],[272,226],[280,268],[262,300],[200,300]])));
  const shoulder=P(sh,`url(#ollie-tiger-Body)`)+ink([[242,288],[222,280],[204,288]],[[278,236],[274,268],[250,300]],[7,7,1],[15,12,1],blk)+ink([[262,226],[246,240],[222,254]],[[252,214],[244,240],[224,262]],[4,8,1],[14,12,1],blk);
  // --- his collar, let out as far as it goes
- const disc=(x,y,r,q)=>Array.from({length:24},(_,i)=>[x+r*Math.sin(i*Math.PI/12),y-q*Math.cos(i*Math.PI/12)]);
- const band=poly(go('collar',()=>pathOf(cat,'Chest-Collar-band'),()=>smooth([[102,232],[130,282],[186,298],[242,272],[292,204],[308,220],[260,298],[190,327],[118,311],[92,256]])));
- const tagD=poly(go('tag',()=>pathOf(cat,'Chest-Collar-tag'),()=>disc(180,346,25,25))),letter=poly(go('letter',()=>pathOf(cat,'Chest-Collar-letter'),()=>disc(180,346,9,13)));
- const collar=P(band,TEAL)+edge(band)+P(tagD,CREAM)+edge(tagD)+`<path d="${letter}" fill="none" stroke="${DEEP}" stroke-width="${f(w(4.2,6))}"/>`;
+ const band=poly(go('collar',()=>pathOf(cat,'Chest-Collar-band'),()=>smooth([[102,232],[130,282],[186,298],[242,272],[292,204],[303,215],[254,289],[189,317],[122,301],[95,248]])));
+ const collar=P(band,BLUE)+edge(band)+bow(f(w(171,180)),f(w(242,318)),w(1.02,1.4));
+
  // --- head
  const Mf=matOf(cat,'Head-Far-ear'),Mn=matOf(cat,'Head-Near-ear');
  const ear=(n,M,...e)=>{const s=poly(go(n+'s',()=>ap(M,pathOf(cat,`Head-${n}-ear-Shell`)),()=>smooth(earPts(...e,SHELL)))),l=poly(go(n+'l',()=>ap(M,pathOf(cat,`Head-${n}-ear-Lining`)),()=>smooth(earPts(...e,LIN))));return P(s,c('#a87049','#2f1a17'))+P(l,c('#eba586','#fff3dc'))+S(earPts(...e,PINK),'#d79a7e',v)+edge(s);};
@@ -114,8 +115,8 @@ function beast(cat,{u,o=0,lid=0,tilt=0,lift=0,wag=0,puff=0,}){
   +`<g opacity="${f(v*100)/100}">`+S(pt([[84,170],[102,178],[116,196],[124,210],[96,204]],[[56,170],[96,176],[108,214],[98,270],[50,260]]),white)+S(pt([[236,180],[206,178],[186,190],[176,206],[210,206],[240,190]],[[334,176],[284,170],[250,190],[238,262],[290,280],[340,230]]),white)+S([[66,226],[92,192],[130,184],[210,188],[256,184],[312,230],[300,290],[80,290]],white)+S([[340,196],[306,196],[280,230],[262,280],[300,280],[340,240]],T.cream)+'</g>'
   +S(pt([[98,112],[106,104],[120,104],[128,112],[116,110],[102,118]],[[92,104],[108,74],[138,84],[142,98],[118,102],[98,118]]),white,v)+S(pt([[168,106],[180,100],[196,100],[206,110],[192,106],[176,110]],[[196,92],[214,76],[242,78],[256,96],[238,98],[206,98]]),white,v)
   +S([[136,60],[160,40],[200,40],[176,60],[166,120],[150,120]],T.lit,v)
-  +S(pt([[126,93],[125,91],[140,98],[150,109],[154,92],[162,77],[163,92],[172,103],[178,90],[190,79],[181,94],[177,115],[168,104],[159,98],[154,110],[152,124],[140,103]],[[120,72],[124,50],[136,62],[150,84],[158,56],[164,30],[172,56],[180,84],[198,60],[214,46],[208,74],[186,102],[176,96],[166,80],[156,98],[146,102],[128,90]]),c('#54301f','#2f1a17'))
-  +fs([[118,86],[124,90],[130,96]],[[100,72],[108,84],[112,98]],[4,4,1],[8,8,1])+fs([[138,82],[140,90],[143,98]],[[142,34],[146,44],[148,56]],[6,5,1],[8,7,1])+fs([[174,72],[173,80],[169,90]],[[186,32],[186,44],[182,58]],[6,5,1],[8,7,1])+fs([[190,76],[190,82],[184,92]],[[226,42],[236,56],[238,72]],[5,5,1],[10,9,1])+fs([[214,86],[214,92],[210,98]],[[258,50],[262,68],[256,86]],[0,0,0],[10,9,1])
+  +P(poly(go('forehead',()=>pathOf(cat,'Head-Skull-M'),()=>smooth([[116,94],[130,66],[142,38],[158,56],[166,68],[178,48],[192,34],[204,64],[219,88],[202,80],[188,60],[176,78],[166,100],[154,80],[144,64],[132,82]]))),c('#54301f','#2f1a17'))
+  +fs([[118,86],[124,90],[130,96]],[[100,72],[108,84],[112,98]],[4,4,1],[8,8,1])+fs([[214,86],[214,92],[210,98]],[[258,50],[262,68],[256,86]],[0,0,0],[10,9,1])
   +fs([[252,106],[232,104],[212,122]],[[300,118],[276,120],[256,134]],[13,10,1],[14,11,1])+fs([[256,134],[232,132],[212,150]],[[312,150],[284,150],[262,164]],[12,10,1],[14,11,1])+fs([[250,162],[228,160],[208,170]],[[318,184],[292,186],[272,202]],[9,8,1],[12,10,1])+fs([[236,92],[226,94],[218,100]],[[284,80],[264,88],[256,104]],[0,0,0],[12,9,1])
   +fs([[86,146],[98,154],[106,160]],[[82,130],[96,138],[104,150]],[7,6,1],[11,8,1])+fs([[92,164],[102,170],[112,174]],[[70,172],[88,176],[98,190]],[6,5,1],[11,8,1])+fs([[98,112],[108,106],[120,110]],[[98,86],[106,94],[104,106]],[2,4,1],[9,7,1]);
  const y190=(p,k)=>sy(p,k,190);
