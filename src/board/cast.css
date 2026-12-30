@@ -16,9 +16,8 @@
   -webkit-touch-callout: none;
   filter: drop-shadow(0 5px 4px #170e0b30);
 }
-.pet.carried {
+.visitor.holding .pet {
   z-index: 1;
-  cursor: grabbing;
 }
 .pet .uno {
   width: 100%;

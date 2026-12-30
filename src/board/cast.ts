@@ -151,10 +151,12 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         busy = false;
       }
       function position(r: Rect) {
-        const bottom = Math.min(layer.parentElement!.clientHeight - 44, r.y + r.h - 32);
+        const { clientWidth: W, clientHeight: H } = layer.parentElement!;
+        // Leave the center available for another tap, even on the smallest footprint.
+        const bottom = r.w < 90 && r.y + r.h + 30 > H ? r.y - 30 : Math.min(H - 44, r.y + r.h - Math.min(32, r.w * 0.22));
         move.style.top = resize.style.top = bottom + 'px';
-        move.style.left = Math.max(0, r.x - 12) + 'px';
-        resize.style.left = Math.min(layer.parentElement!.clientWidth - 44, Math.max(r.x + r.w - 32, parseFloat(move.style.left) + 44)) + 'px';
+        move.style.left = clamp(r.x - 12, 0, W - 88) + 'px';
+        resize.style.left = Math.min(W - 44, Math.max(r.x + r.w - 32, parseFloat(move.style.left) + 44)) + 'px';
         Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
       }
       function visit() {
@@ -244,7 +246,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
         handled = true;
         if (reduce.matches || !pet.performs('petting')) return;
         // A rub can interrupt a catch. A second quick tap still lets the catch finish.
-        pause();
+        awake();
         pet.touch(held.from, true);
       }
       function drag(e: PointerEvent, save = false) {
@@ -258,7 +260,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void) {
             clearTimeout(held.timer);
             lean();
           }
-          if (handled) pet.touch(e);
+          if (handled && !reduce.matches) pet.touch(e);
           return;
         }
         if (board.locked || (!handled && Math.hypot(dx, dy) < 2)) return;
