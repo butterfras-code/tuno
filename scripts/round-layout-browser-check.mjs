@@ -15,12 +15,17 @@ const layouts = [
   ['trumpet-bb', 'trumpet-bb', ['j', 'k', 'l']],
   ['horn-f', 'horn-f', ['q', 'w', 'e', 'v'], 4, 'left'],
   ['horn-f', 'horn-f', ['q', 'w', 'e', 'v'], 4, 'right'],
+  ['trumpet-bb', 'trumpet-bb', ['j', 'k', 'l'], 3, 'left'],
   ['trombone', 'trombone', ['7']],
   ['violin', 'violin', ['a', 'j']],
   ['keyboards', 'piano', ['s']],
   ['clarinet-bb', 'names', null],
 ];
 const jobs = sizes.flatMap(size => layouts.flatMap(layout => ['Normal', 'Auto Every'].map(pace => ({ size, layout, pace }))));
+// ROUND_SHARD=2/4 runs the second of four equal parts, so that parts can run side by side.
+const [shard, shards] = (process.env.ROUND_SHARD ?? '1/1').split('/').map(Number);
+jobs.splice(0, jobs.length, ...jobs.filter((_, index) => index % shards === shard - 1));
+assert.ok(jobs.length, 'ROUND_SHARD names no round');
 const problems = [];
 
 async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
@@ -50,17 +55,34 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
   const place = page.locator('dialog.slide-place[open]');
   await page.waitForTimeout(400);
   if (await place.count()) { await place.getByRole('button', { name: 'Use default', exact: true }).click(); await place.waitFor({ state: 'hidden' }); await page.waitForTimeout(300); }
-  const places = () => actions.locator('button:visible').evaluateAll(nodes => nodes.map(node => {
-    const box = node.getBoundingClientRect(); return node.textContent + ' ' + Math.round(box.x) + ',' + Math.round(box.y);
+  const places = () => page.locator('.practice-play > .control-row button:visible, .interaction-selector button:visible, .staff-panel').evaluateAll(nodes => nodes.map(node => {
+    const box = node.getBoundingClientRect(); return (node.matches('.staff-panel') ? 'music ' + Math.round(box.height) : node.textContent) + ' ' + Math.round(box.x) + ',' + Math.round(box.y);
   }).join(' | '));
   // Every way to answer stays in reach: beside the round, or behind Tools where there is no room.
-  if (!await page.locator('.interaction-selector button:visible').count()) {
+  // An upright phone always has room under the music while the hand rests at the side.
+  const ways = page.locator('.interaction-selector'), upright = size.width < 440 && size.height > size.width;
+  if (!await ways.locator('button:visible').count()) {
+    if (edge && upright) problems.push(`${where}: the ways to answer are hidden`);
     const tools = page.locator('.stand-tools');
     await tools.click();
     for (const way of ['Note Names', 'Solfège', 'Mic'])
       if (!await page.locator('.interaction-selector:visible').getByRole('button', { name: way, exact: true }).count()) problems.push(`${where}: ${way} is out of reach`);
     await tools.click();
     await page.locator('.practice-play-header h2').evaluate(node => node.focus());
+  } else if (edge && upright) {
+    const [found, music] = await Promise.all([ways.evaluate(node => {
+      const range = document.createRange(), all = [...node.querySelectorAll('button')].filter(button => button.checkVisibility());
+      // A word on two lines has more than one box.
+      const broken = all.flatMap(button => [...button.childNodes].filter(child => child.nodeType === 3).flatMap(text => [...text.data.matchAll(/[^\s–-]+/g)].filter(word => {
+        range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length);
+        return new Set([...range.getClientRects()].map(box => Math.round(box.top))).size > 1;
+      }).map(word => word[0])));
+      const spilled = all.filter(button => button.scrollWidth > button.clientWidth + 1 || button.offsetHeight < 44).map(button => button.textContent);
+      return { count: all.length, top: node.getBoundingClientRect().top, broken, spilled };
+    }), page.locator('.staff-panel').boundingBox()]);
+    if (found.count !== 4 || found.top < music.y + music.height - 1) problems.push(`${where}: ${found.count} ways to answer, from ${found.top}, are not under the music`);
+    if (found.broken.length || found.spilled.length) problems.push(`${where}: names of the ways to answer break, ${[...found.broken, ...found.spilled]}`);
+    if (music.height < 118) problems.push(`${where}: the music is only ${music.height} high`);
   }
   // The count-in gives way to the beats without moving anything beside them.
   const heading = () => page.locator('.practice-play-header').evaluate(header => [...header.querySelectorAll('h2, .practice-beats, .practice-beats b, button')].filter(node => node.getClientRects().length).map(node => {
