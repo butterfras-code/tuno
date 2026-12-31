@@ -57,7 +57,8 @@ try {
         const create = proto.createBufferSource;
         proto.createBufferSource = function () {
           const source = create.call(this);
-          source.connect(this.loop);
+          // Listen plays stored sounds too, before any microphone is open.
+          if (this.loop) source.connect(this.loop);
           return source;
         };
       });
