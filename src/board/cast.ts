@@ -211,9 +211,9 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
-        // Even at the top right, use a little of the board gutter to leave the face clear.
+        // Keep the full target inside the width of the board, clear of the resize handle.
         const corner = r.w < 90 ? 18 : 12;
-        dismiss.style.left = Math.min(W - 36, r.x + r.w + corner - 44) + 'px';
+        dismiss.style.left = Math.min(W - 44, r.x + r.w + corner - 44) + 'px';
         dismiss.style.top = clamp(r.y - corner, -6, bottom - 44) + 'px';
         dismiss.classList.toggle('small', r.w < 90);
         Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
