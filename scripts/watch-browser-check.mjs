@@ -957,7 +957,7 @@ const sections = {
 const parts = {
   'note-names': ['first-answer', '.shell-area, .practice-play :is(.staff, .answer)'],
   'piano-challenge': ['first-answer', '.practice-play :is(.staff, .piano-key)'],
-  'chromatic-tug': ['colored', '.tug-inline :is(.tug-yard, .tug-stats, .tug-marks, button)'],
+  'chromatic-tug': ['colored', '.tug-inline :is(.tug-yard, .tug-top, .tug-marks, button)'],
   // Watch rests three fingertips on the valves, so those look different on purpose.
   'trumpet-warm-up': ['two-valves', '.warm-up :is(.staff, .warm-up-note)'],
   'mutt-merge': ['won', '.dw-board, .dw-cell, .dw-feedback, .dw-feedback h2'],

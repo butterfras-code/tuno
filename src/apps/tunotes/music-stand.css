@@ -142,12 +142,19 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .fingering-actions .control { flex: 1 1 0; justify-content: center; text-align: center; white-space: normal; line-height: 1.15; }
     .horn-side { flex: none; width: 24px; }
   }
-  footer.suite-footer, &[data-fold] .interaction-selector { display: none; }
-  &[data-tools] footer.suite-footer, &[data-tools][data-fold] .interaction-selector {
+  /* Two rows of two beside a side hand. A name may take two lines, and never breaks inside a word. */
+  &[data-beside] .interaction-selector {
+    grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: minmax(44px,1fr);
+    .control { overflow-wrap: normal; line-height: 1.15; }
+  }
+  /* On the smallest phones Sound goes under the name of the notes, or the name would take a line for each word. */
+  &[data-beside] .practice-play-header { flex-wrap: wrap; h2 { flex: 1 1 4em; } }
+  footer.suite-footer, &[data-fold]:not([data-beside]) .interaction-selector { display: none; }
+  &[data-tools] footer.suite-footer, &[data-tools][data-fold]:not([data-beside]) .interaction-selector {
     display: grid; position: fixed; left: 50%; top: var(--tools-top); z-index: 30; transform: translateX(-50%);
     background: var(--color-surface); width: min(550px,96vw); padding: 6px; border-radius: 12px; box-shadow: 0 5px 24px #17211140;
   }
-  &[data-tools][data-fold] footer.suite-footer { top: calc(var(--tools-top) + 64px); }
+  &[data-tools][data-fold]:not([data-beside]) footer.suite-footer { top: calc(var(--tools-top) + 64px); }
 }
 @media (orientation:portrait) and (min-width:730px) {
   #home.is-playing.music-stand[data-hand]:not([data-compact]):where(:not([data-string-region][data-short])) .play-stage.practice-view {
@@ -386,6 +393,14 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 #home.music-stand[data-tight]:has(.string-input[data-docked]) .practice-play > .counts {
   min-height: min-content;
   line-height: 1.15;
+}
+
+/* With the beats as well, Sound stands beside the name and the beats, and the score keeps to one line. */
+#home.is-playing.music-stand[data-tight]:has(.string-input[data-docked]) .practice-play:has(.practice-beats:not([hidden],:empty)) {
+  .practice-play-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 5px; }
+  .practice-play-header > * { grid-column: 1; }
+  .practice-play-header > :not(h2,.practice-beats) { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  > .counts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Freeform hands may leave the playable window on any side of the screen. */

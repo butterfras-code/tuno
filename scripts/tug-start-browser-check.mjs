@@ -29,7 +29,7 @@ try {
       if (width < 760 && height > 500) {
         assert.ok(at.y > height/2,where);
         const yard = tug.locator('.tug-yard'); await yard.scrollIntoViewIfNeeded(); const box = await yard.boundingBox();
-        await page.mouse.move(box.x+10,box.y+5); await page.mouse.down();
+        await page.mouse.move(box.x+60,box.y+5); await page.mouse.down(); // Beside the buddy button, on the empty scene.
         await page.waitForFunction(node => getComputedStyle(node).pointerEvents === 'none',await start.elementHandle());
         await page.mouse.up();
         await page.waitForFunction(node => getComputedStyle(node).pointerEvents !== 'none',await start.elementHandle());
@@ -63,21 +63,25 @@ try {
         const start = shown('.multiplayer-start, .tug-layout .start-split')[0], at = start.getBoundingClientRect();
         // The row a sideways phone gives Start ends the screen: nothing beside the button can be seen or touched.
         const row = document.elementFromPoint(at.left-20,at.top+at.height/2)?.classList.contains('tug-layout') && innerHeight <= 500 && matchMedia('(pointer: coarse)').matches;
-        // So a setting is either clear of that row or wholly behind it, never cut, and the first two lines are always clear.
+        // So the whole sentence is always clear of that row, and the notes under it are clear or wholly behind it, never cut.
         // Multi Player lists its players first, so its sentence starts lower. The keyboard walk below covers it.
         const edge = row ? innerHeight-parseFloat(getComputedStyle(document.querySelector('.tug-layout'),'::after').height) : innerHeight;
         const covered = shown('.tug-inline .control, .tug-layout .mode-pill-selector button').filter(node => {
           const b = node.getBoundingClientRect(), line = selector => [...document.querySelectorAll(selector)].some(row => row.contains(node));
           if (start.contains(node)) return false;
-          if (row) return !players && (line('.tug-top, .tug-who') ? b.bottom > edge+1 : line('.tug-phrase') && b.top < edge-6 && b.bottom > edge+6);
-          return (innerHeight <= 500 || line('.tug-who, .tug-phrase')) && b.bottom <= innerHeight && b.left < at.right && b.right > at.left && b.top < at.bottom-1 && b.bottom > at.top+1;
+          if (row) return !players && (line('.tug-sentence') ? b.bottom > edge+1 : line('.tug-top') && b.top < edge-6 && b.bottom > edge+6);
+          return (innerHeight <= 500 || line('.tug-sentence')) && b.bottom <= innerHeight && b.left < at.right && b.right > at.left && b.top < at.bottom-1 && b.bottom > at.top+1;
         }).map(node => node.ariaLabel || node.textContent);
         const fields = shown('.tug-inline :is(.tug-who, .tug-phrase) .control');
         const shared = fields.filter(node => { const a = node.getBoundingClientRect(); return fields.some(other => { const b = other.getBoundingClientRect();
           return other !== node && a.left < b.right-1 && b.left < a.right-1 && a.top < b.bottom-1 && b.top < a.bottom-1; }); }).map(node => node.ariaLabel);
-        return { row, covered, shared, inside:at.top >= 0 && at.bottom <= innerHeight, wide:document.documentElement.scrollWidth > innerWidth+1 };
+        // Coming from another mode, the staff still fills its panel and the buddy button stays in the rope scene.
+        const staff = shown('.tug-inline .tug-score')[0], drawn = staff.querySelector('svg').viewBox.baseVal;
+        const small = drawn.width > Math.max(760,staff.clientWidth*drawn.height/staff.clientHeight*1.2);
+        const stray = shown('.tug-inline .change-buddy').some(node => !node.closest('.tug-yard') || node.offsetWidth < 44);
+        return { row, covered, shared, small, stray, inside:at.top >= 0 && at.bottom <= innerHeight, wide:document.documentElement.scrollWidth > innerWidth+1 };
       },mode === 'Multi Player');
-      assert.deepEqual(found,{row:!!phone && height <= 500 && engine === 'chromium',covered:[],shared:[],inside:true,wide:false},width+'x'+height+' '+mode);
+      assert.deepEqual(found,{row:!!phone && height <= 500 && engine === 'chromium',covered:[],shared:[],small:false,stray:false,inside:true,wide:false},width+'x'+height+' '+mode);
       // By keyboard, every setting stops clear of Start, forward and back.
       const settings = await small.locator('.tug-inline:visible .control:visible').count();
       await small.locator('.tug-presets:visible').focus();

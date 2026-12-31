@@ -212,7 +212,7 @@ The maintainer asked for Daisy to be redrawn from photographs to the standard of
 
 Justin asked for a longer Show & Tail celebration using Percy’s approved pig wrestle and Uno’s existing board catch. Claude moved the v4 scene from the Workshop to the [official runtime](../../src/official/shared/ui/percy-wrestle.js) without changing a drawing or its timing, and wrote the [sequencing](../../src/official/shared/ui/signature.ts). The [community version](../../src/shared/brand/community/signature.ts) rearranges the existing Pip and star shapes. The Celebrate and Super buttons use two new geometric line icons in [the board icon set](../../src/board/ui.ts): a dog treat, and the same treat with six rays. Justin asked for the treat and the step up; Claude drew both paths from scratch. Both editions share them. No new character art, external source or permission. This is the scene’s first use in a student-facing build, so the open questions in the Percy entry above apply to it and publication still needs Justin’s approval.
 
-### Fingering Explorer · 2026-12-29
+### Paw-sition Practice, formerly Fingering Explorer · 2026-12-29
 
 Justin requested an Arcade sandbox for orchestral strings. Codex composed its [badge](../../src/official/shared/ui/arcade-badges.ts) with the existing listening portrait, theme-aware frame and a new code-drawn four-string violin. The [community launcher](../../src/shared/brand/community/launcher.ts) uses a quarter-note symbol. Both use the existing game badge role. No third-party artwork or separate grant was supplied. Existing project terms and uncertainties about the underlying portrait and AI-assisted contributions apply.
 

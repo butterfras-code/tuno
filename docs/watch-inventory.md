@@ -62,8 +62,8 @@ Nothing here is started or promised. The last column says what each one is waiti
 | Uno Says | tuNotes | Listen, remember and play it back. | Depends on hearing. Needs a picture that explains it in silence. |
 | Yard Sweeper | tuNotes | Clear the yard one rhythm at a time. | Uses the notes frame. Can begin under way, as Yard Guard does. |
 | Zoomies | tuNotes | The new game, in the middle of a run. | Waits for the game itself to be merged. |
-| Two ways to play it | Fingering Explorer | One note, two fingerings, and why a player would choose each. | Uses the notes frame. |
-| Across the strings | Fingering Explorer | The same hand shape on the next string, then let it ring. | Uses the notes frame. |
+| Two ways to play it | Paw-sition Practice | One note, two fingerings, and why a player would choose each. | Uses the notes frame. |
+| Across the strings | Paw-sition Practice | The same hand shape on the next string, then let it ring. | Uses the notes frame. |
 | Hear the difference | tUno | Two notes beat against each other until they agree. | Depends on hearing. The simulated musician can play it. |
 | UnoMet | tUno | Set a tempo with a tap, then change the pattern. | The metronome loads its beat as a separate file, which a frame may not fetch. |
 | Uno234 Dig | Uno234 | Dig through the layers and stop at one that feels right. | Uses the rhythm frame. |

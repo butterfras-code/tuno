@@ -41,6 +41,8 @@ try {
     await page.waitForFunction(([c,n]) => document.querySelector('.explorer-reading').dataset.code === c && window.attacks.length === n,[code,number]);
   };
   await keys.down('f'); await keys.down('c');
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.attacks.length),0,'fingers alone make no sound');
   assert.deepEqual(await labels(),['B♭3','F4','C5','G5']);
   assert.equal(await page.locator('.explorer-reading').getAttribute('data-code'),null);
   assert.deepEqual(await hints('.string-stop kbd:last-child'),['F','D','S','A']);
@@ -156,6 +158,7 @@ try {
   await keys.press('Space');
   await keys.down('j'); await page.waitForTimeout(150); await keys.up('j');
   assert.equal(await attackCount(),before,'valves alone make no sound');
+  assert.equal(await page.locator('.partial-axis[data-waiting]').count(),1,'valves alone point to the partials');
   await keys.down('2');
   await sounding(233.08);
   await page.waitForTimeout(1700);
@@ -185,43 +188,49 @@ try {
   await instrument.selectOption('trombone');
   // With no position held the slide rests in 1st.
   const slideAt = () => page.locator('.slide-rail').getAttribute('aria-valuenow');
-  // A slide position sounds by itself, 1st too, on the partial last chosen. Letting go never sounds 1st.
-  const alone = await attackCount();
-  await keys.down('6'); await sounding(87.31);
-  assert.equal(await slideAt(),'6');
-  await page.waitForTimeout(1700); await sounding(87.31);
-  await keys.up('6'); assert.equal(await slideAt(),'1'); assert.ok(await silent());
-  await page.waitForTimeout(150); assert.ok(await silent());
-  await keys.down('1'); await sounding(116.54);
-  // A new position, a second key and a partial all bend the same voice.
+  // The slide chooses the note and is silent without air, 1st too, by key and by mouse. The partials are pointed out instead.
+  const alone = await attackCount(), pointed = () => page.locator('.partial-axis').evaluate(n => n.hasAttribute('data-waiting'));
+  const hint = () => page.locator('.explorer-reading small').last().innerText(), still = () => page.evaluate(() =>
+    ['.explorer-paper','.explorer-staff','.explorer-reading strong','.partial-rail','.slide-rail'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return [s === '.explorer-reading strong' ? 0 : b.x,b.y,b.height].map(Math.round); }));
+  const at = async n => { const b = await page.locator('.slide-rail span:nth-child('+n+')').boundingBox(); return [b.x+b.width/2,b.y+b.height/2]; };
+  assert.equal(await pointed(),false);
+  const placed = await still();
+  await keys.down('6'); assert.equal(await slideAt(),'6'); assert.equal(await current(),'F2'); await page.waitForTimeout(150);
+  assert.equal(await pointed(),true); assert.equal(await hint(),'Hold a partial to blow');
+  assert.deepEqual(await still(),placed,'the pointer to the partials moves nothing');
+  await keys.up('6'); assert.equal(await slideAt(),'1');
+  await page.mouse.move(...await at(1)); await page.mouse.down(); await page.mouse.move(...await at(4),{steps:4}); await page.waitForTimeout(150); await page.mouse.up();
+  await page.waitForTimeout(150);
+  assert.equal(await attackCount(),alone,'the slide alone makes no sound');
+  assert.equal(await pointed(),true);
+  // A partial alone is 1st position. It ends the pointer, and a position, a second key and a new partial all bend one voice.
+  await keys.down('y'); await sounding(58.27); await keys.up('y'); assert.ok(await silent()); assert.equal(await pointed(),false);
+  await keys.down('u'); await sounding(116.54); assert.equal(await pointed(),false);
   await keys.down('3'); await sounding(103.83);
-  await keys.up('3'); await sounding(116.54);
-  await keys.down('u'); await keys.down('i'); await sounding(174.61);
+  await keys.down('1'); await sounding(116.54); await keys.up('1'); await sounding(103.83);
+  await keys.down('i'); await sounding(155.56);
   assert.equal(await attackCount(),alone+2);
-  // The partial took over the air, so letting it go is silence until the slide moves again.
+  // Letting the partials go is silence with the slide still held. Taking one again sounds the position at once.
   await keys.up('u'); await keys.up('i'); assert.ok(await silent());
-  await keys.down('3'); await sounding(155.56);
-  assert.equal(await attackCount(),alone+3);
-  await keys.up('1'); await sounding(155.56);
+  await keys.down('i'); await sounding(155.56);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  assert.ok(await silent());
-  await keys.up('3');
+  assert.ok(await silent()); assert.equal(await pointed(),false);
+  await keys.up('3'); await keys.up('i');
   // macOS never reports a key lifted while Command is down.
-  await keys.down('5'); await sounding(138.59);
+  await keys.down('i'); await keys.down('5'); await sounding(138.59);
   await keys.down('Meta'); assert.ok(await silent());
-  await keys.up('Meta'); await keys.up('5');
-  // A finger joining a key on the same position is not a second attack, and lifting it leaves the key sounding.
-  const joined = await attackCount(), at = async n => { const b = await page.locator('.slide-rail span:nth-child('+n+')').boundingBox(); return [b.x+b.width/2,b.y+b.height/2]; };
-  await keys.down('4'); await sounding(146.83);
+  await keys.up('Meta'); await keys.up('5'); await keys.up('i');
+  // A finger and a key share the slide in one breath. Lifting one leaves the other in charge.
+  await keys.down('i'); await keys.down('4'); await sounding(146.83);
+  const joined = await attackCount();
   await page.mouse.move(...await at(4)); await page.mouse.down(); await sounding(146.83);
   await page.mouse.move(...await at(2),{steps:6}); await sounding(164.81);
   await page.mouse.up(); await sounding(146.83);
-  // And a key joining a finger.
   await page.mouse.move(...await at(3)); await page.mouse.down(); await sounding(155.56);
   await keys.down('6'); await sounding(130.81); await keys.up('6'); await sounding(155.56);
   await page.mouse.up(); await sounding(146.83);
-  assert.equal(await attackCount(),joined+1);
-  await keys.up('4'); assert.ok(await silent());
+  assert.equal(await attackCount(),joined);
+  await keys.up('4'); await sounding(174.61); await keys.up('i'); assert.ok(await silent());
   // A new partial while the slide is between positions does not let 1st through.
   await keys.down('u'); await keys.down('6'); await sounding(87.31);
   assert.deepEqual(await page.evaluate(async () => {
@@ -278,13 +287,13 @@ try {
     await touch('touchEnd',await stop(3));
     assert.ok(await silent());
     await touch('touchEnd');
-    // One finger on the slide plays by itself, from the first touch to the lift.
+    // One finger on the slide is silent, from the first touch to the lift.
     const drag = await attackCount();
-    await touch('touchStart',await position(1)); await sounding(174.61);
-    await touch('touchMove',await position(4)); await sounding(146.83);
+    await touch('touchStart',await position(1));
+    await touch('touchMove',await position(4)); await page.waitForTimeout(150);
+    assert.equal(await pointed(),true);
     await touch('touchEnd');
-    assert.ok(await silent());
-    assert.equal(await attackCount(),drag+1);
+    assert.equal(await attackCount(),drag);
     await instrument.selectOption('tuba');
     const valve = await point('.fingering-valve:first-child',2);
     await touch('touchStart',valve);
