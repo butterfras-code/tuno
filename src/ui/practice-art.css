@@ -137,6 +137,9 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   #app .metronome-heading { min-height:44px }
   #app .metronome-body :is(.tempo-controls,.tempo-drag-hint,.pulse-friend) { height:clamp(164px,28svh,200px) }
   #app .metronome-body { padding-bottom:6px }
+  /* The line under an accented beat stays clear of the tempo steps. */
+  #app .beat { height:44px }
+  #app .beat button { line-height:44px; font-size:24px }
   #app .piano { height:clamp(138px,25svh,180px) }
   #app .keyboard-heading { margin-block:8px }
   #app .keyboard-layout { margin-bottom:6px }
