@@ -246,8 +246,9 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
       if (sampled || !live) trail.steps();
       slope = reduced.matches ? 0 : slope + (walk.slope(value, name) * 2.2 - slope) * ease(160);
       // The feet come to rest under the buddy as the street stops.
-      const swing = reduced.matches ? 0 : Math.sin(walk.t / STRIDE * 2 * Math.PI) * Math.min(1, live ? walk.pace : 1);
-      trail.move(sound, stands, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t, swing);
+      const swing = reduced.matches ? 0 : Math.sin(walk.feet / STRIDE * 2 * Math.PI) * Math.min(1, live ? walk.pace : 1);
+      const still = (distance: number) => reduced.matches ? Math.floor(distance / STEP) * STEP : distance;
+      trail.move(sound, stands, slope, still(walk.t), still(walk.ground), swing);
     }
   }
   const animation = tunerAnimation(store, paint);

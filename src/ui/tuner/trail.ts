@@ -2,12 +2,14 @@ import { hand, home, nose, plot, PLOT, PLOTS, print, tuft, walker } from '../../
 import type { Buddy } from '../../shared/theme/buddy.ts';
 import { clamp, label, marker, n, place, plate, type Grip, type Room, type Setting, type Sound } from './room.ts';
 
-/** Lengths along the street, in milliseconds of ordinary walking: how much is in view, and a step and a pitch this often. */
+/** Lengths along the pitch history, in milliseconds of playing: how much is in view, and a step and a pitch this often. */
 export const SPAN = 8000, STEP = 500, SAMPLE = 100;
 /** A gap this short is a breath or a tongued note, so the walk goes on. A longer one stops it, with the last notes still up. */
 const GAP = 250;
 /** Held in tune this long, a buddy goes this many times the ordinary pace. Drifting out lets it go again sooner. */
-const BUILD = 4000, LET_GO = 900, HURRY = 2.5;
+const BUILD = 4000, LET_GO = 900, HURRY = 4.5;
+/** At speed a buddy takes longer steps as well as quicker ones, so the feet never blur. */
+const CADENCE = .7;
 /** Every change of pace is eased over about this long. */
 const EASE = 160;
 /** After a rest, most of the way over to a new note takes about this long. */
@@ -15,16 +17,18 @@ const CATCH_UP = 110;
 type Past = { t: number; cents: number | null; note: string; step: number | null };
 
 /**
- * The pitch along the street behind the buddy. `t` is how far they have walked. Only new ground is covered faster or
- * slower, so what is already drawn never stretches or jumps.
+ * The pitch history behind the buddy, and how far they have come. `t` runs at one rate while there is sound, so the history
+ * always shows the same number of seconds. Only the `ground` they cover and their `feet` go faster.
  */
 export function createWalk() {
-  let past: Past[] = [], t = SPAN, sampled = 0, count = 0, rest = 0, pace = 0, keen = 0, held = '';
-  const clear = () => { past = []; t = SPAN; sampled = SPAN - SAMPLE; count = pace = keen = 0; rest = GAP; held = ''; };
+  let past: Past[] = [], ground = 0, feet = 0, t = SPAN, sampled = 0, count = 0, rest = 0, pace = 0, keen = 0, held = '';
+  const clear = () => { past = []; t = SPAN; ground = feet = 0; sampled = SPAN - SAMPLE; count = pace = keen = 0; rest = GAP; held = ''; };
   clear();
   return {
     get past() { return past; },
     get t() { return t; },
+    get ground() { return ground; },
+    get feet() { return feet; },
     /** 0 stands still, 1 walks and more hurries home. */
     get pace() { return pace; },
     clear,
@@ -37,7 +41,10 @@ export function createWalk() {
       const goal = stopped ? 0 : calm ? 1 : 1 + (HURRY - 1) * keen * keen * (3 - 2 * keen);
       pace += (goal - pace) * (1 - Math.exp(-elapsed / EASE));
       if (stopped && pace < .02) pace = 0;
-      t += elapsed * pace;
+      ground += elapsed * pace;
+      feet += elapsed * Math.min(pace, pace ** CADENCE);
+      // A rest brings the history to a stop together with the buddy.
+      t += elapsed * (stopped ? Math.min(1, pace) : 1);
       const before = count;
       for (; t - sampled >= SAMPLE; count++) {
         sampled += SAMPLE;
@@ -202,11 +209,12 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       steps();
     },
     /** `stride` runs from -1 to 1 and back as the feet swing. 0 stands still. `stance` is where the buddy is, in cents. */
-    move({ cents, tuned, mode }: Sound, stance: number, slope: number, now: number, stride: number) {
+    move({ cents, tuned, mode }: Sound, stance: number, slope: number, now: number, ground: number, stride: number) {
+      // The slabs keep to the history, so prints never slip on the pavement. The yards beside it go by at the buddy's own pace.
       const slide = now * speed;
       part('tuner-steps').setAttribute('transform', `translate(${n(lead - slide)} 0)`);
       part('tuner-slab').setAttribute('transform', `translate(${n(-(slide % (slab * 6)))} 0)`);
-      part('tuner-houses').setAttribute('transform', `translate(${n(-(slide % lap))} 0)`);
+      part('tuner-houses').setAttribute('transform', `translate(${n(-(ground * speed % lap))} 0)`);
       // The arrow is always the pitch itself.
       const hidden = cents === null, waits = hidden && mode === 'quiet' && walks, exact = at(cents ?? 0), y = at(stance);
       const show = (name: string, on: boolean) => { const node = part(name) as SVGGElement | undefined; if (node) node.style.display = on ? '' : 'none'; };
