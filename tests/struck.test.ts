@@ -32,6 +32,7 @@ function color(data: Float32Array, rate: number) {
   const total = bands.reduce((sum, value) => sum + value, 0);
   return bands.map(value => 10 * Math.log10(value / total + 0.0001));
 }
+const distance = (one: number[], two: number[]) => Math.sqrt(one.reduce((sum, value, band) => sum + (value - two[band]!) ** 2, 0) / one.length);
 
 for (const rate of [44100, 48000]) {
   test(`struck sounds keep the beat balance and end in silence at ${rate} Hz`, () => {
@@ -45,7 +46,8 @@ for (const rate of [44100, 48000]) {
         assert.ok(Math.abs(data.at(-1)!) < 0.01, 'no cut-off at the end');
         assert.ok(data.length <= Math.ceil(rate * 0.061), 'fits the metronome bank');
       });
-      assert.ok(energy(made[0]!) > energy(made[1]!) && energy(made[1]!) > energy(made[2]!));
+      const [accent, beat, part] = made.map(data => 10 * Math.log10(energy(data)));
+      assert.ok(accent! - beat! > 2.5 && beat! - part! > 4, `${sound}: ${accent}, ${beat}, ${part} dB`);
       assert.deepEqual(struckSamples(sound, 'beat', rate), made[1], 'every beat sounds the same');
     }
   });
@@ -57,8 +59,18 @@ for (const rate of [44100, 48000]) {
     }
     for (const [i, a] of sounds.entries()) for (const b of sounds.slice(i + 1)) {
       const one = color(struckSamples(a, 'beat', rate), rate), two = color(struckSamples(b, 'beat', rate), rate);
-      const apart = Math.sqrt(one.reduce((sum, value, band) => sum + (value - two[band]!) ** 2, 0) / one.length);
+      const apart = distance(one, two);
       assert.ok(apart > 8, `${a} and ${b}: ${apart.toFixed(1)} dB`);
+    }
+  });
+
+  test(`accents, beats and subdivisions are different strokes at ${rate} Hz`, () => {
+    for (const sound of sounds) {
+      const [accent, beat, part] = roles.map(role => color(struckSamples(sound, role, rate), rate));
+      for (const [name, one, two] of [['accent and beat', accent!, beat!], ['beat and part', beat!, part!], ['accent and part', accent!, part!]] as const) {
+        const apart = distance(one, two);
+        assert.ok(apart > 2.5, `${sound} ${name}: ${apart.toFixed(1)} dB`);
+      }
     }
   });
 }
