@@ -147,7 +147,7 @@ try {
   await keys.up('j');
   assert.equal(await partial(),'2');
   assert.equal(await current(),'C4');
-  // The partial is the air. Everything else is silent without it.
+  // The partial is the air. Valves are silent without it.
   const silent = () => page.evaluate(() => window.voices.length === 0);
   const sounding = hz => page.waitForFunction(hz => window.voices.length === 1 && Math.abs(window.voices[0].frequency.value-hz) < .5,hz);
   const attackCount = () => page.evaluate(() => window.attacks.length);
@@ -185,9 +185,31 @@ try {
   await instrument.selectOption('trombone');
   // With no position held the slide rests in 1st.
   const slideAt = () => page.locator('.slide-rail').getAttribute('aria-valuenow');
-  await keys.down('6'); assert.ok(await silent());
+  // A slide position sounds by itself, 1st too, on the partial last chosen. Letting go never sounds 1st.
+  const alone = await attackCount();
+  await keys.down('6'); await sounding(87.31);
   assert.equal(await slideAt(),'6');
-  await keys.up('6'); assert.equal(await slideAt(),'1');
+  await page.waitForTimeout(1700); await sounding(87.31);
+  await keys.up('6'); assert.equal(await slideAt(),'1'); assert.ok(await silent());
+  await page.waitForTimeout(150); assert.ok(await silent());
+  await keys.down('1'); await sounding(116.54);
+  // A new position, a second key and a partial all bend the same voice.
+  await keys.down('3'); await sounding(103.83);
+  await keys.up('3'); await sounding(116.54);
+  await keys.down('u'); await keys.down('i'); await sounding(174.61);
+  assert.equal(await attackCount(),alone+2);
+  // The partial took over the air, so letting it go is silence until the slide moves again.
+  await keys.up('u'); await keys.up('i'); assert.ok(await silent());
+  await keys.down('3'); await sounding(155.56);
+  assert.equal(await attackCount(),alone+3);
+  await keys.up('1'); await sounding(155.56);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.ok(await silent());
+  await keys.up('3');
+  // macOS never reports a key lifted while Command is down.
+  await keys.down('5'); await sounding(138.59);
+  await keys.down('Meta'); assert.ok(await silent());
+  await keys.up('Meta'); await keys.up('5');
   await keys.press('o'); assert.equal(await current(),'B♭3'); assert.ok(await silent());
   await keys.down('o'); await sounding(233.08);
   await keys.down('6'); await sounding(174.61);
@@ -229,6 +251,13 @@ try {
     await touch('touchEnd',await stop(3));
     assert.ok(await silent());
     await touch('touchEnd');
+    // One finger on the slide plays by itself, from the first touch to the lift.
+    const drag = await attackCount();
+    await touch('touchStart',await position(1)); await sounding(174.61);
+    await touch('touchMove',await position(4)); await sounding(146.83);
+    await touch('touchEnd');
+    assert.ok(await silent());
+    assert.equal(await attackCount(),drag+1);
     await instrument.selectOption('tuba');
     const valve = await point('.fingering-valve:first-child',2);
     await touch('touchStart',valve);

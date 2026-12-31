@@ -20,12 +20,15 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   const horn = id === 'horn-f', slide = id === 'trombone';
   const keys = horn || slide ? 'YUIOP[' : '123456';
   const node = el('div','brass-input');
-  const axis = partialAxis({ instrument:id, keys, change:() => { draw(); sound(); } });
+  const axis = partialAxis({ instrument:id, keys, change:() => { slideBlows = false; draw(); sound(); } });
   let code = slide ? slideCodes[0]! : OPEN_FINGERING, blown = false;
+  /** A slide position held with no partial sounds by itself. A partial takes over the air, so letting it go is still silence. */
+  let slideBlows = false, slideHeld = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const pitchNow = () => brassPitch(id,code,axis.partial);
+  const blowing = () => axis.blowing || slideBlows;
   function draw() {
-    blown ||= axis.blowing;
+    blown ||= blowing();
     const {partial} = axis, pitch = pitchNow();
     const shape = pitch.position ? 'Position '+pitch.position : pitch.valves.join(' + ') || 'Open';
     const side = pitch.side ? pitch.side+' side · ' : '';
@@ -34,12 +37,13 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
     note.parentElement!.dataset.code = code;
     detail.textContent = side+shape+' · Partial '+partial;
     if (pitch.transpose) detail.append(el('small','','Sounds '+pitchLabel(pitch.sounding)));
-    detail.append(el('small','',!blown ? 'Hold a partial to blow' : partial === 1 ? 'Pedal · may be hard to sound' : 'Nominal pitch · tuning varies'));
+    const invite = slide ? 'Hold a slide position or a partial' : 'Hold a partial to blow';
+    detail.append(el('small','',!blown ? invite : partial === 1 ? 'Pedal · may be hard to sound' : 'Nominal pitch · tuning varies'));
   }
-  /** Air makes the sound. The other hand only changes the pitch of a note already blown. */
+  /** One voice. While it sounds, a new position, valve or partial only changes its pitch. */
   function sound() {
     clearTimeout(timer);
-    if (!axis.blowing) return audio.release();
+    if (!blowing()) return audio.release();
     const pitch = pitchNow();
     audio.hold(pitch.written,pitch.transpose);
   }
@@ -52,8 +56,21 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
     // to 1st, so changing fingers or keys does not sound 1st in between.
     if (axis.blowing) timer = setTimeout(sound,wait);
   }
+  function slideTo(next: string, held: boolean) {
+    // A finger trembling in place is not a new note.
+    if (next === code && held === slideHeld) return;
+    slideHeld = held;
+    if (axis.blowing) return live(next,held ? 0 : 65);
+    slideBlows = held;
+    // Stop before the slide returns to 1st, or start on the position touched, which may be 1st itself.
+    if (!held) sound();
+    code = next;
+    draw();
+    if (held) sound();
+  }
   function silence() {
     axis.reset();
+    slideBlows = false;
     clearTimeout(timer);
     audio.stop();
   }
@@ -72,7 +89,7 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
     active:()=>true, paused:()=>false, locked:()=>false, instrument:()=>id,
     submit:()=>{}, live:next => live(next), beforeFit, otherHand,
   });
-  const bone = slide ? trombone(()=>{},layouts,beforeFit,(next,held) => live(next,held ? 0 : 65),undefined,otherHand) : undefined;
+  const bone = slide ? trombone(()=>{},layouts,beforeFit,slideTo,undefined,otherHand) : undefined;
   const hand = panel ?? bone!;
   node.append(axis.node,hand.node);
   home.append(node);
@@ -97,7 +114,7 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
     },
     keydown(e: KeyboardEvent) {
       // macOS never reports a key lifted while Command is down.
-      if (e.metaKey) axis.reset();
+      if (e.metaKey) { axis.reset(); bone?.reset(); }
       if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLSelectElement) return false;
       return axis.keydown(e) || hand.keydown(e);
     },
