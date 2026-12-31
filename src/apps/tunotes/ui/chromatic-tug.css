@@ -1052,6 +1052,8 @@ html[data-theme='under'] .tug-paper {
 /* The first line still holds Presets / Custom on a narrow phone, now without its picture. */
 @media (max-width: 380px) {
   .tug-subject .tug-presets svg { display: none; }
+  /* Firefox sets these words a little wider, so the row needs the room from its padding. */
+  #app .tug-layout .tug-inline .tug-notation .control { padding-inline: 4px; }
 }
 @media (max-width: 350px) {
   .tug-subject select:nth-child(2) { width: 8.2em; }
