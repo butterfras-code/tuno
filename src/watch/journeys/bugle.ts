@@ -9,9 +9,10 @@ const answer = [[3, .5], [4, .5], [5, .5], [6, 1], [6, .5], [6, .5], [5, 1], [5,
 const reading = async (stage: Stage) => (await stage.see('.explorer-reading')).find(item => item.shown)?.text ?? '';
 async function tap(stage: Stage, key: string, ms: number) {
   await stage.hold(key);
-  await stage.pass(Math.min(110, ms * .5));
+  // A held partial is the air, so the length held is the length heard.
+  await stage.pass(ms * .8);
   await stage.release(key);
-  await stage.pass(ms - Math.min(110, ms * .5));
+  await stage.pass(ms * .2);
 }
 
 /** Play a bugle call on one fingering, then again with a valve down. Then hand it to an instrument that slides. */
@@ -51,6 +52,9 @@ export const bugle: Script = async stage => {
   const hand = await stage.grab('.slide-rail');
   await to(hand, 1, 500);
   await settled(1);
+  // Keep blowing while the arm moves. Letting go of the partial would be silence.
+  await stage.hold('u');
+  await stage.linger(250);
   for (let position = 2; position <= 7; position++) {
     await to(hand, position, 170);
     await settled(position);
@@ -60,6 +64,7 @@ export const bugle: Script = async stage => {
   await to(hand, 1, 650);
   await settled(1);
   await stage.linger(300);
+  await stage.release('u');
   await hand.drop();
   await stage.linger(1100);
 };

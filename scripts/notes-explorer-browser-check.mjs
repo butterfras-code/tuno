@@ -12,9 +12,17 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => {
     window.attacks = [];
+    // Voices that are still sounding, so silence and a held note can be told apart.
+    window.voices = [];
+    const stop = OscillatorNode.prototype.stop;
+    OscillatorNode.prototype.stop = function(...args) {
+      window.voices = window.voices.filter(voice => voice !== this);
+      return stop.apply(this,args);
+    };
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function(...args) {
       window.attacks.push(this.frequency.value);
+      window.voices.push(this);
       return start.apply(this,args);
     };
   });
@@ -139,10 +147,31 @@ try {
   await keys.up('j');
   assert.equal(await partial(),'2');
   assert.equal(await current(),'C4');
-  await page.evaluate(() => { window.attacks.length = 0; });
+  // The partial is the air. Everything else is silent without it.
+  const silent = () => page.evaluate(() => window.voices.length === 0);
+  const sounding = hz => page.waitForFunction(hz => window.voices.length === 1 && Math.abs(window.voices[0].frequency.value-hz) < .5,hz);
+  const attackCount = () => page.evaluate(() => window.attacks.length);
+  assert.ok(await silent());
+  const before = await attackCount();
   await keys.press('Space');
-  await page.waitForFunction(() => window.attacks.length > 0);
-  assert.ok(Math.abs(await page.evaluate(() => window.attacks.at(-1))-233.08)<.01);
+  await keys.down('j'); await page.waitForTimeout(150); await keys.up('j');
+  assert.equal(await attackCount(),before,'valves alone make no sound');
+  await keys.down('2');
+  await sounding(233.08);
+  await page.waitForTimeout(1700);
+  await sounding(233.08);
+  await keys.down('j'); await sounding(207.65);
+  await keys.up('j'); await sounding(233.08);
+  await keys.down('3'); await sounding(349.23);
+  await keys.up('3'); await sounding(233.08);
+  assert.equal(await attackCount(),before+1,'one breath is one voice');
+  await keys.up('2');
+  assert.ok(await silent());
+  // Nothing can leave a note stuck on.
+  await keys.down('4'); await sounding(466.16);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.ok(await silent());
+  await keys.up('4');
   await instrument.selectOption('horn-f');
   for (const [i,key] of [...'yuiop['].entries()) {
     await keys.press(key);
@@ -154,9 +183,26 @@ try {
   await keys.up('v');
   assert.equal(await current(),'G3');
   await instrument.selectOption('trombone');
-  await keys.press('6'); await keys.press('o');
+  // With no position held the slide rests in 1st.
+  const slideAt = () => page.locator('.slide-rail').getAttribute('aria-valuenow');
+  await keys.down('6'); assert.ok(await silent());
+  assert.equal(await slideAt(),'6');
+  await keys.up('6'); assert.equal(await slideAt(),'1');
+  await keys.press('o'); assert.equal(await current(),'B♭3'); assert.ok(await silent());
+  await keys.down('o'); await sounding(233.08);
+  await keys.down('6'); await sounding(174.61);
+  await keys.up('6'); await sounding(233.08);
+  await keys.up('o'); assert.ok(await silent());
+  await page.locator('.slide-rail').focus();
+  // Arrows go on from the last position chosen.
+  for (const n of ['5','4']) {
+    await keys.down('ArrowLeft'); assert.equal(await slideAt(),n);
+    await keys.up('ArrowLeft'); assert.equal(await slideAt(),'1');
+  }
+  await keys.down('6');
   assert.equal(await current(),'F3');
   assert.equal(await partial(),'4');
+  await keys.up('6');
 
   // Real browser pointer capture, including a slide starting *after* the
   // partial contact (a non-primary touch). Firefox has no CDP touch injector.
@@ -175,6 +221,13 @@ try {
     await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'F3');
     await touch('touchMove',await stop(3),await position(3));
     await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'E♭3');
+    await sounding(155.56);
+    // Lifting the slide hand keeps blowing, back in 1st. Lifting the partial is silence, with the slide still held.
+    await touch('touchEnd',await position(3));
+    await sounding(174.61);
+    await touch('touchStart',await stop(3),await position(3));
+    await touch('touchEnd',await stop(3));
+    assert.ok(await silent());
     await touch('touchEnd');
     await instrument.selectOption('tuba');
     const valve = await point('.fingering-valve:first-child',2);
@@ -186,6 +239,48 @@ try {
     assert.equal(await partial(),'4');
     assert.equal(await current(),'B♭2');
     await session.detach();
+  }
+  // Fit my hand asks for both hands, one at a time.
+  const placing = page.locator('.partial-place');
+  const swipe = async (from,to) => {
+    await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to,{steps:4}); await page.mouse.up();
+  };
+  const railBox = () => page.locator('.brass-input .partial-rail').boundingBox();
+  const middle = b => [Math.round(b.x+b.width/2),Math.round(b.y),Math.round(b.height)];
+  await page.setViewportSize({width:1024,height:768});
+  for (const id of ['trombone','trumpet-bb']) {
+    await instrument.selectOption(id);
+    await page.getByRole('button',{name:'Fit my hand'}).click();
+    const first = async () => {
+      if (id !== 'trombone') await page.locator('.hand-first').getByRole('button',{name:'Place them for me'}).click();
+      await page.locator('.slide-place, .hand-first').getByRole('button',{name:'Next'}).click();
+      await placing.waitFor();
+    };
+    await first();
+    // Back reaches the first hand again.
+    await placing.getByRole('button',{name:'Back'}).click();
+    await first();
+    await swipe([850,520],[850,230]);
+    await placing.getByRole('button',{name:'Done'}).click();
+    assert.equal(await placing.count(),0);
+    assert.deepEqual(middle(await railBox()),[850,230,290],id);
+    assert.ok(await silent());
+  }
+  // Cancel on the first hand asks for nothing more, and the reach is kept for the next visit to an instrument.
+  await instrument.selectOption('trombone');
+  await page.getByRole('button',{name:'Fit my hand'}).click();
+  await page.locator('.slide-place').getByRole('button',{name:'Cancel'}).click();
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.deepEqual(middle(await railBox()),[850,230,290]);
+  for (const brass of ['trombone','horn-f','tuba-4']) {
+    await instrument.selectOption(brass);
+    for (const {viewport,id} of viewportProfiles) {
+      await page.setViewportSize(viewport);
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const blocked = await page.locator('.partial-rail span,.slide-rail span,.fingering-valve,.hand-control,.explorer-paper select').evaluateAll(nodes =>
+        nodes.filter(n => {const b = n.getBoundingClientRect(); return !n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));}).map(n => n.outerHTML));
+      assert.deepEqual(blocked,[],brass+' '+id);
+    }
   }
   await instrument.selectOption('violin');
   assert.deepEqual(await labels(),['G3','D4','A4','E5']);

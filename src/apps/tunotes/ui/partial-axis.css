@@ -1,0 +1,34 @@
+/* The air for a brass instrument. partial-axis.ts sets the place and size. */
+.partial-axis {
+  position: fixed; z-index: 5; display: flex; flex-direction: column; align-items: center; box-sizing: border-box;
+  color: var(--color-ink); font-size: clamp(14px,2vw,20px); container-type: size;
+  &[data-placing] { visibility: hidden; }
+  & > strong {
+    display: grid; place-items: center; flex: 0 0 24px; margin-bottom: 4px; padding: 0 6px; box-sizing: border-box;
+    background: var(--color-surface); border-radius: 12px; font-size: inherit; font-weight: 800; line-height: 1;
+  }
+}
+.partial-rail {
+  display: flex; flex: 1; min-height: 0; flex-direction: column-reverse; box-sizing: border-box; width: calc(100% - 12px);
+  border-radius: 32px; background: var(--color-tint); box-shadow: var(--lift);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab;
+  &:focus-visible { outline: 3px solid var(--color-teal); }
+  & span {
+    flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; gap: 6px;
+    font: 900 clamp(17px,8cqh,27px)/1 var(--font-heading); border-radius: 32px;
+  }
+  & kbd {
+    font: 700 13px/1.2 system-ui; min-width: 18px; text-align: center;
+    border: 1px solid; border-bottom-width: 2px; border-radius: 5px;
+  }
+  /* An outline waits for air. A filled partial is sounding. */
+  & [data-selected] { box-shadow: inset 0 0 0 3px var(--color-teal); }
+  &[data-blowing] [data-selected] { background: var(--color-teal); color: var(--color-on-teal); box-shadow: inset 0 0 0 3px var(--cta); }
+}
+@media (pointer: coarse) { .partial-rail kbd { display: none; } }
+/* The hand placed in the first step stays faintly in view. */
+.partial-place[open] {
+  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  & .partial-axis { pointer-events: none; }
+  & .partial-axis > strong { font-size: inherit; }
+}

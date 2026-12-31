@@ -24,9 +24,12 @@ export function moveHand(chart: HandChart, options: {
   current(b: Bounds): Fit;
   /** Back to automatic for this way up. */
   forget(way: Way): void;
-  finish(): void;
+  /** Another hand is placed after this one, so the way on is Next. */
+  more?: boolean;
+  /** `kept` is false after Cancel or Skip. */
+  finish(kept: boolean): void;
 }) {
-  const noun = chart.control === 'finger' ? 'pads' : 'valves', { first = false } = options, doneLabel = first ? 'Play' : 'Done';
+  const noun = chart.control === 'finger' ? 'pads' : 'valves', { first = false } = options, doneLabel = options.more ? 'Next' : first ? 'Play' : 'Done';
   const drafts = new Map<Way, Draft>();
   let held: string[] = [], closed = false, refused = false, moved = false;
   const bounds = () => {
@@ -113,7 +116,7 @@ export function moveHand(chart: HandChart, options: {
       const here = moved ? `Your ${noun} moved to leave room for the music. They play right here.` : '';
       // How Open works in a round: a held answer lets go. Nothing to press.
       const start = first ? 'Hold each answer until the next note. Lift your fingers to play Open.' : 'Nothing is scored here.';
-      return { text: `Try your ${noun}.`, held, swap: true, hint: `${[here, first || !moved ? start : ''].filter(Boolean).join(' ')}${device().touch ? '' : keys}` };
+      return { text: `${options.more ? '1 of 2 · ' : ''}Try your ${noun}.`, held, swap: true, hint: `${[here, first || !moved ? start : ''].filter(Boolean).join(' ')}${device().touch ? '' : keys}` };
     },
     back() { if (panel.hidden) return false; shut(); return true; },
   });
@@ -128,7 +131,7 @@ export function moveHand(chart: HandChart, options: {
   function close(keep: boolean, tell = true) {
     if (closed) return;
     closed = true; if (keep) { save(); if (first ? tell : drafts.size) markHandStep(chart, device().touch ? [...drafts.keys()] : undefined); }
-    stage.dispose(); if (tell) options.finish();
+    stage.dispose(); if (tell) options.finish(keep);
   }
   options.home.append(stage.node); stage.start();
   return { close, refit() { if (!closed && stage.placed) stage.refit(); } };

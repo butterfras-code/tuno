@@ -47,8 +47,17 @@ test('Explorer unlocks silently, reattacks one string and keeps the other soundi
   assert.ok(notes.every(note => note.end < .05));
   player.play(parsePitch('E2'), 12, 'E');
   assert.ok(Math.abs(notes[3]!.frequency.value - 41.20344) < .0001);
+  // Wind: one steady voice, slurred to each new pitch until the air stops.
+  player.hold(parsePitch('Bb3'), 0);
+  player.hold(parsePitch('F4'), 0);
+  assert.equal(notes.length, 5);
+  assert.equal(notes[4]!.end, 0, 'no end while the air is on');
+  player.release();
+  assert.ok(notes[4]!.end > 0 && notes[4]!.end < .2);
+  player.hold(parsePitch('Bb3'), 0);
+  assert.equal(notes.length, 6);
   player.dispose();
   player.play(parsePitch('A4'), 0, 'A');
-  assert.equal(notes.length, 4);
+  assert.equal(notes.length, 6);
   assert.equal(closes, 1);
 });
