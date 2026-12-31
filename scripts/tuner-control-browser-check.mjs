@@ -12,6 +12,45 @@ const probe = await readFile(new URL('controls/probe.css', import.meta.url), 'ut
 const host = await hostBuild();
 const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
 
+/** Every control on this page that uses the shared styles, by tool and role. A new one is listed here once it has been reviewed. */
+const START = ['Start listening', 'Play tone', 'Start metronome'];
+const OPTED_IN = {
+  'transport tuner': [START[0]], 'transport tone': [START[1]], 'transport metronome': [START[2]],
+  'compact transport strip': START,
+  'setting tuner': ['Transposition', 'A4 = 440 Hz', 'View: Dial', 'Show Uno'],
+  'setting metronome': ['Meter', 'View: Uno', '+1', '+5', '−1', '−5', 'Subdivision', 'Click sound', 'Volume · 50%'],
+};
+async function optedIn(page) {
+  const { found, raised } = await page.evaluate(() => {
+    const found = {}, raised = [];
+    for (const node of document.querySelectorAll('.ui-control, .ui-field, .ui-row')) {
+      const name = node.ariaLabel || node.textContent, has = role => node.classList.contains('control--' + role);
+      const role = has('transport') ? has('compact') ? 'compact transport' : 'transport' : node.closest('.option-group') ? 'setting' : node.className;
+      (found[role + ' ' + (node.closest('.practice-view')?.id.replace('view-', '') ?? 'strip')] ??= []).push(name);
+      if (getComputedStyle(node).boxShadow !== 'none') raised.push(name);
+    }
+    return { found, raised };
+  });
+  assert.deepEqual(found, OPTED_IN);
+  assert.deepEqual(raised, START, 'Only the Start of each tool is raised');
+  assert.equal(await page.locator('.option-group .control').count(), 0, 'A strip holds no control in the old style');
+  // A strip paints one surface behind its settings, so read their ink against that, in every tool.
+  const faint = await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const light = color => {
+      ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      if (a !== 255) throw Error('Not opaque: ' + color);
+      return [r, g, b].map(c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+    };
+    return [...document.querySelectorAll('.option-group .ui-control, .option-group .option-name')].map(node => {
+      const [dark, bright] = [light(getComputedStyle(node).color), light(getComputedStyle(node.closest('.option-group')).backgroundColor)].sort((a, b) => a - b);
+      return { name: node.ariaLabel || node.textContent, ratio: (bright + .05) / (dark + .05) };
+    }).filter(({ ratio }) => ratio < 4.5);
+  });
+  assert.deepEqual(faint, [], 'Every setting is readable');
+}
+
 async function check(page, role) {
   const mic = page.locator('.tuner-mic');
   const active = role === 'teal';
@@ -60,7 +99,7 @@ async function exercise(page, theme, hasTouch) {
   await mic.waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-  assert.equal(await page.locator('.ui-control, .ui-field, .ui-row').count(), 6);
+  await optedIn(page);
   for (const action of ['tuner-mic', 'tone-play', 'metronome-play']) {
     assert.equal(await page.locator('.ui-control.control--transport.' + action).count(), 1);
   }
@@ -230,6 +269,11 @@ async function exercise(page, theme, hasTouch) {
   await mic.evaluate(el => { el.disabled = true; });
   assert.equal(await mic.evaluate(el => getComputedStyle(el).opacity), '0.6');
   await mic.evaluate(el => { el.disabled = false; });
+
+  for (const setting of await page.locator('#view-tuner .option-group .ui-control').all()) {
+    await page.keyboard.press('Shift'); await setting.focus();
+    assert(await setting.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'), 'A setting shows keyboard focus');
+  }
 
   // Test-only palette on the actual production control. Keep the rest of the page intact.
   await page.addStyleTag({ content: probe.replace('#probe', '.tuner-options.ui-controls') });
