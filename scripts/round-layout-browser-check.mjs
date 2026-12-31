@@ -9,7 +9,7 @@ const engine = process.env.TUNO_BROWSER || 'chromium';
 const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild();
 const sizes = [...primaryViewports.map(({ viewport, hasTouch }) => ({ ...viewport, hasTouch })),
-  { width: 844, height: 390, hasTouch: true }, { width: 768, height: 1024, hasTouch: true }, { width: 360, height: 640, hasTouch: true }];
+  { width: 844, height: 390, hasTouch: true }, { width: 768, height: 1024, hasTouch: true }, { width: 360, height: 640, hasTouch: true }, { width: 512, height: 384 }];
 // Part, way of answering, wrong-ish keys, and the edge where a hand was rested.
 const layouts = [
   ['trumpet-bb', 'trumpet-bb', ['j', 'k', 'l']],
@@ -61,6 +61,18 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
       if (!await page.locator('.interaction-selector:visible').getByRole('button', { name: way, exact: true }).count()) problems.push(`${where}: ${way} is out of reach`);
     await tools.click();
     await page.locator('.practice-play-header h2').evaluate(node => node.focus());
+  }
+  // The count-in gives way to the beats without moving anything beside them.
+  const heading = () => page.locator('.practice-play-header').evaluate(header => [...header.querySelectorAll('h2, .practice-beats, .practice-beats b, button')].filter(node => node.getClientRects().length).map(node => {
+    const box = node.getBoundingClientRect(); return (node.ariaLabel || node.textContent) .replace(/^(Count in|Beat)/, '') + ' ' + [box.x, box.y, box.width].map(Math.round);
+  }).join(' | '));
+  if (pace !== 'Normal') {
+    const label = page.locator('.practice-beats[data-counting-in="true"]');
+    if (!await label.count()) problems.push(`${where}: the count-in was over before it was measured`);
+    const counting = await heading();
+    await page.locator('.practice-beats[data-counting-in="false"]').waitFor();
+    const beating = await heading();
+    if (counting !== beating) problems.push(`${where}: the header moved after the count-in, ${counting} -> ${beating}`);
   }
   const before = await places();
   if (keys) {
