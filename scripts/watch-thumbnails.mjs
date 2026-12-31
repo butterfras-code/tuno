@@ -53,6 +53,23 @@ try {
     await keep(journey.id, journey.thumbnail, picture);
     await context.close();
   }), ...lessons.filter(asks).map(async lesson => {
+    if (lesson.id === 'tune-one-note') {
+      const page = await browser.newPage({ viewport: { width: 640, height: 620 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+      await page.goto(`${origin}/watch/lesson/?lesson=${lesson.id}&cutscenes=off`);
+      const frame = page.frameLocator('#stage iframe');
+      await frame.locator('.tuner-mic').click();
+      await frame.locator('.pitch-detail', { hasText: 'sharp' }).waitFor();
+      await page.waitForTimeout(1500);
+      const box = await frame.locator('.tuner-stage').boundingBox();
+      const height = Math.min(box.height, 620 - box.y);
+      const width = Math.min(box.width, height * 8 / 5);
+      const clipHeight = width * 5 / 8;
+      const x = Math.max(0, box.x + (box.width - width) / 2);
+      const y = Math.max(0, box.y + (box.height - clipHeight) / 2);
+      await keep(lesson.id, 'out of tune', await page.screenshot({ clip: { x, y, width, height: clipHeight } }));
+      await page.close();
+      return;
+    }
     const page = await browser.newPage({ viewport: { width: 400, height: 760 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
     await page.goto(`${origin}/watch/lesson/?lesson=${lesson.id}&cutscenes=off`);
     const here = page.frameLocator('#stage iframe').locator('[data-lesson-here]').first();

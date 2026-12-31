@@ -76,7 +76,7 @@ export function mountLibrary(main: HTMLElement) {
   }
 
   // The first lesson is about the setup sentence, so it is here only while that is.
-  const [first, ...more] = (CHROMATIC_TUG_OPEN ? lessons : []).map((lesson, index) =>
+  const [first, ...more] = lessons.filter(lesson => CHROMATIC_TUG_OPEN || !lesson.needsTug).map((lesson, index) =>
     card({ ...lesson, where: areas[lesson.area].name }, 'do', () => lessonAddress(lesson.id, visit), changes, !index));
   // The Tour's own list, so the two never differ.
   const list = playlist('library');

@@ -11,9 +11,11 @@ export interface ToFrame { watch: 'begin' | 'pause' | 'resume' | 'sound' | 'spee
 export type FromLesson =
   | { lesson: 'ready' }
   /** Where the learner is now, in the words of the lower third. Away is anywhere that the lesson does not need. */
-  | { lesson: 'at'; step: string; words: string; away?: boolean; next?: boolean }
+  | { lesson: 'at'; step: string; words: string; away?: boolean; next?: boolean; pitch?: number }
   /** It is learned. `setup` is an address of the app with the learner's own setup, if it could make one. */
   | { lesson: 'done'; words: string; setup?: string }
   | { lesson: 'failed'; reason: string };
-/** `focus` puts the learner's keyboard at the step, `next` goes on without a change, and `back` returns from elsewhere. */
-export interface ToLesson { lesson: 'focus' | 'next' | 'back' }
+/** `focus` puts the learner's keyboard at the step, `next` goes on without a change, `back` returns from elsewhere, and `pitch` adjusts the practice player. */
+export type ToLesson =
+  | { lesson: 'focus' | 'next' | 'back' }
+  | { lesson: 'pitch'; cents: number };

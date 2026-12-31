@@ -1,4 +1,6 @@
+import { PREFERENCES_KEY } from '../../shared/audio/click-preferences.ts';
 import type { LessonHost } from '../../shared/lesson.ts';
+import type { Musician } from '../frame/musician.ts';
 
 export interface Place {
   step: string;
@@ -9,6 +11,10 @@ export interface Place {
   focus?: HTMLElement;
   /** The learner can go on from here without doing anything. */
   next?: boolean;
+  /** Simulated player offset in cents when the lower-third pitch control is shown. */
+  pitch?: number;
+  /** Recheck after this many ms for progress that does not mutate attributes. */
+  poll?: number;
 }
 /** A guide never presses anything and never counts presses. It looks at the app and says where the learner is, so any order,
  * any detour and any amount of time work. */
@@ -19,6 +25,7 @@ export interface Guide {
   find(): Place | 'away' | 'done' | undefined;
   changed?(control: Element): void;
   next?(): void;
+  pitch?(cents: number): void;
   /** Elsewhere, back to where the lesson happens. */
   back(host: LessonHost): void;
   words: { away: string; done: string };
@@ -69,5 +76,48 @@ function startPractice(): Guide {
   };
 }
 
+const TUNER_NOTE = 466.16, START_CENTS = 36, MIN_CENTS = -45, MAX_CENTS = 45;
+const centsHz = (cents: number) => TUNER_NOTE * 2 ** (cents / 1200);
+
+function tuneOneNote(player?: Musician): Guide {
+  let cents = START_CENTS, moved = false, sounding = false;
+  const play = (ms = 0) => { player?.glide(centsHz(cents), ms); sounding = true; };
+  const hush = () => { if (!sounding) return; player?.rest(); sounding = false; };
+  return {
+    // Open directly on the sidewalk trail without touching the visitor's saved preferences.
+    remembered: { [PREFERENCES_KEY]: JSON.stringify({ focus: 'tuner', tunerView: 'trail', showUno: true }) },
+    words: { away: 'Look around if you like. The lesson waits here.', done: 'That’s it. You brought the note in tune.' },
+    find() {
+      const view = one('#view-tuner'), stage = one('.tuner-stage'), mic = one('.tuner-mic');
+      if (!view || !stage || !mic) return undefined;
+      if (dialogs().length || view.hidden || !view.getClientRects().length) { hush(); return 'away'; }
+      const live = stage.hasAttribute('data-live') || mic.getAttribute('aria-pressed') === 'true';
+      if (!live) { hush(); return { step: 'start', words: 'Start the tuner. No microphone is on.', show: [mic], focus: mic }; }
+      if (!sounding) play(0);
+      const tuned = stage.dataset.tuned === 'true';
+      const hold = one('.hold-progress') as HTMLProgressElement | null;
+      if (moved && tuned && (hold?.value ?? 0) >= 1) { hush(); return 'done'; }
+      if (moved && tuned) return { step: 'hold', words: 'Hold it steady.', show: [], pitch: cents, poll: 120 };
+      return { step: 'tune', words: 'Bring the note in tune.', show: [], pitch: cents };
+    },
+    pitch(next) {
+      const clamped = Math.max(MIN_CENTS, Math.min(MAX_CENTS, Math.round(next)));
+      if (clamped === cents) return;
+      cents = clamped;
+      moved = true;
+      if (sounding) play(90);
+    },
+    back() {
+      for (const dialog of dialogs()) dialog.close();
+      for (const popup of document.querySelectorAll<HTMLElement>(':popover-open')) popup.hidePopover();
+      const tuner = one('.focus-navigation a[aria-controls="view-tuner"]');
+      if (tuner && tuner.getAttribute('aria-current') !== 'page') tuner.click();
+    },
+  };
+}
+
 /** What each lesson looks for in its app. The catalog has its card. */
-export const guides: Readonly<Record<string, () => Guide>> = { 'start-practice': startPractice };
+export const guides: Readonly<Record<string, (player?: Musician) => Guide>> = {
+  'start-practice': startPractice,
+  'tune-one-note': tuneOneNote,
+};

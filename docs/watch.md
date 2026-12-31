@@ -94,9 +94,17 @@ The first right answer finishes it. After a wrong one the app says what it alway
 
 The lesson needs Chromatic Tug's sentence. In a build with [that switch](architecture/chromatic-tug.md) closed, the library leaves it out.
 
+### Tune one note
+
+1. “Start the tuner. No microphone is on.” The frame opens on Trail view in memory without changing saved preferences.
+2. “Bring the note in tune.” A [simulated player](#someone-plays-for-the-tuner) holds concert B♭4 out of tune (+36 cents) with no microphone, and the lower third adds a simple pitch control labeled “Practice player · No microphone is on”. The prompt stays neutral so the learner reads the tuner to decide which way to move (P01, P03).
+3. “Hold it steady.” Once the learner moves into tune, holding the note fills the treat bar and finishes the lesson.
+
+**Keep practicing** opens the real tuner at `/tune/`.
+
 ### Add a lesson
 
-Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts), write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which the commentary editor does not open yet. A lesson without an entry there begins at once.
+Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts) with its `steps`, write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which the commentary editor does not open yet. A lesson without an entry there begins at once.
 
 ## How it fits together
 

@@ -24,8 +24,11 @@ const profile = id => { const { viewport, hasTouch } = viewportProfiles.find(ite
 const usual = profile('chromebook');
 const front = await watchHost(), { origin } = front;
 const address = '/watch/lesson/?lesson=start-practice';
+const tuneAddress = '/watch/lesson/?lesson=tune-one-note';
 const prompts = { sentence: 'Change the sentence to match how you want to practice.', start: 'Ready? Press Start Practice.', away: 'Look around if you like. The lesson waits here.',
   done: 'That’s it. You’re ready to practice.' };
+const tunePrompts = { start: 'Start the tuner. No microphone is on.', tune: 'Bring the note in tune.', hold: 'Hold it steady.',
+  away: 'Look around if you like. The lesson waits here.', done: 'That’s it. You brought the note in tune.' };
 const script = ["This sentence tells tUno what you'll do.", "Does it have one for 'I nap'?"];
 
 async function learner(browser, options = usual, { expectErrors = false } = {}) {
@@ -55,6 +58,7 @@ const says = (page, words) => page.waitForFunction(words => document.querySelect
 });
 /** The lesson without the squirrels, at its first step. */
 const begin = async (page, more = '&cutscenes=off') => { await go(page, address + more); await says(page, prompts.sentence); };
+const tuneBegin = async (page, more = '&cutscenes=off') => { await go(page, tuneAddress + more); await says(page, tunePrompts.start); };
 const menu = (app, name) => app.locator(`.tug-who select[aria-label="${name}"]`);
 const start = app => app.getByRole('button', { name: 'Start Practice' });
 const at = page => page.evaluate(() => location.pathname + location.search + location.hash);
@@ -520,7 +524,144 @@ const sections = {
     await page.waitForURL(url => url.pathname === '/learn/' && url.search === '?from=arcade');
     await lesson.close();
   },
+  async 'tune-one-note finish desktop'(browser) { await tuneFinish(browser, usual); },
+  async 'tune-one-note finish phone'(browser) { await tuneFinish(browser, profile('phone')); },
+  async 'tune-one-note keyboard'(browser) {
+    const lesson = await learner(browser, { ...usual, reducedMotion: 'reduce' }), { page, app } = lesson;
+    await go(page, '/learn/?cutscenes=off');
+    await page.locator('#tune-one-note').press('Enter');
+    await says(page, tunePrompts.start);
+    await app.locator('.tuner-mic:focus').waitFor();
+    assert.equal(await app.locator('[data-lesson-here]').evaluate(node => getComputedStyle(node).animationName), 'none');
+    await page.keyboard.press('Space');
+    await says(page, tunePrompts.tune);
+    await page.locator('#pitch-slider:focus').waitFor();
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
+    await says(page, tunePrompts.hold);
+    await says(page, tunePrompts.done);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'keep');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(url => url.pathname === '/tune/');
+    await lesson.close();
+  },
+  async 'tune-one-note wandering'(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    await tuneBegin(page);
+    await app.getByRole('link', { name: 'Reference tone', exact: true }).click();
+    await says(page, tunePrompts.away);
+    assert.equal(await page.locator('#pitch').isHidden(), true);
+    await page.getByRole('button', { name: 'Back to the lesson' }).click();
+    await says(page, tunePrompts.start);
+    assert.equal(await page.locator('#back').isHidden(), true);
+    await app.locator('.tuner-mic').click();
+    await says(page, tunePrompts.tune);
+    assert.equal(await page.locator('#pitch').isVisible(), true);
+    await app.getByRole('link', { name: 'Metronome', exact: true }).click();
+    await says(page, tunePrompts.away);
+    assert.equal(await page.locator('#pitch').isHidden(), true);
+    await app.getByRole('link', { name: 'Tuner', exact: true }).click();
+    await says(page, tunePrompts.tune);
+    assert.equal(await page.locator('#pitch').isVisible(), true);
+    await app.locator('.tuner-mic').click();
+    await says(page, tunePrompts.start);
+    assert.equal(await page.locator('#pitch').isHidden(), true);
+    await app.locator('.tuner-mic').click();
+    await says(page, tunePrompts.tune);
+    await page.locator('#pitch-slider').fill('0');
+    await says(page, tunePrompts.done);
+    await lesson.close();
+  },
+  async 'tune-one-note sealed'(browser) {
+    const lesson = await learner(browser), { page, app, requests } = lesson;
+    await go(page, '/tune/');
+    await page.locator('.tuner-stage').waitFor();
+    await page.evaluate(() => localStorage.setItem('tuno.preferences.v1', JSON.stringify({ a4: 444, tunerView: 'dial', tempo: 112 })));
+    await go(page, '/tune/');
+    await page.locator('.tuner-stage[data-view="dial"]').waitFor();
+    const before = await saved(page);
+    requests.length = 0;
+    await tuneBegin(page);
+    const frame = page.locator('#stage iframe');
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts');
+    assert.equal(await frame.getAttribute('allow'), "microphone 'none'");
+    assert.deepEqual(await app.locator('body').evaluate(() => ({
+      origin: self.origin, fetch: typeof fetch, socket: typeof WebSocket, database: typeof indexedDB,
+      worker: 'serviceWorker' in navigator, devicesPresent: Boolean(navigator.mediaDevices),
+      devicesIsReal: navigator.mediaDevices instanceof EventTarget,
+    })), { origin: 'null', fetch: 'undefined', socket: 'undefined', database: 'undefined', worker: false, devicesPresent: true, devicesIsReal: false });
+    assert.ok(requests.every(url => url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')), 'Everything comes from this site');
+    await app.locator('.tuner-mic').click();
+    await says(page, tunePrompts.tune);
+    await page.locator('#pitch-slider').fill('0');
+    await says(page, tunePrompts.done);
+    await page.locator('#keep').click();
+    await page.waitForURL(url => url.pathname === '/tune/');
+    await page.locator('.tuner-stage[data-view="dial"]').waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('tuno.preferences.v1')).a4), 444);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('tuno.preferences.v1')).tempo), 112);
+    assert.deepEqual(await saved(page), before);
+    await go(page, '/watch/tune/?learn=tune-one-note');
+    assert.equal(await page.locator('#app').innerHTML(), '');
+    await lesson.close();
+  },
+  async 'tune-one-note waiting'(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    await page.clock.install();
+    await tuneBegin(page);
+    await page.clock.fastForward('10:00');
+    assert.equal(await phase(page), 'learning');
+    await app.locator('.tuner-mic').click();
+    await says(page, tunePrompts.tune);
+    await page.clock.fastForward('10:00');
+    await page.clock.runFor(1000);
+    assert.equal(await phase(page), 'learning');
+    await lesson.close();
+  },
 };
+
+async function tuneFinish(browser, options) {
+  const lesson = await learner(browser, options), { page, app } = lesson;
+  await go(page, tuneAddress + '&cutscenes=on&from=arcade');
+  await says(page, tunePrompts.start);
+  assert.deepEqual(await page.evaluate(() => window.announced), []);
+  assert.equal(await app.locator('.tuner-stage').getAttribute('data-view'), 'trail');
+  assert.equal(await app.locator('.tuner-mic').getAttribute('data-lesson-here'), '');
+  assert.equal(await page.locator('#pitch').isHidden(), true);
+  await app.locator('.tuner-mic').click();
+  await says(page, tunePrompts.tune);
+  assert.doesNotMatch(await page.locator('#words').textContent(), /higher|lower/i);
+  assert.equal(await page.locator('#pitch').isVisible(), true);
+  assert.match(await page.locator('.lesson-pitch-note').textContent(), /No microphone is on/);
+  await app.locator('.pitch-note', { hasText: 'B♭4' }).waitFor();
+  await app.locator('.pitch-detail', { hasText: 'sharp' }).waitFor();
+  // Moving the wrong way keeps the lesson going and leaves the prompt neutral.
+  await page.locator('#pitch-up').click();
+  await page.waitForTimeout(250);
+  assert.equal(await phase(page), 'learning');
+  assert.equal(await page.locator('#words').textContent(), tunePrompts.tune);
+  await app.locator('.pitch-detail', { hasText: 'sharp' }).waitFor();
+  // Overshooting flat keeps it going too.
+  await page.locator('#pitch-slider').fill('-36');
+  await app.locator('.pitch-detail', { hasText: 'flat' }).waitFor();
+  assert.equal(await phase(page), 'learning');
+  // Bringing it in tune and holding completes the lesson.
+  await page.locator('#pitch-slider').fill('0');
+  await says(page, tunePrompts.hold);
+  assert.equal(await app.locator('.tuner-stage').getAttribute('data-tuned'), 'true');
+  await says(page, tunePrompts.done);
+  assert.equal(await page.locator('#pitch').isHidden(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'keep');
+  assert.equal(await page.locator('#stage iframe').evaluate(node => node.inert), true);
+  assert.equal(await page.locator('#keep').getAttribute('href'), '/tune/');
+  await page.locator('#keep').click();
+  await page.waitForURL(url => url.pathname === '/tune/');
+  const back = page.getByRole('link', { name: `Back to ${names.tutorials}`, exact: true });
+  await back.waitFor();
+  await back.click();
+  await page.waitForURL(url => url.pathname === '/learn/' && url.hash === '#tune-one-note');
+  await page.locator('#tune-one-note:focus').waitFor();
+  await lesson.close();
+}
 /** Every step where the learner's own controls are all in view above the lower third. */
 const layout = size => ({ name: 'layout ' + size, async run(browser) {
   const lesson = await learner(browser, profile(size)), { page, app } = lesson;
@@ -561,6 +702,37 @@ const layout = size => ({ name: 'layout ' + size, async run(browser) {
   await lesson.close();
 } });
 
+const tuneLayout = size => ({ name: 'tune-one-note layout ' + size, async run(browser) {
+  const lesson = await learner(browser, profile(size)), { page, app } = lesson;
+  async function fits(step, ...parts) {
+    await page.waitForTimeout(300);
+    await reviewScreenshot(page, { path: `${evidence}/${step}-${size}.png` });
+    const third = await page.locator('#third').boundingBox(), { width, height } = page.viewportSize();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), true, `${step} at ${size} overflows`);
+    for (const part of parts) for (const [index, node] of (await part.filter({ visible: true }).all()).entries()) {
+      const box = await node.boundingBox();
+      assert.ok(box.y >= -1 && box.y + box.height <= third.y + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: ${index} of ${part} at ${JSON.stringify(box)}, above ${third.y}`);
+    }
+    for (const node of await page.locator('#third :is(button, a, input):visible').all()) {
+      const box = await node.boundingBox();
+      assert.ok(box.height >= 44 && box.y + box.height <= height + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: third control ${JSON.stringify(box)}`);
+    }
+  }
+  await tuneBegin(page);
+  await fits('tune-start', app.locator('.tuner-mic'), app.locator('.tuner-stage'));
+  await app.locator('.tuner-mic').click();
+  await says(page, tunePrompts.tune);
+  await app.locator('.pitch-detail', { hasText: 'sharp' }).waitFor();
+  await page.waitForTimeout(900);
+  await fits('tune-out', app.locator('.tuner-stage'));
+  await page.locator('#pitch-slider').fill('0');
+  await says(page, tunePrompts.hold);
+  await fits('tune-hold', app.locator('.tuner-stage'));
+  await says(page, tunePrompts.done);
+  await fits('tune-done', app.locator('.tuner-stage'));
+  await lesson.close();
+} });
+
 try {
   const jobs = [
     ...Object.entries(sections).map(([name, run]) => ({ name, run })),
@@ -569,6 +741,7 @@ try {
     finishing('read', 'Bass clef', 'Fixed do', 'Name this note’s syllable.', profile('fold8-cover')),
     finishing('play', 'Flute', 'Piano keys', 'Play this note.', usual),
     ...['classroom', 'chromebook', 'phone', 'fold8-cover', 'phone-landscape', 'narrow'].map(layout),
+    ...['classroom', 'chromebook', 'phone', 'fold8-cover', 'phone-landscape', 'narrow'].map(tuneLayout),
   ].filter(job => !only || only.some(name => job.name.includes(name)));
   await workers(jobs.map(job => ({ ...job, async run(browser) {
     try { await job.run(browser); }

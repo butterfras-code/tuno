@@ -16,6 +16,14 @@
       <p id="count"></p>
     </div>
     <p id="words" role="status"></p>
+    <div id="pitch" class="lesson-pitch" hidden>
+      <p class="lesson-pitch-note">Practice player · No microphone is on</p>
+      <div class="lesson-pitch-controls">
+        <button type="button" id="pitch-down" class="ui-control" aria-label="Lower pitch">− Lower</button>
+        <input type="range" id="pitch-slider" min="-45" max="45" step="3" value="36" aria-label="Practice player pitch">
+        <button type="button" id="pitch-up" class="ui-control" aria-label="Higher pitch">Higher +</button>
+      </div>
+    </div>
     <div id="actions">
       <button type="button" id="next" class="ui-control" hidden>Next</button>
       <button type="button" id="back" class="ui-control control--cta" hidden>Back to the lesson</button>

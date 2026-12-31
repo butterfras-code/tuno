@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { linkedSentence, withSentence } from '../src/apps/tunotes/sharing.ts';
-import { lessonCommentary, problems, script } from '../src/official/watch/booth/commentary.ts';
+import { commentator, lessonCommentary, problems, script } from '../src/official/watch/booth/commentary.ts';
 import { catalog, rotation } from '../src/watch/catalog.ts';
 import { lessonById, lessons } from '../src/watch/lessons/catalog.ts';
 import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, tour, tourAddress, tutorialReturn, wayBack } from '../src/watch/library.ts';
@@ -9,9 +9,11 @@ import { modes, playlist, readAddress, writeAddress } from '../src/watch/program
 
 test('the library plays the demonstrations of the Tour, and lessons never play by themselves', () => {
   assert.deepEqual(playlist('library').map(journey => journey.id), [...rotation]);
-  for (const { id, title, about } of lessons) {
+  for (const { id, title, about, steps, otherwise } of lessons) {
     assert.match(id, /^[a-z][a-z-]+$/);
     assert.ok(title && about.endsWith('.'), id);
+    assert.ok(steps.length > 0, id + ' lists its steps');
+    assert.match(otherwise, /^\/[\w-]+\/$/, id + ' has an app fallback');
     for (const mode of modes) assert.ok(!playlist(mode).some(journey => journey.id === id), `${id} is not in ${mode}`);
     assert.ok(!catalog.some(journey => journey.id === id), 'One card for each id');
   }
@@ -22,6 +24,7 @@ test('an address in the library names the one that plays and the way back', () =
   const visit = { from: 'arcade', cutscenes: false } as const, on = { from: 'home', cutscenes: true } as const;
   assert.equal(demonstrationAddress('mutt-merge', visit), '/watch/?mode=library&journey=mutt-merge&from=arcade&cutscenes=off');
   assert.equal(lessonAddress('start-practice', on), '/watch/lesson/?lesson=start-practice');
+  assert.equal(lessonAddress('tune-one-note', visit), '/watch/lesson/?lesson=tune-one-note&from=arcade&cutscenes=off');
   assert.equal(libraryAddress(visit, 'mutt-merge'), '/learn/?from=arcade&cutscenes=off#mutt-merge');
   const read = readAddress('?mode=library&journey=mutt-merge&from=arcade&cutscenes=off');
   assert.equal(read.mode, 'library');
@@ -41,10 +44,13 @@ test('a visit goes back only to a place it knows', () => {
 });
 
 test('the squirrels say exactly what they were given for a lesson', () => {
-  assert.deepEqual(problems({ ...script, ...lessonCommentary }, [...catalog, ...lessons].map(item => item.id)), []);
+  const scripted = Object.keys(lessonCommentary);
+  for (const id of scripted) assert.ok(lessonById(id), `${id} is a known lesson`);
+  assert.deepEqual(problems({ ...script, ...lessonCommentary }, [...catalog.map(item => item.id), ...scripted]), []);
   const { about, takes } = lessonCommentary['start-practice']!;
   assert.equal(about, lessonById('start-practice')!.about);
   assert.deepEqual(takes, [{ before: { turns: [{ who: 'steph', says: "This sentence tells tUno what you'll do." }, { who: 'carl', says: "Does it have one for 'I nap'?" }] } }]);
+  assert.equal(commentator().knows('tune-one-note'), false);
 });
 
 test('a link carries how the learner answers, and nothing it does not know', () => {
@@ -67,6 +73,7 @@ test('the Tour from the library plays on as ever and knows the way back', () => 
 test('an app goes back to the tutorial that opened it, and only to that', () => {
   const site = 'https://tuno.test', from = (path: string) => tutorialReturn(site + path, site);
   assert.equal(from('/watch/lesson/?lesson=start-practice&from=arcade&cutscenes=off'), '/learn/?from=arcade&cutscenes=off#start-practice');
+  assert.equal(from('/watch/lesson/?lesson=tune-one-note&from=arcade&cutscenes=off'), '/learn/?from=arcade&cutscenes=off#tune-one-note');
   assert.equal(from('/watch/?mode=library&journey=mutt-merge&from=resources&cutscenes=on'), '/learn/?from=resources#mutt-merge');
   assert.equal(from('/watch/?mode=explore&journey=mutt-merge&via=learn&cutscenes=on'), '/learn/#grand-tour');
   for (const path of ['/watch/', '/watch/?journey=mutt-merge', '/watch/lesson/', '/learn/', '/arcade/', '/notes/?lesson=x']) assert.equal(from(path), undefined, path);

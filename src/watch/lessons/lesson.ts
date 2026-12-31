@@ -9,7 +9,8 @@ import { lessonById } from './catalog.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $('stage'), words = $('words'), next = $<HTMLButtonElement>('next'), back = $<HTMLButtonElement>('back'), again = $<HTMLButtonElement>('again'),
-  keep = $<HTMLAnchorElement>('keep'), exit = $<HTMLAnchorElement>('exit'), library = $<HTMLAnchorElement>('library'), skip = $<HTMLButtonElement>('skip');
+  keep = $<HTMLAnchorElement>('keep'), exit = $<HTMLAnchorElement>('exit'), library = $<HTMLAnchorElement>('library'), skip = $<HTMLButtonElement>('skip'),
+  pitchBox = $('pitch'), pitchSlider = $<HTMLInputElement>('pitch-slider'), pitchDown = $<HTMLButtonElement>('pitch-down'), pitchUp = $<HTMLButtonElement>('pitch-up');
 /** Only for the app to open. Once somebody is learning, nothing here has a clock. */
 const LOAD = 20_000;
 
@@ -20,9 +21,9 @@ if (lesson) open(lesson); else location.replace(home);
 
 function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
   /** The steps with a place of their own in the lower third. */
-  const steps = ['sentence', 'start', 'answer'];
+  const { steps } = lesson;
   const area = areas[lesson.area];
-  let frame: HTMLIFrameElement, phase: 'opening' | 'learning' | 'learned' | 'failed', ready: boolean, load = 0;
+  let frame: HTMLIFrameElement, phase: 'opening' | 'learning' | 'learned' | 'failed', ready: boolean, load = 0, hasPitch = false;
   document.title = `${lesson.title} · ${names.tutorials}`;
   $('title').textContent = lesson.title;
   exit.href = library.href = home;
@@ -36,12 +37,14 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     // Said again only when it is something else.
     if (words.textContent !== says) words.textContent = says;
     for (const button of [next, back, again, keep, library]) button.hidden = !buttons.includes(button);
-    if (now !== 'learning') $('count').textContent = '';
+    if (now !== 'learning') { $('count').textContent = ''; pitchBox.hidden = true; hasPitch = false; }
   }
   function start(introduced: boolean) {
     clearTimeout(load);
     frame?.remove();
     ready = false;
+    pitchBox.hidden = true;
+    hasPitch = false;
     frame = document.createElement('iframe');
     // The same walls as a demonstration. Inside them, everything is the learner's to use.
     frame.sandbox.add('allow-scripts');
@@ -74,6 +77,12 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     if (phase !== 'learning') return;
     show('learning', at.words, ...(at.away ? [back] : at.next ? [next] : []));
     document.body.classList.toggle('elsewhere', Boolean(at.away));
+    const wantsPitch = !at.away && at.pitch !== undefined;
+    const enteredPitch = wantsPitch && !hasPitch;
+    hasPitch = wantsPitch;
+    pitchBox.hidden = !wantsPitch;
+    if (wantsPitch && Number(pitchSlider.value) !== at.pitch) pitchSlider.value = String(at.pitch);
+    if (enteredPitch) { window.focus(); pitchSlider.focus(); }
     $('count').textContent = steps.includes(at.step) ? `Step ${steps.indexOf(at.step) + 1} of ${steps.length}` : '';
   }
   function fail(reason: string) {
@@ -110,7 +119,15 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     const url = setup && URL.canParse(setup) ? new URL(setup) : undefined;
     return url?.origin === location.origin && url.pathname === area.page ? url.pathname + url.search : undefined;
   }
-  const go = (wish: ToLesson['lesson']) => () => { frame.focus(); tell({ lesson: wish }); };
+  const setPitch = (cents: number) => {
+    const next = Math.max(-45, Math.min(45, Math.round(cents)));
+    pitchSlider.value = String(next);
+    tell({ lesson: 'pitch', cents: next });
+  };
+  pitchSlider.oninput = () => setPitch(Number(pitchSlider.value));
+  pitchDown.onclick = () => setPitch(Number(pitchSlider.value) - 6);
+  pitchUp.onclick = () => setPitch(Number(pitchSlider.value) + 6);
+  const go = (wish: Exclude<ToLesson['lesson'], 'pitch'>) => () => { frame.focus(); tell({ lesson: wish }); };
   next.onclick = go('next');
   back.onclick = go('back');
   again.onclick = () => start(false);
