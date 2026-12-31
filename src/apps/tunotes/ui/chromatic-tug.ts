@@ -179,6 +179,7 @@ export function chromaticTug(
   }
   const last = control('Last range', () => load(opening)),
     reset = signed('↻', 'Reset', () => load(fresh()));
+  last.classList.add('tug-last');
   const mode = select('Activity'),
     part = select('Part'),
     method = select('Answer method'),
@@ -306,6 +307,7 @@ export function chromaticTug(
     const other = alias(span.first);
     if (other) setPitch(other);
   });
+  respell.classList.add('tug-respell');
   const link = control('', () =>
     update(move({ ...span, rule: { ...span.rule, linked: !span.rule.linked } }, span.first)),
   );
@@ -419,7 +421,7 @@ export function chromaticTug(
     labels = !labels;
     render();
   });
-  const summary = el('strong');
+  const summary = el('span', 'tug-count');
   summary.setAttribute('aria-live', 'polite');
   const grid = spellingGrid((rule) => update({ ...span, rule }));
   const edit = control('Edit notes', () => {
@@ -430,7 +432,8 @@ export function chromaticTug(
     // On short phones reveal only the part of the scene pushed below the fold.
     if (!grid.node.hidden) yard.scrollIntoView({ block: 'nearest' });
   });
-  const continuation = el('small', '', 'Dots lead to the highest note'),
+  edit.classList.add('tug-edit');
+  const continuation = el('small', 'tug-dots', 'Dots lead to the highest note'),
     prompt = row('hint'),
     message = el('small', 'tug-message');
   prompt.append(
@@ -520,20 +523,16 @@ export function chromaticTug(
   const methodRow = row('method', 'I’ll answer with', method, string, '.');
   methodRow.hidden = !answers;
   const title = el('strong');
-  const top = row('top', title, last, undo, reset, store, message);
-  const who = row('who', row('subject', 'I', mode, part, '.'), methodRow, toolbox), notation = row('switch', sign, inline);
-  who.hidden = notation.hidden = !!only;
-  const notesRow = row('notation', notation, respell, labelToggle);
-  const statsRow = row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : []));
+  const who = row('who', row('subject', 'I', mode, part, '.'), methodRow), notation = row('switch', sign, inline);
+  // The notes chosen by the sentence: their name, their number and the ways back. They sit right above the staff.
+  const top = row('top', toolbox, row('name', title, summary), last, undo, reset, store, message);
+  who.hidden = toolbox.hidden = notation.hidden = !!only;
+  const notesRow = row('notation', notation, respell, labelToggle, continuation, ...(host.reference ? [host.reference] : []), edit);
   dialog.append(
-    top,
-    who,
-    phrase,
-    regular,
+    row('sentence', who, phrase, regular),
     keys,
-    row('paper', notesRow, score.node),
-    statsRow,
-    grid.node,
+    top,
+    row('paper', notesRow, score.node, grid.node),
     prompt,
     yard,
     naming,
@@ -606,7 +605,7 @@ export function chromaticTug(
   // On phones Start sits over the bottom of the page. It steps aside while a finger works here.
   let returning: ReturnType<typeof setTimeout> | undefined;
   // Whatever a pull says or offers above the rope, every row there keeps its height until the pull is over.
-  const above = [top, who, phrase, notesRow, statsRow, prompt];
+  const above = [who, phrase, top, notesRow, prompt];
   const fingers = new Set<number>();
   const loosen = () => { delete dialog.dataset.pulling; for (const node of above) node.style.height = ''; };
   const keep = () => {
@@ -614,6 +613,7 @@ export function chromaticTug(
     dialog.dataset.pulling = '';
   };
   const pulling = (event: PointerEvent) => {
+    if ((event.target as Element).closest('.change-buddy')) return;
     clearTimeout(returning);
     // The first finger of a new touch means that none are left from the last one.
     if (event.isPrimary) fingers.clear();
@@ -947,7 +947,7 @@ export function chromaticTug(
   });
   sync(true);
   return {
-    sync, commit, top,
+    sync, commit, top, yard,
     selection: () => current,
     changed: () => draft.source !== opening.source,
     valid: () => allowed && !drag,

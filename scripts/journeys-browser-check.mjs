@@ -33,9 +33,9 @@ const checks = {
   'chromatic-tug': variant => {
     let kept;
     return {
-      async raised(page) { assert.match(await text(page, '.tug-inline .tug-stats strong'), /^8 notes/); },
+      async raised(page) { assert.match(await text(page, '.tug-inline .tug-count'), /^8 notes/); },
       async colored(page) {
-        kept = Number(/^(\d+) notes selected/.exec(await text(page, '.tug-inline .tug-stats strong'))?.[1]);
+        kept = Number(/^(\d+) notes selected/.exec(await text(page, '.tug-inline .tug-count'))?.[1]);
         assert.ok(kept > 8, 'The added note joins the eight in the key');
         assert.equal(await page.getByRole('button', { name: variant.settings.add, exact: true }).getAttribute('aria-pressed'), 'true');
       },
