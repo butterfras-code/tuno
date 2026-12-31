@@ -19,7 +19,7 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 Journey and variant names in links are permanent. An unknown variant opens the journey, an unknown journey opens the mode, and an unknown mode is the Tour. A journey that the Tour leaves out opens in Explore. A Showcase plays it and then goes back to its own.
 
-The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. The tab on their edge puts them away for good, also while paused. Then only the tab answers a moving mouse, and a tap on the picture or the tab brings them back. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
+The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. The Controls handle stays below the picture. Tap it, swipe it up or press Enter or Space on it to show the strip. Close it there to leave the strip hidden even when the mouse moves or another demonstration starts. A tap on the picture also brings it back. The whole scene scales down to fit above the handle, preserving the app’s layout. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
 
 **Showcase** looks after itself. If someone pauses it, opens the shelves or leaves a mouse on the controls, it carries on 30 seconds after the last touch. The lock keeps passers-by from pausing or leaving: only **Controls are locked** answers, and it asks before it unlocks. It is a courtesy for a public screen and not security. Browser and system keys always work, so a venue that needs more should use its device's kiosk mode.
 
@@ -41,7 +41,7 @@ The speed button goes round 0.5×, 1×, 1.5× and 2×, and `&speed=1.5` in the a
 
 ### Sound
 
-Watch is silent until someone asks. The button starts the demonstration again with the app's own sounds. If the browser still refuses, the button turns itself off and says so. Asked for while something is still loading, sound begins with that one. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
+Watch asks to play sound when it opens. If the browser waits for a press, the speaker says **Enable sound** until a tap, click or key lets the audio start. A demonstration that began without speakers restarts with the same example. **Mute** stays beside Controls and is remembered on this device until **Unmute**. A Showcase opened locked runs quietly at full size until unlocked. Locking a running show preserves its sound setting. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
 
 Steph and Carl talk along with their lines, only while sound is on. The browser makes the sound, with nothing recorded: Steph is a small soprano saxophone and Carl is a muted trombone, and both nearly say the words, because a mouth shapes the tone with each word's own vowels. The words themselves are only in the bubble. Justin chose the sound by ear, so ask before changing how it sounds.
 
@@ -53,7 +53,7 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 
 **Your turn** opens the app with what was just shown. These are ordinary [activity links](activity-sharing-format.md), made once by the [build](../src/watch/turns.ts), so they last for that visit and leave a saved setup alone. They never carry an answer, a score or anything from the demonstration. Chromatic Tug, the games, the tuner and Show & Tail open plainly: an activity link holds a finished range and skips the rope, a game starts where everyone starts it, and a board belongs to its teacher.
 
-**Count, then play** shows Counting options → Starts, then the first rhythm level. Counts go only under new notes. The performance follows the same attacks, leaving rests and held beats alone. **Your turn** keeps that style and level with a fresh rhythm.
+**Count, then play** shows Counting options → 1 +, then the first rhythm level. Counts include rests and held beats. The performance follows the same attacks, leaving rests and held beats alone. **Your turn** keeps that style and level with a fresh rhythm.
 
 ## The library
 

@@ -156,7 +156,7 @@ export const catalog: readonly Journey[] = [
     // The second introduction calls out the one rest in the exercise.
     variants: [{ id: 'first-layer', seed: 2, settings: {} }, { id: 'another-rhythm', seed: 6, settings: {} }],
     milestones: [
-      { id: 'style', caption: 'Choose Starts to count only new notes' }, { id: 'level', caption: 'Choose the first level' },
+      { id: 'style', caption: 'Choose 1 + to count every beat' }, { id: 'level', caption: 'Choose the first level' },
       { id: 'counted' }, { id: 'checked' }, { id: 'counting-in', caption: 'Now play the same rhythm' }, { id: 'played' },
     ],
     thumbnail: 'checked', viewports: ['chromebook', 'phone', 'phone-landscape'],
