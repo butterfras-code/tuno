@@ -36,7 +36,6 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
  #app .practice-navigation a.control{flex-direction:row;gap:9px;font-size:17px}
  #app .practice-navigation .tool-icon{width:22px;height:22px}
  #app .practice-view{min-height:0}
- #app .tuner-options{justify-content:center}
 }
 @media(min-width:701px) and (max-height:800px){
  #app.app{padding-top:8px}
@@ -48,7 +47,7 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
  #app .metronome--numbered .metronome-body{padding-top:92px}
  #app .metronome-body :is(.tempo-controls,.tempo-drag-hint,.pulse-friend){height:clamp(200px,33vh,246px)}
  #app .metronome--numbered .metronome-body :is(.tempo-controls,.tempo-drag-hint,.pulse-friend){height:clamp(168px,27vh,209px)}
- #app .tempo-and-uno .pulse-friend .uno{inset:-6% 0 auto;height:115%;width:100%}
+ #app .tempo-and-uno .pulse-friend .uno{inset:-7% 0 auto;height:108%;width:100%}
  #app .tempo-reading input{font-size:54px}
  #app .tempo-and-uno{row-gap:0}
  #app .tempo-pet-hint{font-size:12px}
@@ -111,9 +110,13 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   }
   #app #view-metronome .metronome-body { grid-column:1; grid-row:1/5; padding:0; min-height:0 }
   #app .metronome-heading,#app .rhythm-controls { grid-column:2 }
-  #app .metronome-heading { min-height:0; align-self:end }
-  #app .rhythm-controls { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-self:start }
-  #app .rhythm-controls :is(.control,.metronome-play) { padding-inline:4px }
+  #app .metronome-heading { min-height:0; align-self:end; gap:8px; flex-wrap:wrap }
+  #app .metronome-play { min-width:0; flex:1 1 100px; padding-inline:8px }
+  #app :is(.metronome-heading,.rhythm-controls) .option-group > .icon-toggle { flex-basis:50px; width:50px }
+  #app .rhythm-controls .option-group .ui-control { padding-inline:6px; font-size:14px }
+  #app .rhythm-controls .option-select::before { right:8px }
+  #app .rhythm-controls .option-select select.ui-control { padding-inline-end:20px }
+  #app .rhythm-controls { grid-template-columns:minmax(0,1fr); gap:8px; align-self:start }
   #app .beat-hint { position:static; grid-column:2; margin:0 }
   #app .beat-grid { position:static; grid-column:2; transform:none; width:100%; margin-bottom:6px }
   #app .beat { height:38px }
@@ -122,10 +125,6 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   #app .tempo-and-uno :is(.pulse-friend,.tempo-controls,.tempo-drag-hint) { height:188px; width:100% }
   #app .tempo-and-uno .pulse-friend .uno { inset:-6% 0 auto; height:115%; width:100% }
   #app .tempo-input { font-size:48px }
-}
-@media (min-width:651px) and (max-width:740px) and (max-height:500px) {
-  #app .tuner-options { gap:6px }
-  #app .tuner-options :is(.control,.ui-control) { padding-inline:8px }
 }
 @media (min-width:651px) and (max-height:380px) {
   #app .piano { height:100px }
@@ -138,15 +137,23 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   #app .metronome-heading { min-height:44px }
   #app .metronome-body :is(.tempo-controls,.tempo-drag-hint,.pulse-friend) { height:clamp(164px,28svh,200px) }
   #app .metronome-body { padding-bottom:6px }
+  /* The line under an accented beat stays clear of the tempo steps. */
+  #app .beat { height:44px }
+  #app .beat button { line-height:44px; font-size:24px }
   #app .piano { height:clamp(138px,25svh,180px) }
   #app .keyboard-heading { margin-block:8px }
   #app .keyboard-layout { margin-bottom:6px }
 }
 
+/* A tall window has room for longer keys. */
+@media(min-width:1180px) and (min-height:900px) {
+  #app .keyboard-layout .piano { height:clamp(216px,calc(100dvh - 690px),420px) }
+}
+
 /* Fit the tools to their labels and targets instead of reserving empty card space. */
 #app .compact-label { height:auto; font-size:11px; line-height:1.25; overflow-wrap:anywhere }
 #app .compact-tools { height:auto; align-items:stretch }
-#app .tempo-nudges .control { min-height:48px; height:auto }
+#app .tempo-nudges .ui-control { min-height:48px }
 #app .metronome-body .tempo-and-uno .tempo-controls { height:auto; align-self:stretch; gap:3px }
 #app .metronome-body .tempo-and-uno .tempo-drag-hint { min-height:100% }
 #app .tool-card:last-child .compact-tools { grid-template-columns:1fr 1.15fr 1fr minmax(4.3rem,1.3fr) }

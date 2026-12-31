@@ -1,5 +1,7 @@
 @import './classic.css';
 html:root{--radius-surface:24px;--radius-control:13px;--radius-card:19px;--launcher-gap:20px}
+/* An open menu has no surface of its own: browsers may put the control's own words on plain white. */
+:where(option,optgroup){color:var(--color-ink);background-color:var(--color-surface)}
 html[data-theme=under]{
   color-scheme:dark;
   --color-canvas:#0e1615;--color-surface:#0e1615;--color-accent:#d1e99c;

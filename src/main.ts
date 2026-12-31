@@ -1,6 +1,7 @@
 import { preparingLesson } from './shared/classroom/lesson-editor.ts';
 import { activeRoom } from './shared/classroom/connection.ts';
-import { startWithClass, setClassActivity } from './shared/classroom/suite.ts';
+import { setClassActivity } from './shared/classroom/suite.ts';
+import { startWithClass } from './shared/classroom/suite-start.ts';
 import './styles.css';
 import { createPracticeStore } from './practice/state.ts';
 import { mountApp } from './ui/app.ts';

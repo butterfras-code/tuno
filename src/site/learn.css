@@ -33,7 +33,7 @@ main[data-page=learn] > .launcher-brand { margin-bottom: clamp(12px, 2vh, 20px) 
 .lesson-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--launcher-gap) }
 .lesson-card.launcher-card { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: var(--radius-card); text-align: left }
 .lesson-picture { display: block; aspect-ratio: 8 / 5; overflow: hidden; background: var(--color-tint); border-bottom: var(--rim) }
-.launcher-card .lesson-picture img { display: block; width: 100%; height: 100%; margin: 0; object-fit: cover }
+.launcher-card .lesson-picture img { display: block; aspect-ratio: 8 / 5; width: 100%; height: 100%; margin: 0; object-fit: cover }
 /* Without a picture the icon is the picture. */
 .lesson-picture > .lesson-icon { display: grid; place-items: center; height: 100%; color: var(--color-accent) }
 .lesson-picture > .lesson-icon svg { width: auto; height: 52% }

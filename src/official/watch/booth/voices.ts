@@ -1,3 +1,4 @@
+import { whistle as trail } from '../../../watch/journeys/trail.ts';
 import type { Speaker } from './scene.ts';
 import { whistled, type Syllable, type Vowel } from './speech.ts';
 
@@ -50,10 +51,10 @@ export function play(audio: BaseAudioContext, out: AudioNode, who: Speaker, line
 
   if (whistle) {
     const { at, length } = line[0]!, long = length / 1000 / rate, tone = audio.createOscillator(), volume = gain(0, all);
-    tone.frequency.setValueAtTime(1050, when(at));
-    tone.frequency.exponentialRampToValueAtTime(1500, when(at) + long * .48);
-    tone.frequency.exponentialRampToValueAtTime(1610, when(at) + long * .97);
-    swell(volume, when(at), long, level * .47, .03, .08);
+    tone.frequency.setValueAtTime(trail.hz * .65, when(at));
+    tone.frequency.exponentialRampToValueAtTime(trail.hz * .93, when(at) + long * .48);
+    tone.frequency.exponentialRampToValueAtTime(trail.hz, when(at) + long * .72);
+    swell(volume, when(at), long, trail.peak, .03, .08);
     tone.connect(volume);
     run(tone, begin, end);
   } else {
@@ -110,7 +111,7 @@ export function play(audio: BaseAudioContext, out: AudioNode, who: Speaker, line
   };
 }
 
-/** Speakers for the booth, once a viewer has asked for sound. A line is given to the browser all at once, so a busy computer
+/** The booth uses the player’s audio context. A line is given to the browser all at once, so a busy computer
  * does not make them stutter while the next demonstration loads. */
 export function voices() {
   /** Further than this from the picture, in milliseconds, and it starts again from there. */
@@ -120,14 +121,9 @@ export function voices() {
   const hush = () => { now?.stop?.(); now = undefined; };
   return {
     hush,
-    sound(on: boolean) {
-      if (on) { audio ??= new AudioContext(); void audio.resume().catch(() => {}); }
-      else if (audio) {
-        const last = audio;
-        hush();
-        setTimeout(() => void last.close().catch(() => {}), FADE * 8000);
-        audio = undefined;
-      }
+    sound(context: AudioContext | undefined) {
+      if (audio !== context) hush();
+      audio = context;
     },
     /** On every frame: `time` counts milliseconds from the beginning of the turn. After a pause, a jump or a new speed they go
      * on with the next syllable. */

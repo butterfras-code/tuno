@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <title>Watch {{name}} and {{rhythm}}</title>
+  <title>Watch the Grand Tour — {{suite}}</title>
   <!-- fonts --><link rel="stylesheet" href="./watch.css">
   <script defer src="./watch.js"></script>
 </head>
@@ -23,7 +23,10 @@
     <noscript><p><a href="/notes/">Open {{name}}</a> or <a href="/rhythm/">open {{rhythm}}</a>. The demonstrations need JavaScript.</p></noscript>
   </main>
   <section id="dock" aria-label="Demonstration controls">
-    <button type="button" id="tab" aria-controls="controls"></button>
+    <div id="bar">
+      <button type="button" id="tab" aria-controls="controls">Controls</button>
+      <button type="button" id="sound">Enable sound</button>
+    </div>
     <div id="controls">
     <div id="heading">
       <p id="title"><strong></strong> <span></span></p>
@@ -32,7 +35,6 @@
         <button type="button" id="play" aria-label="Pause"></button>
         <button type="button" id="next" aria-label="Next demonstration"></button>
         <button type="button" id="replay" aria-label="Play this one again"></button>
-        <button type="button" id="sound" aria-label="Turn sound on"></button>
         <button type="button" id="speed"></button>
         <button type="button" id="all" aria-label="All demonstrations" aria-haspopup="dialog"></button>
       </div>

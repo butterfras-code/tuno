@@ -101,7 +101,8 @@ function dash(): Act {
   };
 }
 
-// Ollie puffs himself into a tiger and roars. It does not last, and he is the last to know. The message waits until he does.
+// Ollie puffs himself into a tiger and roars. The message arrives, large, with the
+// roar. The tiger does not last, and he is the last to know.
 function daydream(): Act {
   const art = actor(dream(reduced.matches ? ROAR : 0));
   delete art.root.dataset.uno;
@@ -126,6 +127,7 @@ function daydream(): Act {
     node,
     duration: reduced.matches ? 5000 : DREAM + 300,
     reveal: reduced.matches ? 0 : REVEAL,
+    loud: true,
     start() {
       began = performance.now();
       film.request();
@@ -172,6 +174,7 @@ function toast(filmstrip: Toast): Act {
     node,
     duration: reduced.matches ? 5000 : length + 300,
     reveal: reduced.matches ? 0 : reveal,
+    loud: !!filmstrip.LOUD,
     start() {
       began = performance.now();
       film.request();

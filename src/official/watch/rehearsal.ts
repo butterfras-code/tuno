@@ -18,11 +18,24 @@ export const rehearsal: Script = async stage => {
   await shown(stage, 'the timer', '.time');
   // A full board leaves the dogs no room, so take off what the class does not need yet.
   for (const tool of stage.setting('away').split(', ')) await stage.press('Remove ' + tool);
+  // A scrolling board puts the dogs away. Let Arrange frame the timer alone there.
+  if ((await stage.see('.board-area.stacked')).length) {
+    await stage.press('Remove Announcement');
+    await stage.press('Remove');
+  }
   await stage.press('Board menu');
   await stage.tick(friend);
   await stage.press('Close');
   await stage.press(stage.setting('minutes') + ' min');
   await stage.choose('Alarm sound', stage.setting('sound'));
+  // The alarm takes over the whole screen. Have the same dog bring the news.
+  await stage.press((await shown(stage, 'the timer buddy', '.choose-buddy')).label);
+  await stage.press(friend, { within: '.faces' });
+  await stage.press('All tools');
+  await stage.press('Arrange');
+  if ((await stage.see('.busy-board[open]')).length) await stage.press('Keep everything');
+  await shown(stage, friend, pet);
+  await stage.press('Move ' + friend, { keyboard: true });
   await stage.press('Start');
   await until(stage, 'the timer to run', async () => (await stage.see('button')).some(item => item.shown && item.text === 'Pause'));
   // Slower for the last stretch, so that a busy computer does not run past the moment.
@@ -34,8 +47,8 @@ export const rehearsal: Script = async stage => {
 
   await stage.reach('getting-ready');
   await stage.linger(1700);
-  const dog = (await stage.see(pet)).find(item => item.shown);
-  if (dog && !await stage.calm()) {
+  const dog = await shown(stage, friend, pet);
+  if (!await stage.calm()) {
     const hand = await stage.grab(pet, { quick: true });
     await stage.pass(450); // Any sooner and the hand would carry him instead.
     const reach = dog.width * .2;
@@ -49,9 +62,7 @@ export const rehearsal: Script = async stage => {
     // A busy computer gets fewer strokes in before the alarm.
     if (stroke <= 3) await stage.reach('distracted');
   } else {
-    // A phone's board scrolls and has no dogs, held either way, so there the teacher cheers a little early.
-    if (!dog) await until(stage, 'the last moments', async () => (await left(stage) ?? 0) <= 5, from * 1000);
-    await stage.press(dog ? friend : 'Celebrate');
+    await stage.press(friend);
     await stage.pass(1200);
     await stage.reach('distracted');
     await until(stage, 'the end of the timer', () => ringing(stage), (from + 5) * 1000);
@@ -62,8 +73,8 @@ export const rehearsal: Script = async stage => {
   await stage.press('Stop alarm');
   await until(stage, 'quiet', async () => !await ringing(stage));
   await stage.linger(500);
-  await stage.press(dog ? friend : 'Celebrate');
-  await until(stage, 'one more', async () => (await stage.see(dog ? pet + ' [data-pose=catch], ' + pet + '[data-pose=catch]' : '.celebration')).some(item => item.shown));
+  await stage.press(friend);
+  await shown(stage, 'one more', pet + ' [data-pose=catch], ' + pet + '[data-pose=catch]');
   await stage.pass(1200);
   await stage.reach('one-more');
   await stage.linger(1700);

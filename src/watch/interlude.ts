@@ -20,8 +20,8 @@ export interface Announcers {
   outro?(done: { id: string; title: string }): number;
   /** True once everything has been said. `rate` is how fast the time goes. */
   draw(time: number, how: { still: boolean; theme: string; rate: number }): boolean;
-  /** The viewer turned sound on or off, with a press that lets a page make sound. */
-  sound?(on: boolean): void;
+  /** The player only hands the hosts a running audio context. */
+  sound?(audio: AudioContext | undefined): void;
   /** The time stops or jumps, so whatever they are saying stops at once. */
   hush?(): void;
 }
@@ -86,7 +86,7 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
       run();
       return true;
     },
-    sound(on: boolean) { if (announcers) (hosts ??= announcers()).sound?.(on); },
+    sound(audio: AudioContext | undefined) { if (announcers) (hosts ??= announcers()).sound?.(audio); },
     hold(value: boolean) { held = value; if (held) hosts?.hush?.(); run(); },
     /** Someone would rather go on. */
     skip() { hosts?.hush?.(); if (talking) time += SWAY * Math.ceil(Math.max(0, length - time) / SWAY); finish(); },

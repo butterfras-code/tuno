@@ -7,10 +7,14 @@ import { noteName } from '../../music/pitch.ts';
 import { TONE_SOUNDS, type ToneSound } from '../../music/tone-sounds.ts';
 import micAsset from '../../assets/mic.svg';
 import { subscribeTheme } from '../../shared/theme/state.ts';
+import { TONE_KEYS, type ToneKeys } from '../../music/tool-options.ts';
 import { LIMITS, toneHz } from '../../practice/state.ts';
 import type { PracticeStore } from '../../practice/state.ts';
-import { actionButton, button, el, micStatusText, field, select, responsiveLabel, row, view, volumePopover, selectorPopover } from '../components.ts';
+import { actionButton, button, el, micStatusText, field, segmented, select, responsiveLabel, row, view, volumePopover, selectorPopover } from '../components.ts';
 import { createStrip } from '../tuner/strip.ts';
+
+/** The narrowest white key a finger can still hit, with the gap between keys and the piano's own edges. */
+const MIN_KEY = 48, KEY_GAP = 3, PIANO_EDGE = 8 - KEY_GAP;
 
 export function createTone(store: PracticeStore, audio: AudioController) {
   const node = view('tone', 'Reference tone');
@@ -68,8 +72,16 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   const selected = el('div', 'selected-tone');
   const selectedDetail = el('p', 'muted');
   selected.append(notePicker, selectedDetail);
-  const decrease = button('− Octave', () => store.dispatch({ type: 'octave', value: store.get().octave - 1 }));
-  const increase = button('+ Octave', () => store.dispatch({ type: 'octave', value: store.get().octave + 1 }));
+  // Up to three octaves, as far as every key stays wide enough for a finger. The top one ends at C7, the highest tone.
+  let room: ToneKeys = 8;
+  const shownKeys = () => Math.min(store.get().toneKeys, room) as ToneKeys;
+  const octaves = () => (shownKeys() - 1) / 7;
+  const topOctave = () => LIMITS.octave.max + 1 - octaves();
+  /** The first octave on the keyboard. The browsed one is always in view. */
+  const firstOctave = () => Math.min(store.get().octave, topOctave());
+  const browse = (by: number) => store.dispatch({ type: 'octave', value: firstOctave() + by });
+  const decrease = button('− Octave', () => browse(-1));
+  const increase = button('+ Octave', () => browse(1));
   const keyboardTop = el('div', 'keyboard-heading');
   const octaveMenu = selectorPopover('Browse octave', Array.from({ length: LIMITS.octave.max }, (_, i) => ({ value: i + 1, label: String(i + 1) })), value => store.dispatch({ type: 'octave', value: Number(value) }));
   const octavePicker = octaveMenu.trigger;
@@ -84,12 +96,13 @@ export function createTone(store: PracticeStore, audio: AudioController) {
   keyboardTop.append(selected, row(decrease, octavePicker, increase));
 
   const sharedKeyboard = pianoKeyboard({
-    note: semitone => (store.get().octave + 1) * 12 + semitone,
+    note: semitone => (firstOctave() + 1) * 12 + semitone,
     sustain: () => store.get().sustain,
     press: note => audio.pressToneKey(note), release: note => audio.releaseToneKey(note),
     label: 'Concert-pitch keyboard',
+    octaves: 3,
   });
-  const { node: keyboard, scroll, keys } = sharedKeyboard;
+  const { node: keyboard, scroll, piano, keys } = sharedKeyboard;
   const mobileQuery = window.matchMedia('(max-width: 650px)');
   let hasInitialScroll = false;
   let scrollFrame = 0;
@@ -99,8 +112,8 @@ export function createTone(store: PracticeStore, audio: AudioController) {
     if (state.focus !== 'tone' || !mobileQuery.matches) return false;
     if (!scroll.clientWidth || scroll.scrollWidth <= scroll.clientWidth) return false;
     const semitone = state.toneNote - (state.octave + 1) * 12;
-    if (semitone < 0 || semitone >= keys.length) return true;
-    const key = keys[semitone]!;
+    const key = keys[semitone];
+    if (!key || !key.checkVisibility()) return true;
     const scrollRect = scroll.getBoundingClientRect();
     const keyRect = key.getBoundingClientRect();
     if (!keyRect.width) return false;
@@ -144,14 +157,57 @@ export function createTone(store: PracticeStore, audio: AudioController) {
     document.removeEventListener('visibilitychange', visibilityChanged);
   });
   const keyboardHint = el('p', 'keyboard-hint small muted');
+  const range = segmented('Keys on the keyboard', TONE_KEYS.map(value => ({ value, label: String(value) })), value => store.dispatch({ type: 'tone-keys', value }));
+  const rangeField = el('div', 'keyboard-range ui-controls');
+  const rangeName = el('span', 'option-name', 'Keys');
+  rangeName.setAttribute('aria-hidden', 'true');
+  rangeField.append(rangeName, range.node);
+  const keyboardFoot = el('div', 'keyboard-foot');
+  keyboardFoot.append(keyboardHint, rangeField);
   const primary = el('div', 'tone-primary');
-  primary.append(top, controls, keyboardTop, keyboard, keyboardHint);
+  primary.append(top, controls, keyboardTop, keyboard, keyboardFoot);
 
   node.append(primary, notes.popup, octaveMenu.popup);
 
   let lastFocus: ReturnType<PracticeStore['get']>['focus'] | null = null;
   let lastOctave = store.get().octave;
   let lastToneNote = store.get().toneNote;
+  let lastKeys = store.get().toneKeys;
+  /** Names the keys in view. A change of width shows more or fewer of them and never changes the note. */
+  const drawKeys = () => {
+    const state = store.get(), first = firstOctave(), shown = shownKeys();
+    piano.classList.toggle('piano--two', shown === 15);
+    piano.classList.toggle('piano--three', shown === 22);
+    // With room for only one octave there is nothing to choose.
+    rangeField.hidden = room === 8;
+    range.update(shown, value => value <= room);
+    octaveMenu.update(first);
+    octaveValue.textContent = shown > 8 ? `Octaves ${first}–${first + octaves() - 1}` : `Octave ${first}`;
+    octavePicker.replaceChildren(keyboardLabel, octaveValue);
+    decrease.disabled = first === LIMITS.octave.min;
+    increase.disabled = first === topOctave();
+    keys.forEach((key, semitone) => {
+      const note = (first + 1) * 12 + semitone;
+      const name = noteName(note), short = name.replace(/-?\d+$/, '');
+      responsiveLabel(key, semitone % 12 === 0 ? name : short, semitone % 12 === 0 || semitone === 5 ? name : short);
+      key.setAttribute('aria-label', `Select ${name}`);
+      key.disabled = note > 96;
+      key.setAttribute('aria-pressed', String(note === state.toneNote));
+    });
+  };
+  const measure = () => {
+    if (!keyboard.clientWidth) return;
+    // Phones keep one octave and slide the keys.
+    const fits = mobileQuery.matches ? 8 : ([22, 15] as const).find(keys => (keyboard.clientWidth - PIANO_EDGE) / keys - KEY_GAP >= MIN_KEY) ?? 8;
+    if (fits === room) return;
+    room = fits;
+    // A held key must let go before it stands for another note.
+    sharedKeyboard.reset();
+    drawKeys();
+  };
+  const keyboardSize = new ResizeObserver(measure);
+  keyboardSize.observe(keyboard);
+  onUnmount(node, () => keyboardSize.disconnect());
   store.subscribe((state) => {
     node.hidden = state.focus !== 'tone';
 
@@ -162,9 +218,6 @@ export function createTone(store: PracticeStore, audio: AudioController) {
     desktopVolume.trigger.textContent = `Volume ${state.toneVolume}%`;
     friend.hidden = !state.showUno;
     notes.update(state.toneNote);
-    octaveMenu.update(state.octave);
-    octaveValue.textContent = `Octave ${state.octave}`;
-    octavePicker.replaceChildren(keyboardLabel, octaveValue);
     responsiveLabel(keyboardHint,
       'Choose an octave above · Use − / +',
       `Swipe keys to explore · ${noteName(state.toneNote)} ${state.tonePlaying ? 'keeps sounding' : 'selected'}`);
@@ -178,16 +231,9 @@ export function createTone(store: PracticeStore, audio: AudioController) {
     miniMic.setAttribute('aria-pressed', String(listening));
     miniMic.setAttribute('aria-label', listening ? `Stop microphone (${micText})` : 'Activate Mic');
     miniMic.title = listening ? 'Stop listening' : 'Activate microphone';
-    decrease.disabled = state.octave === LIMITS.octave.min;
-    increase.disabled = state.octave === LIMITS.octave.max;
-    keys.forEach((key, semitone) => {
-      const note = (state.octave + 1) * 12 + semitone;
-      const name = noteName(note);
-      responsiveLabel(key, semitone === 0 || semitone === 12 ? name : name.replace(/-?\d+$/, ''), semitone === 0 || semitone === 5 || semitone === 12 ? name : name.replace(/-?\d+$/, ''));
-      key.setAttribute('aria-label', `Select ${name}`);
-      key.disabled = note > 96;
-      key.setAttribute('aria-pressed', String(note === state.toneNote));
-    });
+    if (state.toneKeys !== lastKeys) sharedKeyboard.reset();
+    lastKeys = state.toneKeys;
+    drawKeys();
     const focusEntered = state.focus === 'tone' && lastFocus !== 'tone';
     const octaveChanged = state.octave !== lastOctave;
     const noteChanged = state.toneNote !== lastToneNote;

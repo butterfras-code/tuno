@@ -179,6 +179,7 @@ export function chromaticTug(
   }
   const last = control('Last range', () => load(opening)),
     reset = signed('↻', 'Reset', () => load(fresh()));
+  last.classList.add('tug-last');
   const mode = select('Activity'),
     part = select('Part'),
     method = select('Answer method'),
@@ -306,6 +307,7 @@ export function chromaticTug(
     const other = alias(span.first);
     if (other) setPitch(other);
   });
+  respell.classList.add('tug-respell');
   const link = control('', () =>
     update(move({ ...span, rule: { ...span.rule, linked: !span.rule.linked } }, span.first)),
   );
@@ -398,7 +400,7 @@ export function chromaticTug(
     'phrase',
     row('words', el('span', '', 'Start on'), stepper(pitch, 'pitch', steps.pitch)),
     row('words', link, stepper(key, 'key', stepKey)),
-    row('words', el('span', 'tug-wide', 'and go up'), el('span', 'tug-narrow', 'Size'), sizeBox, el('span', 'tug-wide', 'notes.')),
+    row('words', el('span', '', 'and go up'), sizeBox, el('span', '', 'notes.')),
   );
   const regular = control('Replace custom selection with a scale', () => {
     const p = runningPreset(draft.source);
@@ -419,7 +421,7 @@ export function chromaticTug(
     labels = !labels;
     render();
   });
-  const summary = el('strong');
+  const summary = el('span', 'tug-count');
   summary.setAttribute('aria-live', 'polite');
   const grid = spellingGrid((rule) => update({ ...span, rule }));
   const edit = control('Edit notes', () => {
@@ -430,7 +432,8 @@ export function chromaticTug(
     // On short phones reveal only the part of the scene pushed below the fold.
     if (!grid.node.hidden) yard.scrollIntoView({ block: 'nearest' });
   });
-  const continuation = el('small', '', 'Dots lead to the highest note'),
+  edit.classList.add('tug-edit');
+  const continuation = el('small', 'tug-dots', 'Dots lead to the highest note'),
     prompt = row('hint'),
     message = el('small', 'tug-message');
   prompt.append(
@@ -520,18 +523,16 @@ export function chromaticTug(
   const methodRow = row('method', 'I’ll answer with', method, string, '.');
   methodRow.hidden = !answers;
   const title = el('strong');
-  const top = row('top', title, last, undo, reset, store, message);
-  const who = row('who', row('subject', 'I', mode, part, '.'), methodRow, toolbox), notation = row('switch', sign, inline);
-  who.hidden = notation.hidden = !!only;
+  const who = row('who', row('subject', 'I', mode, part, '.', toolbox), methodRow), notation = row('switch', sign, inline);
+  // The notes chosen by the sentence: their name, their number and the ways back. They sit right above the staff.
+  const top = row('top', row('name', title, summary), last, undo, reset, store, message);
+  who.hidden = toolbox.hidden = notation.hidden = !!only;
+  const notesRow = row('notation', notation, respell, labelToggle, continuation, ...(host.reference ? [host.reference] : []), edit);
   dialog.append(
-    top,
-    who,
-    phrase,
-    regular,
+    row('sentence', who, phrase, regular),
     keys,
-    row('paper', row('notation', notation, respell, labelToggle), score.node),
-    row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : [])),
-    grid.node,
+    top,
+    row('paper', notesRow, score.node, grid.node),
     prompt,
     yard,
     naming,
@@ -603,13 +604,43 @@ export function chromaticTug(
   };
   // On phones Start sits over the bottom of the page. It steps aside while a finger works here.
   let returning: ReturnType<typeof setTimeout> | undefined;
-  const pulling = () => { clearTimeout(returning); dialog.dataset.pulling = ''; };
-  const letGo = () => {
-    if (!('pulling' in dialog.dataset)) return;
-    clearTimeout(returning);
-    returning = setTimeout(() => delete dialog.dataset.pulling, 700);
+  // Whatever a pull says or offers above the rope, every row there keeps its height until the pull is over.
+  const above = [who, phrase, top, notesRow, prompt];
+  const fingers = new Set<number>();
+  const loosen = () => { delete dialog.dataset.pulling; for (const node of above) node.style.height = ''; };
+  const keep = () => {
+    for (const [node, height] of above.map(node => [node, node.getBoundingClientRect().height] as const)) if (height) node.style.height = height + 'px';
+    dialog.dataset.pulling = '';
   };
-  for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling);
+  const pulling = (event: PointerEvent) => {
+    clearTimeout(returning);
+    // The first finger of a new touch means that none are left from the last one.
+    if (event.isPrimary) fingers.clear();
+    fingers.add(event.pointerId);
+    if (!('pulling' in dialog.dataset)) keep();
+  };
+  // Only the fingers working here count. Another one may come and go elsewhere.
+  const letGo = (event: PointerEvent) => {
+    if (!fingers.delete(event.pointerId) || fingers.size) return;
+    clearTimeout(returning);
+    returning = setTimeout(loosen, 700);
+  };
+  // A button pressed elsewhere means that the pull is over, and what it opens needs its true height.
+  dialog.addEventListener('click', event => {
+    const target = event.target as Element;
+    if (fingers.size || !('pulling' in dialog.dataset) || yard.contains(target) || grid.node.contains(target) || !target.closest('button')) return;
+    clearTimeout(returning);
+    loosen();
+  });
+  // A turned phone lays these rows out again, so they are measured again.
+  let across = innerWidth;
+  const turned = () => {
+    if (innerWidth === across) return;
+    across = innerWidth;
+    if ('pulling' in dialog.dataset) { loosen(); keep(); }
+  };
+  window.addEventListener('resize', turned);
+  for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling, true);
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, letGo);
   let wheelTarget: Target | undefined,
     wx = 0,
@@ -763,8 +794,7 @@ export function chromaticTug(
 
     key.textContent = p?.keyless ? 'No key' : spelling(span.key.tonic) + ' major';
     link.replaceChildren(
-      el('span', 'tug-wide', 'in'),
-      el('span', 'tug-narrow', 'Key'),
+      el('span', '', 'in'),
       icon('M9 7H7a5 5 0 0 0 0 10h2m6 0h2a5 5 0 0 0 0-10h-2' + (span.rule.linked ? 'M7 12h10' : 'M14 3l-4 18')),
     );
     link.setAttribute('aria-pressed', String(span.rule.linked));
@@ -908,6 +938,7 @@ export function chromaticTug(
     offInput?.();
     clearTimeout(returning);
     for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, letGo);
+    window.removeEventListener('resize', turned);
     scene.stop();
     score.clear();
     observer.disconnect();

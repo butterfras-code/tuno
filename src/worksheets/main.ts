@@ -1,5 +1,6 @@
 import { initTheme } from '../shared/theme/state.ts';
-import { classEntry, startWithClass } from '../shared/classroom/suite.ts';
+import { classEntry } from '../shared/classroom/suite.ts';
+import { startWithClass } from '../shared/classroom/suite-start.ts';
 import { activeRoom } from '../shared/classroom/connection.ts';
 import { shellBar } from '../shared/ui/shell.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';

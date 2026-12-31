@@ -60,8 +60,8 @@ try {
     }
     assert.equal(await page.getByRole('button', { name: 'Settings', exact: true }).count(), 0);
     const setTransposition = async name => {
-      await page.getByRole('button', { name: 'Transposition', exact: true }).click();
-      await page.getByRole('menuitemradio', { name, exact: true }).click();
+      const keys = page.getByLabel('Transposition', { exact: true });
+      await keys.selectOption({ index: ['Concert pitch', 'B-flat instrument', 'E-flat instrument', 'F instrument'].indexOf(name) });
     };
     const setReference = async value => {
       await page.getByRole('button', { name: /^A4 = / }).click();
@@ -116,7 +116,7 @@ try {
     await selectTool('Metronome');
     await page.getByLabel('Tempo (BPM)', { exact: true }).fill('108');
     await page.getByLabel('Tempo (BPM)', { exact: true }).press('Tab');
-    await page.getByLabel('Meter', { exact: true }).selectOption('6/8');
+    await page.getByLabel('Accent', { exact: true }).selectOption('6/8');
     assert.equal(await page.locator('.beat:visible').count(), 2);
     assert.equal(await page.getByLabel('Tempo (BPM)', { exact: true }).inputValue(), '108');
     await selectTool('Reference tone');
@@ -413,13 +413,22 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await tone.locator('.tone-controls').getByRole('button', { name: 'Volume 63%', exact: true }).isVisible(), true);
     await selectTool('Metronome');
-    await page.getByLabel('Meter', { exact: true }).selectOption('free');
+    await page.getByLabel('Accent', { exact: true }).selectOption('free');
     assert.equal(await page.locator('.beat-grid').isVisible(), false);
-    await page.getByLabel('Meter', { exact: true }).selectOption('4/4');
+    await page.getByLabel('Accent', { exact: true }).selectOption('4/4');
     assert.equal(await page.locator('.beat:visible').count(), 4);
-    await page.getByRole('button', { name: 'View: Numbered', exact: true }).click();
+    const showBeats = page.getByRole('button', { name: 'Show beats', exact: true });
+    await showBeats.click();
     assert.equal(await page.locator('.beat-grid').isVisible(), false);
-    await page.getByRole('button', { name: 'View: Uno', exact: true }).click();
+    // Hiding the buddy leaves the beats alone, and a steady pulse has no beats to show.
+    await page.locator('#view-metronome .buddy-toggle').click();
+    assert.deepEqual([await page.locator('.pulse-friend').isVisible(), await showBeats.getAttribute('aria-pressed')], [false, 'false']);
+    await page.locator('#view-metronome .buddy-toggle').click();
+    assert.equal(await page.locator('.pulse-friend').isVisible(), true);
+    await page.getByLabel('Accent', { exact: true }).selectOption('free');
+    assert.equal(await showBeats.isVisible(), false);
+    await page.getByLabel('Accent', { exact: true }).selectOption('4/4');
+    assert.deepEqual([await page.locator('.beat:visible').count(), await showBeats.getAttribute('aria-pressed')], [4, 'true'], 'choosing an accent shows its beats');
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       for (const focus of ['Tuner', 'Reference tone', 'Metronome']) {
@@ -434,7 +443,7 @@ try {
         assert.ok(navigation.height <= 64, `${mode}: integrated navigation must stay compact at ${width}px`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         if (focus === 'Metronome') {
-          const volumeBox = await page.locator('#view-metronome .beat-volume > .control').boundingBox();
+          const volumeBox = await page.locator('#view-metronome .beat-volume > .ui-control').boundingBox();
           assert.ok(volumeBox && volumeBox.height >= 44, `${mode}: mobile beat volume button must keep a 44px touch target at ${width}px`);
         }
       }

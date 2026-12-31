@@ -141,7 +141,7 @@ export const catalog: readonly Journey[] = [
     about: community ? 'Hold a note steady and the trail runs straight.' : 'Hold a note steady and the tracks run straight down the sidewalk.',
     experience: 'practice', energy: 'calm',
     musician: true, sound: true, beat: true, patience: 45_000,
-    variants: [{ id: 'two-notes', seed: 10, settings: { first: '466.16', second: '349.23' } }],
+    variants: [{ id: 'two-notes', seed: 10, settings: { second: '349.23' } }],
     milestones: [
       { id: 'sharp', caption: 'A practice player. No microphone is on.' }, { id: 'too-far' }, { id: 'settled', caption: 'Middle of the sidewalk' },
       { id: 'treat' },
@@ -150,11 +150,15 @@ export const catalog: readonly Journey[] = [
   },
   ...stories,
   {
-    id: 'count-then-play', area: 'rhythm', title: 'Count, then play', about: 'Write the counts under a rhythm, then tap the same one in time.',
+    id: 'count-then-play', area: 'rhythm', title: 'Count, then play', about: 'Pick a counting style and a level, then count and tap the rhythm.',
     experience: 'practice', energy: 'lively',
     sound: true, beat: true, patience: 60_000,
-    variants: [{ id: 'first-layer', seed: 2, settings: {} }, { id: 'another-rhythm', seed: 13, settings: {} }],
-    milestones: [{ id: 'counted' }, { id: 'checked' }, { id: 'counting-in', caption: 'Now play the same rhythm' }, { id: 'played' }],
+    // The second introduction calls out the one rest in the exercise.
+    variants: [{ id: 'first-layer', seed: 2, settings: {} }, { id: 'another-rhythm', seed: 6, settings: {} }],
+    milestones: [
+      { id: 'style', caption: 'Choose 1 + to count every beat' }, { id: 'level', caption: 'Choose the first level' },
+      { id: 'counted' }, { id: 'checked' }, { id: 'counting-in', caption: 'Now play the same rhythm' }, { id: 'played' },
+    ],
     thumbnail: 'checked', viewports: ['chromebook', 'phone', 'phone-landscape'],
   },
   {

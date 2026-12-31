@@ -204,7 +204,7 @@
     ]
   },
   "count-then-play": {
-    "about": "The counts go under the rhythm first. Then it is tapped, in time.",
+    "about": "A counting style and a level. Then they count and tap the rhythm.",
     "takes": [
       {
         "before": { "turns": [

@@ -52,7 +52,12 @@ The running guide reads it again on every request.
 - `"live": true` opens the item on a real class server, for Class Mode. `build` prepares it when an item has this, or with `--class`.
 - `again` asks for a new answer on an item that was already accepted.
 
-Never edit `feedback.json` or `sent/`. The guide writes them.
+## Screenshots and pictures
+
+- Paste or drop a screenshot into either notes box, or press **Add a screenshot**. The files are kept in `pasted/`, and the feedback names each one by its full path. Removing one takes it out of the feedback and leaves the file.
+- **Download these pictures** saves what the Pictures view shows as a zip: both versions, or only the one being shown.
+
+Never edit `feedback.json`, `sent/` or `pasted/`. The guide writes them.
 
 ## Next round
 

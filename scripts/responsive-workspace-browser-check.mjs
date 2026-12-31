@@ -28,6 +28,11 @@ try {
       const checks = [], q = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
       const check = (value, label) => { if (!value) throw Error(label); checks.push(label); };
       const settle = () => new Promise(r => setTimeout(r, 100));
+      const checkEnd = label => {
+        const scroll = q('.passage-scroll'), last = all('.passage-strip .notation').at(-1);
+        const right = last.getBoundingClientRect().right - scroll.getBoundingClientRect().left + scroll.scrollLeft;
+        check(scroll.scrollWidth - right >= 17, label + ': paper beyond the final barline');
+      };
       const panel = name => all('.interaction-selector button').find(b => b.textContent === name).click();
       const choose = (selector, value) => { const input = q(selector); input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })); };
       const rect = selector => q(selector).getBoundingClientRect();
@@ -50,6 +55,7 @@ try {
       check(visible(q('.feedback-snapshot')) && !visible(q('.count-palette-host')) && !visible(q('.write-actions')), 'Feedback replaces the input surface');
       panel('Perform');
       await settle();
+      checkEnd('Perform');
       const performBars = all('.passage-strip .plan-measure').map(el => el.getBoundingClientRect());
       check(performBars.length === 4 && performBars.every(bar => Math.abs(bar.top - performBars[0].top) < 1), 'Four performance measures stay on one row');
       check(rect('.tap-response').top + 44 <= innerHeight, 'Performance pad exposes a usable target below the score at the initial scroll position');
@@ -72,6 +78,7 @@ try {
       check(q('.counting-rating') && !q('[data-metric="rhythm"]') && !q('.passage').classList.contains('counts-hidden'), 'Counts restores editable counts and counting-only feedback');
       for (const fixture of ['dense-sixteenths', 'dotted-quarter', 'tie-across-bar', 'half-rest', 'triplet-mixed-3']) {
         choose('[data-preset]', fixture); await settle();
+        checkEnd(fixture);
         const bars = all('.plan-measure').map(el => el.getBoundingClientRect());
         check(bars.every(r => Math.abs(r.top - bars[0].top) < 1), `${fixture}: continuous music`);
         const scroll = q('.passage-scroll');

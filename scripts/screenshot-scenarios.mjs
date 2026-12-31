@@ -72,7 +72,7 @@ export const screenshotScenarios = [
     await page.waitForFunction(() => document.querySelector('.pitch-note')?.textContent === 'A4');
   }),
   scenario('metronome', 'Metronome — 4/4 at 100 BPM', '/tempo/', async page => {
-    await page.getByLabel('Meter', { exact: true }).selectOption('4/4');
+    await page.getByLabel('Accent', { exact: true }).selectOption('4/4');
     await page.getByLabel('Tempo (BPM)', { exact: true }).fill('100');
     await page.getByLabel('Tempo (BPM)', { exact: true }).press('Enter');
   }),

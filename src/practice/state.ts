@@ -3,7 +3,7 @@ import { DEFAULT_A4_HZ, noteFrequency, steadyPitch } from '../music/pitch.ts';
 import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND, type ClickSound } from '../music/click-sounds.ts';
 import { TONE_SOUNDS, type ToneSound } from '../music/tone-sounds.ts';
 
-import { LIMITS, METERS, TRANSPOSITIONS, TUNER_ACCURACIES, TUNER_VIEWS, beatAccentCount, type Focus, type Meter, type TunerAccuracy, type TunerView } from '../music/tool-options.ts';
+import { LIMITS, METERS, TONE_KEYS, TRANSPOSITIONS, TUNER_ACCURACIES, TUNER_VIEWS, beatAccentCount, type Focus, type Meter, type ToneKeys, type TunerAccuracy, type TunerView } from '../music/tool-options.ts';
 export { LIMITS, METERS, TOOLS, TRANSPOSITIONS, TUNER_ACCURACIES, type Focus, type Meter, type TunerAccuracy, type TunerView } from '../music/tool-options.ts';
 
 export type Settings = Readonly<{ a4: number; transposition: number; showUno: boolean }>;
@@ -20,6 +20,8 @@ export type PracticeState = Settings & AudioState & Readonly<{
   manualHz: number | null;
   toneNote: number;
   octave: number;
+  /** The most keys Tone shows. A narrower window shows fewer without changing the choice. */
+  toneKeys: ToneKeys;
   sustain: boolean;
   toneVolume: number;
   toneSound: ToneSound;
@@ -42,6 +44,7 @@ export type Action =
   | { type: 'settings'; value: Settings }
   | { type: 'tone-note'; value: number }
   | { type: 'octave'; value: number }
+  | { type: 'tone-keys'; value: ToneKeys }
   | { type: 'sustain'; value: boolean }
   | { type: 'tone-volume'; value: number }
   | { type: 'tone-sound'; value: ToneSound }
@@ -70,7 +73,7 @@ export function createPracticeStore() {
   let state: PracticeState = Object.freeze({
     micStatus: 'idle', pitchUpdatedAt: 0, liveHz: null, displayHz: null, rms: 0, quality: 0, tonePlaying: false, metronomePlaying: false, currentBeat: null, currentPart: 0, audioError: '',
     focus: 'tuner', tunerAccuracy: 'beginner', tunerView: 'dial', tunerTarget: 0, heldNote: null, manualHz: null, a4: DEFAULT_A4_HZ, transposition: 0,
-    showUno: true, toneNote: 58, octave: 3, sustain: true, toneVolume: 40, toneSound: 'rich',
+    showUno: true, toneNote: 58, octave: 3, toneKeys: 22, sustain: true, toneVolume: 40, toneSound: 'rich',
     tempo: 96, meter: 'free', numbered: false, subdivision: 1, accent: true, beatAccents: Array.from({length: beatAccentCount}, (_, i) => i === 0), clickVolume: DEFAULT_CLICK_VOLUME, clickSound: DEFAULT_CLICK_SOUND,
   });
   const listeners = new Set<(state: PracticeState) => void>();
@@ -110,6 +113,9 @@ export function createPracticeStore() {
         case 'octave':
           if (!inRange(action.value, LIMITS.octave.min, LIMITS.octave.max, true)) return;
           patch = { octave: action.value }; break;
+        case 'tone-keys':
+          if (!TONE_KEYS.includes(action.value)) return;
+          patch = { toneKeys: action.value }; break;
         case 'sustain': patch = { sustain: action.value }; break;
         case 'tone-volume':
           if (!inRange(action.value, 0, 100, true)) return;

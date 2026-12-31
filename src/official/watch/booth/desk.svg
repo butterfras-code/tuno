@@ -39,7 +39,7 @@
     </g>
   </defs>
   <g stroke="#58342b" stroke-width="7" stroke-linejoin="round">
-    <!-- Below the banner, a spare cable and a well-stocked snack shelf show in portrait. -->
+    <!-- Below the banner, the snack shelf shows in portrait. -->
     <path d="M101 669L118 930V1848H1183V930L1203 679Z" fill="#a25631"/>
     <path d="M164 907V1846H217V903ZM1080 896V1846H1157V901Z" fill="#d78345"/>
     <path d="M220 1143H1080V1418H220Z" fill="#653a2a"/>
@@ -63,9 +63,6 @@
       <path d="M-110 54L-99 126M-61 67L-58 126" stroke="#79a39a" stroke-linecap="round"/>
     </g>
     <path d="M198 1404L1103 1395L1108 1434L199 1440Z" fill="#c47539"/>
-    <path d="M1123 812Q1214 871 1120 980C1028 1082 955 951 1042 895C1186 799 1165 1154 973 1272C808 1374 411 1117 367 1254Q351 1307 400 1319" fill="none" stroke="#342f39" stroke-width="14"/>
-    <path d="M394 1304L453 1315L448 1344L389 1330Z" fill="#4c555d" stroke="#2b2831"/>
-    <path d="M452 1321L495 1331L491 1345L450 1336Z" fill="#ffc15a" stroke="#342f39" stroke-width="5"/>
     <path d="M149 702L164 930H217L224 697ZM1087 702L1080 930H1157L1165 676Z" fill="#d78345"/>
     <path d="M100 764Q649 778 1203 752L1201 730H100Z" fill="#60382c"/>
     <path fill="#b76837" d="M63 692L1231 690V731L1217 741Q746 758 80 748L63 732Z"/>

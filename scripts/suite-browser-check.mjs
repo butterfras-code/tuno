@@ -134,6 +134,10 @@ try {
     await page.goto(origin);
     await checkFooter(page, 'tUno', width);
   }
+  console.log('Checking the titles that a link preview reads, without running the page');
+  for (const [path, title] of [['/tune/', 'Tune — tUno'], ['/tone/', 'Tone — tUno'], ['/tempo/', 'UnoMet — tUno'], ['/watch/', 'Watch the Grand Tour — tUno']]) {
+    assert.match(await (await fetch(origin + path)).text(), new RegExp(`<title>${title}</title>`), path);
+  }
   console.log('Checking in-place history and audio exit');
   await page.goto(origin + '/tune/');
   await page.evaluate(() => { window.originalDocument = document; });
@@ -142,7 +146,9 @@ try {
   assert.equal(new URL(page.url()).pathname, '/tone/');
   await nav.getByRole('link', { name: 'Metronome', exact: true }).click();
   assert.equal(new URL(page.url()).pathname, '/tempo/');
+  assert.equal(await page.title(), 'UnoMet — tUno');
   await page.goBack(); assert.equal(new URL(page.url()).pathname, '/tone/');
+  assert.equal(await page.title(), 'Tone — tUno');
   assert.ok(await page.locator('#view-tone').isVisible());
   await page.goForward(); assert.ok(await page.locator('#view-metronome').isVisible());
   assert.ok(await page.evaluate(() => document === window.originalDocument));
@@ -200,10 +206,10 @@ try {
   await page.reload();
   assert.equal(await page.locator('h1').textContent(), 'Play Time');
   const games = page.getByRole('navigation', {name:'Arcade games'});
-  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Mutt Merge', 'Yard Sweeper', 'Rhythm Craft', 'Fingering Explorer', names.tutorials]);
+  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Mutt Merge', 'Yard Sweeper', 'Rhythm Craft', names.explorer, names.tutorials]);
   assert.equal(await games.getByRole('link').count(), 8);
-  await games.getByRole('link', {name:'Play Fingering Explorer'}).click();
-  await page.getByRole('heading', {name:'Fingering Explorer', exact:true}).waitFor();
+  await games.getByRole('link', {name:'Play ' + names.explorer}).click();
+  await page.getByRole('heading', {name:names.explorer, exact:true}).waitFor();
   assert.equal(new URL(page.url()).searchParams.get('game'), 'fingering-explorer');
   await page.goBack();
   for (const [name, start] of [['Uno Says', 'Start game'], ['Hot Dog', 'Start relay'], ['Yard Guard', 'Start game'], ['Yard Sweeper', 'New game']]) {

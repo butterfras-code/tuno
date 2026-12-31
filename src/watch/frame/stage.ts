@@ -1,6 +1,8 @@
 import { describe, touch, until, type Key, type Stage } from '../journeys/stage.ts';
 
 const codeOf = (key: Key) => /^[a-z]$/.test(key) ? 'Key' + key.toUpperCase() : /^\d$/.test(key) ? 'Digit' + key : key;
+// Before the app's clock is installed. Hurrying the game must not shorten its setup deadlines.
+const realNow = performance.now.bind(performance);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** A button's name as a screen reader says it. Some hold hidden details or a labelled drawing. */
@@ -57,11 +59,11 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     },
     async rush(times) { tell.rush(times); },
     see: async selector => describe([...document.querySelectorAll(selector)]),
-    async press(name, { quiet, within } = {}) {
+    async press(name, { center, quiet, within } = {}) {
       tell.step('press ' + name);
       tell.press();
       const node = await button(name, within);
-      node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      node.scrollIntoView({ block: center ? 'center' : 'nearest', inline: 'nearest' });
       if (!open || quiet) { node.click(); return; }
       target = node;
       rise(node);
@@ -188,7 +190,7 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     async tone(hz, ms) { tell.tone(hz, ms); },
     linger: ms => wait(ms * pace),
     pass: wait,
-    now: () => performance.now(),
+    now: () => open ? performance.now() : realNow(),
     async reach(milestone) { tell.step('reach ' + milestone); tell.reached(milestone); },
   };
   const send = (key: Key, type: string) => document.body.dispatchEvent(new KeyboardEvent(type, { key: key === 'Space' ? ' ' : key, code: codeOf(key), bubbles: true, cancelable: true }));

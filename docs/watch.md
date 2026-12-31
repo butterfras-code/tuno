@@ -19,7 +19,7 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 
 Journey and variant names in links are permanent. An unknown variant opens the journey, an unknown journey opens the mode, and an unknown mode is the Tour. A journey that the Tour leaves out opens in Explore. A Showcase plays it and then goes back to its own.
 
-The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. The tab on their edge puts them away for good, also while paused. Then only the tab answers a moving mouse, and a tap on the picture or the tab brings them back. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
+The strip of pictures leaves before the first action and returns with each new demonstration, with a moving mouse, with a tap or with any key. A tap never leaves Watch. The Controls handle stays below the picture. Tap it, swipe it up or press Enter or Space on it to show the strip. Close it there to leave the strip hidden even when the mouse moves or another demonstration starts. A tap on the picture also brings it back. The whole scene scales down to fit above the handle, preserving the app’s layout. Space pauses. The arrow keys step, or move along the strip when it has the focus. Escape goes home.
 
 **Showcase** looks after itself. If someone pauses it, opens the shelves or leaves a mouse on the controls, it carries on 30 seconds after the last touch. The lock keeps passers-by from pausing or leaving: only **Controls are locked** answers, and it asks before it unlocks. It is a courtesy for a public screen and not security. Browser and system keys always work, so a venue that needs more should use its device's kiosk mode.
 
@@ -41,7 +41,7 @@ The speed button goes round 0.5×, 1×, 1.5× and 2×, and `&speed=1.5` in the a
 
 ### Sound
 
-Watch is silent until someone asks. The button starts the demonstration again with the app's own sounds. If the browser still refuses, the button turns itself off and says so. Asked for while something is still loading, sound begins with that one. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
+Watch asks to play sound when it opens. When the controls are unlocked and the browser waits for a press, the speaker says **Enable sound** until a tap, click or key lets the audio start. A demonstration that began without speakers restarts with the same example. **Mute** stays beside Controls and is remembered on this device until **Unmute**. A locked Showcase opens or reloads at full size with sound if the browser allows autoplay and the viewer hasn’t muted it. If autoplay is blocked, it stays quiet until unlocked. Locking a running show preserves its sound setting. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
 
 Steph and Carl talk along with their lines, only while sound is on. The browser makes the sound, with nothing recorded: Steph is a small soprano saxophone and Carl is a muted trombone, and both nearly say the words, because a mouth shapes the tone with each word's own vowels. The words themselves are only in the bubble. Justin chose the sound by ear, so ask before changing how it sounds.
 
@@ -52,6 +52,8 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 ### Your turn
 
 **Your turn** opens the app with what was just shown. These are ordinary [activity links](activity-sharing-format.md), made once by the [build](../src/watch/turns.ts), so they last for that visit and leave a saved setup alone. They never carry an answer, a score or anything from the demonstration. Chromatic Tug, the games, the tuner and Show & Tail open plainly: an activity link holds a finished range and skips the rope, a game starts where everyone starts it, and a board belongs to its teacher.
+
+**Count, then play** shows Counting options → 1 +, then the first rhythm level. Counts include rests and held beats. The performance follows the same attacks, leaving rests and held beats alone. **Your turn** keeps that style and level with a fresh rhythm.
 
 ## The library
 
@@ -146,7 +148,7 @@ Hurry only while waiting, and go back to `rush(1)` before each action. Otherwise
 
 ### Someone plays for the tuner
 
-`musician: true` gives the frame a [simulated player](../src/watch/frame/musician.ts). It makes a tone, and the app's own pitch detection has to find it, with the same code that listens to a trumpet. No permission is asked for, and no device exists in the frame. A caption says so, because the app's microphone button lights up. With sound on, the viewer hears the tone too.
+`musician: true` gives the frame a [simulated player](../src/watch/frame/musician.ts). It makes a tone, and the app's own pitch detection has to find it, with the same code that listens to a trumpet. No permission is asked for, and no device exists in the frame. A caption says so, because the app's microphone button lights up. With sound on, the viewer hears the tone too. The Trail starts with a sine tone at the pitch and level where Carl leaves his whistle.
 
 ### Editions
 
@@ -203,3 +205,13 @@ A new app also needs an entry in `areas` and a frame in the [build](../scripts/b
 A journey that stops early never passes. The check also renames a button on purpose and expects to be told.
 
 The pretend student misses the fourth note on purpose, and the round goes on (P04). The trumpet begins with three simulated fingertips on the app’s own hand screen, which finds them and puts the valves there. It lifts for Open and never presses it (B03).
+
+### Library covers
+
+In Official, `/learn/` prefers `<id>.cover.webp` and falls back to the ordinary still. The Watch filmstrip always uses `<id>.webp`. Community keeps its plain tiles.
+
+Treat a real control, game piece or piece of notation as a prop when it tells the story. Keep its meaning intact. Aim the character’s gaze or gesture at it, and choose a reaction that fits this particular moment. Leave the title and explanation in HTML. Following [YouTube’s thumbnail tips](https://support.google.com/youtube/answer/12340300), keep one clear action, use off-center framing where it helps and check that it still reads at phone size.
+
+To make a cover, add the journey or lesson ID to `covers` in [watch-covers.mjs](../scripts/watch-covers.mjs). Layers paint back to front. Give each image its center, width, optional rotation in degrees and optional horizontal flip. For example, `layer(carl('skeptical'), 274, 148, 516, -12)` tilts Carl toward the dog. A `crop` also takes the source ID and a rectangle in the 400 × 250 journey still, in left, top, width, height order.
+
+Run `npm run watch:covers` after editing the layers or refreshing the source stills. It uses local Chromium and writes only the covers. Restart the Official preview to pick up new files. Check the middle 400 × 250 (400 × 200 for the lead pair) and the narrower phone crop before committing the WebPs.

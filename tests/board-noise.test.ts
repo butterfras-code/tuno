@@ -5,7 +5,7 @@ import { fit, fresh, tools, validate, type Board } from '../src/board/model.ts';
 import { dynamicOf, levelOf, noiseRules, smoothed, type NoiseEvent } from '../src/board/noise.ts';
 
 const LINE = 45, WAIT = 60000, QUIET = 20, LOUD = 55, SHOUT = 90, STEP = 70;
-function room(most = 5) {
+function room(most = 6) {
   const rules = noiseRules(most);
   const hear = (level: number, ms: number) => {
     const events: NoiseEvent[] = [];
@@ -25,7 +25,7 @@ test('levels run from a still room to a shout and name their dynamic', () => {
   assert.ok(smoothed(0, 100, 70) > 100 - smoothed(100, 0, 70), 'rises faster than it falls');
 });
 
-test('quiet brings one buddy at once and another each minute, up to five', () => {
+test('quiet brings one buddy at once and another each minute, up to six', () => {
   const { rules, hear } = room();
   hear(QUIET, 2500);
   assert.equal(rules.buddies, 1);
@@ -34,7 +34,7 @@ test('quiet brings one buddy at once and another each minute, up to five', () =>
   hear(QUIET, 6000);
   assert.equal(rules.buddies, 2);
   hear(QUIET, 10 * WAIT);
-  assert.equal(rules.buddies, 5);
+  assert.equal(rules.buddies, 6);
   assert.equal(rules.next(WAIT), undefined);
 });
 
@@ -69,10 +69,13 @@ test('talk with short gaps still counts as loud', () => {
   assert.ok(count(events, 'leave') >= 1);
 });
 
-test('the first buddy stays however loud it gets', () => {
-  const { rules, hear } = room();
-  hear(QUIET, 5 * WAIT);
-  hear(SHOUT, 60000);
+for (const seats of [1, 6]) test(`sustained noise empties all ${seats} seats and quiet brings a visitor back`, () => {
+  const { rules, hear } = room(seats);
+  hear(QUIET, seats * WAIT);
+  assert.equal(count(hear(SHOUT, 60000), 'leave'), seats);
+  assert.equal(rules.buddies, 0);
+  assert.equal(rules.next(WAIT), 2000);
+  assert.equal(count(hear(QUIET, 4000), 'arrive'), 1);
   assert.equal(rules.buddies, 1);
 });
 

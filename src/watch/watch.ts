@@ -11,7 +11,7 @@ import { neighbor, nextSpeed, playlist, readAddress, shuffled, variantFor, write
 declare const WATCH_TURNS: Record<string, string>;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const stage = $('stage'), dock = $('dock'), controls = $('controls'), tab = $('tab'), film = $('film'), caption = $('caption'), locked = $('locked');
+const stage = $('stage'), dock = $('dock'), bar = $('bar'), controls = $('controls'), tab = $('tab'), film = $('film'), caption = $('caption'), locked = $('locked');
 const browse = $<HTMLDialogElement>('browse'), unlock = $<HTMLDialogElement>('unlock');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -82,8 +82,11 @@ function cue(journey: Journey, { variant, chosen = false }: { variant?: Variant;
     ...(sound ? { sound: 'on' } : {}), ...(document.fullscreenEnabled ? { full: '1' } : {}), ...(mode === 'howto' ? { pace: 'slow' } : {}),
   });
   coming = { frame, journey, variant: pick, state: 'loading', sound: false, chosen, seen: 0 };
-  const slot = coming;
   stage.prepend(frame);
+  loading(coming);
+}
+/** A game may need many opening moves. Only a stall costs it its turn. */
+function loading(slot: Slot) {
   after('load', LOAD, () => fail(slot, 'the frame did not get ready', []));
 }
 /** The next one waits behind the results until they have had their time. */
@@ -178,6 +181,7 @@ function setPaused(value: boolean, inform = true) {
   if (inform) {
     if (paused) { tell(live, { watch: 'pause' }); stopTimer('patience'); if (single) stopTimer('results'); }
     else if (single && live?.state === 'finished') leave();
+    else if (sound && live && !live.sound && !coming && live.state !== 'finished') cue(live.journey, { variant: live.variant, chosen: true });
     else if (live?.state === 'ready') begin(live);
     else if (live) { tell(live, { watch: 'resume' }); if (live.state === 'playing') watchdog(live); raise(); }
   }
@@ -188,12 +192,17 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
   const slot = [live, coming].find(item => item && item.frame.contentWindow === event.source);
   if (!slot || event.origin !== 'null' || slot.state === 'failed') return;
   const message = event.data;
+  if (message.watch === 'preparing' && slot === coming && slot.state === 'loading') loading(slot);
   if (message.watch === 'failed') fail(slot, message.reason, message.steps);
   if (message.watch === 'ready' && slot === coming) {
     stopTimer('load');
     slot.state = 'ready';
     slot.sound = message.sound;
-    if (sound && !message.sound) { setSound(false); say('This browser is keeping the sound off'); }
+    if (sound && !message.sound) {
+      // The browser can allow the hosts but refuse the sandboxed app.
+      stopSound();
+      say('This browser is keeping the sound off');
+    }
     raise();
   }
   if (message.watch === 'reached' && slot === live) {
@@ -293,6 +302,7 @@ function show(journey: Journey) {
   // The strip stays one Tab away while something outside it plays.
   if (!film.querySelector('[aria-current]')) film.querySelector<HTMLElement>('.shot')!.tabIndex = 0;
   progress(live?.journey === journey ? live.seen : 0);
+  document.title = `Watch ${journey.title} — ${names.tuno}`;
   $('title').firstElementChild!.textContent = journey.title;
   $('title').lastElementChild!.textContent = areas[journey.area].name;
   const turn = $<HTMLAnchorElement>('turn');
@@ -311,6 +321,9 @@ function center() {
 }
 addEventListener('resize', () => { if (performance.now() - browsed > 5000) center(); });
 for (const type of ['wheel', 'pointerdown', 'touchmove'] as const) film.addEventListener(type, () => { browsed = performance.now(); }, { passive: true });
+
+// Stop a smooth move to the current picture before it carries a different one under the finger.
+film.addEventListener('pointerdown', () => film.scrollTo({ left: film.scrollLeft, behavior: 'instant' }));
 
 function shot(journey: Journey, large: boolean) {
   const node = document.createElement('button'), still = document.createElement('span'), picture = document.createElement('img');
@@ -352,6 +365,15 @@ function shelves(list: readonly Journey[], large: boolean) {
 function fillFilm() { film.replaceChildren(...shelves(list(), false)); }
 
 // ── Controls that come and go ──
+// Keep the app’s real viewport and aspect ratio, even on a short phone. Leave the
+// bottom row its own space so it cannot cover a note, the pad or a caption.
+function fitStage() {
+  stage.style.transform = isLocked ? '' : `scale(${1 - bar.offsetHeight / innerHeight})`;
+}
+const layout = new ResizeObserver(fitStage);
+layout.observe(bar, { box: 'border-box' });
+layout.observe(document.body);
+
 /** Between two demonstrations the controls belong on screen. */
 let between = true, until = 0;
 function sync() {
@@ -360,8 +382,10 @@ function sync() {
   const wanted = isLocked ? now < until || unlock.open : working && !dismissed || now < until;
   dock.hidden = isLocked;
   controls.hidden = dismissed;
-  tab.ariaExpanded = String(!dismissed);
-  tab.ariaLabel = dismissed ? 'Show the controls' : 'Hide the controls';
+  const expanded = wanted && !dismissed;
+  tab.ariaExpanded = String(expanded);
+  tab.ariaLabel = expanded ? 'Hide the controls' : 'Show the controls';
+  if (!expanded && controls.contains(document.activeElement)) tab.focus({ preventScroll: true });
   locked.hidden = !isLocked;
   if (away === wanted) {
     away = !wanted;
@@ -388,14 +412,15 @@ addEventListener('pointermove', event => {
   // Browsers also report a still mouse when the page moves beneath it.
   const at = event.clientX + ',' + event.clientY, moved = mouse && at !== mouse;
   mouse = at;
-  if (!moved) return;
+  if (!moved || bar.contains(event.target as Node)) return;
   awake();
   // Reading the titles takes longer than looking for the controls. A mouse left lying on them does not hold them open.
   // The announcers' banner is under the controls, so a hand that only leaves the mouse does not cover it for long.
   const over = controls.matches(':hover');
   if (event.pointerType === 'mouse') reveal(hosts.on ? over ? LOOK : 1600 : over ? 10_000 : LOOK);
 });
-stage.addEventListener('click', event => {
+document.body.addEventListener('click', event => {
+  if (event.target !== document.body && !stage.contains(event.target as Node)) return;
   if ((event.target as Element).closest('#fallback')) return;
   // A tap brings the controls or sends them away. It never leaves Watch.
   if (dismissed && !isLocked) { dismissed = false; reveal(); return; }
@@ -403,11 +428,15 @@ stage.addEventListener('click', event => {
 });
 let tappedOpen = false;
 addEventListener('pointerdown', event => { tappedOpen = !away && event.pointerType !== 'mouse'; awake(); }, true);
-dock.addEventListener('pointerdown', () => reveal(10_000));
+controls.addEventListener('pointerdown', () => reveal(10_000));
+// Tab can still enter during the fade. Keep the next button focusable for the arrow keys.
+controls.addEventListener('focusin', () => { if (away) reveal(); });
 film.addEventListener('scroll', () => { if (performance.now() - browsed < 5000) reveal(); }, { passive: true });
 addEventListener('keydown', event => {
   awake();
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  // Tab can land on the handle without making it change under the visitor.
+  if (!isLocked && (event.key === 'Tab' || bar.contains(event.target as Node) && ['Enter', ' '].includes(event.key))) return;
   reveal();
   if (browse.open || unlock.open || isLocked) return;
   const focus = event.target instanceof Element ? event.target : document.body;
@@ -435,10 +464,30 @@ addEventListener('blur', () => setTimeout(() => {
   back?.focus({ preventScroll: true });
 }));
 
-tab.onclick = () => {
-  dismissed = !dismissed;
-  // Just the tab stays for a moment, to show where they went.
-  reveal(dismissed ? 1200 : LOOK);
+function expand() {
+  dismissed = false;
+  reveal(10_000);
+  if (performance.now() - browsed > 5000) center();
+}
+let swipeFrom = 0, swiped = false;
+tab.onpointerdown = event => {
+  swipeFrom = event.clientY;
+  swiped = false;
+  tab.setPointerCapture(event.pointerId);
+};
+tab.onpointerup = event => {
+  if (tab.ariaExpanded === 'false' && swipeFrom - event.clientY >= 24) {
+    swiped = true;
+    startSound();
+    expand();
+  }
+};
+tab.onclick = event => {
+  if (swiped && event.detail) return;
+  if (tab.ariaExpanded === 'false') return expand();
+  dismissed = true;
+  until = 0;
+  sync();
 };
 $('previous').onclick = () => step(-1);
 $('next').onclick = () => step(1);
@@ -446,21 +495,67 @@ $('play').onclick = () => setPaused(!paused);
 $('replay').onclick = () => { const slot = live ?? coming; if (slot) select(slot.journey, slot.variant); };
 $('again').onclick = restart;
 
-function setSound(on: boolean) {
-  sound = on;
-  hosts.sound(on);
-  $('sound').ariaLabel = on ? 'Turn sound off' : 'Turn sound on';
-  draw('sound', on ? 'sound' : 'silent');
+// Only a viewer’s own choice survives a visit. A locked projector can autoplay,
+// but passers-by cannot give it the gesture a browser might require.
+const speaker = $('sound'), muteKey = 'tuno.watch.muted';
+let muted = false, audio: AudioContext | undefined;
+try { muted = localStorage.getItem(muteKey) === '1'; } catch { /* Private visit. */ }
+
+function drawSound() {
+  draw('sound', sound ? 'sound' : 'silent');
+  speaker.append(sound ? 'Mute' : muted ? 'Unmute' : 'Enable sound');
 }
-$('sound').onclick = () => {
-  setSound(!sound);
-  tell(live, { watch: 'sound', on: sound });
-  if (!sound) return;
-  // A silent demonstration has no speakers to turn on, so it starts again with them. So does one still on its way.
-  const waiting = coming && !coming.frame.src.includes('sound=on') ? coming : undefined;
-  if (live && !live.sound && live.state !== 'finished') select(live.journey, live.variant);
-  else if (waiting && (live || hosts.on)) cue(waiting.journey, { variant: waiting.variant, chosen: waiting.chosen });
-  else if (waiting) select(waiting.journey, waiting.variant);
+function updateSound() {
+  const on = audio?.state === 'running';
+  if (sound === on) return;
+  sound = on;
+  hosts.sound(on ? audio : undefined);
+  drawSound();
+  tell(live, { watch: 'sound', on });
+  if (!on) return;
+  // A silent frame has no speakers. Keep the same variant and pause state
+  // when replacing it, even if permission arrives during an introduction.
+  if (coming && !coming.frame.src.includes('sound=on')) {
+    const { journey, variant, chosen, introduce } = coming;
+    cue(journey, { variant, chosen });
+    if (coming && introduce) coming.introduce = true;
+  } else if (!paused && !coming && live && !live.sound && live.state !== 'finished') {
+    tell(live, { watch: 'pause' });
+    stopTimer('patience');
+    cue(live.journey, { variant: live.variant, chosen: true });
+  }
+}
+function stopSound() {
+  const last = audio;
+  audio = undefined;
+  updateSound();
+  // Give the hosts their short fade before closing the speakers.
+  if (last) setTimeout(() => void last.close().catch(() => {}), 100);
+}
+function startSound() {
+  if (muted || sound || !window.AudioContext) return;
+  if (!audio) {
+    try { audio = new AudioContext(); } catch { return; }
+    audio.onstatechange = updateSound;
+  }
+  // resume can stay pending indefinitely under an autoplay policy.
+  if (audio.state !== 'running') void audio.resume().then(updateSound, () => {});
+  updateSound();
+}
+function firstPress(event: Event) {
+  if (!isLocked && event.isTrusted && !speaker.contains(event.target as Node)) startSound();
+}
+// Let playback keys and Pause take effect before deciding whether to restart a silent frame.
+addEventListener('click', firstPress);
+addEventListener('keydown', firstPress);
+speaker.onclick = () => {
+  muted = sound;
+  try {
+    if (muted) localStorage.setItem(muteKey, '1');
+    else localStorage.removeItem(muteKey);
+  } catch { /* Still applies to this visit. */ }
+  if (muted) stopSound(); else startSound();
+  drawSound();
 };
 
 function drawSpeed() {
@@ -501,6 +596,7 @@ for (const button of browse.querySelectorAll<HTMLElement>('[data-mode]')) button
 };
 function setLocked(value: boolean) {
   isLocked = value;
+  if (!isLocked) startSound();
   address();
   reveal();
 }
@@ -521,9 +617,10 @@ function draw(id: string, icon: keyof typeof icons) {
 }
 for (const id of ['previous', 'next', 'replay', 'all', 'exit'] as const) draw(id, id);
 draw('play', 'pause');
-draw('sound', 'silent');
+drawSound();
+startSound();
 drawSpeed();
-tab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>';
+tab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>Controls';
 
 if (visit) exit.ariaLabel = `Back to ${names.tutorials}`;
 // The library is the place to choose.

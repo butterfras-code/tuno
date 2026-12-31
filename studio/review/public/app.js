@@ -23,8 +23,8 @@ async function flush(key) {
   p.running = post(p.path, p.body());
   try { await p.running; p.status('Saved'); } catch (e) { p.dirty = true; p.status(`Not saved: ${e.message}`); throw e; } finally { p.running = null; }
 }
-const flushAll = () => Promise.all([...pending.keys()].map(flush));
-addEventListener('beforeunload', (e) => { if ([...pending.values()].some((p) => p.dirty || p.running)) e.preventDefault(); });
+const uploads = new Set(), flushAll = async () => { await Promise.all(uploads); await Promise.all([...pending.keys()].map(flush)); };
+addEventListener('beforeunload', (e) => { if (uploads.size || [...pending.values()].some((p) => p.dirty || p.running)) e.preventDefault(); });
 
 function list() {
   const items = data.review.items, done = items.filter((i) => data.feedback.items[i.id]?.verdict).length;
@@ -51,6 +51,7 @@ function stage(item) {
     if (live && shots.length) bar.append(buttons('What to show', [['live', 'Try it'], ['shots', 'Pictures']], mode, (v) => { mode = v; draw(); }));
     bar.append(buttons('Versions', [['both', 'Side by side'], ['before', 'Before'], ['after', 'After']], view, (v) => { view = v; draw(); }));
     if (mode === 'live') bar.append(el('select', { 'aria-label': 'Screen size', onchange: (e) => { size = e.target.value; draw(); } }, ...Object.entries(SIZES).map(([k, [name, w, h]]) => el('option', { value: k, textContent: `${name} · ${w} × ${h}`, selected: k === size }))));
+    if (mode === 'shots' && shots.some((s) => view === 'both' ? s.before || s.after : s[view])) bar.append(el('a', { className: 'button', href: `/shots.zip?${new URLSearchParams({ item: item.id, view })}`, download: '', textContent: view === 'both' ? 'Download these pictures' : `Download the ${view} pictures` }));
     const frames = [];
     for (const side of view === 'both' ? ['before', 'after'] : [view]) {
       const pane = el('div', { className: `pane ${side}` }), name = side === 'before' ? 'Before' : 'After';
@@ -75,25 +76,52 @@ function stage(item) {
 }
 const bullets = (title, lines, tag = 'ul', extra = '') => lines?.length ? el('section', { className: 'card ' + extra }, el('h3', { textContent: title }), el(tag, {}, ...lines.map((t) => el('li', { textContent: t })))) : null;
 
+const pasted = (name) => '/pasted/' + encodeURIComponent(name);
+const thumb = (name, n) => el('a', { href: pasted(name), target: '_blank' }, el('img', { src: pasted(name), alt: `Your screenshot ${n + 1}` }));
+/** Lets a notes box take screenshots, by pasting, dropping or picking a file. owner keeps their names in "pictures". */
+function screenshots(box, owner, store) {
+  const row = el('div', { className: 'thumbs' }), status = el('p', { className: 'saved', role: 'status' }), pick = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', multiple: true, hidden: true, onchange: () => { add([...pick.files]); pick.value = ''; } });
+  const draw = () => row.replaceChildren(...(owner.pictures ?? []).map((name, n) => el('figure', {}, thumb(name, n), el('button', { textContent: 'Remove', 'aria-label': `Remove screenshot ${n + 1}`, onclick: () => { owner.pictures = owner.pictures.filter((p) => p !== name); draw(); store(); button.focus(); } }))));
+  const button = el('button', { textContent: 'Add a screenshot', onclick: () => pick.click() });
+  async function send(file) {
+    const r = await fetch('/api/picture', { method: 'POST', headers: { 'content-type': file.type }, body: file }), got = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(got.error ?? 'The picture was not saved');
+    owner.pictures = [...(owner.pictures ?? []), got.name]; draw(); store();
+  }
+  function add(files) {
+    status.textContent = 'Adding…';
+    const job = (async () => { try { for (const file of files) await send(file); status.textContent = ''; } catch (e) { status.textContent = `Not added: ${e.message}`; } })();
+    uploads.add(job); job.finally(() => uploads.delete(job));
+  }
+  const images = (from) => [...(from?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+  // Copied text, such as cells from a spreadsheet, can bring a picture of itself along. The words win.
+  box.addEventListener('paste', (e) => { const got = images(e.clipboardData); if (got.length && !e.clipboardData.getData('text/plain')) { e.preventDefault(); add(got); } });
+  box.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  box.addEventListener('drop', (e) => { const got = images(e.dataTransfer); if (got.length) { e.preventDefault(); add(got); } });
+  draw(); return el('div', {}, row, el('div', { className: 'bar' }, button, el('span', { className: 'hint', textContent: 'or paste one into the box' }), pick), status);
+}
+
 function answer(item) {
   const mine = said(item.id), status = el('p', { className: 'saved', role: 'status' }), row = el('div', { className: 'verdict', role: 'group', 'aria-label': 'Your answer' });
-  const store = () => { list(); save(item.id, '/api/item', () => ({ id: item.id, verdict: mine.verdict ?? null, note: mine.note ?? '', answers: mine.answers ?? {} }), (t) => { status.textContent = t; }); };
+  const store = () => { list(); save(item.id, '/api/item', () => ({ id: item.id, verdict: mine.verdict ?? null, note: mine.note ?? '', answers: mine.answers ?? {}, pictures: mine.pictures ?? [] }), (t) => { status.textContent = t; }); };
   const draw = () => row.replaceChildren(...[['accepted', '✓ Accept'], ['change', '✎ Needs changes'], ['leave', 'Leave it out']].map(([v, text]) => el('button', { textContent: text, 'aria-pressed': String(mine.verdict === v), onclick: () => { mine.verdict = mine.verdict === v ? null : v; delete mine.carried; draw(); store(); if (mine.verdict === 'change') note.focus(); } })));
   const note = el('textarea', { id: 'note', value: mine.note ?? '', placeholder: 'What works, what doesn’t, what to change', oninput: () => { mine.note = note.value; store(); } });
   draw();
   const questions = (item.questions ?? []).map((q) => el('fieldset', {}, el('legend', { textContent: q.ask }), ...q.options.map((o) => el('label', {}, el('input', { type: 'radio', name: q.id, checked: mine.answers?.[q.id] === o, onchange: () => { (mine.answers ??= {})[q.id] = o; store(); } }), o + (o === q.suggested ? ' (suggested)' : '')))));
-  return el('section', { className: 'card' }, el('h3', { textContent: 'What do you think?' }), mine.carried ? el('p', { className: 'meta', textContent: `You accepted this in round ${mine.carried}. It has not changed.` }) : null, ...questions, row, el('label', { htmlFor: 'note', textContent: 'Notes' }), note, status);
+  return el('section', { className: 'card' }, el('h3', { textContent: 'What do you think?' }), mine.carried ? el('p', { className: 'meta', textContent: `You accepted this in round ${mine.carried}. It has not changed.` }) : null, ...questions, row, el('label', { htmlFor: 'note', textContent: 'Notes' }), note, screenshots(note, mine, () => { delete mine.carried; store(); }), status);
 }
 function before(id) {
-  const lines = Object.entries(data.earlier).map(([n, r]) => [n, r.items[id]]).filter(([, s]) => s && (s.note?.trim() || s.verdict) && !s.carried);
-  return lines.length ? bullets('What you said before', lines.map(([n, s]) => `Round ${n}: ${s.verdict ? WORD[s.verdict][1] : 'No answer'}${s.note?.trim() ? '. ' + s.note.trim() : ''}`)) : null;
+  const lines = Object.entries(data.earlier).map(([n, r]) => [n, r.items[id]]).filter(([, s]) => s && (s.note?.trim() || s.pictures?.length || s.verdict) && !s.carried), pictures = lines.flatMap(([, s]) => s.pictures ?? []);
+  const card = lines.length ? bullets('What you said before', lines.map(([n, s]) => `Round ${n}: ${s.verdict ? WORD[s.verdict][1] : 'No answer'}${s.note?.trim() ? '. ' + s.note.trim() : ''}`)) : null;
+  if (pictures.length) card.append(el('div', { className: 'thumbs' }, ...pictures.map((p, n) => el('figure', {}, thumb(p, n)))));
+  return card;
 }
 function open(id, focus = true) {
   current = id; history.replaceState(null, '', '#' + id); stopFit(); stopFit = () => {};
   const items = data.review.items, at = items.findIndex((i) => i.id === id), page = $('item');
   if (id === 'general') {
-    const status = el('p', { className: 'saved', role: 'status' }), box = el('textarea', { id: 'all', value: data.feedback.general ?? '', oninput: () => { data.feedback.general = box.value; save('general', '/api/general', () => ({ general: box.value }), (t) => { status.textContent = t; }); } });
-    page.replaceChildren(el('h2', { textContent: 'Anything else' }), el('section', { className: 'card' }, el('label', { htmlFor: 'all', textContent: 'Notes about the whole thing, or something new' }), box, status));
+    const status = el('p', { className: 'saved', role: 'status' }), store = () => save('general', '/api/general', () => ({ general: data.feedback.general ?? '', pictures: data.feedback.pictures ?? [] }), (t) => { status.textContent = t; }), box = el('textarea', { id: 'all', value: data.feedback.general ?? '', oninput: () => { data.feedback.general = box.value; store(); } });
+    page.replaceChildren(el('h2', { textContent: 'Anything else' }), el('section', { className: 'card' }, el('label', { htmlFor: 'all', textContent: 'Notes about the whole thing, or something new' }), box, screenshots(box, data.feedback, store), status));
   } else {
     const item = items[at]; mode = item.live === false ? 'shots' : 'live'; size = SIZES[item.size] ? item.size : 'chromebook';
     const next = items[at + 1]?.id ?? 'general';

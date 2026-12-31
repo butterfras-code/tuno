@@ -25,6 +25,13 @@
   & [data-selected] { box-shadow: inset 0 0 0 3px var(--color-teal); }
   &[data-blowing] [data-selected] { background: var(--color-teal); color: var(--color-on-teal); box-shadow: inset 0 0 0 3px var(--cta); }
 }
+/* Valves or a slide tried without air. The partials take a ring, outside the layout, until one is held. */
+.partial-axis[data-waiting] .partial-rail:not([data-blowing]) {
+  outline: 3px solid var(--cta); outline-offset: 2px;
+  animation: partial-waiting .7s ease-in-out 2 alternate;
+}
+@keyframes partial-waiting { from { outline-offset: 2px; } to { outline-offset: 7px; } }
+@media (prefers-reduced-motion: reduce) { .partial-axis .partial-rail { animation: none !important; } }
 @media (pointer: coarse) { .partial-rail kbd { display: none; } }
 /* The hand placed in the first step stays faintly in view. */
 .partial-place[open] {

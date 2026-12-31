@@ -1,5 +1,5 @@
 // Ollie's daydream, his Super celebration. He sits up, puffs himself into a tiger twice his size, roars, and shrinks back mid-roar.
-// He only finds out when he opens his eyes. The message waits for him (REVEAL).
+// He only finds out when he opens his eyes. The message arrives with the roar (REVEAL) and stays to the end.
 // `dream(ms)` draws everything except Ollie himself. `cast(ms)` says how his own live drawing sits in the slot it leaves for him.
 import { S, clamp, curve, ink as line, mix, trace } from '../daisy/ink.js';
 import { alert, composed, paws, rest, surprised, tiny } from './dream-poses.js';
@@ -7,8 +7,8 @@ import * as outlines from './outlines.js';
 import { tiger } from './tiger.js';
 
 export const BOX = [-370, -510, 1480, 1080];
-/** When he has finished and the message may come, and how long the whole scene lasts. */
-export const REVEAL = 9700,
+/** When his jaw drops and the message comes with it, and how long the whole scene lasts. */
+export const REVEAL = 5040,
   LENGTH = 11600;
 /** The one picture for reduced motion: the roar. */
 export const HELD = 5600;

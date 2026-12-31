@@ -13,7 +13,7 @@ import micAsset from '../../assets/mic.svg';
 import { createDial } from './dial.ts';
 import { writeNote } from './note-text.ts';
 import { clamp, roomFor, signed, textWidth, type Room } from './room.ts';
-import { createTrail, createWalk, STEP } from './trail.ts';
+import { createStance, createTrail, createWalk, STEP } from './trail.ts';
 
 /** One easy step with each foot takes this long. */
 const STRIDE = 760;
@@ -103,7 +103,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     wake.classList.add('control--transport'); stop.classList.add('control--transport');
   }
 
-  const walk = createWalk(), dial = createDial(back.group, front.group), trail = createTrail(back.group, front.group, walk);
+  const walk = createWalk(), stance = createStance(), dial = createDial(back.group, front.group), trail = createTrail(back.group, front.group, walk);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let room: Room | null = null, drawn = '', from: { x: number; y: number; by: number } | null = null, moving = false;
   let then = 0, head = 0, glad = 0, facing = 0, slope = 0, seated = '';
@@ -154,7 +154,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     fitWords(room);
     drawn = '';
   }
-  /** Put the buddy in front of the dial, or beside the house while the street is quiet. */
+  /** Put the buddy in front of the dial, or asleep beside the house on the street. */
   function seat(asleep: boolean, up: boolean) {
     if (!room) return;
     const shape = dog.seat, inDial = store.get().tunerView === 'dial';
@@ -215,7 +215,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
   }
 
   function paint(result: { inTune: boolean; pose: Parameters<typeof dog.pose>[0]; progress: number }, live: boolean) {
-    const state = store.get(), reading = pitchReading(state), now = performance.now(), dt = Math.min(100, now - then);
+    const state = store.get(), reading = pitchReading(state), now = performance.now(), passed = now - then, dt = Math.min(100, passed);
     then = now;
     const tuned = result.inTune && reading !== null, name = reading ? noteName(reading.writtenNote) : '';
     const value = reading?.cents ?? null, off = value === null ? 0 : clamp(value - state.tunerTarget);
@@ -223,11 +223,13 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     hold.value = live ? result.progress : 0;
     dog.pose(live ? result.pose : 'sleep');
     if (!live) walk.clear();
-    const sampled = live && walk.hear(dt, value, name);
+    const sampled = live && walk.hear(dt, value, name, tuned, reduced.matches);
+    const stands = stance.hear(passed, value, state.tunerTarget, live, tuned, reduced.matches);
     if (!room || node.closest('[hidden]')) return;
     draw();
     const inDial = state.tunerView === 'dial';
-    friend.hidden = !state.showUno || (!inDial && value !== null);
+    // On the street an awake buddy is the one on the leash.
+    friend.hidden = !state.showUno || (!inDial && (live || value !== null));
     // Sitting pretty happens lower down, so it never covers the scale.
     seat(!live, result.pose === 'beg' || result.pose === 'catch');
     // The marker is exact. The buddy follows gently, so a wobbling beginner does not make them twitch.
@@ -243,7 +245,10 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     else {
       if (sampled || !live) trail.steps();
       slope = reduced.matches ? 0 : slope + (walk.slope(value, name) * 2.2 - slope) * ease(160);
-      trail.move(sound, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t, reduced.matches ? 0 : Math.sin(walk.t / STRIDE * 2 * Math.PI));
+      // The feet come to rest under the buddy as the street stops.
+      const swing = reduced.matches ? 0 : Math.sin(walk.feet / STRIDE * 2 * Math.PI) * Math.min(1, live ? walk.pace : 1);
+      const still = (distance: number) => reduced.matches ? Math.floor(distance / STEP) * STEP : distance;
+      trail.move(sound, stands, slope, still(walk.t), still(walk.ground), swing);
     }
   }
   const animation = tunerAnimation(store, paint);
@@ -301,7 +306,9 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
       reset.setAttribute('aria-label', `Reset the target. It is ${says}.`);
       if (!state.showUno) friend.hidden = true;
       // Missing evidence clears immediately, without waiting for the next paint.
-      if (!pitchReading(state)) write(state, null, false, ['listening', 'unreliable', 'no-signal'].includes(state.micStatus));
+      const live = ['listening', 'unreliable', 'no-signal'].includes(state.micStatus);
+      if (!pitchReading(state)) write(state, null, false, live);
+      if (!live) stance.fresh();
       animation.wake();
     },
     /** A panel's buddy was changed. */

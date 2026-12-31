@@ -33,9 +33,9 @@ const checks = {
   'chromatic-tug': variant => {
     let kept;
     return {
-      async raised(page) { assert.match(await text(page, '.tug-inline .tug-stats strong'), /^8 notes/); },
+      async raised(page) { assert.match(await text(page, '.tug-inline .tug-count'), /^8 notes/); },
       async colored(page) {
-        kept = Number(/^(\d+) notes selected/.exec(await text(page, '.tug-inline .tug-stats strong'))?.[1]);
+        kept = Number(/^(\d+) notes selected/.exec(await text(page, '.tug-inline .tug-count'))?.[1]);
         assert.ok(kept > 8, 'The added note joins the eight in the key');
         assert.equal(await page.getByRole('button', { name: variant.settings.add, exact: true }).getAttribute('aria-pressed'), 'true');
       },
@@ -111,22 +111,40 @@ const checks = {
     };
   },
   'tuner-trail': () => {
-    const detail = page => text(page, '.pitch-detail');
+    // The app hears the simulated player through its own pitch detection. On a busy computer the reading can drop out for a
+    // moment, so each part has to be right in the same frame, soon.
+    const reads = (page, detail, note = '', held = 0) => page.waitForFunction(([detail, note, held]) => {
+      const text = selector => document.querySelector(selector)?.textContent ?? '';
+      return text('.pitch-detail').includes(detail) && new RegExp('^[' + (note || '^—') + ']').test(text('.pitch-note')) && document.querySelector('.hold-progress').value >= held;
+    }, [detail, note, held], { timeout: 1500 }).catch(async error => {
+      throw Error(`The tuner never read ${detail} ${note}: ${await text(page, '.pitch-note')} ${await text(page, '.pitch-detail')}`, { cause: error });
+    });
     return {
-      // The app hears the simulated player through its own pitch detection.
-      async sharp(page) { assert.match(await detail(page), /sharp/); assert.match(await text(page, '.pitch-note'), /^[AB]/); },
-      async 'too-far'(page) { assert.match(await detail(page), /flat/); },
-      async settled(page) { assert.match(await detail(page), /in tune/); },
-      async treat(page) { assert.equal(await page.locator('.hold-progress').evaluate(node => node.value), 1); assert.match(await text(page, '.pitch-note'), /^F/); },
+      sharp: page => reads(page, 'sharp', 'AB'),
+      'too-far': page => reads(page, 'flat'),
+      settled: page => reads(page, 'in tune'),
+      treat: page => reads(page, 'in tune', 'F', 1),
     };
   },
-  'rehearsal-board': () => {
+  'rehearsal-board': variant => {
+    const friend = variant.settings.friend;
+    async function onBoard(page) {
+      const dog = page.locator(`button.pet[aria-label="${friend}"]`);
+      const box = await dog.boundingBox(), { width, height } = page.viewportSize();
+      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, 'The whole dog is on screen');
+      assert.equal(await page.locator(`button[aria-label="Move ${friend}"]`).getAttribute('aria-pressed'), 'true');
+    }
     const alarm = page => page.locator('.alarm-alert[open]');
     return {
-      async 'getting-ready'(page) { assert.match(await text(page, '.countdown .time'), /1[0-3]$/); assert.equal(await alarm(page).count(), 0); },
+      async 'getting-ready'(page) { assert.match(await text(page, '.countdown .time'), /1[0-3]$/); assert.equal(await alarm(page).count(), 0); await onBoard(page); },
+      distracted: onBoard,
       // An alarm takes the whole screen, whatever the teacher was doing.
-      async alarm(page) { assert.match(await alarm(page).innerText(), /Time’s up!/); assert.equal(await page.locator('.celebration').count(), 0); },
-      async 'one-more'(page) { assert.equal(await alarm(page).count(), 0); },
+      async alarm(page) {
+        assert.match(await alarm(page).innerText(), /Time’s up!/);
+        assert.ok(await alarm(page).locator('[data-buddy="Trooper"]').isVisible());
+        assert.equal(await page.locator('.celebration').count(), 0);
+      },
+      async 'one-more'(page) { assert.equal(await alarm(page).count(), 0); await onBoard(page); },
     };
   },
   'rhythm-craft': variant => ({
@@ -137,16 +155,22 @@ const checks = {
   'big-dream': () => ({
     async roar(page) {
       assert.equal(await page.locator('.celebration [data-drawing="ollie/daydream"]').count(), 1, 'It is his turn');
-      assert.equal(await page.locator('.celebration h2').isVisible(), false, 'The message waits for him');
+      assert.ok(await page.locator('.celebration h2').isVisible(), 'The message comes with the roar');
     },
     async message(page) { assert.ok(await page.locator('.celebration h2').isVisible()); },
     async finished(page) { assert.equal(await page.locator('.celebration').count(), 0); },
   }),
-  'count-then-play': () => {
+  'count-then-play': variant => {
     let exercise;
     const same = async page => assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'), exercise);
     return {
-      async counted(page) { exercise = await page.locator('.passage').getAttribute('data-exercise-id'); assert.ok(exercise); },
+      async style(page) { assert.ok(await page.getByRole('button', { name: 'Numbers and plus' }).isVisible()); },
+      async level(page) { assert.match(await text(page, '.dig-sentence strong'), /\D1$/); },
+      async counted(page) {
+        exercise = await page.locator('.passage').getAttribute('data-exercise-id');
+        assert.ok(exercise);
+        if (variant.id === 'another-rhythm') assert.equal(await page.locator('.notation [data-kind=rest][data-event]').count(), 1, 'Carl mentions one rest');
+      },
       async checked(page) { assert.match(await text(page, '.counting-totals'), /100%/); await same(page); },
       async played(page) { await page.locator('#performance-results-heading').filter({ hasText: 'Performance results' }).waitFor({ state: 'attached' }); await same(page); },
     };
@@ -164,7 +188,7 @@ const play = (journey, variant, profile) => ({ name: `${journey.id} (${variant.i
     // The same variant asks for the same things at every size, so a failure can be repeated.
     // Without a touchscreen there is one more step before a hand can rest.
     // Three differ on purpose. Yard Guard runs on its own clock, so how many notes fit depends on the computer. A phone's
-    // board has no dogs, and Rhythm Craft pieces are tapped where they cannot be dragged.
+    // board leaves out the announcement, and Rhythm Craft pieces are tapped where they cannot be dragged.
     const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Fit my hand').join(', ');
     const key = journey.id + variant.id + (['yard-guard', 'rehearsal-board', 'rhythm-craft'].includes(journey.id) ? profile.id : '');
     assert.equal(asked, presses.get(key) ?? asked, 'One variant always plays the same');

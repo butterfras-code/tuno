@@ -1,10 +1,12 @@
 // The before-and-after guide: serves one review folder. review.mjs is the command that sets one up. See README.md.
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { zip } from './zip.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.webm': 'video/webm', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf' };
@@ -80,7 +82,21 @@ function serveBuild(folder, side, items) {
   };
 }
 
-export function toMarkdown(review, round) {
+// What a pasted picture may be, by its first bytes.
+const PICTURES = [['png', (b) => b.subarray(1, 4).equals(Buffer.from('PNG'))], ['jpg', (b) => b[0] === 0xff && b[1] === 0xd8], ['gif', (b) => b.subarray(0, 4).equals(Buffer.from('GIF8'))], ['webp', (b) => b.subarray(8, 12).equals(Buffer.from('WEBP'))]];
+const short = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+/** The pictures on screen, numbered in the order they are shown. */
+function shotsZip(folder, item, sides) {
+  const files = [];
+  for (const [n, s] of (item.shots ?? []).entries()) for (const side of sides) {
+    const path = s[side] && file(join(folder, 'shots'), '/' + s[side].split('/').map(encodeURIComponent).join('/'));
+    if (path) files.push({ name: `${String(n + 1).padStart(2, '0')}-${[short(s.label ?? ''), side].filter(Boolean).join('-')}${extname(path)}`, data: readFileSync(path) });
+  }
+  return files.length ? zip(files) : undefined;
+}
+
+export function toMarkdown(review, round, folder = '') {
+  const pictures = (names) => (names?.length ? ['', ...names.map((n) => `- Screenshot: ${join(folder, 'pasted', n)}`)] : []);
   const word = { accepted: 'ACCEPTED', change: 'NEEDS CHANGES', leave: 'LEAVE OUT' };
   const lines = [`# Feedback · ${review.title} · round ${review.round}`, '', `Built from: before ${review.before?.commit ?? '?'}, after ${review.after?.commit ?? '?'}`, ''];
   for (const item of review.items) {
@@ -88,9 +104,9 @@ export function toMarkdown(review, round) {
     lines.push(`## ${item.id} · ${item.title}`, `**${word[said.verdict] ?? 'NOT REVIEWED YET'}**${said.carried ? ` (accepted in round ${said.carried})` : ''}`);
     for (const q of item.questions ?? []) lines.push(`- ${q.ask} → ${said.answers?.[q.id] ?? '(no answer)'}`);
     if (said.note?.trim()) lines.push('', ...said.note.trim().split('\n').map((l) => `> ${l}`));
-    lines.push('');
+    lines.push(...pictures(said.pictures), '');
   }
-  if (round.general?.trim()) lines.push('## Anything else', '', ...round.general.trim().split('\n').map((l) => `> ${l}`), '');
+  if (round.general?.trim() || round.pictures?.length) lines.push('## Anything else', ...(round.general?.trim() ? ['', ...round.general.trim().split('\n').map((l) => `> ${l}`)] : []), ...pictures(round.pictures), '');
   return lines.join('\n');
 }
 
@@ -124,6 +140,8 @@ export function openGuide(folder, { ports, deliver = toThread }) {
     }
     return all;
   }
+  // Only pictures that were pasted here. An older open page sends none, which keeps what was there.
+  const pasted = (names, old) => (Array.isArray(names) ? names.filter((n) => typeof n === 'string' && /^[\w-]+\.\w+$/.test(n) && existsSync(join(folder, 'pasted', n))).slice(0, 30) : old ?? []);
   let sending = false;
   async function api(req, res, path) {
     const r = review(), all = load(r), round = all.rounds[r.round];
@@ -133,7 +151,17 @@ export function openGuide(folder, { ports, deliver = toThread }) {
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'Not allowed' });
     // The apps under review run on other ports, so they and other websites are refused here.
-    if (req.headers.origin !== `http://${req.headers.host}` || !req.headers['content-type']?.startsWith('application/json')) return send(res, 403, { error: 'Only the guide can do that' });
+    const picture = path === '/api/picture';
+    if (req.headers.origin !== `http://${req.headers.host}` || !req.headers['content-type']?.startsWith(picture ? 'image/' : 'application/json')) return send(res, 403, { error: 'Only the guide can do that' });
+    if (picture) {
+      const parts = []; let size = 0;
+      for await (const part of req) { parts.push(part); if ((size += part.length) > 20_000_000) return send(res, 413, { error: 'That picture is larger than 20 MB' }); }
+      const data = Buffer.concat(parts), kind = PICTURES.find(([, is]) => is(data))?.[0];
+      if (!kind) return send(res, 400, { error: 'Only PNG, JPEG, WebP and GIF pictures work here' });
+      const name = `round-${r.round}-${randomUUID().slice(0, 8)}.${kind}`;
+      mkdirSync(join(folder, 'pasted'), { recursive: true }); writeFileSync(join(folder, 'pasted', name), data, { flag: 'wx' });
+      return send(res, 200, { name });
+    }
     let text = '';
     for await (const part of req) { text += part; if (text.length > 200_000) return send(res, 413, { error: 'Too long' }); }
     const body = JSON.parse(text || '{}');
@@ -143,19 +171,19 @@ export function openGuide(folder, { ports, deliver = toThread }) {
       if (!item || (body.verdict !== null && !VERDICTS.includes(body.verdict)) || typeof body.note !== 'string') return send(res, 400, { error: 'That did not look right' });
       const answers = {};
       for (const q of item.questions ?? []) if (typeof body.answers?.[q.id] === 'string') answers[q.id] = body.answers[q.id].slice(0, 500);
-      const old = round.items[item.id], kept = old?.carried && old.verdict === body.verdict && (old.note ?? '') === body.note;
-      round.items[item.id] = { verdict: body.verdict, note: body.note.slice(0, 20_000), answers, at: new Date().toISOString(), ...(kept ? { carried: old.carried } : {}) };
+      const old = round.items[item.id], pictures = pasted(body.pictures, old?.pictures), kept = old?.carried && old.verdict === body.verdict && (old.note ?? '') === body.note && pictures.join() === (old.pictures ?? []).join();
+      round.items[item.id] = { verdict: body.verdict, note: body.note.slice(0, 20_000), answers, ...(pictures.length ? { pictures } : {}), at: new Date().toISOString(), ...(kept ? { carried: old.carried } : {}) };
       writeJson(store, all);
       return send(res, 200, { ok: true });
     }
-    if (path === '/api/general') { round.general = String(body.general ?? '').slice(0, 20_000); writeJson(store, all); return send(res, 200, { ok: true }); }
+    if (path === '/api/general') { round.general = String(body.general ?? '').slice(0, 20_000); round.pictures = pasted(body.pictures, round.pictures); writeJson(store, all); return send(res, 200, { ok: true }); }
     if (path === '/api/send') {
       if (sending) return send(res, 409, { error: 'Already sending' });
-      const missing = r.items.filter((i) => round.items[i.id]?.verdict === 'change' && !round.items[i.id].note?.trim());
-      if (missing.length) return send(res, 400, { error: `Say what to change for ${missing.map((i) => i.id).join(', ')}.` });
+      const missing = r.items.filter((i) => round.items[i.id]?.verdict === 'change' && !round.items[i.id].note?.trim() && !round.items[i.id].pictures?.length);
+      if (missing.length) return send(res, 400, { error: `Say or show what to change for ${missing.map((i) => i.id).join(', ')}.` });
       sending = true;
       try {
-        const n = round.sends.length + 1, name = `round-${r.round}-${n}`, markdown = toMarkdown(r, round);
+        const n = round.sends.length + 1, name = `round-${r.round}-${n}`, markdown = toMarkdown(r, round, folder);
         mkdirSync(join(folder, 'sent'), { recursive: true });
         writeFileSync(join(folder, 'sent', `${name}.md`), markdown);
         writeJson(join(folder, 'sent', `${name}.json`), { round: r.round, before: r.before, after: r.after, ...round, sends: undefined });
@@ -172,7 +200,14 @@ export function openGuide(folder, { ports, deliver = toThread }) {
   const guide = async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return api(req, res, url.pathname);
-    const shots = url.pathname.startsWith('/shots/'), path = file(shots ? join(folder, 'shots') : join(HERE, 'public'), shots ? url.pathname.slice(6) : url.pathname);
+    if (url.pathname === '/shots.zip') {
+      const r = review(), item = r.items.find((i) => i.id === url.searchParams.get('item')), view = url.searchParams.get('view');
+      const got = item && shotsZip(folder, item, ['before', 'after'].includes(view) ? [view] : ['before', 'after']);
+      if (!got) return send(res, 404, 'No pictures', 'text/plain');
+      res.writeHead(200, { 'content-type': 'application/zip', 'content-length': got.length, 'cache-control': 'no-store', 'content-disposition': `attachment; filename="${[short(item.id) || 'pictures', `round-${r.round}`, ...(['before', 'after'].includes(view) ? [view] : [])].join('-')}.zip"` });
+      return res.end(got);
+    }
+    const kept = /^\/(shots|pasted)(\/.+)$/.exec(url.pathname), path = file(kept ? join(folder, kept[1]) : join(HERE, 'public'), kept ? kept[2] : url.pathname);
     path ? stream(req, res, path) : send(res, 404, 'Not found', 'text/plain');
   };
   const items = () => review().items;

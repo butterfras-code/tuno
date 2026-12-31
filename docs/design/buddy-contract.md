@@ -95,7 +95,7 @@ A new act for everyone also goes in `stock`. List it in `gaps` for each buddy wh
 ## Adding a special
 
 1. Add the name to `Special` and to that buddy in `specials`. A special belongs to one buddy.
-2. If it is a celebration, add its scene to `performances` in [signature.ts](../../src/official/shared/ui/signature.ts). The other buddies keep the stock celebration. If it has an ending to wait for, give the act a `reveal` time. The message, confetti and sound wait until then.
+2. If it is a celebration, add its scene to `performances` in [signature.ts](../../src/official/shared/ui/signature.ts). The other buddies keep the stock celebration. If it has an ending to wait for, give the act a `reveal` time. The message, confetti and sound wait until then. `loud` makes the message much larger and gives it a place of its own.
 3. If a screen starts it, have the screen ask `dog.specials` or `dog.performs()` and do something sensible when the answer is no.
 
 ## Checks

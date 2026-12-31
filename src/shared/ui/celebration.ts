@@ -7,6 +7,8 @@ export type Act = {
   duration: number;
   /** Milliseconds to hold back the message, confetti and sound, for a performance with an ending to wait for. */
   reveal?: number;
+  /** The message is part of the performance: it is far larger, and has a place of its own beside or above it. */
+  loud?: boolean;
   start: () => void;
   dispose: () => void;
 };
@@ -58,6 +60,7 @@ export function showCelebration(
   }
   // The message keeps its place while it waits, so nothing moves when it arrives.
   if (act.reveal) stage.classList.add('waiting');
+  if (act.loud) stage.classList.add('loud');
   document.body.append(stage);
   stage.showModal();
   if (options.manual !== false) stage.onclick = () => stage.close();
