@@ -166,6 +166,12 @@ try {
     await page.locator('.stop-all-slot:not(.stop-all-slot--away)').waitFor({ state: 'attached' });
     const quiet = await tools();
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
+    const play = page.locator('.metronome-play');
+    assert.equal((await play.textContent()).trim(), 'Stop', `${width}px: one word stops the metronome at every size`);
+    if (width <= 650) {
+      const [button, strip] = [await play.boundingBox(), await page.locator('.rhythm-controls').boundingBox()];
+      assert.ok(Math.abs(button.x - strip.x) < 1 && Math.abs(button.width - strip.width) < 1, `${width}px: Stop fills the card`);
+    }
     const stopAll = page.getByRole('button', { name: 'Stop all audio', exact: true });
     await stopAll.waitFor();
     assert.deepEqual(await tools(), quiet, `${width}px: nothing moves when Stop all audio appears`);

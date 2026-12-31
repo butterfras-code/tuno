@@ -162,7 +162,7 @@ The Stop all square in Under the Shed previously measured 1.09. The [tuner check
 
 ## Settings beside a Start
 
-In the Tuner and UnoMet, one raised button starts the sound and everything else sits in a light outlined strip. The strip is at the top left and Start at the top right, as in tuNotes. `optionGroup(...)` in [components.ts](../../src/ui/components.ts) makes the strip and moves its buttons and selects to `.ui-control`. Its look is local to [styles.css](../../src/styles.css). Every target is at least 44px high. On a phone the strip takes the full width, and the one main button is at the bottom right for a thumb.
+In the Tuner and UnoMet, one raised button starts the sound and everything else sits in a light outlined strip. The strip is at the top left and Start at the top right, as in tuNotes. `optionGroup(...)` in [components.ts](../../src/ui/components.ts) makes the strip and moves its buttons and selects to `.ui-control`. Its look is local to [styles.css](../../src/styles.css). Every target is at least 44px high. On a phone the strip takes the full width, and the one main button is at the bottom for a thumb: across the whole card in UnoMet, and at the right beside the treat bar in the Tuner.
 
 Each kind of choice has one control, taken from how the rest of tUno already does it:
 
