@@ -11,7 +11,7 @@ import { neighbor, nextSpeed, playlist, readAddress, shuffled, variantFor, write
 declare const WATCH_TURNS: Record<string, string>;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const stage = $('stage'), dock = $('dock'), controls = $('controls'), tab = $('tab'), film = $('film'), caption = $('caption'), locked = $('locked');
+const stage = $('stage'), dock = $('dock'), bar = $('bar'), controls = $('controls'), tab = $('tab'), film = $('film'), caption = $('caption'), locked = $('locked');
 const browse = $<HTMLDialogElement>('browse'), unlock = $<HTMLDialogElement>('unlock');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -352,6 +352,15 @@ function shelves(list: readonly Journey[], large: boolean) {
 function fillFilm() { film.replaceChildren(...shelves(list(), false)); }
 
 // ── Controls that come and go ──
+// Keep the app’s real viewport and aspect ratio, even on a short phone. Leave the
+// bottom row its own space so it cannot cover a note, the pad or a caption.
+function fitStage() {
+  stage.style.transform = isLocked ? '' : `scale(${1 - bar.offsetHeight / innerHeight})`;
+}
+const layout = new ResizeObserver(fitStage);
+layout.observe(bar);
+layout.observe(document.body);
+
 /** Between two demonstrations the controls belong on screen. */
 let between = true, until = 0;
 function sync() {
@@ -360,8 +369,10 @@ function sync() {
   const wanted = isLocked ? now < until || unlock.open : working && !dismissed || now < until;
   dock.hidden = isLocked;
   controls.hidden = dismissed;
-  tab.ariaExpanded = String(!dismissed);
-  tab.ariaLabel = dismissed ? 'Show the controls' : 'Hide the controls';
+  const expanded = wanted && !dismissed;
+  tab.ariaExpanded = String(expanded);
+  tab.ariaLabel = expanded ? 'Hide the controls' : 'Show the controls';
+  if (!expanded && controls.contains(document.activeElement)) tab.focus({ preventScroll: true });
   locked.hidden = !isLocked;
   if (away === wanted) {
     away = !wanted;
@@ -388,14 +399,15 @@ addEventListener('pointermove', event => {
   // Browsers also report a still mouse when the page moves beneath it.
   const at = event.clientX + ',' + event.clientY, moved = mouse && at !== mouse;
   mouse = at;
-  if (!moved) return;
+  if (!moved || bar.contains(event.target as Node)) return;
   awake();
   // Reading the titles takes longer than looking for the controls. A mouse left lying on them does not hold them open.
   // The announcers' banner is under the controls, so a hand that only leaves the mouse does not cover it for long.
   const over = controls.matches(':hover');
   if (event.pointerType === 'mouse') reveal(hosts.on ? over ? LOOK : 1600 : over ? 10_000 : LOOK);
 });
-stage.addEventListener('click', event => {
+document.body.addEventListener('click', event => {
+  if (event.target !== document.body && !stage.contains(event.target as Node)) return;
   if ((event.target as Element).closest('#fallback')) return;
   // A tap brings the controls or sends them away. It never leaves Watch.
   if (dismissed && !isLocked) { dismissed = false; reveal(); return; }
@@ -403,11 +415,13 @@ stage.addEventListener('click', event => {
 });
 let tappedOpen = false;
 addEventListener('pointerdown', event => { tappedOpen = !away && event.pointerType !== 'mouse'; awake(); }, true);
-dock.addEventListener('pointerdown', () => reveal(10_000));
+controls.addEventListener('pointerdown', () => reveal(10_000));
 film.addEventListener('scroll', () => { if (performance.now() - browsed < 5000) reveal(); }, { passive: true });
 addEventListener('keydown', event => {
   awake();
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  // Tab can land on the handle without making it change under the visitor.
+  if (!isLocked && (event.key === 'Tab' || bar.contains(event.target as Node) && ['Enter', ' '].includes(event.key))) return;
   reveal();
   if (browse.open || unlock.open || isLocked) return;
   const focus = event.target instanceof Element ? event.target : document.body;
@@ -435,10 +449,29 @@ addEventListener('blur', () => setTimeout(() => {
   back?.focus({ preventScroll: true });
 }));
 
-tab.onclick = () => {
-  dismissed = !dismissed;
-  // Just the tab stays for a moment, to show where they went.
-  reveal(dismissed ? 1200 : LOOK);
+function expand() {
+  dismissed = false;
+  reveal(10_000);
+  if (performance.now() - browsed > 5000) center();
+}
+let swipeFrom = 0, swiped = false;
+tab.onpointerdown = event => {
+  swipeFrom = event.clientY;
+  swiped = false;
+  tab.setPointerCapture(event.pointerId);
+};
+tab.onpointerup = event => {
+  if (tab.ariaExpanded === 'false' && swipeFrom - event.clientY >= 24) {
+    swiped = true;
+    expand();
+  }
+};
+tab.onclick = event => {
+  if (swiped && event.detail) return;
+  if (tab.ariaExpanded === 'false') return expand();
+  dismissed = true;
+  until = 0;
+  sync();
 };
 $('previous').onclick = () => step(-1);
 $('next').onclick = () => step(1);
@@ -523,7 +556,7 @@ for (const id of ['previous', 'next', 'replay', 'all', 'exit'] as const) draw(id
 draw('play', 'pause');
 draw('sound', 'silent');
 drawSpeed();
-tab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>';
+tab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>Controls';
 
 if (visit) exit.ariaLabel = `Back to ${names.tutorials}`;
 // The library is the place to choose.

@@ -281,6 +281,38 @@ const sections = {
     await watch.close();
   },
 
+  /** Neither an idle mouse nor a touch screen should leave a viewer guessing where the controls went. */
+  async handle(browser) {
+    for (const [id, theme] of [['phone', 'sunny'], ['phone-landscape', 'under'], ['chromebook', 'classic'], ['classroom', 'sunny']]) {
+      const watch = await viewer(browser, profile(id)), { page } = watch;
+      await page.addInitScript(theme => { if (self === parent) localStorage.setItem('tuno.theme.v1', theme); }, theme);
+      await visit(page, '?journey=note-names');
+      await onScreen(page, 'note-names');
+      await settles(page, true);
+      const tab = page.locator('#tab');
+      assert.equal(await tab.getAttribute('aria-expanded'), 'false');
+      assert.equal(await tab.getAttribute('aria-label'), 'Show the controls');
+      assert.ok(await tab.isVisible());
+      if (profile(id).hasTouch) await tab.tap(); else await tab.click();
+      await page.locator('#controls').waitFor();
+      await tab.click();
+      await settles(page, true);
+      await tab.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await tab.getAttribute('aria-expanded'), 'true');
+      await page.keyboard.press('Space');
+      assert.equal(await tab.getAttribute('aria-expanded'), 'false');
+      // An upward swipe can be followed by a synthetic click on the same handle.
+      const box = await tab.boundingBox();
+      await page.mouse.move(box.x + 20, box.y + 35);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 20, box.y - 30);
+      await page.mouse.up();
+      assert.equal(await tab.getAttribute('aria-expanded'), 'true', id);
+      await watch.close();
+    }
+  },
+
   /** Put away, the controls stay away until someone asks, whatever plays next. */
   async dismissing(browser) {
     const watch = await viewer(browser), { page } = watch, controls = page.locator('#controls'), tab = page.locator('#tab');
@@ -293,7 +325,7 @@ const sections = {
     await reviewScreenshot(page, { path: `${evidence}/dismissed.png` });
     await stir(page);
     await settles(page, false);
-    assert.equal(await controls.isVisible(), false, 'A moving mouse shows only the tab');
+    assert.equal(await controls.isVisible(), false, 'A moving mouse leaves the strip dismissed');
     assert.equal(await tab.getAttribute('aria-expanded'), 'false');
     await page.locator('body').focus();
     await page.keyboard.press('ArrowRight');
@@ -846,7 +878,10 @@ const sections = {
       assert.deepEqual(await page.evaluate(() => {
         const problems = [], sheet = document.querySelector('#dock').getBoundingClientRect(), frame = document.querySelector('iframe').getBoundingClientRect();
         if (document.documentElement.scrollWidth > innerWidth) problems.push('scrolls sideways');
-        if (frame.width !== innerWidth || frame.height !== innerHeight) problems.push('the app gave up room');
+        const app = document.querySelector('iframe'), bar = document.querySelector('#bar').getBoundingClientRect();
+        if (app.offsetWidth !== innerWidth || app.offsetHeight !== innerHeight) problems.push('the app gave up room');
+        if (Math.abs(frame.bottom - bar.top) > 1 || Math.abs(frame.width - frame.height * innerWidth / innerHeight) > 1 ||
+          frame.left < -1 || frame.right > innerWidth + 1 || Math.abs(frame.top) > 1) problems.push('picture cropped, stretched or behind the handle');
         if (sheet.height > innerHeight * .62) problems.push(`the controls take ${Math.round(sheet.height)} of ${innerHeight}`);
         for (const node of document.querySelectorAll('#transport > *, #turn, #exit, #tab')) {
           const box = node.getBoundingClientRect();
