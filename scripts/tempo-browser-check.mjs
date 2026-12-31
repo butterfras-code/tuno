@@ -14,11 +14,11 @@ try {
         await page.goto(host.url);
         await page.getByRole('navigation', { name: 'tUno tools' }).getByRole('link', { name: 'Metronome', exact: true }).click();
         if (mobile) await page.getByRole('tab', { name: 'UnoMet', exact: true }).click();
-        await page.getByLabel('Meter', { exact: true }).selectOption('4/4');
+        await page.getByLabel('Accent', { exact: true }).selectOption('4/4');
         const main = page.getByLabel('Tempo (BPM)', { exact: true });
         const quick = page.getByLabel('Quick tempo (BPM)', { exact: true });
         for (const numbered of [false, true]) {
-          const toggle = page.locator('.beat-mode');
+          const toggle = page.locator('.beats-toggle');
           if ((await toggle.getAttribute('aria-pressed')) !== String(numbered)) await toggle.click();
           for (const input of [main, quick]) {
             await input.fill('100');

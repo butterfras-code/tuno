@@ -1,10 +1,9 @@
-import { onUnmount } from '../../shared/ui/unmount.ts';
-import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import type { AudioController } from '../../audio/controller.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../../music/click-sounds.ts';
 import { LIMITS, METERS, meterInfo } from '../../practice/state.ts';
 import type { Meter, PracticeStore } from '../../practice/state.ts';
-import { actionButton, button, el, field, optionGroup, responsiveLabel, row, select, view, volumePopover } from '../components.ts';
+import { actionButton, button, el, iconToggle, optionGroup, optionSelect, responsiveLabel, row, select, view, volumePopover } from '../components.ts';
+import { buddyToggle } from '../buddy-head.ts';
 import { petTempo } from '../pet-tempo.ts';
 import { tempoDrag, tempoInput } from '../tempo.ts';
 import playAsset from '../../assets/play.svg';
@@ -13,13 +12,17 @@ import dragHintAsset from '../../assets/tempo-drag-hint.svg';
 
 export function createMetronome(store: PracticeStore, audio: AudioController) {
   const node = view('metronome', 'Metronome');
-  const meter = select(METERS.map(item => ({ ...item, label: `Meter: ${item.label}` })), (value) => store.dispatch({ type: 'meter', value: value as Meter }));
-  const mode = button(`View: ${buddyName()}`, () => store.dispatch({ type: 'numbered', value: !store.get().numbered }));
-  const top = el('div', 'metronome-heading');
-  const meterField = field('Meter', meter);
-  meterField.classList.add('meter-field');
-  mode.classList.add('beat-mode');
-  top.append(optionGroup(meterField, mode));
+  const meter = select(METERS.map(item => ({ ...item, label: `Accent: ${item.value === 'free' ? 'None' : item.label}` })), (value) => store.dispatch({ type: 'meter', value: value as Meter }));
+  const beatOne = el('span', 'icon-toggle-beat', '1');
+  const showBeats = iconToggle('Show beats', beatOne, () => store.dispatch({ type: 'numbered', value: !store.get().numbered }));
+  showBeats.classList.add('beats-toggle');
+  const top = el('div', 'metronome-heading ui-controls');
+  const play = actionButton('transport', 'Start metronome', audio.toggleMetronome);
+  play.classList.add('metronome-play');
+  const playIcon = el('span', 'control-icon'), playLabel = el('span');
+  playIcon.setAttribute('aria-hidden', 'true');
+  play.replaceChildren(playIcon, playLabel);
+  top.append(optionGroup(optionSelect('Accent', meter), showBeats, buddyToggle(store)), play);
   const body = el('div', 'metronome-body');
   const pet = petTempo(store, audio);
   const tempo = tempoInput(store, 'Tempo (BPM)', pet.look);
@@ -40,11 +43,6 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   increase.classList.add('tempo-nudges', 'tempo-nudges--increase');
   decrease.classList.add('tempo-nudges', 'tempo-nudges--decrease');
   const transport = el('div', 'tempo-controls');
-  const play = actionButton('transport', 'Start metronome', audio.toggleMetronome);
-  play.classList.add('metronome-play');
-  const playIcon = el('span', 'control-icon'), playLabel = el('span');
-  playIcon.setAttribute('aria-hidden', 'true');
-  play.replaceChildren(playIcon, playLabel);
   transport.append(increase, reading, decrease);
   const friend = el('div', 'pulse-friend');
   friend.append(pet.node);
@@ -90,7 +88,7 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   ], (value) => store.dispatch({ type: 'subdivision', value: Number(value) }));
   const sound = select(CLICK_SOUNDS,
     (value) => store.dispatch({ type: 'click-sound', value: value as ClickSound }));
-  const mobile = matchMedia('(max-width: 650px)');
+  const mobile = matchMedia('(max-width: 650px), (max-width: 760px) and (max-height: 500px)');
   const syncLabels = () => {
     [...sound.options].forEach(option => { option.textContent = `${mobile.matches ? '' : 'Sound · '}${CLICK_SOUNDS.find(sound => sound.value === option.value)!.label}`; });
   };
@@ -103,21 +101,20 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   current.id = 'current-beat';
   const note = el('p', 'small muted', 'Tempo, meter, and subdivisions change at the next unscheduled beat. In 6/8, choose 3 per beat for eighth-note pulses.');
   note.id = 'metronome-availability';
-  const subdivisionField = field('Subdivision', subdivision);
+  const subdivisionField = optionSelect('Subdivision', subdivision);
   subdivisionField.classList.add('subdivision-field');
-  const soundField = field('Click sound', sound);
+  const soundField = optionSelect('Click sound', sound);
   soundField.classList.add('sound-field');
   const compactVolume = volumePopover('Beat volume', volume);
   compactVolume.node.classList.add('beat-volume');
-  const rhythmControls = row(play, optionGroup(subdivisionField, soundField, compactVolume.node));
+  const rhythmControls = row(optionGroup(subdivisionField, soundField, compactVolume.node));
   rhythmControls.classList.add('rhythm-controls', 'ui-controls');
   node.append(top, beatHint, beats, current, body, rhythmControls, note);
-  onUnmount(node, subscribeBuddy(() => {
-    if (!store.get().numbered) mode.textContent = 'View: ' + buddyName();
-  }));
   store.subscribe((state) => {
     node.hidden = state.focus !== 'metronome';
     const info = meterInfo(state);
+    // A steady pulse has no beats to show, even where the older numbered view was saved with it.
+    const free = state.meter === 'free', counted = state.numbered && !free;
     playIcon.style.maskImage = `url(${JSON.stringify(state.metronomePlaying ? stopAsset : playAsset)})`;
     responsiveLabel(playLabel, state.metronomePlaying ? 'Stop' : 'Start', state.metronomePlaying ? 'Pause' : 'Start');
     play.setAttribute('aria-label', state.metronomePlaying ? 'Stop metronome' : 'Start metronome');
@@ -127,21 +124,20 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
     sound.value = state.clickSound;
     volume.value = String(state.clickVolume);
     current.textContent = !state.metronomePlaying ? 'Stopped' : state.currentBeat === null ? 'Starting…'
-      : `${state.meter === 'free' ? 'Pulse' : `Beat ${state.currentBeat + 1}${state.currentBeat === 0 ? ' · Downbeat' : ''}`} · Pulse ${state.currentPart + 1}`;
+      : `${free ? 'Pulse' : `Beat ${state.currentBeat + 1}${state.currentBeat === 0 ? ' · Downbeat' : ''}`} · Pulse ${state.currentPart + 1}`;
 
     meter.value = state.meter;
     unit.textContent = 'BPM';
     tempo.classList.toggle('tempo-input--three', state.tempo >= 100);
-    mode.textContent = `View: ${state.numbered ? 'Numbered' : buddyName()}`;
-    mode.setAttribute('aria-pressed', String(state.numbered));
-    node.classList.toggle('metronome--numbered', state.numbered);
-    beats.hidden = beatHint.hidden = !state.numbered;
-    beatHint.textContent = state.meter === 'free' ? 'One steady pulse' : 'Touch to toggle accents';
-    beats.style.setProperty('--beats', String(info.beats || 4));
+    showBeats.hidden = free;
+    showBeats.setAttribute('aria-pressed', String(counted));
+    node.classList.toggle('metronome--numbered', counted);
+    node.classList.toggle('metronome--alone', !state.showUno);
+    beats.hidden = beatHint.hidden = !counted;
+    beats.style.setProperty('--beats', String(info.beats));
     beatItems.forEach((beat, index) => {
-      beat.hidden = index >= (info.beats || 1);
-      beat.setAttribute('aria-current', String(state.meter === 'free' ? state.currentBeat !== null && index === 0 : state.currentBeat === index));
-      beat.querySelector('button')!.disabled = state.meter === 'free';
+      beat.hidden = index >= info.beats;
+      beat.setAttribute('aria-current', String(state.currentBeat === index));
       beat.querySelector('button')!.setAttribute('aria-pressed', String(state.beatAccents[index]));
     });
     friend.hidden = !state.showUno;
