@@ -20,18 +20,18 @@
 .mode-pill-selector .challenge-mode-card:has(> [aria-pressed='true']) { background: var(--color-surface); box-shadow: 0 1px 4px var(--color-shadow); }
 .mode-pill-selector .practice-mode-choices > .challenge-correct-only.range-content-button.control { gap: 4px; white-space: nowrap; }
 .mode-pill-selector .practice-mode-choices > .challenge-correct-only.range-content-button.control[aria-pressed='false'] { background: transparent; color: var(--color-ink); border-color: transparent; }
-.mode-pill-selector .practice-mode-choices > .challenge-correct-only.range-content-button.control[aria-pressed='false']:hover { background: color-mix(in srgb, var(--color-teal) 12%, transparent); }
-.mode-pill-selector .practice-mode-choices > .challenge-correct-only.range-content-button.control[aria-pressed='true'] { background: var(--color-teal); color: var(--color-surface); border-color: transparent; box-shadow: 0 1px 4px var(--color-shadow); }
+.mode-pill-selector .practice-mode-choices > .challenge-correct-only.range-content-button.control[aria-pressed='false']:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+.mode-pill-selector .practice-mode-choices > .challenge-correct-only.range-content-button.control[aria-pressed='true'] { background: var(--color-accent); color: var(--color-on-accent); border-color: transparent; box-shadow: 0 1px 4px var(--color-shadow); }
 .mode-pill-selector .challenge-correct-mark { font-size: 12px; line-height: 1; }
 .mode-pill-selector .practice-mode-choices .range-content-button:disabled { opacity: .5; }
 .mode-pill-selector .challenge-mode-card { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 36px; padding: 4px 2px; border: 0; border-radius: 11px; background: transparent; }
-.mode-pill-selector .practice-mode-choices .challenge-mode-card > .control { flex: 0 0 auto; width: auto; min-height: 24px; padding: 0; font-size: 13px; }
+.mode-pill-selector .practice-mode-choices .challenge-mode-card > .control { flex: 0 0 auto; width: auto; min-height: 24px; padding: 0 7px; font-size: 13px; }
 .mode-pill-selector .challenge-mode-card .setting { flex: 0 0 auto; gap: 1px; font-size: 10px; }
 .mode-pill-selector .challenge-mode-card input { flex: 0 0 3ch; width: 3ch; min-height: 24px; font-size: 13px; }
 @media (max-width: 400px) {
   .mode-pill-selector .practice-mode-choices :is(.range-content-button.control, .segmented-option) { font-size: 12px; }
   .mode-pill-selector .practice-mode-choices > .challenge-correct-only.range-content-button.control { gap: 2px; padding-inline: 2px; }
-  .mode-pill-selector .practice-mode-choices .challenge-mode-card > .control { font-size: 12px; }
+  .mode-pill-selector .practice-mode-choices .challenge-mode-card > .control { padding-inline: 5px; font-size: 12px; }
   .mode-pill-selector .challenge-mode-card { gap: 2px; padding-inline: 2px; }
 }
 @media (max-width: 350px) {
@@ -109,4 +109,10 @@
   .auto-prefs { padding: 6px 8px; gap: 6px 10px; }
   .auto-toggles { gap: 6px; }
   .auto-toggle { font-size: 12px; padding: 4px 8px; }
+}
+/* The smallest phones have room for the word, its number and an even edge around the chosen word only in smaller type. */
+@media (max-width: 345px) {
+  .mode-pill-selector .practice-mode-choices .challenge-mode-card > .control { padding-inline: 4px; font-size: 11px; }
+  .mode-pill-selector .challenge-mode-card { gap: 0; padding-inline: 1px; }
+  .mode-pill-selector .challenge-mode-card input { font-size: 12px; }
 }

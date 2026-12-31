@@ -1,18 +1,15 @@
-/* Colors keep one meaning each, here and on Start:
-   soft yellow is which notes (every field of the sentence that chooses them, and the first of them on the staff),
-   soft teal is how to answer (the sentence and the input half of Start),
-   the solid accent is the choice that is on, and solid yellow is Start.
-   Anything without a color is a word or an action. */
-.tug-layout, .chromatic-tug {
-  --notes: color-mix(in srgb, var(--cta) 32%, var(--color-surface));
-  --answer: color-mix(in srgb, var(--color-teal) 20%, var(--color-surface));
-  --answer-ink: var(--color-teal);
+/* Two colors carry meaning on the setup, as in the rest of tUno: gold is go, and only Start is gold.
+   Green is configure: outlines and words of everything that can be changed, solid for the choice that is on.
+   (Green is the accent, so it follows the theme.) On paper the accent is the paper's own. */
+.chromatic-tug, .tug-paper {
+  --edge-green: color-mix(in srgb, var(--color-accent) 58%, var(--color-surface));
+  /* The first note of the range, on the staff. */
+  --tug-start: color-mix(in srgb, var(--color-accent) 20%, var(--music-paper));
+  --tug-ring: var(--color-accent);
 }
 .chromatic-tug {
   --soft: color-mix(in srgb, var(--color-ink) 9%, var(--color-surface));
-  --warm: var(--notes);
-  --tug-start: color-mix(in srgb, var(--cta) 45%, var(--music-paper));
-  --tug-ring: color-mix(in srgb, var(--cta) 50%, var(--music-ink));
+  --warm: color-mix(in srgb, var(--cta) 32%, var(--color-surface));
   --pad: clamp(9px, 2vw, 22px);
   /* The setup reads as a paragraph. A field is as tall to the finger as its line, so lines never share a tap,
      while its color is only as tall as the words. */
@@ -96,21 +93,36 @@
 }
 .tug-inline .tug-who {
   flex-direction: column;
-  align-items: flex-start;
+}
+.tug-inline .tug-phrase {
+  justify-content: center;
 }
 .tug-method,
 .tug-subject,
 .tug-words {
   white-space: nowrap;
 }
+/* As wide as the longest choice, so a new choice never moves the words beside it. */
 .tug-subject select:first-child {
-  width: 4.7em;
+  width: 4.2em;
 }
 .tug-subject select:nth-child(2) {
   width: 9em;
 }
 .tug-method select {
-  width: 9em;
+  width: 9.1em;
+}
+/* An instrument with strings has a second choice here, and none of its answers is long. */
+.tug-method select:has(+ select:not([hidden])) {
+  width: 7.9em;
+}
+.tug-method select + select {
+  width: 7.2em;
+}
+@media (min-width: 760px) {
+  .tug-subject select:nth-child(2) {
+    width: 10.2em;
+  }
 }
 #app .chromatic-tug .tug-step {
   gap: 0;
@@ -127,22 +139,35 @@
   position: absolute;
   inset: var(--above) 0;
   z-index: -1;
-  background: var(--notes);
   border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px var(--edge-green);
 }
+/* The mark for a list is as light as the arrows of the other fields, and as far from the edge. */
 #app .chromatic-tug .tug-who select {
-  padding-block: 0;
+  --stroke-down: transparent 40%, currentColor 42% 58%, transparent 60%;
+  appearance: none;
+  padding: 0 1.55em 0 0.6em;
   border-block: var(--above) solid transparent;
   border-radius: 8px / calc(8px + var(--above));
-  background: var(--notes) padding-box;
+  background:
+    linear-gradient(45deg, var(--stroke-down)) right calc(0.55em + 5px) center / 5px 5px no-repeat,
+    linear-gradient(-45deg, var(--stroke-down)) right 0.55em center / 5px 5px no-repeat;
+  background-origin: padding-box;
 }
-#app .chromatic-tug .tug-method select {
-  background: var(--answer) padding-box;
-  color: var(--answer-ink);
+/* A hollow field. The shadow stays inside the tap area's clear border, so the outline is as slim as the words. */
+#app .chromatic-tug.tug-inline :is(.tug-who .control, .tug-paper .control:not([aria-pressed='true'])) {
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1.5px var(--edge-green);
 }
-/* A full stop sits against its last word. */
+#app .chromatic-tug.tug-inline :is(.tug-who .control, .tug-paper .control:not([aria-pressed='true'])):is(:hover, :focus-visible):not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+#app .chromatic-tug.tug-inline :is(.tug-step, .tug-link, .tug-step .control, .tug-top .control) {
+  color: var(--color-accent);
+}
+/* A full stop sits by its last word, clear of the outline. */
 .tug-who > :is(.tug-subject, .tug-method) {
-  gap: 0;
+  gap: 0 1.5px;
 }
 #app .chromatic-tug .tug-who :is(.tug-subject, .tug-method) > .control {
   margin-left: 0.35em;
@@ -200,8 +225,11 @@
 }
 
 /* The notes chosen, right above their staff: name, number and the ways back, always one line high. */
+.tug-inline .tug-sentence {
+  padding-bottom: clamp(0px, 3dvh - 18px, 12px);
+}
 .tug-inline .tug-top {
-  height: 46px;
+  height: 42px;
   box-sizing: border-box;
   gap: 2px;
 }
@@ -230,19 +258,27 @@
   flex: none;
   white-space: nowrap;
 }
-#app .chromatic-tug.tug-inline .tug-top .control.tug-presets {
+/* The saved ranges stand at the end of the first line, as slim as its fields. */
+#app .chromatic-tug.tug-inline .tug-subject .tug-presets {
   gap: 0.45em;
-  min-height: 36px;
+  height: var(--line);
+  min-height: 0;
+  margin-left: 0.8em;
   padding: 0 0.7em;
-  background: var(--notes);
-  font-size: 0.86em;
-  line-height: 1.05;
+  border-block: var(--above) solid transparent;
+  border-radius: 8px / calc(8px + var(--above));
+  background: transparent;
+  font-size: 1em;
   text-align: left;
+}
+.tug-presets span {
+  font-size: 0.68em;
+  line-height: 1.05;
   white-space: pre;
 }
 .tug-presets svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
 }
 .tug-inline .tug-top:has(.tug-message:not([hidden])) {
   flex-wrap: wrap;
@@ -290,8 +326,11 @@ html[data-theme='under'] .tug-paper {
   font-size: 14px;
 }
 .tug-switch {
-  background: var(--soft);
   border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1.5px var(--edge-green);
+}
+#app .chromatic-tug.tug-inline .tug-paper .control:not([aria-pressed='true']) {
+  background: transparent;
 }
 #app .chromatic-tug .tug-notation .control {
   min-height: 34px;
@@ -301,11 +340,14 @@ html[data-theme='under'] .tug-paper {
 /* It comes and goes with the note, and keeps its place either way. */
 #app .chromatic-tug .tug-notation .tug-respell {
   flex: none;
+  order: 1;
   width: 3.6em;
+  margin-left: auto;
   padding-inline: 0;
 }
-#app .chromatic-tug .tug-switch .control:not([aria-pressed='true']) {
+#app .chromatic-tug.tug-inline .tug-switch .control:not([aria-pressed='true']) {
   background: transparent;
+  box-shadow: none;
 }
 /* A finger gets the full height. The colors stay slim. */
 @media (pointer: coarse) {
@@ -323,22 +365,12 @@ html[data-theme='under'] .tug-paper {
   .tug-switch > .control {
     margin-block: -5px;
   }
-  #app .chromatic-tug.tug-inline .tug-top .control.tug-presets {
-    min-height: 44px;
-    border-block: 4px solid transparent;
-    border-radius: var(--radius-control) / calc(var(--radius-control) + 4px);
-    background-clip: padding-box;
-  }
 }
 .tug-dots {
   color: var(--color-muted);
   font-weight: 600;
 }
-.tug-notation > :last-child {
-  margin-left: auto;
-}
-.tug-notation:has(.reference-do:not([hidden])) .reference-do { margin-left: auto; }
-.tug-notation:has(.reference-do:not([hidden])) > :last-child { margin-left: 0; }
+.tug-notation > .tug-edit { order: 2; }
 .tug-score {
   height: var(--staff-height);
   overflow-x: auto;
@@ -752,7 +784,7 @@ html[data-theme='under'] .tug-paper {
 }
 
 @media (forced-colors: active) {
-  .chromatic-tug {
+  .chromatic-tug, .tug-paper {
     --tug-ring: Highlight;
     --tug-start: Canvas;
   }
@@ -807,8 +839,13 @@ html[data-theme='under'] .tug-paper {
   overflow: visible;
   overscroll-behavior: auto;
   --pad: 4px;
+  /* The lines stand apart, and further apart on taller screens. */
+  --line: clamp(34px, 6dvh, 2.4em);
   --staff-height: clamp(110px, 18vh, 190px);
   --rope-height: clamp(150px, 25vh, 280px);
+}
+@media (pointer: coarse) {
+  .chromatic-tug.tug-inline { --line: 40px; }
 }
 .tug-inline .tug-yard { height: var(--rope-height); }
 /* Editing gives the grid its room, so the notes, the staff and the rope stay together. */
@@ -837,7 +874,7 @@ html[data-theme='under'] .tug-paper {
 @media (min-width: 851px) and (min-height: 501px) {
   .chromatic-tug.tug-inline {
     --staff-height: clamp(92px, 14dvh, 165px);
-    --rope-height: clamp(122px, 21dvh, 225px);
+    --rope-height: clamp(122px, 26dvh - 44px, 225px);
     font-size: clamp(16px, 2.4dvh, 20px);
   }
   .chromatic-tug.tug-inline:has(.tug-grid:not([hidden])) {
@@ -851,43 +888,34 @@ html[data-theme='under'] .tug-paper {
 
 /* One Start button, placed by the screen: to the right of the sentence on a computer or tablet,
    and over the bottom edge, near the thumb, on a phone. */
-#app .tug-layout .multiplayer-start { min-height: 44px; }
+#app .tug-layout .multiplayer-start { min-height: 48px; }
 #app .tug-layout .practice-setup-tabs > :is(#activity-notes-tab, #multiplayer-notes-tab) { display: none; }
-/* Start and the sentence name the same setting, so it has the same color. */
-#app .tug-layout > .activity-setup-toolbar .start-split .start-split-toggle:not(.is-live) {
-  background: var(--answer);
-  color: var(--answer-ink);
-  border-left-color: transparent;
-}
-#app .tug-layout > .activity-setup-toolbar .start-split .start-split-toggle:not(.is-live):is(:hover, :focus-visible, [aria-expanded='true']) {
-  background: color-mix(in srgb, var(--answer-ink) 14%, var(--answer));
-  outline-color: var(--answer-ink);
-}
+/* Start says what it does. The sentence already says how to answer. */
+.tug-layout > .activity-setup-toolbar .start-split-meta { display: none; }
 #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar {
   display: block;
   position: relative;
   z-index: 1;
   width: 236px;
-  height: 60px;
-  margin: 4px 0 -64px auto;
+  height: 48px;
+  margin: 0 0 -48px auto;
   padding: 0;
   border: 0;
 }
 #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar .start-split { height: 100%; }
-.tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) :is(.tug-inline .tug-who, .preset-stand-in) { padding-inline-end: 248px; }
+.tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .preset-stand-in { padding-inline-end: 248px; }
 .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .preset-stand-in { min-height: 60px; }
-/* A preset that the sentence cannot describe has no third line to hold the height. */
-.tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-sentence { min-height: 68px; }
-@media (min-width: 1000px) and (min-height: 501px) {
-  #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar { margin: 20px 0 -80px auto; }
-  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-sentence { padding-inline-end: 248px; }
-  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-inline .tug-who { padding-inline-end: var(--pad); }
+/* The lines share one center: the page's, or as near to it as Start lets the longest line beside it. */
+.tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-sentence {
+  --start: 236px;
+  min-height: 56px;
+  padding-inline-end: max(0px, 2 * (var(--start) + 12px) + 22.4em - 100%);
 }
 @media (max-width: 759px) and (min-height: 501px), (max-height: 500px) and (pointer: coarse) {
   .tug-layout { display: flex; flex-direction: column; }
   .tug-layout > * { min-width: 0; }
   .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) :is(.tug-inline .tug-who, .preset-stand-in) { min-height: 0; padding-inline-end: var(--pad, 0); }
-  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-sentence { min-height: 0; }
+  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-sentence { min-height: 0; padding-inline-end: 0; }
   #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar,
   #app .tug-layout .multiplayer-start {
     order: 9;
@@ -925,6 +953,8 @@ html[data-theme='under'] .tug-paper {
     height: calc(64px + env(safe-area-inset-bottom, 0px));
     margin-bottom: calc(-58px - env(safe-area-inset-bottom, 0px));
     background: var(--color-surface);
+    /* As wide as the music's panel, which reaches past the page's edge on a small phone. */
+    box-shadow: -14px 0 var(--color-surface), 14px 0 var(--color-surface);
   }
   #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar,
   #app .tug-layout .multiplayer-start { margin-top: 0; }
@@ -937,18 +967,18 @@ html[data-theme='under'] .tug-paper {
 /* During a pull these rows are held at one height. A message that needs more lies over the row below, and lets a press through. */
 .chromatic-tug[data-pulling] :is(.tug-top, .tug-who, .tug-phrase, .tug-notation, .tug-hint) { box-sizing: border-box; }
 .chromatic-tug[data-pulling] .tug-message { position: relative; z-index: 3; background: var(--color-surface); pointer-events: none; }
-/* A laptop at 200% zoom: the same places, a little smaller. */
-@media (min-width: 481px) and (max-width: 600px) and (max-height: 500px) and (not (pointer: coarse)) {
-  .chromatic-tug.tug-inline { font-size: 14px; }
-  .tug-inline .tug-step > button { width: 4.5em; }
-  .chromatic-tug.tug-inline .tug-phrase { gap: 0 0.2em; padding-inline-end: 0; }
+/* A laptop at 200% zoom has the same places, with a smaller Start. */
+@media (max-width: 759px) and (max-height: 500px) and (not (pointer: coarse)) {
   #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar { width: 200px; }
-  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-inline .tug-who { padding-inline-end: 0; }
+  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-sentence { --start: 200px; }
+  .chromatic-tug.tug-inline .tug-phrase { gap: 0 0.25em; }
 }
-/* Very narrow windows with a mouse: Start takes a line of its own above the sentence. */
-@media (max-width: 480px) and (max-height: 500px) and (not (pointer: coarse)) {
-  #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar { height: 48px; margin-block: 0 4px; }
-  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-inline .tug-who { padding-inline-end: var(--pad); }
+/* Where the first line and Start cannot share a row, Start stands above the sentence. */
+@media (max-width: 640px) and (max-height: 500px) and (not (pointer: coarse)) {
+  .chromatic-tug.tug-inline { font-size: 14px; }
+  .chromatic-tug.tug-inline .tug-phrase { gap: 0 0.2em; }
+  #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar { margin: 0 auto 8px; }
+  .tug-layout:has(> .activity-setup-toolbar):not(:has(.multiplayer-start)) .tug-sentence { padding-inline-end: 0; }
 }
 /* On the shortest phones two lines of the sentence fit. The third waits whole behind the row, not cut in half. */
 @media (max-height: 340px) and (pointer: coarse) {
@@ -976,11 +1006,10 @@ html[data-theme='under'] .tug-paper {
   .tug-inline .tug-top { padding-inline: 0; }
   #app .chromatic-tug.tug-inline .tug-top .control { min-width: 36px; padding-inline: 4px; }
   #app .chromatic-tug.tug-inline .tug-top .tug-last { width: min-content; white-space: normal; line-height: 1.1; }
-  #app .chromatic-tug.tug-inline .tug-top .control.tug-presets { width: 38px; padding: 0; }
   .tug-inline .tug-top strong { font-size: 13px; }
-  .tug-presets span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #app .tug-inline .tug-top .multiplayer-setup-utilities .control { width: 72px; white-space: normal; line-height: 1.1; }
-  .tug-inline .tug-paper { margin-inline: -14px; padding-inline: 4px; }
+  .tug-inline .tug-paper { margin-inline: -14px; padding-inline: 8px; }
+  .tug-layout:has(.multiplayer-start) .tug-inline .tug-sentence { padding-top: 8px; }
   .tug-layout:has(.multiplayer-start) .tug-inline .tug-paper { margin-inline: -6px; }
   .chromatic-tug.tug-inline .tug-hint { display: flex; min-height: 24px; }
   .chromatic-tug.tug-inline { --rope-height: 132px; }
@@ -989,9 +1018,16 @@ html[data-theme='under'] .tug-paper {
   .tug-inline .tug-notation:has(.reference-do:not([hidden])) { flex-wrap: wrap; }
 }
 @media (max-width: 500px) {
-  .tug-method { flex-wrap: wrap; }
+  .tug-method { flex-wrap: wrap; justify-content: center; }
+}
+/* The first line still holds Presets / Custom on a narrow phone, now without its picture. */
+@media (max-width: 380px) {
+  .tug-subject .tug-presets svg { display: none; }
 }
 @media (max-width: 350px) {
+  .tug-subject select:nth-child(2) { width: 8.2em; }
+  #app .chromatic-tug.tug-inline .tug-subject .tug-presets { margin-left: 0.4em; }
+  .tug-inline .tug-paper { padding-inline: 4px; }
   .chromatic-tug .tug-notation { gap: 3px; }
   #app .tug-layout .tug-inline .tug-notation .control { padding-inline: 3px; font-size: 11px; }
 }

@@ -132,23 +132,21 @@ html[data-theme=wonderland] :is(#home, #notes-practice) .answer-input .answer.an
 }
 html[data-theme=wonderland] .answer-input .answer-unavailable .answer-bone path { stroke-dasharray:3 3 }
 
-:is(.notes-dog,.challenge-hud,.tug-yard) .change-buddy{
+:is(.notes-dog,.challenge-hud) .change-buddy{
  position:absolute;top:0;right:0;display:grid;place-items:center;min-width:44px;min-height:44px;
  background:transparent;color:var(--color-accent);border:0;padding:0;cursor:pointer;
  font:800 20px/1 var(--font-body);border-radius:50%;isolation:isolate
 }
-:is(.notes-dog,.challenge-hud,.tug-yard) .change-buddy::before{
+:is(.notes-dog,.challenge-hud) .change-buddy::before{
  content:"";position:absolute;inset:7px;background:var(--color-surface);border-radius:50%;
  border:1px solid var(--color-line);z-index:-1
 }
-:is(.notes-dog,.challenge-hud,.tug-yard) .change-buddy:focus-visible{outline:3px solid var(--color-accent)}
-:is(.notes-dog,.challenge-hud,.tug-yard) .change-buddy:hover::before{background:var(--color-tint)}
-.tug-yard .change-buddy{right:auto;left:0}
+:is(.notes-dog,.challenge-hud) .change-buddy:focus-visible{outline:3px solid var(--color-accent)}
+:is(.notes-dog,.challenge-hud) .change-buddy:hover::before{background:var(--color-tint)}
 .note-preview .change-buddy,.challenge-scene:not([data-phase=playing]) .change-buddy{display:none}
 @media(max-width:760px){
- :is(.notes-dog,.challenge-hud,.tug-yard) .change-buddy{top:-10px;right:-8px;font-size:16px}
- :is(.notes-dog,.challenge-hud,.tug-yard) .change-buddy::before{inset:10px}
- .tug-yard .change-buddy{top:-4px;right:auto;left:-6px}
+ :is(.notes-dog,.challenge-hud) .change-buddy{top:-10px;right:-8px;font-size:16px}
+ :is(.notes-dog,.challenge-hud) .change-buddy::before{inset:10px}
 }
 
 /* Reserve room beside the title without reducing staff or answer height. */
