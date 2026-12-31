@@ -1052,13 +1052,14 @@ html[data-theme='under'] .tug-paper {
 /* The first line still holds Presets / Custom on a narrow phone, now without its picture. */
 @media (max-width: 380px) {
   .tug-subject .tug-presets svg { display: none; }
+  .tug-inline .tug-paper { padding-inline: 4px; }
+  .chromatic-tug .tug-notation { gap: 3px; }
+  #app .tug-layout .tug-inline .tug-notation .control { padding-inline: 3px; }
 }
 @media (max-width: 350px) {
   .tug-subject select:nth-child(2) { width: 8.2em; }
   #app .chromatic-tug.tug-inline .tug-subject .tug-presets { margin-left: 0.4em; }
-  .tug-inline .tug-paper { padding-inline: 4px; }
-  .chromatic-tug .tug-notation { gap: 3px; }
-  #app .tug-layout .tug-inline .tug-notation .control { padding-inline: 3px; font-size: 11px; }
+  #app .tug-layout .tug-inline .tug-notation .control { font-size: 11px; }
 }
 /* A phone held sideways, or a zoomed window as wide: the staff stays in view beside the rope. */
 @media (min-width: 700px) and (max-height: 500px) {
