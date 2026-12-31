@@ -42,7 +42,8 @@ export function teach(id: string) {
     }
     async function finish() {
       // Without a setup to carry along, the page opens the app plainly.
-      const setup = await host.setup?.().catch(error => { console.error(error); return undefined; });
+      const setup = guide!.keepSetup === false ? undefined : await host.setup?.().catch(error => { console.error(error); return undefined; });
+      guide!.finish?.();
       say({ lesson: 'done', words: guide!.words.done, ...(setup ? { setup } : {}) });
     }
     addEventListener('message', event => {
@@ -57,11 +58,12 @@ export function teach(id: string) {
     });
     // After the app has taken the change itself.
     addEventListener('change', event => { if (event.target instanceof Element) guide.changed?.(event.target); look(); });
+    for (const type of ['click', 'pointerup', 'keydown'] as const) addEventListener(type, () => queueMicrotask(look));
     // A link would replace the app in here with a whole page. The ways out are beside the lesson.
     addEventListener('click', event => { if ((event.target as Element).closest?.('a[href]')) event.preventDefault(); }, true);
     // The app says everything that a guide needs through its page.
     new MutationObserver(look).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true,
-      attributeFilter: ['hidden', 'disabled', 'open', 'data-screen', 'data-activity', 'data-input-method', 'aria-pressed', 'data-tuned', 'data-live', 'aria-current'] });
+      attributeFilter: ['hidden', 'disabled', 'open', 'data-screen', 'data-activity', 'data-input-method', 'aria-pressed', 'data-tuned', 'data-live', 'aria-current', 'data-beat'] });
     const app = document.createElement('script');
     app.src = `../${lesson.area}-app.js`;
     app.onerror = () => say({ lesson: 'failed', reason: 'The app did not load' });

@@ -3,7 +3,7 @@ import { names as brandNames } from '../shared/brand/names.ts';
 import { createReferenceTone, type ReferenceTone } from '../shared/audio/tone.ts';
 import { detectPitch } from './detector.ts';
 import { createTapTempo } from '../music/rhythm.ts';
-import { prepareMetronome } from './metronome.ts';
+import { prepareMetronome, type MetronomeNode } from './metronome.ts';
 import type { BarEdge, MetronomeSettings, VisualPulse } from './metronome-renderer.ts';
 import { toneHz, meterInfo } from '../practice/state.ts';
 import type { AudioState, PracticeStore } from '../practice/state.ts';
@@ -29,7 +29,7 @@ export function createAudioController(store: PracticeStore) {
   let toneTimer: ReturnType<typeof setTimeout> | undefined;
   let metronomeGeneration = 0;
   let metronomePending = false;
-  let metronome: AudioWorkletNode | undefined;
+  let metronome: MetronomeNode | undefined;
   let metronomeGain: GainNode | undefined;
   let metronomeFactory: ReturnType<typeof prepareMetronome> | undefined;
   let positionPending = false;

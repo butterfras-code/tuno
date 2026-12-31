@@ -12,8 +12,12 @@ export interface Announcers {
   node: HTMLElement;
   /** They have something to say about this journey. */
   knows(id: string): boolean;
+  /** They have something to say after this lesson finishes. */
+  knowsOutro?(id: string): boolean;
   /** What they will say before this one, and how long it takes. */
   announce(next: { id: string; title: string }, before: Before): number;
+  /** What they will say after a lesson finishes, and how long it takes. */
+  outro?(done: { id: string; title: string }): number;
   /** True once everything has been said. `rate` is how fast the time goes. */
   draw(time: number, how: { still: boolean; theme: string; rate: number }): boolean;
   /** The viewer turned sound on or off, with a press that lets a page make sound. */
@@ -32,6 +36,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export function interlude(stage: HTMLElement, { rate, said }: { rate: () => number; said: () => void }) {
   let hosts: Announcers | undefined, request = 0, time = 0, length = 0, last = 0, held = false, talking = false, on = false;
   const known = (id: string) => Boolean(announcers && (hosts ??= announcers()).knows(id));
+  const knownOutro = (id: string) => Boolean(announcers && (hosts ??= announcers()).knowsOutro?.(id));
   const how = () => ({ still: calm.matches, theme: getTheme(), rate: Math.min(FASTEST, rate()) });
   function tick(now: number) {
     // Their lines keep to real time on a slow computer. A longer gap than this is a computer that slept.
@@ -54,6 +59,7 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
   }
   return {
     knows: known,
+    knowsOutro: knownOutro,
     /** They are on screen. */
     get on() { return on; },
     /** They have not finished, so nothing may take their place. */
@@ -67,6 +73,18 @@ export function interlude(stage: HTMLElement, { rate, said }: { rate: () => numb
       hosts!.node.classList.remove('leaving');
       stage.append(hosts!.node);
       run();
+    },
+    openOutro(done: { id: string; title: string }) {
+      if (!knownOutro(done.id) || !hosts?.outro) return false;
+      length = hosts.outro(done);
+      if (!length) return false;
+      time = 0; talking = on = true;
+      hosts.draw(0, how());
+      hosts.node.id = 'interlude';
+      hosts.node.classList.remove('leaving');
+      stage.append(hosts.node);
+      run();
+      return true;
     },
     sound(on: boolean) { if (announcers) (hosts ??= announcers()).sound?.(on); },
     hold(value: boolean) { held = value; if (held) hosts?.hush?.(); run(); },

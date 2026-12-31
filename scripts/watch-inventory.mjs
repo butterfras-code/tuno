@@ -14,7 +14,7 @@ const planned = [
   ['Two ways to play it', names.explorer, 'One note, two fingerings, and why a player would choose each.', 'Uses the notes frame.'],
   ['Across the strings', names.explorer, 'The same hand shape on the next string, then let it ring.', 'Uses the notes frame.'],
   ['Hear the difference', names.tuno, 'Two notes beat against each other until they agree.', 'Depends on hearing. The simulated musician can play it.'],
-  [names.metronome, names.tuno, 'Set a tempo with a tap, then change the pattern.', 'The metronome loads its beat as a separate file, which a frame may not fetch.'],
+  [names.metronome, names.tuno, 'Set a tempo with a tap, then change the pattern.', 'Uses the tune frame.'],
   [`${names.rhythm} Dig`, names.rhythm, 'Dig through the layers and stop at one that feels right.', 'Uses the rhythm frame.'],
   ['Hold that thought', names.rhythm, 'A tie changes what you play and not what you count.', 'Uses the rhythm frame.'],
   ['Build what you hear', names.craft, 'Listen, build it, compare.', 'Depends on hearing.'],

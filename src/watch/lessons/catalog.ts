@@ -30,5 +30,9 @@ export const lessons: readonly Lesson[] = [
     id: 'tune-one-note', area: 'tune', title: 'Tune one note', about: 'Start the tuner and bring a held note in tune.',
     steps: ['start', 'tune', 'hold'], otherwise: areas.tune.page, musician: true,
   },
+  {
+    id: 'set-your-beat', area: 'tune', title: 'Set your beat', about: 'Start the metronome and set the speed you need.',
+    steps: ['start', 'speed', 'beat'], otherwise: '/tempo/',
+  },
 ];
 export const lessonById = (id: string | null) => lessons.find(lesson => lesson.id === id);

@@ -28,6 +28,10 @@ export interface Guide {
   pitch?(cents: number): void;
   /** Elsewhere, back to where the lesson happens. */
   back(host: LessonHost): void;
+  /** Whether “Keep practicing” carries the learner's setup link. Defaults to true. */
+  keepSetup?: boolean;
+  /** Optional cleanup when the lesson finishes. */
+  finish?(): void;
   words: { away: string; done: string };
 }
 
@@ -86,6 +90,7 @@ function tuneOneNote(player?: Musician): Guide {
   return {
     // Open directly on the sidewalk trail without touching the visitor's saved preferences.
     remembered: { [PREFERENCES_KEY]: JSON.stringify({ focus: 'tuner', tunerView: 'trail', showUno: true }) },
+    keepSetup: false,
     words: { away: 'Look around if you like. The lesson waits here.', done: 'That’s it. You brought the note in tune.' },
     find() {
       const view = one('#view-tuner'), stage = one('.tuner-stage'), mic = one('.tuner-mic');
@@ -116,8 +121,42 @@ function tuneOneNote(player?: Musician): Guide {
   };
 }
 
+const START_TEMPO = 96;
+
+function setYourBeat(): Guide {
+  let lastTempo = START_TEMPO, settledAt = 0, lastBeat = '', beats = 0;
+  return {
+    remembered: { [PREFERENCES_KEY]: JSON.stringify({ focus: 'metronome', tempo: START_TEMPO, meter: 'free', numbered: false, showUno: true }) },
+    words: { away: 'Look around if you like. The lesson waits here.', done: 'That’s it. Your beat is set.' },
+    find() {
+      const view = one('#view-metronome'), play = one('.metronome-play'), controls = one('.tempo-controls'), tempoField = one('#view-metronome .tempo-input') as HTMLInputElement | null;
+      if (!view || !play || !controls || !tempoField) return undefined;
+      if (dialogs().length || view.hidden || !view.getClientRects().length) return 'away';
+      const playing = play.getAttribute('aria-pressed') === 'true';
+      const tempo = Number(tempoField.value) || START_TEMPO;
+      if (!playing) { beats = 0; settledAt = 0; lastBeat = ''; return { step: 'start', words: 'Start the beat.', show: [play], focus: play }; }
+      if (tempo === START_TEMPO) { lastTempo = tempo; beats = 0; settledAt = 0; lastBeat = ''; return { step: 'speed', words: 'Change the speed.', show: [controls], focus: one('.tempo-controls button') ?? tempoField }; }
+      const now = performance.now();
+      const beat = one('#view-metronome .pet-tempo')?.dataset.beat || one('#current-beat')?.textContent || '';
+      if (tempo !== lastTempo || !settledAt) { lastTempo = tempo; settledAt = now; lastBeat = beat; beats = 0; }
+      else if (beat && beat !== lastBeat) { lastBeat = beat; beats++; }
+      const elapsed = now - settledAt;
+      if ((beats >= 2 && elapsed >= 1200) || (beats >= 1 && elapsed >= 2200)) return 'done';
+      return { step: 'beat', words: 'Hear or see the new speed.', show: [], poll: 120 };
+    },
+    finish() { window.dispatchEvent(new Event('class-pause')); },
+    back() {
+      for (const dialog of dialogs()) dialog.close();
+      for (const popup of document.querySelectorAll<HTMLElement>(':popover-open')) popup.hidePopover();
+      const metronome = one('.focus-navigation a[aria-controls="view-metronome"]');
+      if (metronome && metronome.getAttribute('aria-current') !== 'page') metronome.click();
+    },
+  };
+}
+
 /** What each lesson looks for in its app. The catalog has its card. */
 export const guides: Readonly<Record<string, (player?: Musician) => Guide>> = {
   'start-practice': startPractice,
   'tune-one-note': tuneOneNote,
+  'set-your-beat': setYourBeat,
 };

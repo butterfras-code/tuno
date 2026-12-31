@@ -102,9 +102,17 @@ The lesson needs Chromatic Tug's sentence. In a build with [that switch](archite
 
 **Keep practicing** opens the real tuner at `/tune/`.
 
+### Set your beat
+
+1. “Start the beat.” Opens the metronome in memory at 96 BPM without changing saved preferences.
+2. “Change the speed.” Any new speed counts (buttons, typing, dragging, tapping, or changing it before pressing Start).
+3. “Hear or see the new speed.” Runs the metronome inside the sealed frame with an in-process Web Audio beat scheduler ([metronome.ts](../src/audio/metronome.ts)), so the frame never fetches `metronome-worklet.js` or weakens its sandbox. The beat remains visible with sound off (tail/indicator and reduced-motion green edges).
+
+**Keep practicing** opens `/tempo/?activity=...` at the chosen speed as a temporary setup link, leaving saved preferences alone.
+
 ### Add a lesson
 
-Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts) with its `steps`, write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which the commentary editor does not open yet. A lesson without an entry there begins at once.
+Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts) with its `steps`, write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which supports `before` (intro) and optional `after` (outro) takes; the commentary editor does not open it yet. A lesson without an entry there begins and finishes at once.
 
 ## How it fits together
 
@@ -152,7 +160,7 @@ The player, the stages and the activity journeys are shared. Demonstrations that
 - **Time inside the frame belongs to the player.** It can run faster, slower or not at all: timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
 - **The next frame loads behind the results and the announcers.** They cost about nine seconds for each demonstration and hide up to five seconds of loading. Two frames exist for a moment and never more. Replaced frames are removed and ignored.
 - **Failures move on.** A journey that fails gives way to the next and leaves its name, variant and last steps in the console. When a whole round fails, the page offers the apps and **Try again**. The Showcase also tries again every minute.
-- **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Its metronome cannot run there, because it loads its beat as a separate file.
+- **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Sealed frames run the metronome with an in-process Web Audio beat scheduler rather than fetching `metronome-worklet.js`, keeping network and worklet restrictions intact.
 - **Yard Guard and the board's timer keep real time**, in checks as well. How many notes fit depends on the computer, so the check compares what happened and not which buttons were pressed.
 
 ### What a frame may not do

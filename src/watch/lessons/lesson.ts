@@ -23,14 +23,29 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
   /** The steps with a place of their own in the lower third. */
   const { steps } = lesson;
   const area = areas[lesson.area];
-  let frame: HTMLIFrameElement, phase: 'opening' | 'learning' | 'learned' | 'failed', ready: boolean, load = 0, hasPitch = false;
+  let frame: HTMLIFrameElement, phase: 'opening' | 'learning' | 'outro' | 'learned' | 'failed', ready: boolean, load = 0, hasPitch = false;
+  let doneMessage: Extract<FromLesson, { lesson: 'done' }> | undefined;
   document.title = `${lesson.title} · ${names.tutorials}`;
   $('title').textContent = lesson.title;
   exit.href = library.href = home;
   backLink(exit); backLink(library);
   exit.ariaLabel = library.textContent = `Back to ${names.tutorials}`;
   const tell = (message: ToLesson) => frame.contentWindow?.postMessage(message, '*');
-  const hosts = interlude(stage, { rate: () => 1, said: begin });
+  const hosts = interlude(stage, { rate: () => 1, said: () => { if (phase === 'outro') finishDone(); else begin(); } });
+
+  function finishDone() {
+    if (!doneMessage) return;
+    hosts.close({ gently: true });
+    skip.hidden = true;
+    skip.textContent = 'Skip to the lesson';
+    document.body.classList.remove('introduced');
+    show('learned', doneMessage.words, keep, library);
+    keep.textContent = 'Keep practicing';
+    keep.href = own(doneMessage.setup) ?? lesson.otherwise;
+    // What was answered stays in sight. The keyboard goes on from here.
+    frame.inert = true;
+    keep.focus();
+  }
 
   function show(now: typeof phase, says: string, ...buttons: HTMLElement[]) {
     phase = document.body.dataset.phase = now;
@@ -100,24 +115,30 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
   }
 
   addEventListener('message', (event: MessageEvent<FromLesson>) => {
-    if (event.source !== frame.contentWindow || event.origin !== 'null' || phase === 'learned' || phase === 'failed') return;
+    if (event.source !== frame.contentWindow || event.origin !== 'null' || phase === 'outro' || phase === 'learned' || phase === 'failed') return;
     const message = event.data;
     if (message.lesson === 'failed') fail(message.reason);
     if (message.lesson === 'ready') { clearTimeout(load); ready = true; begin(); }
     if (message.lesson === 'at') arrive(message);
     if (message.lesson === 'done') {
-      show('learned', message.words, keep, library);
-      keep.textContent = 'Keep practicing';
-      keep.href = own(message.setup) ?? lesson.otherwise;
-      // What was answered stays in sight. The keyboard goes on from here.
+      doneMessage = message;
       frame.inert = true;
-      keep.focus();
+      if (visit.cutscenes && hosts.knowsOutro(lesson.id)) {
+        phase = document.body.dataset.phase = 'outro';
+        pitchBox.hidden = true;
+        hasPitch = false;
+        skip.textContent = 'Skip';
+        skip.hidden = false;
+        document.body.classList.add('introduced');
+        if (!hosts.openOutro(lesson)) finishDone();
+        else skip.focus({ preventScroll: true });
+      } else finishDone();
     }
   });
   /** The learner's setup may only open the lesson's own app, on this site. */
   function own(setup: string | undefined) {
     const url = setup && URL.canParse(setup) ? new URL(setup) : undefined;
-    return url?.origin === location.origin && url.pathname === area.page ? url.pathname + url.search : undefined;
+    return url?.origin === location.origin && url.pathname === lesson.otherwise ? url.pathname + url.search : undefined;
   }
   const setPitch = (cents: number) => {
     const next = Math.max(-45, Math.min(45, Math.round(cents)));
@@ -131,7 +152,11 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
   next.onclick = go('next');
   back.onclick = go('back');
   again.onclick = () => start(false);
-  skip.onclick = () => { hosts.skip(); if (!ready) { hosts.close(); skip.hidden = true; document.body.classList.remove('introduced'); words.textContent = 'Opening the lesson…'; } };
+  skip.onclick = () => {
+    if (phase === 'outro') { hosts.skip(); return; }
+    hosts.skip();
+    if (!ready) { hosts.close(); skip.hidden = true; document.body.classList.remove('introduced'); words.textContent = 'Opening the lesson…'; }
+  };
   addEventListener('keydown', event => { if (event.key === 'Escape' && !skip.hidden) skip.click(); });
 
   start(visit.cutscenes && hosts.knows(lesson.id));

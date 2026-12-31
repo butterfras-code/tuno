@@ -25,6 +25,7 @@ test('an address in the library names the one that plays and the way back', () =
   assert.equal(demonstrationAddress('mutt-merge', visit), '/watch/?mode=library&journey=mutt-merge&from=arcade&cutscenes=off');
   assert.equal(lessonAddress('start-practice', on), '/watch/lesson/?lesson=start-practice');
   assert.equal(lessonAddress('tune-one-note', visit), '/watch/lesson/?lesson=tune-one-note&from=arcade&cutscenes=off');
+  assert.equal(lessonAddress('set-your-beat', visit), '/watch/lesson/?lesson=set-your-beat&from=arcade&cutscenes=off');
   assert.equal(libraryAddress(visit, 'mutt-merge'), '/learn/?from=arcade&cutscenes=off#mutt-merge');
   const read = readAddress('?mode=library&journey=mutt-merge&from=arcade&cutscenes=off');
   assert.equal(read.mode, 'library');
@@ -51,6 +52,21 @@ test('the squirrels say exactly what they were given for a lesson', () => {
   assert.equal(about, lessonById('start-practice')!.about);
   assert.deepEqual(takes, [{ before: { turns: [{ who: 'steph', says: "This sentence tells tUno what you'll do." }, { who: 'carl', says: "Does it have one for 'I nap'?" }] } }]);
   assert.equal(commentator().knows('tune-one-note'), false);
+  assert.equal(commentator().knows('set-your-beat'), false);
+  assert.equal(commentator().knowsOutro('set-your-beat'), false);
+  const custom = commentator({
+    'sample-lesson': {
+      about: 'Try the thing.',
+      takes: [{
+        before: { turns: [{ who: 'steph', says: 'Ready?' }] },
+        after: { turns: [{ who: 'carl', says: 'Nice work.' }] },
+      }],
+    },
+  });
+  assert.equal(custom.knowsOutro('sample-lesson'), true);
+  const closing = custom.outro({ id: 'sample-lesson', title: 'Sample' });
+  assert.ok(closing && closing.cues.map(cue => cue.turn.says).join('|') === 'Nice work.');
+  assert.equal(closing.coming.title, 'Sample');
 });
 
 test('a link carries how the learner answers, and nothing it does not know', () => {
@@ -74,6 +90,7 @@ test('an app goes back to the tutorial that opened it, and only to that', () => 
   const site = 'https://tuno.test', from = (path: string) => tutorialReturn(site + path, site);
   assert.equal(from('/watch/lesson/?lesson=start-practice&from=arcade&cutscenes=off'), '/learn/?from=arcade&cutscenes=off#start-practice');
   assert.equal(from('/watch/lesson/?lesson=tune-one-note&from=arcade&cutscenes=off'), '/learn/?from=arcade&cutscenes=off#tune-one-note');
+  assert.equal(from('/watch/lesson/?lesson=set-your-beat&from=arcade&cutscenes=off'), '/learn/?from=arcade&cutscenes=off#set-your-beat');
   assert.equal(from('/watch/?mode=library&journey=mutt-merge&from=resources&cutscenes=on'), '/learn/?from=resources#mutt-merge');
   assert.equal(from('/watch/?mode=explore&journey=mutt-merge&via=learn&cutscenes=on'), '/learn/#grand-tour');
   for (const path of ['/watch/', '/watch/?journey=mutt-merge', '/watch/lesson/', '/learn/', '/arcade/', '/notes/?lesson=x']) assert.equal(from(path), undefined, path);

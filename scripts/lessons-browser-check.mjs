@@ -25,10 +25,13 @@ const usual = profile('chromebook');
 const front = await watchHost(), { origin } = front;
 const address = '/watch/lesson/?lesson=start-practice';
 const tuneAddress = '/watch/lesson/?lesson=tune-one-note';
+const beatAddress = '/watch/lesson/?lesson=set-your-beat';
 const prompts = { sentence: 'Change the sentence to match how you want to practice.', start: 'Ready? Press Start Practice.', away: 'Look around if you like. The lesson waits here.',
   done: 'That’s it. You’re ready to practice.' };
 const tunePrompts = { start: 'Start the tuner. No microphone is on.', tune: 'Bring the note in tune.', hold: 'Hold it steady.',
   away: 'Look around if you like. The lesson waits here.', done: 'That’s it. You brought the note in tune.' };
+const beatPrompts = { start: 'Start the beat.', speed: 'Change the speed.', beat: 'Hear or see the new speed.',
+  away: 'Look around if you like. The lesson waits here.', done: 'That’s it. Your beat is set.' };
 const script = ["This sentence tells tUno what you'll do.", "Does it have one for 'I nap'?"];
 
 async function learner(browser, options = usual, { expectErrors = false } = {}) {
@@ -59,6 +62,7 @@ const says = (page, words) => page.waitForFunction(words => document.querySelect
 /** The lesson without the squirrels, at its first step. */
 const begin = async (page, more = '&cutscenes=off') => { await go(page, address + more); await says(page, prompts.sentence); };
 const tuneBegin = async (page, more = '&cutscenes=off') => { await go(page, tuneAddress + more); await says(page, tunePrompts.start); };
+const beatBegin = async (page, more = '&cutscenes=off') => { await go(page, beatAddress + more); await says(page, beatPrompts.start); };
 const menu = (app, name) => app.locator(`.tug-who select[aria-label="${name}"]`);
 const start = app => app.getByRole('button', { name: 'Start Practice' });
 const at = page => page.evaluate(() => location.pathname + location.search + location.hash);
@@ -617,7 +621,156 @@ const sections = {
     assert.equal(await phase(page), 'learning');
     await lesson.close();
   },
+  async 'set-your-beat finish desktop'(browser) { await beatFinish(browser, usual); },
+  async 'set-your-beat finish phone'(browser) { await beatFinish(browser, profile('phone')); },
+  async 'set-your-beat sound off & reverse order'(browser) {
+    const lesson = await learner(browser, usual), { page, app } = lesson;
+    await beatBegin(page);
+    await app.locator('.beat-volume button').click();
+    await app.getByRole('slider', { name: 'Beat volume' }).fill('0');
+    await page.keyboard.press('Escape');
+    await app.locator('#view-metronome').getByRole('button', { name: '−5', exact: true }).click();
+    assert.equal(await app.locator('#view-metronome .tempo-input').inputValue(), '91');
+    await says(page, beatPrompts.start);
+    await app.locator('.metronome-play').click();
+    await says(page, beatPrompts.beat);
+    await watchVisibleBeat(app);
+    await says(page, beatPrompts.done);
+    await page.locator('#keep').click();
+    await page.waitForURL(url => url.pathname === '/tempo/');
+    assert.equal(await page.locator('#view-metronome .tempo-input').inputValue(), '91');
+    await lesson.close();
+  },
+  async 'set-your-beat keyboard'(browser) {
+    const lesson = await learner(browser, { ...usual, reducedMotion: 'reduce' }), { page, app } = lesson;
+    await go(page, '/learn/?cutscenes=off');
+    await page.locator('#set-your-beat').press('Enter');
+    await says(page, beatPrompts.start);
+    await app.locator('.metronome-play:focus').waitFor();
+    assert.equal(await app.locator('[data-lesson-here]').evaluate(node => getComputedStyle(node).animationName), 'none');
+    assert.equal(await app.locator('#view-metronome .pet-tempo').getAttribute('data-tail-motion'), 'edges');
+    await page.keyboard.press('Space');
+    await says(page, beatPrompts.speed);
+    for (let i = 0; i < 10; i++) {
+      if (await app.locator('.tempo-controls button:focus').count()) break;
+      await page.keyboard.press('Shift+Tab');
+    }
+    await app.locator('.tempo-controls button:focus').waitFor();
+    await page.keyboard.press('Enter');
+    await says(page, beatPrompts.beat);
+    await says(page, beatPrompts.done);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'keep');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(url => url.pathname === '/tempo/');
+    assert.notEqual(await page.locator('#view-metronome .tempo-input').inputValue(), '96');
+    await lesson.close();
+  },
+  async 'set-your-beat wandering'(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    await beatBegin(page);
+    await app.getByRole('link', { name: 'Tuner', exact: true }).click();
+    await says(page, beatPrompts.away);
+    await page.getByRole('button', { name: 'Back to the lesson' }).click();
+    await says(page, beatPrompts.start);
+    await app.locator('.metronome-play').click();
+    await says(page, beatPrompts.speed);
+    await app.getByRole('link', { name: 'Reference tone', exact: true }).click();
+    await says(page, beatPrompts.away);
+    await app.getByRole('link', { name: 'Metronome', exact: true }).click();
+    await says(page, beatPrompts.speed);
+    await app.locator('.metronome-play').click();
+    await says(page, beatPrompts.start);
+    await app.locator('.metronome-play').click();
+    await says(page, beatPrompts.speed);
+    await app.locator('#view-metronome').getByRole('button', { name: '+5', exact: true }).click();
+    await says(page, beatPrompts.done);
+    await lesson.close();
+  },
+  async 'set-your-beat sealed'(browser) {
+    const lesson = await learner(browser), { page, app, requests } = lesson;
+    await go(page, '/tune/');
+    await page.locator('.tuner-stage').waitFor();
+    await page.evaluate(() => localStorage.setItem('tuno.preferences.v1', JSON.stringify({ tempo: 72, tunerView: 'dial', a4: 444 })));
+    await go(page, '/tune/');
+    await page.locator('.tuner-stage[data-view="dial"]').waitFor();
+    const before = await saved(page);
+    requests.length = 0;
+    await beatBegin(page);
+    const frame = page.locator('#stage iframe');
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts');
+    assert.equal(await frame.getAttribute('allow'), "microphone 'none'");
+    assert.deepEqual(await app.locator('body').evaluate(() => ({
+      origin: self.origin, fetch: typeof fetch, socket: typeof WebSocket, database: typeof indexedDB,
+      worker: 'serviceWorker' in navigator, devices: navigator.mediaDevices,
+    })), { origin: 'null', fetch: 'undefined', socket: 'undefined', database: 'undefined', worker: false, devices: undefined });
+    await app.locator('.metronome-play').click();
+    await says(page, beatPrompts.speed);
+    await app.locator('#view-metronome').getByRole('button', { name: '+5', exact: true }).click();
+    await says(page, beatPrompts.done);
+    assert.ok(requests.every(url => url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')), 'Everything comes from this site');
+    assert.equal(requests.some(url => url.includes('metronome-worklet')), false, 'No separate worklet fetch inside sealed frame');
+    await page.locator('#keep').click();
+    await page.waitForURL(url => url.pathname === '/tempo/');
+    assert.equal(await page.locator('#view-metronome .tempo-input').inputValue(), '101');
+    assert.deepEqual(await saved(page), before);
+    await go(page, '/tempo/');
+    await page.locator('#view-metronome .tempo-input').waitFor();
+    assert.equal(await page.locator('#view-metronome .tempo-input').inputValue(), '72');
+    await go(page, '/watch/tune/?learn=set-your-beat');
+    assert.equal(await page.locator('#app').innerHTML(), '');
+    await lesson.close();
+  },
+  async 'set-your-beat waiting'(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    await page.clock.install();
+    await beatBegin(page);
+    await page.clock.fastForward('10:00');
+    assert.equal(await phase(page), 'learning');
+    await app.locator('.metronome-play').click();
+    await says(page, beatPrompts.speed);
+    await page.clock.fastForward('10:00');
+    await page.clock.runFor(1000);
+    assert.equal(await phase(page), 'learning');
+    await lesson.close();
+  },
 };
+
+async function watchVisibleBeat(app) {
+  const pet = app.locator('#view-metronome .pet-tempo');
+  const first = await pet.getAttribute('data-beat');
+  await app.locator(`#view-metronome .pet-tempo[data-beat="${first === 'left' ? 'right' : 'left'}"]`).waitFor();
+}
+
+async function beatFinish(browser, options) {
+  const lesson = await learner(browser, options), { page, app } = lesson;
+  await go(page, beatAddress + '&cutscenes=on&from=arcade');
+  await says(page, beatPrompts.start);
+  assert.deepEqual(await page.evaluate(() => window.announced), []);
+  assert.equal(await app.locator('.metronome-play').getAttribute('data-lesson-here'), '');
+  assert.equal(await app.locator('#view-metronome .tempo-input').inputValue(), '96');
+  await app.locator('.metronome-play').click();
+  await says(page, beatPrompts.speed);
+  assert.equal(await app.locator('.tempo-controls').getAttribute('data-lesson-here'), '');
+  const plus5 = app.locator('#view-metronome').getByRole('button', { name: '+5', exact: true });
+  await plus5.click();
+  await plus5.click();
+  assert.equal(await app.locator('#view-metronome .tempo-input').inputValue(), '106');
+  await says(page, beatPrompts.beat);
+  await watchVisibleBeat(app);
+  await says(page, beatPrompts.done);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'keep');
+  assert.equal(await page.locator('#stage iframe').evaluate(node => node.inert), true);
+  assert.match(await page.locator('#keep').getAttribute('href'), /^\/tempo\/\?activity=[\w.-]+$/);
+  await page.locator('#keep').click();
+  await page.waitForURL(url => url.pathname === '/tempo/');
+  assert.equal(await page.locator('#view-metronome .tempo-input').inputValue(), '106');
+  const back = page.getByRole('link', { name: `Back to ${names.tutorials}`, exact: true });
+  await back.waitFor();
+  await back.click();
+  await page.waitForURL(url => url.pathname === '/learn/' && url.search === '?from=arcade' && url.hash === '#set-your-beat');
+  await page.locator('#set-your-beat:focus').waitFor();
+  await lesson.close();
+}
 
 async function tuneFinish(browser, options) {
   const lesson = await learner(browser, options), { page, app } = lesson;
@@ -733,6 +886,35 @@ const tuneLayout = size => ({ name: 'tune-one-note layout ' + size, async run(br
   await lesson.close();
 } });
 
+const beatLayout = size => ({ name: 'set-your-beat layout ' + size, async run(browser) {
+  const lesson = await learner(browser, profile(size)), { page, app } = lesson;
+  async function fits(step, ...parts) {
+    await page.waitForTimeout(300);
+    await reviewScreenshot(page, { path: `${evidence}/${step}-${size}.png` });
+    const third = await page.locator('#third').boundingBox(), { width, height } = page.viewportSize();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), true, `${step} at ${size} overflows`);
+    for (const part of parts) for (const [index, node] of (await part.filter({ visible: true }).all()).entries()) {
+      const box = await node.boundingBox();
+      assert.ok(box.y >= -1 && box.y + box.height <= third.y + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: ${index} of ${part} at ${JSON.stringify(box)}, above ${third.y}`);
+    }
+    for (const node of await page.locator('#third :is(button, a, input):visible').all()) {
+      const box = await node.boundingBox();
+      assert.ok(box.height >= 44 && box.y + box.height <= height + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: third control ${JSON.stringify(box)}`);
+    }
+  }
+  await beatBegin(page);
+  await fits('beat-start', app.locator('.metronome-play'), app.locator('.tempo-controls'), app.locator('.pulse-friend'));
+  await app.locator('.metronome-play').click();
+  await says(page, beatPrompts.speed);
+  await fits('beat-speed', app.locator('.metronome-play'), app.locator('.tempo-controls'), app.locator('.pulse-friend'));
+  await app.locator('#view-metronome').getByRole('button', { name: '+5', exact: true }).click();
+  await says(page, beatPrompts.beat);
+  await fits('beat-new', app.locator('.metronome-play'), app.locator('.tempo-controls'), app.locator('.pulse-friend'));
+  await says(page, beatPrompts.done);
+  await fits('beat-done', app.locator('.metronome-play'), app.locator('.tempo-controls'), app.locator('.pulse-friend'));
+  await lesson.close();
+} });
+
 try {
   const jobs = [
     ...Object.entries(sections).map(([name, run]) => ({ name, run })),
@@ -742,6 +924,7 @@ try {
     finishing('play', 'Flute', 'Piano keys', 'Play this note.', usual),
     ...['classroom', 'chromebook', 'phone', 'fold8-cover', 'phone-landscape', 'narrow'].map(layout),
     ...['classroom', 'chromebook', 'phone', 'fold8-cover', 'phone-landscape', 'narrow'].map(tuneLayout),
+    ...['classroom', 'chromebook', 'phone', 'fold8-cover', 'phone-landscape', 'narrow'].map(beatLayout),
   ].filter(job => !only || only.some(name => job.name.includes(name)));
   await workers(jobs.map(job => ({ ...job, async run(browser) {
     try { await job.run(browser); }
