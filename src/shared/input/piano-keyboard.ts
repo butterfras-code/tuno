@@ -8,6 +8,8 @@ export function pianoKeyboard(options: {
   sustain?: () => boolean;
   enabled?: () => boolean;
   label: string;
+  /** Also mounts a second octave, which shows while the piano has the class `piano--two`. */
+  twoOctaves?: boolean;
 }) {
   const keyboard = el('div', 'keyboard-layout');
   const scroll = el('div', 'piano-scroll');
@@ -16,10 +18,11 @@ export function pianoKeyboard(options: {
   piano.setAttribute('aria-label', options.label);
   scroll.append(piano);
   keyboard.append(scroll);
-  // One octave of keys, kept mounted so selection changes preserve keyboard focus.
-  const whiteSemitones = [0, 2, 4, 5, 7, 9, 11, 12, 14];
+  // Kept mounted, so that selection changes preserve keyboard focus.
+  const length = options.twoOctaves ? 25 : 15;
+  const whiteSemitones = Array.from({ length }, (_, semitone) => semitone).filter(semitone => ![1, 3, 6, 8, 10].includes(semitone % 12));
   const releases: (() => void)[] = [];
-  const keys = Array.from({ length: 15 }, (_, semitone) => {
+  const keys = Array.from({ length }, (_, semitone) => {
     let activeNote: number | undefined;
     let suppressClick = false;
     const note = () => options.note(semitone);
@@ -68,11 +71,12 @@ export function pianoKeyboard(options: {
     });
     const whiteIndex = whiteSemitones.indexOf(semitone);
     key.className = `piano-key ${whiteIndex < 0 ? 'piano-key--black' : 'piano-key--white'}`;
-    if (semitone > 12) key.classList.add('piano-key--extension');
+    if (semitone > 14) key.classList.add('piano-key--second');
+    else if (semitone > 12) key.classList.add('piano-key--extension');
     if (whiteIndex >= 0) key.style.gridColumn = String(whiteIndex + 1);
     else key.style.left = `calc(${whiteSemitones.filter((value) => value < semitone).length} * 100% / var(--white-key-count, 8))`;
     piano.append(key);
     return key;
   });
-  return { node: keyboard, scroll, keys, whiteSemitones, reset: () => releases.forEach(release => release()) };
+  return { node: keyboard, scroll, piano, keys, whiteSemitones, reset: () => releases.forEach(release => release()) };
 }
