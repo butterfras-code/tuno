@@ -10,6 +10,11 @@
     <radialGradient id="light">
       <stop stop-color="#fff1b9" stop-opacity=".79"/><stop offset="1" stop-color="#fff1b9" stop-opacity="0"/>
     </radialGradient>
+    <!-- The white doors on the blue house in Sunny Yard (official/site/yard.ts). -->
+    <g id="door">
+      <path fill="#e1e5cf" d="M0 0H28V68H0Z"/>
+      <path fill="#334f57" d="M4 4h9v11H4ZM15 4h9v11h-9ZM4 17h9v11H4ZM15 17h9v11h-9ZM4 30h9v11H4ZM15 30h9v11h-9ZM4 43h9v11H4ZM15 43h9v11h-9Z"/>
+    </g>
     <g id="sprig">
       <path d="M0 0Q18 -24 54 -40Q19 -29 0 0" fill="#54402c"/>
       <path d="M15 -17C-9 -21 -17 -47 -10 -74Q24 -62 15 -17M24 -23Q19 -66 65 -86C65 -50 51 -33 24 -23M34 -31Q62 -56 96 -37Q65 -12 34 -31M18 -15Q54 -30 76 2C56 5 32 2 18 -15" fill="currentColor"/>
@@ -58,35 +63,6 @@
     <use xlink:href="#crown" color="#74a45e" transform="translate(1341 618) scale(1.02)"/>
     <use xlink:href="#crown" color="#79a256" transform="translate(304 644) scale(1.32)"/>
   </g>
-  <!-- The long eave runs parallel to the ridge. All four corners and the chimney stay plumb. -->
-  <g>
-    <path fill="#567b50" opacity=".48" d="M63 350L500 304L629 406L400 479L267 427Z"/>
-    <path fill="#cea66f" d="M63 238L286 302V415L63 351Z"/>
-    <path fill="#f0d59b" d="M286 302L393 169L500 240V353L286 415Z"/>
-    <path fill="#965838" opacity=".28" d="M63 238L286 302L393 169L500 240V265L395 194L286 331L63 267Z"/>
-    <!-- Shaded side windows and the sunny gable end. -->
-    <g fill="#557a77" stroke="#f4dea6" stroke-width="6">
-      <path d="M110 293L157 306V352L110 339ZM200 319L247 332V378L200 365Z"/>
-      <path d="M439 288L477 277V319L439 330ZM309 326L347 315V357L309 368Z"/>
-      <ellipse cx="393" cy="252" rx="20" ry="21"/>
-    </g>
-    <path fill="#9c5140" stroke="#fff0bd" stroke-width="6" d="M368 391V313L419 298V376"/>
-    <path fill="#f5c67b" d="M378 347a4 4 0 1 0 0 8a4 4 0 1 0 0 -8"/>
-    <path fill="#c39963" d="M358 394L425 375L443 380L376 399Z"/>
-    <path d="M63 351L286 415L500 353M286 415V303" fill="none" stroke="#f5e3ae" stroke-width="7"/>
-    <!-- One broad plane of slates, with the far slope visible only as the gable trim. -->
-    <path fill="#47686d" d="M36 242L157 91L403 162L524 242V255L403 176L282 326L36 255Z"/>
-    <path fill="#678c88" d="M36 242L157 91L403 162L282 313Z"/>
-    <path fill="none" stroke="#a7c0a7" stroke-width="5" opacity=".62" d="M67 204L313 275M97 166L343 237M127 128L373 199"/>
-    <path fill="none" stroke="#a6b8a1" stroke-width="9" d="M157 91L403 162"/>
-    <path fill="none" stroke="#fae5b4" stroke-width="11" stroke-linejoin="round" d="M36 242L282 313L403 162L524 242"/>
-    <path fill="#3d5d60" opacity=".66" d="M201 187L266 170L315 205L242 199Z"/>
-    <path fill="#ae634d" d="M201 98L242 110V199L201 187Z"/>
-    <path fill="#784c43" d="M242 110L265 103V171L242 199Z"/>
-    <path fill="none" stroke="#7f4840" stroke-width="10" d="M194 100L242 114L272 105"/>
-    <path fill="#edac79" d="M191 97L224 87L275 102L242 112Z"/>
-    <path fill="#623f39" d="M210 98L225 94L256 102L241 106Z"/>
-  </g>
   <g transform="translate(1450 414) rotate(22) scale(.9)">
     <path fill="#507a4f" opacity=".5" d="M-282 35H0L120 155H-258Z"/>
     <path fill="#debb7b" d="M-279 -39H-133V119H-279Z"/>
@@ -104,6 +80,23 @@
   <circle cx="524" cy="590" r="21" fill="#c56549"/>
   <path d="M506 595Q531 589 528 571" fill="none" stroke="#fff2b5" stroke-width="4"/>
   <ellipse fill="url(#light)" cx="779" cy="419" rx="811" ry="591"/>
+  <!-- From the tree the long wall recedes to the right. Keep the siding and door sills on that same slope. -->
+  <g transform="translate(0 -38)">
+    <path fill="#567b50" opacity=".48" d="M63 350L500 304L629 406L400 479L267 427Z"/>
+    <path fill="#49677a" d="M63 238L174 167L286 302V415L63 351Z"/>
+    <g transform="matrix(1.16 -.336 0 1.3 286 302)">
+      <path fill="#607f94" d="M0 0H188V87H0Z"/>
+      <path stroke="#49677a" fill="none" d="M0 11H188M0 20H188M0 29H188M0 38H188M0 47H188M0 56H188M0 65H188M0 74H188M0 83H188"/>
+      <use xlink:href="#door" x="16" y="17"/>
+      <use xlink:href="#door" x="44" y="17"/>
+      <use xlink:href="#door" x="101" y="17"/>
+      <use xlink:href="#door" x="141" y="17"/>
+    </g>
+    <path fill="#334f57" opacity=".55" d="M63 238L174 167L286 302L504 239V265L286 331L174 196L63 267Z"/>
+    <path fill="#424b4b" d="M36 242L164 162L404 92L524 242L282 313Z"/>
+    <path fill="#535f60" d="M164 162L404 92L524 242L282 313Z"/>
+    <path fill="none" stroke="#dfd7bd" stroke-width="9" stroke-linejoin="round" d="M36 242L164 162L282 313L524 242"/>
+  </g>
   <path fill="#fff5d3" opacity=".18" d="M0 0H1600V811H0Z"/>
   <!-- The window in the canopy. -->
   <path fill="#638b52" d="M0 0H740Q681 65 614 37Q554 103 454 80Q424 136 364 115Q274 215 179 183Q135 266 0 260ZM1600 0H982Q1039 68 1159 48Q1185 110 1289 99Q1408 215 1502 179Q1539 219 1600 219Z"/>
