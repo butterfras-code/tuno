@@ -395,6 +395,14 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   line-height: 1.15;
 }
 
+/* With the beats as well, Sound stands beside the name and the beats, and the score keeps to one line. */
+#home.is-playing.music-stand[data-tight]:has(.string-input[data-docked]) .practice-play:has(.practice-beats:not([hidden],:empty)) {
+  .practice-play-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 5px; }
+  .practice-play-header > * { grid-column: 1; }
+  .practice-play-header > :not(h2,.practice-beats) { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  > .counts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
 /* Freeform hands may leave the playable window on any side of the screen. */
 #home.is-playing.music-stand[data-string-region] .notes-workspace > .play-viewport,
 .string-lesson[data-string-region] .string-lesson-area {

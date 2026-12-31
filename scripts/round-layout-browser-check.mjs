@@ -121,6 +121,11 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
     const title = document.querySelector('.practice-play-header h2'), style = getComputedStyle(title), score = document.querySelector('.practice-play .counts').getBoundingClientRect();
     const reach = title.getBoundingClientRect().bottom + (title === document.activeElement ? parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth) : 0);
     if (score.height && score.top < reach - 1 && score.left < title.getBoundingClientRect().right) found.push('the name of the notes covers the score');
+    // Nor may the music cover the score, or the bottom of the page cut off the actions.
+    const text = document.createRange(); text.selectNodeContents(document.querySelector('.practice-play .counts'));
+    const line = text.getBoundingClientRect(), music = document.querySelector('.staff-panel').getBoundingClientRect(), page = document.querySelector('.play-viewport').getBoundingClientRect();
+    if (line.height && Math.min(line.bottom, music.bottom) - Math.max(line.top, music.top) > 2 && line.left < music.right && line.right > music.left) found.push('the music covers the score');
+    if (document.querySelector('.practice-play > .control-row').getBoundingClientRect().bottom > page.bottom + 1) found.push('the actions run off the page');
     const row = document.querySelector('.practice-play > .control-row'), edge = row.getBoundingClientRect();
     const items = [...row.children].filter(node => shown.includes(node) || node.matches('.practice-help')).map(node => node.getBoundingClientRect());
     const middles = items.map(box => (box.top + box.bottom) / 2);
