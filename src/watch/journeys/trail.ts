@@ -1,6 +1,9 @@
 import { until, type Script, type Stage } from './stage.ts';
 
 const cents = (hz: number, off: number) => hz * 2 ** (off / 1200);
+// Carl ends his whistle on the same sharp note the simulated player starts on.
+const first = 466.16;
+export const whistle = { hz: cents(first, 36), peak: .0275 };
 const text = async (stage: Stage, selector: string) => (await stage.see(selector)).find(item => item.shown)?.text ?? '';
 
 /** Two notes on the Trail. Each starts out of tune, goes a little too far, and settles. The paw prints tell the story. */
@@ -15,9 +18,9 @@ export const trail: Script = async stage => {
   await stage.pass(700);
 
   const reads = (what: string, words: RegExp) => until(stage, what, async () => words.test(await text(stage, '.pitch-detail')));
-  const [first, second] = [Number(stage.setting('first')), Number(stage.setting('second'))];
+  const second = Number(stage.setting('second'));
   // These are lengths of a performance, so a check waits through them too.
-  await stage.tone(cents(first, 36), 0);
+  await stage.tone(whistle.hz, 0);
   await reads('a sharp note', /sharp/);
   await stage.reach('sharp');
   await stage.pass(1300);

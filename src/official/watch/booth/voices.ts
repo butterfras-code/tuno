@@ -1,3 +1,4 @@
+import { whistle as trail } from '../../../watch/journeys/trail.ts';
 import type { Speaker } from './scene.ts';
 import { whistled, type Syllable, type Vowel } from './speech.ts';
 
@@ -50,10 +51,10 @@ export function play(audio: BaseAudioContext, out: AudioNode, who: Speaker, line
 
   if (whistle) {
     const { at, length } = line[0]!, long = length / 1000 / rate, tone = audio.createOscillator(), volume = gain(0, all);
-    tone.frequency.setValueAtTime(1050, when(at));
-    tone.frequency.exponentialRampToValueAtTime(1500, when(at) + long * .48);
-    tone.frequency.exponentialRampToValueAtTime(1610, when(at) + long * .97);
-    swell(volume, when(at), long, level * .47, .03, .08);
+    tone.frequency.setValueAtTime(trail.hz * .65, when(at));
+    tone.frequency.exponentialRampToValueAtTime(trail.hz * .93, when(at) + long * .48);
+    tone.frequency.exponentialRampToValueAtTime(trail.hz, when(at) + long * .72);
+    swell(volume, when(at), long, trail.peak, .03, .08);
     tone.connect(volume);
     run(tone, begin, end);
   } else {

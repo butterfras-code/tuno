@@ -141,7 +141,7 @@ export const catalog: readonly Journey[] = [
     about: community ? 'Hold a note steady and the trail runs straight.' : 'Hold a note steady and the tracks run straight down the sidewalk.',
     experience: 'practice', energy: 'calm',
     musician: true, sound: true, beat: true, patience: 45_000,
-    variants: [{ id: 'two-notes', seed: 10, settings: { first: '466.16', second: '349.23' } }],
+    variants: [{ id: 'two-notes', seed: 10, settings: { second: '349.23' } }],
     milestones: [
       { id: 'sharp', caption: 'A practice player. No microphone is on.' }, { id: 'too-far' }, { id: 'settled', caption: 'Middle of the sidewalk' },
       { id: 'treat' },
