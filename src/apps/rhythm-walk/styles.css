@@ -516,6 +516,10 @@ main.rhythm-app {
 .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .count-erase-actions) button.control:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-keycap-shadow); }
 .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .count-erase-actions) button.control:focus-visible { outline: 3px solid var(--color-teal); outline-offset: 3px; }
 
+/* Leave paper beyond the final barline, including at the end of a scrolling score.
+   Keep that space outside the grid so all measures share the same minimum width. */
+.rhythm-app .passage .passage-scroll { padding-inline-end: clamp(18px, 4%, 56px); }
+
 /* Keep both response panels on one musical row, with an overview on overflow.
    Writing reserves full-sized targets; performance can use closer spacing. */
 .rhythm-app .passage.writing-workspace .passage-strip,
