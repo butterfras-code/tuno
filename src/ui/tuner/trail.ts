@@ -93,7 +93,10 @@ export function createStance() {
   };
 }
 
-/** A buddy on a leash, walking a street whose middle is in tune. Up is sharp. */
+/**
+ * A buddy on a leash, walking a street whose middle is in tune. Up is sharp. With the buddy hidden, a marker with a point
+ * is on the leash instead, and everything else stays the same.
+ */
 export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
   let part = (_name: string): SVGGElement => back;
   let grip: Grip = { x: 0, y: 0, at: () => 0 };
@@ -199,7 +202,8 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       const q = wide ? short ? 8 : 10 : 7;
       front.innerHTML = place(homeX, y0 + house * .33, house / 150, home(), ' class="tuner-home"') + plate(numbers, y0, size, setting) +
         `<path class="tuner-arrow" d="M${n(end + q * .9)} 0L${n(end - q * .7)} ${-q}V${q}Z"/>` +
-        (art ? `<g class="tuner-walker">${place(0, 0, scale, art)}</g>` : '') + marker('tuner-coin-group', coin, print(), art ? 0 : 90);
+        (art ? `<g class="tuner-walker">${place(0, 0, scale, art)}</g>` : '') +
+        `<g class="tuner-pointer">${art ? '' : `<path class="tuner-point" d="M${n(porch - 5 - collar)} 0L${n(coin * .5)} ${n(-coin * .72)}V${n(coin * .72)}Z"/>`}${marker('tuner-coin-group', coin, print(), art ? 0 : 90)}</g>`;
       const parts = new Map([...back.querySelectorAll<SVGGElement>('[class]'), ...front.querySelectorAll<SVGGElement>('[class]')].map(node => [node.classList[0]!, node]));
       part = name => parts.get(name)!;
       hold = { x: from + 33 * k * .9, y: y0 };
@@ -216,25 +220,26 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       part('tuner-slab').setAttribute('transform', `translate(${n(-(slide % (slab * 6)))} 0)`);
       part('tuner-houses').setAttribute('transform', `translate(${n(-(ground * speed % lap))} 0)`);
       // The arrow is always the pitch itself.
-      const hidden = cents === null, waits = hidden && mode === 'quiet' && walks, exact = at(cents ?? 0), y = at(stance);
+      const hidden = cents === null, waits = hidden && mode === 'quiet', exact = at(cents ?? 0), y = at(stance);
       const show = (name: string, on: boolean) => { const node = part(name) as SVGGElement | undefined; if (node) node.style.display = on ? '' : 'none'; };
-      show('tuner-leash', walks && (!hidden || waits));
+      show('tuner-leash', !hidden || waits);
       show('tuner-walker', !hidden || waits);
-      show('tuner-coin-group', !hidden && (!walks || tuned));
+      show('tuner-pointer', walks ? !hidden && tuned : !hidden || waits);
       show('tuner-arrow', !hidden && Math.abs(exact - hold.y) > near);
       if (hidden && !waits) return;
       part('tuner-arrow').setAttribute('transform', `translate(0 ${n(exact)})`);
-      if (!walks) { part('tuner-coin-group').setAttribute('transform', `translate(${n(collar)} ${n(exact)})`); return; }
+      const leash = (x: number, y: number) => {
+        for (const name of ['tuner-leash-edge', 'tuner-leash-cord']) part(name).setAttribute('d', `M${n(hold.x)} ${n(hold.y)}L${n(x)} ${n(y)}`);
+      };
+      if (!walks) { leash(collar, y); part('tuner-pointer').setAttribute('transform', `translate(${n(collar)} ${n(y)})`); return; }
       // The nose is the tip of the needle. Everything else about the buddy turns and bobs around it.
       const turn = clamp(-slope * .25, -9, 9), bob = 1 + (part('tuner-haunches') ? .012 : .03) * stride * stride, lean = turn * Math.PI / 180, x = collar + tip - tip * bob * Math.cos(lean), neck = y - tip * bob * Math.sin(lean);
-      const d = `M${n(hold.x)} ${n(hold.y)}L${n(x)} ${n(neck)}`;
-      part('tuner-leash-edge').setAttribute('d', d);
-      part('tuner-leash-cord').setAttribute('d', d);
+      leash(x, neck);
       part('tuner-walker').setAttribute('transform', `translate(${x.toFixed(2)} ${neck.toFixed(2)}) rotate(${n(turn)}) scale(${bob.toFixed(3)})`);
       part('tuner-haunches')?.setAttribute('transform', `rotate(${n(3.5 * stride)} -5 0)`);
       part('tuner-paws--a')?.setAttribute('transform', `translate(${n(3.6 * stride)} 0)`);
       part('tuner-paws--b')?.setAttribute('transform', `translate(${n(-3.6 * stride)} 0)`);
-      part('tuner-coin-group').setAttribute('transform', `translate(${n(collar - 20 * scale)} ${n(y - 17 * scale - coin)})`);
+      part('tuner-pointer').setAttribute('transform', `translate(${n(collar - 20 * scale)} ${n(y - 17 * scale - coin)})`);
     },
   };
 }
