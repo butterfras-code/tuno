@@ -15,6 +15,29 @@ export function teach(id: string) {
   try {
     const lesson = lessonById(id);
     if (!lesson || location.pathname !== areas[lesson.area].frame) throw Error('Unknown lesson');
+    // Route every AudioContext inside the frame (app clicks, note sounds, simulated player) through one master gain so Mute works without touching the mic or pitch analyser.
+    const outputs = new Set<GainNode>();
+    let level = new URLSearchParams(location.search).get('muted') === '1' ? 0 : 1;
+    const RealAudio = window.AudioContext;
+    if (RealAudio) {
+      class LessonAudio extends RealAudio {
+        private closed: () => void;
+        constructor(options?: AudioContextOptions) {
+          super(options);
+          const out = this.createGain();
+          out.gain.value = level;
+          out.connect(super.destination);
+          Object.defineProperty(this, 'destination', { value: out });
+          outputs.add(out);
+          this.closed = () => outputs.delete(out);
+          const report = () => { if (this.state === 'running') say({ lesson: 'sounding' }); };
+          this.addEventListener('statechange', report);
+          queueMicrotask(report);
+        }
+        override close() { this.closed(); return super.close(); }
+      }
+      Object.defineProperty(window, 'AudioContext', { value: LessonAudio, configurable: true });
+    }
     const player = lesson.musician ? musician(window.AudioContext, whistle.peak) : undefined;
     const guide = guides[id]?.(player);
     if (!guide) throw Error('Unknown lesson');
@@ -49,8 +72,17 @@ export function teach(id: string) {
     }
     addEventListener('message', event => {
       // An opaque frame has no origin of its own. Its address still names the site that holds it.
-      if (event.source !== parent || event.origin !== new URL(location.href).origin || done) return;
+      if (event.source !== parent || event.origin !== new URL(location.href).origin) return;
       const data = event.data as ToLesson;
+      if (data.lesson === 'sound') {
+        level = data.on ? 1 : 0;
+        for (const out of outputs) {
+          if (out.context.state === 'running') out.gain.setTargetAtTime(level, out.context.currentTime, 0.015);
+          else out.gain.value = level;
+        }
+        return;
+      }
+      if (done) return;
       if (data.lesson === 'pitch') { guide.pitch?.(data.cents); look(); return; }
       if (data.lesson === 'next') guide.next?.();
       if (data.lesson === 'back') guide.back(host);

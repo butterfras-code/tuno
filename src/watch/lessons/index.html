@@ -33,6 +33,27 @@
     </div>
     <a id="exit"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
   </section>
+  <section id="dock" aria-label="Lesson controls">
+    <div id="bar">
+      <button type="button" id="tab" aria-controls="controls" aria-expanded="false" aria-label="Show the controls">Controls</button>
+      <button type="button" id="sound">Enable sound</button>
+    </div>
+    <div id="controls" hidden>
+      <div id="heading">
+        <p id="menu-title"><strong></strong> <span></span></p>
+        <div id="transport" role="group" aria-label="Lesson navigation">
+          <button type="button" id="previous" aria-label="Previous lesson"></button>
+          <button type="button" id="replay" aria-label="Start this lesson again"></button>
+          <button type="button" id="next-lesson" aria-label="Next lesson"></button>
+        </div>
+        <div id="leave">
+          <a id="turn" class="ui-control control--cta"></a>
+          <a id="menu-exit"></a>
+        </div>
+      </div>
+      <div id="film" role="group" aria-label="Lessons and demonstrations"></div>
+    </div>
+  </section>
   <button type="button" id="skip" class="ui-control" hidden>Skip to the lesson</button>
   <noscript><p>Turn on JavaScript for this lesson, or <a href="/notes/">open {{name}}</a>.</p></noscript>
 </body>
