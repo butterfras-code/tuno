@@ -100,7 +100,7 @@ export class AutoEveryClock {
       const beat = this.next++ % beats;
       const click = scheduleClick(context,{time,beat,part:0,downbeat:beat === 0},activityClickSettings());
       this.clicks.add(click);
-      click.oscillator.addEventListener('ended', () => this.clicks.delete(click));
+      click.source.addEventListener('ended', () => this.clicks.delete(click));
     }
   }
 }
