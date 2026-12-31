@@ -83,6 +83,7 @@ export function mountExplorer(root: HTMLElement) {
       audio.stop();
     }
     if (!instrument) {
+      audio.enable();
       brass = brassExplorer(id,home,staff,note,detail,audio,layouts,layout);
       layout();
       if (document.activeElement === chooser) brass.focus();
