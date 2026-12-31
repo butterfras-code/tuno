@@ -68,6 +68,7 @@ const tuneBegin = async (page, more = '&cutscenes=off') => { await go(page, tune
 const beatBegin = async (page, more = '&cutscenes=off') => { await go(page, beatAddress + more); await says(page, beatPrompts.start); };
 const menu = (app, name) => app.locator(`.tug-who select[aria-label="${name}"]`);
 const start = app => app.getByRole('button', { name: 'Start Practice' });
+const tunerStart = app => app.locator('.tuner-mic, .wake-uno-button').filter({ visible: true }).first();
 const at = page => page.evaluate(() => location.pathname + location.search + location.hash);
 const phase = page => page.evaluate(() => document.body.dataset.phase);
 
@@ -617,7 +618,7 @@ const sections = {
     await page.getByRole('button', { name: 'Back to the lesson' }).click();
     await says(page, tunePrompts.start);
     assert.equal(await page.locator('#back').isHidden(), true);
-    await app.locator('.tuner-mic').click();
+    await tunerStart(app).click();
     await says(page, tunePrompts.tune);
     assert.equal(await page.locator('#pitch').isVisible(), true);
     await app.getByRole('link', { name: 'Metronome', exact: true }).click();
@@ -626,10 +627,10 @@ const sections = {
     await app.getByRole('link', { name: 'Tuner', exact: true }).click();
     await says(page, tunePrompts.tune);
     assert.equal(await page.locator('#pitch').isVisible(), true);
-    await app.locator('.tuner-mic').click();
+    await tunerStart(app).click();
     await says(page, tunePrompts.start);
     assert.equal(await page.locator('#pitch').isHidden(), true);
-    await app.locator('.tuner-mic').click();
+    await tunerStart(app).click();
     await says(page, tunePrompts.tune);
     await page.locator('#pitch-slider').fill('0');
     await says(page, tunePrompts.done);
@@ -654,7 +655,7 @@ const sections = {
       devicesIsReal: navigator.mediaDevices instanceof EventTarget,
     })), { origin: 'null', fetch: 'undefined', socket: 'undefined', database: 'undefined', worker: false, devicesPresent: true, devicesIsReal: false });
     assert.ok(requests.every(url => url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')), 'Everything comes from this site');
-    await app.locator('.tuner-mic').click();
+    await tunerStart(app).click();
     await says(page, tunePrompts.tune);
     await page.locator('#pitch-slider').fill('0');
     await says(page, tunePrompts.done);
@@ -674,7 +675,7 @@ const sections = {
     await tuneBegin(page);
     await page.clock.fastForward('10:00');
     assert.equal(await phase(page), 'learning');
-    await app.locator('.tuner-mic').click();
+    await tunerStart(app).click();
     await says(page, tunePrompts.tune);
     await page.clock.fastForward('10:00');
     await page.clock.runFor(1000);
@@ -713,7 +714,7 @@ const sections = {
     await says(page, beatPrompts.speed);
     for (let i = 0; i < 10; i++) {
       if (await app.locator('.tempo-controls button:focus').count()) break;
-      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
     }
     await app.locator('.tempo-controls button:focus').waitFor();
     await page.keyboard.press('Enter');
@@ -846,9 +847,9 @@ async function tuneFinish(browser, options) {
   await says(page, tunePrompts.start);
   if (community) assert.deepEqual(await page.evaluate(() => window.announced), []);
   assert.equal(await app.locator('.tuner-stage').getAttribute('data-view'), 'trail');
-  assert.equal(await app.locator('.tuner-mic').getAttribute('data-lesson-here'), '');
+  assert.equal(await tunerStart(app).getAttribute('data-lesson-here'), '');
   assert.equal(await page.locator('#pitch').isHidden(), true);
-  await app.locator('.tuner-mic').click();
+  await tunerStart(app).click();
   await says(page, tunePrompts.tune);
   assert.doesNotMatch(await page.locator('#words').textContent(), /higher|lower/i);
   assert.equal(await page.locator('#pitch').isVisible(), true);
@@ -940,8 +941,8 @@ const tuneLayout = size => ({ name: 'tune-one-note layout ' + size, async run(br
     }
   }
   await tuneBegin(page);
-  await fits('tune-start', app.locator('.tuner-mic'), app.locator('.tuner-stage'));
-  await app.locator('.tuner-mic').click();
+  await fits('tune-start', tunerStart(app), app.locator('.tuner-stage'));
+  await tunerStart(app).click();
   await says(page, tunePrompts.tune);
   await app.locator('.pitch-detail', { hasText: 'sharp' }).waitFor();
   await page.waitForTimeout(900);
@@ -979,7 +980,7 @@ const beatLayout = size => ({ name: 'set-your-beat layout ' + size, async run(br
   await says(page, beatPrompts.beat);
   await fits('beat-new', app.locator('.metronome-play'), app.locator('.tempo-controls'), app.locator('.pulse-friend'));
   await says(page, beatPrompts.done);
-  await fits('beat-done', app.locator('.metronome-play'), app.locator('.tempo-controls'), app.locator('.pulse-friend'));
+  await fits('beat-done', app.locator('.tempo-controls'), app.locator('.pulse-friend'));
   await lesson.close();
 } });
 

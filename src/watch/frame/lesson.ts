@@ -1,5 +1,6 @@
 import { areas } from '../catalog.ts';
 import type { LessonHost } from '../../shared/lesson.ts';
+import { whistle } from '../journeys/trail.ts';
 import { lessonById } from '../lessons/catalog.ts';
 import { guides } from '../lessons/guides.ts';
 import type { FromLesson, ToLesson } from '../messages.ts';
@@ -14,7 +15,7 @@ export function teach(id: string) {
   try {
     const lesson = lessonById(id);
     if (!lesson || location.pathname !== areas[lesson.area].frame) throw Error('Unknown lesson');
-    const player = lesson.musician ? musician(window.AudioContext, true) : undefined;
+    const player = lesson.musician ? musician(window.AudioContext, whistle.peak) : undefined;
     const guide = guides[id]?.(player);
     if (!guide) throw Error('Unknown lesson');
     seal(guide.remembered, player?.devices);
@@ -59,6 +60,7 @@ export function teach(id: string) {
     // After the app has taken the change itself.
     addEventListener('change', event => { if (event.target instanceof Element) guide.changed?.(event.target); look(); });
     for (const type of ['click', 'pointerup', 'keydown'] as const) addEventListener(type, () => queueMicrotask(look));
+    addEventListener('resize', look);
     // A link would replace the app in here with a whole page. The ways out are beside the lesson.
     addEventListener('click', event => { if ((event.target as Element).closest?.('a[href]')) event.preventDefault(); }, true);
     // The app says everything that a guide needs through its page.

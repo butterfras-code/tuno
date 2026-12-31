@@ -57,7 +57,7 @@ try {
       const page = await browser.newPage({ viewport: { width: 640, height: 620 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
       await page.goto(`${origin}/watch/lesson/?lesson=${lesson.id}&cutscenes=off`);
       const frame = page.frameLocator('#stage iframe');
-      await frame.locator('.tuner-mic').click();
+      await frame.locator('.tuner-mic, .wake-uno-button').filter({ visible: true }).first().click();
       await frame.locator('.pitch-detail', { hasText: 'sharp' }).waitFor();
       await page.waitForTimeout(1500);
       const box = await frame.locator('.tuner-stage').boundingBox();

@@ -97,7 +97,9 @@ function tuneOneNote(player?: Musician): Guide {
       if (!view || !stage || !mic) return undefined;
       if (dialogs().length || view.hidden || !view.getClientRects().length) { hush(); return 'away'; }
       const live = stage.hasAttribute('data-live') || mic.getAttribute('aria-pressed') === 'true';
-      if (!live) { hush(); return { step: 'start', words: 'Start the tuner. No microphone is on.', show: [mic], focus: mic }; }
+      const wake = one('.wake-uno-button');
+      const start = mic.getClientRects().length ? mic : wake && wake.getClientRects().length ? wake : mic;
+      if (!live) { hush(); return { step: 'start', words: 'Start the tuner. No microphone is on.', show: [start], focus: start }; }
       if (!sounding) play(0);
       const tuned = stage.dataset.tuned === 'true';
       const hold = one('.hold-progress') as HTMLProgressElement | null;
