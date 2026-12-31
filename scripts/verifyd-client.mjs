@@ -279,7 +279,7 @@ export async function runClient(argv = [], {
       const workers = data.workers || [];
       stdout(`  Workers: ${workers.length}`);
       for (const w of workers) {
-        const stateLabel = w.status === 'paused' ? `paused (${w.pauseReason || 'battery'})` : w.status;
+        const stateLabel = w.status === 'paused' ? `paused (${w.pauseReason || 'battery'})` : w.standbyMs && w.status === 'online' ? 'standby' : w.status;
         stdout(`    - ${w.name || w.id} (${w.role}): ${stateLabel}${w.activeJobId ? ` [running ${w.activeJobId}]` : ''}`);
       }
       stdout(`  Previews: ${(data.previews || []).length}`);

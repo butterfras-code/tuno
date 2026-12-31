@@ -24,6 +24,7 @@ Remote worker mode:
   --worker                     Run as a pull-based remote worker
   --hub <url>                  Hub URL (e.g. http://100.125.52.13:7777; or TUNO_VERIFYD_URL)
   --ac-only                    Pause claiming jobs while on battery power
+  --standby <minutes>          Only take jobs that waited this long while the hub was busy
   --name <label>               Human-readable worker name (default: hostname)
   --poll-ms <ms>               Claim poll interval in ms (default: 2000)
 
@@ -53,6 +54,7 @@ const { values } = parseArgs({
     worker: { type: 'boolean', default: false },
     hub: { type: 'string' },
     'ac-only': { type: 'boolean', default: false },
+    standby: { type: 'string' },
     name: { type: 'string' },
     'poll-ms': { type: 'string' },
     repo: { type: 'string' },
@@ -84,11 +86,14 @@ if (values.worker) {
   }
   const home = values.home || resolveWorkerHome(process.env);
   const pollMs = parseIntOpt('poll-ms', values['poll-ms'], 2000);
+  const standby = parseIntOpt('standby', values.standby, 0);
+  if (values.standby !== undefined && !standby) throw new Error('--standby needs at least 1 minute');
   const worker = createVerifydWorker({
     hubUrl,
     name: values.name,
     token,
     acOnly: values['ac-only'],
+    standbyMs: standby * 60_000,
     pollMs: Math.max(100, pollMs),
     home,
     evidenceStore,
@@ -106,7 +111,7 @@ if (values.worker) {
   console.log(`tuno-verifyd worker "${started.name}" (${started.workerId}) connected to ${started.hubUrl}`);
   console.log(`  state: ${home}`);
   console.log(`  evidence: ${evidenceStore}`);
-  console.log(`  poll: ${Math.max(100, pollMs)}ms${values['ac-only'] ? ' · ac-only' : ''}`);
+  console.log(`  poll: ${Math.max(100, pollMs)}ms${values['ac-only'] ? ' · ac-only' : ''}${standby ? ` · standby (${standby} min)` : ''}`);
   if (token) console.log('  auth: bearer token configured');
 
   let shuttingDown = false;

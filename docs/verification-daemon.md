@@ -56,6 +56,14 @@ Optional environment overrides can go in `~/.config/tuno-verifyd.env` (uncomment
 - `TUNO_EVIDENCE` — overrides `~/.cache/tuno-verification-evidence`.
 - `TUNO_VERIFYD_PAGES=/name=/absolute/file.mjs` — serves extra pages beside the dashboard, separated by commas, so a personal tool needs no process of its own. The file's default export gets `{ prefix, repoPath }` and returns `{ handle(req, res, pathname), title?, close? }`. With at least one page, a strip at the top of the dashboard goes between them. A page gets the same strip by loading `/switcher.js` in its body. Its code runs inside the hub, so name only files you trust. A page that cannot load answers 503 and leaves the hub running.
 
+### Another computer as the hub
+
+Any Linux computer that is always on can be the hub, with the same unit file. Without Tailscale, replace `--tailscale` in `ExecStart` with `--host <its LAN address>`; the previews use the same address. Three things to know:
+
+- **Set `TUNO_VERIFYD_TOKEN`** on the hub, its workers and the computers that queue jobs. A queued job runs the scripts of the commit it names, so without a token every device that reaches the port can run code on the hub.
+- **Push before you queue.** The hub finds a commit on GitHub or in its own repository. It cannot see a commit that exists only on the computer you work on.
+- **If the hub is down**, nothing takes over by itself. Start `tuno-verifyd.service` on the earlier hub and point `TUNO_VERIFYD_URL` at it, or use `npm run check:smart`. Keep that service stopped otherwise: two hubs would both test `dev`.
+
 ## Laptop setup over Tailscale (`wjbzb-cachy` / `100.89.149.71`)
 
 Point the CLI client at the desktop hub's Tailscale IPv4 directly (`http://100.125.52.13:7777` is required when MagicDNS is inactive on `wjbzb-cachy`):
@@ -98,7 +106,9 @@ How opportunistic execution works:
 - **Shared `Evidence` store**: each remote job pulls cached records from the hub before running (into `~/.cache/tuno-verification-evidence`) and pushes new passes back to the hub on completion.
 - **Lease timeout & automatic failover**: remote workers renew their lease (`--lease-ms`, default `30000`) via heartbeats and progress updates. If a worker stops responding past `leaseMs`, the hub marks it `offline`, re-queues its in-flight job pinned to the desktop local worker (up to `maxAttempts = 2`), and executes it automatically.
 
-Worker options: `--hub <url>`, `--ac-only`, `--name <label>`, `--poll-ms <ms>` (default `2000`), `--home <path>` (default `~/.cache/tuno-verifyd-worker`), `--token <secret>` (or `TUNO_VERIFYD_TOKEN`).
+- **Standby (`--standby <minutes>`)**: for a computer that should stay out of the way. It takes a job only when the hub is busy and the job has waited that long; 15 is a good start. Until then the hub works as if it were alone: it splits no `full` run for it and holds no job back. The hub must know this option, so update the hub first. An older one treats the computer as an ordinary worker.
+
+Worker options: `--hub <url>`, `--ac-only`, `--standby <minutes>`, `--name <label>`, `--poll-ms <ms>` (default `2000`), `--home <path>` (default `~/.cache/tuno-verifyd-worker`), `--token <secret>` (or `TUNO_VERIFYD_TOKEN`).
 
 - **Which commit**: a job without a commit gets the newest pushed one of its branch when it is queued, so that every computer tests the same. A job that names a commit tests exactly that or fails, and a result about another commit does not count.
 - **Commits that are not on GitHub**: the hub hands them to the other computer itself, as a git pack of what `origin/dev` does not have (`handover.mjs`). A `full` job for such a commit is not split. If a remote worker cannot get a commit, the hub takes the job back instead of failing it.
