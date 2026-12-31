@@ -154,11 +154,17 @@ const checks = {
     async message(page) { assert.ok(await page.locator('.celebration h2').isVisible()); },
     async finished(page) { assert.equal(await page.locator('.celebration').count(), 0); },
   }),
-  'count-then-play': () => {
+  'count-then-play': variant => {
     let exercise;
     const same = async page => assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'), exercise);
     return {
-      async counted(page) { exercise = await page.locator('.passage').getAttribute('data-exercise-id'); assert.ok(exercise); },
+      async style(page) { assert.ok(await page.getByRole('button', { name: 'Only where notes start' }).isVisible()); },
+      async level(page) { assert.match(await text(page, '.dig-sentence strong'), /\D1$/); },
+      async counted(page) {
+        exercise = await page.locator('.passage').getAttribute('data-exercise-id');
+        assert.ok(exercise);
+        if (variant.id === 'another-rhythm') assert.equal(await page.locator('.notation [data-kind=rest][data-event]').count(), 1, 'Carl mentions one rest');
+      },
       async checked(page) { assert.match(await text(page, '.counting-totals'), /100%/); await same(page); },
       async played(page) { await page.locator('#performance-results-heading').filter({ hasText: 'Performance results' }).waitFor({ state: 'attached' }); await same(page); },
     };

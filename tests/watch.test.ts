@@ -287,6 +287,10 @@ test('Your turn opens what was shown and carries nothing about anyone', async ()
     assert.equal(opened.kind, 'loaded', journey.id);
     assert.doesNotMatch(JSON.stringify(opened), /"(answers?|scores|results?|attempts|streak|seat|code|profile|student)"/i, journey.id);
   }
+  const rhythm = await readActivityLink(new URL(links['count-then-play']!, 'https://tuno.cc').href, rhythmAdapter);
+  assert.equal(rhythm.kind, 'loaded');
+  const { longNotes, includeRests, showDurationLine } = rhythm.value.preferences.counting;
+  assert.deepEqual([longNotes, includeRests, showDurationLine], [false, false, false], 'Your turn keeps Starts');
   const instrument = (id: string) => linkedInstrument(new URL(links[id]!, 'https://tuno.cc').href);
   assert.equal(instrument('trumpet-warm-up'), 'trumpet-bb');
   assert.equal(instrument('piano-challenge'), 'piano');

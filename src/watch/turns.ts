@@ -1,4 +1,5 @@
 import { Activity, defaultPreferences } from '../apps/rhythm-walk/activity.ts';
+import { parts } from '../apps/rhythm-walk/dig/counting-parts.ts';
 import { generateExercise } from '../apps/rhythm-walk/shared/generation.ts';
 import { applyTeachingPreset, generationLevels } from '../apps/rhythm-walk/shared/teaching-presets.ts';
 import { captureRhythm, rhythmAdapter } from '../apps/rhythm-walk/sharing.ts';
@@ -24,7 +25,10 @@ export async function turns(): Promise<Record<string, string>> {
   // A new rhythm from the demonstrated level, because the demonstrated one has just been counted out loud.
   let state = 77;
   const chance = () => (state = Math.imul(state, 1664525) + 1013904223 >>> 0) / 2 ** 32;
-  const rhythm = new Activity({ ...defaultPreferences(), generation: level.settings }, generateExercise(level.settings, chance));
+  const starts = parts.style.options.find(option => option.name === 'Only where notes start');
+  if (!starts) throw Error('The Starts counting style is missing');
+  const counting = { ...defaultPreferences().counting, ...starts.set };
+  const rhythm = new Activity({ ...defaultPreferences(), counting, generation: level.settings }, generateExercise(level.settings, chance));
 
   return {
     // A link holds a finished range and opens without the rope, so this opens the rope with the visitor's own notes.

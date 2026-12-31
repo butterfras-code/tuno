@@ -49,7 +49,7 @@ Every round has a new order. Two of the same kind never follow each other. The r
 - **Walk the dog:** `sharp` (“A practice player. No microphone is on.”), `too-far`, `settled` (“Middle of the sidewalk”), `treat`
 - **Two minutes to get ready:** `getting-ready` (“The class has two minutes to get ready”), `distracted` (“So does the teacher”), `alarm`, `one-more`
 - **Ollie’s big moment:** `roar`, `message`, `finished`
-- **Count, then play:** `counted`, `checked`, `counting-in` (“Now play the same rhythm”), `played`
+- **Count, then play:** `style` (“Choose Starts to count only new notes”), `level` (“Choose the first level”), `counted`, `checked`, `counting-in` (“Now play the same rhythm”), `played`
 - **Rhythm Craft:** `placed` (“A block’s width is how long the note lasts”), `solved`, `building` (“The crew takes it from here”), `built`
 
 ## Ideas

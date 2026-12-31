@@ -11,7 +11,7 @@ export interface Stage {
   /** What the page shows now, one entry for every match. */
   see(selector: string): Promise<Seen[]>;
   /** Press a visible button by its accessible name. Quiet hides the pointer. Keyboard activates a handle without dragging it. */
-  press(name: string, how?: { keyboard?: boolean; quiet?: boolean; within?: string }): Promise<void>;
+  press(name: string, how?: { center?: boolean; keyboard?: boolean; quiet?: boolean; within?: string }): Promise<void>;
   /** Pick an option from a labelled menu. */
   choose(label: string, option: string): Promise<void>;
   /** Tick a labelled box, if it is not ticked yet. */

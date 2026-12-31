@@ -150,11 +150,15 @@ export const catalog: readonly Journey[] = [
   },
   ...stories,
   {
-    id: 'count-then-play', area: 'rhythm', title: 'Count, then play', about: 'Write the counts under a rhythm, then tap the same one in time.',
+    id: 'count-then-play', area: 'rhythm', title: 'Count, then play', about: 'Pick a counting style and a level, then count and tap the rhythm.',
     experience: 'practice', energy: 'lively',
     sound: true, beat: true, patience: 60_000,
-    variants: [{ id: 'first-layer', seed: 2, settings: {} }, { id: 'another-rhythm', seed: 13, settings: {} }],
-    milestones: [{ id: 'counted' }, { id: 'checked' }, { id: 'counting-in', caption: 'Now play the same rhythm' }, { id: 'played' }],
+    // The second introduction calls out the one rest in the exercise.
+    variants: [{ id: 'first-layer', seed: 2, settings: {} }, { id: 'another-rhythm', seed: 6, settings: {} }],
+    milestones: [
+      { id: 'style', caption: 'Choose Starts to count only new notes' }, { id: 'level', caption: 'Choose the first level' },
+      { id: 'counted' }, { id: 'checked' }, { id: 'counting-in', caption: 'Now play the same rhythm' }, { id: 'played' },
+    ],
     thumbnail: 'checked', viewports: ['chromebook', 'phone', 'phone-landscape'],
   },
   {
