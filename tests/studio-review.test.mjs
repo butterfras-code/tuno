@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,6 +59,31 @@ test('knows when answers have not been sent', async (t) => {
   await g.post('/api/send', { round: 1 }); assert.equal(unsent(g.dir), false);
   await g.post('/api/general', { round: 1, general: 'one more thing' }); assert.equal(unsent(g.dir), true);
   await g.post('/api/send', { round: 1 }); g.put(base(2)); await g.get(); assert.equal(unsent(g.dir), false, 'carried answers were sent before');
+});
+test('keeps pasted screenshots with the answer and names them in the feedback', async (t) => {
+  const got = [], g = await setup(t, async (_, text) => got.push(text)), png = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG\r\n\x1a\n rest')]);
+  const add = (body, headers = {}) => fetch(g.url + '/api/picture', { method: 'POST', headers: { 'content-type': 'image/png', origin: g.url, ...headers }, body });
+  assert.equal((await add(png, { origin: `http://127.0.0.1:${g.port + 2}` })).status, 403); assert.equal((await add('<script>')).status, 400);
+  const { name } = await (await add(png)).json();
+  assert.deepEqual(Buffer.from(await (await fetch(`${g.url}/pasted/${name}`)).arrayBuffer()), png);
+  await g.post('/api/item', { round: 1, id: 'A-1', verdict: 'change', note: '', pictures: [name, '../secret', 'gone.png'] });
+  assert.deepEqual((await g.get()).feedback.items['A-1'].pictures, [name]);
+  await g.post('/api/item', { round: 1, id: 'A-1', verdict: 'change', note: '' }); assert.deepEqual((await g.get()).feedback.items['A-1'].pictures, [name], 'a page opened before this existed keeps them');
+  assert.equal((await g.post('/api/send', { round: 1 })).status, 200, 'a picture can say what to change'); assert.ok(got[0].includes(`- Screenshot: ${join(g.dir, 'pasted', name)}`));
+  assert.equal(unsent(g.dir), false); await g.post('/api/general', { round: 1, general: '', pictures: [name] }); assert.equal(unsent(g.dir), true);
+  await g.post('/api/send', { round: 1 }); assert.match(got[1], /## Anything else\n\n- Screenshot: /); assert.equal(unsent(g.dir), false);
+});
+test('downloads the pictures on screen as a zip', async (t) => {
+  const g = await setup(t), r = base(); r.items[0].shots = [{ label: 'Phone · Über', before: 'a.png', after: 'b.png' }, { after: 'c.mp4' }, { after: '../secret' }];
+  for (const n of ['a.png', 'b.png', 'c.mp4']) writeFileSync(join(g.dir, 'shots', n), n.repeat(300)); g.put(r);
+  const names = async (view) => {
+    const got = await fetch(`${g.url}/shots.zip?item=A-1&view=${view}`), file = join(g.dir, view + '.zip'); writeFileSync(file, Buffer.from(await got.arrayBuffer()));
+    assert.match(got.headers.get('content-disposition'), /filename="a-1-round-1/);
+    return execFileSync('python3', ['-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print("\\n".join(i.filename+" "+z.read(i)[:5].decode() for i in z.infolist()))', file], { encoding: 'utf8' }).trim().split('\n');
+  };
+  assert.deepEqual(await names('both'), ['01-phone-ber-before.png a.png', '01-phone-ber-after.png b.png', '02-after.mp4 c.mp4']);
+  assert.deepEqual(await names('before'), ['01-phone-ber-before.png a.png']);
+  assert.equal((await fetch(`${g.url}/shots.zip?item=A-2`)).status, 404);
 });
 test('class items open on the class servers, and reviews stay out of the public folder', async (t) => {
   const g = await setup(t), r = base(); r.items[0].live = true; g.put(r);
