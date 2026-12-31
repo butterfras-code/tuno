@@ -177,9 +177,11 @@ await scenario('bare', {}, async (page, { panel, wait, pass, start, shot }) => {
   const paint = () => panel.evaluate((n) => getComputedStyle(n).backgroundColor);
   const solid = await paint();
   await wait(15); await start(); await pass(66000);
-  // Compare at the same distance, whichever row each drew.
-  const box = (id) => panel.locator(`[data-id=${id}]`).evaluate(n => n.getBoundingClientRect().width / (n.classList.contains('back-row') ? 0.78 : 1));
-  assert(await box('Ollie') < await box('Uno') * 0.65, 'Ollie is a cat beside a dog');
+  // Compare Ollie to a dog at the same distance, whichever row he drew.
+  const cat = panel.locator('.noise-buddy[data-id=Ollie]');
+  const row = await cat.evaluate(n => n.classList.contains('back-row') ? '.back-row' : ':not(.back-row)');
+  const dog = panel.locator('.noise-buddy:not([data-id=Ollie])' + row).first();
+  assert((await cat.boundingBox()).width < (await dog.boundingBox()).width * 0.65, 'Ollie is a cat beside a dog');
   const hide = panel.getByRole('button', { name: 'Hide background', exact: true });
   await hide.click();
   assert.equal(await hide.getAttribute('aria-pressed'), 'true');

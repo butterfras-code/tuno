@@ -151,12 +151,15 @@ try {
   if (!community)
     await scenario('dismiss', async (p) => {
       const pet = button(p, 'Uno'), dismiss = button(p, 'Dismiss Uno');
-      // The first touch falls exactly where the X will appear.
+      // Find the X beside the drawing, then tap there with the handles hidden.
+      await pet.hover();
       const r = await pet.boundingBox();
-      await p.touchscreen.tap(r.x + r.width - 10, r.y + 10);
-      assert.equal(await pet.locator('.uno').getAttribute('data-pose'), 'catch');
       const x = await dismiss.boundingBox();
       assert(x.width >= 44 && x.height >= 44);
+      assert(x.x + x.width / 2 < r.x + r.width * 0.9, 'the X hugs the drawing');
+      await p.mouse.move(4, 4);
+      await p.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2);
+      assert.equal(await pet.locator('.uno').getAttribute('data-pose'), 'catch');
       await dismiss.tap();
       assert.equal(await pet.count(), 0);
       await click(p, 'Board menu');

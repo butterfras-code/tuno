@@ -9,6 +9,18 @@
   min-height: 0;
   overflow: hidden;
 }
+/* A single patch of ground under the group. The bare meter already has the yard. */
+.widget-body:not(.bare) > .noise-stage:not(.toasting):has(.noise-buddy)::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--floor) - var(--side) * 0.09);
+  width: min(100%, var(--side) * 3.8);
+  height: calc(var(--side) * 0.4);
+  border-radius: 34% / 50%;
+  background: color-mix(in srgb, var(--color-accent) 11%, transparent);
+}
 .noise-stop {
   cursor: pointer;
 }
@@ -19,8 +31,28 @@
   position: absolute;
   bottom: 0;
   aspect-ratio: 1;
-  filter: drop-shadow(0 4px 3px #170e0b30);
+  --underfoot: 6%;
+  transform: translateY(var(--underfoot));
   z-index: 1;
+}
+[data-theme='classic'] .noise-buddy {
+  --underfoot: 14%;
+}
+/* Ollie's sleeping portrait has more white space under him than his sitting pose. */
+.noise-buddy[data-id='Ollie'] .uno > img {
+  translate: 0 20%;
+}
+.noise-buddy::before {
+  content: '';
+  position: absolute;
+  bottom: var(--underfoot);
+  left: 12%;
+  width: 76%;
+  height: 10%;
+  translate: 0 35%;
+  background: #25190d42;
+  border-radius: 50%;
+  filter: blur(calc(var(--side) * 0.014));
 }
 .noise-buddy.back-row {
   z-index: 0;
