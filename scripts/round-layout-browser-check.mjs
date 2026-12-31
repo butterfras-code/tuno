@@ -105,6 +105,11 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
   await page.waitForTimeout(250);
   const after = await places();
   if (before !== after) problems.push(`${where}: moved, ${before} -> ${after}`);
+  // The keys may or may not be right, and a right answer makes the score longer. Measure that one every time.
+  await page.locator('.practice-play .counts > span').evaluate(node => { node.textContent = '1 correct / 1 attempts · Accuracy 100% · Streak 1 (best 1)'; });
+  await page.waitForTimeout(100);
+  const scored = await places();
+  if (after !== scored) problems.push(`${where}: moved with a longer score, ${after} -> ${scored}`);
   for (const problem of await page.evaluate(() => {
     const shown = [...document.querySelectorAll('#home button, #home select, #home summary, .staff-panel')]
       .filter(node => node.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && node.getClientRects().length);
