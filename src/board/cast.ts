@@ -229,7 +229,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
         // Keep the full target inside the width of the board, clear of the resize handle.
         const wide = isPair(id) || id === 'Daisy' || id === 'Ollie';
-        const right = r.w < 90 ? r.w - 4 : Math.max(r.w * (wide ? 0.92 : 0.83), 84);
+        // Leave the middle 40% of the drawing free for a rub, even on a small head.
+        const right = r.w < 90 ? r.w - 4 : Math.max(r.w * (wide ? 0.92 : 0.83), r.w * 0.7 + 24);
         dismiss.style.left = Math.min(W - 44, r.x + right - 22) + 'px';
         dismiss.style.top = clamp(r.y + (r.w < 90 ? 4 : r.w * crown) - 22, -6, bottom - 44) + 'px';
         dismiss.classList.toggle('small', r.w < 90);
