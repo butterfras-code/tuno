@@ -173,8 +173,24 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         clearTimeout(timeout);
         timeout = window.setTimeout(() => group.classList.remove('reveal'), 3200);
       }
+      // Take the top of the visible head when the handles appear. Keep the button still
+      // while the buddy looks up, catches a treat or turns to follow a hand.
+      let crown = 0.12;
+      function frameDismiss() {
+        const r = spots.get(id);
+        if (!r || board.locked || held || group.classList.contains('reveal')) return;
+        const box = b.getBoundingClientRect(), head = pet.head?.getBoundingClientRect();
+        crown = isPair(id) ? 0.21
+          : head?.height && box.height ? clamp((head.top - box.top) / box.height, 0.04, 0.46)
+          : pet.node.dataset.pose === 'sleep' ? 0.28 : 0.12;
+        position(r);
+      }
       // Hybrid screens can report no hover even when a mouse is attached.
-      group.onpointerenter = e => group.classList.toggle('pointing', e.pointerType === 'mouse');
+      group.onpointerenter = e => {
+        frameDismiss();
+        group.classList.toggle('pointing', e.pointerType === 'mouse');
+      };
+      b.onfocus = frameDismiss;
       group.onpointerleave = () => group.classList.remove('pointing');
       b.append(pet.node);
       group.append(b, move, resize, dismiss);
@@ -212,9 +228,10 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
         // Keep the full target inside the width of the board, clear of the resize handle.
-        const corner = r.w < 90 ? 18 : 12;
-        dismiss.style.left = Math.min(W - 44, r.x + r.w + corner - 44) + 'px';
-        dismiss.style.top = clamp(r.y - corner, -6, bottom - 44) + 'px';
+        const wide = isPair(id) || id === 'Daisy' || id === 'Ollie';
+        const right = r.w < 90 ? r.w - 4 : Math.max(r.w * (wide ? 0.92 : 0.83), 84);
+        dismiss.style.left = Math.min(W - 44, r.x + right - 22) + 'px';
+        dismiss.style.top = clamp(r.y + (r.w < 90 ? 4 : r.w * crown) - 22, -6, bottom - 44) + 'px';
         dismiss.classList.toggle('small', r.w < 90);
         Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
       }

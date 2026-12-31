@@ -46,7 +46,7 @@
 .visitor .pet-dismiss { cursor: pointer; touch-action: manipulation; }
 /* Keep the ink in the corner even when the full target has to move in over a small buddy. */
 .visitor .pet-dismiss.small { border-radius: 0 8px 0 100%; }
-.visitor .pet-dismiss.small svg { translate: 9px -9px; }
+.visitor .pet-dismiss.small svg { translate: 11px -12px; }
 .visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
   opacity: 1;
   pointer-events: auto;
