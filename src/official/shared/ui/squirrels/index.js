@@ -182,3 +182,13 @@ function draw(o, { pose, box }) {
         .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" data-drawing="squirrels/${o.family}/${o.who}/${o.crop}${huddle ? '/huddle' : ''}${jump ? '/bump' : ''}${o.working ? '/' + o.working : ''}${o.construction ? '/construction' : ''}${o.ink ? '/ink' : ''}">${shadow}${props}${who.map((w) => actor(w, pose[w], o)).join('')}</svg>`;
 }
+
+/** A still for the episode covers. Allow room around the portrait for tilted tails and paws. */
+export function coverPortrait(who, options, expression) {
+  const o = { ...defaults, ...options, who, crop: 'portrait' };
+  const { pose, box } = stage(o);
+  const [x, y, size] = box.split(' ').map(Number);
+  const actor = pose[who];
+  const portrait = { ...actor, face: { ...actor.face, ...expression } };
+  return draw(o, { pose: { ...pose, [who]: portrait }, box: [x - size / 2, y - size / 2, size * 2, size * 2].join(' ') });
+}

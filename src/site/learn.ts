@@ -32,7 +32,11 @@ function card(entry: Entry, kind: keyof typeof kinds, address: () => string, cha
   node.addEventListener('click', () => history.replaceState(history.state, '', '#' + entry.id));
   // Pictures of the app belong to the official edition. A plain tile does the same job.
   if (community) picture.append(icon(kind));
-  else picture.append(Object.assign(el('img'), { src: `/watch/thumbnails/${entry.id}.webp`, alt: '', width: 400, height: 250, loading: leading ? 'eager' : 'lazy' }));
+  else {
+    const cover = entry.id + '.cover.webp';
+    const file = LESSON_COVERS.includes(cover) ? cover : entry.id + '.webp';
+    picture.append(Object.assign(el('img'), { src: '/watch/thumbnails/' + file, alt: '', width: 400, height: 250, loading: leading ? 'eager' : 'lazy' }));
+  }
   label.append(icon(kind), kinds[kind].label);
   const words = el('span', 'lesson-words');
   words.append(label, el(leading ? 'h2' : 'h3', 'lesson-title', entry.title), el('p', '', entry.about), el('small', '', entry.where));

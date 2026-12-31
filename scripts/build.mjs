@@ -186,7 +186,7 @@ async function buildApp(app) {
           releases[app.id] = { edition: community ? 'community' : 'official', version: packageInfo.version, build: version, revision, dirty, checksums, hostedDirectory: app.directory };
           metadata[app.id] = result.metafile;
           await writeFile(path.join(root, 'dist/release.json'), JSON.stringify({ ...releases.tuno, chromaticTug: tugOpen, apps: releases, fonts: { path: fonts.path, sha256: fonts.sha256 } }, null, 2));
-          if (dev) await buildSuite(true, sourceUrl, tugOpen);
+          if (dev) await buildSuite(true, sourceUrl, tugOpen, thumbnails);
           if (dev) await writeFile(path.join(root, 'dist/build-meta.json'), JSON.stringify({ ...metadata.tuno, apps: metadata }, null, 2));
         });
       },
@@ -298,7 +298,7 @@ if (dev) {
   sourceInputs.add('src/labs/mic/index.html');
   for (const file of Object.keys(result.metafile.inputs)) sourceInputs.add(file);
 }
-const launcher = await buildSuite(dev, sourceUrl, tugOpen);
+const launcher = await buildSuite(dev, sourceUrl, tugOpen, thumbnails);
 if (!dev) await writeFile(path.join(root, 'dist/build-meta.json'), JSON.stringify({ ...metadata.tuno, apps: metadata, launcher }, null, 2));
 if (community && !dev) {
   const worker = await esbuild.build({ entryPoints: ['classroom/worker.js'], bundle: true,

@@ -3,6 +3,7 @@ declare module '*.svg' { const url: string; export default url; }
 declare const FONT_LICENSES: string;
 
 /** Set by scripts/chromatic-tug-switch.mjs. Undefined in tests, which counts as closed. */
+declare const LESSON_COVERS: readonly string[];
 declare const CHROMATIC_TUG_OPEN: boolean | undefined;
 declare const HOSTED_OFFLINE_ENABLED: boolean;
 
