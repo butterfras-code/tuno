@@ -1582,7 +1582,9 @@ try {
         );
       }
       const [title, dog] = [await stage.locator('h2').boundingBox(), await act().boundingBox()];
-      assert(title.y + title.height <= dog.y + dog.height * 0.2 && dog.height > 40, id + ' title clear of the act');
+      // A shouted message stands beside its performance on a wide screen.
+      const beside = title.x + title.width <= dog.x + 1;
+      assert((beside || title.y + title.height <= dog.y + dog.height * 0.2) && dog.height > 40, id + ' title clear of the act');
     };
     // One press each, and every way out returns to the button that was pressed.
     for (const name of ['Celebrate', super_]) {

@@ -137,7 +137,7 @@ const checks = {
   'big-dream': () => ({
     async roar(page) {
       assert.equal(await page.locator('.celebration [data-drawing="ollie/daydream"]').count(), 1, 'It is his turn');
-      assert.equal(await page.locator('.celebration h2').isVisible(), false, 'The message waits for him');
+      assert.ok(await page.locator('.celebration h2').isVisible(), 'The message comes with the roar');
     },
     async message(page) { assert.ok(await page.locator('.celebration h2').isVisible()); },
     async finished(page) { assert.equal(await page.locator('.celebration').count(), 0); },
