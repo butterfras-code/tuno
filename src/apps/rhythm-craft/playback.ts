@@ -120,11 +120,11 @@ export function soundPadPress(context: BaseAudioContext, sound: ToneSound) {
 
 /** Play a take back in one neutral tone, over the beat it was played to. Nothing is moved onto the beat. */
 export function scheduleTakePlayback(context: BaseAudioContext, take: TakePlayback, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound, start: number): Scheduled {
-  const voices: OscillatorNode[] = [], output = mixedOutput(context), clicks = activityClickSettings();
+  const voices: AudioScheduledSourceNode[] = [], output = mixedOutput(context), clicks = activityClickSettings();
   const lead = Math.max(0, ...take.presses.map(press => -press.down)), origin = start + lead;
   const timeline = createTimeline(origin);
   while (timeline.time < origin + take.duration - 0.000001) {
-    voices.push(scheduleClick(context, timeline.next({ tempo: bpm, beats: meter === '6/8' ? 2 : Number(meter[0]), subdivision: 1 }), clicks, output).oscillator);
+    voices.push(scheduleClick(context, timeline.next({ tempo: bpm, beats: meter === '6/8' ? 2 : Number(meter[0]), subdivision: 1 }), clicks, output).source);
   }
   let end = origin + take.duration;
   take.presses.forEach((press, i) => {
@@ -138,7 +138,7 @@ export function scheduleTakePlayback(context: BaseAudioContext, take: TakePlayba
 }
 
 export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackPlan, meter: CraftPuzzle['meter'], bpm: number, sound: ToneSound, start: number) {
-  const voices: OscillatorNode[] = [];
+  const voices: AudioScheduledSourceNode[] = [];
   const seconds = (value: Fraction) => playbackSeconds(value, meter, bpm);
   // Keep the beat audible through rests and unfinished response slots, using
   // the same grouped pulse and audio clock as the rhythm (two beats in 6/8).
@@ -149,7 +149,7 @@ export function scheduleCraftPlayback(context: BaseAudioContext, plan: PlaybackP
   const clickSettings = activityClickSettings();
   while (timeline.time < start + duration - 0.000001) {
     const pulse = timeline.next({ tempo: bpm, beats, subdivision: 1 });
-    voices.push(scheduleClick(context, pulse, clickSettings, output).oscillator);
+    voices.push(scheduleClick(context, pulse, clickSettings, output).source);
   }
   for (const attack of plan.attacks) {
     const gain = context.createGain();

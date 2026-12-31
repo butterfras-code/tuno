@@ -102,8 +102,9 @@ window.renderClicks = async (sampleRate, sound, volume = DEFAULT_CLICK_VOLUME) =
   const data = rendered.getChannelData(0);
   const onsets = [];
   let last = -sampleRate;
+  // Beats are 167 ms apart, and one sound can last 60 ms.
   for (let i = 0; i < data.length; i++) {
-    if (Math.abs(data[i]) > 0.005 && i - last > sampleRate * 0.05) { onsets.push(i / sampleRate); last = i; }
+    if (Math.abs(data[i]) > 0.005 && i - last > sampleRate * 0.08) { onsets.push(i / sampleRate); last = i; }
   }
   const rms = [0, 3, 1].map(i => {
     const start = Math.round((0.1 + i / 6) * sampleRate);
@@ -200,7 +201,8 @@ try {
       assert.equal(result.onsets.length, 12);
       result.onsets.forEach((time, index) => assert.ok(Math.abs(time - (0.1 + index / 6)) < 0.001));
       const mixedPeak = await page.evaluate(([rate, sound]) => window.renderMixedPeak(rate, sound), [sampleRate, sound]);
-      assert.ok(mixedPeak > 0.98 && mixedPeak < 1, `${sound}: full-volume clicks and tone do not clip (${mixedPeak})`);
+      // A struck sound peaks for an instant, which may fall where the tone pulls the other way.
+      assert.ok(mixedPeak > 0.9 && mixedPeak < 1, `${sound}: full-volume clicks and tone do not clip (${mixedPeak})`);
       const silent = await page.evaluate(([rate, sound]) => window.renderClicks(rate, sound, 0), [sampleRate, sound]);
       assert.equal(silent.peak, 0);
       assert.deepEqual(silent.onsets, []);
