@@ -31,6 +31,9 @@ async function writeLauncher(dev, sourceUrl) {
   const hub = launcher.replace('<main>', '<main data-page="resources">')
     .replace(/<title>.*?<\/title>/, `<title>Teacher Resources — ${labels.tuno}</title>`);
   await writeFile(new URL('resources/index.html', out), hub);
+  await mkdir(new URL('learn/', out), { recursive: true });
+  await writeFile(new URL('learn/index.html', out), launcher.replace('<main>', '<main data-page="learn">')
+    .replace(/<title>.*?<\/title>/, `<title>${labels.tutorials} — ${labels.tuno}</title>`));
   if (!community) {
     const licenses = ['pdf-lib/LICENSE.md', '@pdf-lib/standard-fonts/LICENSE.md', '@pdf-lib/upng/LICENSE',
       'pako/LICENSE', 'tslib/LICENSE.txt', 'tslib/CopyrightNotice.txt'];

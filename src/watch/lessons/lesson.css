@@ -1,0 +1,102 @@
+@import '../../tokens.css';
+@import '../../shared/ui/fonts.css';
+@import '../../shared/ui/controls.css';
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  font: 600 1rem/1.35 var(--font-body);
+}
+[hidden] { display: none !important; }
+h1, p { margin: 0; }
+button { cursor: pointer; }
+a.ui-control { display: inline-grid; place-items: center; text-decoration: none; }
+
+/* The app ends where the lower third begins, so its words never lie over anything the learner needs. */
+#stage { position: relative; flex: 1; min-height: 0; }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; }
+iframe.ready { opacity: 1; }
+#interlude { z-index: 1; background: var(--color-surface); }
+.introduced #third { display: none; }
+#skip {
+  position: fixed;
+  z-index: 2;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  background: var(--color-surface);
+  box-shadow: var(--lift);
+}
+
+#third {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 20px;
+  min-height: 84px;
+  box-sizing: border-box;
+  padding: 12px max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: var(--color-surface);
+  border-top: 5px solid #ffce55;
+  box-shadow: 0 -8px 26px var(--color-shadow);
+}
+#place { grid-column: 1; display: flex; align-items: baseline; gap: 12px; padding-right: 48px; }
+#title { font: 800 1rem/1.3 var(--font-heading); color: var(--color-muted); }
+#count { font: 800 .9rem/1.3 var(--font-heading); color: var(--color-muted); white-space: nowrap; }
+#words { grid-column: 1; min-height: 1.2em; font: 900 clamp(1.3rem, 2.1vw, 2.1rem)/1.2 var(--font-heading); text-wrap: balance; }
+#actions { grid-area: 1 / 2 / 3; display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; padding-right: 56px; }
+#exit {
+  position: absolute;
+  top: 50%;
+  right: max(14px, env(safe-area-inset-right));
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  color: var(--color-ink);
+}
+#exit svg { width: 24px; height: 24px; }
+#exit:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+@media (hover: hover) { #exit:hover { background: var(--color-tint); } }
+[data-phase=learned] #third { border-top-color: var(--color-teal); }
+/* The button beside the words goes to the same place. */
+[data-phase=learned] #exit, [data-phase=failed] #exit { display: none; }
+[data-phase=learned] #actions, [data-phase=failed] #actions { padding-right: 0; }
+[data-phase=failed] { justify-content: end; }
+
+@media (max-width: 700px) {
+  #third { gap: 4px 12px; padding: 8px 14px max(12px, env(safe-area-inset-bottom)); min-height: 108px; align-content: start; }
+  #place { grid-column: 1 / -1; min-height: 34px; align-items: center; }
+  #title, #count { font-size: .85rem; }
+  #words { font-size: 1.25rem; }
+  #exit { top: 2px; right: 6px; translate: none; }
+  #actions { grid-area: 2 / 2; padding: 0; }
+  :is([data-phase=learned], [data-phase=failed]) :is(#words, #actions) { grid-column: 1 / -1; }
+  :is([data-phase=learned], [data-phase=failed]) #actions { grid-row: 3; justify-content: start; gap: 8px; }
+  :is([data-phase=learned], [data-phase=failed]) #actions > * { padding-inline: 10px; font-size: 15px; }
+  :is([data-phase=learned], [data-phase=failed]) #place { min-height: 0; }
+}
+/* A phone on its side has one row for the lesson. */
+@media (max-height: 480px) and (min-width: 701px) {
+  #third { min-height: 58px; padding-block: 4px max(5px, env(safe-area-inset-bottom)); border-top-width: 3px; }
+  #title { display: none; }
+  #words { font-size: 1.15rem; }
+  #place:has(#count:empty) { display: none; }
+  #count { font-size: .8rem; line-height: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  iframe { transition: opacity .25s; }
+  #interlude { transition: opacity .25s; }
+  #interlude.leaving { opacity: 0; }
+  @starting-style { #interlude { opacity: 0; } }
+}

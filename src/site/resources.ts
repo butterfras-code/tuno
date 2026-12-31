@@ -1,5 +1,5 @@
 import { community, names } from '../shared/brand/names.ts';
-import { displayArt, displayLink } from '../shared/ui/display-link.ts';
+import { displayArt, displayLink, tutorialArt } from '../shared/ui/display-link.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { resourceArt } from '../official/site/scenes.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
@@ -50,6 +50,14 @@ const destinations = [
     description: `Color ${names.character} and his friends in musical adventures.` } as const]),
 ] as const;
 
+function tutorialsLink(compact: boolean) {
+  // Each page says where it was, so the library can lead back there.
+  const card = link(compact ? '/learn/?from=home' : '/learn/?from=resources', '', compact ? 'resource-shortcut' : 'launcher-card tutorials');
+  card.append(tutorialArt(), el(compact ? 'span' : 'h2', '', names.tutorials));
+  if (!compact) card.append(el('p', '', names.tutorialsLine));
+  return card;
+}
+
 function destinationLinks(compact: boolean) {
   const nav = el('nav', compact ? 'resource-shortcuts' : 'launcher-cards resource-grid');
   nav.ariaLabel = 'Teaching tools and printables';
@@ -62,6 +70,7 @@ function destinationLinks(compact: boolean) {
       el('p', '', 'Put a tuner, metronome, timers and announcements on one screen. No class code needed.'));
     nav.append(display);
   }
+  nav.append(tutorialsLink(compact));
   for (const { badge, title, description, href } of destinations) {
     const card = link(href, '', compact ? 'resource-shortcut' : 'launcher-card');
     card.append(createArcadeArtwork(badge), el(compact ? 'span' : 'h2', '', title));
@@ -86,7 +95,7 @@ export function resourceCard() {
 export function mountHub(main: HTMLElement) {
   const hero = el('header', 'launcher-brand resource-hero');
   hero.append(illustration(), el('h1', '', 'Teacher Resources'),
-    el('p', '', 'A classroom display and printable activities.'));
+    el('p', '', 'A classroom display, tutorials and printable activities.'));
   main.append(hero, destinationLinks(false), createAppFooter());
   mountLandscape(hero);
 }

@@ -1,5 +1,5 @@
 import { stories } from '../official/watch/stories.ts';
-import { names } from '../shared/brand/names.ts';
+import { community, names } from '../shared/brand/names.ts';
 import { areas, type Area } from './areas.ts';
 
 export { areas, type Area };
@@ -105,7 +105,8 @@ export const catalog: readonly Journey[] = [
     thumbnail: 'first-answer', viewports: ['chromebook', 'phone', 'phone-landscape'],
   },
   {
-    id: 'yard-guard', area: 'notes', title: names.guard, about: 'Every note you read feeds the pack. Hold the squirrels off together.',
+    id: 'yard-guard', area: 'notes', title: names.guard,
+    about: community ? 'Every note you read brings help. Hold on together.' : 'Every note you read feeds the pack. Hold the squirrels off together.',
     experience: 'play', energy: 'exciting',
     opens: 'game=yard-guard', underWay: true, sound: true, patience: 60_000,
     variants: [{ id: 'one-dog-left', seed: 4, settings: { method: 'Note names', from: '1:30' } }],
@@ -136,7 +137,8 @@ export const catalog: readonly Journey[] = [
     thumbnail: 'farthest', viewports: ['chromebook', 'phone', 'phone-landscape'],
   },
   {
-    id: 'tuner-trail', area: 'tune', title: 'Walk the dog', about: 'Hold a note steady and the tracks run straight down the sidewalk.',
+    id: 'tuner-trail', area: 'tune', title: community ? 'Walk a steady note' : 'Walk the dog',
+    about: community ? 'Hold a note steady and the trail runs straight.' : 'Hold a note steady and the tracks run straight down the sidewalk.',
     experience: 'practice', energy: 'calm',
     musician: true, sound: true, beat: true, patience: 45_000,
     variants: [{ id: 'two-notes', seed: 10, settings: { first: '466.16', second: '349.23' } }],

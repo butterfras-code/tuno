@@ -115,3 +115,20 @@
   .watch-finger::after { top: 64% }
   .watch-finger.watch-side::after { left: 64% }
 }
+
+/* A lesson. Its page has the way out, and links in here go nowhere, so the app's own header and footer make room. */
+[data-lesson] :is(.app-header, .suite-footer, .notes-fullscreen) { display: none !important }
+html body [data-lesson-here] {
+  outline: 4px solid #1966cf !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 11px #ffce55 !important;
+}
+/* The words right beside the menus stay readable, also with the keyboard on one of them. */
+html body .tug-subject[data-lesson-here] { border-radius: 14px; outline: 3px solid #1966cf !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px #fff, 0 0 0 7px #ffce55 !important; animation: none }
+html body .tug-subject[data-lesson-here] select:focus-visible { outline: 3px solid currentColor !important; outline-offset: -3px !important; box-shadow: none !important }
+/* The score's own line sits right above the staff. */
+html body .staff-panel[data-lesson-here] { outline-offset: -4px !important; box-shadow: none !important; animation: none }
+@media (prefers-reduced-motion: no-preference) {
+  html body [data-lesson-here]:not(.staff-panel) { animation: lesson-here 1.1s ease-in-out 3 alternate }
+  @keyframes lesson-here { from { outline-offset: 3px } to { box-shadow: 0 0 0 3px #fff, 0 0 0 15px #ffce55 } }
+}

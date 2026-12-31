@@ -4,6 +4,7 @@ import { seedChance } from '../journeys/stage.ts';
 import type { FromFrame, ToFrame } from '../messages.ts';
 import { stoppableClock } from './clock.ts';
 import { isolate } from './isolate.ts';
+import { teach } from './lesson.ts';
 import { musician } from './musician.ts';
 import { SilentClock, speakers } from './sound.ts';
 import { watchStage } from './stage.ts';
@@ -68,5 +69,8 @@ async function play() {
   document.querySelector('#watch-cursor')?.remove();
 }
 
-if (self !== parent) void play().then(() => say({ watch: 'done' }),
+// The apps have a `lesson` of their own, which is a class activity that a teacher prepares.
+const lesson = new URLSearchParams(location.search).get('learn');
+if (self !== parent && lesson !== null) teach(lesson);
+else if (self !== parent) void play().then(() => say({ watch: 'done' }),
   error => say({ watch: 'failed', reason: String(error instanceof Error ? error.message : error), steps: steps.slice(-8) }));

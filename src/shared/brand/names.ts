@@ -8,6 +8,7 @@ export const officialNames = {
   guard: 'Yard Guard', craft: 'Rhythm Craft', explorer: 'Fingering Explorer',
   timeStarter: 'Time with the Buddies', yardView: 'Yard view', yardCast: 'Who’s in the yard',
   classic: 'tUno Classic', sunny: 'Sunny Yard', under: 'Under the Shed', wonderland: 'Uno’s Christmas Blanket',
+  tutorials: 'Down With Dogs', tutorialsLine: 'Let the squirrels teach you how to tUno',
 };
 export const communityNames: typeof officialNames = {
   board: 'Studio Board', tuno: 'Studio', tunotes: 'Notes', rhythm: 'Rhythm', metronome: 'Tempo',
@@ -16,6 +17,7 @@ export const communityNames: typeof officialNames = {
   guard: 'Note Defense', craft: 'Beat Builder', explorer: 'Fingering Explorer',
   timeStarter: 'Time with Pip', yardView: 'Clock view', yardCast: 'Characters',
   classic: 'Classic', sunny: 'Light', under: 'Dark', wonderland: 'Winter',
+  tutorials: 'Lessons', tutorialsLine: 'Learn by watching and by doing',
 };
 export const names = community ? communityNames : officialNames;
 

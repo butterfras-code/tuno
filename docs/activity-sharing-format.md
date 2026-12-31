@@ -56,6 +56,8 @@ tUno captures the focused tool and companion musical settings, including manual 
 
 tuNotes captures a resolved source definition, the exact pitch-label pool, and the approved expansion pools for each range. Loading verifies the current normalizer and adaptive envelope preserve those meanings. Matching built-ins resolve to the catalog instance so property ordering in the transport cannot disable adaptive expansion. A changed definition fails explicitly. Custom names and local custom IDs are replaced with a generated range name and temporary identity. Note order remains random.
 
+`sentence` beside `activity` names the way to answer in Chromatic Tug, such as `sentence=names`, and opens Practice on the setup sentence instead of a summary. [Lessons](watch.md#lessons) use it for **Keep practicing**. It is optional, stays outside the payload and is ignored when unknown.
+
 Practice includes pacing and intro behavior. Challenge includes full timed/target rules. Multiplayer includes ordered generic slots, their ranges, round rules, and format. The current multiplayer UI has one round-wide adaptation and accidental-display choice; incoming per-slot values must agree. Loaded multiplayer links bypass the redundant style chooser when starting their configured round.
 
 tuNotes preserves the recipient's selected local profile. Ordinary writes retain saved configuration and profile preferences while allowing local built-in progress to persist. Imported custom definitions and their learning/results remain session-local until explicitly adopted; they are excluded from durable backups written automatically. Saving a custom preset or explicitly selecting a profile default uses the existing save flow. Classroom display remains a device preference.

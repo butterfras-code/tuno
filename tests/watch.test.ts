@@ -61,8 +61,10 @@ test('every journey is complete and can be told apart', () => {
 });
 
 test('an address survives a round trip and anything unknown finds the nearest thing that works', () => {
-  for (const mode of modes) for (const journey of [undefined, ...playlist(mode)]) for (const variant of [undefined, ...journey?.variants.slice(1) ?? []]) {
-    const address = { mode, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase', speed: variant ? 1.5 as const : 1 as const };
+  // The library always plays one that somebody chose.
+  for (const mode of modes) for (const journey of [...mode === 'library' ? [] : [undefined], ...playlist(mode)]) for (const variant of [undefined, ...journey?.variants.slice(1) ?? []]) {
+    const address = { mode, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase', speed: variant ? 1.5 as const : 1 as const,
+      ...(mode === 'library' ? { visit: { from: 'arcade' as const, cutscenes: false } } : {}) };
     // A journey with no mode is one to explore, so the Tour names only itself.
     if (mode === 'tour' && journey) assert.equal(readAddress(writeAddress(address)).journey, journey);
     else assert.deepEqual(readAddress(writeAddress(address)), address);

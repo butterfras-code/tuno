@@ -3,6 +3,8 @@ import { createAreaNavigation } from './area-navigation.ts';
 import { button, el } from './components.ts';
 import { onUnmount } from './unmount.ts';
 import { displayLink } from './display-link.ts';
+import { backLink } from './go-back.ts';
+import { tutorialReturn } from '../../watch/library.ts';
 import './shell.css';
 
 function link(label: string, href: string) {
@@ -69,10 +71,12 @@ export function shellBar(title: string | HTMLElement, actions: HTMLElement, role
     home.classList.add('shell-home');
     home.ariaLabel = names.tuno + ' home';
     left.append(home);
-    if (game || resource) {
-      const back = link('', game ? '/arcade/' : '/resources/');
+    // A tutorial opened this app, so Back is the tutorial. The library itself has its own way back, and a frame in Watch has none.
+    const tutorial = self === parent && location.pathname !== '/learn/' ? tutorialReturn(document.referrer, location.origin) : undefined;
+    if (tutorial || game || resource) {
+      const back = backLink(link('', tutorial ?? (game ? '/arcade/' : '/resources/')));
       back.classList.add('shell-back');
-      back.ariaLabel = back.title = 'Back to ' + (game ? names.arcade : 'Teacher Resources');
+      back.ariaLabel = back.title = 'Back to ' + (tutorial ? names.tutorials : game ? names.arcade : 'Teacher Resources');
       left.append(back);
     }
   }

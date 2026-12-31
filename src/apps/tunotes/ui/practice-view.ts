@@ -5,6 +5,7 @@ import { notePlayer } from './note-player.ts';
 import { autoControls } from './auto-controls.ts';
 import { createThemeControl } from '../../../shared/theme/control.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
+import { lessonHost } from '../../../shared/lesson.ts';
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
 import { AutoEveryClock } from './auto-every-clock.ts';
 import { slideWarmUp } from './slide-warm-up.ts';
@@ -27,7 +28,7 @@ import type { NextRound } from '../engine/next-round.ts';
 import { RoundTally } from '../engine/round-outro.ts';
 import type { roundOutro } from './round-outro.ts';
 import { resultInvitation } from './result-invitation.ts';
-import { inputInstruments, instrumentAvailability } from '../domain/input.ts';
+import { encodeInput, inputInstruments, instrumentAvailability } from '../domain/input.ts';
 import { warmUpLesson } from '../engine/fingering-warm-up.ts';
 import { askInstrument, fingeringWarmUp } from './fingering-warm-up.ts';
 import { markWarmUpSeen, warmUpUnneeded } from '../persistence/fingering-warm-up.ts';
@@ -56,7 +57,7 @@ import { renderStaff } from './staff.ts';
 function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
-export function practiceView(store: NotesStore, shared = false, namesOnly = false, openPractice?: () => void) {
+export function practiceView(store: NotesStore, shared = false, namesOnly = false, openPractice?: () => void, sentence = false) {
   const classroom = shared ? activeRoom() : undefined;
   const classRound = classroom?.state?.round;
   const mode = classroom?.state?.classMode;
@@ -182,7 +183,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') { pause.click(); if (!(session instanceof Challenge)) answers.focus(); }
       };
     },
-    fingering: !namesOnly, allowMic: !namesOnly, shared,
+    fingering: !namesOnly, allowMic: !namesOnly && !lessonHost(), shared,
     onMethodChange: () => {
       player.stop();
       resetGestures();
@@ -766,7 +767,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   const practiceLabel = () => continuing() && !tug?.changed() ? 'Continue' : 'Start Practice';
   // Where Tug is open is decided in scripts/chromatic-tug-switch.mjs.
-  if (CHROMATIC_TUG_OPEN && personal && !namesOnly) {
+  if (CHROMATIC_TUG_OPEN && (personal || sentence && !activeRoom()) && !namesOnly) {
     void tugParts().then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
@@ -782,7 +783,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       setup.classList.add('tug-layout');
       syncTry();
     }, () => {});
-    void tugParts().then(({roundOutro}) => {
+    if (personal) void tugParts().then(({roundOutro}) => {
       if (disposed) return;
       outro = roundOutro({ retry: () => void start(), practice: next => void playNext(next), done: showSetup, change: () => { showSetup(); tug?.focus(); } });
       node.append(outro.node);
@@ -1042,6 +1043,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.system} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
     },
     applyInput: answers.applyInput,
+    answerMethod: () => {
+      const input = answers.getInputState();
+      return encodeInput(input.mode, input.selectedInstrument.value, answers.solfege.system);
+    },
     loadActivity: (value: NotesActivity) => {
       if (value.solfege && !namesOnly) {
         answers.setMethod('solfege');

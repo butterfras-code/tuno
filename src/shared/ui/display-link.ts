@@ -1,9 +1,15 @@
 import artwork from '../../official/assets/character/show-tail.svg';
+import squirrel from '../../official/assets/character/squirrel-badge.svg';
 import { names } from '../brand/names.ts';
 import { el } from './components.ts';
 
 export function displayArt() {
   return Object.assign(el('img', 'display-art'), { src: artwork, alt: '', width: 48, height: 48 });
+}
+
+/** For every way into the tutorials. */
+export function tutorialArt() {
+  return Object.assign(el('img', 'tutorial-art'), { src: squirrel, alt: '', width: 48, height: 48 });
 }
 
 export function displayLink(style: string) {
