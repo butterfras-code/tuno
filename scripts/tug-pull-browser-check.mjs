@@ -62,8 +62,52 @@ async function pulls(browser, start, touch, mode, share) {
   }
   await context.close();
 }
+/** What else can happen while the rope is held: a second finger, a turned phone, and a warning over the row below. */
+async function interrupted() {
+  const browser = await chromium.launch(), context = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true });
+  const page = await context.newPage(), cdp = await context.newCDPSession(page);
+  page.setDefaultTimeout(20000);
+  page.on('pageerror', error => problems.push(error.message));
+  await page.goto(host.origin + '/notes/');
+  await notesMode(page, 'Challenge');
+  const tug = page.locator('.tug-inline:visible'), field = name => tug.getByLabel(name, { exact: true }), handle = tug.locator('.tug-handle');
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
+  const top = () => tug.locator('.tug-yard').evaluate(yard => Math.round(yard.getBoundingClientRect().top));
+  const loose = () => page.waitForFunction(() => !document.querySelector('[data-pulling]'));
+  const middle = async () => { await handle.scrollIntoViewIfNeeded(); const box = await handle.boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+  const lands = name => field(name).evaluate(node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); });
+  await field('Activity').selectOption('play'); await field('Part').selectOption('trumpet-bb'); await field('Answer method').selectOption('trumpet-bb');
+
+  let [x, y] = await middle();
+  const held = await top();
+  await touch('touchStart', [x, y, 1]); await touch('touchMove', [x + 60, y - 120, 1]); await touch('touchMove', [x + 110, y - 240, 1]);
+  await tug.locator('.tug-message:not([hidden])').waitFor();
+  await touch('touchStart', [x + 110, y - 240, 1], [20, 700, 2]); await touch('touchEnd', [20, 700, 2]);
+  await page.waitForTimeout(900);
+  assert.equal(await top(), held, 'Another finger does not let go of the rope');
+  await touch('touchEnd');
+  assert.ok(await page.locator('[data-pulling]').count(), 'Just let go');
+  assert.ok(await lands('Answer method'), 'The warning lets a press through to the setting it names');
+  await loose();
+  await tug.getByRole('button', { name: '↶ Undo', exact: true }).evaluate(button => button.click());
+
+  await notesMode(page, 'Practice');
+  await page.setViewportSize({ width: 844, height: 390 });
+  [x, y] = await middle();
+  await touch('touchStart', [x, y, 1]); await touch('touchMove', [x + 35, y, 1]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(200);
+  assert.ok(await page.locator('[data-pulling]').count(), 'Still pulling');
+  await page.evaluate(() => scrollTo(0, 0));
+  for (const name of ['Activity', 'Answer method', 'Range size']) assert.ok(await lands(name), `${name} is clear after the phone is turned`);
+  await touch('touchEnd'); await loose();
+  await browser.close();
+  console.log('chromium: a second finger, a turned phone and a warning leave the setup in order');
+}
+
 let messages = 0;
 try {
+  if (engine === 'chromium') await interrupted();
   // Together these cover every size at least twice.
   const jobs = [['a built-in name', false, 'Practice', 0], ['a built-in name', false, 'Practice', 1], ['a built-in name', false, 'Challenge', 2], ['a built-in name', true, 'Practice', 0],
     ['long name', false, 'Practice', 1], ['long name', true, 'Challenge', 2], ['message', false, 'Challenge', 0], ['a built-in name', false, 'Multi Player', 1]]

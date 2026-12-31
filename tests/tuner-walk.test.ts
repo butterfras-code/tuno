@@ -102,3 +102,17 @@ test('a fresh start of the microphone puts the buddy back at the target', () => 
   assert.equal(stand(stance, 1, null)[0], 0);
   assert.equal(stand(stance, 1, null, { aim: -14 })[0], -14, 'wherever that is moved before the first note');
 });
+test('a note in tune is never shown sharp or flat, even in slow frames', () => {
+  for (const [aim, cents] of [[0, .1], [5, 5], [5, 6]] as const) for (const ms of [FRAME, 100, 500]) {
+    const stance = createStance();
+    stand(stance, 1000, 45, { aim }); stand(stance, 900, null, { aim });
+    assert.equal(stance.hear(ms, cents, aim, true, true), cents, `target ${aim}, ${ms.toFixed()} ms`);
+  }
+});
+test('a microphone restarted between two frames, or after a typed note, starts at the target', () => {
+  const stance = createStance();
+  stand(stance, 1000, 40); stand(stance, 500, null); stance.fresh();
+  assert.equal(stand(stance, 1, null)[0], 0, 'stopped and started within one frame');
+  assert.equal(stand(stance, 1, -37, { live: false })[0], -37, 'a typed note');
+  assert.equal(stand(stance, 1, null)[0], 0, 'then a silent microphone');
+});

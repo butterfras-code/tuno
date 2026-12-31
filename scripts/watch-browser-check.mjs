@@ -901,6 +901,10 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
     visit(page, '?journey=' + id).then(() => heard(page, id, milestone, 30_000))]);
   const frame = page.frames().at(-1);
   await app.bringToFront();
+  // A pointer that presses for real can nudge the page by a pixel first. Anything more is a difference.
+  const [here, there] = await Promise.all([app, frame].map(view => view.evaluate(() => scrollY)));
+  assert.ok(Math.abs(here - there) <= 2, `The pages are scrolled alike, not ${there} and ${here}`);
+  if (here !== there) await app.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), there);
   const real = await app.locator(selector).evaluateAll(drawn);
   const shown = await frame.locator(selector).evaluateAll(drawn);
   await reviewScreenshot(app, { path: `${evidence}/parity-${id}-${size}-${theme}-app.png` });

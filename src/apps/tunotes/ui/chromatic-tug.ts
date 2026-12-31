@@ -607,20 +607,40 @@ export function chromaticTug(
   let returning: ReturnType<typeof setTimeout> | undefined;
   // Whatever a pull says or offers above the rope, every row there keeps its height until the pull is over.
   const above = [top, who, phrase, notesRow, statsRow, prompt];
-  const pulling = () => {
-    clearTimeout(returning);
-    if ('pulling' in dialog.dataset) return;
+  const fingers = new Set<number>();
+  const loosen = () => { delete dialog.dataset.pulling; for (const node of above) node.style.height = ''; };
+  const keep = () => {
     for (const [node, height] of above.map(node => [node, node.getBoundingClientRect().height] as const)) if (height) node.style.height = height + 'px';
     dialog.dataset.pulling = '';
   };
-  const letGo = () => {
-    if (!('pulling' in dialog.dataset)) return;
+  const pulling = (event: PointerEvent) => {
     clearTimeout(returning);
-    returning = setTimeout(() => {
-      delete dialog.dataset.pulling;
-      for (const node of above) node.style.height = '';
-    }, 700);
+    // The first finger of a new touch means that none are left from the last one.
+    if (event.isPrimary) fingers.clear();
+    fingers.add(event.pointerId);
+    if (!('pulling' in dialog.dataset)) keep();
   };
+  // Only the fingers working here count. Another one may come and go elsewhere.
+  const letGo = (event: PointerEvent) => {
+    if (!fingers.delete(event.pointerId) || fingers.size) return;
+    clearTimeout(returning);
+    returning = setTimeout(loosen, 700);
+  };
+  // A button pressed elsewhere means that the pull is over, and what it opens needs its true height.
+  dialog.addEventListener('click', event => {
+    const target = event.target as Element;
+    if (fingers.size || !('pulling' in dialog.dataset) || yard.contains(target) || grid.node.contains(target) || !target.closest('button')) return;
+    clearTimeout(returning);
+    loosen();
+  });
+  // A turned phone lays these rows out again, so they are measured again.
+  let across = innerWidth;
+  const turned = () => {
+    if (innerWidth === across) return;
+    across = innerWidth;
+    if ('pulling' in dialog.dataset) { loosen(); keep(); }
+  };
+  window.addEventListener('resize', turned);
   for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling, true);
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, letGo);
   let wheelTarget: Target | undefined,
@@ -919,6 +939,7 @@ export function chromaticTug(
     offInput?.();
     clearTimeout(returning);
     for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, letGo);
+    window.removeEventListener('resize', turned);
     scene.stop();
     score.clear();
     observer.disconnect();

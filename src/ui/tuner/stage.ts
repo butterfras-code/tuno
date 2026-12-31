@@ -215,7 +215,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
   }
 
   function paint(result: { inTune: boolean; pose: Parameters<typeof dog.pose>[0]; progress: number }, live: boolean) {
-    const state = store.get(), reading = pitchReading(state), now = performance.now(), dt = Math.min(100, now - then);
+    const state = store.get(), reading = pitchReading(state), now = performance.now(), passed = now - then, dt = Math.min(100, passed);
     then = now;
     const tuned = result.inTune && reading !== null, name = reading ? noteName(reading.writtenNote) : '';
     const value = reading?.cents ?? null, off = value === null ? 0 : clamp(value - state.tunerTarget);
@@ -224,7 +224,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     dog.pose(live ? result.pose : 'sleep');
     if (!live) walk.clear();
     const sampled = live && walk.hear(dt, value, name, tuned, reduced.matches);
-    const stands = stance.hear(dt, value, state.tunerTarget, live, reduced.matches);
+    const stands = stance.hear(passed, value, state.tunerTarget, live, tuned, reduced.matches);
     if (!room || node.closest('[hidden]')) return;
     draw();
     const inDial = state.tunerView === 'dial';
@@ -305,7 +305,9 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
       reset.setAttribute('aria-label', `Reset the target. It is ${says}.`);
       if (!state.showUno) friend.hidden = true;
       // Missing evidence clears immediately, without waiting for the next paint.
-      if (!pitchReading(state)) write(state, null, false, ['listening', 'unreliable', 'no-signal'].includes(state.micStatus));
+      const live = ['listening', 'unreliable', 'no-signal'].includes(state.micStatus);
+      if (!pitchReading(state)) write(state, null, false, live);
+      if (!live) stance.fresh();
       animation.wake();
     },
     /** A panel's buddy was changed. */

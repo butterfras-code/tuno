@@ -1086,9 +1086,9 @@
 @media (max-width: 759px) and (min-height: 501px), (max-height: 500px) and (pointer: coarse) {
   html:has(#app .tug-layout) { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 }
-/* During a pull these rows are held at one height. A message that needs more lies over the row below. */
+/* During a pull these rows are held at one height. A message that needs more lies over the row below, and lets a press through. */
 .chromatic-tug[data-pulling] :is(.tug-top, .tug-who, .tug-phrase, .tug-notation, .tug-stats, .tug-hint) { box-sizing: border-box; }
-.chromatic-tug[data-pulling] .tug-message { position: relative; z-index: 3; background: var(--color-surface); }
+.chromatic-tug[data-pulling] .tug-message { position: relative; z-index: 3; background: var(--color-surface); pointer-events: none; }
 /* Save appears during a pull. Beside Start the name takes a line of its own, so the buttons always fit on theirs. */
 @media (max-width: 950px) and (min-width: 601px) {
   .tug-layout .tug-inline .tug-top strong { flex-basis: 100%; }

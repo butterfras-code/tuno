@@ -58,20 +58,25 @@ export type Walk = ReturnType<typeof createWalk>;
 /**
  * How sharp or flat the buddy stands, in cents. It hears every frame in either view, so the Trail always opens on the last
  * note. In silence they stay there. After a rest they walk over to the next note, and from then on they are the reading.
+ * A note in tune is never kept waiting, so they never look sharp or flat while the words say otherwise.
  */
 export function createStance() {
-  let at: number | null = null, goal: number | null = null, behind = 0, rest = GAP;
+  let at: number | null = null, goal: number | null = null, behind = 0, rest = GAP, was = false;
+  const fresh = () => { at = goal = null; rest = GAP; };
   return {
+    /** The microphone is off. It can be on again before the next frame. */
+    fresh,
     /** `aim` is the target, where a buddy stands before the first note. With `calm` they are always at the note already. */
-    hear(elapsed: number, cents: number | null, aim: number, live: boolean, calm = false) {
-      // Every start of the microphone is a fresh one.
-      if (!live) { at = goal = null; rest = GAP; }
+    hear(elapsed: number, cents: number | null, aim: number, live: boolean, tuned = false, calm = false) {
+      // Every start of the microphone is a fresh one, also after a typed note.
+      if (!live || !was) fresh();
+      was = live;
       const from = at ?? aim, begins = cents !== null && rest >= GAP;
       rest = cents === null ? rest + elapsed : 0;
       if (cents !== null) goal = clamp(cents);
       if (goal === null) return from;
       if (begins) behind = from - goal;
-      behind *= calm || !live ? 0 : Math.exp(-elapsed / CATCH_UP);
+      behind *= calm || tuned || !live ? 0 : Math.exp(-elapsed / CATCH_UP);
       // The reading can move while they catch up. They only ever get closer to it, and never stand on the other side of the target.
       let next = clamp(goal + behind, Math.min(from, goal), Math.max(from, goal));
       if ((next - aim) * (goal - aim) < 0) next = aim;
