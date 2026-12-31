@@ -20,17 +20,17 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   const horn = id === 'horn-f', slide = id === 'trombone';
   const keys = horn || slide ? 'YUIOP[' : '123456';
   const node = el('div','brass-input');
-  const axis = partialAxis({ instrument:id, keys, change:() => { slideBlows = false; draw(); bend(); } });
+  const axis = partialAxis({ instrument:id, keys, change:() => { waiting = false; draw(); bend(); } });
   let code = slide ? slideCodes[0]! : OPEN_FINGERING, blown = false;
-  /** A slide position held with no partial sounds by itself. A partial takes over the air, so letting it go is still silence. */
-  let slideBlows = false, slideHeld = false;
+  /** Valves or a slide position tried without air. They are silent, so the partials are pointed out until one is held. */
+  let waiting = false, slideHeld = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Where the slide still sounds while it waits to return to 1st. */
   let leaving: string | undefined;
   const pitchNow = () => brassPitch(id,code,axis.partial);
-  const blowing = () => axis.blowing || slideBlows;
   function draw() {
-    blown ||= blowing();
+    blown ||= axis.blowing;
+    axis.node.toggleAttribute('data-waiting',waiting);
     const {partial} = axis, pitch = pitchNow();
     const shape = pitch.position ? 'Position '+pitch.position : pitch.valves.join(' + ') || 'Open';
     const side = pitch.side ? pitch.side+' side · ' : '';
@@ -39,26 +39,26 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
     note.parentElement!.dataset.code = code;
     detail.textContent = side+shape+' · Partial '+partial;
     if (pitch.transpose) detail.append(el('small','','Sounds '+pitchLabel(pitch.sounding)));
-    const invite = slide ? 'Hold a slide position or a partial' : 'Hold a partial to blow';
-    detail.append(el('small','',!blown ? invite : partial === 1 ? 'Pedal · may be hard to sound' : 'Nominal pitch · tuning varies'));
+    detail.append(el('small','',!blown || waiting ? 'Hold a partial to blow' : partial === 1 ? 'Pedal · may be hard to sound' : 'Nominal pitch · tuning varies'));
   }
   /** One voice. While it sounds, a new position, valve or partial only changes its pitch. */
   function sound() {
     clearTimeout(timer);
     leaving = undefined;
-    if (!blowing()) return audio.release();
+    if (!axis.blowing) return audio.release();
     const pitch = pitchNow();
     audio.hold(pitch.written,pitch.transpose);
   }
   /** A partial changed. A slide on its way back to 1st keeps its position until the wait is over. */
   function bend() {
-    if (!leaving || !blowing()) return sound();
+    if (!leaving || !axis.blowing) return sound();
     const pitch = brassPitch(id,leaving,axis.partial);
     audio.hold(pitch.written,pitch.transpose);
   }
   function live(next: string, wait = 65) {
     if (next === code) return;
     code = next;
+    waiting = !axis.blowing;
     draw();
     clearTimeout(timer);
     // Valves in one fingering rarely land together. A slide passes through its positions, but waits before it returns
@@ -73,16 +73,14 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
       leaving = held ? undefined : code;
       return live(next,held ? 0 : 65);
     }
-    slideBlows = held;
-    // Stop before the slide returns to 1st, or start on the position touched, which may be 1st itself.
-    if (!held) sound();
+    // The position touched may be 1st itself.
     code = next;
+    waiting = true;
     draw();
-    if (held) sound();
   }
   function silence() {
+    waiting = false;
     axis.reset();
-    slideBlows = false;
     leaving = undefined;
     clearTimeout(timer);
     audio.stop();
@@ -110,7 +108,7 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   panel?.sync();
   hand.node.hidden = false;
   draw();
-  function reset() { silence(); hand.reset(); }
+  function reset() { hand.reset(); silence(); draw(); }
   window.addEventListener('blur',reset);
   // Touch only counts as a gesture for audio once it lifts.
   node.addEventListener('pointerup',audio.enable,true);
