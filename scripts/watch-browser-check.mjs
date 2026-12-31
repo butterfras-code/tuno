@@ -111,7 +111,7 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   if (journey.id === 'count-then-play') { await enableSound(page); await page.locator('#sound').blur(); }
   await skip(page);
   await page.evaluate(() => { window.announced = []; });
-  await onScreen(page, journey.id);
+  await onScreen(page, journey.id, journey.underWay ? journey.patience : undefined);
   assert.equal(await marked(page), journey.id);
   const frame = page.frameLocator('iframe.ready');
   assert.ok(await frame.locator('html').evaluate(() => self.origin === 'null' && !indexedDB && !navigator.locks && !(navigator.mediaDevices instanceof EventTarget) &&
@@ -185,7 +185,7 @@ const sections = {
     assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), playlist('tour').map(item => item.id));
     assert.ok(await page.locator('#film img').evaluateAll(async images => { await Promise.all(images.map(image => image.decode())); return images.every(image => image.naturalWidth === 400); }), 'Real pictures');
     assert.equal(new URL(page.url()).search, '', 'The Tour needs no address of its own');
-    await heard(page, opening.id, opening.milestones[0].id);
+    await heard(page, opening.id, opening.milestones[0].id, opening.patience);
     await stir(page);
     await settles(page, false);
     // From here, a strip with everything in it.
@@ -497,7 +497,7 @@ const sections = {
     const announced = await page.evaluate(() => window.announced);
     assert.deepEqual(announced.map(item => item.line), all);
     assert.deepEqual([announced[0].title, announced.at(-1).title], [welcome.title, opening.title]);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound));
     // A page that opens behind another tab waits for someone to come and look.
     await page.addInitScript(() => { if (self === parent) Object.defineProperty(document, 'hidden', { value: true, configurable: true }); });
@@ -628,7 +628,7 @@ const sections = {
   async showcase(browser) {
     const watch = await viewer(browser), { page } = watch;
     await visit(page);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     await press(page, 'All demonstrations');
     assert.equal(await page.getByRole('button', { name: /^Lock the controls/ }).isVisible(), false);
     await page.getByRole('button', { name: /^Showcase/ }).click();
@@ -649,7 +649,7 @@ const sections = {
     // It survives a restart of the screen, and anyone can open it on purpose, also with a keyboard.
     await page.reload();
     await skip(page);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     assert.equal(await page.locator('#controls').isVisible(), false);
     assert.equal(await page.locator('#bar').isVisible(), false);
     assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false, 'A locked restart is quiet');
@@ -758,7 +758,7 @@ const sections = {
     await context.unroute(/watch\/(notes|tune|rhythm|board)-app\.js/);
     await press(page, 'Try again');
     await skip(page);
-    await heard(page, opening.id, opening.milestones[0].id);
+    await heard(page, opening.id, opening.milestones[0].id, opening.patience);
     assert.equal(await page.locator('#fallback').isVisible(), false);
     await watch.close();
   },

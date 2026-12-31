@@ -1,5 +1,7 @@
 /** Everything the player and a frame say to each other. */
 export type FromFrame =
+  /** Playing towards the opening position. */
+  | { watch: 'preparing' }
   /** Set up and waiting behind the curtain. */
   | { watch: 'ready'; sound: boolean }
   | { watch: 'reached'; milestone: string }
