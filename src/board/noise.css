@@ -9,6 +9,9 @@
   min-height: 0;
   overflow: hidden;
 }
+/* Give the invitation the empty stage until the first visitor arrives or returns. */
+.noise-stage:empty { flex: none; }
+.noise-stage:empty + .noise-telling { margin-block: auto; }
 /* A single patch of ground under the group. The bare meter already has the yard. */
 .widget-body:not(.bare) > .noise-stage:not(.toasting):has(.noise-buddy)::before {
   content: '';
@@ -16,7 +19,7 @@
   left: 50%;
   translate: -50% 0;
   bottom: calc(var(--floor) - var(--side) * 0.09);
-  width: min(100%, var(--side) * 3.8);
+  width: min(100%, var(--side) * 4.4);
   height: calc(var(--side) * 0.4);
   border-radius: 34% / 50%;
   background: color-mix(in srgb, var(--color-accent) 11%, transparent);
@@ -38,6 +41,15 @@
 [data-theme='classic'] .noise-buddy {
   --underfoot: 14%;
 }
+.noise-buddy[data-id='Squirrels'] {
+  --underfoot: 17%;
+}
+/* The walk drawings include different amounts of air below a planted paw.
+   Align their soles with the seat's contact point, including during the crossfade. */
+.noise-walk { translate: 0 calc(var(--walk-inset) - var(--underfoot)); }
+.noise-buddy[data-id='Daisy'] { --walk-inset: 20%; }
+.noise-buddy[data-id='Trooper'] { --walk-inset: 15%; }
+.noise-buddy[data-id='Uno'] { --walk-inset: 11%; }
 /* Ollie's sleeping portrait has more white space under him than his sitting pose. */
 .noise-buddy[data-id='Ollie'] .uno > img {
   translate: 0 20%;

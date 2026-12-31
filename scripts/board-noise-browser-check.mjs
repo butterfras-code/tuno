@@ -75,19 +75,21 @@ await scenario('quiet', {}, async (page, { panel, wait, here, room, pass, start,
   assert.equal(await here(), 1);
   await pass(6500);
   assert.equal(await here(), 2, 'each wait brings another');
-  await pass(47000);
-  assert.equal(await here(), 5, 'all five');
-  await shot('five');
+  await pass(63000);
+  assert.equal(await here(), 6, 'all six places');
+  await shot('six');
   // One cough changes nothing.
   await room(SHOUT); await pass(200); await room(QUIET); await pass(3000);
-  assert.equal(await here(), 5, 'nobody left for a cough');
+  assert.equal(await here(), 6, 'nobody left for a cough');
   await room(LOUD); await pass(1600);
   assert((await level()) > 45);
   assert.equal(await words(), 'Softer, please');
   await pass(2200);
-  assert.match(await words(), /slips away/);
-  await pass(30000);
-  assert.equal(await here(), 1, 'the first one stays');
+  assert.match(await words(), /slips? away/);
+  await room(SHOUT); await pass(30000);
+  assert.equal(await level(), 100);
+  assert.equal(await here(), 0, 'even the last visitor can leave');
+  assert.match(await panel.locator('.noise-detail').textContent(), /Two quiet seconds/);
   await room(QUIET); await pass(20000);
   assert.equal(await here(), 2, 'and the others come back');
   await panel.hover({ position: { x: 100, y: 60 } }); await press('Start over');
@@ -135,32 +137,41 @@ await scenario('settings', {}, async (page, { panel, wait, pass, start, here, le
 await scenario('reduced', { reducedMotion: 'reduce' }, async (page, { wait, pass, start, here, room }) => {
   await wait(15); await start(); await pass(40000);
   assert.equal(await here(), 3);
-  await pass(28000);
-  assert.equal(await here(), 5);
+  await pass(42000);
+  assert.equal(await here(), 6);
   assert.equal(await page.locator('.noise-walk').count(), 0, 'nobody walks');
   await room(SHOUT); await pass(850);
   const rows = await page.locator('.noise-buddy').evaluateAll(nodes => nodes.map(n => {
-    const head = [...n.querySelectorAll('[id$="-head"]')].find(e => !e.id.includes('toy') && e.getBoundingClientRect().width);
-    return { z: Number(getComputedStyle(n).zIndex), bed: n.getBoundingClientRect().bottom, face: head?.getBoundingClientRect().toJSON() };
+    const pair = n.dataset.id === 'Squirrels';
+    const faces = [...n.querySelectorAll(pair ? '[data-part="head"]' : '[id$="-head"]')]
+      .filter(e => !e.id.includes('toy') && e.getBoundingClientRect().width)
+      .map(e => e.getBoundingClientRect().toJSON());
+    return { z: Number(getComputedStyle(n).zIndex), bed: n.getBoundingClientRect().bottom, pair, faces };
   }));
   for (const [i, row] of rows.entries()) {
-    if (i === 1 || i === 2) assert(row.z < rows[0].z && row.bed < rows[0].bed, 'second and third sit higher and behind');
-    assert(row.face, 'everyone looks up');
-    for (const other of rows.slice(0, i))
-      assert(row.face.right < other.face.left || other.face.right < row.face.left, 'each face has room');
+    if ([1, 2, 5].includes(i)) assert(row.z < rows[0].z && row.bed < rows[0].bed, 'back row sits higher and behind');
+    assert.equal(row.faces.length, row.pair ? 2 : 1, 'everyone looks up');
   }
-  await pass(8000);
-  assert.equal(await here(), 1);
+  const faces = rows.flatMap(row => row.faces);
+  assert.equal(faces.length, 7);
+  // The two squirrel heads share one drawing, including the space between them.
+  // Check both against every other visitor.
+  for (const [i, row] of rows.entries())
+    for (const face of row.faces)
+      for (const other of rows.slice(0, i).flatMap(r => r.faces))
+        assert(face.right < other.left || other.right < face.left, 'each face has room');
+  await pass(10000);
+  assert.equal(await here(), 0);
 });
 
 await scenario('classic', { theme: 'classic' }, async (page, { wait, pass, start, here, shot }) => {
-  await wait(15); await start(); await pass(70000);
-  assert.equal(await here(), 5);
-  await page.waitForTimeout(1200); await shot('five');
+  await wait(15); await start(); await pass(82000);
+  assert.equal(await here(), 6);
+  await page.waitForTimeout(1200); await shot('six');
 });
 
 for (const { id, viewport } of primaryViewports) await scenario('fit-' + id, { viewport }, async (page, { panel, wait, pass, start, shot }) => {
-  await wait(15); await start(); await pass(66000); await page.waitForTimeout(1200);
+  await wait(15); await start(); await pass(82000); await page.waitForTimeout(1200);
   for (const size of ['panel', 'enlarged']) {
     if (size === 'enlarged') { await panel.hover({ position: { x: 100, y: 60 } }); await panel.getByRole('button', { name: 'Enlarge', exact: true }).click(); await page.waitForTimeout(300); await pass(200); }
     const over = await panel.evaluate((node) => {
@@ -176,11 +187,11 @@ for (const { id, viewport } of primaryViewports) await scenario('fit-' + id, { v
 await scenario('bare', {}, async (page, { panel, wait, pass, start, shot }) => {
   const paint = () => panel.evaluate((n) => getComputedStyle(n).backgroundColor);
   const solid = await paint();
-  await wait(15); await start(); await pass(66000);
+  await wait(15); await start(); await pass(82000);
   // Compare Ollie to a dog at the same distance, whichever row he drew.
   const cat = panel.locator('.noise-buddy[data-id=Ollie]');
   const row = await cat.evaluate(n => n.classList.contains('back-row') ? '.back-row' : ':not(.back-row)');
-  const dog = panel.locator('.noise-buddy:not([data-id=Ollie])' + row).first();
+  const dog = panel.locator('.noise-buddy:not([data-id=Ollie],[data-id=Squirrels])' + row).first();
   assert((await cat.boundingBox()).width < (await dog.boundingBox()).width * 0.65, 'Ollie is a cat beside a dog');
   const hide = panel.getByRole('button', { name: 'Hide background', exact: true });
   await hide.click();

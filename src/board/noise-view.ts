@@ -4,7 +4,8 @@ import { companionNames } from '../shared/brand/names.ts';
 import { numberInput, select } from '../shared/ui/components.ts';
 import { noiseWaits, type Of } from './model.ts';
 import { dynamicOf, dynamics, levelOf, noiseRules, smoothed } from './noise.ts';
-import { friends, noiseStage } from './noise-stage.ts';
+import { friends } from './faces.ts';
+import { noiseStage } from './noise-stage.ts';
 import { actionButton, btn, el, quick, row, sym, type View } from './ui.ts';
 
 const clock = (ms: number) => {
@@ -115,11 +116,11 @@ export function noisePanel(store: PracticeStore, audio: AudioController, d: Of<'
     for (const event of rules.hear(level, d.line, ms, dt)) {
       if (event === 'arrive') {
         const who = stage.arrive();
-        if (!stage.toasting) announce(companionNames[who] + ' sneaks in');
+        if (!stage.toasting) announce(who === 'Squirrels' ? 'The squirrels sneak in' : companionNames[who] + ' sneaks in');
       }
       else if (event === 'leave') {
         const gone = stage.leave();
-        if (gone) announce(companionNames[gone] + ' slips away');
+        if (gone) announce(gone === 'Squirrels' ? 'The squirrels slip away' : companionNames[gone] + ' slips away');
       } else if (event === 'toast') {
         const toast = stage.toast();
         if (toast) announce('What a quiet room!', toast.duration);
@@ -169,10 +170,12 @@ export function noisePanel(store: PracticeStore, audio: AudioController, d: Of<'
       const next = rules.next(d.wait * 1000);
       // Losing a buddy is news. So is being about to.
       text = news?.text ?? (rules.alert ? 'Softer, please' : rules.buddies ? 'Nice and quiet' : 'Listening…');
-      more = rules.alert
-        ? 'They heard that'
-        : (rules.streak >= 1000 ? 'Quiet for ' + clock(rules.streak) : '') +
-          (rules.buddies && next !== undefined ? ' · next buddy in ' + clock(Math.ceil(next / 1000) * 1000) : '');
+      more = !rules.buddies
+        ? 'Two quiet seconds bring a buddy in.'
+        : rules.alert
+          ? 'They heard that'
+          : (rules.streak >= 1000 ? 'Quiet for ' + clock(rules.streak) : '') +
+            (next !== undefined ? ' · next buddy in ' + clock(Math.ceil(next / 1000) * 1000) : '');
     }
     if (words.textContent !== text) words.textContent = text;
     if (detail.textContent !== more) detail.textContent = more;

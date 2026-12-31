@@ -3,8 +3,8 @@ import { signature, signatures } from '../official/shared/ui/signature.ts';
 import { sneak, type Walker } from '../official/shared/ui/sneak.ts';
 import type { Act } from '../shared/ui/celebration.ts';
 import { community } from '../shared/brand/names.ts';
-import { isPair, type Buddy } from '../shared/theme/buddy.ts';
-import { friends as everyone } from './faces.ts';
+import type { Buddy } from '../shared/theme/buddy.ts';
+import { friends } from './faces.ts';
 import { shuffledTurns } from './turns.ts';
 import { el } from './ui.ts';
 
@@ -18,12 +18,10 @@ const HANDOVER = 220;
 /** How long he smiles after a treat. */
 const SMILE = 1800;
 
-/** The five who can earn a seat. The Squirrels are two, and keep to the yard. */
-export const friends: readonly Buddy[] = everyone.filter((id) => !isPair(id));
 /** A cat beside dogs. Sitting, he comes a little over halfway up Uno. */
 const CAT = 0.69;
 // Fill from the middle out, so nobody has to walk past a seated buddy in their row.
-const seats = [0, -1, 1, -2, 2];
+const seats = [0, -1, 1, -2, 2, -3];
 const BACK_SCALE = 0.82;
 // Project the feet toward a horizon just below the top of a seated dog.
 const HORIZON = 0.86;
@@ -63,7 +61,7 @@ export function noiseStage() {
     show: { act: Act; holder: HTMLElement; timer: number } | undefined;
 
   const seat = (g: Guest) => center + g.slot * step;
-  const behind = (g: Guest) => Math.abs(g.slot) === 1;
+  const behind = (g: Guest) => g.slot % 2 !== 0;
   const outside = (g: Guest, right: boolean) =>
     right ? (node.clientWidth - seat(g)) / size(g) + 1 : -seat(g) / size(g) - 1;
   const later = (g: Guest, ms: number, run: () => void) => g.timers.push(window.setTimeout(run, ms));
@@ -88,12 +86,14 @@ export function noiseStage() {
   function measure() {
     const W = node.clientWidth,
       H = node.clientHeight,
-      gaps = friends.length - 1;
+      sixth = guests.some(g => g.slot === -3),
+      gaps = sixth ? 5 : Math.min(4, friends.length - 1);
     if (!W || !H) return;
     // Keep the group together even on a wide stage. The beds can tuck behind each other.
     side = Math.min(H / 1.06, W / (1 + gaps * SPACING));
     step = side * SPACING;
-    center = W / 2;
+    // Keep the first five at full size until the last place on the left is needed.
+    center = W / 2 + (sixth ? step / 2 : 0);
     front = H / 2 - side * 0.43;
     node.style.setProperty('--floor', front + 'px');
     node.style.setProperty('--side', side + 'px');
@@ -107,6 +107,7 @@ export function noiseStage() {
     g.pet.dispose();
     g.node.remove();
     guests.splice(guests.indexOf(g), 1);
+    if (g.slot === -3) measure();
   }
   function travel(g: Guest, to: number, leaving: boolean, walker = sneak(g.id)) {
     g.trip?.walker?.node.remove();
@@ -188,7 +189,7 @@ export function noiseStage() {
     box.classList.toggle('back-row', behind(g));
     guests.push(g);
     node.append(box);
-    if (!side) measure();
+    if (!side || slot === -3) measure();
     const walker = reduce.matches ? undefined : sneak(id);
     if (walker && side) {
       const right = slot ? slot > 0 : walker.faces < 0;
@@ -207,6 +208,7 @@ export function noiseStage() {
   function leave() {
     const g = guests.filter((x) => !x.trip?.leaving).at(-1);
     if (!g) return;
+    endToast();
     still(g);
     g.node.dataset.leaving = '';
     const walker = reduce.matches || !side ? undefined : sneak(g.id);
