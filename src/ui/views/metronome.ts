@@ -4,9 +4,11 @@ import type { AudioController } from '../../audio/controller.ts';
 import { CLICK_SOUNDS, type ClickSound } from '../../music/click-sounds.ts';
 import { LIMITS, METERS, meterInfo } from '../../practice/state.ts';
 import type { Meter, PracticeStore } from '../../practice/state.ts';
-import { actionButton, button, el, field, responsiveLabel, row, select, view, volumePopover } from '../components.ts';
+import { actionButton, button, el, field, optionGroup, responsiveLabel, row, select, view, volumePopover } from '../components.ts';
 import { petTempo } from '../pet-tempo.ts';
 import { tempoDrag, tempoInput } from '../tempo.ts';
+import playAsset from '../../assets/play.svg';
+import stopAsset from '../../assets/stop.svg';
 import dragHintAsset from '../../assets/tempo-drag-hint.svg';
 
 export function createMetronome(store: PracticeStore, audio: AudioController) {
@@ -17,7 +19,7 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   const meterField = field('Meter', meter);
   meterField.classList.add('meter-field');
   mode.classList.add('beat-mode');
-  top.append(row(meterField, mode));
+  top.append(optionGroup(meterField, mode));
   const body = el('div', 'metronome-body');
   const pet = petTempo(store, audio);
   const tempo = tempoInput(store, 'Tempo (BPM)', pet.look);
@@ -33,13 +35,16 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   const down5 = nudge(-5);
   const up1 = nudge(1);
   const up5 = nudge(5);
-  const increase = row(up1, up5);
-  const decrease = row(down1, down5);
+  const increase = optionGroup(up1, up5);
+  const decrease = optionGroup(down1, down5);
   increase.classList.add('tempo-nudges', 'tempo-nudges--increase');
   decrease.classList.add('tempo-nudges', 'tempo-nudges--decrease');
   const transport = el('div', 'tempo-controls');
   const play = actionButton('transport', 'Start metronome', audio.toggleMetronome);
   play.classList.add('metronome-play');
+  const playIcon = el('span', 'control-icon'), playLabel = el('span');
+  playIcon.setAttribute('aria-hidden', 'true');
+  play.replaceChildren(playIcon, playLabel);
   transport.append(increase, reading, decrease);
   const friend = el('div', 'pulse-friend');
   friend.append(pet.node);
@@ -104,7 +109,7 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   soundField.classList.add('sound-field');
   const compactVolume = volumePopover('Beat volume', volume);
   compactVolume.node.classList.add('beat-volume');
-  const rhythmControls = row(play, subdivisionField, soundField, compactVolume.node);
+  const rhythmControls = row(play, optionGroup(subdivisionField, soundField, compactVolume.node));
   rhythmControls.classList.add('rhythm-controls', 'ui-controls');
   node.append(top, beatHint, beats, current, body, rhythmControls, note);
   onUnmount(node, subscribeBuddy(() => {
@@ -113,7 +118,8 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
   store.subscribe((state) => {
     node.hidden = state.focus !== 'metronome';
     const info = meterInfo(state);
-    responsiveLabel(play, state.metronomePlaying ? 'Stop' : 'Start', state.metronomePlaying ? 'Pause' : 'Start');
+    playIcon.style.maskImage = `url(${JSON.stringify(state.metronomePlaying ? stopAsset : playAsset)})`;
+    responsiveLabel(playLabel, state.metronomePlaying ? 'Stop' : 'Start', state.metronomePlaying ? 'Pause' : 'Start');
     play.setAttribute('aria-label', state.metronomePlaying ? 'Stop metronome' : 'Start metronome');
     play.setAttribute('aria-pressed', String(state.metronomePlaying));
     compactVolume.trigger.textContent = `Volume · ${state.clickVolume}%`;

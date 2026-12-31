@@ -161,7 +161,14 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.tool-card').nth(1).getByRole('button', { name: '64%', exact: true }).isVisible(), true);
     await selectTool('Metronome');
+    const tools = () => page.locator('.focus-navigation a').evaluateAll(links => links.map(link => { const { x, y, width, height } = link.getBoundingClientRect(); return [x + scrollX, y + scrollY, width, height]; }));
+    const quiet = await tools();
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
+    const stopAll = page.getByRole('button', { name: 'Stop all audio', exact: true });
+    await stopAll.waitFor();
+    assert.deepEqual(await tools(), quiet, `${width}px: the tools stay where they are when Stop all audio appears`);
+    const stop = await stopAll.boundingBox();
+    assert.ok(stop.width >= 44 && stop.height >= 44 && quiet.every(([x, , w]) => w >= 44 && x + w <= stop.x), `${width}px: Stop all audio has its own place`);
     await page.waitForFunction(() => document.querySelector('.beat[aria-current="true"]'));
     await inspect(width, 'playing');
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();

@@ -154,7 +154,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     fitWords(room);
     drawn = '';
   }
-  /** Put the buddy in front of the dial, or beside the house while the street is quiet. */
+  /** Put the buddy in front of the dial, or asleep beside the house on the street. */
   function seat(asleep: boolean, up: boolean) {
     if (!room) return;
     const shape = dog.seat, inDial = store.get().tunerView === 'dial';
@@ -223,11 +223,12 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     hold.value = live ? result.progress : 0;
     dog.pose(live ? result.pose : 'sleep');
     if (!live) walk.clear();
-    const sampled = live && walk.hear(dt, value, name);
+    const sampled = live && walk.hear(dt, value, name, tuned, reduced.matches);
     if (!room || node.closest('[hidden]')) return;
     draw();
     const inDial = state.tunerView === 'dial';
-    friend.hidden = !state.showUno || (!inDial && value !== null);
+    // On the street an awake buddy is the one on the leash.
+    friend.hidden = !state.showUno || (!inDial && (live || value !== null));
     // Sitting pretty happens lower down, so it never covers the scale.
     seat(!live, result.pose === 'beg' || result.pose === 'catch');
     // The marker is exact. The buddy follows gently, so a wobbling beginner does not make them twitch.
@@ -243,7 +244,9 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     else {
       if (sampled || !live) trail.steps();
       slope = reduced.matches ? 0 : slope + (walk.slope(value, name) * 2.2 - slope) * ease(160);
-      trail.move(sound, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t, reduced.matches ? 0 : Math.sin(walk.t / STRIDE * 2 * Math.PI));
+      // The feet come to rest under the buddy as the street stops.
+      const swing = reduced.matches ? 0 : Math.sin(walk.t / STRIDE * 2 * Math.PI) * Math.min(1, live ? walk.pace : 1);
+      trail.move(sound, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t, swing, ease(110));
     }
   }
   const animation = tunerAnimation(store, paint);

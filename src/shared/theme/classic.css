@@ -31,8 +31,6 @@ html[data-theme=classic] {
     background:var(--color-surface); border:var(--rim);
     &:not(.tempo-input) { box-shadow:var(--lift); }
   }
-  & #app .tempo-nudges { gap:8px }
-  & #app .practice-view .tempo-nudges button.control { background:var(--color-tint) }
   & #app .tempo-input { color:var(--color-ink) }
   & #app .practice-navigation .tool-icon { filter:brightness(.42) }
   & :where(.setup-actions,.write-actions) {

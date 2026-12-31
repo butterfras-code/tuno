@@ -21,6 +21,17 @@ export function uno(className = ''): HTMLImageElement {
   onUnmount(image, subscribeTheme(theme => { image.src = pickAsset(unoArt, theme); }));
   return image;
 }
+/** The settings beside a tool's Start: one light strip, so that Start stays the main action. */
+export function optionGroup(...options: HTMLElement[]) {
+  const node = el('div', 'option-group');
+  node.append(...options);
+  for (const control of node.querySelectorAll('.control')) control.classList.replace('control', 'ui-control');
+  return node;
+}
+/** A setting's name and value. A phone stacks them, with the name small above. */
+export function optionText(node: HTMLElement, name: string, value: string) {
+  if (node.textContent !== name + value) node.replaceChildren(el('span', 'option-name', name), el('span', '', value));
+}
 export function view(id: string, heading: string): HTMLElement {
   const node = el('section', 'practice-view');
   node.id = `view-${id}`;

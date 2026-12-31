@@ -97,7 +97,9 @@ async function check([name, { url, start, choose }]) {
     const { count, black, cut, stray, covered } = await layout(page);
     // A narrow Tone keyboard scrolls sideways on purpose, with two more keys and "Swipe keys to explore".
     const swipes = name === 'tone' && viewport.width <= 650;
-    assert.deepEqual([count, black], swipes ? [15, 6] : [13, 5], `${name} at ${id}`);
+    // Tone has room for a second octave on a computer.
+    const two = name === 'tone' && viewport.width > 980;
+    assert.deepEqual([count, black], swipes ? [15, 6] : two ? [25, 10] : [13, 5], `${name} at ${id}`);
     if (cut.length && !swipes) failures.push(`${name} at ${id}: keys ${cut} are cut off`);
     if (stray.length) failures.push(`${name} at ${id}: touch lands on another key ${JSON.stringify(stray)}`);
     // A finished game puts its result over the keys, which is fine once the first two sizes are done.
@@ -132,8 +134,36 @@ async function check([name, { url, start, choose }]) {
   await context.close();
   return failures;
 }
+/** Two octaves: the octave buttons slide the view one octave at a time, C7 stays the top, and nothing but a key or a picker changes the note. */
+async function twoOctaves() {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 650 } }), octave = page.locator('#view-tone .keyboard-octave-picker');
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(screens.tone.url); await visibleKeys(page).first().waitFor();
+  const name = async at => (await visibleKeys(page).nth(at).getAttribute('aria-label')).replace('Select ', '');
+  const view = async () => [await octave.locator('span').last().textContent(), await name(0), await name(await visibleKeys(page).count() - 1)];
+  const down = page.getByRole('button', { name: '− Octave', exact: true }), up = page.getByRole('button', { name: '+ Octave', exact: true });
+  const pressed = () => page.locator('.piano-key[aria-pressed=true]').filter({ visible: true }), chosen = page.locator('.note-picker-trigger');
+  assert.deepEqual(await view(), ['Octaves 3–4', 'C3', 'C5']);
+  await page.getByRole('button', { name: 'Select G4', exact: true }).focus(); await page.keyboard.press('Enter');
+  assert.deepEqual([await view(), await pressed().getAttribute('aria-label')], [['Octaves 3–4', 'C3', 'C5'], 'Select G4'], 'playing the second octave leaves the view alone');
+  await down.click(); assert.equal(await pressed().count(), 0);
+  await down.click(); assert.deepEqual(await view(), ['Octaves 1–2', 'C1', 'C3']); assert.equal(await down.isDisabled(), true);
+  for (let i = 0; i < 4; i++) await up.click();
+  assert.deepEqual(await view(), ['Octaves 5–6', 'C5', 'C7']); assert.equal(await up.isDisabled(), true);
+  assert.equal(await page.locator('.piano-key:disabled').filter({ visible: true }).count(), 0);
+  assert.match(await chosen.textContent(), /^G4/, 'browsing keeps the note');
+  await page.getByRole('button', { name: 'Select C7', exact: true }).click(); assert.match(await chosen.textContent(), /^C7/);
+  await page.setViewportSize({ width: 768, height: 1024 }); await frames(page);
+  assert.deepEqual(await view(), ['Octave 5', 'C5', 'C6']); assert.match(await chosen.textContent(), /^C7/, 'a new size keeps the note');
+  await up.click(); assert.deepEqual(await view(), ['Octave 6', 'C6', 'C7']);
+  await page.setViewportSize({ width: 1366, height: 650 }); await frames(page);
+  assert.deepEqual([await view(), await pressed().getAttribute('aria-label')], [['Octaves 5–6', 'C5', 'C7'], 'Select C7']);
+  await down.click(); assert.deepEqual(await view(), ['Octaves 4–5', 'C4', 'C6']);
+  await page.close();
+  return [];
+}
 try {
-  assert.deepEqual((await Promise.all(Object.entries(screens).map(check))).flat(), []);
+  assert.deepEqual((await Promise.all([...Object.entries(screens).map(check), twoOctaves()])).flat(), []);
   assert.deepEqual(errors, []);
   console.log(`${engine}: piano keys fit and answer to their own touch on ${Object.keys(screens).length} screens at ${sizes.length} sizes.`);
 } catch (error) { await captureFailure(browser, error); throw error; }

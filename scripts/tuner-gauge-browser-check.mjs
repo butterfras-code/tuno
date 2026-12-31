@@ -156,7 +156,15 @@ async function live({ id, viewport, hasTouch }, view) {
   await play(100); await note('B♭4');
   if (view === 'Trail') {
     assert.ok(await page.locator('.tuner-prints > g').count() >= 2, 'the trail remembers where the pitch was');
-    await page.evaluate(() => window.hush(true)); await page.locator('.tuner-walker').waitFor({ state: 'hidden' });
+    const spot = () => page.locator('.tuner-walker').evaluate(node => node.getAttribute('transform'));
+    await page.evaluate(() => window.hush(true)); await page.waitForFunction(() => document.querySelector('.pitch-feedback').textContent === 'Play a note.');
+    await page.waitForTimeout(1500);
+    const [stood, street] = [await spot(), await page.locator('.tuner-steps').getAttribute('transform')];
+    assert.ok(await page.locator('.tuner-walker').isVisible() && await page.locator('.tuner-leash').isVisible(), 'in silence the buddy stands on the path');
+    assert.equal(await page.locator('.tuner-friend').isVisible(), false, 'and nobody sits watching');
+    assert.equal(await page.locator('.tuner-arrow').isVisible(), false, 'with no pitch there is no reading');
+    await page.waitForTimeout(400);
+    assert.deepEqual([await spot(), await page.locator('.tuner-steps').getAttribute('transform')], [stood, street], 'nothing moves until the next note');
     assert.ok(await page.locator('.tuner-prints > g').count() >= 2, 'a rest leaves the last notes up');
   }
   await page.locator('.tuner-view').click();

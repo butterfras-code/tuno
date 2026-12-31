@@ -75,6 +75,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   stopAllIcon.style.maskImage = `url(${JSON.stringify(stopAsset)})`;
   stopAllButton.replaceChildren(stopAllIcon, el('span', 'stop-all-label', 'Stop all audio'));
   stopAllButton.hidden = true;
+  // Stop keeps its place beside the tools while it is hidden, so they never move under a finger.
   const panelHeader = el('div', 'practice-navigation');
   panelHeader.append(navigation, stopAllButton);
   addActivityShare(header, shareControl(toolAdapter,() => captureTools(store)));
