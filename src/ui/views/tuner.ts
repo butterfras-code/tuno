@@ -66,7 +66,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const summary = el('p', 'small muted');
   summary.id = 'pitch-result';
   summary.setAttribute('role', 'status');
-  explorer.append(el('p', 'small muted', 'Manual input only. This does not use your micronarrow.'), form, summary);
+  explorer.append(el('p', 'small muted', 'Manual input only. This does not use your microphone.'), form, summary);
   node.append(explorer);
 
   const unsubscribe = store.subscribe((state) => {

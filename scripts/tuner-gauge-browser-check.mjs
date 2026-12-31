@@ -339,6 +339,56 @@ async function remembers() {
   console.log('The buddy remembers the last note in both views');
 }
 
+/** Hiding the buddy takes away only the buddy. Everything that shows the pitch is there in both, at every step. */
+async function hidden(id, view, reducedMotion) {
+  const { viewport, hasTouch } = profiles.find(profile => profile.id === id), page = await browser.newPage({ viewport, hasTouch, reducedMotion }), name = `${id} ${view}, ${reducedMotion}`;
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext(), oscillator = context.createOscillator(), gain = context.createGain(), output = context.createMediaStreamDestination();
+      gain.gain.value = 0; oscillator.connect(gain).connect(output); oscillator.start(); await context.resume();
+      window.play = cents => { gain.gain.value = cents === null ? 0 : .2; if (cents !== null) oscillator.frequency.value = 440 * 2 ** (cents / 1200); };
+      return output.stream;
+    };
+  });
+  await page.goto(host.url);
+  await showView(page, view);
+  await page.locator('.wake-uno-button').click();
+  await page.waitForFunction(() => window.play);
+  const dog = page.locator('#view-tuner .buddy-toggle');
+  const frame = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // Which parts can be seen, and how many cents above the middle of the street the pointer is.
+  const look = () => page.evaluate(() => {
+    const find = name => document.querySelector(`.tuner-stage .${name}`), seen = name => { const node = find(name), box = node?.getBoundingClientRect(); return !!node?.checkVisibility() && box.width + box.height > 0; };
+    const parts = ['tuner-needle', 'tuner-leash-cord', 'tuner-arrow', 'tuner-coin-check', 'tuner-line', 'tuner-trace', 'tuner-prints', 'tuner-houses', 'tuner-slab', 'tuner-home', 'hold-progress'].filter(seen);
+    const tick = cents => { const box = find(`tuner-tick[data-cents="${cents}"]`).getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+    const tip = (seen('tuner-point') ? find('tuner-point') : find('tuner-nose')), box = tip?.getBBox(), at = tip && new DOMPoint(box.x + box.width, tip.matches('.tuner-point') ? box.y + box.height / 2 : 0).matrixTransform(tip.getScreenCTM());
+    return { parts, stands: at ? (tick(0) - at.y) / (tick(0) - tick(50)) * 50 : null, buddy: seen('tuner-walker') || seen('tuner-friend'), pointer: seen('tuner-point') || seen('tuner-needle') };
+  });
+  for (const [cents, words] of [[null, ''], [1, 'in tune'], [32, 'sharp'], [-28, 'flat'], [null, ''], [40, 'sharp']]) {
+    await page.evaluate(cents => window.play(cents), cents);
+    await page.waitForFunction(([cents, words]) => cents === null ? document.querySelector('.pitch-feedback').textContent === 'Play a note.'
+      : document.querySelector('.pitch-unit').textContent.includes(words) && Math.abs(Number(document.querySelector('.pitch-cents').textContent.replace('−', '-')) - Math.abs(cents)) <= 1, [cents, words]);
+    await page.waitForTimeout(900);
+    // The first print comes with the first steps, not with the first sound.
+    if (view === 'Trail' && words === 'in tune') await page.waitForFunction(() => document.querySelectorAll('.tuner-prints > g').length >= 2);
+    const step = `${name} at ${cents ?? 'silence'}`, shown = await look();
+    await dog.click(); await frame();
+    const alone = await look();
+    await dog.click(); await frame();
+    assert.ok(shown.buddy && !alone.buddy, `${step}: only the buddy goes`);
+    assert.deepEqual(alone.parts, shown.parts, `${step}: hiding the buddy keeps every part`);
+    assert.equal(alone.parts.includes('tuner-coin-check'), words === 'in tune', `${step}: the check mark means in tune`);
+    if (view === 'Trail') {
+      assert.ok(alone.pointer && alone.parts.includes('tuner-leash-cord'), `${step}: a pointer is on the leash`);
+      assert.equal(alone.parts.includes('tuner-arrow'), cents !== null && words !== 'in tune', `${step}: the arrow shows a pitch off the target`);
+      near(alone.stands, shown.stands, 1.5, `${step}: the pointer is where the nose was`);
+      if (cents !== null) near(alone.stands, cents, 1.5, `${step}: the pointer is at the pitch`);
+    } else assert.equal(alone.pointer, cents !== null, `${step}: the needle shows a pitch`);
+  }
+  await page.close();
+  console.log('Hiding the buddy keeps the rest of', name);
+}
+
 try {
   // A few pages at a time keeps the microphone timing honest.
   const jobs = profiles.map(profile => () => atEverySize(profile));
@@ -349,6 +399,7 @@ try {
   await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(...rest.shift()); }));
   console.log('Words measured from the house passed');
   await remembers();
+  for (const [id, view, motion] of [['chromebook', 'Trail', 'no-preference'], ['phone', 'Trail', 'reduce'], ['phone', 'Dial', 'no-preference']]) await hidden(id, view, motion);
   for (const theme of ['sunny', 'classic']) await joined(theme);
   for (const [buddy, motion] of [['Uno', 'no-preference'], ['Uno', 'reduce'], ['Ollie', 'no-preference'], ['Squirrels', 'no-preference'], ['Squirrels', 'reduce']]) await nose(buddy, motion);
 } finally {

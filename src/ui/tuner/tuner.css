@@ -60,7 +60,7 @@
 .tuner-stay { opacity: .2; }
 .tuner-tick { stroke: var(--t-on-face); }
 .tuner-tick[data-inside] { stroke: var(--t-on-good); }
-.tuner-needle, .tuner-arrow { fill: var(--t-needle); stroke: var(--t-line); stroke-width: 2.5px; }
+.tuner-needle, .tuner-arrow, .tuner-point { fill: var(--t-needle); stroke: var(--t-line); stroke-width: 2.5px; }
 .tuner-pivot { fill: var(--t-coin); stroke: var(--t-line); stroke-width: 3.5px; }
 [data-tuned=true] .tuner-beam { opacity: .38; }
 [data-tuned=true] .tuner-stay { opacity: .42; }

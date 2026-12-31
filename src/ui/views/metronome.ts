@@ -116,7 +116,7 @@ export function createMetronome(store: PracticeStore, audio: AudioController) {
     // A steady pulse has no beats to show, even where the older numbered view was saved with it.
     const free = state.meter === 'free', counted = state.numbered && !free;
     playIcon.style.maskImage = `url(${JSON.stringify(state.metronomePlaying ? stopAsset : playAsset)})`;
-    responsiveLabel(playLabel, state.metronomePlaying ? 'Stop' : 'Start', state.metronomePlaying ? 'Pause' : 'Start');
+    playLabel.textContent = state.metronomePlaying ? 'Stop' : 'Start';
     play.setAttribute('aria-label', state.metronomePlaying ? 'Stop metronome' : 'Start metronome');
     play.setAttribute('aria-pressed', String(state.metronomePlaying));
     compactVolume.trigger.textContent = `Volume · ${state.clickVolume}%`;

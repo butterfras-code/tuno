@@ -666,7 +666,7 @@ img { display: block; max-width: 100%; }
   /* The main button is under the thumb. */
   #view-metronome { display: flex; flex-direction: column; }
   .metronome-heading { display: contents; }
-  .metronome-play { order: 1; align-self: end; margin-top: 10px; }
+  .metronome-play { order: 1; align-self: stretch; margin-top: 10px; }
   .rhythm-controls .option-group > :nth-child(2) { flex-grow: .4; }
   :is(.metronome-heading, .rhythm-controls) .option-group .ui-control:not(.icon-toggle) { padding-inline: 6px; font-size: 14px; }
   .tempo-nudges .ui-control { font-size: 17px; }
