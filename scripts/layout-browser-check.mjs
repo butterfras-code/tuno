@@ -161,6 +161,9 @@ try {
     assert.equal(await page.locator('.tool-card').nth(1).getByRole('button', { name: '64%', exact: true }).isVisible(), true);
     await selectTool('Metronome');
     const tools = () => page.locator('.focus-navigation a, .shell-bar :is(.shell-home, .shell-area, .activity-share-button, .shell-class)').filter({ visible: true }).evaluateAll(links => links.map(link => { const { x, y, width, height } = link.getBoundingClientRect(); return [x + scrollX, y + scrollY, width, height]; }));
+    // The bottom strip can leave the page scrolled. At the top, the button belongs in the header.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator('.stop-all-slot:not(.stop-all-slot--away)').waitFor({ state: 'attached' });
     const quiet = await tools();
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
     const stopAll = page.getByRole('button', { name: 'Stop all audio', exact: true });
@@ -225,6 +228,29 @@ try {
     }
     assert.ok(await page.locator('.tool-tap img').getAttribute('src').then(src => src.startsWith('data:image/svg+xml')));
   }
+  // A busy browser reports several scroll positions in one batch. Only the last one says where the page is.
+  const busy = await browser.newPage({ viewport: { width: 1120, height: 420 } });
+  await busy.addInitScript(() => {
+    const Native = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Native {
+      constructor(report, options) {
+        const held = [];
+        let timer;
+        super((entries, observer) => { held.push(...entries); clearTimeout(timer); timer = setTimeout(() => report(held.splice(0), observer), 250); }, options);
+      }
+    };
+  });
+  await busy.goto(host.url);
+  await busy.getByRole('navigation', { name: 'tUno tools' }).getByRole('link', { name: 'Metronome', exact: true }).click();
+  const scrollAndSettle = positions => busy.evaluate(async list => {
+    for (const y of list) { scrollTo(0, y); await new Promise(done => setTimeout(done, 80)); }
+    await new Promise(done => setTimeout(done, 500));
+    return [scrollY > 60 ? 'down' : scrollY, document.querySelector('.stop-all-slot').classList.contains('stop-all-slot--away')];
+  }, positions);
+  assert.deepEqual(await scrollAndSettle([0]), [0, false]);
+  assert.deepEqual(await scrollAndSettle([260, 0]), [0, false], 'Stop all audio returns to the header after a quick scroll down and up');
+  assert.deepEqual(await scrollAndSettle([260, 0, 260]), ['down', true], 'Stop all audio stays in reach after a quick scroll up and down');
+  await busy.close();
   assert.deepEqual(errors, []);
   await writeFile(`${directory}/${engine.name()}-results.json`, JSON.stringify(findings, null, 2));
   console.log(`${engine.name()}: ${findings.length} layout checks; all views, 10 widths, popovers, live beats, 240 BPM and SVG tap target passed.`);

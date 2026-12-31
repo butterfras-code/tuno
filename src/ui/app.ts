@@ -83,8 +83,8 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
     stopAllSlot.classList.toggle('stop-all-slot--class', !header.contains(stopAllSlot));
   };
   if (!demonstration) houseStopAll();
-  // Scrolling the header away leaves the button in the corner of the window.
-  const slotSeen = new IntersectionObserver(([entry]) => stopAllSlot.classList.toggle('stop-all-slot--away', !entry!.isIntersecting));
+  // Scrolling the header away leaves the button in the corner of the window. A busy page reports several moves at once: the last one counts.
+  const slotSeen = new IntersectionObserver(entries => stopAllSlot.classList.toggle('stop-all-slot--away', !entries[entries.length - 1]!.isIntersecting));
   if (demonstration) { root.append(stopAllSlot); stopAllSlot.classList.add('stop-all-slot--away'); }
   else slotSeen.observe(stopAllSlot);
   main.append(panelHeader, createTuner(store, audio), createTone(store, audio), createMetronome(store, audio));
