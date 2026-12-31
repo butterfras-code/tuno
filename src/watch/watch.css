@@ -68,7 +68,8 @@ iframe.ready { opacity: 1; }
 #bar button:focus-visible { outline-offset: -4px; }
 #bar button:hover { background: var(--color-tint); }
 #bar svg { width: 22px; height: 22px; }
-#tab { touch-action: none; }
+#bar #sound { border-left: 1px solid var(--color-line); min-width: 9rem; }
+#tab { touch-action: none; min-width: 9rem; }
 #tab[aria-expanded=false] svg { transform: rotate(180deg); }
 #controls {
   --shot: 148px;

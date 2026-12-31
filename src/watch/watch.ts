@@ -178,6 +178,7 @@ function setPaused(value: boolean, inform = true) {
   if (inform) {
     if (paused) { tell(live, { watch: 'pause' }); stopTimer('patience'); if (single) stopTimer('results'); }
     else if (single && live?.state === 'finished') leave();
+    else if (sound && live && !live.sound && !coming && live.state !== 'finished') cue(live.journey, { variant: live.variant, chosen: true });
     else if (live?.state === 'ready') begin(live);
     else if (live) { tell(live, { watch: 'resume' }); if (live.state === 'playing') watchdog(live); raise(); }
   }
@@ -193,7 +194,11 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     stopTimer('load');
     slot.state = 'ready';
     slot.sound = message.sound;
-    if (sound && !message.sound) { setSound(false); say('This browser is keeping the sound off'); }
+    if (sound && !message.sound) {
+      // The browser can allow the hosts but refuse the sandboxed app.
+      stopSound();
+      say('This browser is keeping the sound off');
+    }
     raise();
   }
   if (message.watch === 'reached' && slot === live) {
@@ -358,7 +363,7 @@ function fitStage() {
   stage.style.transform = isLocked ? '' : `scale(${1 - bar.offsetHeight / innerHeight})`;
 }
 const layout = new ResizeObserver(fitStage);
-layout.observe(bar);
+layout.observe(bar, { box: 'border-box' });
 layout.observe(document.body);
 
 /** Between two demonstrations the controls belong on screen. */
@@ -463,6 +468,7 @@ tab.onpointerdown = event => {
 tab.onpointerup = event => {
   if (tab.ariaExpanded === 'false' && swipeFrom - event.clientY >= 24) {
     swiped = true;
+    startSound();
     expand();
   }
 };
@@ -479,21 +485,67 @@ $('play').onclick = () => setPaused(!paused);
 $('replay').onclick = () => { const slot = live ?? coming; if (slot) select(slot.journey, slot.variant); };
 $('again').onclick = restart;
 
-function setSound(on: boolean) {
-  sound = on;
-  hosts.sound(on);
-  $('sound').ariaLabel = on ? 'Turn sound off' : 'Turn sound on';
-  draw('sound', on ? 'sound' : 'silent');
+// Only a viewer’s own choice survives a visit. A browser waiting for a press
+// and a projector starting up locked are both temporary reasons to be quiet.
+const speaker = $('sound'), muteKey = 'tuno.watch.muted';
+let muted = false, audio: AudioContext | undefined;
+try { muted = localStorage.getItem(muteKey) === '1'; } catch { /* Private visit. */ }
+
+function drawSound() {
+  draw('sound', sound ? 'sound' : 'silent');
+  speaker.append(sound ? 'Mute' : muted ? 'Unmute' : 'Enable sound');
 }
-$('sound').onclick = () => {
-  setSound(!sound);
-  tell(live, { watch: 'sound', on: sound });
-  if (!sound) return;
-  // A silent demonstration has no speakers to turn on, so it starts again with them. So does one still on its way.
-  const waiting = coming && !coming.frame.src.includes('sound=on') ? coming : undefined;
-  if (live && !live.sound && live.state !== 'finished') select(live.journey, live.variant);
-  else if (waiting && (live || hosts.on)) cue(waiting.journey, { variant: waiting.variant, chosen: waiting.chosen });
-  else if (waiting) select(waiting.journey, waiting.variant);
+function updateSound() {
+  const on = audio?.state === 'running';
+  if (sound === on) return;
+  sound = on;
+  hosts.sound(on ? audio : undefined);
+  drawSound();
+  tell(live, { watch: 'sound', on });
+  if (!on) return;
+  // A silent frame has no speakers. Keep the same variant and pause state
+  // when replacing it, even if permission arrives during an introduction.
+  if (coming && !coming.frame.src.includes('sound=on')) {
+    const { journey, variant, chosen, introduce } = coming;
+    cue(journey, { variant, chosen });
+    if (coming && introduce) coming.introduce = true;
+  } else if (!paused && !coming && live && !live.sound && live.state !== 'finished') {
+    tell(live, { watch: 'pause' });
+    stopTimer('patience');
+    cue(live.journey, { variant: live.variant, chosen: true });
+  }
+}
+function stopSound() {
+  const last = audio;
+  audio = undefined;
+  updateSound();
+  // Give the hosts their short fade before closing the speakers.
+  if (last) setTimeout(() => void last.close().catch(() => {}), 100);
+}
+function startSound() {
+  if (muted || sound || isLocked || !window.AudioContext) return;
+  if (!audio) {
+    try { audio = new AudioContext(); } catch { return; }
+    audio.onstatechange = updateSound;
+  }
+  // resume can stay pending indefinitely under an autoplay policy.
+  if (audio.state !== 'running') void audio.resume().then(updateSound, () => {});
+  updateSound();
+}
+function firstPress(event: Event) {
+  if (event.isTrusted && !speaker.contains(event.target as Node)) startSound();
+}
+// Let playback keys and Pause take effect before deciding whether to restart a silent frame.
+addEventListener('click', firstPress);
+addEventListener('keydown', firstPress);
+speaker.onclick = () => {
+  muted = sound;
+  try {
+    if (muted) localStorage.setItem(muteKey, '1');
+    else localStorage.removeItem(muteKey);
+  } catch { /* Still applies to this visit. */ }
+  if (muted) stopSound(); else startSound();
+  drawSound();
 };
 
 function drawSpeed() {
@@ -534,6 +586,7 @@ for (const button of browse.querySelectorAll<HTMLElement>('[data-mode]')) button
 };
 function setLocked(value: boolean) {
   isLocked = value;
+  if (!isLocked) startSound();
   address();
   reveal();
 }
@@ -554,7 +607,8 @@ function draw(id: string, icon: keyof typeof icons) {
 }
 for (const id of ['previous', 'next', 'replay', 'all', 'exit'] as const) draw(id, id);
 draw('play', 'pause');
-draw('sound', 'silent');
+drawSound();
+startSound();
 drawSpeed();
 tab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>Controls';
 

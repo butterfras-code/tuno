@@ -111,7 +111,7 @@ export function play(audio: BaseAudioContext, out: AudioNode, who: Speaker, line
   };
 }
 
-/** Speakers for the booth, once a viewer has asked for sound. A line is given to the browser all at once, so a busy computer
+/** The booth uses the player’s audio context. A line is given to the browser all at once, so a busy computer
  * does not make them stutter while the next demonstration loads. */
 export function voices() {
   /** Further than this from the picture, in milliseconds, and it starts again from there. */
@@ -121,14 +121,9 @@ export function voices() {
   const hush = () => { now?.stop?.(); now = undefined; };
   return {
     hush,
-    sound(on: boolean) {
-      if (on) { audio ??= new AudioContext(); void audio.resume().catch(() => {}); }
-      else if (audio) {
-        const last = audio;
-        hush();
-        setTimeout(() => void last.close().catch(() => {}), FADE * 8000);
-        audio = undefined;
-      }
+    sound(context: AudioContext | undefined) {
+      if (audio !== context) hush();
+      audio = context;
     },
     /** On every frame: `time` counts milliseconds from the beginning of the turn. After a pause, a jump or a new speed they go
      * on with the next syllable. */

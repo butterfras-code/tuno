@@ -41,7 +41,7 @@ The speed button goes round 0.5×, 1×, 1.5× and 2×, and `&speed=1.5` in the a
 
 ### Sound
 
-Watch is silent until someone asks. The button starts the demonstration again with the app's own sounds. If the browser still refuses, the button turns itself off and says so. Asked for while something is still loading, sound begins with that one. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
+Watch asks to play sound when it opens. If the browser waits for a press, the speaker says **Enable sound** until a tap, click or key lets the audio start. A demonstration that began without speakers restarts with the same example. **Mute** stays beside Controls and is remembered on this device until **Unmute**. A Showcase opened locked runs quietly at full size until unlocked. Locking a running show preserves its sound setting. Watch never has a microphone: the page's [permission header](../src/site/_headers) and the frame both refuse it, and the tuner listens to a [simulated player](#someone-plays-for-the-tuner). There is no background music.
 
 Steph and Carl talk along with their lines, only while sound is on. The browser makes the sound, with nothing recorded: Steph is a small soprano saxophone and Carl is a muted trombone, and both nearly say the words, because a mouth shapes the tone with each word's own vowels. The words themselves are only in the bubble. Justin chose the sound by ear, so ask before changing how it sounds.
 

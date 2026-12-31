@@ -71,6 +71,11 @@ const press = async (page, name) => { await stir(page); await page.getByRole('bu
 /** Past the announcers, straight to the demonstration. */
 const skip = page => page.evaluate(() => { if (document.querySelector('#interlude')) document.querySelector('#next').click(); });
 const visit = async (page, search = '') => { await page.goto(home + search); await skip(page); };
+// Browsers with autoplay already enabled do not need a press.
+async function enableSound(page) {
+  if (await page.locator('#sound').textContent() === 'Enable sound') await page.locator('#sound').click();
+  await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
+}
 const wait = ms => new Promise(done => setTimeout(done, ms));
 /** Practice in the ordinary app first, then take a class seat, so there is something to disturb. */
 async function settledIn(page) {
@@ -101,7 +106,10 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   requests.length = 0;
   // Outside the rotation, watching goes on through the shelves.
   const mode = playlist('showcase').includes(journey) ? 'showcase' : 'explore', list = playlist(mode);
-  await visit(page, `?mode=${mode}&journey=${journey.id}`);
+  await page.goto(home + `?mode=${mode}&journey=${journey.id}`);
+  // The pause below must be in one performance, including when autoplay is blocked.
+  if (journey.id === 'count-then-play') { await enableSound(page); await page.locator('#sound').blur(); }
+  await skip(page);
   await page.evaluate(() => { window.announced = []; });
   await onScreen(page, journey.id);
   assert.equal(await marked(page), journey.id);
@@ -293,10 +301,28 @@ const sections = {
       assert.equal(await tab.getAttribute('aria-expanded'), 'false');
       assert.equal(await tab.getAttribute('aria-label'), 'Show the controls');
       assert.ok(await tab.isVisible());
+      const speaker = page.locator('#sound');
+      assert.equal(await speaker.count(), 1);
+      assert.ok(await speaker.isVisible());
+      if (profile(id).hasTouch) {
+        await page.locator('#bar').evaluate(node => { node.style.paddingBottom = '24px'; });
+        await page.waitForFunction(() => {
+          const handle = document.querySelector('#tab').getBoundingClientRect();
+          const picture = document.querySelector('#stage').getBoundingClientRect();
+          return handle.bottom <= innerHeight - 24 && picture.bottom <= handle.top;
+        });
+      }
       if (profile(id).hasTouch) await tab.tap(); else await tab.click();
       await page.locator('#controls').waitFor();
+      await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
+      await speaker.click();
+      assert.equal(await speaker.textContent(), 'Unmute');
       await tab.click();
       await settles(page, true);
+      assert.equal(await speaker.textContent(), 'Unmute');
+      await speaker.click();
+      await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
+      assert.equal(await tab.getAttribute('aria-expanded'), 'false', 'Unmute leaves the strip closed');
       await tab.focus();
       await page.keyboard.press('Enter');
       assert.equal(await tab.getAttribute('aria-expanded'), 'true');
@@ -350,7 +376,9 @@ const sections = {
       return after.map((time, index) => (time - before[index]) / real);
     };
     const near = (rates, wanted) => { for (const rate of rates) assert.ok(Math.abs(rate - wanted) < wanted * .08, `${rate} is not ${wanted}`); };
-    await visit(page, '?journey=note-names');
+    await page.goto(home + '?journey=note-names');
+    await enableSound(page);
+    await skip(page);
     await onScreen(page, 'note-names');
     near(await pass(), 1);
     await press(page, 'Speed 1×. Change to 1.5×');
@@ -371,9 +399,8 @@ const sections = {
     const watch = await viewer(browser), { page } = watch;
     await visit(page, '?journey=count-then-play&speed=1.5');
     await onScreen(page, 'count-then-play');
-    await press(page, 'Turn sound on');
-    await page.evaluate(() => { window.heard = []; });
-    await heard(page, 'count-then-play', 'ready');
+    await enableSound(page);
+    await page.waitForFunction(() => window.heard.some(item => item.watch === 'ready' && item.sound));
     await heard(page, 'count-then-play', 'counting-in', 40_000);
     await press(page, 'Speed 1.5×. Change to 2×');
     await page.evaluate(() => { window.heard = []; });
@@ -460,7 +487,7 @@ const sections = {
     assert.equal(await banner().then(text => text.replace(/\s+/g, ' ').toLowerCase()), `welcome ${welcome.title} ${welcome.about}`.toLowerCase());
     await reviewScreenshot(page, { path: `${evidence}/welcome.png` });
     // Sound asked for now is there from the first demonstration on, and they go on talking.
-    await press(page, 'Turn sound on');
+    await enableSound(page);
     assert.equal(await booth.locator('strong').textContent(), welcome.title);
     await page.mouse.move(400, 300);
     const all = [...lines(welcome), ...lines(commentary[opening.id].takes[0].before)];
@@ -624,12 +651,15 @@ const sections = {
     await skip(page);
     await onScreen(page, opening.id);
     assert.equal(await page.locator('#controls').isVisible(), false);
+    assert.equal(await page.locator('#bar').isVisible(), false);
+    assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false, 'A locked restart is quiet');
     await settles(page, true);
     await stir(page);
     await pill.click();
     await page.locator('#unlock[open]').waitFor();
     await reviewScreenshot(page, { path: `${evidence}/unlock.png` });
     await press(page, 'Keep locked');
+    assert.equal(await page.locator('#sound').textContent(), 'Enable sound', 'Passers-by cannot turn it on');
     assert.equal(await page.locator('#controls').isVisible(), false);
     await settles(page, true);
     await page.keyboard.press('Tab');
@@ -638,6 +668,7 @@ const sections = {
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Unlock', exact: true }).click();
     await page.locator('#controls').waitFor();
+    await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
     assert.equal(new URL(page.url()).search, '?mode=showcase');
   },
   /** Someone pauses the booth, opens the shelves and walks off. */
@@ -741,7 +772,7 @@ const sections = {
     await watch.close();
   },
 
-  /** Silent until asked. Then the app's own sound, without its microphone. */
+  /** The first press unlocks blocked sound. A remembered mute survives the same press. */
   async sound(browser) {
     const watch = await viewer(browser), { page } = watch;
     await page.addInitScript(() => {
@@ -751,9 +782,20 @@ const sections = {
       window.AudioContext = class extends Real { constructor(...rest) { super(...rest); window.contexts++; } };
       OscillatorNode.prototype.start = function (...rest) { window.notes++; return start.apply(this, rest); };
     });
-    // Asked for before anything plays, it is there from the first demonstration on.
+    // Force a suspended context until the first gesture, even in an autoplay-enabled test browser.
+    await page.addInitScript(() => {
+      if (self !== parent) return;
+      let allowed = false;
+      addEventListener('click', event => { if (event.isTrusted) allowed = true; }, true);
+      window.AudioContext = class extends AudioContext {
+        get state() { return allowed ? super.state : 'suspended'; }
+        resume() { return allowed ? super.resume() : new Promise(() => {}); }
+      };
+    });
     await page.goto(home + '?journey=yard-guard');
-    await press(page, 'Turn sound on');
+    assert.equal(await page.locator('#sound').textContent(), 'Enable sound');
+    await page.mouse.click(300, 200);
+    await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
     await skip(page);
     await heard(page, 'yard-guard', 'pressure', 20_000);
     assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound), 'Even while the first one loads');
@@ -762,8 +804,8 @@ const sections = {
     const count = () => page.frames().at(-1).evaluate(() => [window.contexts, window.notes]);
     assert.deepEqual(await count(), [0, 0], 'Silent from the start');
     assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false);
-    await press(page, 'Turn sound on');
     await page.evaluate(() => { window.heard = []; });
+    await page.mouse.click(300, 200);
     await heard(page, 'note-names', 'ready');
     assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), true, 'This browser allows it after a press');
     await heard(page, 'note-names', 'first-answer');
@@ -773,13 +815,18 @@ const sections = {
     assert.equal(await frame.evaluate(() => navigator.mediaDevices), undefined, 'No microphone');
     // Sound off again keeps the demonstration going.
     const src = await page.locator('iframe').getAttribute('src');
-    await press(page, 'Turn sound off');
+    await press(page, 'Mute');
     await heard(page, 'note-names', 'miss');
     assert.equal(await page.locator('iframe').getAttribute('src'), src);
     await page.reload();
     await skip(page);
     await heard(page, 'note-names', 'first-answer');
-    assert.deepEqual(await count(), [0, 0], 'A new visit is silent again');
+    await page.mouse.click(300, 200);
+    assert.equal(await page.locator('#sound').textContent(), 'Unmute');
+    assert.deepEqual(await count(), [0, 0], 'A new visit respects an explicit mute');
+    await press(page, 'Unmute');
+    await page.waitForFunction(() => window.heard.some(item => item.watch === 'ready' && item.sound));
+    assert.equal(await page.evaluate(() => localStorage.getItem('tuno.watch.muted')), null);
     await watch.close();
   },
 
@@ -812,8 +859,10 @@ const sections = {
     };
     await page.goto(home);
     await page.waitForFunction(() => window.announced.length > 1);
-    assert.equal(await page.evaluate(() => window.sounded), 0, 'Silent until someone asks');
-    await press(page, 'Turn sound on');
+    if (await page.locator('#sound').textContent() === 'Enable sound') {
+      assert.equal(await page.evaluate(() => window.sounded), 0, 'Silent while blocked');
+      await page.keyboard.press('Tab');
+    }
     await talk();
     await press(page, 'Pause');
     await quiet('A pause');
@@ -821,10 +870,10 @@ const sections = {
     await talk();
     await stir(page); await page.locator('#speed').click();
     await talk();
-    await press(page, 'Turn sound off');
+    await press(page, 'Mute');
     assert.ok(await page.locator('#interlude').count(), 'They are still talking');
     await quiet('Sound off');
-    await press(page, 'Turn sound on');
+    await press(page, 'Unmute');
     await talk();
     await press(page, 'Next demonstration');
     await quiet('Going on');
@@ -883,7 +932,7 @@ const sections = {
         if (Math.abs(frame.bottom - bar.top) > 1 || Math.abs(frame.width - frame.height * innerWidth / innerHeight) > 1 ||
           frame.left < -1 || frame.right > innerWidth + 1 || Math.abs(frame.top) > 1) problems.push('picture cropped, stretched or behind the handle');
         if (sheet.height > innerHeight * .62) problems.push(`the controls take ${Math.round(sheet.height)} of ${innerHeight}`);
-        for (const node of document.querySelectorAll('#transport > *, #turn, #exit, #tab')) {
+        for (const node of document.querySelectorAll('#transport > *, #turn, #exit, #tab, #sound')) {
           const box = node.getBoundingClientRect();
           if (box.width < 44 || box.height < 44) problems.push(`${node.id} is ${box.width} × ${box.height}`);
           if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight) problems.push(node.id + ' is cut off');
