@@ -8,7 +8,7 @@ It should feel like using a tuner first. The needle, the numbers and the scale a
 | --- | --- |
 | Layout for every size, shared helpers | [room.ts](../../src/ui/tuner/room.ts) |
 | Curved scale, needle and paw marker | [dial.ts](../../src/ui/tuner/dial.ts) |
-| Street, leash, paw prints and the eight-second memory | [trail.ts](../../src/ui/tuner/trail.ts) |
+| Street, leash, pace, paw prints and the memory of the last notes | [trail.ts](../../src/ui/tuner/trail.ts) |
 | Words, buddy, treat bar, target handle and the clock | [stage.ts](../../src/ui/tuner/stage.ts) |
 | Colors for the four themes and high contrast | [tuner.css](../../src/ui/tuner/tuner.css) |
 | Houses, blue house, buddy from above, glove, print and treat | [tuner-art.ts](../../src/official/ui/tuner-art.ts), with a [neutral version](../../src/shared/brand/community/tuner-art.ts) |
@@ -38,6 +38,10 @@ The blue house marks the target. Drag it up to 40 cents either way to tune somew
 The dial uses the same performer as before, so naps, sitting pretty, the catch and the smile are the existing drawings. `lean` on that performer tips the head with the pitch. Storybook Uno has a listening pose that faces the player. Ollie's rig bends his neck and chest with his head. The other drawings have a stiff neck, so their head turns about the middle of the skull and tucks in slightly to keep the top of the neck covered. `seat` says how to frame each drawing. Measure it again when a buddy is redrawn.
 
 The trail draws a small dog from above. Its colors and tail markings are separate from its shape, so Uno, Percy, Trooper and Daisy share it. The nose is the tip of the needle: the buddy turns and bobs around it, so it stays on the exact pitch. The feet swing a little as the street moves. With reduced motion the buddy neither turns nor steps. Ollie has his own drawing, with upright ears, stripes, whiskers and a ringed tail that goes up in tune. He is orange in Classic. The paw prints are small and faint on purpose: the buddy and the leash are the reading, and the trail is only its memory.
+
+**In silence the walk pauses.** While the microphone listens, the same small dog stands on the path where the last note left them, with no steps, no arrow and no reading. Before the first note they stand at the target. A gap under a quarter of a second does not stop them. The next note moves the arrow at once, and the buddy walks over to it in about a third of a second. The nap beside the house is only for a microphone that is off.
+
+**A steady note hurries them home.** While a note stays in tune, the pace builds from an ordinary walk to two and a half times that over four seconds. A new note starts from an ordinary walk. Drifting out lets the pace go within a second, and an out-of-tune buddy still walks happily: speed is a bonus and never a penalty. `createWalk` in trail.ts keeps one distance for the street, feet, prints and trace, so hurrying never stretches or moves what is already drawn. The street shows eight seconds of ordinary walking, which is a little over three at full speed. With reduced motion the pace never builds. The maintainer asked for both on December 30, 2026.
 
 ## The street
 
