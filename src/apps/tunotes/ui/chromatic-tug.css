@@ -6,6 +6,8 @@
   /* The first note of the range, on the staff. */
   --tug-start: color-mix(in srgb, var(--color-accent) 20%, var(--music-paper));
   --tug-ring: var(--color-accent);
+  /* A setting under the pointer or a finger. */
+  --tug-touch: color-mix(in srgb, var(--color-accent) 15%, var(--color-surface));
 }
 .chromatic-tug {
   --soft: color-mix(in srgb, var(--color-ink) 9%, var(--color-surface));
@@ -165,6 +167,32 @@
 #app .chromatic-tug.tug-inline :is(.tug-step, .tug-link, .tug-step .control, .tug-top .control) {
   color: var(--color-accent);
 }
+/* The light fill answers a pointer or a finger, and the ring is for the keyboard.
+   Touch screens keep :hover after the finger lifts, so there the fill is only the press. */
+#app .chromatic-tug.tug-inline :is(.tug-who, .tug-paper, .tug-top) .control:enabled:not([aria-pressed='true']):active {
+  background-color: var(--tug-touch);
+  background-clip: padding-box;
+}
+.tug-inline .tug-step:has(.control:enabled:active):before,
+.tug-inline .tug-link:enabled:active svg {
+  background: var(--tug-touch);
+}
+@media (hover: hover) {
+  #app .chromatic-tug.tug-inline :is(.tug-who, .tug-paper, .tug-top) .control:enabled:not([aria-pressed='true']):hover {
+    background-color: var(--tug-touch);
+    background-clip: padding-box;
+  }
+  #app .chromatic-tug.tug-inline :is(.tug-who, .tug-paper) .control:enabled:not([aria-pressed='true'], :focus-visible):hover {
+    box-shadow: inset 0 0 0 1.5px var(--edge-green);
+  }
+  #app .chromatic-tug.tug-inline :is(.tug-step, .tug-switch, .tug-top, .tug-phrase) .control:enabled:not([aria-pressed='true'], :focus-visible):hover {
+    box-shadow: none;
+  }
+  .tug-inline .tug-step:has(.control:enabled:hover):before,
+  .tug-inline .tug-link:enabled:hover svg {
+    background: var(--tug-touch);
+  }
+}
 /* A full stop sits by its last word, clear of the outline. */
 .tug-who > :is(.tug-subject, .tug-method) {
   gap: 0 1.5px;
@@ -219,6 +247,7 @@
 .tug-link svg {
   width: 22px;
   height: 22px;
+  border-radius: 6px;
 }
 #app .chromatic-tug .tug-sentence > .control {
   margin-inline: var(--pad);
