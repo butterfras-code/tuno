@@ -4,6 +4,11 @@
   --tug-start: color-mix(in srgb, var(--cta) 52%, var(--music-paper));
   --tug-ring: color-mix(in srgb, var(--cta) 50%, var(--music-ink));
   --pad: clamp(9px, 2vw, 22px);
+  /* The setup reads as a paragraph. A field is as tall to the finger as its line, so lines never share a tap,
+     while its color is only as tall as the words. */
+  --line: max(34px, 1.9em);
+  --color-height: 1.6em;
+  --above: calc((var(--line) - var(--color-height)) / 2);
   box-sizing: border-box;
   width: min(910px, 98vw);
   max-width: 100vw;
@@ -100,16 +105,17 @@
   width: 22px;
   height: 22px;
 }
-.tug-who,
-.tug-phrase {
+.chromatic-tug :is(.tug-who, .tug-phrase) {
   flex-wrap: wrap;
-  padding: 5px var(--pad);
+  row-gap: 0;
+  padding: 0 var(--pad);
 }
-.tug-who {
+.chromatic-tug .tug-who {
   border-top: 1px solid var(--color-line);
+  padding-top: 4px;
 }
-.tug-narrow {
-  display: none;
+.chromatic-tug .tug-phrase {
+  padding-bottom: 4px;
 }
 .tug-method,
 .tug-subject,
@@ -131,14 +137,18 @@
   isolation: isolate;
   color: var(--color-teal);
 }
-/* Keep the full tap areas while drawing a slimmer field behind the values. */
+#app .chromatic-tug :is(.tug-who > .control, .tug-method > .control, .tug-subject > .control, .tug-link, .tug-step > .control) {
+  height: var(--line);
+  min-height: 0;
+  line-height: 1.2;
+}
 .tug-step:before {
   content: '';
   position: absolute;
-  inset: 5px 0;
+  inset: var(--above) 0;
   z-index: -1;
   background: var(--field, var(--soft));
-  border-radius: var(--radius-control);
+  border-radius: 8px;
 }
 #app .chromatic-tug .tug-step[data-wheel='pitch'],
 #app .chromatic-tug .tug-step[data-wheel='size'],
@@ -148,8 +158,19 @@
 }
 #app .chromatic-tug .tug-who :is(select, .tug-presets) {
   padding-block: 0;
-  border-block: 3px solid transparent;
+  border-block: var(--above) solid transparent;
+  border-radius: 8px / calc(8px + var(--above));
   background: var(--field, var(--soft)) padding-box;
+}
+#app .chromatic-tug .tug-who .tug-presets {
+  --above: 3px;
+}
+/* A full stop sits against its last word. */
+.tug-who > :is(.tug-subject, .tug-method) {
+  gap: 0;
+}
+#app .chromatic-tug .tug-who :is(.tug-subject, .tug-method) > .control {
+  margin-left: 0.35em;
 }
 #app .chromatic-tug .tug-step > .control,
 #app .chromatic-tug .tug-arrows .control {
@@ -166,30 +187,38 @@
   width: 2.55em;
 }
 .tug-step > button {
-  width: 5.4em;
+  width: 5em;
 }
 .tug-arrows {
   display: grid;
 }
 #app .chromatic-tug .tug-arrows .control {
-  min-height: 24px;
-  width: 34px;
+  min-height: 0;
+  height: calc(var(--line) / 2);
+  width: 30px;
 }
-.tug-arrows svg {
-  width: 18px;
-  height: 18px;
+/* Both arrows stay inside the color, and each keeps its half of the line. */
+#app .chromatic-tug .tug-arrows svg {
+  width: 14px;
+  height: 14px;
+}
+#app .chromatic-tug .tug-arrows .control:first-child {
+  align-items: flex-end;
+}
+#app .chromatic-tug .tug-arrows .control:last-child {
+  align-items: flex-start;
 }
 #app .chromatic-tug .control.tug-link {
   display: flex;
-  flex-direction: column;
   align-items: center;
   min-width: 44px;
   background: transparent;
   color: var(--color-teal);
-  gap: 1px;
+  gap: 0.3em;
   padding: 0;
-  font-size: 0.88em;
-  line-height: 1;
+}
+.tug-link span {
+  color: var(--color-ink);
 }
 .tug-sizes {
   position: absolute;
@@ -510,52 +539,9 @@
   .tug-subject select:nth-child(2) {
     width: min(40vw, 10em);
   }
-  .chromatic-tug .tug-who {
-    row-gap: 0;
-    padding-bottom: 0;
-  }
 }
-@media (max-width: 640px), (min-width: 700px) and (max-height: 500px) {
-  .tug-wide {
-    display: none;
-  }
-  .tug-narrow {
-    display: inline;
-  }
-  .chromatic-tug .tug-phrase {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.9fr);
-    max-width: 440px;
-    margin-inline: auto;
-    gap: 0.55em;
-    padding-block: 0;
-  }
-  .chromatic-tug .tug-words {
-    flex-direction: column;
-    gap: 0;
-  }
-  .tug-words > span:not(.tug-wide),
-  #app .chromatic-tug .control.tug-link {
-    display: flex;
-    flex-direction: row;
-    gap: 0.35em;
-    min-height: 32px;
-    align-items: center;
-    font-size: 0.91em;
-  }
-  .tug-step,
-  #app .chromatic-tug .control.tug-link {
-    width: 100%;
-  }
-  #app .chromatic-tug .tug-step > .control {
-    flex: 1;
-    width: 0;
-    font-size: max(16px, 1em);
-    white-space: nowrap;
-  }
-  .tug-arrows {
-    flex: none;
-  }
+@media (pointer: coarse) {
+  .chromatic-tug { --line: 40px; }
 }
 @media (max-width: 600px) {
   .chromatic-tug {
@@ -580,9 +566,6 @@
   .tug-link svg {
     width: 18px;
     height: 18px;
-  }
-  #app .chromatic-tug .tug-arrows .control {
-    width: 29px;
   }
   #app .chromatic-tug .tug-marks .control {
     width: 34px;
@@ -615,15 +598,6 @@
   }
   .tug-top {
     flex-wrap: wrap;
-  }
-  #app .chromatic-tug .tug-presets svg {
-    width: 16px;
-  }
-  .tug-subject select:nth-child(2) {
-    width: min(39vw, 9.75em);
-  }
-  .chromatic-tug .tug-phrase {
-    gap: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -689,9 +663,8 @@
   }
 }
 @media (max-width: 600px) {
-  .tug-subject,
-  .tug-method {
-    gap: 3px;
+  #app .chromatic-tug .tug-arrows .control {
+    width: 26px;
   }
   #app .chromatic-tug .tug-marks .control {
     width: clamp(28px, 8.1vw, 36px);
@@ -703,9 +676,6 @@
   .chromatic-tug .tug-stats,
   .chromatic-tug .tug-actions {
     padding-block: 2px;
-  }
-  .chromatic-tug .tug-who {
-    padding-top: 2px;
   }
   .tug-score {
     height: 125px;
@@ -736,7 +706,7 @@
 }
 /* Leave room for the paws and handle above the action bar on school laptops. */
 @media (min-width: 851px) and (max-height: 805px) {
-  .chromatic-tug :is(.tug-top, .tug-stats, .tug-actions, .tug-who, .tug-phrase) {
+  .chromatic-tug :is(.tug-top, .tug-stats, .tug-actions) {
     padding-block: 2px;
   }
   .tug-score {
@@ -1042,7 +1012,7 @@
 }
 
 
-@media (min-width: 375px) and (max-width: 500px) {
+@media (max-width: 500px) {
   .tug-inline .tug-subject select:nth-child(2) { width: 33vw; }
   #app .tug-inline .tug-presets svg { display: none; }
 }
@@ -1050,6 +1020,7 @@
 
 /* One Start button, placed by the screen: beside the name of the notes on a computer,
    and over the bottom edge, near the thumb, on a phone. */
+#app .tug-layout .multiplayer-start { min-height: 44px; }
 #app .tug-layout .practice-setup-tabs > :is(#activity-notes-tab, #multiplayer-notes-tab) { display: none; }
 #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar {
   display: block;
@@ -1065,7 +1036,7 @@
   min-height: 60px;
   padding-inline-end: 248px;
 }
-@media (max-width: 759px), (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 759px) and (min-height: 501px), (max-height: 500px) and (pointer: coarse) {
   .tug-layout { display: flex; flex-direction: column; }
   .tug-layout > * { min-width: 0; }
   .tug-layout:not(:has(.multiplayer-start)) :is(.tug-inline .tug-top, .preset-stand-in) { min-height: 48px; padding-inline-end: var(--pad, 0); }
@@ -1093,6 +1064,24 @@
     pointer-events: none;
   }
 }
+/* A phone held sideways has too little height to float Start over the settings. It gets a row of its own,
+   which also keeps a finger off anything scrolled behind it. */
+@media (max-height: 500px) and (pointer: coarse) {
+  .tug-layout:has(> .activity-setup-toolbar)::after {
+    content: '';
+    order: 8;
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    flex: none;
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(-58px - env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface);
+  }
+  #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar,
+  #app .tug-layout .multiplayer-start { margin-top: 0; }
+  .tug-layout:has(.tug-inline[data-pulling], .tug-keys:not([hidden]), .tug-sizes:not([hidden]), .tug-phrase input:focus)::after { visibility: hidden; }
+}
 @media (prefers-reduced-motion: reduce) {
   #app .tug-layout :is(.activity-setup-toolbar, .multiplayer-start) { transition: none; }
 }
@@ -1118,7 +1107,7 @@
   .tug-layout .tug-inline .tug-score { margin-inline: -14px; }
   .tug-layout:has(.multiplayer-start) .tug-inline .tug-score { margin-inline: -6px; }
 }
-@media (max-width: 389px) {
+@media (max-width: 389px), (max-width: 600px) and (max-height: 500px) {
   #app .tug-layout .tug-inline .tug-top { min-height: 76px; align-content: center; }
   .tug-layout .tug-inline .tug-top strong { flex-basis: 100%; max-height: 1.2em; white-space: nowrap; text-overflow: ellipsis; }
 }

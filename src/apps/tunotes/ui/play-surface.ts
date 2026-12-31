@@ -109,7 +109,8 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       home.toggleAttribute('data-slim',width < 300);
       // A hand that needs half of a small phone. The buttons share one row so the notes stay readable.
       home.toggleAttribute('data-tight',hand?.edge === 'bottom' && height < 290 && width >= 300 && width < 440);
-      home.toggleAttribute('data-fold',height < 505 || width < 800 && height < 680);
+      // Beside a tall hand on a phone, four answer methods would break their own names. They wait in Tools, as on other phones.
+      home.toggleAttribute('data-fold',width < 300 || height < 505 || width < 800 && height < 680);
       return;
     }
     const multiplayer = stage.classList.contains('multiplayer-round');

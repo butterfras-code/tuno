@@ -580,7 +580,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     doubleHelp.hidden = solfege || !session.preset.pool.some(p => Math.abs(p.accidental) === 2);
     if (helpCopy.textContent !== help) helpCopy.textContent = help;
     showModifier();
-    continueButton.hidden = !(session.selfPaced && session.state === 'feedback');
+    continueButton.hidden = !session.selfPaced;
+    continueButton.toggleAttribute('data-idle', session.state !== 'feedback');
     answers.paused(paused);
     if (!isChallenge && presentedState !== session.state) {
       if (paused || presentedState === 'paused') {
@@ -907,7 +908,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const identity = el('div','round-identity');
   identity.append(el('strong','','Challenge'),inputLabel);
   roundBar.append(identity);
-  const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
+  const controls = el('div', 'control-row'); controls.append(pause, soundButton, button('Finish', finish), continueButton);
+  continueButton.classList.add('practice-continue');
   const keyboardHelp = el('details', 'practice-help');
   const slideHelp = 'Hold a key from 1 to 7 or slide to a number and stay there. First is in. One position can play several notes. The spacing is only a guide to the order.';
   const otherHelp = 'Strings: hold F/D/S/A for 1–4, use the key below for low or above for high, then tap J/K/L/; from lowest to highest string. Tap a string alone for open. Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
