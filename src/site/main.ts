@@ -15,7 +15,8 @@ import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { initTheme, getTheme, subscribeTheme } from '../shared/theme/state.ts';
 
 
-import { startWithClass, classEntry, needsRefresh } from '../shared/classroom/suite.ts';
+import { classEntry, needsRefresh } from '../shared/classroom/suite.ts';
+import { startWithClass } from '../shared/classroom/suite-start.ts';
 import { activeRoom } from '../shared/classroom/connection.ts';
 import { shellBar } from '../shared/ui/shell.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';

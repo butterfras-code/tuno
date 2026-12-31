@@ -1,5 +1,6 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
-import { startWithClass, setClassActivity, needsRefresh } from '../../shared/classroom/suite.ts';
+import { setClassActivity, needsRefresh } from '../../shared/classroom/suite.ts';
+import { startWithClass } from '../../shared/classroom/suite-start.ts';
 import { activeRoom, reportStudentStatus } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
 import { isNotesArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
