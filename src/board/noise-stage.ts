@@ -24,8 +24,10 @@ export const friends: readonly Buddy[] = everyone.filter((id) => !isPair(id));
 const CAT = 0.69;
 // Fill from the middle out, so nobody has to walk past a seated buddy in their row.
 const seats = [0, -1, 1, -2, 2];
-const BACK_SCALE = 0.78;
-const FRONT_MARGIN = 0.13;
+const BACK_SCALE = 0.82;
+// Project the feet toward a horizon just below the top of a seated dog.
+const HORIZON = 0.86;
+const SPACING = 0.68;
 
 type Trip = { from: number; to: number; time: number; length: number; stride: number; walker?: Walker; leaving: boolean };
 type Guest = {
@@ -54,7 +56,6 @@ export function noiseStage() {
     step = 0,
     center = 0,
     front = 0,
-    back = 0,
     frame = 0,
     last = 0,
     sequence = 0,
@@ -71,17 +72,17 @@ export function noiseStage() {
     g.timers = [];
   }
   // The drawings fill their squares differently. Normalize each silhouette before applying perspective.
+  const depth = (g: Guest) => behind(g) ? BACK_SCALE : 1;
   function size(g: Guest) {
     const scale = community ? 1 : Math.min(1, g.pet.seat.asleep / 1.35) * (g.id === 'Ollie' ? CAT : 1);
-    return side * scale * (behind(g) ? BACK_SCALE : 1);
+    return side * scale * depth(g);
   }
   function place(g: Guest) {
     const w = size(g);
-    // Asleep, Ollie lies higher in his square than he sits. His seat sets the floor.
-    const floor = behind(g) ? back : front;
+    const floor = front + side * HORIZON * (1 - depth(g));
     g.node.style.left = seat(g) - w / 2 + 'px';
     g.node.style.width = w + 'px';
-    g.node.style.bottom = floor - w * (1 - Math.max(0.87, g.pet.seat.ground[1]!)) + 'px';
+    g.node.style.bottom = floor + 'px';
     g.node.style.translate = g.away * w + 'px 0';
   }
   function measure() {
@@ -89,15 +90,13 @@ export function noiseStage() {
       H = node.clientHeight,
       gaps = friends.length - 1;
     if (!W || !H) return;
-    // Allow at least 0.29 of a drawing between rows, plus room for Uno's outstretched paws.
-    side = gaps ? Math.min(H / (FRONT_MARGIN + 0.29 + BACK_SCALE), W / (1 + gaps * 0.78)) : Math.min(W, H);
-    step = gaps ? Math.min(side, (W - side) / gaps) : 0;
+    // Keep the group together even on a wide stage. The beds can tuck behind each other.
+    side = Math.min(H / 1.06, W / (1 + gaps * SPACING));
+    step = side * SPACING;
     center = W / 2;
-    // Tall panels can spread the rows farther apart. Center the group in any space left over.
-    const room = H - side * (FRONT_MARGIN + BACK_SCALE);
-    const rise = Math.min(room, side * 0.55);
-    front = gaps ? side * FRONT_MARGIN + (room - rise) / 2 : side * 0.05;
-    back = front + rise;
+    front = H / 2 - side * 0.43;
+    node.style.setProperty('--floor', front + 'px');
+    node.style.setProperty('--side', side + 'px');
     for (const g of guests) place(g);
   }
   const observer = new ResizeObserver(measure);
