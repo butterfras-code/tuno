@@ -111,14 +111,19 @@ const checks = {
     };
   },
   'tuner-trail': () => {
-    const detail = page => text(page, '.pitch-detail');
+    // The app hears the simulated player through its own pitch detection. On a busy computer the reading can drop out for a
+    // moment, so each part has to be right in the same frame, soon.
+    const reads = (page, detail, note = '', held = 0) => page.waitForFunction(([detail, note, held]) => {
+      const text = selector => document.querySelector(selector)?.textContent ?? '';
+      return text('.pitch-detail').includes(detail) && new RegExp('^[' + (note || '^—') + ']').test(text('.pitch-note')) && document.querySelector('.hold-progress').value >= held;
+    }, [detail, note, held], { timeout: 1500 }).catch(async error => {
+      throw Error(`The tuner never read ${detail} ${note}: ${await text(page, '.pitch-note')} ${await text(page, '.pitch-detail')}`, { cause: error });
+    });
     return {
-      // The app hears the simulated player through its own pitch detection.
-      async sharp(page) { assert.match(await detail(page), /sharp/); assert.match(await text(page, '.pitch-note'), /^[AB]/); },
-      async 'too-far'(page) { assert.match(await detail(page), /flat/); },
-      async settled(page) { assert.match(await detail(page), /in tune/); },
-      // On a busy computer the reading can drop out for a moment, so both have to be right in the same frame.
-      async treat(page) { await page.waitForFunction(() => document.querySelector('.hold-progress')?.value === 1 && /^F/.test(document.querySelector('.pitch-note')?.textContent ?? ''), undefined, { timeout: 1500 }); },
+      sharp: page => reads(page, 'sharp', 'AB'),
+      'too-far': page => reads(page, 'flat'),
+      settled: page => reads(page, 'in tune'),
+      treat: page => reads(page, 'in tune', 'F', 1),
     };
   },
   'rehearsal-board': variant => {
