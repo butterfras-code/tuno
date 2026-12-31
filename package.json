@@ -32,6 +32,7 @@
     "screenshots:replace": "node scripts/capture-screenshots.mjs --replace",
     "watch:inventory": "node scripts/watch-inventory.mjs",
     "watch:thumbnails": "node scripts/watch-thumbnails.mjs",
+    "watch:covers": "node scripts/watch-covers.mjs",
     "review": "node studio/review/review.mjs",
     "verifyd": "node scripts/verifyd.mjs",
     "verifyd:pin": "node scripts/verifyd/release-pin.mjs",

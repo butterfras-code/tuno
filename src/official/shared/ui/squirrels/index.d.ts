@@ -63,3 +63,7 @@ export function anchors(options?: SquirrelOptions): Partial<Record<'steph' | 'ca
 export function moment(options?: SquirrelOptions): { svg: string; anchors: Partial<Record<'steph' | 'carl', SquirrelAnchors>> };
 export const prize: string;
 export const durations: Readonly<Record<SquirrelAct, number>>;
+export function coverPortrait(who: 'steph' | 'carl', options: SquirrelOptions, expression?: {
+  gaze?: Point; brows?: Point; tilts?: Point; lids?: Point; ears?: Point;
+  open?: number; smile?: number; pupil?: number;
+}): string;

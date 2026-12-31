@@ -1,6 +1,7 @@
 /** The tutorials: the library at /learn/, one demonstration at a time, and the lessons that somebody really does.
  * LESSONS=library,keyboard runs some sections. docs/watch.md#lessons explains how a lesson works. */
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { spoken } from '../src/music/spelling.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
@@ -136,7 +137,15 @@ const sections = {
     assert.deepEqual(row[0], row[1], 'They split it evenly');
     const pictures = page.locator('.lesson-picture img');
     assert.equal(await pictures.count(), community ? 0 : cards.length);
-    for (const picture of await pictures.all()) { await picture.scrollIntoViewIfNeeded(); await picture.evaluate(node => node.decode()); }
+    for (const [index, picture] of (await pictures.all()).entries()) {
+      const { id } = cards[index];
+      const cover = id + '.cover.webp';
+      const file = existsSync(new URL('../src/official/watch/thumbnails/' + cover, import.meta.url)) ? cover : id + '.webp';
+      assert.equal(await picture.getAttribute('src'), '/watch/thumbnails/' + file);
+      assert.equal(await picture.getAttribute('alt'), '');
+      await picture.scrollIntoViewIfNeeded();
+      await picture.evaluate(node => node.decode());
+    }
     const cutscenes = page.getByRole('switch', { name: 'Squirrel cutscenes' });
     if (community) {
       assert.equal(await cutscenes.count(), 0, 'Without squirrels there is nothing to turn off');
