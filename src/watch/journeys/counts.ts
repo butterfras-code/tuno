@@ -10,7 +10,7 @@ export const counts: Script = async stage => {
   await stage.press('Counting options');
   await stage.reach('style');
   await stage.linger(2000);
-  await stage.press('Only where notes start');
+  await stage.press('Numbers and plus');
   await stage.linger(1400);
   // Keep the notes in the layer clear of a phone’s floating Start button.
   await stage.press(dig.label, { center: true });
@@ -23,12 +23,13 @@ export const counts: Script = async stage => {
   const attacks: number[] = [];
   let beats = 0;
   for (const event of await stage.see('.notation [data-event]')) {
-    // “Starts” leaves rests and held beats blank. The same attacks drive the pad below.
-    if (event.data.kind !== 'rest') {
-      attacks.push(beats);
-      await stage.press('Enter ' + (beats % 4 + 1));
-    }
-    beats += event.data.value === 'half' ? 2 : 1;
+    const beat = beats % 4 + 1, at = ` for entire unit at Measure ${Math.floor(beats / 4) + 1}, beat ${beat}`;
+    const length = event.data.value === 'half' ? 2 : 1;
+    if (event.data.kind === 'rest') await stage.press('Rest' + at);
+    else attacks.push(beats);
+    if (length === 2) await stage.press('Connect' + at);
+    for (let i = 0; i < length; i++) await stage.press('Enter ' + (beat + i));
+    beats += length;
   }
   if (beats !== 8) throw Error('Expected two measures of four beats');
   await stage.reach('counted');

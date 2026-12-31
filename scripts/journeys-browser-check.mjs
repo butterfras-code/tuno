@@ -159,7 +159,7 @@ const checks = {
     let exercise;
     const same = async page => assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'), exercise);
     return {
-      async style(page) { assert.ok(await page.getByRole('button', { name: 'Only where notes start' }).isVisible()); },
+      async style(page) { assert.ok(await page.getByRole('button', { name: 'Numbers and plus' }).isVisible()); },
       async level(page) { assert.match(await text(page, '.dig-sentence strong'), /\D1$/); },
       async counted(page) {
         exercise = await page.locator('.passage').getAttribute('data-exercise-id');

@@ -53,7 +53,7 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 
 **Your turn** opens the app with what was just shown. These are ordinary [activity links](activity-sharing-format.md), made once by the [build](../src/watch/turns.ts), so they last for that visit and leave a saved setup alone. They never carry an answer, a score or anything from the demonstration. Chromatic Tug, the games, the tuner and Show & Tail open plainly: an activity link holds a finished range and skips the rope, a game starts where everyone starts it, and a board belongs to its teacher.
 
-**Count, then play** shows Counting options → Starts, then the first rhythm level. Counts go only under new notes. The performance follows the same attacks, leaving rests and held beats alone. **Your turn** keeps that style and level with a fresh rhythm.
+**Count, then play** shows Counting options → 1 +, then the first rhythm level. Counts include rests and held beats. The performance follows the same attacks, leaving rests and held beats alone. **Your turn** keeps that style and level with a fresh rhythm.
 
 ## The library
 

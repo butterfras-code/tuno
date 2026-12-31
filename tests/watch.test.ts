@@ -289,8 +289,8 @@ test('Your turn opens what was shown and carries nothing about anyone', async ()
   }
   const rhythm = await readActivityLink(new URL(links['count-then-play']!, 'https://tuno.cc').href, rhythmAdapter);
   assert.equal(rhythm.kind, 'loaded');
-  const { longNotes, includeRests, showDurationLine } = rhythm.value.preferences.counting;
-  assert.deepEqual([longNotes, includeRests, showDurationLine], [false, false, false], 'Your turn keeps Starts');
+  const { longNotes, includeRests, showDurationLine, vocabulary, offbeat } = rhythm.value.preferences.counting;
+  assert.deepEqual([longNotes, includeRests, showDurationLine, vocabulary, offbeat], [true, true, true, 'numbers', '+'], 'Your turn keeps 1 +');
   const instrument = (id: string) => linkedInstrument(new URL(links[id]!, 'https://tuno.cc').href);
   assert.equal(instrument('trumpet-warm-up'), 'trumpet-bb');
   assert.equal(instrument('piano-challenge'), 'piano');
