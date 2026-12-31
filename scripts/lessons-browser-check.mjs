@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { spoken } from '../src/music/spelling.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
 import { officialNames } from '../src/shared/brand/names.ts';
+import { tour } from '../src/watch/library.ts';
 import { lessons } from '../src/watch/lessons/catalog.ts';
 import { community, names } from './built-brand.mjs';
 import { playlist } from './journeys/built-catalog.mjs';
@@ -123,13 +124,16 @@ const sections = {
     assert.equal(await page.locator('h1').textContent(), names.tutorials);
     assert.equal(await page.locator('.launcher-brand p').textContent(), names.tutorialsLine);
     const cards = await page.locator('.lesson-card').evaluateAll(all => all.map(node => ({ id: node.id, kind: node.querySelector('.lesson-kind').textContent,
-      title: node.querySelector('h3').textContent, about: node.querySelector('p').textContent })));
-    // The lesson first, and then exactly what the Tour plays, in the Tour's own words.
-    const expected = [...lessons.map(({ id, title, about }) => ({ id, kind: 'You do this one', title: title.replace(officialNames.tunotes, names.tunotes), about })),
+      title: node.querySelector('.lesson-title').textContent, about: node.querySelector('p').textContent })));
+    // The Tour and the first lesson share the first row. Below it is exactly what the Tour plays, in the Tour's own words.
+    const expected = [{ id: tour.id, kind: 'Watch', title: tour.title, about: tour.about.replace(officialNames.tuno, names.tuno) }, ...lessons.map(({ id, title, about }) => ({ id, kind: 'You do this one', title: title.replace(officialNames.tunotes, names.tunotes), about })),
       ...playlist('tour').map(({ id, title, about }) => ({ id, kind: 'Watch', title: called(title), about }))];
     // Community words two of them without the dogs, so there the order counts.
     if (community) assert.deepEqual(cards.map(({ id, kind }) => [id, kind]), expected.map(({ id, kind }) => [id, kind]));
     else assert.deepEqual(cards, expected);
+    const row = await page.locator('.lesson-lead .lesson-card').evaluateAll(all => all.map(node => { const { top, width } = node.getBoundingClientRect(); return [top, width]; }));
+    assert.equal(row.length, 2);
+    assert.deepEqual(row[0], row[1], 'They split it evenly');
     const pictures = page.locator('.lesson-picture img');
     assert.equal(await pictures.count(), community ? 0 : cards.length);
     for (const picture of await pictures.all()) { await picture.scrollIntoViewIfNeeded(); await picture.evaluate(node => node.decode()); }
@@ -184,6 +188,77 @@ const sections = {
     // Anything else in the address leads home.
     await go(page, '/learn/?from=https://example.com');
     assert.equal(await page.getByRole('link', { name: `Back to ${names.tuno}`, exact: true }).getAttribute('href'), '/');
+    await visitor.close();
+  },
+  /** Back is the place someone came from, by the page's own control and by the browser's, and never the same page twice. */
+  async 'back again'(browser) {
+    const visitor = await learner(browser, { viewport: { width: 1366, height: 768 } }), { page, app } = visitor;
+    const path = () => page.evaluate(() => location.pathname), arrives = pathname => page.waitForURL(url => url.pathname === pathname);
+    const library = async id => { await arrives('/learn/'); await page.locator(`#${id}:focus`).waitFor(); };
+    await go(page, '/arcade/');
+    const steps = await page.evaluate(() => history.length);
+    await page.getByRole('link', { name: names.tutorials }).click();
+    await arrives('/learn/');
+    if (!community) await page.getByRole('switch').uncheck();
+    // A lesson, and the app that it opens.
+    await page.locator('#start-practice').click();
+    await says(page, prompts.sentence);
+    await start(app).click();
+    await says(page, 'Name this note.');
+    await answer(app, 'Note names');
+    await says(page, prompts.done);
+    await page.locator('#keep').click();
+    await arrives('/notes/');
+    const back = page.getByRole('link', { name: `Back to ${names.tutorials}`, exact: true });
+    await back.waitFor();
+    await page.reload();
+    await back.click();
+    await library('start-practice');
+    // The lesson and the app are ahead now, so the browser's Back is the way they came.
+    assert.equal(await page.evaluate(() => document.querySelector('.lesson-back').textContent), `Back to ${names.arcade}`);
+    // A game from a demonstration comes back here and not to the Arcade.
+    await page.locator('#mutt-merge').click();
+    await arrives('/watch/');
+    await page.locator('iframe.ready').waitFor({ state: 'attached' });
+    await page.evaluate(() => document.querySelector('#turn').click());
+    await arrives('/notes/');
+    await back.waitFor();
+    // A game that has begun still asks before it is left.
+    const asks = page.getByRole('dialog', { name: 'Leave this game?' });
+    for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) { await page.keyboard.press(key); await page.waitForTimeout(250); }
+    await back.click();
+    await asks.waitFor();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    assert.equal(await path(), '/notes/', 'and stays if the answer is no');
+    await back.click();
+    await asks.getByRole('button', { name: 'Leave game' }).click();
+    await library('mutt-merge');
+    // The Tour, from its card.
+    await page.locator('#grand-tour').click();
+    await arrives('/watch/');
+    assert.equal(new URL(page.url()).searchParams.get('mode'), null);
+    await page.locator('iframe.ready').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('#interlude').count(), 0, 'The switch counts for the Tour as well');
+    assert.equal(await page.locator('#exit').getAttribute('aria-label'), `Back to ${names.tutorials}`);
+    await page.keyboard.press('Escape');
+    await library('grand-tour');
+    assert.equal(await page.evaluate(() => history.length), steps + 2, 'One page ahead, and no copies behind');
+    await page.goBack();
+    await arrives('/arcade/');
+    await page.goForward();
+    await arrives('/learn/');
+    await page.getByRole('link', { name: `Back to ${names.arcade}`, exact: true }).click();
+    await arrives('/arcade/');
+    // Elsewhere nothing has changed: a game goes back to the Arcade, an app has no Back, and Watch goes home.
+    await page.getByRole('link', { name: 'Play ' + names.merge }).click();
+    await arrives('/notes/');
+    assert.equal(await page.locator('.shell-back').getAttribute('href'), '/arcade/');
+    await go(page, '/notes/');
+    assert.equal(await page.locator('.shell-back').count(), 0);
+    await go(page, '/watch/');
+    assert.equal(await page.locator('#exit').getAttribute('href'), '/');
+    assert.equal(await path(), '/watch/');
     await visitor.close();
   },
   /** The one that was chosen, and not the rest of the Tour. */

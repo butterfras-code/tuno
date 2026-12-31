@@ -1,6 +1,6 @@
 # Watch
 
-Watch is tUno demonstrating itself. The real apps run, a pointer uses their real controls, and nothing is recorded. It lives at `/watch/`. The [tutorial library](#the-library) at `/learn/` links to its demonstrations one at a time, next to the [lessons](#lessons) that a person does. The Grand Tour, Explore and the Showcase are not linked from anywhere yet.
+Watch is tUno demonstrating itself. The real apps run, a pointer uses their real controls, and nothing is recorded. It lives at `/watch/`. The [tutorial library](#the-library) at `/learn/` links to its demonstrations one at a time, next to the [lessons](#lessons) that a person does. The first card there is the Grand Tour. Explore and the Showcase are not linked from anywhere yet.
 
 To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.0.1:5183/watch/>. The [inventory](watch-inventory.md) lists every demonstration and the ideas for more.
 
@@ -12,6 +12,7 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 | `/watch/?mode=explore` | Opens on the shelves with everything in them |
 | `/watch/?journey=chromatic-tug&variant=d-major` | One demonstration, then the rest from there |
 | `/watch/?mode=showcase` | The same highlights left running, for a booth or an open house. Add `&lock=1` to lock the controls. |
+| `/watch/?via=learn` | The Grand Tour from the library. Only its way out and its announcers differ: it exits to the library and follows the cutscenes switch. |
 | `/watch/?mode=library&journey=…` | One demonstration, chosen in the library, and then back to the library |
 | `/watch/lesson/?lesson=start-practice` | A [lesson](#lessons): the viewer does it |
 | `/watch/?mode=howto&journey=…` | The same journeys at a slower pace. It has no button until there are lessons made for it. |
@@ -56,11 +57,13 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 
 **Down With Dogs** at `/learn/` is one page with two ways in: the last card of Play Time, and Teacher Resources on Home and at `/resources/`. `from=arcade`, `from=resources` or nothing (Home) in the address says where someone came from. It travels along through a lesson or a demonstration, so **Back to …** always leads to the same place, and the card they came from has the focus again. Any other value leads Home. [library.ts](../src/watch/library.ts) owns these addresses.
 
-**Try it yourself** has the lessons and comes first. **Watch how it goes** has exactly what the Tour plays: the page asks `playlist('library')`, which is the Tour's `rotation`, and takes the titles, `about` lines and pictures from the catalog. A demonstration added to the rotation appears here by itself. Each card says **You do this one** or **Watch**.
+**The first row** is split between the Grand Tour and the first lesson: sit back, or have a go. Any further lessons follow under **Try it yourself**. **Watch how it goes** has exactly what the Tour plays: the page asks `playlist('library')`, which is the Tour's `rotation`, and takes the titles, `about` lines and pictures from the catalog. A demonstration added to the rotation appears here by itself. Each card says **You do this one** or **Watch**.
+
+**Back goes to where someone came from.** An app that a lesson, a demonstration or the Tour opened, with **Keep practicing** or **Your turn**, has a Back in its header that leads to that card in the library. A game opened that way goes back there and not to Play Time, and it still asks before a round is lost. The app recognizes this from the page that opened it (`document.referrer`), so nothing is added to its address, and going on inside tUno ends it. All of these Backs return to the page that is already in the tab's history ([go-back.ts](../src/shared/ui/go-back.ts)). A second copy would make the browser's own Back open the lesson again.
 
 A demonstration in the library has no welcome and plays once, with its results. Then the library comes back. Its strip, Next and Previous still reach the other demonstrations. The rest of the player is the same.
 
-**Squirrel cutscenes** turns the announcers off for lessons and demonstrations. It is kept on the device as `tuno:squirrel-cutscenes` and in the links as `cutscenes=off`, and the address decides. It has nothing to do with reduced motion, which holds the squirrels still and lets them speak. The Tour and the Showcase ignore it. Community has no squirrels, so its **Lessons** page has no switch.
+**Squirrel cutscenes** turns the announcers off for lessons and demonstrations. It is kept on the device as `tuno:squirrel-cutscenes` and in the links as `cutscenes=off`, and the address decides. It has nothing to do with reduced motion, which holds the squirrels still and lets them speak. The Tour follows it when it was opened from the library. Any other Tour and the Showcase ignore it. Community has no squirrels, so its **Lessons** page has no switch.
 
 ## Lessons
 

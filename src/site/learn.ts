@@ -2,9 +2,10 @@ import { community, names } from '../shared/brand/names.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { el } from '../shared/ui/components.ts';
-import { areas, type Area } from '../watch/areas.ts';
+import { backLink } from '../shared/ui/go-back.ts';
+import { areas } from '../watch/areas.ts';
 import { lessons } from '../watch/lessons/catalog.ts';
-import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, saveCutscenes, wayBack, type Visit } from '../watch/library.ts';
+import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, saveCutscenes, tour, tourAddress, wayBack, type Visit } from '../watch/library.ts';
 import { playlist } from '../watch/program.ts';
 
 const kinds = {
@@ -19,20 +20,22 @@ function icon(kind: keyof typeof kinds) {
   return node;
 }
 
-interface Entry { id: string; title: string; about: string; area: Area }
+interface Entry { id: string; title: string; about: string; /** The app, or several. */ where: string }
 /** `address` is asked again whenever the visit changes. */
-function card(entry: Entry, kind: keyof typeof kinds, address: () => string, changes: (() => void)[]) {
-  const node = el('a', `launcher-card lesson-card lesson-card--${kind}`), picture = el('span', 'lesson-picture'), label = el('span', 'lesson-kind');
+function card(entry: Entry, kind: keyof typeof kinds, address: () => string, changes: (() => void)[], leading = false) {
+  const node = el('a', `launcher-card lesson-card lesson-card--${kind}${leading ? ' lesson-card--leading' : ''}`), picture = el('span', 'lesson-picture'), label = el('span', 'lesson-kind');
   node.id = entry.id;
   const update = () => { node.href = address(); };
   update();
   changes.push(update);
+  // Whoever comes back, by any Back there is, goes on from this card.
+  node.addEventListener('click', () => history.replaceState(history.state, '', '#' + entry.id));
   // Pictures of the app belong to the official edition. A plain tile does the same job.
   if (community) picture.append(icon(kind));
-  else picture.append(Object.assign(el('img'), { src: `/watch/thumbnails/${entry.id}.webp`, alt: '', width: 400, height: 250, loading: 'lazy' }));
+  else picture.append(Object.assign(el('img'), { src: `/watch/thumbnails/${entry.id}.webp`, alt: '', width: 400, height: 250, loading: leading ? 'eager' : 'lazy' }));
   label.append(icon(kind), kinds[kind].label);
   const words = el('span', 'lesson-words');
-  words.append(label, el('h3', '', entry.title), el('p', '', entry.about), el('small', '', areas[entry.area].name));
+  words.append(label, el(leading ? 'h2' : 'h3', 'lesson-title', entry.title), el('p', '', entry.about), el('small', '', entry.where));
   node.append(picture, words);
   return node;
 }
@@ -54,6 +57,7 @@ export function mountLibrary(main: HTMLElement) {
 
   const bar = el('div', 'lesson-bar'), way = wayBack(visit), back = el('a', 'lesson-back', way.label);
   back.href = way.href;
+  backLink(back);
   bar.append(back);
   if (!community) {
     const choice = el('label', 'lesson-cutscenes'), input = el('input');
@@ -72,13 +76,22 @@ export function mountLibrary(main: HTMLElement) {
   }
 
   // The first lesson is about the setup sentence, so it is here only while that is.
-  const doing = CHROMATIC_TUG_OPEN ? lessons.map(lesson => card(lesson, 'do', () => lessonAddress(lesson.id, visit), changes)) : [];
+  const [first, ...more] = (CHROMATIC_TUG_OPEN ? lessons : []).map((lesson, index) =>
+    card({ ...lesson, where: areas[lesson.area].name }, 'do', () => lessonAddress(lesson.id, visit), changes, !index));
   // The Tour's own list, so the two never differ.
-  const watching = playlist('library').map(journey => card(journey, 'watch', () => demonstrationAddress(journey.id, visit), changes));
-  main.append(hero, bar, ...(doing.length ? [shelf('lessons', 'Try it yourself', doing)] : []),
+  const list = playlist('library');
+  const watching = list.map(journey => card({ ...journey, where: areas[journey.area].name }, 'watch', () => demonstrationAddress(journey.id, visit), changes));
+  // Two ways to begin, side by side: sit back, or have a go. Everything is below them.
+  const lead = el('section', 'lesson-lead');
+  lead.ariaLabel = 'Start here';
+  lead.append(card({ ...tour, where: [...new Set(list.map(journey => areas[journey.area].name))].join(' · ') }, 'watch', () => tourAddress(visit), changes, true), ...(first ? [first] : []));
+  main.append(hero, bar, lead, ...(more.length ? [shelf('lessons', 'Try it yourself', more)] : []),
     shelf('demonstrations', 'Watch how it goes', watching), createAppFooter());
   mountLandscape(hero);
-  // Someone who comes back goes on from the card they chose.
-  const chosen = location.hash && [...main.querySelectorAll<HTMLElement>('.lesson-card')].find(item => '#' + item.id === location.hash);
-  if (chosen) { chosen.scrollIntoView({ block: 'center' }); chosen.focus({ preventScroll: true }); }
+  // Someone who comes back goes on from the card they chose. A browser that kept this page kept its place as well.
+  const chosen = () => location.hash ? [...main.querySelectorAll<HTMLElement>('.lesson-card')].find(item => '#' + item.id === location.hash) : undefined;
+  chosen()?.scrollIntoView({ block: 'center' });
+  chosen()?.focus({ preventScroll: true });
+  // Firefox lets go of it while it finishes showing the page.
+  addEventListener('pageshow', () => setTimeout(() => { if (document.activeElement === document.body) chosen()?.focus({ preventScroll: true }); }));
 }

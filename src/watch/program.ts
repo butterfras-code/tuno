@@ -1,4 +1,4 @@
-import { readVisit, visitParameters, type Visit } from './library.ts';
+import { openedHere, readVisit, tourParameters, visitParameters, type Visit } from './library.ts';
 import { catalog, journeyById, rotation, type Journey, type Variant } from './catalog.ts';
 
 /** `howto` plays the same journeys slowly. It has an address and no button until it has lessons of its own.
@@ -9,7 +9,7 @@ export type Mode = typeof modes[number];
 export const speeds = [.5, 1, 1.5, 2] as const;
 export type Speed = typeof speeds[number];
 export const nextSpeed = (speed: Speed): Speed => speeds[(speeds.indexOf(speed) + 1) % speeds.length]!;
-export interface Address { mode: Mode; journey?: Journey; variant?: Variant; locked: boolean; speed: Speed; /** Only in the library. */ visit?: Visit }
+export interface Address { mode: Mode; journey?: Journey; variant?: Variant; locked: boolean; speed: Speed; /** For someone who came from the library. */ visit?: Visit }
 
 /** The Tour and the Showcase go round these, in an order of their own each time. */
 const inTurn = rotation.flatMap(id => journeyById(id) ?? []);
@@ -41,7 +41,7 @@ export function readAddress(search: string): Address {
   if (mode === 'library' && !journey) mode = 'tour';
   const speed = speeds.find(item => String(item) === asked.get('speed')) ?? 1;
   return { mode, speed, ...(journey ? { journey } : {}), ...(variant ? { variant } : {}), locked: mode === 'showcase' && asked.get('lock') === '1',
-    ...(mode === 'library' ? { visit: readVisit(search) } : {}) };
+    ...(mode === 'library' || openedHere(search) ? { visit: readVisit(search) } : {}) };
 }
 export function writeAddress({ mode, journey, variant, locked, speed, visit }: Address): string {
   const search = new URLSearchParams();
@@ -50,7 +50,7 @@ export function writeAddress({ mode, journey, variant, locked, speed, visit }: A
   if (variant && variant !== journey?.variants[0]) search.set('variant', variant.id);
   if (speed !== 1) search.set('speed', String(speed));
   if (locked) search.set('lock', '1');
-  if (visit && mode === 'library') for (const [name, value] of Object.entries(visitParameters(visit))) search.set(name, value);
+  if (visit) for (const [name, value] of Object.entries(mode === 'library' ? visitParameters(visit) : tourParameters(visit))) search.set(name, value);
   return search.size ? '?' + search : '';
 }
 export function neighbor(list: readonly Journey[], from: Journey, by: 1 | -1): Journey {

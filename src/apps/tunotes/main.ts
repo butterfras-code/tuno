@@ -43,6 +43,7 @@ import { practiceView } from './ui/practice-view.ts';
 import { tugParts } from './ui/tug-parts.ts';
 import { multiplayerView } from './ui/multiplayer-view.ts';
 import { playSurface } from './ui/play-surface.ts';
+import { goBack } from '../../shared/ui/go-back.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
 import { tunotes } from '../../distribution/identity.ts';
@@ -275,8 +276,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     navigation?.querySelectorAll<HTMLAnchorElement>('.shell-link, .shell-area').forEach(back => back.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      activeGame.beforeLeave(() => location.assign(back.href));
-    }));
+      // The game asks first. Only then may Back do what it does.
+      event.stopImmediatePropagation();
+      activeGame.beforeLeave(() => { if (!back.classList.contains('shell-back') || !goBack(back.href)) location.assign(back.href); });
+    }, { capture: true }));
     home.replaceChildren(header, game.node, footer);
     root.append(home);
     mountLandscape(header);

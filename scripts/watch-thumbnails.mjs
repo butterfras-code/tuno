@@ -1,10 +1,11 @@
 /** Draws the filmstrip's pictures from the running app: npm run watch:thumbnails [-- journey or lesson …]
  * Each journey plays in the ordinary app up to the milestone named in src/watch/catalog.ts. A lesson shows its first step,
- * close up, as the learner finds it. It uses the official build in
+ * close up, as the learner finds it. The Grand Tour (grand-tour) shows its hosts as they welcome everyone. It uses the official build in
  * dist/. Community shows plain tiles and needs no pictures. Review the changed files before committing them. Nothing
  * regenerates them on its own. */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { catalog } from '../src/watch/catalog.ts';
+import { tour } from '../src/watch/library.ts';
 import { lessons } from '../src/watch/lessons/catalog.ts';
 import { community } from './built-brand.mjs';
 import { watchHost } from './journeys/front.mjs';
@@ -15,7 +16,7 @@ import { chromium } from './test-browsers.mjs';
 const viewport = { width: 880, height: 550 }, size = { width: 400, height: 250 };
 if (community) throw Error('Pictures come from the official edition: npm run build:official');
 const folder = new URL('../src/official/watch/thumbnails/', import.meta.url);
-const asked = process.argv.slice(2), asks = ({ id }) => !asked.length || asked.includes(id), known = [...catalog, ...lessons].map(item => item.id);
+const asked = process.argv.slice(2), asks = ({ id }) => !asked.length || asked.includes(id), known = [...catalog, ...lessons, tour].map(item => item.id);
 if (asked.some(id => !known.includes(id))) throw Error('Unknown journey or lesson. Choose from: ' + known.join(', '));
 
 await mkdir(folder, { recursive: true });
@@ -60,6 +61,14 @@ try {
     // What the lesson points at, as wide as the app, with what follows it.
     const box = await here.boundingBox();
     await keep(lesson.id, 'first step', await page.screenshot({ clip: { x: 16, y: box.y - 62, width: 368, height: 230 } }));
+    await page.close();
+  }), ...[tour].filter(asks).map(async () => {
+    // The booth without its banner.
+    const page = await browser.newPage({ viewport: { width: 880, height: 680 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    await page.goto(origin + '/watch/');
+    await page.locator('#interlude').waitFor();
+    await page.waitForTimeout(700);
+    await keep(tour.id, 'welcome', await page.screenshot({ clip: { x: 0, y: 0, width: 880, height: 550 } }));
     await page.close();
   })]);
 } finally { await browser.close(); await host.close(); }

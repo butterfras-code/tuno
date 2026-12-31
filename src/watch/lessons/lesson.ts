@@ -1,5 +1,6 @@
 import { names } from '../../shared/brand/names.ts';
 import { getTheme, initTheme } from '../../shared/theme/state.ts';
+import { backLink } from '../../shared/ui/go-back.ts';
 import { areas } from '../areas.ts';
 import { interlude } from '../interlude.ts';
 import { libraryAddress, readVisit } from '../library.ts';
@@ -25,6 +26,7 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
   document.title = `${lesson.title} · ${names.tutorials}`;
   $('title').textContent = lesson.title;
   exit.href = library.href = home;
+  backLink(exit); backLink(library);
   exit.ariaLabel = library.textContent = `Back to ${names.tutorials}`;
   const tell = (message: ToLesson) => frame.contentWindow?.postMessage(message, '*');
   const hosts = interlude(stage, { rate: () => 1, said: begin });

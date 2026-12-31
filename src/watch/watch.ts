@@ -2,7 +2,8 @@ import { community, names } from '../shared/brand/names.ts';
 import { getTheme, initTheme } from '../shared/theme/state.ts';
 import { areas, catalog, type Area, type Journey, type Variant } from './catalog.ts';
 import { interlude } from './interlude.ts';
-import { libraryAddress } from './library.ts';
+import { backLink, goBack } from '../shared/ui/go-back.ts';
+import { libraryAddress, tour } from './library.ts';
 import type { FromFrame, ToFrame } from './messages.ts';
 import { neighbor, nextSpeed, playlist, readAddress, shuffled, variantFor, writeAddress, type Address, type Mode } from './program.ts';
 
@@ -30,8 +31,10 @@ function following(journey: Journey) {
   show(shownJourney);
   return round[0]!;
 }
-/** Somebody chose one demonstration in the library, so this page plays that one and goes back there. */
+/** Somebody came from the library, and the way out leads back there. */
 const visit = asked.visit;
+/** They chose one demonstration, so this page plays that one and goes back by itself. */
+const single = asked.mode === 'library';
 let paused = false, sound = false, failures = 0, away = false;
 /** Put away by the viewer. The controls then stay away until someone asks for them. */
 let dismissed = false;
@@ -56,7 +59,7 @@ function stopTimer(name: string) { clearTimeout(timers.get(name)); timers.delete
  * can turn them off, and it has said its own welcome. */
 const hosts = interlude(stage, { rate: () => speed, said: () => raise() });
 const introduces = (journey: Journey) => mode !== 'howto' && visit?.cutscenes !== false && hosts.knows(journey.id);
-let opened = Boolean(visit);
+let opened = single;
 function tell(slot: Slot | undefined, message: ToFrame) { slot?.frame.contentWindow?.postMessage(message, '*'); }
 function drop(slot: Slot | undefined) { slot?.frame.remove(); }
 
@@ -120,7 +123,7 @@ function fail(slot: Slot, reason: string, steps: readonly string[]) {
   console.error(`Watch: ${slot.journey.id} (${slot.variant.id}) stopped: ${reason}${steps.length ? `. Steps: ${steps.join(' → ')}` : ''}`);
   if (slot === coming) { drop(slot); coming = undefined; hosts.close(); }
   // Everyone gets one chance in a row. After that the page says so instead of trying forever.
-  if (visit || ++failures >= list().length) return giveUp();
+  if (single || ++failures >= list().length) return giveUp();
   if (slot.chosen) say(`${slot.journey.title} couldn’t play. Here’s the next one.`);
   if (!coming) cue(following(slot.journey));
   if (coming) arrive(coming);
@@ -131,7 +134,7 @@ function giveUp() {
   if (mode === 'showcase') after('again', AGAIN, restart);
   sync();
 }
-function restart() { failures = 0; between = true; cue(visit ? shownJourney : list()[0]!); start(); }
+function restart() { failures = 0; between = true; cue(single ? shownJourney : list()[0]!); start(); }
 function clear() {
   for (const name of ['load', 'patience', 'settle', 'results', 'again', 'said']) stopTimer(name);
   hosts.close();
@@ -163,8 +166,9 @@ function step(by: 1 | -1) {
   else select(by === 1 ? following(shownJourney) : neighbor(list(), shownJourney, -1));
 }
 
-/** Back to the library, at the card that was chosen. The finished demonstration does not stay behind in the history. */
-function leave() { if (visit) location.replace(libraryAddress(visit, shownJourney.id)); }
+/** Out of Watch. The finished demonstration does not stay behind in the history. */
+const exit = backLink($<HTMLAnchorElement>('exit'));
+function leave() { if (!goBack(exit.href)) location.replace(exit.href); }
 
 function setPaused(value: boolean, inform = true) {
   paused = value;
@@ -172,8 +176,8 @@ function setPaused(value: boolean, inform = true) {
   draw('play', paused ? 'play' : 'pause');
   hosts.hold(paused);
   if (inform) {
-    if (paused) { tell(live, { watch: 'pause' }); stopTimer('patience'); if (visit) stopTimer('results'); }
-    else if (visit && live?.state === 'finished') leave();
+    if (paused) { tell(live, { watch: 'pause' }); stopTimer('patience'); if (single) stopTimer('results'); }
+    else if (single && live?.state === 'finished') leave();
     else if (live?.state === 'ready') begin(live);
     else if (live) { tell(live, { watch: 'resume' }); if (live.state === 'playing') watchdog(live); raise(); }
   }
@@ -205,7 +209,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
     failures = 0;
     slot.state = 'finished';
     // Its results have their time, and then the library is there again.
-    if (visit) { between = true; sync(); after('results', RESULTS / speed, leave); return; }
+    if (single) { between = true; sync(); after('results', RESULTS / speed, leave); return; }
     const next = following(slot.journey), introduced = !coming && introduces(next);
     const rest = slot.journey.interstitial ? 0 : (introduced ? SIGN_OFF : RESULTS) / speed;
     resultsUntil = performance.now() + rest;
@@ -251,7 +255,7 @@ function arrive(slot: Slot) {
 let waiting: { journey: Journey; variant?: Variant; begun: boolean } | undefined;
 document.addEventListener('visibilitychange', () => {
   // It is over, and the library comes whether anyone looks or not.
-  if (visit && live?.state === 'finished') return;
+  if (single && live?.state === 'finished') return;
   if (document.hidden) {
     // A hidden page is throttled and may be thrown away, so start this one fresh on return.
     const slot = coming?.chosen || !live || live.state === 'finished' ? coming ?? live : live;
@@ -293,7 +297,7 @@ function show(journey: Journey) {
   $('title').lastElementChild!.textContent = areas[journey.area].name;
   const turn = $<HTMLAnchorElement>('turn');
   turn.href = WATCH_TURNS[journey.id]!;
-  if (visit) $<HTMLAnchorElement>('exit').href = libraryAddress(visit, journey.id);
+  if (visit) exit.href = libraryAddress(visit, single ? journey.id : tour.id);
   turn.ariaLabel = `Your turn: ${journey.title} in ${areas[journey.area].name}`;
   if (performance.now() - browsed > 5000) center();
 }
@@ -415,7 +419,7 @@ addEventListener('keydown', event => {
     next?.focus();
   } else if (by && !event.repeat) step(by);
   else if (event.key === ' ' && !focus.closest('button, a')) { event.preventDefault(); if (!event.repeat) setPaused(!paused); }
-  else if (event.key === 'Escape') location.assign($<HTMLAnchorElement>('exit').href);
+  else if (event.key === 'Escape') exit.click();
 });
 
 // A dialog that opens in the app takes the focus into its frame, whatever the frame does about it. The keys belong here.
@@ -521,11 +525,9 @@ draw('sound', 'silent');
 drawSpeed();
 tab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>';
 
-if (visit) {
-  $('exit').ariaLabel = `Back to ${names.tutorials}`;
-  // The library is the place to choose.
-  $('all').hidden = true;
-}
+if (visit) exit.ariaLabel = `Back to ${names.tutorials}`;
+// The library is the place to choose.
+if (single) $('all').hidden = true;
 $('shelves').append(...shelves(catalog, true));
 fillFilm();
 cue(shownJourney, asked.variant ? { variant: asked.variant } : {});

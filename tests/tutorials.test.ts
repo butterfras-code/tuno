@@ -4,7 +4,7 @@ import { linkedSentence, withSentence } from '../src/apps/tunotes/sharing.ts';
 import { lessonCommentary, problems, script } from '../src/official/watch/booth/commentary.ts';
 import { catalog, rotation } from '../src/watch/catalog.ts';
 import { lessonById, lessons } from '../src/watch/lessons/catalog.ts';
-import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, wayBack } from '../src/watch/library.ts';
+import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, tour, tourAddress, tutorialReturn, wayBack } from '../src/watch/library.ts';
 import { modes, playlist, readAddress, writeAddress } from '../src/watch/program.ts';
 
 test('the library plays the demonstrations of the Tour, and lessons never play by themselves', () => {
@@ -51,4 +51,25 @@ test('a link carries how the learner answers, and nothing it does not know', () 
   const link = 'https://tuno.test/notes/?activity=x';
   for (const method of ['names', 'fixed-do', 'movable-do', 'piano']) assert.equal(linkedSentence(withSentence(link, method)), method);
   for (const search of ['', '&sentence=', '&sentence=telepathy', '&sentence=names&sentence=piano']) assert.equal(linkedSentence(link + search), undefined, search);
+});
+
+test('the Tour from the library plays on as ever and knows the way back', () => {
+  const visit = { from: 'arcade', cutscenes: false } as const, href = tourAddress(visit);
+  assert.equal(href, '/watch/?via=learn&from=arcade&cutscenes=off');
+  const read = readAddress(href.slice('/watch/'.length));
+  assert.deepEqual([read.mode, read.journey, read.visit], ['tour', undefined, visit]);
+  assert.deepEqual(readAddress(writeAddress(read)), read);
+  assert.equal(readAddress('').visit, undefined);
+  assert.equal(readAddress('?from=arcade&cutscenes=off').visit, undefined, 'An ordinary visit leaves by the front door');
+  assert.ok(!catalog.some(journey => journey.id === tour.id));
+});
+
+test('an app goes back to the tutorial that opened it, and only to that', () => {
+  const site = 'https://tuno.test', from = (path: string) => tutorialReturn(site + path, site);
+  assert.equal(from('/watch/lesson/?lesson=start-practice&from=arcade&cutscenes=off'), '/learn/?from=arcade&cutscenes=off#start-practice');
+  assert.equal(from('/watch/?mode=library&journey=mutt-merge&from=resources&cutscenes=on'), '/learn/?from=resources#mutt-merge');
+  assert.equal(from('/watch/?mode=explore&journey=mutt-merge&via=learn&cutscenes=on'), '/learn/#grand-tour');
+  for (const path of ['/watch/', '/watch/?journey=mutt-merge', '/watch/lesson/', '/learn/', '/arcade/', '/notes/?lesson=x']) assert.equal(from(path), undefined, path);
+  assert.equal(tutorialReturn('', site), undefined);
+  assert.equal(tutorialReturn('https://elsewhere.example/watch/lesson/?lesson=start-practice', site), undefined);
 });

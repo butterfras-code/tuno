@@ -44,3 +44,22 @@ export const wayBack = ({ from }: Visit) => ({ href: origins[from].href, label: 
 export const libraryAddress = (visit: Visit, card = '') => address('/learn/', visitParameters(visit)) + (card && '#' + card);
 export const lessonAddress = (id: string, visit: Visit) => address('/watch/lesson/', { lesson: id, ...visitParameters(visit) });
 export const demonstrationAddress = (id: string, visit: Visit) => address('/watch/', { mode: 'library', journey: id, ...visitParameters(visit) });
+
+/** The Tour has a card of its own in the library. It plays on by itself, so its address says that the way out leads back there. */
+export const tour = { id: 'grand-tour', title: 'The Grand Tour', about: `See what ${names.tuno} can do, one highlight after another.` } as const;
+const via = { via: 'learn' };
+export const openedHere = (search: string) => new URLSearchParams(search).get('via') === via.via;
+export const tourParameters = (visit: Visit) => ({ ...via, ...visitParameters(visit) });
+export const tourAddress = (visit: Visit) => address('/watch/', tourParameters(visit));
+
+/** An app that a lesson or a demonstration opened has a way back to that card. The browser says which page that was, also after
+ * a reload, and once someone goes on inside tUno it is another one. */
+export function tutorialReturn(referrer: string, origin: string): string | undefined {
+  if (!URL.canParse(referrer)) return undefined;
+  const { origin: from, pathname, search, searchParams: asked } = new URL(referrer);
+  if (from !== origin) return undefined;
+  const card = pathname === '/watch/lesson/' ? asked.get('lesson')
+    : pathname !== '/watch/' ? undefined
+    : asked.get('mode') === 'library' ? asked.get('journey') : openedHere(search) ? tour.id : undefined;
+  return card ? libraryAddress(readVisit(search), card) : undefined;
+}

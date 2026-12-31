@@ -4,6 +4,7 @@ import { unzipSync } from 'fflate';
 import { communityDeclarations } from './community-source.mjs';
 import { replacement } from './brand.mjs';
 import { areas } from '../src/watch/areas.ts';
+import { tour } from '../src/watch/library.ts';
 import { lessons } from '../src/watch/lessons/catalog.ts';
 import { browserBanner } from './browser-notices.mjs';
 import assert from 'node:assert/strict';
@@ -78,7 +79,7 @@ const watchFiles = Object.keys(manifestRelease.watch.checksums);
 for (const file of ['index.html', 'watch.js', 'watch.css', 'frame.js', 'frame.css', 'lesson/index.html', 'lesson/lesson.js', 'lesson/lesson.css',
   ...Object.keys(areas).flatMap(app => [app + '-app.js', app + '/index.html']),
   // A community checkout has neither the pictures nor the stories, so it never reads the whole catalog.
-  ...community ? [] : [...(await import('../src/watch/catalog.ts')).catalog, ...lessons].map(journey => `thumbnails/${journey.id}.webp`)]) assert.ok(watchFiles.includes(file), `Missing from Watch: ${file}`);
+  ...community ? [] : [...(await import('../src/watch/catalog.ts')).catalog, ...lessons, tour].map(journey => `thumbnails/${journey.id}.webp`)]) assert.ok(watchFiles.includes(file), `Missing from Watch: ${file}`);
 for (const file of watchFiles) {
   const bytes = await readFile(new URL('hosted/watch/' + file, dist));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), manifestRelease.watch.checksums[file], file);
