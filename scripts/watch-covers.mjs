@@ -4,7 +4,7 @@ import { gridToSvgMarkup } from '../src/apps/rhythm-craft/art/pixel-engine.ts';
 import { hardHat } from '../src/official/shared/ui/hard-hat.ts';
 import { houseArtworks } from '../src/official/apps/rhythm-craft/art/house.ts';
 import { chromium } from 'playwright';
-import { squirrels } from '../src/official/shared/ui/squirrels/index.js';
+import { coverPortrait } from '../src/official/shared/ui/squirrels/index.js';
 import { dream, HELD } from '../src/official/shared/ui/ollie/dream.js';
 import { guard as uno } from '../src/official/shared/ui/uno/story/guard.js';
 import { guard as daisy } from '../src/official/shared/ui/daisy/guard.js';
@@ -14,11 +14,21 @@ const folder = new URL('../src/official/watch/thumbnails/', import.meta.url);
 const svg = markup => 'data:image/svg+xml;base64,' + Buffer.from(markup).toString('base64');
 const shot = id => 'data:image/webp;base64,' + readFileSync(new URL(id + '.webp', folder)).toString('base64');
 const oak = svg(readFileSync(new URL('../booth/oak.svg', folder), 'utf8').replace('preserveAspectRatio="none"', ''));
-// Extend the portrait viewBox on each side so tilted poses keep their paws and tails.
-const host = (who, mood, options) => svg(squirrels({ who, mood, act: 'broadcast', crop: 'portrait', ...options })
-  .replace(/viewBox="(\d+) (\d+) 420 420"/, (_, x, y) => `viewBox="${x - 210} ${y - 210} 840 840"`));
+const host = (who, mood, { expression, ...options } = {}) =>
+  svg(coverPortrait(who, { act: 'broadcast', mood, ...options }, expression));
+const reactions = {
+  panic: { gaze: [1, -.48], pupil: .58, brows: [1.25, 1.05], tilts: [-1.45, -1.3], smile: -2.6, open: .98 },
+  indignant: { gaze: [.1, -1], brows: [-.6, -.6], tilts: [1.6, 1.6], lids: [.31, .31], smile: -2.3, open: .68 },
+  exasperated: { lids: [1, 1], brows: [.3, .55], tilts: [-1.1, -.9], smile: -2.5, open: 0 },
+  suspicious: { gaze: [1, .28], lids: [.6, .38], brows: [-.55, 1.2], tilts: [1.25, -.35], smile: -1.4 },
+  impressed: { gaze: [.88, -.82], lids: [.33, -.2], brows: [.15, 1.35], tilts: [.4, -.35], smile: .12, open: .25 },
+};
 const carl = (mood, options) => host('carl', mood, options);
 const steph = (mood, options) => host('steph', mood, options);
+
+// Streaks behind the two moving tiles. Leave daylight between their leading edges.
+const slide = svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70">' +
+  '<path d="M6 12H117 M38 35H117 M18 58H117" stroke="#fff8cd" stroke-width="7" stroke-linecap="round"/></svg>');
 
 function tug() {
   const { body, head, x, y } = rig.dog(0, .7, 0, 0, 1);
@@ -52,29 +62,31 @@ const covers = {
     'linear-gradient(145deg,#ffe8a2,#e7edb3)',
     crop('bugle-call', [157, 77, 134, 79], 220, 117, 191, 0),
     crop('bugle-call', [6, 66, 39, 122], 106, 173, 65, -8),
-    layer(carl('skeptical'), 238, 236, 540, -14),
+    layer(carl('hopeful', { expression: reactions.impressed }), 238, 236, 540, -14),
   ],
   'rehearsal-board': [
     'radial-gradient(white,#99cecf)',
-    layer(carl('startled', { speaker: 'carl', mouth: .92 }), 188, 223, 630, 9),
+    layer(carl('protest', { expression: reactions.indignant }), 188, 223, 630, 9),
     crop('rehearsal-board', [13, 3, 374, 86], 200, 103, 253, -5),
   ],
   'mutt-merge': [
     'radial-gradient(#fff3ac,#ffa857)',
-    layer(steph('cheer', { speaker: 'steph', mouth: .8 }), 205, 121, 529, -7),
-    crop('mutt-merge', [83, 56, 44, 44], 144, 236, 95, -13),
-    crop('mutt-merge', [131, 56, 44, 44], 256, 235, 95, 13),
+    layer(steph('cheer', { speaker: 'steph', mouth: .8, expression: { gaze: [0, 1] } }), 205, 114, 490, -7),
+    layer(slide, 63, 254, 118, -7),
+    layer(slide, 337, 218, 118, -7, true),
+    crop('mutt-merge', [83, 56, 44, 44], 147, 242, 94, -7),
+    crop('mutt-merge', [131, 56, 44, 44], 253, 228, 94, 7),
   ],
   'tuner-trail': [
     'linear-gradient(#9ac465,#fff9cc)',
-    layer(carl('skeptical'), 274, 148, 516, -12),
+    layer(carl('skeptical', { expression: reactions.suspicious }), 274, 148, 516, -12),
     layer(svg(uno({ joy: 1 })), 138, 229, 383, 8, true),
     crop('tuner-trail', [164, 136, 184, 36], 200, 253, 298, -4),
   ],
   'rhythm-craft': [
     layer(oak, 200, 175, 740),
     layer(svg(gridToSvgMarkup(houseArtworks[2])), 145, 148, 352),
-    layer(carl('protest', { speaker: 'carl', mouth: .52 }), 262, 224, 630, -13),
+    layer(carl('dry', { expression: reactions.exasperated }), 262, 224, 630, -13),
     layer(svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -120 300 154">' + hardHat(false) + '</svg>'), 266, 137, 158, -10),
   ],
   'count-then-play': [
@@ -87,7 +99,7 @@ const covers = {
     layer(oak, 200, 175, 750),
     layer(svg(daisy({ bark: 120 })), 43, 158, 197, -9, true),
     layer(svg(uno({ bark: 120 })), 131, 203, 284, -9, true),
-    layer(carl('startled'), 251, 194, 791, -13),
+    layer(carl('startled', { expression: reactions.panic }), 251, 194, 791, -13),
   ],
   'chromatic-tug': [
     'linear-gradient(150deg,#ffdf78,#fff6c4 45%,#89c39c)',
