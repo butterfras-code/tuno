@@ -118,6 +118,12 @@ on the branch with larger heads, flatter paint and a heavier outline, and used
 Steph for the squirrel in the Yard Guard badge. The earlier squirrel drawings were
 removed from both places. No outside reference or artwork was used.
 
+On December 31, 2026, Justin asked for a separate generic squirrel for everyone who
+arrives after Steph and Carl. Claude drew [the plain squirrel](../../src/official/shared/ui/squirrels/stranger.js)
+from scratch as original vector paths in project code, with its own silhouette, markings
+and colors. Nothing was traced, and no outside reference or artwork was used. The
+existing GPL grant applies.
+
 Posture, face, paw and movement references only, with no tracing or embedded photos:
 [Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
 [Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),
@@ -417,6 +423,7 @@ The maintainer asked for a Super celebration in which Ollie sits up, turns into 
 - **AI assistance.** Claude drew the tiger, wrote the change between the two animals and proposed the look at his paws and the timing.
 - **References and permissions.** Thumbnails of tigers in a public image search were looked at for general anatomy. Nothing was traced, copied or saved to the project. No photograph, third-party artwork or font was added. The existing GPL grant applies.
 - **Revision, December 30, 2026.** The maintainer asked for the collar at his neck and for a larger message during the roar. This replaces the message that followed the animation. Claude raised the tiger's collar and bow and set the words beside or above him. No outside artwork was used.
+- **Revision, December 31, 2026.** The maintainer asked for the collar a little lower. Claude moved it down in the Storybook and Classic tigers. No outside artwork was used.
 - **Correction.** One neck stripe in [Storybook.svg](../../src/official/shared/ui/ollie/Storybook.svg) reached just past his outline. Its top edge was moved in.
 
 ## Uno Practice and Classic B · U8A

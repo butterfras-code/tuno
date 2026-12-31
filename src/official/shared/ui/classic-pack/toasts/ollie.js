@@ -40,6 +40,8 @@ export function draw(ms){
  ear('near-ear',181,'M152 67C166 48 195 24 202 29C211 35 209 79 202 101Z','M159 72C165 47 188 40 204 50C224 63 218 88 202 99Z')
  const cheeks=art.head2.match(/<path d="M68 117.*?(?=<g id="ollie-eyes")/)[0]
  f=part(f,'eyes',s=>g('ruff',cheeks,T(132,135,0,Math.max(.001,tiger))+' translate(-132 -135)',tiger>.05)+s)
+ // The ruff comes down over his throat, so the collar sits a little lower while he is a tiger.
+ f=part(f,'collar',s=>g('collar-low',s,T(0,8*tiger)))
  const maw=inner(part(art.head2,'jaw')),idx=maw.lastIndexOf('<path')
  f=part(f,'jaw',s=>s+g('roar',maw.slice(0,idx)+g('fangs',maw.slice(idx),T(124,139,0,Math.max(.001,tiger))+' translate(-124 -139)',tiger>.05),'translate(0 139) scale(1 '+Math.max(.001,roar)+') translate(0 -139)',roar>.02))
  f=part(f,'open',s=>s.replace('display="inline"','display="none"'))

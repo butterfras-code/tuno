@@ -1,9 +1,10 @@
 import type { ThreatKind } from '../../../../apps/tunotes/engine/yard-guard.ts';
 import { PERCH, perched } from '../../../shared/ui/squirrels/perch.js';
+import { strangers } from '../../../shared/ui/squirrels/stranger.js';
 
 type Brush = CanvasRenderingContext2D;
-/** Who is on the branch, in the order they arrive. The rest of a long game alternates. */
-const cast = ['steph', 'carl'] as const;
+/** Who is on the branch, in the order they arrive. Steph and Carl come once each. Everyone after them is the same plain squirrel. */
+const cast = ['steph', 'carl', 'stranger'] as const;
 /** From holding on to letting go. */
 const STEPS = [0, 0.5, 1];
 
@@ -59,17 +60,17 @@ export function createYardActors() {
     c.restore();
   }
 
-  // Steph and Carl keep their full drawings. Each pose is painted once at the size it is shown, and then only copied.
+  // Each pose is painted once at the size it is shown, and then only copied.
   const [left, top, width, height] = PERCH;
   const poses = new Map<string, { picture: HTMLImageElement; painted?: HTMLCanvasElement; scale: number }>();
   for (const who of cast) for (const braced of [false, true]) for (const step of STEPS) {
     const picture = new Image();
-    picture.src = 'data:image/svg+xml,' + encodeURIComponent(perched(who, step, braced));
+    picture.src = 'data:image/svg+xml,' + encodeURIComponent(who === 'stranger' ? strangers(step, braced) : perched(who, step, braced));
     poses.set(who + braced + step, { picture, scale: 0 });
   }
   function squirrel(c: Brush, reach: number, braced: boolean, index: number) {
     const step = STEPS[Math.round(reach * (STEPS.length - 1))]!;
-    const pose = poses.get(cast[index % cast.length]! + braced + step)!;
+    const pose = poses.get(cast[Math.min(index, cast.length - 1)]! + braced + step)!;
     if (!pose.picture.complete || !pose.picture.naturalWidth) return;
     const { a, b } = c.getTransform();
     const scale = Math.hypot(a, b);
