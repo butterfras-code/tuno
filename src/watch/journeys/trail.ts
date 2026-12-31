@@ -9,11 +9,11 @@ const text = async (stage: Stage, selector: string) => (await stage.see(selector
 /** Two notes on the Trail. Each starts out of tune, goes a little too far, and settles. The paw prints tell the story. */
 export const trail: Script = async stage => {
   await until(stage, 'the tuner', async () => (await stage.see('.tuner-stage')).some(item => item.shown), 7000);
-  const view = await text(stage, '.tuner-view');
-  if (view !== 'View: Trail') await stage.press(view);
+  await stage.press('Trail');
   await stage.open();
   await stage.linger(500);
-  await stage.press('Start listening');
+  // Every size shows Wake while the buddy sleeps. A phone has no second button then.
+  await stage.press(await text(stage, '.wake-uno-button'));
   await until(stage, 'the tuner to listen', async () => (await text(stage, '.pitch-feedback')) === 'Play a note.');
   await stage.pass(700);
 

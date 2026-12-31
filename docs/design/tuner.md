@@ -1,6 +1,6 @@
 # The Tuner's Dial and Trail
 
-The Tuner has one stage with two views. **Dial** is the default. **Trail** is behind the View button, which is remembered on this device. Both show the same pitch, target and accuracy, and the words sit in the same place, so switching moves only the gauge.
+The Tuner has one stage with two views. **Dial** is the default. **Trail** is beside it in the strip, and the choice is remembered on this device. Both show the same pitch, target and accuracy, and the words sit in the same place, so switching moves only the gauge.
 
 It should feel like using a tuner first. The needle, the numbers and the scale are exact and immediate. Only the buddy moves gently.
 

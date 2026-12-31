@@ -162,25 +162,27 @@ The Stop all square in Under the Shed previously measured 1.09. The [tuner check
 
 ## Settings beside a Start
 
-In the Tuner and UnoMet, one raised button starts the sound and everything else sits in a light outlined strip with hairlines between. `optionGroup(...)` in [components.ts](../../src/ui/components.ts) makes the strip and moves its buttons and selects to `.ui-control`. Its look is local to [styles.css](../../src/styles.css). Every part keeps a target at least 48px high.
+In the Tuner and UnoMet, one raised button starts the sound and everything else sits in a light outlined strip. The strip is at the top left and Start at the top right, as in tuNotes. `optionGroup(...)` in [components.ts](../../src/ui/components.ts) makes the strip and moves its buttons and selects to `.ui-control`. Its look is local to [styles.css](../../src/styles.css). Every target is at least 44px high. On a phone the strip takes the full width, and the one main button is at the bottom right for a thumb.
 
-- `optionText` separates a setting's name from its value. A phone puts the small name above the value. The text and accessible name stay the same, such as “View: Dial”.
-- `.option-toggle` is for something shown or hidden. It has a check mark in a small box, so it does not look like a running tool. On a phone the box takes the place of the word “Show”, which screen readers still read.
+Each kind of choice has one control, taken from how the rest of tUno already does it:
+
+| Choice | Control | Where |
+| --- | --- | --- |
+| Two or three words | `segmented`: a track with the chosen word filled, like the tools above it and the tabs in tuNotes | Dial or Trail, 8, 15 or 22 keys |
+| A longer list | `optionSelect`: the device's own menu, with an arrow | Transposition, accent, subdivision, click sound |
+| Something shown or hidden | `iconToggle`: a picture, framed while shown, grey and struck through while hidden | the buddy (`buddyToggle`), the beats |
+| A number on a slider | `volumePopover` | A4 reference, volume |
+
+- `optionText` separates a setting's name from its value. A phone puts the small name above the value.
+- `buddyToggle` in [buddy-head.ts](../../src/ui/buddy-head.ts) is the same button in both tools, and changes the one saved setting. In UnoMet it only hides the buddy. The beats have their own toggle, which is there only while an accent is chosen. The labels say “Accent” and “None”; the saved and shared names stay `meter`, `free` and `numbered`.
+- The Tuner on a phone shows one main button at a time: Wake while the buddy sleeps, Start listening in the same corner while the buddy is hidden, and Stop beside the treat bar.
 - The ±1 and ±5 steps are two of these strips.
-- **Stop all audio** has its own place to the right of the tools, also while it is hidden, so Tune, Tone and UnoMet never move under a finger. The place is as wide on the left, which keeps the tools centered. [The layout check](../../scripts/layout-browser-check.mjs) compares their position with and without sound.
+- **Stop all audio** is in the page header, left of Share, or in the room's bar during a class. Its slot keeps the room while the button is hidden, so nothing moves when sound starts. When the header scrolls away, the button stays in the corner of the window. Tune, Tone and UnoMet use the full width of an ordinary card and stay in the same place in all three tools, also while Tone's card is wider. [The layout check](../../scripts/layout-browser-check.mjs) compares all of these positions with and without sound.
+- Tone's card alone fills the window. Its white keys are 48 to 96px wide. Three octaves show where they fit, 8, 15 or 22 keys can be chosen, and a choice that does not fit is disabled. A change of range never changes the note.
 
-| Strip | Settings that opt in |
-| --- | --- |
-| Tuner | Transposition, A4 reference, view, Show buddy |
-| UnoMet, top | Meter, view |
-| UnoMet, tempo | +1 and +5, −1 and −5 |
-| UnoMet, bottom | Subdivision, click sound, volume |
+[The tuner check](../../scripts/tuner-control-browser-check.mjs) lists every one of these controls by name, tool and role, so another control fails it until it is reviewed. It also checks that only the three Starts are raised, that every setting has 4.5 to 1 contrast in each theme, what each kind of choice shows, and that the Tuner's settings show keyboard focus.
 
-[The tuner check](../../scripts/tuner-control-browser-check.mjs) lists these thirteen and the six transports by name, tool and role, so another control fails it until it is reviewed. It also checks that only the three Starts are raised, that every setting has 4.5 to 1 contrast in each theme, and that the Tuner's settings show keyboard focus.
-
-The strips were compared with `1f0f8a19` after the change, in official Chromium at Chromebook and phone sizes in all four themes. The reference repeated with zero changed pixels. Home, tuNotes setup and the specimen matched it exactly. Tune, Tone and UnoMet changed, Tone through its keyboard and the place for Stop all audio. The Uno234 scene was left out, because the capture script waits there for a Check button that `1f0f8a19` no longer shows first.
-
-Tone's two rows still use the raised buttons. The maintainer asked for the Tuner and UnoMet on December 30, 2026.
+Tone's two rows still use the raised buttons.
 
 ## Compact audio and classroom relay contrast
 

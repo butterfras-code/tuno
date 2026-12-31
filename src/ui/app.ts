@@ -1,5 +1,3 @@
-import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
-import { portrait } from '../official/shared/ui/buddies.ts';
 import { names as brandNames } from '../shared/brand/names.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import './practice-art.css';
@@ -8,21 +6,16 @@ import { captureTools, toolAdapter } from '../practice/sharing.ts';
 import { addActivityShare } from '../shared/ui/shell.ts';
 import { createAppHeader } from '../shared/ui/app-header.ts';
 import { toolPaths } from '../shared/ui/tuno-routes.ts';
-import classicTap from '../official/assets/character/classic/tap.svg';
-import tapHeadAsset from '../official/assets/uno-tap-head.svg';
-import tapHeadWonderlandAsset from '../official/assets/uno-tap-head-wonderland.svg';
 import micAsset from '../assets/mic.svg';
 import playAsset from '../assets/play.svg';
 import stopAsset from '../assets/stop.svg';
-import { pickAsset } from '../shared/theme/assets.ts';
-import { subscribeTheme } from '../shared/theme/state.ts';
-import { onUnmount } from '../shared/ui/unmount.ts';
 import { prepareOffline } from '../distribution/offline.ts';
 import { createAudioController } from '../audio/controller.ts';
 import { noteName } from '../music/pitch.ts';
 import { LIMITS, TOOLS, TUNER_ACCURACIES } from '../practice/state.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { actionButton, button, el, micStatusText, pitchText, responsiveLabel, selectorPopover, volumePopover } from './components.ts';
+import { buddyHead } from './buddy-head.ts';
 import { createSettings } from './settings.ts';
 import { createTuner } from './views/tuner.ts';
 import { createTone } from './views/tone.ts';
@@ -31,8 +24,6 @@ import { tempoInput } from './tempo.ts';
 import { createMobileTools } from './mobile-tools.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { toolLabel } from './tool-label.ts';
-
-const tapHeads = { classic: classicTap, default: tapHeadAsset, wonderland: tapHeadWonderlandAsset } as const;
 
 /** Mount once. Views observe the same store and retain DOM/focus across updates. */
 export function mountApp(root: HTMLElement, store: PracticeStore) {
@@ -173,15 +164,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
       const tap = button('Tap tempo', audio.tapTempo);
       tap.classList.add('tool-tap');
       tap.setAttribute('aria-label', 'Tap tempo');
-      const tapIcon = el('img', 'control-icon tap-head');
-      tapIcon.alt = '';
-      tap.replaceChildren(tapIcon);
-      const refresh = () => {
-        tapIcon.src = getBuddy()==='Uno' ? pickAsset(tapHeads) : portrait(getBuddy(),'icon');
-      };
-      refresh();
-      onUnmount(tap, subscribeTheme(refresh));
-      onUnmount(tap, subscribeBuddy(refresh));
+      tap.replaceChildren(buddyHead('control-icon tap-head'));
       compactControl('TAP', tap);
       compactControl('SUBDIVISION', subdivPicker.trigger);
     }

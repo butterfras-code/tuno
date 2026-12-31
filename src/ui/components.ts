@@ -14,7 +14,7 @@ const volumeBones = { default: boneAsset, wonderland: wonderlandBoneAsset } as c
 const unoArt = { classic: classicUno, default: unoAsset, wonderland: wonderlandUnoAsset } as const;
 
 export { el, button, actionButton, unavailableButton, row, field, select, numberInput } from '../shared/ui/components.ts';
-import { el, button } from '../shared/ui/components.ts';
+import { el, button, field } from '../shared/ui/components.ts';
 export function uno(className = ''): HTMLImageElement {
   const image = el('img', `uno ${className}`);
   Object.assign(image, { src: pickAsset(unoArt), alt: '', width: 300, height: 300 });
@@ -26,6 +26,41 @@ export function optionGroup(...options: HTMLElement[]) {
   const node = el('div', 'option-group');
   node.append(...options);
   for (const control of node.querySelectorAll('.control')) control.classList.replace('control', 'ui-control');
+  return node;
+}
+/** One of two or three words, on the same track as the tools above. */
+export function segmented<Value extends string | number>(label: string, options: readonly { value: Value; label: string }[], choose: (value: Value) => void) {
+  const node = el('div', 'segmented');
+  node.setAttribute('role', 'group');
+  node.ariaLabel = label;
+  const choices = options.map(option => {
+    const choice = button(option.label, () => choose(option.value));
+    choice.classList.replace('control', 'ui-control');
+    node.append(choice);
+    return choice;
+  });
+  return { node, update(value: Value, fits: (value: Value) => boolean = () => true) {
+    choices.forEach((choice, index) => {
+      choice.setAttribute('aria-pressed', String(options[index]!.value === value));
+      choice.disabled = !fits(options[index]!.value);
+    });
+  } };
+}
+/** Something shown or hidden, drawn as a picture. Hidden, the picture is grey and struck through. */
+export function iconToggle(label: string, picture: Element, toggle: () => void) {
+  const node = button(label, toggle);
+  node.classList.replace('control', 'ui-control');
+  node.classList.add('icon-toggle');
+  node.ariaLabel = node.title = label;
+  const face = el('span', 'icon-toggle-face');
+  face.append(picture);
+  node.replaceChildren(face);
+  return node;
+}
+/** A longer list in the strip opens the device's own menu, like the lists in tuNotes and Uno234. */
+export function optionSelect(label: string, control: HTMLSelectElement) {
+  const node = field(label, control);
+  node.classList.add('option-select');
   return node;
 }
 /** A setting's name and value. A phone stacks them, with the name small above. */
