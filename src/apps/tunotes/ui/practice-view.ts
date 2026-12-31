@@ -437,7 +437,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     // A trial may be using an uncommitted draft. Replaying the old saved range
     // here would switch its fingering chart to piano before the editor returns.
     if (!tug || !hadActive) syncSetupInput();
-    if (pickerShortcut) (tug?.yard ?? dog.node).append(pickerShortcut);
+    if (pickerShortcut) dog.node.append(pickerShortcut);
     presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true;
     roundBar.hidden = true;
     node.dataset.screen = 'setup';
@@ -780,7 +780,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
           syncTry();
         },
       });
-      if (pickerShortcut) tug.yard.append(pickerShortcut);
       setup.classList.add('tug-layout');
       syncTry();
     }, () => {});

@@ -523,9 +523,9 @@ export function chromaticTug(
   const methodRow = row('method', 'I’ll answer with', method, string, '.');
   methodRow.hidden = !answers;
   const title = el('strong');
-  const who = row('who', row('subject', 'I', mode, part, '.'), methodRow), notation = row('switch', sign, inline);
+  const who = row('who', row('subject', 'I', mode, part, '.', toolbox), methodRow), notation = row('switch', sign, inline);
   // The notes chosen by the sentence: their name, their number and the ways back. They sit right above the staff.
-  const top = row('top', toolbox, row('name', title, summary), last, undo, reset, store, message);
+  const top = row('top', row('name', title, summary), last, undo, reset, store, message);
   who.hidden = toolbox.hidden = notation.hidden = !!only;
   const notesRow = row('notation', notation, respell, labelToggle, continuation, ...(host.reference ? [host.reference] : []), edit);
   dialog.append(
@@ -613,7 +613,6 @@ export function chromaticTug(
     dialog.dataset.pulling = '';
   };
   const pulling = (event: PointerEvent) => {
-    if ((event.target as Element).closest('.change-buddy')) return;
     clearTimeout(returning);
     // The first finger of a new touch means that none are left from the last one.
     if (event.isPrimary) fingers.clear();
@@ -947,7 +946,7 @@ export function chromaticTug(
   });
   sync(true);
   return {
-    sync, commit, top, yard,
+    sync, commit, top,
     selection: () => current,
     changed: () => draft.source !== opening.source,
     valid: () => allowed && !drag,
