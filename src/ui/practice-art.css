@@ -47,7 +47,7 @@ html:not([data-theme=sunny]) #app .suite-header .tagline{color:#ffdc93}
  #app .metronome--numbered .metronome-body{padding-top:92px}
  #app .metronome-body :is(.tempo-controls,.tempo-drag-hint,.pulse-friend){height:clamp(200px,33vh,246px)}
  #app .metronome--numbered .metronome-body :is(.tempo-controls,.tempo-drag-hint,.pulse-friend){height:clamp(168px,27vh,209px)}
- #app .tempo-and-uno .pulse-friend .uno{inset:-6% 0 auto;height:115%;width:100%}
+ #app .tempo-and-uno .pulse-friend .uno{inset:-7% 0 auto;height:108%;width:100%}
  #app .tempo-reading input{font-size:54px}
  #app .tempo-and-uno{row-gap:0}
  #app .tempo-pet-hint{font-size:12px}
