@@ -398,7 +398,7 @@ export function chromaticTug(
     'phrase',
     row('words', el('span', '', 'Start on'), stepper(pitch, 'pitch', steps.pitch)),
     row('words', link, stepper(key, 'key', stepKey)),
-    row('words', el('span', 'tug-wide', 'and go up'), el('span', 'tug-narrow', 'Size'), sizeBox, el('span', 'tug-wide', 'notes.')),
+    row('words', el('span', '', 'and go up'), sizeBox, el('span', '', 'notes.')),
   );
   const regular = control('Replace custom selection with a scale', () => {
     const p = runningPreset(draft.source);
@@ -763,8 +763,7 @@ export function chromaticTug(
 
     key.textContent = p?.keyless ? 'No key' : spelling(span.key.tonic) + ' major';
     link.replaceChildren(
-      el('span', 'tug-wide', 'in'),
-      el('span', 'tug-narrow', 'Key'),
+      el('span', '', 'in'),
       icon('M9 7H7a5 5 0 0 0 0 10h2m6 0h2a5 5 0 0 0 0-10h-2' + (span.rule.linked ? 'M7 12h10' : 'M14 3l-4 18')),
     );
     link.setAttribute('aria-pressed', String(span.rule.linked));
