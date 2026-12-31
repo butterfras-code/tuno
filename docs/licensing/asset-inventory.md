@@ -118,6 +118,12 @@ on the branch with larger heads, flatter paint and a heavier outline, and used
 Steph for the squirrel in the Yard Guard badge. The earlier squirrel drawings were
 removed from both places. No outside reference or artwork was used.
 
+On December 31, 2026, Justin asked for a separate generic squirrel for everyone who
+arrives after Steph and Carl. Claude drew [the plain squirrel](../../src/official/shared/ui/squirrels/stranger.js)
+from scratch as original vector paths in project code, with its own silhouette, markings
+and colors. Nothing was traced, and no outside reference or artwork was used. The
+existing GPL grant applies.
+
 Posture, face, paw and movement references only, with no tracing or embedded photos:
 [Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
 [Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),

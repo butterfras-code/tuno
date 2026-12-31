@@ -700,7 +700,8 @@ export function yardGuardScene() {
       ctx.fillRect(0, 0, YARD_CONFIG.width, YARD_CONFIG.height + extraSky);
     }
 
-    for (const [index, squirrel] of game.squirrels.entries()) drawSquirrel(ctx, squirrel, index);
+    // Last to arrive is painted first, so the first two stay in view when everyone crowds together.
+    for (let index = game.squirrels.length - 1; index >= 0; index--) drawSquirrel(ctx, game.squirrels[index]!, index);
 
     for (const flyer of game.flyers) {
       drawFlyer(ctx, flyer, frozen);
