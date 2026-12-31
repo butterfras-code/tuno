@@ -523,14 +523,16 @@ export function chromaticTug(
   const top = row('top', title, last, undo, reset, store, message);
   const who = row('who', row('subject', 'I', mode, part, '.'), methodRow, toolbox), notation = row('switch', sign, inline);
   who.hidden = notation.hidden = !!only;
+  const notesRow = row('notation', notation, respell, labelToggle);
+  const statsRow = row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : []));
   dialog.append(
     top,
     who,
     phrase,
     regular,
     keys,
-    row('paper', row('notation', notation, respell, labelToggle), score.node),
-    row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : [])),
+    row('paper', notesRow, score.node),
+    statsRow,
     grid.node,
     prompt,
     yard,
@@ -603,13 +605,23 @@ export function chromaticTug(
   };
   // On phones Start sits over the bottom of the page. It steps aside while a finger works here.
   let returning: ReturnType<typeof setTimeout> | undefined;
-  const pulling = () => { clearTimeout(returning); dialog.dataset.pulling = ''; };
+  // Whatever a pull says or offers above the rope, every row there keeps its height until the pull is over.
+  const above = [top, who, phrase, notesRow, statsRow, prompt];
+  const pulling = () => {
+    clearTimeout(returning);
+    if ('pulling' in dialog.dataset) return;
+    for (const [node, height] of above.map(node => [node, node.getBoundingClientRect().height] as const)) if (height) node.style.height = height + 'px';
+    dialog.dataset.pulling = '';
+  };
   const letGo = () => {
     if (!('pulling' in dialog.dataset)) return;
     clearTimeout(returning);
-    returning = setTimeout(() => delete dialog.dataset.pulling, 700);
+    returning = setTimeout(() => {
+      delete dialog.dataset.pulling;
+      for (const node of above) node.style.height = '';
+    }, 700);
   };
-  for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling);
+  for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling, true);
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, letGo);
   let wheelTarget: Target | undefined,
     wx = 0,
