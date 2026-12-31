@@ -41,6 +41,8 @@ async function atEverySize({ id, viewport, hasTouch }) {
   await page.goto(host.url);
   await page.locator('.tuner-stage[data-layout]').waitFor();
   await page.evaluate(() => { document.querySelector('#pitch-form').closest('details').open = true; return document.fonts.ready; });
+  // The stage is measured before its first paint, which a busy computer can delay.
+  await page.locator('.tuner-rim,.tuner-frame').first().waitFor({ state: 'attached' });
   const problems = await fit(page, `${id} asleep`);
   for (const view of ['Dial', 'Trail']) {
     await showView(page, view);
@@ -277,10 +279,14 @@ async function nose(buddy, reducedMotion) {
   await showView(page, 'Trail');
   await page.waitForTimeout(800);
   const seen = await page.evaluate(() => new Promise(resolve => {
-    const frames = [], end = performance.now() + 3600; window.slide();
+    const frames = [], end = performance.now() + 3600; let blank = 0, settled = 0; window.slide();
     const look = () => {
       const walker = document.querySelector('.tuner-walker'), marker = document.querySelector('.tuner-arrow');
-      if (walker?.getBoundingClientRect().width && marker?.getBoundingClientRect().width) {
+      // On a busy computer the reading can drop out for long enough to be a rest. The buddy may then walk over again.
+      const now = performance.now(), heard = document.querySelector('.pitch-note').textContent !== '—';
+      if (!heard) blank ||= now;
+      else if (blank) { if (now - blank > 200) settled = now + 600; blank = 0; }
+      if (heard && now > settled && walker?.getBoundingClientRect().width && marker?.getBoundingClientRect().width) {
         const nose = walker.querySelector('.tuner-nose'), m = nose.getScreenCTM(), shape = nose.getBBox(), tip = new DOMPoint(shape.x + shape.width, 0).matrixTransform(m), box = marker.getBoundingClientRect();
         frames.push({ x: tip.x, off: tip.y - (box.top + box.bottom) / 2, turn: Math.atan2(m.b, m.a) * 180 / Math.PI, feet: walker.querySelector('.tuner-paws--a')?.getAttribute('transform') ?? '' });
       }
@@ -298,6 +304,41 @@ async function nose(buddy, reducedMotion) {
   console.log('The nose stays on the pitch for', name);
 }
 
+/** The buddy on the Trail stands at the last note, whichever view heard it, and a fresh microphone starts them at the target. */
+async function remembers() {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext(), oscillator = context.createOscillator(), gain = context.createGain(), output = context.createMediaStreamDestination();
+      gain.gain.value = 0; oscillator.connect(gain).connect(output); oscillator.start(); await context.resume();
+      window.play = cents => { gain.gain.value = cents === null ? 0 : .2; if (cents !== null) oscillator.frequency.value = 440 * 2 ** (cents / 1200); };
+      return output.stream;
+    };
+  });
+  await page.goto(host.url);
+  const mic = page.locator('.tuner-mic'), quiet = () => page.waitForFunction(() => document.querySelector('.pitch-feedback').textContent === 'Play a note.');
+  const play = async (cents, words) => {
+    await page.evaluate(cents => window.play(cents), cents);
+    await (cents === null ? quiet() : page.waitForFunction(words => document.querySelector('.pitch-unit').textContent.includes(words) && Number(document.querySelector('.pitch-cents').textContent) >= 39, words));
+    await page.waitForTimeout(700);
+  };
+  // Cents above the middle of the street, from the nose and the marks on the scale.
+  const stands = () => page.evaluate(() => {
+    const nose = document.querySelector('.tuner-walker .tuner-nose'), shape = nose.getBBox(), y = new DOMPoint(shape.x + shape.width, 0).matrixTransform(nose.getScreenCTM()).y;
+    const mark = cents => { const box = document.querySelector(`.tuner-tick[data-cents="${cents}"]`).getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+    return (mark(0) - y) / (mark(0) - mark(50)) * 50;
+  });
+  await showView(page, 'Trail'); await mic.click(); await quiet();
+  await play(40, 'sharp'); await play(null); near(await stands(), 40, 2, 'the last note, heard on the Trail');
+  await showView(page, 'Dial'); await play(-40, 'flat'); await play(null);
+  await showView(page, 'Trail'); near(await stands(), -40, 2, 'the last note, heard on the Dial');
+  await showView(page, 'Dial'); await mic.click(); await page.waitForFunction(() => !document.querySelector('.tuner-stage').hasAttribute('data-live'));
+  await mic.click(); await quiet();
+  await showView(page, 'Trail'); near(await stands(), 0, 1, 'a fresh microphone');
+  await page.close();
+  console.log('The buddy remembers the last note in both views');
+}
+
 try {
   // A few pages at a time keeps the microphone timing honest.
   const jobs = profiles.map(profile => () => atEverySize(profile));
@@ -307,6 +348,7 @@ try {
   const rest = profiles.flatMap(profile => ['Dial', 'Trail'].map(view => [profile, view]));
   await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(...rest.shift()); }));
   console.log('Words measured from the house passed');
+  await remembers();
   for (const theme of ['sunny', 'classic']) await joined(theme);
   for (const [buddy, motion] of [['Uno', 'no-preference'], ['Uno', 'reduce'], ['Ollie', 'no-preference'], ['Squirrels', 'no-preference'], ['Squirrels', 'reduce']]) await nose(buddy, motion);
 } finally {

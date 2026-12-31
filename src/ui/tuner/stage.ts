@@ -13,7 +13,7 @@ import micAsset from '../../assets/mic.svg';
 import { createDial } from './dial.ts';
 import { writeNote } from './note-text.ts';
 import { clamp, roomFor, signed, textWidth, type Room } from './room.ts';
-import { createTrail, createWalk, STEP } from './trail.ts';
+import { createStance, createTrail, createWalk, STEP } from './trail.ts';
 
 /** One easy step with each foot takes this long. */
 const STRIDE = 760;
@@ -103,7 +103,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     wake.classList.add('control--transport'); stop.classList.add('control--transport');
   }
 
-  const walk = createWalk(), dial = createDial(back.group, front.group), trail = createTrail(back.group, front.group, walk);
+  const walk = createWalk(), stance = createStance(), dial = createDial(back.group, front.group), trail = createTrail(back.group, front.group, walk);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let room: Room | null = null, drawn = '', from: { x: number; y: number; by: number } | null = null, moving = false;
   let then = 0, head = 0, glad = 0, facing = 0, slope = 0, seated = '';
@@ -224,6 +224,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
     dog.pose(live ? result.pose : 'sleep');
     if (!live) walk.clear();
     const sampled = live && walk.hear(dt, value, name, tuned, reduced.matches);
+    const stands = stance.hear(dt, value, state.tunerTarget, live, reduced.matches);
     if (!room || node.closest('[hidden]')) return;
     draw();
     const inDial = state.tunerView === 'dial';
@@ -246,7 +247,7 @@ export function tunerStage(store: PracticeStore, audio: AudioController, panel?:
       slope = reduced.matches ? 0 : slope + (walk.slope(value, name) * 2.2 - slope) * ease(160);
       // The feet come to rest under the buddy as the street stops.
       const swing = reduced.matches ? 0 : Math.sin(walk.t / STRIDE * 2 * Math.PI) * Math.min(1, live ? walk.pace : 1);
-      trail.move(sound, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t, swing, ease(110));
+      trail.move(sound, stands, slope, reduced.matches ? Math.floor(walk.t / STEP) * STEP : walk.t, swing);
     }
   }
   const animation = tunerAnimation(store, paint);

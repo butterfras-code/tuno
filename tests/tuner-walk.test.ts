@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createWalk, SAMPLE } from '../src/ui/tuner/trail.ts';
+import { createStance, createWalk, SAMPLE } from '../src/ui/tuner/trail.ts';
 
 const FRAME = 1000 / 60;
 type Heard = { cents: number | null; note?: string; tuned?: boolean };
@@ -59,4 +59,46 @@ test('with reduced motion the pace never builds', () => {
   const walk = createWalk();
   play(walk, 6000, { cents: 0 }, true);
   assert.ok(walk.pace <= 1);
+});
+
+/** Holds one reading for a while and returns where the buddy stood in each frame. */
+function stand(stance: ReturnType<typeof createStance>, ms: number, cents: number | null, { aim = 0, live = true } = {}) {
+  const places: number[] = [];
+  for (let at = 0; at < ms; at += FRAME) places.push(stance.hear(FRAME, cents, aim, live));
+  return places;
+}
+test('in silence the buddy stays at the last note, and walks over to the next', () => {
+  const stance = createStance();
+  stand(stance, 1000, 40);
+  assert.ok(stand(stance, 1000, null).every(place => Math.abs(place - 40) < .01));
+  const over = stand(stance, 1000, 10);
+  assert.ok(over[0]! > 30 && Math.abs(over.at(-1)! - 10) < .01, `${over[0]} to ${over.at(-1)}`);
+  over.slice(1).forEach((place, i) => assert.ok(place <= over[i]!, 'without turning back'));
+  assert.equal(Math.round(stand(stance, 1, -20)[0]!), -20, 'and is then the reading itself');
+});
+test('a dropped reading is not a new note, and a short note is still reached', () => {
+  const stance = createStance();
+  stand(stance, 1000, 40); stand(stance, 200, null);
+  assert.ok(Math.abs(stand(stance, 1, 10)[0]! - 10) < .1, 'the buddy is the reading as soon as it is back');
+  stand(stance, 1000, null); stand(stance, 60, 40);
+  assert.ok(Math.abs(stand(stance, 1000, null).at(-1)! - 40) < .1, 'the buddy finishes the way in silence');
+});
+test('a wavering start never sends the buddy away from the reading or past the target', () => {
+  for (const [aim, stood] of [[0, 45], [0, -45], [15, 45], [-15, -45]] as const) for (const ms of [FRAME, 35, 70, 140]) {
+    const stance = createStance(), side = Math.sign(stood - aim);
+    stand(stance, 1500, stood, { aim });
+    let from = stand(stance, 500, null, { aim }).at(-1)!;
+    for (const cents of [-45 * side, aim, -45 * side, aim, aim, aim, aim, aim, aim]) for (const place of stand(stance, ms, cents, { aim })) {
+      const name = `target ${aim}, stood ${stood}, ${ms.toFixed()} ms: ${from} to ${place} at ${cents}`;
+      assert.ok(Math.abs(place - cents) <= Math.abs(from - cents) + 1e-9, `away: ${name}`);
+      assert.ok((place - aim) * (cents - aim) >= 0, `other side: ${name}`);
+      from = place;
+    }
+  }
+});
+test('a fresh start of the microphone puts the buddy back at the target', () => {
+  const stance = createStance();
+  stand(stance, 1000, 40); stand(stance, 1, null, { live: false });
+  assert.equal(stand(stance, 1, null)[0], 0);
+  assert.equal(stand(stance, 1, null, { aim: -14 })[0], -14, 'wherever that is moved before the first note');
 });
