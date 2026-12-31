@@ -127,10 +127,28 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       b.ariaLabel = buddyName(id);
       b.type = 'button';
       b.hidden = true;
-      b.ariaDescription = 'Tap for a treat. Use arrows to move. Tab to the handles to move or resize.';
+      b.ariaDescription = 'Tap for a treat. Use arrows to move. Tab to move, resize or dismiss.';
       const group = el('div', 'visitor'),
         move = sym('Move ' + buddyName(id), 'drag'),
-        resize = sym('Resize ' + buddyName(id), 'buddySize');
+        resize = sym('Resize ' + buddyName(id), 'buddySize'),
+        dismiss = sym('Dismiss ' + buddyName(id), 'close');
+      resize.classList.add('pet-size');
+      dismiss.classList.add('pet-dismiss');
+      // A touchscreen can send the click to the button that just appeared under the finger.
+      let pressed: EventTarget | null = null;
+      group.onpointerdown = e => { pressed = e.target; };
+      dismiss.onclick = e => {
+        if (e.detail && pressed !== dismiss) {
+          if (pressed === b && !handled) greet(true);
+          return;
+        }
+        if (board.locked || held) return;
+        const spot = home(id);
+        if (spot) spot.hidden = true;
+        else board.cast = board.cast.filter(v => v !== id);
+        show();
+        changed();
+      };
       const pinned = () => !!home(id) && !home(id)?.auto;
       const tap = pinGrip(move, () => {
         if (board.locked || held) return;
@@ -143,7 +161,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         reveal();
         changed();
       });
-      for (const handle of [move, resize]) {
+      for (const handle of [move, resize, dismiss]) {
         handle.classList.add('pet-handle');
         const mark = handle.querySelector('path')!;
         mark.before(mark.cloneNode());
@@ -159,7 +177,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       group.onpointerenter = e => group.classList.toggle('pointing', e.pointerType === 'mouse');
       group.onpointerleave = () => group.classList.remove('pointing');
       b.append(pet.node);
-      group.append(b, move, resize);
+      group.append(b, move, resize, dismiss);
       layer.append(group);
       let busy = false,
         rest = 0,
@@ -193,6 +211,11 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
+        // Even at the top right, use a little of the board gutter to leave the face clear.
+        const corner = r.w < 90 ? 18 : 12;
+        dismiss.style.left = Math.min(W - 36, r.x + r.w + corner - 44) + 'px';
+        dismiss.style.top = clamp(r.y - corner, -6, bottom - 44) + 'px';
+        dismiss.classList.toggle('small', r.w < 90);
         Object.assign(b.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px' });
       }
       function visit() {
@@ -354,7 +377,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         }
         const x = { ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0,
           y = { ArrowUp: -1, ArrowDown: 1 }[e.key] ?? 0;
-        if (!(x || y) || board.locked || held) return;
+        if (!(x || y) || board.locked || held || e.target === dismiss) return;
         e.preventDefault();
         const now = spots.get(id)!,
           step = e.shiftKey ? 1 : 16;
