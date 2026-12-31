@@ -268,11 +268,15 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   flex-wrap: wrap; row-gap: 0;
   h2 { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .practice-beats { flex-wrap: wrap; justify-content: center; gap: 0 3px; max-width: 100%; }
-  .practice-beats-label { white-space: nowrap; }
+}
+/* A short, narrow column with the beats has no room for the slide's picture. The position stays. */
+#home.is-playing.music-stand[data-short][data-compact] .practice-view:has(.practice-beats:not([hidden],:empty)) .slide-input {
+  .slide-horn { display: none; }
+  .slide-cue { display: flex; align-items: baseline; justify-content: center; gap: 6px; line-height: 1; }
 }
 /* In the narrowest column the four beats stay together, under their label. */
 #home.is-playing.music-stand[data-slim] .practice-beats { gap: 0; b { width: 1.4em; height: 1.4em; } }
-#home.is-playing.music-stand[data-slim] .practice-beats-label { flex-basis: 100%; text-align: center; line-height: 1.2; }
+#home.is-playing.music-stand[data-slim] .practice-beats-label { flex-basis: 100%; justify-items: center; line-height: 1.2; }
 #home.music-stand:is([data-compact],[data-short],[data-hand]) .staff-audio {
   gap: 3px;
   .ui-control { padding-inline: 5px; }

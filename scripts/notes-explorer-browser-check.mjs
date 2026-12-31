@@ -210,6 +210,33 @@ try {
   await keys.down('5'); await sounding(138.59);
   await keys.down('Meta'); assert.ok(await silent());
   await keys.up('Meta'); await keys.up('5');
+  // A finger joining a key on the same position is not a second attack, and lifting it leaves the key sounding.
+  const joined = await attackCount(), at = async n => { const b = await page.locator('.slide-rail span:nth-child('+n+')').boundingBox(); return [b.x+b.width/2,b.y+b.height/2]; };
+  await keys.down('4'); await sounding(146.83);
+  await page.mouse.move(...await at(4)); await page.mouse.down(); await sounding(146.83);
+  await page.mouse.move(...await at(2),{steps:6}); await sounding(164.81);
+  await page.mouse.up(); await sounding(146.83);
+  // And a key joining a finger.
+  await page.mouse.move(...await at(3)); await page.mouse.down(); await sounding(155.56);
+  await keys.down('6'); await sounding(130.81); await keys.up('6'); await sounding(155.56);
+  await page.mouse.up(); await sounding(146.83);
+  assert.equal(await attackCount(),joined+1);
+  await keys.up('4'); assert.ok(await silent());
+  // A new partial while the slide is between positions does not let 1st through.
+  await keys.down('u'); await keys.down('6'); await sounding(87.31);
+  assert.deepEqual(await page.evaluate(async () => {
+    const heard = [], voice = window.voices[0].frequency, real = voice.setTargetAtTime;
+    voice.setTargetAtTime = function (hz,...rest) { heard.push(Math.round(hz)); return real.call(this,hz,...rest); };
+    const key = (type,key,code) => document.activeElement.dispatchEvent(new KeyboardEvent(type,{key,code,bubbles:true,cancelable:true}));
+    key('keyup','6','Digit6'); await new Promise(done => setTimeout(done,10));
+    key('keydown','i','KeyI'); key('keydown','5','Digit5');
+    await new Promise(done => setTimeout(done,150));
+    voice.setTargetAtTime = real;
+    return heard;
+  }),[131,139]);
+  await sounding(138.59);
+  for (const key of ['6','5','u','i']) await keys.up(key);
+  assert.ok(await silent());
   await keys.press('o'); assert.equal(await current(),'B♭3'); assert.ok(await silent());
   await keys.down('o'); await sounding(233.08);
   await keys.down('6'); await sounding(174.61);

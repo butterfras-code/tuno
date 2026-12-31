@@ -20,11 +20,13 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   const horn = id === 'horn-f', slide = id === 'trombone';
   const keys = horn || slide ? 'YUIOP[' : '123456';
   const node = el('div','brass-input');
-  const axis = partialAxis({ instrument:id, keys, change:() => { slideBlows = false; draw(); sound(); } });
+  const axis = partialAxis({ instrument:id, keys, change:() => { slideBlows = false; draw(); bend(); } });
   let code = slide ? slideCodes[0]! : OPEN_FINGERING, blown = false;
   /** A slide position held with no partial sounds by itself. A partial takes over the air, so letting it go is still silence. */
   let slideBlows = false, slideHeld = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Where the slide still sounds while it waits to return to 1st. */
+  let leaving: string | undefined;
   const pitchNow = () => brassPitch(id,code,axis.partial);
   const blowing = () => axis.blowing || slideBlows;
   function draw() {
@@ -43,8 +45,15 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   /** One voice. While it sounds, a new position, valve or partial only changes its pitch. */
   function sound() {
     clearTimeout(timer);
+    leaving = undefined;
     if (!blowing()) return audio.release();
     const pitch = pitchNow();
+    audio.hold(pitch.written,pitch.transpose);
+  }
+  /** A partial changed. A slide on its way back to 1st keeps its position until the wait is over. */
+  function bend() {
+    if (!leaving || !blowing()) return sound();
+    const pitch = brassPitch(id,leaving,axis.partial);
     audio.hold(pitch.written,pitch.transpose);
   }
   function live(next: string, wait = 65) {
@@ -60,7 +69,10 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
     // A finger trembling in place is not a new note.
     if (next === code && held === slideHeld) return;
     slideHeld = held;
-    if (axis.blowing) return live(next,held ? 0 : 65);
+    if (axis.blowing) {
+      leaving = held ? undefined : code;
+      return live(next,held ? 0 : 65);
+    }
     slideBlows = held;
     // Stop before the slide returns to 1st, or start on the position touched, which may be 1st itself.
     if (!held) sound();
@@ -71,6 +83,7 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   function silence() {
     axis.reset();
     slideBlows = false;
+    leaving = undefined;
     clearTimeout(timer);
     audio.stop();
   }

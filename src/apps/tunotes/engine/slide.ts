@@ -49,6 +49,15 @@ export class Slide {
     this.keys.set(key, position);
     this.select(position, false, true);
   }
+  /** Unscored play: a finger is one more thing holding the slide. The newest decides, and lifting it returns to one still held. */
+  hold(source: string, position: number) {
+    if (this.keys.get(source) === position) return;
+    this.keys.delete(source);
+    this.keys.set(source, position);
+    if (position === this.position) return;
+    this.position = position;
+    this.paint(position);
+  }
   release(key: string) {
     const last = [...this.keys.keys()].at(-1);
     if (!this.keys.delete(key) || key !== last) return;

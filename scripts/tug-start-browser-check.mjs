@@ -51,28 +51,46 @@ try {
     }
   }
   // At 200% zoom and on a phone held sideways, Start never sits on a setting. Fields on neighboring lines never share a tap.
-  for (const [width,height,phone] of [[512,384],[683,325],[844,390,true],[740,360,true],[667,375,true],[390,844,true],[320,568,true]]) {
+  for (const [width,height,phone] of [[512,384],[683,325],[844,390,true],[740,360,true],[667,375,true],[640,360,true],[568,320,true],[390,844,true],[320,568,true]]) {
     const context = await browser.newContext({ viewport:{width,height}, serviceWorkers:'block', ...(phone && engine === 'chromium' && {hasTouch:true,isMobile:true}) });
     const small = await context.newPage(); small.on('pageerror', error => errors.push(error.message)); small.setDefaultTimeout(9000);
     await small.goto(host.origin + '/notes/');
     for (const mode of ['Practice','Challenge','Multi Player']) {
       await notesMode(small,mode); await small.locator('.tug-inline:visible .tug-handle').waitFor();
       await small.evaluate(() => scrollTo(0,0));
-      const found = await small.evaluate(() => {
+      const found = await small.evaluate(players => {
         const shown = selector => [...document.querySelectorAll(selector)].filter(node => node.checkVisibility() && node.getClientRects().length);
         const start = shown('.multiplayer-start, .tug-layout .start-split')[0], at = start.getBoundingClientRect();
-        // The row a sideways phone gives Start ends the screen, so nothing beside or under it can be seen or touched.
+        // The row a sideways phone gives Start ends the screen: nothing beside the button can be seen or touched.
         const row = document.elementFromPoint(at.left-20,at.top+at.height/2)?.classList.contains('tug-layout') && innerHeight <= 500 && matchMedia('(pointer: coarse)').matches;
+        // So a setting is either clear of that row or wholly behind it, never cut, and the first two lines are always clear.
+        // Multi Player lists its players first, so its sentence starts lower. The keyboard walk below covers it.
+        const edge = row ? innerHeight-parseFloat(getComputedStyle(document.querySelector('.tug-layout'),'::after').height) : innerHeight;
         const covered = shown('.tug-inline .control, .tug-layout .mode-pill-selector button').filter(node => {
-          const b = node.getBoundingClientRect(), lines = [...document.querySelectorAll('.tug-who, .tug-phrase')].some(row => row.contains(node));
-          return !row && !start.contains(node) && (innerHeight <= 500 || lines) && b.bottom <= innerHeight && b.left < at.right && b.right > at.left && b.top < at.bottom-1 && b.bottom > at.top+1;
+          const b = node.getBoundingClientRect(), line = selector => [...document.querySelectorAll(selector)].some(row => row.contains(node));
+          if (start.contains(node)) return false;
+          if (row) return !players && (line('.tug-top, .tug-who') ? b.bottom > edge+1 : line('.tug-phrase') && b.top < edge-6 && b.bottom > edge+6);
+          return (innerHeight <= 500 || line('.tug-who, .tug-phrase')) && b.bottom <= innerHeight && b.left < at.right && b.right > at.left && b.top < at.bottom-1 && b.bottom > at.top+1;
         }).map(node => node.ariaLabel || node.textContent);
         const fields = shown('.tug-inline :is(.tug-who, .tug-phrase) .control');
         const shared = fields.filter(node => { const a = node.getBoundingClientRect(); return fields.some(other => { const b = other.getBoundingClientRect();
           return other !== node && a.left < b.right-1 && b.left < a.right-1 && a.top < b.bottom-1 && b.top < a.bottom-1; }); }).map(node => node.ariaLabel);
         return { row, covered, shared, inside:at.top >= 0 && at.bottom <= innerHeight, wide:document.documentElement.scrollWidth > innerWidth+1 };
-      });
+      },mode === 'Multi Player');
       assert.deepEqual(found,{row:!!phone && height <= 500 && engine === 'chromium',covered:[],shared:[],inside:true,wide:false},width+'x'+height+' '+mode);
+      // By keyboard, every setting stops clear of Start, forward and back.
+      const settings = await small.locator('.tug-inline:visible .control:visible').count();
+      await small.locator('.tug-presets:visible').focus();
+      for (const [key,steps] of [['Tab',settings+4],['Shift+Tab',settings+4]]) for (let i = 0; i < steps; i++) {
+        await small.keyboard.press(key);
+        const hidden = await small.evaluate(() => {
+          const node = document.activeElement, start = [...document.querySelectorAll('.multiplayer-start, .tug-layout .start-split')].find(n => n.getClientRects().length);
+          if (!node.closest('.tug-inline') || getComputedStyle(start.closest('.activity-setup-toolbar') ?? start).opacity === '0' || !document.querySelector('.tug-layout').contains(node)) return;
+          const b = node.getBoundingClientRect(), at = start.getBoundingClientRect(), after = getComputedStyle(document.querySelector('.tug-layout'),'::after'), strip = after.position === 'sticky';
+          if (b.bottom > (strip ? innerHeight-parseFloat(after.height) : at.top)+1 && b.top < at.bottom && (strip || b.right > at.left && b.left < at.right)) return (node.ariaLabel || node.textContent)+' '+Math.round(b.top)+'-'+Math.round(b.bottom)+' behind '+Math.round(at.top);
+        });
+        assert.equal(hidden,undefined,width+'x'+height+' '+mode+' '+key);
+      }
     }
     await context.close();
   }

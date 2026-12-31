@@ -35,7 +35,9 @@ node scripts/chromatic-tug-dev-rehearsal.mjs
 node scripts/round-outro-rehearsal.mjs
 ```
 
-Where Start sits, and how it steps aside for the rope, is in `tug-start-browser-check.mjs`, which releases run.
+Where Start sits, and how it steps aside for the rope, is in `tug-start-browser-check.mjs`, which releases run. The same check walks the settings by keyboard: focus always stops clear of Start.
+
+A pull never moves the rope. The rows above it keep their height until the pull is over, and a message lies over the next row meanwhile. Save fits on the line it joins at every width. `tug-pull-browser-check.mjs` pulls at widths from 320 to 1920, on short screens too, with long names and messages.
 
 `TUNO_BROWSER=firefox` runs them in Firefox, except the `dev` one. `TUNO_HOSTED=<folder>` uses another build, and `TUNO_URL=http://127.0.0.1:5173` a running dev server.
 
