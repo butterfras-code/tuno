@@ -10,6 +10,8 @@ const GAP = 250;
 const BUILD = 4000, LET_GO = 900, HURRY = 2.5;
 /** Every change of pace is eased over about this long. */
 const EASE = 160;
+/** After a rest, most of the way over to a new note takes about this long. */
+const CATCH_UP = 110;
 type Past = { t: number; cents: number | null; note: string; step: number | null };
 
 /**
@@ -53,15 +55,39 @@ export function createWalk() {
 }
 export type Walk = ReturnType<typeof createWalk>;
 
+/**
+ * How sharp or flat the buddy stands, in cents. It hears every frame in either view, so the Trail always opens on the last
+ * note. In silence they stay there. After a rest they walk over to the next note, and from then on they are the reading.
+ */
+export function createStance() {
+  let at: number | null = null, goal: number | null = null, behind = 0, rest = GAP;
+  return {
+    /** `aim` is the target, where a buddy stands before the first note. With `calm` they are always at the note already. */
+    hear(elapsed: number, cents: number | null, aim: number, live: boolean, calm = false) {
+      // Every start of the microphone is a fresh one.
+      if (!live) { at = goal = null; rest = GAP; }
+      const from = at ?? aim, begins = cents !== null && rest >= GAP;
+      rest = cents === null ? rest + elapsed : 0;
+      if (cents !== null) goal = clamp(cents);
+      if (goal === null) return from;
+      if (begins) behind = from - goal;
+      behind *= calm || !live ? 0 : Math.exp(-elapsed / CATCH_UP);
+      // The reading can move while they catch up. They only ever get closer to it, and never stand on the other side of the target.
+      let next = clamp(goal + behind, Math.min(from, goal), Math.max(from, goal));
+      if ((next - aim) * (goal - aim) < 0) next = aim;
+      behind = next - goal;
+      return at = next;
+    },
+  };
+}
+
 /** A buddy on a leash, walking a street whose middle is in tune. Up is sharp. */
 export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
   let part = (_name: string): SVGGElement => back;
   let grip: Grip = { x: 0, y: 0, at: () => 0 };
   let seat = { x: 0, y: 0, width: 0 };
   let speed = 0, length = 0, lead = 0, at = (_cents: number) => 0, slab = 1, lap = 1, hold = { x: 0, y: 0 }, printScale = 1, collar = 0, tip = 0, scale = 1, coin = 0, near = 0;
-  let walks = true, aim = 0;
-  /** Where the buddy stopped in silence, in cents, and how far they still are from a note that has just begun. */
-  let stood: number | null = null, behind = 0, silent = true;
+  let walks = true;
   const steps = () => {
     // Positions are on the walk's own line. The whole group slides, so prints never slip on the pavement.
     const x = (t: number) => t * speed, seen = walk.past.filter(p => p.t >= walk.t - length / speed);
@@ -99,7 +125,7 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       const gutter = size * 2.2, start = left + 8, end = right - gutter, numbers = right - gutter / 2, homeX = numbers + house * .1, porch = homeX - house / 2;
       scale = wide ? short ? .68 : .92 : roomy ? .74 : .62; collar = porch - 43 * scale - (wide ? 9 : 5);
       const y0 = at(target), from = left + 32 * k, art = buddy && walker(buddy);
-      walks = Boolean(art); aim = target; tip = buddy ? nose(buddy) * scale : 0;
+      walks = Boolean(art); tip = buddy ? nose(buddy) * scale : 0;
       lead = collar - (walks ? 60 : 24) * scale; length = lead - start; speed = length / SPAN; slab = 58 * k; lap = PLOT * k * .8 * PLOTS; near = house * .36;
       printScale = wide ? short ? .32 : .38 : roomy ? .31 : .27; coin = walks ? wide ? short ? 11 : 15 : roomy ? 12 : 10 : wide ? short ? 20 : 27 : roomy ? 22 : 18;
       const leash = wide && !short ? 3.6 : 2.6;
@@ -170,20 +196,14 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       seat = { x: porch - wait * .5, y: Math.min(bottom - 6, at(-44)), width: wait };
       steps();
     },
-    /** `stride` runs from -1 to 1 and back as the feet swing. 0 stands still. `ease` is how much of the way to a new note to go now. */
-    move({ cents, tuned, mode }: Sound, slope: number, now: number, stride: number, ease: number) {
+    /** `stride` runs from -1 to 1 and back as the feet swing. 0 stands still. `stance` is where the buddy is, in cents. */
+    move({ cents, tuned, mode }: Sound, stance: number, slope: number, now: number, stride: number) {
       const slide = now * speed;
       part('tuner-steps').setAttribute('transform', `translate(${n(lead - slide)} 0)`);
       part('tuner-slab').setAttribute('transform', `translate(${n(-(slide % (slab * 6)))} 0)`);
       part('tuner-houses').setAttribute('transform', `translate(${n(-(slide % lap))} 0)`);
-      // The arrow is always the pitch itself. In silence the buddy stands where the last note left them, then walks over to the next.
-      if (mode === 'asleep') { stood = null; behind = 0; silent = true; }
-      if (cents === null) { stood = (stood ?? aim) + behind; behind = 0; silent = true; }
-      else {
-        if (silent) behind = mode === 'live' ? clamp(stood ?? aim) - clamp(cents) : 0;
-        silent = false; stood = clamp(cents); behind *= 1 - ease;
-      }
-      const hidden = cents === null, waits = hidden && mode === 'quiet' && walks, exact = at(cents ?? 0), y = at(clamp(stood) + behind);
+      // The arrow is always the pitch itself.
+      const hidden = cents === null, waits = hidden && mode === 'quiet' && walks, exact = at(cents ?? 0), y = at(stance);
       const show = (name: string, on: boolean) => { const node = part(name) as SVGGElement | undefined; if (node) node.style.display = on ? '' : 'none'; };
       show('tuner-leash', walks && (!hidden || waits));
       show('tuner-walker', !hidden || waits);

@@ -1,6 +1,6 @@
 # Shared controls and visual baselines
 
-The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. The three main audio transports and their compact counterparts opt in. Wake and settings still use local styles. See [B2 production actions](#b2-production-actions) for the tuNotes and Uno234 rollout. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
+The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. The three main audio transports, their compact counterparts and the [settings of the Tuner and UnoMet](#settings-beside-a-start) opt in. Wake and Tone's settings still use local styles. See [B2 production actions](#b2-production-actions) for the tuNotes and Uno234 rollout. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
 
 ## Migrate one control
 
@@ -168,6 +168,17 @@ In the Tuner and UnoMet, one raised button starts the sound and everything else 
 - `.option-toggle` is for something shown or hidden. It has a check mark in a small box, so it does not look like a running tool. On a phone the box takes the place of the word “Show”, which screen readers still read.
 - The ±1 and ±5 steps are two of these strips.
 - **Stop all audio** has its own place to the right of the tools, also while it is hidden, so Tune, Tone and UnoMet never move under a finger. The place is as wide on the left, which keeps the tools centered. [The layout check](../../scripts/layout-browser-check.mjs) compares their position with and without sound.
+
+| Strip | Settings that opt in |
+| --- | --- |
+| Tuner | Transposition, A4 reference, view, Show buddy |
+| UnoMet, top | Meter, view |
+| UnoMet, tempo | +1 and +5, −1 and −5 |
+| UnoMet, bottom | Subdivision, click sound, volume |
+
+[The tuner check](../../scripts/tuner-control-browser-check.mjs) lists these thirteen and the six transports by name, tool and role, so another control fails it until it is reviewed. It also checks that only the three Starts are raised, that every setting has 4.5 to 1 contrast in each theme, and that the Tuner's settings show keyboard focus.
+
+The strips were compared with `1f0f8a19` after the change, in official Chromium at Chromebook and phone sizes in all four themes. The reference repeated with zero changed pixels. Home, tuNotes setup and the specimen matched it exactly. Tune, Tone and UnoMet changed, Tone through its keyboard and the place for Stop all audio. The Uno234 scene was left out, because the capture script waits there for a Check button that `1f0f8a19` no longer shows first.
 
 Tone's two rows still use the raised buttons. The maintainer asked for the Tuner and UnoMet on December 30, 2026.
 
