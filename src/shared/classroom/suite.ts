@@ -103,33 +103,17 @@ export function needsRefresh(place: Element | null, text: string) {
   place?.replaceChildren(notice);
 }
 
-export function startWithClass(mount: () => void | Promise<unknown>, notesArt?: () => HTMLImageElement) {
-  const room = activeRoom();
-  if (!room) {
-    if (params.has('class-demo')) document.documentElement.dataset.classDemo = 'true';
-    let endedNotice: string | null = null;
-    try {
-      endedNotice = sessionStorage.getItem(endedNoticeKey);
-      if (endedNotice) sessionStorage.removeItem(endedNoticeKey);
-    } catch { /* Solo activities also work without session storage. */ }
-    if (endedNotice) classEndedToast(endedNotice);
-    void mount();
-    return;
+// Attach before mounting so registrations made during mount reach the live room.
+export function activateClassRuntime(mod: Runtime, ...args: Parameters<Runtime['runActiveRoom']>) {
+  runtime = mod;
+  mod.runActiveRoom(...args);
+  if (pendingLiveAction) {
+    mod.registerActiveLiveAction(pendingLiveAction);
+    pendingLiveAction = undefined;
   }
-  void import('./room-runtime.ts').then(mod => {
-    runtime = mod;
-    mod.runActiveRoom(room, mount, notesArt);
-    if (pendingLiveAction) {
-      mod.registerActiveLiveAction(pendingLiveAction);
-      pendingLiveAction = undefined;
-    }
-    if (pendingActivity) {
-      const { id, capture, options } = pendingActivity;
-      pendingActivity = undefined;
-      mod.setActiveClassActivity(id, capture, options);
-    }
-  }, error => {
-    console.error(error);
-    needsRefresh(document.querySelector('#app, main'), 'This page didn’t open. Refresh to try again. Your place in class is saved.');
-  });
+  if (pendingActivity) {
+    const { id, capture, options } = pendingActivity;
+    pendingActivity = undefined;
+    mod.setActiveClassActivity(id, capture, options);
+  }
 }
