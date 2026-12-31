@@ -31,8 +31,10 @@ function browserStage(page, variant, { trail, look, reached }) {
     open: () => step('open', async () => { if (rate !== 1) await pace(1); }),
     rush: pace,
     see: selector => page.locator(selector).evaluateAll(describe),
-    press: (name, { within } = {}) => pressing('press ' + name, async () => {
+    press: (name, { within, keyboard } = {}) => pressing('press ' + name, async () => {
       const target = button(name, within);
+      // Like the frame's button.click(), Enter activates a drag handle with click detail zero.
+      if (keyboard) return target.press('Enter');
       // A pointer arrives before it presses, and the board brings its faded controls back for it.
       await target.hover({ force: true });
       await target.click();

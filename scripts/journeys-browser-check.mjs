@@ -120,13 +120,25 @@ const checks = {
       async treat(page) { assert.equal(await page.locator('.hold-progress').evaluate(node => node.value), 1); assert.match(await text(page, '.pitch-note'), /^F/); },
     };
   },
-  'rehearsal-board': () => {
+  'rehearsal-board': variant => {
+    const friend = variant.settings.friend;
+    async function onBoard(page) {
+      const dog = page.locator(`button.pet[aria-label="${friend}"]`);
+      const box = await dog.boundingBox(), { width, height } = page.viewportSize();
+      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, 'The whole dog is on screen');
+      assert.equal(await page.locator(`button[aria-label="Move ${friend}"]`).getAttribute('aria-pressed'), 'true');
+    }
     const alarm = page => page.locator('.alarm-alert[open]');
     return {
-      async 'getting-ready'(page) { assert.match(await text(page, '.countdown .time'), /1[0-3]$/); assert.equal(await alarm(page).count(), 0); },
+      async 'getting-ready'(page) { assert.match(await text(page, '.countdown .time'), /1[0-3]$/); assert.equal(await alarm(page).count(), 0); await onBoard(page); },
+      distracted: onBoard,
       // An alarm takes the whole screen, whatever the teacher was doing.
-      async alarm(page) { assert.match(await alarm(page).innerText(), /Time’s up!/); assert.equal(await page.locator('.celebration').count(), 0); },
-      async 'one-more'(page) { assert.equal(await alarm(page).count(), 0); },
+      async alarm(page) {
+        assert.match(await alarm(page).innerText(), /Time’s up!/);
+        assert.ok(await alarm(page).locator('[data-buddy="Trooper"]').isVisible());
+        assert.equal(await page.locator('.celebration').count(), 0);
+      },
+      async 'one-more'(page) { assert.equal(await alarm(page).count(), 0); await onBoard(page); },
     };
   },
   'rhythm-craft': variant => ({
@@ -164,7 +176,7 @@ const play = (journey, variant, profile) => ({ name: `${journey.id} (${variant.i
     // The same variant asks for the same things at every size, so a failure can be repeated.
     // Without a touchscreen there is one more step before a hand can rest.
     // Three differ on purpose. Yard Guard runs on its own clock, so how many notes fit depends on the computer. A phone's
-    // board has no dogs, and Rhythm Craft pieces are tapped where they cannot be dragged.
+    // board leaves out the announcement, and Rhythm Craft pieces are tapped where they cannot be dragged.
     const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Fit my hand').join(', ');
     const key = journey.id + variant.id + (['yard-guard', 'rehearsal-board', 'rhythm-craft'].includes(journey.id) ? profile.id : '');
     assert.equal(asked, presses.get(key) ?? asked, 'One variant always plays the same');
