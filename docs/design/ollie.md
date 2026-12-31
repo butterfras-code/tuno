@@ -28,7 +28,7 @@ His regular toast uses the same [sardine](../../src/official/shared/ui/ollie/sar
 
 ## His daydream
 
-He sits up with an idea, puffs himself into a tiger in three breaths, roars, and shrinks back in the middle of it. He goes on roaring with his eyes shut. The message arrives with the roar, about twice its usual size, and stays to the end. Then he looks at us, and at his paws. The pause before his eyes open is the joke, so shorten anything else first.
+He sits up with an idea, puffs himself into a tiger in three breaths, roars, and shrinks back in the middle of it. He goes on roaring with his eyes shut. The message arrives with the roar, 1.4 to 2 times its usual size, and stays to the end. Then he looks at us, and at his paws. The pause before his eyes open is the joke, so shorten anything else first.
 
 - [dream.js](../../src/official/shared/ui/ollie/dream.js) holds the timing. `REVEAL` is when the message comes. `loud` on the act gives it its own place in [celebration.css](../../src/shared/ui/celebration.css): beside him on a wide screen, above him on an upright one. Classic Ollie’s toast does the same. `HELD` is the roar, which is the one picture for reduced motion.
 - [dream-poses.js](../../src/official/shared/ui/ollie/dream-poses.js) holds his faces, as settings of the seated rig.
