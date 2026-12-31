@@ -33,7 +33,9 @@ try {
       const root = page.locator(selector).first();
       await root.waitFor();
       const colors = await root.evaluate(svg=>{
-        const paper = svg.closest('.passage,.tug-score') || svg;
+        // The first surface behind the music that is not see-through.
+        let paper = svg;
+        while (paper.parentElement && getComputedStyle(paper).backgroundColor === 'rgba(0, 0, 0, 0)') paper = paper.parentElement;
         const line = svg.querySelector('line:not([class])');
         const note = svg.querySelector('.notehead, [data-hollow], [data-rest]');
         return [getComputedStyle(paper).backgroundColor,getComputedStyle(svg).color,getComputedStyle(line).stroke,
