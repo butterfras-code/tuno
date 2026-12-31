@@ -175,6 +175,40 @@ try {
       assert.equal(await pet.count(), 0);
     });
   if (!community)
+    await scenario('visitor-super', async (p) => {
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await click(p, 'Board menu');
+      await p.getByRole('checkbox', { name: 'Trooper', exact: true }).check();
+      await p.keyboard.press('Escape');
+      const pet = button(p, 'Trooper'), stage = p.locator('dialog.celebration.super');
+      const check = async () => {
+        await stage.locator('[data-drawing^="trooper/wiggle"]').waitFor();
+        assert.equal(await stage.count(), 1);
+        await p.keyboard.press('Escape');
+        await stage.waitFor({ state: 'detached' });
+      };
+      await pet.dblclick();
+      await check();
+      await click(p, 'Lock layout');
+      const { x, y, width, height } = await pet.boundingBox();
+      const tap = () => p.touchscreen.tap(x + width / 2, y + height / 2);
+      // Observe the first tap in the page, without a browser round trip between taps.
+      await pet.evaluate(n => n.addEventListener('click', () => {
+        window.firstPose = n.querySelector('.uno').dataset.pose;
+      }, { once: true }));
+      await tap();
+      await tap();
+      await check();
+      assert.equal(await p.evaluate(() => window.firstPose), 'catch');
+      await pet.press('Shift+Enter');
+      await check();
+      await pet.focus();
+      await p.keyboard.press('Tab');
+      assert(await button(p, 'Super celebration with Trooper').evaluate(n => n === document.activeElement));
+      await p.keyboard.press('Space');
+      await check();
+    });
+  if (!community)
     await scenario('placed', async (p) => {
       // Four tools and four buddies in the middle of the lawn just fit on a board this high. On a shorter one Arrange asks.
       await p.setViewportSize({ width: 1366, height: 792 });

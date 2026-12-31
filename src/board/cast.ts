@@ -7,7 +7,7 @@ import { settleAdded } from './edges.ts';
 import { intersects } from './geometry.ts';
 import { covered } from './layers.ts';
 import { buddies, buddyName, isPair, type Buddy } from '../shared/theme/buddy.ts';
-import { el, icon, pinGrip, showPin, sym } from './ui.ts';
+import { el, icon, isDoublePress, pinGrip, showPin, sym } from './ui.ts';
 import { isPlaying, muteButton } from './mute.ts';
 import { arm, ring } from './alarm.ts';
 import { GAP, homeRect, middle, nearestPlace, restingPlace } from './yard.ts';
@@ -27,6 +27,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
   type Visitor = { place: (region?: Rect, glide?: boolean) => void; fadeTo: (region: Rect) => void; dispose: () => void };
   const visitors = new Map<Buddy, Visitor>();
   const spots = new Map<Buddy, Rect>();
+  let lastTap: PointerEvent | undefined;
   let occupied: Rect[] = [],
     hidden = true,
     size = 1,
@@ -38,6 +39,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
     .sort((a, b) => Number(!!home(a)?.auto) - Number(!!home(b)?.auto));
   function clear() {
     letGo?.();
+    lastTap = undefined;
     for (const v of visitors.values()) v.dispose();
     visitors.clear();
     spots.clear();
@@ -127,7 +129,15 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       b.ariaLabel = buddyName(id);
       b.type = 'button';
       b.hidden = true;
-      b.ariaDescription = 'Tap for a treat. Use arrows to move. Tab to move, resize or dismiss.';
+      b.ariaDescription = 'Tap for a treat. Double-tap or press Shift+Enter for Super. Use arrows to move. Tab for actions.';
+      b.setAttribute('aria-keyshortcuts', 'Shift+Enter');
+      // A separate action also works with touch screen readers, which use double-tap to activate.
+      const playSuper = () => {
+        lastTap = undefined;
+        if (!held) celebrate('super', undefined, id);
+      };
+      const solo = sym('Super celebration with ' + buddyName(id), 'super', playSuper);
+      solo.classList.add('pet-super');
       const group = el('div', 'visitor'),
         move = sym('Move ' + buddyName(id), 'drag'),
         resize = sym('Resize ' + buddyName(id), 'buddySize'),
@@ -136,10 +146,13 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       dismiss.classList.add('pet-dismiss');
       // A touchscreen can send the click to the button that just appeared under the finger.
       let pressed: EventTarget | null = null;
-      group.onpointerdown = e => { pressed = e.target; };
+      group.onpointerdown = e => {
+        pressed = e.target;
+        if (pressed !== b || lastTap?.target !== b) lastTap = undefined;
+      };
       dismiss.onclick = e => {
         if (e.detail && pressed !== dismiss) {
-          if (pressed === b && !handled) greet(true);
+          if (pressed === b) activate(e);
           return;
         }
         if (board.locked || held) return;
@@ -193,7 +206,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       b.onfocus = frameDismiss;
       group.onpointerleave = () => group.classList.remove('pointing');
       b.append(pet.node);
-      group.append(b, move, resize, dismiss);
+      group.append(b, move, resize, dismiss, solo);
       layer.append(group);
       let busy = false,
         rest = 0,
@@ -226,6 +239,8 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
         group.classList.toggle('over-card', pinned() && !held && size === 1 && W >= 600 && covered(r, occupied, 0.5));
         move.style.top = resize.style.top = bottom + 'px';
         move.style.left = left + 'px';
+        solo.style.left = r.x + 'px';
+        solo.style.top = r.y + 'px';
         resize.style.left = clamp(r.x + r.w + inset - 44, left + 44, W - 44) + 'px';
         // Keep the full target inside the width of the board, clear of the resize handle.
         const wide = isPair(id) || id === 'Daisy' || id === 'Ollie';
@@ -317,7 +332,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
       }
       // Only the two handles can edit a spot. Pointer capture keeps a rub on the body even outside its bounds.
       let held: { from: PointerEvent; target: HTMLButtonElement; start: Rect; timer: number } | undefined;
-      let handled = false;
+      let handled = false, twice = false;
       function lean(rubbing = false) {
         if (!held || held.target !== b) return;
         const canPet = !reduce.matches && pet.performs('petting');
@@ -367,7 +382,7 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
           letGo?.();
           arrive();
           reveal();
-          handled = false;
+          handled = twice = false;
           held = { from: e, start: spots.get(id)!, target, timer: target === b ? window.setTimeout(lean, HOLD) : 0 };
           letGo = lift;
           group.classList.add('holding');
@@ -379,16 +394,29 @@ export function cast(layer: HTMLElement, board: Board, changed: () => void, rest
           drag(e, true);
           lift();
           if (target === move) tap(handled ? undefined : e);
+          if (target === b) {
+            twice = !handled && !!lastTap && isDoublePress(lastTap, e);
+            lastTap = handled || twice ? undefined : e;
+          }
           reveal();
         };
         target.onpointercancel = target.onlostpointercapture = lift;
         target.oncontextmenu = (e) => e.preventDefault();
       }
-      b.onclick = (e) => {
-        if (!handled || !e.detail) greet(true);
-        handled = false;
-      };
+      // Wait for the click so the second release cannot dismiss the dialog it just opened.
+      function activate(e: MouseEvent) {
+        if (twice && e.detail) playSuper();
+        else if (!handled || !e.detail) greet(true);
+        handled = twice = false;
+      }
+      b.onclick = activate;
       group.onkeydown = (e) => {
+        if (e.target === solo) return;
+        if (e.target === b && e.shiftKey && e.key === 'Enter') {
+          e.preventDefault();
+          if (!e.repeat) playSuper();
+          return;
+        }
         if (e.key === 'Escape' && held) {
           e.stopPropagation();
           lift();
@@ -513,9 +541,9 @@ const turns = {
   super: { buddy: shuffledTurns(signatures), cheer: shuffledTurns(cheers.super) },
 };
 /** Standard is one treat. Super is a longer signature performance the teacher asks for. */
-export function celebrate(level: keyof typeof cheers = 'standard', name?: string) {
+export function celebrate(level: keyof typeof cheers = 'standard', name?: string, chosen?: Buddy) {
   if (document.querySelector('.celebration')) return;
-  const id = turns[level].buddy();
+  const id = chosen ?? turns[level].buddy();
   const message = turns[level].cheer();
   showCelebration(
     id,
