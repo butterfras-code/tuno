@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { spoken } from '../src/music/spelling.ts';
 import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
+import { misfits } from '../studio/commentary/fit.js';
+import { bannerOf, lessonCommentary } from '../src/official/watch/booth/commentary.ts';
 import { officialNames } from '../src/shared/brand/names.ts';
 import { tour } from '../src/watch/library.ts';
 import { lessons } from '../src/watch/lessons/catalog.ts';
@@ -32,7 +34,7 @@ const tunePrompts = { start: 'Start the tuner. No microphone is on.', tune: 'Bri
   away: 'Look around if you like. The lesson waits here.', done: 'That’s it. You brought the note in tune.' };
 const beatPrompts = { start: 'Start the beat.', speed: 'Change the speed.', beat: 'Hear or see the new speed.',
   away: 'Look around if you like. The lesson waits here.', done: 'That’s it. Your beat is set.' };
-const script = ["This sentence tells tUno what you'll do.", "Does it have one for 'I nap'?"];
+const scriptFor = id => lessonCommentary[id].takes[0].before.turns.map(turn => turn.says);
 
 async function learner(browser, options = usual, { expectErrors = false } = {}) {
   const context = await browser.newContext(options), page = await context.newPage(), errors = [], requests = [];
@@ -298,24 +300,73 @@ const sections = {
   },
   async intro(browser) {
     const lesson = await learner(browser), { page } = lesson;
-    await go(page, address + '&cutscenes=on');
+    const cases = [
+      ['start-practice', address, prompts.sentence, 'intro.png'],
+      ['tune-one-note', tuneAddress, tunePrompts.start, 'intro-tune-one-note-chromebook.png'],
+      ['set-your-beat', beatAddress, beatPrompts.start, 'intro-set-your-beat-chromebook.png'],
+    ];
     if (community) {
-      await says(page, prompts.sentence);
-      assert.equal(await page.locator('#interlude').count(), 0);
+      for (const [, url, prompt] of cases) {
+        await go(page, url + '&cutscenes=on');
+        await says(page, prompt);
+        assert.equal(await page.locator('#interlude').count(), 0);
+      }
       return lesson.close();
     }
-    await page.locator('#interlude').waitFor();
-    await reviewScreenshot(page, { path: `${evidence}/intro.png` });
-    // Nobody presses anything, so they finish and the lesson begins by itself.
-    await page.waitForFunction(() => document.body.dataset.phase === 'learning', undefined, { timeout: 20_000 });
-    assert.deepEqual(await page.evaluate(() => window.announced), script);
-    assert.equal(await page.locator('#skip').isHidden(), true);
-    await says(page, prompts.sentence);
-    await go(page, address + '&cutscenes=on');
-    await page.locator('#skip').press('Enter');
-    await says(page, prompts.sentence);
-    assert.ok((await page.evaluate(() => window.announced)).length < 2);
+    for (const [id, url, prompt, shot] of cases) {
+      await go(page, url + '&cutscenes=on');
+      await page.locator('#interlude .broadcast-line[data-speaker=steph]').waitFor();
+      await page.locator('#interlude strong').waitFor();
+      await page.waitForTimeout(500);
+      await reviewScreenshot(page, { path: `${evidence}/${shot}` });
+      if (id !== 'start-practice') {
+        await page.locator('#interlude .broadcast-line[data-speaker=carl]').waitFor();
+        await page.waitForTimeout(250);
+        await reviewScreenshot(page, { path: `${evidence}/intro-${id}-carl-chromebook.png` });
+      }
+      // Nobody presses anything, so they finish and the lesson begins by itself.
+      await page.waitForFunction(() => document.body.dataset.phase === 'learning', undefined, { timeout: 20_000 });
+      assert.deepEqual(await page.evaluate(() => window.announced), scriptFor(id), id);
+      assert.equal(await page.locator('#skip').isHidden(), true);
+      await says(page, prompt);
+      await go(page, url + '&cutscenes=on');
+      await page.locator('#skip').press('Enter');
+      await says(page, prompt);
+      assert.ok((await page.evaluate(() => window.announced)).length < 2, id);
+    }
     await lesson.close();
+
+    // Check every lesson line and banner fits at every viewport size.
+    const fitLesson = await learner(browser, { ...usual, reducedMotion: 'reduce' }), { page: fitPage } = fitLesson;
+    await go(fitPage, tuneAddress + '&cutscenes=on');
+    const booth = fitPage.locator('#interlude');
+    await booth.locator('.broadcast-line[data-speaker=steph]').waitFor();
+    await booth.locator('strong').waitFor();
+    await fitPage.evaluate(() => { window.requestAnimationFrame = () => 0; });
+    const turns = Object.values(lessonCommentary).flatMap(item => item.takes).flatMap(take => [...take.before.turns, ...take.after?.turns ?? []]).filter(turn => turn.says);
+    const words = {
+      ...Object.fromEntries(['steph', 'carl'].map(who => [who, turns.filter(turn => turn.who === who).map(turn => turn.says)])),
+      banners: lessons.map(({ id, title }) => bannerOf(title, lessonCommentary[id])),
+    };
+    for (const { id, viewport } of [...viewportProfiles, { id: '1366x768', ...usual }]) {
+      await fitPage.setViewportSize(viewport);
+      assert.deepEqual(await booth.evaluate(misfits, words), [], id);
+    }
+    await fitLesson.close();
+
+    // Capture phone screenshots of Steph and Carl for both new lesson intros.
+    const phoneLesson = await learner(browser, profile('phone')), { page: phonePage } = phoneLesson;
+    for (const [id, url] of [['tune-one-note', tuneAddress], ['set-your-beat', beatAddress]]) {
+      await go(phonePage, url + '&cutscenes=on');
+      await phonePage.locator('#interlude .broadcast-line[data-speaker=steph]').waitFor();
+      await phonePage.locator('#interlude strong').waitFor();
+      await phonePage.waitForTimeout(250);
+      await reviewScreenshot(phonePage, { path: `${evidence}/intro-${id}-phone.png` });
+      await phonePage.locator('#interlude .broadcast-line[data-speaker=carl]').waitFor();
+      await phonePage.waitForTimeout(250);
+      await reviewScreenshot(phonePage, { path: `${evidence}/intro-${id}-carl-phone.png` });
+    }
+    await phoneLesson.close();
   },
   /** The sentence already works. Next is there for whoever wants it, and Start does not wait for it. */
   async 'no change'(browser) {
@@ -744,8 +795,12 @@ async function watchVisibleBeat(app) {
 async function beatFinish(browser, options) {
   const lesson = await learner(browser, options), { page, app } = lesson;
   await go(page, beatAddress + '&cutscenes=on&from=arcade');
+  if (!community) {
+    await page.locator('#interlude').waitFor();
+    await page.locator('#skip').click();
+  }
   await says(page, beatPrompts.start);
-  assert.deepEqual(await page.evaluate(() => window.announced), []);
+  if (community) assert.deepEqual(await page.evaluate(() => window.announced), []);
   assert.equal(await app.locator('.metronome-play').getAttribute('data-lesson-here'), '');
   assert.equal(await app.locator('#view-metronome .tempo-input').inputValue(), '96');
   await app.locator('.metronome-play').click();
@@ -775,8 +830,12 @@ async function beatFinish(browser, options) {
 async function tuneFinish(browser, options) {
   const lesson = await learner(browser, options), { page, app } = lesson;
   await go(page, tuneAddress + '&cutscenes=on&from=arcade');
+  if (!community) {
+    await page.locator('#interlude').waitFor();
+    await page.locator('#skip').click();
+  }
   await says(page, tunePrompts.start);
-  assert.deepEqual(await page.evaluate(() => window.announced), []);
+  if (community) assert.deepEqual(await page.evaluate(() => window.announced), []);
   assert.equal(await app.locator('.tuner-stage').getAttribute('data-view'), 'trail');
   assert.equal(await app.locator('.tuner-mic').getAttribute('data-lesson-here'), '');
   assert.equal(await page.locator('#pitch').isHidden(), true);

@@ -10,5 +10,29 @@
         ] }
       }
     ]
+  },
+  "tune-one-note": {
+    "label": "You do this one",
+    "about": "Start the tuner and bring a held note in tune.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Start the tuner, then slide into tune!", "steph": "cheer" },
+          { "who": "carl", "says": "Hold it steady so that dog goes HOME.", "carl": "hopeful" }
+        ] }
+      }
+    ]
+  },
+  "set-your-beat": {
+    "label": "You do this one",
+    "about": "Start the metronome and set the speed you need.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Start the beat, then change the speed!", "steph": "cheer" },
+          { "who": "carl", "says": "Any speed works. I vote for SLOW.", "carl": "dry" }
+        ] }
+      }
+    ]
   }
 }

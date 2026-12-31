@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { linkedSentence, withSentence } from '../src/apps/tunotes/sharing.ts';
-import { commentator, lessonCommentary, problems, script } from '../src/official/watch/booth/commentary.ts';
+import { commentator, lessonCommentary, planBreak, problems, script, talking } from '../src/official/watch/booth/commentary.ts';
+import { pausing, speech } from '../src/official/watch/booth/speech.ts';
 import { catalog, rotation } from '../src/watch/catalog.ts';
 import { lessonById, lessons } from '../src/watch/lessons/catalog.ts';
 import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, tour, tourAddress, tutorialReturn, wayBack } from '../src/watch/library.ts';
@@ -47,13 +48,32 @@ test('a visit goes back only to a place it knows', () => {
 test('the squirrels say exactly what they were given for a lesson', () => {
   const scripted = Object.keys(lessonCommentary);
   for (const id of scripted) assert.ok(lessonById(id), `${id} is a known lesson`);
-  assert.deepEqual(problems({ ...script, ...lessonCommentary }, [...catalog.map(item => item.id), ...scripted]), []);
-  const { about, takes } = lessonCommentary['start-practice']!;
-  assert.equal(about, lessonById('start-practice')!.about);
+  assert.deepEqual(problems({ ...script, ...lessonCommentary }, [...catalog, ...lessons].map(item => item.id)), []);
+  for (const lesson of lessons) {
+    assert.equal(lessonCommentary[lesson.id]?.about, lesson.about, lesson.id);
+    assert.equal(commentator().knows(lesson.id), true, lesson.id);
+    assert.equal(commentator().knowsOutro(lesson.id), false, lesson.id);
+  }
+  const { takes } = lessonCommentary['start-practice']!;
   assert.deepEqual(takes, [{ before: { turns: [{ who: 'steph', says: "This sentence tells tUno what you'll do." }, { who: 'carl', says: "Does it have one for 'I nap'?" }] } }]);
-  assert.equal(commentator().knows('tune-one-note'), false);
-  assert.equal(commentator().knows('set-your-beat'), false);
-  assert.equal(commentator().knowsOutro('set-your-beat'), false);
+  for (const id of ['tune-one-note', 'set-your-beat'] as const) {
+    const turns = lessonCommentary[id]!.takes[0]!.before.turns;
+    assert.deepEqual(turns.map(turn => turn.who), ['steph', 'carl'], id);
+    assert.ok(turns.every(turn => turn.says), id);
+  }
+  assert.doesNotMatch(lessonCommentary['tune-one-note']!.takes[0]!.before.turns.map(turn => turn.says).join(' '), /higher|lower/i);
+  const cues = Object.values(lessonCommentary)
+    .flatMap(({ takes }) => takes.flatMap(({ before, after }) => [before, ...after ? [after] : []]))
+    .flatMap(talk => planBreak(undefined, talk, { title: '', about: '' }).cues)
+    .filter(cue => cue.turn.says);
+  for (const cue of cues) {
+    const { spoken, from, to, turn: { who, says } } = cue, room = talking(cue), end = spoken.at(-1)!;
+    assert.ok(room <= to - from - 400 && end.at + end.length <= room, `“${says}” ends in time`);
+    assert.ok(room >= 350 + 45 * says!.length + pausing(says!) || cue.turn.extra! < 0, `“${says}” is not rushed`);
+    assert.ok(spoken.filter(item => item.begins).length === says!.split(/\s+/).filter(word => /[a-z0-9]/i.test(word)).length, `“${says}” has all its words`);
+    spoken.forEach((item, i) => assert.ok(item.length > 60 && item.length < 520 && (!i || item.at + 1e-6 >= spoken[i - 1]!.at + spoken[i - 1]!.length), `“${says}” is one syllable after another`));
+    assert.notDeepEqual(speech(who, says!, room), spoken, 'and never the same twice');
+  }
   const custom = commentator({
     'sample-lesson': {
       about: 'Try the thing.',

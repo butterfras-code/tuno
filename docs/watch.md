@@ -112,7 +112,7 @@ The lesson needs Chromatic Tug's sentence. In a build with [that switch](archite
 
 ### Add a lesson
 
-Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts) with its `steps`, write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which supports `before` (intro) and optional `after` (outro) takes; the commentary editor does not open it yet. A lesson without an entry there begins and finishes at once.
+Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts) with its `steps`, write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which holds the two-line *Down with Dogs* intros for all three lessons (`before`) and supports optional `after` (outro) takes; the commentary editor does not open it yet. A lesson without an entry there begins and finishes at once.
 
 ## How it fits together
 
