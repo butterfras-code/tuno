@@ -84,6 +84,7 @@ export function createVerifydWorker({
   name = hostname(),
   token = process.env.TUNO_VERIFYD_TOKEN || '',
   acOnly = false,
+  standbyMs = 0,
   pollMs = 2000,
   heartbeatMs,
   home = resolveWorkerHome(),
@@ -161,6 +162,7 @@ export function createVerifydWorker({
         onAc,
         paused,
         pauseReason,
+        standbyMs,
         activeJobId,
       });
       if (ok && data?.cancelJob && activeController && !activeController.signal.aborted) {
@@ -328,6 +330,7 @@ export function createVerifydWorker({
         memoryGb,
         onAc: power.onAc,
         paused: false,
+        standbyMs,
         kinds: [...VALID_KINDS],
         handover: true,
       });
