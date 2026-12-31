@@ -21,6 +21,10 @@ export const communityNames: typeof officialNames = {
 };
 export const names = community ? communityNames : officialNames;
 
+/** Page titles. The build writes them into the pages, because a link preview reads a page without running it. */
+export const toolTitles = ({ tuno, metronome }: typeof officialNames) =>
+  ({ tuner: `Tune — ${tuno}`, tone: `Tone — ${tuno}`, metronome: `${metronome} — ${tuno}` });
+
 // Simulation keys and saved state keep the original member IDs.
 export const companionNames = community
   ? { Uno: names.character, Daisy: 'Dot', Trooper: 'Dash', Percy: 'Pulse', Ollie: 'Echo' }

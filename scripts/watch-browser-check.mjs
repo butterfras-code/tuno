@@ -635,6 +635,7 @@ const sections = {
       await page.goto(home + '?journey=' + journey.id);
       const link = page.locator('#turn');
       assert.equal(await link.getAttribute('aria-label'), `Your turn: ${journey.title} in ${areas[journey.area].name}`);
+      assert.ok((await page.title()).startsWith(`Watch ${journey.title} — `), 'The tab names what is playing');
       await stir(page);
       await link.click();
       await page.waitForURL(url => url.pathname === areas[journey.area].page);

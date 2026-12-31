@@ -1,3 +1,4 @@
+import { toolTitles } from '../src/shared/brand/names.ts';
 import { brandDefines, brandPlugins, community, names as labels } from './brand.mjs';
 import { browserBanner } from './browser-notices.mjs';
 import { addSharedFonts, fontPreload, sharedFontsPlugin } from './shared-fonts.mjs';
@@ -205,9 +206,10 @@ export async function buildSuite(dev, sourceUrl, tugOpen = false, thumbnails = [
   const board = await readFile(new URL('board/index.html', out), 'utf8');
   await writeFile(new URL('board/index.html', out), board.replace('</head>', `<meta name="suite-version" content="${version}"></head>`));
   const alias = tuneHtml.replace('</head>', `<meta name="suite-version" content="${version}"></head>`);
-  for (const route of ['tone', 'tempo']) {
+  const titles = toolTitles(labels);
+  for (const [route, title] of [['tone', titles.tone], ['tempo', titles.metronome]]) {
     await mkdir(new URL(route + '/', out), { recursive: true });
-    await writeFile(new URL(route + '/index.html', out), alias);
+    await writeFile(new URL(route + '/index.html', out), alias.replace(/<title>.*?<\/title>/, `<title>${title}</title>`));
   }
   if (dev) return;
   const release = JSON.parse(await readFile(new URL('../dist/release.json', import.meta.url), 'utf8'));

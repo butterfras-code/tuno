@@ -134,6 +134,10 @@ try {
     await page.goto(origin);
     await checkFooter(page, 'tUno', width);
   }
+  console.log('Checking the titles that a link preview reads, without running the page');
+  for (const [path, title] of [['/tune/', 'Tune — tUno'], ['/tone/', 'Tone — tUno'], ['/tempo/', 'UnoMet — tUno'], ['/watch/', 'Watch the Grand Tour — tUno']]) {
+    assert.match(await (await fetch(origin + path)).text(), new RegExp(`<title>${title}</title>`), path);
+  }
   console.log('Checking in-place history and audio exit');
   await page.goto(origin + '/tune/');
   await page.evaluate(() => { window.originalDocument = document; });
@@ -142,7 +146,9 @@ try {
   assert.equal(new URL(page.url()).pathname, '/tone/');
   await nav.getByRole('link', { name: 'Metronome', exact: true }).click();
   assert.equal(new URL(page.url()).pathname, '/tempo/');
+  assert.equal(await page.title(), 'UnoMet — tUno');
   await page.goBack(); assert.equal(new URL(page.url()).pathname, '/tone/');
+  assert.equal(await page.title(), 'Tone — tUno');
   assert.ok(await page.locator('#view-tone').isVisible());
   await page.goForward(); assert.ok(await page.locator('#view-metronome').isVisible());
   assert.ok(await page.evaluate(() => document === window.originalDocument));
