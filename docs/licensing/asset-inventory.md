@@ -110,6 +110,12 @@ in SVG, planted Carl’s weight over his feet, and animated two answering tail f
 and a shared laugh. Three small leaves drawn from the project’s oak motif fall
 behind the pair. The acorn remains in the toss study and the practice reward.
 
+On December 30, 2026, Justin asked for the generic squirrels in Yard Guard to become
+Steph and Carl. Claude posed the [existing figures](../../src/official/shared/ui/squirrels/perch.js)
+on the branch with larger heads, flatter paint and a heavier outline, and used
+Steph for the squirrel in the Yard Guard badge. The earlier squirrel drawings were
+removed from both places. No outside reference or artwork was used.
+
 Posture, face, paw and movement references only, with no tracing or embedded photos:
 [Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
 [Tennessee Wildlife Resources Agency](https://www.tn.gov/twra/wildlife/mammals/medium/eastern-gray-squirrel.html),

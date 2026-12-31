@@ -3,6 +3,7 @@ import happy from '../../assets/character/classic/happy.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
 import { badge } from './uno/story/stills.js';
 import { hardHat } from './hard-hat.ts';
+import { perch } from './squirrels/perch.js';
 import type { ThemeId } from '../../../shared/theme/registry.ts';
 
 // Classic portraits share one head. Storybook Uno has a drawing for each job.
@@ -56,16 +57,8 @@ const hotDog = (classic:boolean) => `
   </g>
   ${shine(130,43)}`;
 
-const squirrel = `
-  <g transform="translate(119 51) rotate(8) scale(.93)" stroke="#522d24" stroke-width="3">
-    <path d="M8 12C37 12 6-15 14-30C24-48 49-27 39-11Q34-26 28-19C26-13 54 13 15 22Z" fill="#bc5c2c"/>
-    <path d="M14-19Q12-40 31-33Q39-29 39-19Q25-35 20-20L18-23Q17-16 25-5Z" fill="#f5a450" stroke="none"/>
-    <path d="M-8 17Q-15 14-14 4Q-23 3-24-3L-15-11L-12-21L-6-13Q2-14 3-6Q17-6 17 8Q17 18 5 18H-2L2 13Z" fill="#d87c39"/>
-    <path d="M-22-3Q-13 0-8-4Q-7 2-1 4L-6 13L-14 3Z" fill="#ffdb95" stroke="none"/>
-    <path d="M-5 8L-16 12M10 6Q2 4 2 13" fill="none"/>
-    <circle cx="-12" cy="-6" r="2.8" fill="#29191d" stroke="none"/>
-    <circle cx="-23" cy="-3" r="2" fill="#29191d" stroke="none"/>
-  </g>`;
+// Steph, as she looks in play. There is only room for one.
+const squirrel = `<g transform="translate(127 50) scale(-.78 .78)">${perch('steph')}</g>`;
 
 const yardGuard = (classic:boolean) => `
   <circle cx="66" cy="72" r="46" fill="#fff2a7"/>

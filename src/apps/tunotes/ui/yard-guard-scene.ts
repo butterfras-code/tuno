@@ -518,7 +518,7 @@ export function yardGuardScene() {
 
   const actors = createYardActors();
 
-  function drawSquirrel(c: CanvasRenderingContext2D, squirrel: YardSquirrel) {
+  function drawSquirrel(c: CanvasRenderingContext2D, squirrel: YardSquirrel, index: number) {
     const { x, y, targetX, pendingDrop, windupMs } = squirrel;
     const dir = targetX >= x ? 1 : -1;
     // The last part of the windup is the shove, using the actual release point.
@@ -527,6 +527,11 @@ export function yardGuardScene() {
     c.save();
     c.translate(x, sceneY(y));
     c.scale(actorScale, actorScale);
+    c.save();
+    c.scale(dir, 1);
+    actors.squirrel(c, shove, braced, index);
+    c.restore();
+    // What is coming down is the warning, so it is held out in front.
     if (pendingDrop) {
       const gripX = dir * (braced ? 34 : 16);
       const gripY = braced ? 11 : 19;
@@ -537,8 +542,6 @@ export function yardGuardScene() {
       actors.payload(c, pendingDrop.kind, pendingDrop.scale, pendingDrop.mega);
       c.restore();
     }
-    c.scale(dir, 1);
-    actors.squirrel(c, shove, braced);
     c.restore();
   }
 
@@ -697,9 +700,7 @@ export function yardGuardScene() {
       ctx.fillRect(0, 0, YARD_CONFIG.width, YARD_CONFIG.height + extraSky);
     }
 
-    for (const squirrel of game.squirrels) {
-      drawSquirrel(ctx, squirrel);
-    }
+    for (const [index, squirrel] of game.squirrels.entries()) drawSquirrel(ctx, squirrel, index);
 
     for (const flyer of game.flyers) {
       drawFlyer(ctx, flyer, frozen);

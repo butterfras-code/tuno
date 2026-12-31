@@ -1,6 +1,11 @@
 import type { ThreatKind } from '../../../../apps/tunotes/engine/yard-guard.ts';
+import { PERCH, perched } from '../../../shared/ui/squirrels/perch.js';
 
 type Brush = CanvasRenderingContext2D;
+/** Who is on the branch, in the order they arrive. The rest of a long game alternates. */
+const cast = ['steph', 'carl'] as const;
+/** From holding on to letting go. */
+const STEPS = [0, 0.5, 1];
 
 // Compile the silhouettes once per scene. Each layer is a flat ink or paint shape.
 function illustration(...layers: [string, string][]) {
@@ -54,26 +59,28 @@ export function createYardActors() {
     c.restore();
   }
 
-  const squirrelBody = illustration(
-    ['#8d4c32', 'M-8 5 C-24 8 -32 -2 -31 -14 C-31 -22 -26 -26 -28 -31 Q-32 -37 -38 -30 C-38 -43 -21 -44 -16 -34 C-9 -22 -26 -15 -21 -7 Q-18 -1 -7 -1 Z'],
-    ['#cb8655', 'M-36 -34 Q-29 -42 -22 -34 Q-17 -29 -23 -22 Q-20 -30 -25 -33 Q-30 -38 -36 -34 Z'],
-    ['#ad613c', 'M-17 8 Q-18 -7 -8 -11 Q-1 -14 7 -8 L9 -16 L10 -23 Q16 -21 16 -15 Q24 -14 25 -9 L31 -6 L27 -3 L19 -2 Q15 5 7 8 L-8 10 Z'],
-    ['#e9be8e', 'M6 -4 Q15 0 22 -4 Q18 5 7 7 L-2 7 Q5 4 6 -4 Z'],
-    ['#75462f', 'M-18 2 Q-10 -6 -5 2 Q-4 6 -9 8 L-2 9 L-2 12 L-20 11 Z'],
-    ['#332e28', 'M28 -8 l4 1 l-3 3 Z M18 -13 q4 -2 4 2 q-1 3 -4 1 Z'],
-  );
-  function squirrel(c: Brush, reach: number, braced: boolean) {
-    c.save();
-    if (braced) c.transform(1, 0.06 * reach, 0.12, 0.92, -2, 1);
-    squirrelBody(c);
-    c.strokeStyle = '#88482f';
-    c.lineWidth = 4;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(8, 2);
-    c.quadraticCurveTo(7, 10, 13 + reach * 9, 9 + reach * 6);
-    c.stroke();
-    c.restore();
+  // Steph and Carl keep their full drawings. Each pose is painted once at the size it is shown, and then only copied.
+  const [left, top, width, height] = PERCH;
+  const poses = new Map<string, { picture: HTMLImageElement; painted?: HTMLCanvasElement; scale: number }>();
+  for (const who of cast) for (const braced of [false, true]) for (const step of STEPS) {
+    const picture = new Image();
+    picture.src = 'data:image/svg+xml,' + encodeURIComponent(perched(who, step, braced));
+    poses.set(who + braced + step, { picture, scale: 0 });
+  }
+  function squirrel(c: Brush, reach: number, braced: boolean, index: number) {
+    const step = STEPS[Math.round(reach * (STEPS.length - 1))]!;
+    const pose = poses.get(cast[index % cast.length]! + braced + step)!;
+    if (!pose.picture.complete || !pose.picture.naturalWidth) return;
+    const { a, b } = c.getTransform();
+    const scale = Math.hypot(a, b);
+    if (!pose.painted || pose.scale !== scale) {
+      pose.painted = document.createElement('canvas');
+      pose.painted.width = Math.ceil(width * scale);
+      pose.painted.height = Math.ceil(height * scale);
+      pose.painted.getContext('2d')!.drawImage(pose.picture, 0, 0, pose.painted.width, pose.painted.height);
+      pose.scale = scale;
+    }
+    c.drawImage(pose.painted, left, top, width, height);
   }
 
   const jay = illustration(
