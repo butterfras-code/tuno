@@ -93,6 +93,8 @@ Wherever fingering controls show, Fit my hand shows with them. A student is neve
 
 Each activity lays itself out in plain CSS from the reserved edges. There is no general layout engine.
 
+One rule holds a Practice round together in every layout, in `music-stand.css`. Pause, Metronome, Finish, Continue and help share one row that never wraps. The row measures its own width, not the screen's, because a hand on the side can leave a narrow column on a wide screen. As it narrows, help becomes “?” and Metronome becomes a note. Continue keeps its place while hidden, and the score keeps room for its longest wording, so an answer moves nothing. When beats are showing, the name of the notes takes a line of its own. `round-layout-browser-check.mjs` checks this for each kind of input. It never changes where a student rested a hand.
+
 See [browser evidence and hardware checklist](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/evidence/music-stand/README.md) and [musical behavior](../validation/tunotes-fingering.md).
 
 ## Fingering Explorer
