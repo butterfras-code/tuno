@@ -555,3 +555,12 @@ At Justin’s request, Codex reused the seated Storybook practice portraits betw
 - **AI assistance.** Claude wrote the motion and drawing as code.
 - **Third parties.** No stock image, font or outside artwork is in the drawings. The note signs in the review scenes are ordinary text.
 - **Rights.** The open questions in the existing inventory entries for Daisy and Trooper apply here too.
+
+### Buddies on tiptoe for the noise meter
+
+- **Sources.** The approved Storybook code for Uno's walk (`uno/story/trot.js`), Trooper's walk (`trooper/walk.js`) and Daisy's trot (`daisy/run.js`), on `origin/dev` at `ccd14855`.
+- **Derivation.** [sneak.js](../../src/official/shared/ui/storybook/sneak.js) plays those movements slowly in the frame of each buddy's seat. Nothing was drawn for it. Percy and Ollie have no walk, so they fade.
+- **Human decisions.** Justin and Chris asked for a noise meter with buddies who sneak in and out. Justin limited it to existing animation and chose fading for Percy and Ollie. The pace, step and placing were Claude's choices and await Justin's review.
+- **AI assistance.** Claude wrote the code.
+- **Third parties.** No stock image, font or outside artwork.
+- **Rights.** The open questions in the existing entries for Uno, Trooper and Daisy apply here too.

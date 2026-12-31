@@ -102,6 +102,8 @@ export type Content =
       accents?: number[];
     }
   | { kind: 'ticket'; buddy?: Buddy; parts: TicketPart[] }
+  /** `line` is the loudest level that counts as quiet, and `wait` the seconds of quiet that bring a buddy. `bare` hides the panel. */
+  | { kind: 'noise'; line: number; wait: number; bare?: true }
   | { kind: 'tuner'; buddy?: Buddy | 'off'; view?: TunerView; a4: number; transposition: number; accuracy: TunerAccuracy };
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
@@ -232,7 +234,21 @@ export const tools: { [K in Kind]: Tool<K> } = {
     minH: 340,
     initial: () => ({ kind: 'ticket', parts: [] }),
   },
+  noise: {
+    ratio: 1.7,
+    grow: 1.3,
+    name: 'Noise meter',
+    short: 'Noise',
+    width: 0.5,
+    height: 0.72,
+    minW: 300,
+    minH: 220,
+    single: true,
+    initial: () => ({ kind: 'noise', line: 45, wait: 60 }),
+  },
 };
+/** Seconds of quiet a teacher can ask for between buddies. */
+export const noiseWaits = [15, 30, 60, 120, 300];
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 // Fractions are never rewritten by a viewport change. Only a deliberate edit
 // commits a new rectangle, so a round trip through a phone is lossless.
@@ -329,6 +345,7 @@ function valid(d: Content) {
         (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner' || d.kind === 'ticket') && d.buddy !== undefined ? ' buddy' : '') +
+        (d.kind === 'noise' && d.bare === true ? ' bare' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
         (d.kind === 'announcement' && d.format !== undefined ? ' format' : '') +
         (d.kind === 'metronome' && d.accents !== undefined ? ' accents' : '') +
@@ -409,6 +426,8 @@ function valid(d: Content) {
         d.parts.every(validTicketPart) &&
         new Set(d.parts.map((part) => part.id)).size === d.parts.length
       );
+    case 'noise':
+      return integer(d.line, 5, 95) && noiseWaits.includes(d.wait);
     case 'metronome':
       return (
         (d.buddy === undefined || buddyIds.includes(d.buddy)) &&

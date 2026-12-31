@@ -922,7 +922,7 @@ try {
       // The sweep above takes long enough for the controls to fade. A hand on the mouse brings them back.
       await p.mouse.move(20 + Math.random() * 200, 200);
       const tray = await openTray(p);
-      assert.equal(await tray.locator('.tool-card').count(), 9, id);
+      assert.equal(await tray.locator('.tool-card').count(), 10, id);
       const box = await tray.boundingBox();
       assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, id + ' tray');
       const tight = await tray.evaluate((node) =>
@@ -2178,6 +2178,7 @@ try {
         'Full Rehearsal',
         'Independent Practice',
         'Sectionals',
+        'Advisory',
         'Blank board',
         brand.timeStarter,
       ].entries()) {

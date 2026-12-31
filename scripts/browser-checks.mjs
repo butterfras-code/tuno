@@ -10,6 +10,7 @@ export const browserChecks = [
   { file: 'board-spatial-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-resources-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-timer-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'board-noise-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-tuner-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-buddy-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-ticket-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

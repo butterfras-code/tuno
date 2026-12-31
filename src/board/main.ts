@@ -3,6 +3,7 @@ import './dock.css';
 import './menu.css';
 import './foot.css';
 import './clock.css';
+import './noise.css';
 import { displayArt } from '../shared/ui/display-link.ts';
 import { names } from '../shared/brand/names.ts';
 import { shellBar } from '../shared/ui/shell.ts';
