@@ -79,6 +79,8 @@ try {
   const board = student.locator('.dw-board');
   await board.focus();
   await student.keyboard.press('ArrowLeft');
+  // A second press within 70 ms of a move waits on a timer (`pace.gap`). After a pause it plays at once.
+  await student.waitForTimeout(100);
   await student.keyboard.press('ArrowDown');
   // The slide animation temporarily adds moving tiles over the settled cells.
   const positions = () => board.locator('.dw-cell').evaluateAll(cells => cells.map(cell => cell.ariaLabel));
