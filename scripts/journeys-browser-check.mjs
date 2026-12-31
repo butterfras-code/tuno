@@ -117,7 +117,8 @@ const checks = {
       async sharp(page) { assert.match(await detail(page), /sharp/); assert.match(await text(page, '.pitch-note'), /^[AB]/); },
       async 'too-far'(page) { assert.match(await detail(page), /flat/); },
       async settled(page) { assert.match(await detail(page), /in tune/); },
-      async treat(page) { assert.equal(await page.locator('.hold-progress').evaluate(node => node.value), 1); assert.match(await text(page, '.pitch-note'), /^F/); },
+      // On a busy computer the reading can drop out for a moment, so both have to be right in the same frame.
+      async treat(page) { await page.waitForFunction(() => document.querySelector('.hold-progress')?.value === 1 && /^F/.test(document.querySelector('.pitch-note')?.textContent ?? ''), undefined, { timeout: 1500 }); },
     };
   },
   'rehearsal-board': variant => {
