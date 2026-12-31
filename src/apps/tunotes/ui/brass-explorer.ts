@@ -43,12 +43,14 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
     const pitch = pitchNow();
     audio.hold(pitch.written,pitch.transpose);
   }
-  function live(next: string) {
+  function live(next: string, wait = 65) {
+    if (next === code) return;
     code = next;
     draw();
     clearTimeout(timer);
-    // Valves in one fingering rarely land together. A slide passes through its positions.
-    if (axis.blowing) timer = setTimeout(sound,slide ? 0 : 65);
+    // Valves in one fingering rarely land together. A slide passes through its positions, but waits before it returns
+    // to 1st, so changing fingers or keys does not sound 1st in between.
+    if (axis.blowing) timer = setTimeout(sound,wait);
   }
   function silence() {
     axis.reset();
@@ -68,9 +70,9 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   }
   const panel = slide ? undefined : createFingeringPanel(node,{
     active:()=>true, paused:()=>false, locked:()=>false, instrument:()=>id,
-    submit:()=>{}, live, beforeFit, otherHand,
+    submit:()=>{}, live:next => live(next), beforeFit, otherHand,
   });
-  const bone = slide ? trombone(()=>{},layouts,beforeFit,live,undefined,otherHand) : undefined;
+  const bone = slide ? trombone(()=>{},layouts,beforeFit,(next,held) => live(next,held ? 0 : 65),undefined,otherHand) : undefined;
   const hand = panel ?? bone!;
   node.append(axis.node,hand.node);
   home.append(node);

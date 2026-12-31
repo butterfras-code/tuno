@@ -183,10 +183,26 @@ try {
   await keys.up('v');
   assert.equal(await current(),'G3');
   await instrument.selectOption('trombone');
-  await keys.press('6'); assert.ok(await silent());
-  await keys.press('o'); assert.ok(await silent());
+  // With no position held the slide rests in 1st.
+  const slideAt = () => page.locator('.slide-rail').getAttribute('aria-valuenow');
+  await keys.down('6'); assert.ok(await silent());
+  assert.equal(await slideAt(),'6');
+  await keys.up('6'); assert.equal(await slideAt(),'1');
+  await keys.press('o'); assert.equal(await current(),'B♭3'); assert.ok(await silent());
+  await keys.down('o'); await sounding(233.08);
+  await keys.down('6'); await sounding(174.61);
+  await keys.up('6'); await sounding(233.08);
+  await keys.up('o'); assert.ok(await silent());
+  await page.locator('.slide-rail').focus();
+  // Arrows go on from the last position chosen.
+  for (const n of ['5','4']) {
+    await keys.down('ArrowLeft'); assert.equal(await slideAt(),n);
+    await keys.up('ArrowLeft'); assert.equal(await slideAt(),'1');
+  }
+  await keys.down('6');
   assert.equal(await current(),'F3');
   assert.equal(await partial(),'4');
+  await keys.up('6');
 
   // Real browser pointer capture, including a slide starting *after* the
   // partial contact (a non-primary touch). Firefox has no CDP touch injector.
@@ -206,9 +222,9 @@ try {
     await touch('touchMove',await stop(3),await position(3));
     await page.waitForFunction(() => document.querySelector('.explorer-reading strong').textContent === 'E♭3');
     await sounding(155.56);
-    // Lifting the slide hand keeps blowing. Lifting the partial is silence, with the slide still held.
+    // Lifting the slide hand keeps blowing, back in 1st. Lifting the partial is silence, with the slide still held.
     await touch('touchEnd',await position(3));
-    await sounding(155.56);
+    await sounding(174.61);
     await touch('touchStart',await stop(3),await position(3));
     await touch('touchEnd',await stop(3));
     assert.ok(await silent());
