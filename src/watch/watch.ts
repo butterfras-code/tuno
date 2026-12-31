@@ -492,8 +492,8 @@ $('play').onclick = () => setPaused(!paused);
 $('replay').onclick = () => { const slot = live ?? coming; if (slot) select(slot.journey, slot.variant); };
 $('again').onclick = restart;
 
-// Only a viewer’s own choice survives a visit. A browser waiting for a press
-// and a projector starting up locked are both temporary reasons to be quiet.
+// Only a viewer’s own choice survives a visit. A locked projector can autoplay,
+// but passers-by cannot give it the gesture a browser might require.
 const speaker = $('sound'), muteKey = 'tuno.watch.muted';
 let muted = false, audio: AudioContext | undefined;
 try { muted = localStorage.getItem(muteKey) === '1'; } catch { /* Private visit. */ }
@@ -530,7 +530,7 @@ function stopSound() {
   if (last) setTimeout(() => void last.close().catch(() => {}), 100);
 }
 function startSound() {
-  if (muted || sound || isLocked || !window.AudioContext) return;
+  if (muted || sound || !window.AudioContext) return;
   if (!audio) {
     try { audio = new AudioContext(); } catch { return; }
     audio.onstatechange = updateSound;
@@ -540,7 +540,7 @@ function startSound() {
   updateSound();
 }
 function firstPress(event: Event) {
-  if (event.isTrusted && !speaker.contains(event.target as Node)) startSound();
+  if (!isLocked && event.isTrusted && !speaker.contains(event.target as Node)) startSound();
 }
 // Let playback keys and Pause take effect before deciding whether to restart a silent frame.
 addEventListener('click', firstPress);

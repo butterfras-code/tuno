@@ -76,6 +76,16 @@ async function enableSound(page) {
   if (await page.locator('#sound').textContent() === 'Enable sound') await page.locator('#sound').click();
   await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
 }
+// Even in an autoplay-enabled browser, make the first sound wait for a gesture.
+const blockAutoplay = page => page.addInitScript(() => {
+  if (self !== parent) return;
+  let allowed = false;
+  addEventListener('click', event => { if (event.isTrusted) allowed = true; }, true);
+  window.AudioContext = class extends AudioContext {
+    get state() { return allowed ? super.state : 'suspended'; }
+    resume() { return allowed ? super.resume() : new Promise(() => {}); }
+  };
+});
 const wait = ms => new Promise(done => setTimeout(done, ms));
 /** Practice in the ordinary app first, then take a class seat, so there is something to disturb. */
 async function settledIn(page) {
@@ -650,13 +660,14 @@ const sections = {
     for (const key of ['Space', 'ArrowRight', 'Escape']) await page.keyboard.press(key);
     assert.equal(await page.locator('iframe').first().getAttribute('src'), playing);
     assert.equal(new URL(page.url()).pathname, '/watch/');
-    // It survives a restart of the screen, and anyone can open it on purpose, also with a keyboard.
+    // A browser waiting for a gesture stays quiet through a locked restart.
+    await blockAutoplay(page);
     await page.reload();
     await skip(page);
     await onScreen(page, opening.id, opening.patience);
     assert.equal(await page.locator('#controls').isVisible(), false);
     assert.equal(await page.locator('#bar').isVisible(), false);
-    assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false, 'A locked restart is quiet');
+    assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false, 'Autoplay was blocked');
     await settles(page, true);
     await stir(page);
     await pill.click();
@@ -674,6 +685,35 @@ const sections = {
     await page.locator('#controls').waitFor();
     await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
     assert.equal(new URL(page.url()).search, '?mode=showcase');
+    await watch.close();
+  },
+  /** A projector allowed to play sound keeps the viewer’s choice across a locked restart. */
+  async 'showcase sound'() {
+    const projector = await (engine === 'chromium'
+      ? chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
+      : firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } }));
+    try {
+      const watch = await viewer(projector), { page } = watch;
+      const check = async expected => {
+        await skip(page);
+        await onScreen(page, 'chromatic-tug');
+        assert.equal(await page.locator('#bar').isVisible(), false);
+        assert.equal(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound), expected);
+      };
+      const locked = home + '?mode=showcase&journey=chromatic-tug&lock=1';
+      await page.goto(locked);
+      await check(true);
+      await page.reload();
+      await check(true);
+      await stir(page);
+      await page.locator('#locked').click();
+      await page.locator('#open').click();
+      await page.getByRole('button', { name: 'Mute', exact: true }).click();
+      await page.goto(locked);
+      await check(false);
+      assert.equal(await page.locator('#sound').textContent(), 'Unmute');
+      await watch.close();
+    } finally { await projector.close(); }
   },
   /** Someone pauses the booth, opens the shelves and walks off. */
   async idle(browser) {
@@ -786,16 +826,7 @@ const sections = {
       window.AudioContext = class extends Real { constructor(...rest) { super(...rest); window.contexts++; } };
       OscillatorNode.prototype.start = function (...rest) { window.notes++; return start.apply(this, rest); };
     });
-    // Force a suspended context until the first gesture, even in an autoplay-enabled test browser.
-    await page.addInitScript(() => {
-      if (self !== parent) return;
-      let allowed = false;
-      addEventListener('click', event => { if (event.isTrusted) allowed = true; }, true);
-      window.AudioContext = class extends AudioContext {
-        get state() { return allowed ? super.state : 'suspended'; }
-        resume() { return allowed ? super.resume() : new Promise(() => {}); }
-      };
-    });
+    await blockAutoplay(page);
     await page.goto(home + '?journey=yard-guard');
     assert.equal(await page.locator('#sound').textContent(), 'Enable sound');
     await page.mouse.click(300, 200);
