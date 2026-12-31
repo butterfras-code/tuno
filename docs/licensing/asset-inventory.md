@@ -417,6 +417,7 @@ The maintainer asked for a Super celebration in which Ollie sits up, turns into 
 - **AI assistance.** Claude drew the tiger, wrote the change between the two animals and proposed the look at his paws and the timing.
 - **References and permissions.** Thumbnails of tigers in a public image search were looked at for general anatomy. Nothing was traced, copied or saved to the project. No photograph, third-party artwork or font was added. The existing GPL grant applies.
 - **Revision, December 30, 2026.** The maintainer asked for the collar at his neck and for a larger message during the roar. This replaces the message that followed the animation. Claude raised the tiger's collar and bow and set the words beside or above him. No outside artwork was used.
+- **Revision, December 31, 2026.** The maintainer asked for the collar a little lower. Claude moved it down in the Storybook and Classic tigers. No outside artwork was used.
 - **Correction.** One neck stripe in [Storybook.svg](../../src/official/shared/ui/ollie/Storybook.svg) reached just past his outline. Its top edge was moved in.
 
 ## Uno Practice and Classic B · U8A

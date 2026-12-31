@@ -39,19 +39,25 @@ test('the message comes as his jaw drops, and stays long enough to read', () => 
   assert.ok(LENGTH - REVEAL > 5000);
 });
 
+// The collar's lowest point, in the tiger's own units. His chin is at about 250 and the floor at 451.
+const lowest = (ms) => {
+  const band = dream(ms).match(/<path d="([^"]+)" fill="#83c9e3" opacity="1"/)[1];
+  return Math.max(...[...band.matchAll(/ (-?[\d.]+)(?=[LZ])/g)].map(([, y]) => Number(y)));
+};
 test('his collar stays at his neck from the first puff to the last', () => {
-  // The collar's lowest point sits this far down between the top of his chest and the floor.
-  const low = (ms) => {
-    const band = dream(ms).match(/<path d="([^"]+)" fill="#83c9e3" opacity="1"/)[1];
-    return Math.max(...[...band.matchAll(/ (-?[\d.]+)(?=[LZ])/g)].map(([, y]) => Number(y)));
-  };
-  let was = low(2250);
+  let was = lowest(2250);
   for (let t = 2250; t < 6700; t += 16) {
-    const now = low(t);
-    assert.ok(now < 310, `${t}: ${now} is his chest`);
+    const now = lowest(t);
+    // His open jaw presses it down while he roars.
+    assert.ok(now < (t > 4980 ? 314 : 298), `${t}: ${now} is his chest`);
     assert.ok(Math.abs(now - was) < 14, `${t}: it jumps from ${was} to ${now}`);
     was = now;
   }
+});
+
+test('the tiger wears his collar just below the ruff', () => {
+  const low = lowest(4500);
+  assert.ok(low > 286 && low < 298, `${low}`);
 });
 
 test('a frame depends only on its time, and two open mouths keep their own clips', () => {
