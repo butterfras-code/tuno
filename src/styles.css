@@ -646,22 +646,49 @@ span.control-icon {
   forced-color-adjust: none;
 }
 
-.stop-all-button {
+/* Stop all audio waits in the page header, in a slot that is always there. */
+.stop-all-slot { flex: none; display: block; width: 44px; height: 44px; }
+#app > .stop-all-slot { position: absolute; z-index: 5; }
+.stop-all-button.control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  flex-shrink: 0;
+  width: 100%;
+  height: 44px;
   min-height: 44px;
-  height: 46px;
-  padding: 0 14px;
+  padding: 0;
   border: 1px solid var(--color-destructive-line);
   background: var(--color-destructive-tint);
   color: var(--color-destructive);
+  font-weight: 900;
   white-space: nowrap;
 }
-.stop-all-button:hover:not(:disabled) { border-color: var(--color-destructive); }
-.stop-all-button .control-icon { width: 14px; height: 14px; }
+.stop-all-button.control[hidden] { display: none; }
+.stop-all-button.control:hover:not(:disabled) { border-color: var(--color-destructive); }
+.stop-all-button .control-icon { flex: none; width: 14px; height: 14px; }
+.stop-all-slot--away .stop-all-button { position: fixed; top: 8px; right: max(8px, 3cqw); width: 44px; box-shadow: 0 2px 10px var(--color-shadow-strong); }
+.app-header.suite-header:has(.stop-all-slot--away) { z-index: 5; }
+.stop-all-label { display: none; white-space: pre; }
+@media (min-width: 1340px) {
+  .stop-all-slot, .stop-all-slot--away .stop-all-button { width: 106px; }
+  .stop-all-label { display: inline; }
+  .stop-all-more { display: none; }
+}
+@media (min-width: 1500px) {
+  .stop-all-slot, .stop-all-slot--away .stop-all-button { width: 154px; }
+  .stop-all-more { display: inline; }
+}
+/* The room's bar already holds the class controls. */
+.stop-all-slot--class, .stop-all-slot--class .stop-all-button { width: 44px; }
+.stop-all-slot--class .stop-all-label { display: none; }
+@media (max-width: 700px) {
+  .shell-bar:has(.stop-all-slot--class) .shell-title { font-size: 13px; letter-spacing: -.05em; overflow-wrap: normal; }
+  .shell-bar:has(.stop-all-slot--class) .student-room { max-width: 126px; padding: 4px 7px; font-size: 12px; }
+}
+@media (max-width: 370px) {
+  .shell-bar:has(.stop-all-slot--class) .student-room { max-width: 82px; font-size: 11px; }
+}
 
 .mini-mic-button {
   display: inline-flex;
@@ -687,10 +714,6 @@ span.control-icon {
 }
 .mini-mic-button[aria-pressed='true'] .control-icon { filter: brightness(0) invert(1); }
 
-@media (max-width: 800px) {
-  .control.stop-all-button { width: 44px; height: 44px; padding: 10px; }
-  .stop-all-label { display: none; }
-}
 @media (max-width: 650px) {
   .tuner-mic-label { display: none; }
   .tuner-options .tuner-mic { inline-size: 48px; padding: 0; }

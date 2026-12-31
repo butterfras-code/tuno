@@ -73,12 +73,29 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   const stopAllIcon = el('span', 'control-icon');
   stopAllIcon.setAttribute('aria-hidden', 'true');
   stopAllIcon.style.maskImage = `url(${JSON.stringify(stopAsset)})`;
-  stopAllButton.replaceChildren(stopAllIcon, el('span', 'stop-all-label', 'Stop all audio'));
+  const stopAllLabel = el('span', 'stop-all-label', 'Stop all');
+  stopAllLabel.append(el('span', 'stop-all-more', ' audio'));
+  stopAllButton.replaceChildren(stopAllIcon, stopAllLabel);
   stopAllButton.hidden = true;
-  // Stop keeps its place beside the tools while it is hidden, so they never move under a finger.
   const panelHeader = el('div', 'practice-navigation');
-  panelHeader.append(navigation, stopAllButton);
+  panelHeader.append(navigation);
   addActivityShare(header, shareControl(toolAdapter,() => captureTools(store)));
+  // Its slot keeps the room while the button is hidden, so nothing moves when sound starts.
+  const stopAllSlot = el('span', 'stop-all-slot');
+  stopAllSlot.append(stopAllButton);
+  const demonstration = new URLSearchParams(location.search).has('class-demo');
+  // In a class the room's bar is the page header, and it can arrive after this page. A class demonstration has neither.
+  const houseStopAll = () => {
+    const right = header.querySelector('.shell-right') ?? document.querySelector('.shell-bar .shell-right');
+    if (right && stopAllSlot.parentElement !== right) right.prepend(stopAllSlot);
+    else if (!stopAllSlot.isConnected) root.append(stopAllSlot);
+    stopAllSlot.classList.toggle('stop-all-slot--class', !header.contains(stopAllSlot));
+  };
+  if (!demonstration) houseStopAll();
+  // Scrolling the header away leaves the button in the corner of the window.
+  const slotSeen = new IntersectionObserver(([entry]) => stopAllSlot.classList.toggle('stop-all-slot--away', !entry!.isIntersecting));
+  if (demonstration) { root.append(stopAllSlot); stopAllSlot.classList.add('stop-all-slot--away'); }
+  else slotSeen.observe(stopAllSlot);
   main.append(panelHeader, createTuner(store, audio), createTone(store, audio), createMetronome(store, audio));
   const tools = el('aside', 'tool-strip');
   tools.setAttribute('aria-label', 'Practice tools');
@@ -192,6 +209,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
     const listening = ['requesting', 'listening', 'no-signal', 'unreliable'].includes(state.micStatus);
     const anyActive = listening || state.tonePlaying || state.metronomePlaying;
     const stopAllHadFocus = !anyActive && document.activeElement === stopAllButton;
+    if (!demonstration) houseStopAll();
     stopAllButton.hidden = !anyActive;
     if (stopAllHadFocus) main.focus();
     summaries[0]!.updateAction(listening);

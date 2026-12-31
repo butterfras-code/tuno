@@ -1,8 +1,7 @@
 .tool-icon { display: inline-block; flex: 0 0 auto; width: 18px; height: 18px; background: currentColor; mask-position: center; mask-repeat: no-repeat; mask-size: contain; }
-.practice-navigation { --stop: 162px; display: grid; grid-template-columns: minmax(var(--stop), 1fr) minmax(0, 560px) minmax(var(--stop), 1fr); align-items: center; gap: 8px; padding: 16px 28px 0; }
-.practice-navigation nav.focus-navigation { grid-column: 2; }
-.practice-navigation .stop-all-button { grid-column: 3; grid-row: 1; justify-self: end; }
-@media (max-width: 800px) { .practice-navigation { --stop: 44px; } }
+.practice-navigation { padding: 16px 28px 0; }
+/* The width of an ordinary card, so the tools stay put when Tone's card grows. */
+.practice-navigation nav.focus-navigation { max-width: calc(var(--content-width) - 56px); margin-inline: auto; }
 .practice-navigation nav.focus-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; height: 50px; padding: 3px; border-radius: 14px; background: var(--color-tint); }
 .practice-navigation .focus-navigation a.control { min-width: 0; min-height: 44px; height: 44px; gap: 2px; padding: 4px; border-radius: 11px; background: transparent; }
 .practice-navigation .focus-navigation a[aria-current='page'] { background: var(--color-surface); color: var(--color-ink); box-shadow: 0 1px 4px var(--color-shadow); }
