@@ -428,6 +428,8 @@ document.body.addEventListener('click', event => {
 let tappedOpen = false;
 addEventListener('pointerdown', event => { tappedOpen = !away && event.pointerType !== 'mouse'; awake(); }, true);
 controls.addEventListener('pointerdown', () => reveal(10_000));
+// Tab can still enter during the fade. Keep the next button focusable for the arrow keys.
+controls.addEventListener('focusin', () => { if (away) reveal(); });
 film.addEventListener('scroll', () => { if (performance.now() - browsed < 5000) reveal(); }, { passive: true });
 addEventListener('keydown', event => {
   awake();

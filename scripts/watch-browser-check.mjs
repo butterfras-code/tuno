@@ -256,14 +256,24 @@ const sections = {
     await page.keyboard.press('Space');
     await heard(page, 'piano-challenge', 'miss');
 
+    // The strip can already have faded by the fourth answer. Open it from the keyboard.
+    await settles(page, true);
+    await page.locator('#tab').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#film [aria-current=true]:visible').focus();
     // Moving along the strip with the keyboard looks without choosing.
-    await page.locator('#film [aria-current=true]').focus();
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.journey), 'trumpet-warm-up');
     assert.equal(await marked(page), 'piano-challenge');
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'Focus is visible');
+    // Tab can land on a picture just as the strip starts fading after a choice.
+    await page.locator('#film').evaluate(film => film.addEventListener('click', () => {
+      film.querySelector('[aria-current]').focus();
+    }, { once: true }));
     await page.keyboard.press('Enter');
     assert.equal(await marked(page), 'trumpet-warm-up');
+    assert.equal(await away(page), false, 'Focus keeps the fading strip available to the next key');
+    await page.locator('#tab').focus();
     await skip(page);
     await onScreen(page, 'trumpet-warm-up');
 
