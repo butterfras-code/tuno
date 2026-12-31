@@ -111,7 +111,7 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   if (journey.id === 'count-then-play') { await enableSound(page); await page.locator('#sound').blur(); }
   await skip(page);
   await page.evaluate(() => { window.announced = []; });
-  await onScreen(page, journey.id);
+  await onScreen(page, journey.id, journey.underWay ? journey.patience : undefined);
   assert.equal(await marked(page), journey.id);
   const frame = page.frameLocator('iframe.ready');
   assert.ok(await frame.locator('html').evaluate(() => self.origin === 'null' && !indexedDB && !navigator.locks && !(navigator.mediaDevices instanceof EventTarget) &&
@@ -185,7 +185,7 @@ const sections = {
     assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), playlist('tour').map(item => item.id));
     assert.ok(await page.locator('#film img').evaluateAll(async images => { await Promise.all(images.map(image => image.decode())); return images.every(image => image.naturalWidth === 400); }), 'Real pictures');
     assert.equal(new URL(page.url()).search, '', 'The Tour needs no address of its own');
-    await heard(page, opening.id, opening.milestones[0].id);
+    await heard(page, opening.id, opening.milestones[0].id, opening.patience);
     await stir(page);
     await settles(page, false);
     // From here, a strip with everything in it.
@@ -194,7 +194,11 @@ const sections = {
     await heard(page, 'chromatic-tug', 'pulled');
     await stir(page);
     await settles(page, false);
-    await page.locator('#film [data-journey=note-names]').click();
+    // A press while the strip is centering must choose the picture under the finger.
+    await page.locator('#film').evaluate(node => node.addEventListener('pointerdown', () => {
+      node.scrollTo({ left: node.scrollWidth, behavior: 'smooth' });
+    }, { capture: true, once: true }));
+    await page.locator('#film [data-journey=note-names]').click({ delay: 350 });
     assert.equal(await marked(page), 'note-names', 'The choice shows at once');
     // Three more while that one loads. Only the last may ever play.
     const from = await page.evaluate(() => {
@@ -497,7 +501,7 @@ const sections = {
     const announced = await page.evaluate(() => window.announced);
     assert.deepEqual(announced.map(item => item.line), all);
     assert.deepEqual([announced[0].title, announced.at(-1).title], [welcome.title, opening.title]);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound));
     // A page that opens behind another tab waits for someone to come and look.
     await page.addInitScript(() => { if (self === parent) Object.defineProperty(document, 'hidden', { value: true, configurable: true }); });
@@ -628,7 +632,7 @@ const sections = {
   async showcase(browser) {
     const watch = await viewer(browser), { page } = watch;
     await visit(page);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     await press(page, 'All demonstrations');
     assert.equal(await page.getByRole('button', { name: /^Lock the controls/ }).isVisible(), false);
     await page.getByRole('button', { name: /^Showcase/ }).click();
@@ -649,7 +653,7 @@ const sections = {
     // It survives a restart of the screen, and anyone can open it on purpose, also with a keyboard.
     await page.reload();
     await skip(page);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     assert.equal(await page.locator('#controls').isVisible(), false);
     assert.equal(await page.locator('#bar').isVisible(), false);
     assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false, 'A locked restart is quiet');
@@ -758,7 +762,7 @@ const sections = {
     await context.unroute(/watch\/(notes|tune|rhythm|board)-app\.js/);
     await press(page, 'Try again');
     await skip(page);
-    await heard(page, opening.id, opening.milestones[0].id);
+    await heard(page, opening.id, opening.milestones[0].id, opening.patience);
     assert.equal(await page.locator('#fallback').isVisible(), false);
     await watch.close();
   },
@@ -979,6 +983,11 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   // Watch leaves out the line about offline use, which has nothing to say in a demonstration.
   await ordinary.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '#offline-status, .dock-status { display: none !important }' }))));
   const watch = await viewer(browser, calm), { page } = watch;
+  // Compare at native size from the start. Firefox snaps scrolling to the scaled
+  // frame's pixel grid, even if the bar is removed later for the screenshot.
+  await page.addInitScript(() => {
+    if (self === parent) addEventListener('DOMContentLoaded', () => { document.querySelector('#dock').style.display = 'none'; });
+  });
   await page.addInitScript(([milestone, theme]) => { if (self === parent) { window.holdAt = milestone; localStorage.setItem('tuno.theme.v1', theme); } }, [milestone, theme]);
   // Together, because a timer in the ordinary app runs on.
   const [{ page: app }] = await Promise.all([performJourney(ordinary, origin, id, { stopAt: milestone, theme }),
@@ -992,7 +1001,6 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   const real = await app.locator(selector).evaluateAll(drawn);
   const shown = await frame.locator(selector).evaluateAll(drawn);
   await reviewScreenshot(app, { path: `${evidence}/parity-${id}-${size}-${theme}-app.png` });
-  await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
   await reviewScreenshot(page, { path: `${evidence}/parity-${id}-${size}-${theme}-watch.png` });
   assert.ok(real.length);
   assert.deepEqual(shown, real);

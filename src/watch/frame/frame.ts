@@ -50,7 +50,11 @@ async function play() {
       output?.volume(wanted);
       clock.go();
     },
-    rush(times) { clock.speed(times, true); output?.speed(times); },
+    rush(times) {
+      if (times > 1) say({ watch: 'preparing' });
+      clock.speed(times, true);
+      output?.speed(times);
+    },
     tone(hz, ms) { if (hz === null) player?.rest(); else player?.glide(hz, ms); },
     reached: milestone => say({ watch: 'reached', milestone }),
     step: words => { steps.push(words); },

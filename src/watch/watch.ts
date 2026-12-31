@@ -82,8 +82,11 @@ function cue(journey: Journey, { variant, chosen = false }: { variant?: Variant;
     ...(sound ? { sound: 'on' } : {}), ...(document.fullscreenEnabled ? { full: '1' } : {}), ...(mode === 'howto' ? { pace: 'slow' } : {}),
   });
   coming = { frame, journey, variant: pick, state: 'loading', sound: false, chosen, seen: 0 };
-  const slot = coming;
   stage.prepend(frame);
+  loading(coming);
+}
+/** A game may need many opening moves. Only a stall costs it its turn. */
+function loading(slot: Slot) {
   after('load', LOAD, () => fail(slot, 'the frame did not get ready', []));
 }
 /** The next one waits behind the results until they have had their time. */
@@ -189,6 +192,7 @@ addEventListener('message', (event: MessageEvent<FromFrame>) => {
   const slot = [live, coming].find(item => item && item.frame.contentWindow === event.source);
   if (!slot || event.origin !== 'null' || slot.state === 'failed') return;
   const message = event.data;
+  if (message.watch === 'preparing' && slot === coming && slot.state === 'loading') loading(slot);
   if (message.watch === 'failed') fail(slot, message.reason, message.steps);
   if (message.watch === 'ready' && slot === coming) {
     stopTimer('load');
@@ -316,6 +320,9 @@ function center() {
 }
 addEventListener('resize', () => { if (performance.now() - browsed > 5000) center(); });
 for (const type of ['wheel', 'pointerdown', 'touchmove'] as const) film.addEventListener(type, () => { browsed = performance.now(); }, { passive: true });
+
+// Stop a smooth move to the current picture before it carries a different one under the finger.
+film.addEventListener('pointerdown', () => film.scrollTo({ left: film.scrollLeft, behavior: 'instant' }));
 
 function shot(journey: Journey, large: boolean) {
   const node = document.createElement('button'), still = document.createElement('span'), picture = document.createElement('img');
