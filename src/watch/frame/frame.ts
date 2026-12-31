@@ -1,5 +1,6 @@
 import { areas, journeyById } from '../catalog.ts';
 import { scripts } from '../journeys/index.ts';
+import { whistle } from '../journeys/trail.ts';
 import { seedChance } from '../journeys/stage.ts';
 import type { FromFrame, ToFrame } from '../messages.ts';
 import { stoppableClock } from './clock.ts';
@@ -17,7 +18,7 @@ async function play() {
   const variant = journey?.variants.find(item => item.id === asked.get('variant'));
   if (!journey || !variant || location.pathname !== areas[journey.area].frame) throw Error('Unknown journey');
   const output = asked.get('sound') === 'on' ? await speakers() : undefined;
-  const Context = output?.Context ?? SilentClock, player = journey.musician ? musician(Context, Boolean(output)) : undefined;
+  const Context = output?.Context ?? SilentClock, player = journey.musician ? musician(Context, output ? whistle.peak : 0) : undefined;
   isolate(Context, { ...(output ? { 'tunotes:note-sounds': 'true' } : {}) }, player?.devices);
   // Offered where an ordinary visit would offer it, so that the tabs beside it have their usual width.
   if (asked.get('full')) Object.defineProperty(document, 'fullscreenEnabled', { value: true });

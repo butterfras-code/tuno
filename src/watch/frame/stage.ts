@@ -57,11 +57,11 @@ export function watchStage(settings: Readonly<Record<string, string>>, { pace, s
     },
     async rush(times) { tell.rush(times); },
     see: async selector => describe([...document.querySelectorAll(selector)]),
-    async press(name, { quiet, within } = {}) {
+    async press(name, { center, quiet, within } = {}) {
       tell.step('press ' + name);
       tell.press();
       const node = await button(name, within);
-      node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      node.scrollIntoView({ block: center ? 'center' : 'nearest', inline: 'nearest' });
       if (!open || quiet) { node.click(); return; }
       target = node;
       rise(node);

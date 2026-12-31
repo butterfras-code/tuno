@@ -53,6 +53,8 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 
 **Your turn** opens the app with what was just shown. These are ordinary [activity links](activity-sharing-format.md), made once by the [build](../src/watch/turns.ts), so they last for that visit and leave a saved setup alone. They never carry an answer, a score or anything from the demonstration. Chromatic Tug, the games, the tuner and Show & Tail open plainly: an activity link holds a finished range and skips the rope, a game starts where everyone starts it, and a board belongs to its teacher.
 
+**Count, then play** shows Counting options → Starts, then the first rhythm level. Counts go only under new notes. The performance follows the same attacks, leaving rests and held beats alone. **Your turn** keeps that style and level with a fresh rhythm.
+
 ## The library
 
 **Down With Dogs** at `/learn/` is one page with two ways in: the last card of Play Time, and Teacher Resources on Home and at `/resources/`. `from=arcade`, `from=resources` or nothing (Home) in the address says where someone came from. It travels along through a lesson or a demonstration, so **Back to …** always leads to the same place, and the card they came from has the focus again. Any other value leads Home. [library.ts](../src/watch/library.ts) owns these addresses.
@@ -130,7 +132,7 @@ Hurry only while waiting, and go back to `rush(1)` before each action. Otherwise
 
 ### Someone plays for the tuner
 
-`musician: true` gives the frame a [simulated player](../src/watch/frame/musician.ts). It makes a tone, and the app's own pitch detection has to find it, with the same code that listens to a trumpet. No permission is asked for, and no device exists in the frame. A caption says so, because the app's microphone button lights up. With sound on, the viewer hears the tone too.
+`musician: true` gives the frame a [simulated player](../src/watch/frame/musician.ts). It makes a tone, and the app's own pitch detection has to find it, with the same code that listens to a trumpet. No permission is asked for, and no device exists in the frame. A caption says so, because the app's microphone button lights up. With sound on, the viewer hears the tone too. The Trail starts with a sine tone at the pitch and level where Carl leaves his whistle.
 
 ### Editions
 
