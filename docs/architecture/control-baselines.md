@@ -160,6 +160,17 @@ Official Chromium against `ece07e8`. The workspace sheets show idle and simultan
 
 The Stop all square in Under the Shed previously measured 1.09. The [tuner check](../../scripts/tuner-control-browser-check.mjs) checks the primary and secondary pairs separately, including keyboard activation of Wake and focus recovery after Stop all.
 
+## Settings beside a Start
+
+In the Tuner and UnoMet, one raised button starts the sound and everything else sits in a light outlined strip with hairlines between. `optionGroup(...)` in [components.ts](../../src/ui/components.ts) makes the strip and moves its buttons and selects to `.ui-control`. Its look is local to [styles.css](../../src/styles.css). Every part keeps a target at least 48px high.
+
+- `optionText` separates a setting's name from its value. A phone puts the small name above the value. The text and accessible name stay the same, such as “View: Dial”.
+- `.option-toggle` is for something shown or hidden. It has a check mark in a small box, so it does not look like a running tool. On a phone the box takes the place of the word “Show”, which screen readers still read.
+- The ±1 and ±5 steps are two of these strips.
+- **Stop all audio** has its own place to the right of the tools, also while it is hidden, so Tune, Tone and UnoMet never move under a finger. The place is as wide on the left, which keeps the tools centered. [The layout check](../../scripts/layout-browser-check.mjs) compares their position with and without sound.
+
+Tone's two rows still use the raised buttons. The maintainer asked for the Tuner and UnoMet on December 30, 2026.
+
 ## Compact audio and classroom relay contrast
 
 [Before and after in all four themes](relay-compact-contrast.png) · [Transport checks](../../scripts/tuner-control-browser-check.mjs) · [Live relay rehearsal](../../classroom/hot-dog-browser-test.mjs)

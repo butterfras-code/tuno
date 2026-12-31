@@ -5,7 +5,7 @@ import { micIcon, tunerStage } from '../tuner/stage.ts';
 import { LIMITS, TRANSPOSITIONS } from '../../practice/state.ts';
 import { TUNER_VIEWS } from '../../music/tool-options.ts';
 import type { PracticeStore, Settings } from '../../practice/state.ts';
-import { button, el, field, numberInput, pitchText, responsiveLabel, row, view, selectorPopover, volumePopover } from '../components.ts';
+import { button, el, field, numberInput, pitchText, optionGroup, optionText, responsiveLabel, row, view, selectorPopover, volumePopover } from '../components.ts';
 
 export function createTuner(store: PracticeStore, audio: AudioController) {
   const node = view('tuner', 'Tuner');
@@ -20,20 +20,20 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   const calibration = volumePopover('A4 reference (Hz)', reference, { heading: 'Pitch reference', formatValue: value => `${value} Hz` });
   calibration.node.classList.remove('mobile-only');
   calibration.node.classList.add('tuner-reference');
-  const showUno = button(`Show ${buddyName()}`, () => updateSettings({ showUno: !store.get().showUno }));
-  showUno.classList.add('control--toggle');
+  const showUno = button('', () => updateSettings({ showUno: !store.get().showUno }));
+  showUno.classList.add('option-toggle');
+  const nameBuddy = () => optionText(showUno, 'Show ', buddyName());
+  nameBuddy();
   const listen = button('Start listening', audio.toggleMic);
   listen.classList.replace('control', 'ui-control');
   listen.classList.add('control--transport', 'tuner-mic');
   const micLabel = el('span', 'tuner-mic-label', 'Start listening');
   listen.replaceChildren(micIcon(), micLabel);
-  const options = row(listen, transposition.trigger, calibration.node, showUno);
+  const viewButton = button('', () => store.dispatch({ type: 'tuner-view', value: store.get().tunerView === 'dial' ? 'trail' : 'dial' }));
+  viewButton.classList.add('tuner-view');
+  const options = row(listen, optionGroup(transposition.trigger, calibration.node, viewButton, showUno));
   options.classList.add('tuner-options', 'ui-controls');
   node.append(options, transposition.popup);
-
-  const viewButton = button('View: Dial', () => store.dispatch({ type: 'tuner-view', value: store.get().tunerView === 'dial' ? 'trail' : 'dial' }));
-  viewButton.classList.add('tuner-view');
-  showUno.before(viewButton);
 
   const body = el('div', 'tuner-body');
   const heading = el('h2', 'tuner-heading', 'Tuner');
@@ -61,7 +61,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
   explorer.append(el('p', 'small muted', 'Manual input only. This does not use your microphone.'), form, summary);
   node.append(explorer);
 
-  onUnmount(node, subscribeBuddy(() => { showUno.textContent = 'Show ' + buddyName(); }));
+  onUnmount(node, subscribeBuddy(nameBuddy));
   const unsubscribe = store.subscribe((state) => {
     node.hidden = state.focus !== 'tuner';
     const text = pitchText(state);
@@ -75,7 +75,7 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
     const transposeLabel = TRANSPOSITIONS.find(option => option.value === state.transposition)!.label;
     transposition.update(state.transposition);
     const compact = state.transposition === 0 ? 'Concert pitch' : `${({ 2: 'B♭', 9: 'E♭', 7: 'F' } as Record<number, string>)[state.transposition]} (+${state.transposition})`;
-    responsiveLabel(transposition.trigger, `${transposeLabel} ▾`, `${compact} ▾`);
+    responsiveLabel(transposition.trigger, `${transposeLabel} ▾`, `${compact}\u00a0▾`);
     transposition.trigger.setAttribute('aria-label', 'Transposition');
     // Keep a sixteen-hertz window even when the settings dialog supplies another reference.
     const referenceMin = state.a4 < 432 || state.a4 > 448 ? Math.max(LIMITS.a4.min, Math.min(state.a4 - 8, LIMITS.a4.max - 16)) : 432;
@@ -83,10 +83,10 @@ export function createTuner(store: PracticeStore, audio: AudioController) {
       reference.min = String(referenceMin); reference.max = String(referenceMin + 16);
     }
     reference.value = String(state.a4);
-    calibration.trigger.textContent = `${state.a4} Hz`;
+    optionText(calibration.trigger, 'A4 ', `${state.a4} Hz`);
     calibration.trigger.setAttribute('aria-label', `A4 = ${state.a4} Hz`);
     showUno.setAttribute('aria-pressed', String(state.showUno));
-    viewButton.textContent = `View: ${TUNER_VIEWS.find(option => option.value === state.tunerView)!.label}`;
+    optionText(viewButton, 'View: ', TUNER_VIEWS.find(option => option.value === state.tunerView)!.label);
     stage.update(state);
   });
   onUnmount(node, () => {

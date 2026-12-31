@@ -434,7 +434,7 @@ try {
         assert.ok(navigation.height <= 64, `${mode}: integrated navigation must stay compact at ${width}px`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         if (focus === 'Metronome') {
-          const volumeBox = await page.locator('#view-metronome .beat-volume > .control').boundingBox();
+          const volumeBox = await page.locator('#view-metronome .beat-volume > .ui-control').boundingBox();
           assert.ok(volumeBox && volumeBox.height >= 44, `${mode}: mobile beat volume button must keep a 44px touch target at ${width}px`);
         }
       }
