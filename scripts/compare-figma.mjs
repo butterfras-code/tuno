@@ -51,7 +51,7 @@ try {
         await page.keyboard.press('Escape');
       }
       if (name === 'numbers') {
-        await page.getByLabel('Meter', { exact: true }).selectOption('4/4');
+        await page.getByLabel('Accent', { exact: true }).selectOption('4/4');
         await page.getByLabel('Subdivision', { exact: true }).selectOption('2');
         await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
         await page.waitForFunction(() => document.querySelectorAll('.beat')[1].getAttribute('aria-current') === 'true');

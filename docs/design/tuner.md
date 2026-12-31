@@ -1,6 +1,6 @@
 # The Tuner's Dial and Trail
 
-The Tuner has one stage with two views. **Dial** is the default. **Trail** is behind the View button, which is remembered on this device. Both show the same pitch, target and accuracy, and the words sit in the same place, so switching moves only the gauge.
+The Tuner has one stage with two views. **Dial** is the default. **Trail** is beside it in the strip, and the choice is remembered on this device. Both show the same pitch, target and accuracy, and the words sit in the same place, so switching moves only the gauge.
 
 It should feel like using a tuner first. The needle, the numbers and the scale are exact and immediate. Only the buddy moves gently.
 
@@ -41,7 +41,9 @@ The trail draws a small dog from above. Its colors and tail markings are separat
 
 **In silence the walk pauses.** While the microphone listens, the same small dog stands on the path where the last note left them, with no steps, no arrow and no reading. Before the first note they stand at the target. A gap under a quarter of a second does not stop them, and is not a new note. After a rest, the next note moves the arrow at once, and the buddy walks over to it in about a third of a second. A note in tune is the exception: they are there at once, so they never look sharp or flat while the words say it is in tune. On the way they only ever get closer to the reading. If they stood on the other side of the target, they set off from the target, so they never look sharp while the reading is flat. The last note counts whichever view heard it, and each start of the microphone puts them back at the target. The nap beside the house is only for a microphone that is off.
 
-**A steady note hurries them home.** While a note stays in tune, the pace builds from an ordinary walk to two and a half times that over four seconds. A new note starts from an ordinary walk. Drifting out lets the pace go within a second, and an out-of-tune buddy still walks happily: speed is a bonus and never a penalty. `createWalk` in trail.ts keeps one distance for the street, feet, prints and trace, so hurrying never stretches or moves what is already drawn. The street shows eight seconds of ordinary walking, which is a little over three at full speed. With reduced motion the pace never builds. The maintainer asked for both on December 30, 2026.
+**A steady note hurries them home.** While a note stays in tune, the pace builds from an ordinary walk to four and a half times that over four seconds. A new note starts from an ordinary walk. Drifting out lets the pace go within a second, and an out-of-tune buddy still walks happily: speed is a bonus and never a penalty. With reduced motion the pace never builds. The maintainer asked for this on December 30, 2026, and for more speed on December 31.
+
+**The pitch history keeps its own time.** Trace, paw prints and sidewalk slabs pass at one rate, so the path always shows the same eight seconds or so of playing. Only the yards (houses, bushes, lawn) and the buddy's feet speed up. The slabs belong to the history because the prints lie on them: they would skate over the pavement otherwise. The grass border hides that the yards go by faster. The feet quicken less than the yards, as a dog also takes longer strides at speed. `createWalk` in trail.ts keeps the three apart as `t`, `ground` and `feet`.
 
 ## The street
 

@@ -75,12 +75,12 @@ export const fit = (page, label) => page.evaluate(label => {
     if (r.right > innerWidth || r.left < 0) problems.push(`${word.className} leaves the screen`);
   }
   const scale = [...document.querySelectorAll('.tuner-rim,.tuner-frame')].map(box)[0];
-  const extras = ['.wake-uno-button', '.tuner-reset', '.tuner-stop', '.hold-caption'].map(name => document.querySelector(name)).filter(shown);
+  const extras = ['.wake-uno-button', '.tuner-mic', '.tuner-reset', '.tuner-stop', '.hold-caption'].map(name => document.querySelector(name)).filter(shown);
   for (const node of extras) if (hit(box(node), scale, 6) && scale.width < stage.width * .8) problems.push(`${node.className} covers the scale`);
   for (const word of words) for (const node of extras) if (hit(range(word), box(node), 6)) problems.push(`${node.className} covers ${word.className}`);
   for (const [i, a] of extras.entries()) for (const b of extras.slice(i + 1)) if (hit(box(a), box(b))) problems.push(`${a.className} covers ${b.className}`);
-  const options = [...document.querySelectorAll('.tuner-options button')].filter(shown);
-  for (const button of options) if (button.scrollWidth > button.clientWidth + 1) problems.push(`${button.textContent} is cut off`);
+  const options = [...document.querySelectorAll('.tuner-options button, .tuner-options select')].filter(shown);
+  for (const button of options) if (button.scrollWidth > button.clientWidth + 1) problems.push(`${button.ariaLabel || button.textContent} is cut off`);
   if (document.documentElement.scrollWidth > innerWidth) problems.push('sideways scrolling');
   return problems.map(problem => `${label}: ${problem}`);
 }, label);

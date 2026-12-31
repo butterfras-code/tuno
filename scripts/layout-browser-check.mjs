@@ -50,10 +50,10 @@ try {
         if (Math.abs(center(marker) - center(label)) > 1 || Math.abs(marker.top + marker.height / 2 - label.top - label.height / 2) > 1) issues.push('Adjust label not centered on marker');
         if (Math.abs(box('.tempo-drag-area').height - marker.height) > 1) issues.push('Tempo drag target height changed');
         if (!getComputedStyle(metronome.querySelector('.tempo-input')).textDecorationLine.includes('underline')) issues.push('Tempo edit affordance missing');
-        const pills = ['.meter-field select', '.subdivision-field select', '.beat-mode'].map(selector => metronome.querySelector(selector));
+        const pills = ['.metronome-heading select', '.subdivision-field select'].map(selector => metronome.querySelector(selector));
         const styles = pills.map(pill => getComputedStyle(pill));
         if (styles.some(style => ['font', 'borderRadius', 'paddingInline', 'textAlign'].some(property => style[property] !== styles[0][property]))) issues.push('Setting pill styles differ');
-        if (pills.some(pill => !(pill instanceof HTMLSelectElement ? pill.selectedOptions[0].textContent : pill.textContent).includes(': '))) issues.push('Setting label format differs');
+        if (pills.some(pill => !pill.selectedOptions[0].textContent.includes(': '))) issues.push('Setting label format differs');
       }
       return issues;
     });
@@ -120,14 +120,13 @@ try {
     const tempo = page.getByLabel('Tempo (BPM)', { exact: true });
     await tempo.fill('240'); await tempo.press('Enter');
     await inspect(width, 'tempo-240');
-    await page.getByRole('button', { name: 'View: Uno', exact: true }).click();
-    assert.equal(await page.locator('.beat:visible').count(), 1, 'Numbers also works for one free pulse');
-    await page.getByLabel('Meter', { exact: true }).selectOption('4/4');
+    assert.equal(await page.getByRole('button', { name: 'Show beats', exact: true }).isVisible(), false, 'A steady pulse has no beats to show');
+    await page.getByLabel('Accent', { exact: true }).selectOption('4/4');
     const accent = page.getByRole('button', { name: 'Accent beat 3', exact: true });
     await accent.click(); assert.equal(await accent.getAttribute('aria-pressed'), 'true');
     await accent.click(); assert.equal(await accent.getAttribute('aria-pressed'), 'false');
-    const meter = page.getByLabel('Meter', { exact: true });
-    assert.deepEqual(await meter.locator('option').allTextContents(), ['Meter: Free pulse', 'Meter: 6/8', 'Meter: 3/4', 'Meter: 4/4', 'Meter: 5/4', 'Meter: 6/4', 'Meter: 7/4']);
+    const meter = page.getByLabel('Accent', { exact: true });
+    assert.deepEqual(await meter.locator('option').allTextContents(), ['Accent: None', 'Accent: 6/8', 'Accent: 3/4', 'Accent: 4/4', 'Accent: 5/4', 'Accent: 6/4', 'Accent: 7/4']);
     await meter.selectOption('7/4');
     assert.equal(await page.locator('.beat:visible').count(), 7);
     await page.getByRole('button', { name: 'Accent beat 7', exact: true }).click();
@@ -161,14 +160,30 @@ try {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.tool-card').nth(1).getByRole('button', { name: '64%', exact: true }).isVisible(), true);
     await selectTool('Metronome');
-    const tools = () => page.locator('.focus-navigation a').evaluateAll(links => links.map(link => { const { x, y, width, height } = link.getBoundingClientRect(); return [x + scrollX, y + scrollY, width, height]; }));
+    const tools = () => page.locator('.focus-navigation a, .shell-bar :is(.shell-home, .shell-area, .activity-share-button, .shell-class)').filter({ visible: true }).evaluateAll(links => links.map(link => { const { x, y, width, height } = link.getBoundingClientRect(); return [x + scrollX, y + scrollY, width, height]; }));
+    // The bottom strip can leave the page scrolled. At the top, the button belongs in the header.
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator('.stop-all-slot:not(.stop-all-slot--away)').waitFor({ state: 'attached' });
     const quiet = await tools();
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
     const stopAll = page.getByRole('button', { name: 'Stop all audio', exact: true });
     await stopAll.waitFor();
-    assert.deepEqual(await tools(), quiet, `${width}px: the tools stay where they are when Stop all audio appears`);
+    assert.deepEqual(await tools(), quiet, `${width}px: nothing moves when Stop all audio appears`);
     const stop = await stopAll.boundingBox();
-    assert.ok(stop.width >= 44 && stop.height >= 44 && quiet.every(([x, , w]) => w >= 44 && x + w <= stop.x), `${width}px: Stop all audio has its own place`);
+    assert.ok(stop.width >= 44 && stop.height >= 44 && quiet.every(([x, y, w, h]) => w >= 44 && (x + w <= stop.x || stop.x + stop.width <= x || y + h <= stop.y || stop.y + stop.height <= y)), `${width}px: Stop all audio has its own place`);
+    for (const name of ['Tuner', 'Reference tone', 'Metronome']) {
+      await page.getByRole('navigation', { name: 'tUno tools' }).getByRole('link', { name, exact: true }).click();
+      assert.deepEqual([await tools(), await stopAll.boundingBox()], [quiet, stop], `${width}px: ${name} leaves the tools and Stop all audio in place`);
+    }
+    await page.setViewportSize({ width, height: 420 });
+    await page.evaluate(() => scrollTo(0, 260));
+    await page.locator('.stop-all-slot--away').waitFor();
+    const kept = await stopAll.boundingBox();
+    assert.ok(kept.y >= 0 && kept.y + kept.height <= 420 && kept.x >= 0 && kept.x + kept.width <= width, `${width}px: Stop all audio stays in reach after scrolling`);
+    assert.ok(await stopAll.evaluate(node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }), `${width}px: nothing covers it`);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.setViewportSize({ width, height: width === 1120 ? 820 : 900 });
+    await page.locator('.stop-all-slot:not(.stop-all-slot--away)').waitFor();
     await page.waitForFunction(() => document.querySelector('.beat[aria-current="true"]'));
     await inspect(width, 'playing');
     await page.getByRole('button', { name: 'Stop metronome', exact: true }).first().click();
@@ -213,6 +228,29 @@ try {
     }
     assert.ok(await page.locator('.tool-tap img').getAttribute('src').then(src => src.startsWith('data:image/svg+xml')));
   }
+  // A busy browser reports several scroll positions in one batch. Only the last one says where the page is.
+  const busy = await browser.newPage({ viewport: { width: 1120, height: 420 } });
+  await busy.addInitScript(() => {
+    const Native = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Native {
+      constructor(report, options) {
+        const held = [];
+        let timer;
+        super((entries, observer) => { held.push(...entries); clearTimeout(timer); timer = setTimeout(() => report(held.splice(0), observer), 250); }, options);
+      }
+    };
+  });
+  await busy.goto(host.url);
+  await busy.getByRole('navigation', { name: 'tUno tools' }).getByRole('link', { name: 'Metronome', exact: true }).click();
+  const scrollAndSettle = positions => busy.evaluate(async list => {
+    for (const y of list) { scrollTo(0, y); await new Promise(done => setTimeout(done, 80)); }
+    await new Promise(done => setTimeout(done, 500));
+    return [scrollY > 60 ? 'down' : scrollY, document.querySelector('.stop-all-slot').classList.contains('stop-all-slot--away')];
+  }, positions);
+  assert.deepEqual(await scrollAndSettle([0]), [0, false]);
+  assert.deepEqual(await scrollAndSettle([260, 0]), [0, false], 'Stop all audio returns to the header after a quick scroll down and up');
+  assert.deepEqual(await scrollAndSettle([260, 0, 260]), ['down', true], 'Stop all audio stays in reach after a quick scroll up and down');
+  await busy.close();
   assert.deepEqual(errors, []);
   await writeFile(`${directory}/${engine.name()}-results.json`, JSON.stringify(findings, null, 2));
   console.log(`${engine.name()}: ${findings.length} layout checks; all views, 10 widths, popovers, live beats, 240 BPM and SVG tap target passed.`);

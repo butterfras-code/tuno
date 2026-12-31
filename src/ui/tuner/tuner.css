@@ -35,7 +35,7 @@
   --s-tuft: #86a56c;
 }
 #app #view-tuner { padding-inline: 0; padding-bottom: 0; overflow: hidden; }
-#app #view-tuner .tuner-options { padding-inline: 16px; }
+#app #view-tuner .tuner-options { padding-inline: 28px; }
 #app #view-tuner .tuner-body { margin-top: 10px; }
 #app #view-tuner > .sample-panel { margin: 12px 16px; }
 .tuner-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -173,11 +173,20 @@
 
 @media (max-width: 650px) {
   .tuner-stage { height: clamp(268px, 52vh, 480px); }
-  #app #view-tuner .tuner-options { padding-inline: 10px; }
-  .tuner-options .option-group { grid-template-columns: 1.2fr 1fr .85fr minmax(min-content, .95fr); }
+  #app #view-tuner .tuner-options { padding-inline: 16px; }
+  /* One main button, at the bottom right for a thumb: Wake while the buddy sleeps there, then Stop beside the treat bar. */
+  #app #view-tuner .tuner-options .tuner-mic { position: absolute; right: 10px; bottom: 6px; z-index: 1; min-width: 0; min-height: 48px; padding: 4px 18px; }
+  #app #view-tuner .tuner-options .tuner-mic[aria-pressed=true] { width: 92px; min-height: 48px; padding-inline: 8px; }
+  #view-tuner:has(.wake-uno-button:not([hidden])) .tuner-mic { display: none; }
+  #app #view-tuner .tuner-stage .wake-uno-button.wake-uno-button { left: auto; right: 10px; bottom: 8px; translate: none; min-height: 48px; }
+  #app #view-tuner .tuner-stage .hold-caption { right: 110px; min-height: 48px; box-sizing: border-box; padding-right: 8px; }
+  #app #view-tuner .tuner-stage .tuner-reset { left: 8px; right: auto; bottom: 7px; min-height: 48px; }
+  /* Beside Reset and Stop, the caption keeps only its bar. */
+  #app #view-tuner .tuner-stage[data-live]:has(.tuner-reset:not([hidden])) .hold-caption { left: 82px; grid-template-columns: 1fr; }
+  #app #view-tuner .tuner-stage[data-live]:has(.tuner-reset:not([hidden])) :is(.hold-status, .hold-treat) { display: none; }
 }
-@media (max-width: 359px) {
-  #app #view-tuner .tuner-options { padding-inline: 6px; }
+@media (max-width: 370px) {
+  #app #view-tuner .tuner-options { padding-inline: 10px; }
 }
 @media (min-width: 651px) and (max-height: 500px) {
   .tuner-stage { height: max(196px, calc(100dvh - 176px)); }

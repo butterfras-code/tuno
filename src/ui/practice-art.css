@@ -110,7 +110,12 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   }
   #app #view-metronome .metronome-body { grid-column:1; grid-row:1/5; padding:0; min-height:0 }
   #app .metronome-heading,#app .rhythm-controls { grid-column:2 }
-  #app .metronome-heading { min-height:0; align-self:end }
+  #app .metronome-heading { min-height:0; align-self:end; gap:8px; flex-wrap:wrap }
+  #app .metronome-play { min-width:0; flex:1 1 100px; padding-inline:8px }
+  #app :is(.metronome-heading,.rhythm-controls) .option-group > .icon-toggle { flex-basis:50px; width:50px }
+  #app .rhythm-controls .option-group .ui-control { padding-inline:6px; font-size:14px }
+  #app .rhythm-controls .option-select::before { right:8px }
+  #app .rhythm-controls .option-select select.ui-control { padding-inline-end:20px }
   #app .rhythm-controls { grid-template-columns:minmax(0,1fr); gap:8px; align-self:start }
   #app .beat-hint { position:static; grid-column:2; margin:0 }
   #app .beat-grid { position:static; grid-column:2; transform:none; width:100%; margin-bottom:6px }
@@ -132,9 +137,17 @@ html[data-theme=under] #app :is(.pitch-dog,.pulse-dog,.tone-friend){
   #app .metronome-heading { min-height:44px }
   #app .metronome-body :is(.tempo-controls,.tempo-drag-hint,.pulse-friend) { height:clamp(164px,28svh,200px) }
   #app .metronome-body { padding-bottom:6px }
+  /* The line under an accented beat stays clear of the tempo steps. */
+  #app .beat { height:44px }
+  #app .beat button { line-height:44px; font-size:24px }
   #app .piano { height:clamp(138px,25svh,180px) }
   #app .keyboard-heading { margin-block:8px }
   #app .keyboard-layout { margin-bottom:6px }
+}
+
+/* A tall window has room for longer keys. */
+@media(min-width:1180px) and (min-height:900px) {
+  #app .keyboard-layout .piano { height:clamp(216px,calc(100dvh - 690px),420px) }
 }
 
 /* Fit the tools to their labels and targets instead of reserving empty card space. */

@@ -77,6 +77,11 @@ img { display: block; max-width: 100%; }
 .keyboard-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-4); margin: var(--space-5) 0; }
 .selected-tone { display: flex; align-items: center; gap: var(--space-4); }
 .selected-note { font: 700 40px/1.3 var(--font-heading); }
+.keyboard-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.keyboard-foot .keyboard-hint { margin: 0; }
+.keyboard-range { display: flex; align-items: center; gap: 10px; }
+.keyboard-range[hidden] { display: none; }
+.keyboard-range .option-name { font: 700 15px var(--font-heading); }
 .keyboard-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; margin-bottom: var(--space-4); }
 @media (max-width: 950px) {
   .app-header { gap: var(--space-4); }
@@ -253,9 +258,8 @@ img { display: block; max-width: 100%; }
 .selector-popup .control[aria-checked='true'] { background: var(--color-tint); }
 .footer-extra { display: block; }
 .footer-extra > summary { display: block; cursor: pointer; }
-#view-metronome { position: relative; padding: 26px 32px 33px; }
-.metronome-heading { display: flex; align-items: start; justify-content: center; min-height: 66px; }
-.metronome-heading .field-label, .rhythm-controls .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#view-metronome { position: relative; padding: 26px 28px 33px; }
+.metronome-heading { min-height: 66px; }
 .metronome-body { display: flex; position: relative; justify-content: center; padding: 20px 0 var(--space-5); min-height: 372px; }
 .tempo-and-uno { position: relative; display: grid; grid-template-columns: 127.2px 10.6px 279.84px; gap: var(--space-3) 4px; align-items: start; align-content: start; transform: none; }
 .tempo-controls, .metronome--numbered .tempo-controls { display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; width: 127.2px; height: 279.84px; }
@@ -316,7 +320,6 @@ img { display: block; max-width: 100%; }
   .compact-tool > :is(.control,.ui-control), .compact-tool > .tool-status { height: 34px; min-height: 34px; border-radius: 11px; font-size: 13px; }
   .compact-tool > .tool-status { font-size: 11px; }
   #view-metronome { padding: 12px 16px; min-height: 484px; }
-  .metronome-heading { display: block; min-height: 44px; }
   .metronome-body, .metronome--numbered .metronome-body { display: flex; min-height: 268px; padding: 8px 0 6px; }
   .tempo-and-uno { position: relative; inset: auto; width: 100%; max-width: 338px; grid-template-columns: 100px 10px minmax(0, 1fr); gap: var(--space-1) 8px; transform: none; }
   .tempo-controls { width: 100px; height: 220px; }
@@ -479,7 +482,7 @@ img { display: block; max-width: 100%; }
   .tone-heading .mini-pitch { container: tone-meter / inline-size; display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 100%; height: 118px; min-width: 0; padding: 12px; border: 2px solid var(--color-line); border-radius: var(--radius-card); text-align: center; }
   .tone-controls { grid-column: 1; grid-row: 1; }
   .keyboard-heading { grid-column: 1; grid-row: 2; height: auto; }
-  .keyboard-layout, .keyboard-hint { grid-column: 1 / -1; }
+  .keyboard-layout, .keyboard-foot { grid-column: 1 / -1; }
 }
 
 .mini-readout { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; width: 100%; }
@@ -534,6 +537,17 @@ img { display: block; max-width: 100%; }
 
 /* Rest remains awake while listening; microphone-off has its own night scene. */
 
+/* Tone alone may fill the window, for a projector. Everything above the keys stays where the other tools have it. */
+@media (min-width: 1180px) {
+  .practice-surface:has(> #view-tone:not([hidden])) { --fill: min(94cqw, 2240px); width: var(--fill); margin-inline: calc(50% - var(--fill) / 2); }
+  .tone-primary { grid-template-columns: minmax(0, 1fr) minmax(0, 620px) 340px minmax(0, 1fr); }
+  .tone-controls, .keyboard-heading { grid-column: 2; }
+  .tone-heading { grid-column: 3; }
+}
+.keyboard-layout .piano { box-sizing: border-box; width: 100%; max-width: calc(8 * 96px); margin-inline: auto; }
+.keyboard-layout .piano--two { max-width: calc(15 * 96px); }
+.keyboard-layout .piano--three { max-width: calc(22 * 96px); }
+
 /* Primary transport hierarchy, secondary toggles, interactive mic prompts, and Stop all audio. */
 .control--toggle[aria-pressed='true'] {
   background: var(--color-tint);
@@ -578,66 +592,99 @@ img { display: block; max-width: 100%; }
 @media (hover: hover) {
   .option-group .ui-control:enabled:hover { background: var(--color-tint); text-decoration: none; }
 }
-/* Something shown or not, with its own mark instead of a filled button. */
-.option-group .option-toggle.ui-control { display: flex; align-items: center; justify-content: center; }
-.option-group .option-toggle.ui-control::before {
-  content: '' / '';
-  flex: none;
-  box-sizing: border-box;
-  width: 18px;
-  height: 18px;
-  margin-inline-end: 8px;
-  border: 2px solid var(--color-muted);
-  border-radius: 6px;
-  color: var(--color-on-teal);
-  font: 900 12px/14px var(--font-body);
-  text-align: center;
+/* A longer list shows an arrow, so it does not look like a button. */
+.option-select select.ui-control { padding-inline-end: 34px; text-align-last: start; }
+.option-group .option-select::before {
+  content: '';
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border: solid var(--color-muted);
+  border-width: 0 2px 2px 0;
+  translate: 0 -70%;
+  rotate: 45deg;
+  pointer-events: none;
 }
-.option-group .option-toggle.ui-control[aria-pressed='true']::before { content: '✓' / ''; border-color: var(--color-teal); background: var(--color-teal); }
-.option-toggle .option-name { color: inherit; white-space: pre; }
+/* One of two or three words, on the same track as the tools above it. */
+.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px; border-radius: 14px; background: var(--panel, var(--color-tint)); box-shadow: inset 0 0 0 1px var(--color-line); }
+.segmented .ui-control.ui-control { min-width: 44px; min-block-size: 44px; padding: 4px 14px; border: 0; border-radius: 12px; background: transparent; color: var(--color-ink); font: 800 15px/1.3 var(--font-heading); text-align: center; white-space: nowrap; }
+.segmented .ui-control.ui-control::before { content: none; }
+.segmented .ui-control.ui-control[aria-pressed='true'] { background: var(--color-accent); color: var(--color-on-accent); }
+[data-theme=classic] .segmented .ui-control.ui-control[aria-pressed='true'] { background: var(--color-tint); color: var(--color-ink); box-shadow: inset 0 -3px var(--color-ink); }
+.segmented .ui-control:focus-visible { outline-offset: -3px; }
+.segmented .ui-control[aria-pressed='true']:focus-visible { outline-color: currentColor; }
+.option-group .segmented { flex: 0 0 auto; align-self: center; margin-inline: 4px; }
+/* A picture shown or hidden. */
+.option-group > .icon-toggle.icon-toggle { flex: 0 0 60px; width: 60px; min-width: 0; padding: 2px; border-radius: var(--radius-control); }
+.icon-toggle-face { position: relative; display: grid; place-items: center; box-sizing: border-box; height: 42px; border: 2px solid var(--color-teal); border-radius: 12px; background: var(--color-tint); }
+.icon-toggle-head { display: block; width: 42px; height: 34px; object-fit: contain; }
+.icon-toggle-beat { display: grid; place-items: center; width: 34px; height: 26px; border-radius: 13px; background: var(--color-accent); color: var(--color-on-accent); font: 900 17px/1 var(--font-heading); }
+.icon-toggle[aria-pressed='false'] .icon-toggle-face { border-color: transparent; background: transparent; }
+.icon-toggle[aria-pressed='false'] .icon-toggle-face > * { opacity: .5; filter: grayscale(1); }
+[data-theme=under] .icon-toggle[aria-pressed='false'] .icon-toggle-head { opacity: .8; filter: grayscale(1) brightness(1.9); }
+.icon-toggle[aria-pressed='false'] .icon-toggle-face::after { content: ''; position: absolute; width: 40px; height: 3px; border-radius: 2px; background: var(--color-ink); box-shadow: 0 0 0 1.5px var(--color-surface); rotate: -38deg; }
 
-.tuner-options { justify-content: center; flex-wrap: nowrap; }
+/* Settings at the left, Start at the right. */
+.tuner-options, .metronome-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: nowrap; gap: 12px; }
 .tuner-options .tuner-mic, .metronome-play {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 212px;
+  min-height: 50px;
 }
 .tuner-options .tuner-mic { padding-block: 0; }
-.metronome-heading { justify-content: center; }
-.rhythm-controls { display: grid; grid-template-columns: 220px minmax(0, 560px); justify-content: center; gap: 12px; }
+.rhythm-controls { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; }
+/* With the buddy hidden, the tempo takes the middle. */
+#app .metronome--alone .tempo-pet-hint { display: none; }
+#app .metronome--alone .tempo-and-uno { width: auto; grid-template-columns: 127px 11px; }
 .tempo-nudges { width: 100%; }
 .tempo-nudges > * { flex-basis: 0; }
 .tempo-nudges .ui-control { padding-inline: 4px; font-size: 20px; }
 @media (max-width: 1000px) {
   .option-group .ui-control { padding-inline: 9px; }
 }
-@media (max-width: 650px) {
+/* A small tablet or a phone on its side keeps the strip and Start on one line. */
+@media (min-width: 651px) and (max-width: 800px) {
   .tuner-options { gap: 8px; }
+  .tuner-options .tuner-mic { min-width: 0; flex: 0 1 212px; padding-inline: 10px; }
+  .tuner-options .segmented .ui-control.ui-control { padding-inline: 8px; }
+}
+@media (max-width: 650px) {
   .option-group > * { min-width: 0; }
-  .tuner-options .option-group { flex: 1 1 0; display: grid; }
-  .tuner-options .option-group .ui-control { padding: 4px 3px; font-size: 13px; line-height: 1.25; white-space: normal; overflow-wrap: normal; }
+  .option-group { width: 100%; }
+  .option-group > .icon-toggle.icon-toggle { flex-basis: 52px; width: 52px; }
+  .tuner-options .option-group .ui-control { padding: 4px 3px; font-size: 14px; line-height: 1.25; }
   .tuner-options .option-name { display: block; font-size: 11px; }
-  /* The mark takes the place of the word. Its name still says it. */
-  .option-toggle .option-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .option-group .option-toggle.ui-control { flex-direction: column; }
-  .option-group .option-toggle.ui-control::before { width: 15px; height: 15px; margin: 0 0 1px; border-width: 1.5px; border-radius: 5px; font-size: 10px; line-height: 12px; }
-  .metronome-heading .option-group > * { flex-basis: 0; }
-  .rhythm-controls { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tuner-options .segmented .ui-control.ui-control { padding-inline: 8px; font-size: 14px; }
+  .option-group .option-select.option-select select.ui-control { padding-inline: 10px 22px; }
+  .option-group .option-select::before { right: 11px; }
+  /* The main button is under the thumb. */
+  #view-metronome { display: flex; flex-direction: column; }
+  .metronome-heading { display: contents; }
+  .metronome-play { order: 1; align-self: end; margin-top: 10px; }
   .rhythm-controls .option-group > :nth-child(2) { flex-grow: .4; }
-  :is(.metronome-heading, .rhythm-controls) .option-group .ui-control { padding-inline: 6px; font-size: 14px; }
+  :is(.metronome-heading, .rhythm-controls) .option-group .ui-control:not(.icon-toggle) { padding-inline: 6px; font-size: 14px; }
   .tempo-nudges .ui-control { font-size: 17px; }
 }
 /* A tall phone centers the tempo in the room that is left. */
 @media (max-width: 650px) and (min-height: 681px) {
-  #view-metronome { display: flex; flex-direction: column; }
   .metronome-body { flex: 1; align-items: center; }
 }
 @media (max-width: 370px) {
-  .tuner-options { gap: 6px; }
-  .tuner-options .option-group .ui-control { padding-inline: 1px; font-size: 12px; }
-  :is(.metronome-heading, .rhythm-controls) .option-group .ui-control { padding-inline: 3px; font-size: 13px; }
+  .tuner-options .option-group .ui-control { font-size: 13px; }
+  .tuner-options .option-group .option-select.option-select select.ui-control { padding-inline: 7px 17px; }
+  .tuner-options .option-group .option-select::before { right: 7px; width: 6px; height: 6px; }
+  .tuner-options .segmented { margin-inline: 1px; }
+  .tuner-options .segmented .ui-control.ui-control { padding-inline: 2px; font-size: 13px; }
+  .option-group > .icon-toggle.icon-toggle { flex-basis: 46px; width: 46px; }
+  :is(.metronome-heading, .rhythm-controls) .option-group .ui-control:not(.icon-toggle) { padding-inline: 3px; font-size: 13px; }
+  :is(.metronome-heading, .rhythm-controls) .option-group .option-select.option-select select.ui-control { padding-inline: 5px 18px; }
+  :is(.metronome-heading, .rhythm-controls) .option-group .option-select::before { right: 8px; }
 }
 span.control-icon {
   background: currentColor;
@@ -646,22 +693,49 @@ span.control-icon {
   forced-color-adjust: none;
 }
 
-.stop-all-button {
+/* Stop all audio waits in the page header, in a slot that is always there. */
+.stop-all-slot { flex: none; display: block; width: 44px; height: 44px; }
+#app > .stop-all-slot { position: absolute; z-index: 5; }
+.stop-all-button.control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  flex-shrink: 0;
+  width: 100%;
+  height: 44px;
   min-height: 44px;
-  height: 46px;
-  padding: 0 14px;
+  padding: 0;
   border: 1px solid var(--color-destructive-line);
   background: var(--color-destructive-tint);
   color: var(--color-destructive);
+  font-weight: 900;
   white-space: nowrap;
 }
-.stop-all-button:hover:not(:disabled) { border-color: var(--color-destructive); }
-.stop-all-button .control-icon { width: 14px; height: 14px; }
+.stop-all-button.control[hidden] { display: none; }
+.stop-all-button.control:hover:not(:disabled) { border-color: var(--color-destructive); }
+.stop-all-button .control-icon { flex: none; width: 14px; height: 14px; }
+.stop-all-slot--away .stop-all-button { position: fixed; top: 8px; right: max(8px, 3cqw); width: 44px; box-shadow: 0 2px 10px var(--color-shadow-strong); }
+.app-header.suite-header:has(.stop-all-slot--away) { z-index: 5; }
+.stop-all-label { display: none; white-space: pre; }
+@media (min-width: 1340px) {
+  .stop-all-slot, .stop-all-slot--away .stop-all-button { width: 106px; }
+  .stop-all-label { display: inline; }
+  .stop-all-more { display: none; }
+}
+@media (min-width: 1500px) {
+  .stop-all-slot, .stop-all-slot--away .stop-all-button { width: 154px; }
+  .stop-all-more { display: inline; }
+}
+/* The room's bar already holds the class controls. */
+.stop-all-slot--class, .stop-all-slot--class .stop-all-button { width: 44px; }
+.stop-all-slot--class .stop-all-label { display: none; }
+@media (max-width: 700px) {
+  .shell-bar:has(.stop-all-slot--class) .shell-title { font-size: 13px; letter-spacing: -.05em; overflow-wrap: normal; }
+  .shell-bar:has(.stop-all-slot--class) .student-room { max-width: 126px; padding: 4px 7px; font-size: 12px; }
+}
+@media (max-width: 370px) {
+  .shell-bar:has(.stop-all-slot--class) .student-room { max-width: 82px; font-size: 11px; }
+}
 
 .mini-mic-button {
   display: inline-flex;
@@ -687,13 +761,7 @@ span.control-icon {
 }
 .mini-mic-button[aria-pressed='true'] .control-icon { filter: brightness(0) invert(1); }
 
-@media (max-width: 800px) {
-  .control.stop-all-button { width: 44px; height: 44px; padding: 10px; }
-  .stop-all-label { display: none; }
-}
 @media (max-width: 650px) {
-  .tuner-mic-label { display: none; }
-  .tuner-options .tuner-mic { inline-size: 48px; padding: 0; }
   .mini-mic-button { min-height: 24px; padding: 2px 7px; font-size: 10px; gap: 4px; }
   .mini-mic-button .control-icon { width: 11px; height: 11px; }
 }

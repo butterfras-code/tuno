@@ -20,8 +20,7 @@ const choose = async (page, label) => {
   await page.getByRole('menuitemradio', { name: label, exact: true }).click();
 };
 const showView = async (page, name) => {
-  const button = page.locator('.tuner-view');
-  if (await button.textContent() !== `View: ${name}`) await button.click();
+  await page.locator('.tuner-view').getByRole('button', { name, exact: true }).click();
   await page.waitForFunction(name => document.querySelector('.tuner-stage').dataset.view === name.toLowerCase(), name);
 };
 const sample = async (page, cents, words, number = Math.abs(Math.round(cents))) => {
@@ -141,7 +140,8 @@ async function live({ id, viewport, hasTouch }, view) {
   assert.equal(await page.locator('.pitch-feedback').textContent(), 'A little lower.');
   if (await page.locator('.mini-note').count()) assert.equal(await page.locator('.mini-note').first().textContent(), 'F♯4');
   // Changing the view or stopping keeps the target. Leaving the Tuner lets it go.
-  await page.locator('.tuner-view').click(); await page.locator('.tuner-view').click();
+  const other = view === 'Dial' ? 'Trail' : 'Dial';
+  await showView(page, other); await showView(page, view);
   await page.getByRole('button', { name: 'Stop listening', exact: true }).first().click();
   assert.equal(await now(), 30);
   const tools = page.getByRole('navigation', { name: 'tUno tools' });
@@ -169,11 +169,11 @@ async function live({ id, viewport, hasTouch }, view) {
     assert.deepEqual([await spot(), await page.locator('.tuner-steps').getAttribute('transform')], [stood, street], 'nothing moves until the next note');
     assert.ok(await page.locator('.tuner-prints > g').count() >= 2, 'a rest leaves the last notes up');
   }
-  await page.locator('.tuner-view').click();
+  await showView(page, other);
   assert.deepEqual(errors, []);
   // The view is remembered.
   await page.reload();
-  assert.equal(await page.locator('.tuner-view').textContent(), `View: ${view === 'Dial' ? 'Trail' : 'Dial'}`);
+  assert.equal(await page.locator('.tuner-view [aria-pressed=true]').textContent(), other);
   await page.close();
   console.log(id, view, 'dragging, keys, steady notes and leaving passed');
 }

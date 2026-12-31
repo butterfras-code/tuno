@@ -8,8 +8,8 @@ export function pianoKeyboard(options: {
   sustain?: () => boolean;
   enabled?: () => boolean;
   label: string;
-  /** Also mounts a second octave, which shows while the piano has the class `piano--two`. */
-  twoOctaves?: boolean;
+  /** How many octaves to mount, up to three. A second shows while the piano has the class `piano--two`, and a third with `piano--three`. */
+  octaves?: 1 | 2 | 3;
 }) {
   const keyboard = el('div', 'keyboard-layout');
   const scroll = el('div', 'piano-scroll');
@@ -19,7 +19,7 @@ export function pianoKeyboard(options: {
   scroll.append(piano);
   keyboard.append(scroll);
   // Kept mounted, so that selection changes preserve keyboard focus.
-  const length = options.twoOctaves ? 25 : 15;
+  const length = options.octaves && options.octaves > 1 ? options.octaves * 12 + 1 : 15;
   const whiteSemitones = Array.from({ length }, (_, semitone) => semitone).filter(semitone => ![1, 3, 6, 8, 10].includes(semitone % 12));
   const releases: (() => void)[] = [];
   const keys = Array.from({ length }, (_, semitone) => {
@@ -71,7 +71,8 @@ export function pianoKeyboard(options: {
     });
     const whiteIndex = whiteSemitones.indexOf(semitone);
     key.className = `piano-key ${whiteIndex < 0 ? 'piano-key--black' : 'piano-key--white'}`;
-    if (semitone > 14) key.classList.add('piano-key--second');
+    if (semitone > 24) key.classList.add('piano-key--third');
+    else if (semitone > 14) key.classList.add('piano-key--second');
     else if (semitone > 12) key.classList.add('piano-key--extension');
     if (whiteIndex >= 0) key.style.gridColumn = String(whiteIndex + 1);
     else key.style.left = `calc(${whiteSemitones.filter((value) => value < semitone).length} * 100% / var(--white-key-count, 8))`;
