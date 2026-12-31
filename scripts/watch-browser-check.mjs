@@ -983,6 +983,11 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   // Watch leaves out the line about offline use, which has nothing to say in a demonstration.
   await ordinary.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '#offline-status, .dock-status { display: none !important }' }))));
   const watch = await viewer(browser, calm), { page } = watch;
+  // Compare at native size from the start. Firefox snaps scrolling to the scaled
+  // frame's pixel grid, even if the bar is removed later for the screenshot.
+  await page.addInitScript(() => {
+    if (self === parent) addEventListener('DOMContentLoaded', () => { document.querySelector('#dock').style.display = 'none'; });
+  });
   await page.addInitScript(([milestone, theme]) => { if (self === parent) { window.holdAt = milestone; localStorage.setItem('tuno.theme.v1', theme); } }, [milestone, theme]);
   // Together, because a timer in the ordinary app runs on.
   const [{ page: app }] = await Promise.all([performJourney(ordinary, origin, id, { stopAt: milestone, theme }),
@@ -996,7 +1001,6 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   const real = await app.locator(selector).evaluateAll(drawn);
   const shown = await frame.locator(selector).evaluateAll(drawn);
   await reviewScreenshot(app, { path: `${evidence}/parity-${id}-${size}-${theme}-app.png` });
-  await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
   await reviewScreenshot(page, { path: `${evidence}/parity-${id}-${size}-${theme}-watch.png` });
   assert.ok(real.length);
   assert.deepEqual(shown, real);
