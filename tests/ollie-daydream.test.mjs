@@ -23,15 +23,35 @@ test('he grows to about twice his size in three puffs and is back in a third of 
 
 test('someone is always on stage, and he is himself at both ends', () => {
   for (let t = 0; t <= LENGTH; t += 16) assert.ok(cast(t).on || tigerShows(t), `nobody at ${t}`);
-  for (const t of [0, 1500, 7000, REVEAL, LENGTH]) assert.ok(cast(t).on && !tigerShows(t), `himself at ${t}`);
+  for (const t of [0, 1500, 7000, 9700, LENGTH]) assert.ok(cast(t).on && !tigerShows(t), `himself at ${t}`);
   for (const t of [2600, HELD, 6500]) assert.ok(!cast(t).on && tigerShows(t), `the tiger at ${t}`);
 });
 
-test('he goes on roaring with his eyes shut, then looks, then the message may come', () => {
+test('he goes on roaring with his eyes shut, then looks, then composes himself', () => {
   assert.ok(cast(7200).mouth === 1 && cast(7200).pose.blink === 1);
   assert.ok(cast(8300).pose.blink === 0 && cast(8300).pose.upper > 20, 'his eyes pop open');
   assert.ok(cast(9200).pose.gazeY > 0.5, 'he checks his paws');
-  assert.ok(cast(REVEAL).mouth === 0 && REVEAL < LENGTH);
+  assert.ok(cast(9700).mouth === 0);
+});
+
+test('the message comes as his jaw drops, and stays long enough to read', () => {
+  assert.ok(REVEAL >= 4980 && REVEAL <= 5100 && REVEAL < HELD);
+  assert.ok(LENGTH - REVEAL > 5000);
+});
+
+test('his collar stays at his neck from the first puff to the last', () => {
+  // The collar's lowest point sits this far down between the top of his chest and the floor.
+  const low = (ms) => {
+    const band = dream(ms).match(/<path d="([^"]+)" fill="#83c9e3" opacity="1"/)[1];
+    return Math.max(...[...band.matchAll(/ (-?[\d.]+)(?=[LZ])/g)].map(([, y]) => Number(y)));
+  };
+  let was = low(2250);
+  for (let t = 2250; t < 6700; t += 16) {
+    const now = low(t);
+    assert.ok(now < 310, `${t}: ${now} is his chest`);
+    assert.ok(Math.abs(now - was) < 14, `${t}: it jumps from ${was} to ${now}`);
+    was = now;
+  }
 });
 
 test('a frame depends only on its time, and two open mouths keep their own clips', () => {
