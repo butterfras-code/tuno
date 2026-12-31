@@ -136,7 +136,8 @@ iframe.ready { opacity: 1; }
 .shot[aria-current=true] i { opacity: 1; }
 .shot i::after { content: ''; position: absolute; inset: 0; background: var(--color-accent); transform-origin: 0 0; transform: scaleX(var(--seen, 0)); }
 
-.away #controls, .away #locked { opacity: 0; pointer-events: none; visibility: hidden; }
+/* A button still in view during the fade can still be pressed. */
+.away #controls, .away #locked { opacity: 0; visibility: hidden; }
 #locked { position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); box-shadow: var(--lift); background: var(--color-surface); }
 
 dialog {

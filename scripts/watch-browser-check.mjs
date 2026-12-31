@@ -194,7 +194,11 @@ const sections = {
     await heard(page, 'chromatic-tug', 'pulled');
     await stir(page);
     await settles(page, false);
-    await page.locator('#film [data-journey=note-names]').click();
+    // A press while the strip is centering must choose the picture under the finger.
+    await page.locator('#film').evaluate(node => node.addEventListener('pointerdown', () => {
+      node.scrollTo({ left: node.scrollWidth, behavior: 'smooth' });
+    }, { capture: true, once: true }));
+    await page.locator('#film [data-journey=note-names]').click({ delay: 350 });
     assert.equal(await marked(page), 'note-names', 'The choice shows at once');
     // Three more while that one loads. Only the last may ever play.
     const from = await page.evaluate(() => {

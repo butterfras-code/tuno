@@ -321,6 +321,9 @@ function center() {
 addEventListener('resize', () => { if (performance.now() - browsed > 5000) center(); });
 for (const type of ['wheel', 'pointerdown', 'touchmove'] as const) film.addEventListener(type, () => { browsed = performance.now(); }, { passive: true });
 
+// Stop a smooth move to the current picture before it carries a different one under the finger.
+film.addEventListener('pointerdown', () => film.scrollTo({ left: film.scrollLeft, behavior: 'instant' }));
+
 function shot(journey: Journey, large: boolean) {
   const node = document.createElement('button'), still = document.createElement('span'), picture = document.createElement('img');
   node.type = 'button';
