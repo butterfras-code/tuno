@@ -26,7 +26,7 @@ const problems = [];
 async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
   const where = `${size.width}x${size.height} ${method}${edge ? ' ' + edge : ''}, ${pace}`;
   const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, hasTouch: !!size.hasTouch, reducedMotion: 'reduce', serviceWorkers: 'block' });
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(8000);
   page.on('pageerror', error => problems.push(`${where}: ${error.message}`));
   await page.addInitScript(([part, valves, edge]) => {
     localStorage.setItem('tunotes:fingering-warm-up', 'seen');
@@ -35,6 +35,8 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
       localStorage.setItem(['tunotes:hand-fit:v1', part, valves, turn, device, height].join(':'), JSON.stringify({ edge, flip: false, size: 60, pitch: 70, reach: 12, along: 50 }));
   }, [part, valves, edge]);
   await page.goto(new URL('/notes/?mode=practice', host.url).href);
+  // Offline storage is off here, and its notice would take a line in the middle of a round.
+  await page.addStyleTag({ content: '#offline-status { display: none !important }' });
   const setup = page.locator('.tug-inline:visible'), field = name => setup.getByLabel(name, { exact: true });
   await setup.waitFor();
   await field('Activity').selectOption('play');
@@ -44,10 +46,22 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
   await page.locator('#notes-practice .start-split-main').click();
   const actions = page.locator('.practice-play > .control-row');
   await actions.getByRole('button', { name: 'Finish', exact: true }).waitFor();
+  // The slide asks where to go before its first round.
+  const place = page.locator('dialog.slide-place[open]');
   await page.waitForTimeout(400);
+  if (await place.count()) { await place.getByRole('button', { name: 'Use default', exact: true }).click(); await place.waitFor({ state: 'hidden' }); await page.waitForTimeout(300); }
   const places = () => actions.locator('button:visible').evaluateAll(nodes => nodes.map(node => {
     const box = node.getBoundingClientRect(); return node.textContent + ' ' + Math.round(box.x) + ',' + Math.round(box.y);
   }).join(' | '));
+  // Every way to answer stays in reach: beside the round, or behind Tools where there is no room.
+  if (!await page.locator('.interaction-selector button:visible').count()) {
+    const tools = page.locator('.stand-tools');
+    await tools.click();
+    for (const way of ['Note Names', 'Solfège', 'Mic'])
+      if (!await page.locator('.interaction-selector:visible').getByRole('button', { name: way, exact: true }).count()) problems.push(`${where}: ${way} is out of reach`);
+    await tools.click();
+    await page.locator('.practice-play-header h2').evaluate(node => node.focus());
+  }
   const before = await places();
   if (keys) {
     for (const key of keys) await page.keyboard.down(key);
@@ -69,6 +83,10 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
       const x = boxes.get(a), y = boxes.get(b);
       if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2) found.push(`overlap: ${name(a)} and ${name(b)}`);
     }));
+    // Start focuses the name of the notes. Its frame must not reach the score.
+    const title = document.querySelector('.practice-play-header h2'), style = getComputedStyle(title), score = document.querySelector('.practice-play .counts').getBoundingClientRect();
+    const reach = title.getBoundingClientRect().bottom + (title === document.activeElement ? parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth) : 0);
+    if (score.height && score.top < reach - 1 && score.left < title.getBoundingClientRect().right) found.push('the name of the notes covers the score');
     const row = document.querySelector('.practice-play > .control-row'), edge = row.getBoundingClientRect();
     const items = [...row.children].filter(node => shown.includes(node) || node.matches('.practice-help')).map(node => node.getBoundingClientRect());
     const middles = items.map(box => (box.top + box.bottom) / 2);
@@ -80,7 +98,9 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
 }
 try {
   const total = jobs.length;
-  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await run(jobs.shift()); }));
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (jobs.length) { const job = jobs.shift(); await run(job).catch(error => problems.push(`${job.size.width}x${job.size.height} ${job.layout[1]}, ${job.pace}: ${error.message}`)); }
+  }));
   assert.deepEqual(problems, []);
   console.log(`${engine}: ${total} round layouts hold together`);
 } finally { await browser.close(); await host.close(); }

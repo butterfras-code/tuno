@@ -166,7 +166,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   #home.is-playing.music-stand .notes-workspace-header {
     .focus-navigation { min-width: 0; flex-basis: 130px; grid-template-columns: 1fr 1.2fr 1fr 1fr; }
     .focus-navigation .control { min-width: 0; padding-inline: 0; white-space: normal; overflow-wrap: anywhere; }
-    .notes-fullscreen { font-size: 0; width: 42px; min-width: 42px; padding: 0; }
+    .notes-fullscreen { font-size: 0; width: 42px; min-width: 42px; padding: 0; justify-content: center; }
     .notes-fullscreen::before { content: '⛶'; font-size: 20px; }
     .stand-tools { padding: 4px; font-size: 13px; }
   }
@@ -179,9 +179,11 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   #home.is-playing.music-stand .practice-play > .control-row > .practice-help summary { font-size: 0; min-width: 40px; text-align: center; }
   #home.is-playing.music-stand .practice-play > .control-row > .practice-help summary::after { content: '?'; font-size: 16px; }
 }
+@container round-actions (width < 360px) {
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) { gap: 4px; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .control { padding-inline: 6px; flex-shrink: 0; }
+}
 @container round-actions (width < 280px) {
-  #home.is-playing.music-stand .practice-play > .control-row:has(> .practice-sound-toggle:not([hidden])) { gap: 4px; }
-  #home.is-playing.music-stand .practice-play > .control-row:has(> .practice-sound-toggle:not([hidden])) > .control { padding-inline: 6px; flex-shrink: 0; }
   #home.is-playing.music-stand .practice-play > .control-row > .practice-sound-toggle {
     span:last-child { display: none; }
     &::after { content: '♩'; font-size: 20px; line-height: 1; }
@@ -192,9 +194,9 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary::after { content: '?'; font-size: 16px; }
 }
 @container round-actions (width < 200px) {
-  #home.is-playing.music-stand .practice-play > .control-row:has(> .practice-sound-toggle:not([hidden])) { gap: 2px; }
-  #home.is-playing.music-stand .practice-play > .control-row:has(> .practice-sound-toggle:not([hidden])) > .control { padding-inline: 2px; }
-  #home.is-playing.music-stand .practice-play > .control-row:has(> .practice-sound-toggle:not([hidden])) > .practice-help summary { min-width: 24px; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) { gap: 2px; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .control { padding-inline: 2px; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary { min-width: 24px; }
 }
 /* In the one row a small phone leaves, help is always the short one. */
 #home.is-playing.music-stand[data-tight] .practice-help summary { font-size: 0; min-width: 24px; text-align: center; }
@@ -259,10 +261,12 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 .staff-audio [aria-pressed=false] svg path:last-child { display: none; }
 #home.music-stand .practice-play-header { display: flex; align-items: center; gap: 5px; }
 #home.music-stand .practice-play-header h2 { min-width: 0; white-space: nowrap; }
+/* Start puts the focus on the name of the notes. Its frame stays inside, off the score below. */
+#home.is-playing.music-stand #notes-practice .practice-play .practice-play-header h2 { outline-width: 2px; outline-offset: -1px; }
 /* Beside the beats there is no room for the name of the notes. It takes a line of its own. */
 #home.is-playing.music-stand:is([data-compact],[data-short],[data-hand]) .practice-play-header:has(.practice-beats:not([hidden],:empty)) {
   flex-wrap: wrap; row-gap: 0;
-  h2 { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; outline-offset: -3px; padding-inline: 0; }
+  h2 { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .practice-beats { flex-wrap: wrap; justify-content: center; gap: 0 3px; max-width: 100%; }
   .practice-beats-label { white-space: nowrap; }
 }
