@@ -97,12 +97,13 @@ async function verifyAndStripSidecarCss(metafile) {
 }
 
 /** Static directory entries work on Pages, ordinary hosts, refresh and bookmarks. */
-export async function buildSuite(dev, sourceUrl, tugOpen = false) {
+export async function buildSuite(dev, sourceUrl, tugOpen = false, thumbnails = []) {
   const sharedOptions = {
     bundle: true, outdir: out.pathname,
     loader: { '.png': 'dataurl', '.svg': 'dataurl', '.ttf': 'dataurl', '.txt': 'text' },
     format: 'esm', target: 'es2022', minify: !dev, metafile: true,
-    define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev), CHROMATIC_TUG_OPEN: String(tugOpen) },
+    define: { ...brandDefines, HOSTED_OFFLINE_ENABLED: String(!dev), CHROMATIC_TUG_OPEN: String(tugOpen),
+      LESSON_COVERS: JSON.stringify(thumbnails.filter(name => name.endsWith('.cover.webp'))) },
   };
   const prependBanner = async rel => {
     const target = new URL(rel, out);

@@ -187,3 +187,11 @@ A new app also needs an entry in `areas` and a frame in the [build](../scripts/b
 A journey that stops early never passes. The check also renames a button on purpose and expects to be told.
 
 The pretend student misses the fourth note on purpose, and the round goes on (P04). The trumpet begins with three simulated fingertips on the app’s own hand screen, which finds them and puts the valves there. It lifts for Open and never presses it (B03).
+
+### Library covers
+
+In Official, `/learn/` prefers `<id>.cover.webp` and falls back to the ordinary still. The Watch filmstrip always uses `<id>.webp`. Community keeps its plain tiles.
+
+To make a cover, add the journey or lesson ID to `covers` in [watch-covers.mjs](../scripts/watch-covers.mjs). Layers paint back to front. Give each image its center, width, optional rotation in degrees and optional horizontal flip. For example, `layer(carl('skeptical'), 274, 148, 516, -12)` tilts Carl toward the dog. A `crop` also takes the source ID and a rectangle in the 400 × 250 journey still, in left, top, width, height order.
+
+Run `npm run watch:covers` after editing the layers or refreshing the source stills. It uses local Chromium and writes only the covers. Restart the Official preview to pick up new files. Check the middle 400 × 250 (400 × 200 for the lead pair) and the narrower phone crop before committing the WebPs.
