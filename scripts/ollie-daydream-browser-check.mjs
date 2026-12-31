@@ -1,11 +1,12 @@
-// Ollie's Super celebration on the real board, with a controlled clock: the tiger fits every screen, the message waits for him,
-// leaving early ends all of it, and reduced motion is one picture with its message.
+// Ollie's Super celebration on the real board, with a controlled clock: the tiger fits every screen, the message comes with
+// his roar, large and clear of his face, leaving early ends all of it, and reduced motion is one picture with its message.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { community } from './built-brand.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports, secondaryViewports } from './viewport-profiles.mjs';
+import { REVEAL } from '../src/official/shared/ui/ollie/dream.js';
 import { reviewScreenshot } from './verification-screenshots.mjs';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
@@ -50,6 +51,24 @@ const read = (page) =>
       ids: [...node.querySelectorAll('[id]')].map((n) => n.id),
     };
   });
+/** Puts these words in the title, dressed as the board would, and measures the letters themselves once they are still. */
+const say = (words) => {
+  const node = document.querySelector('.celebration'), title = node.querySelector('h2');
+  title.textContent = words;
+  title.classList.toggle('named-cheer', words.includes(','));
+  title.classList.toggle('long-cheer', words.length > 30);
+  for (const animation of node.getAnimations({ subtree: true })) if (animation.animationName === 'pop') animation.finish();
+  const letters = document.createRange();
+  letters.selectNodeContents(title);
+  // A line of text is measured with the font's own spare room. The letters and their tails fill 0.55 of the size each way from its middle.
+  const size = parseFloat(getComputedStyle(title).fontSize);
+  const rects = [...letters.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top: (top + bottom) / 2 - size * 0.55, bottom: (top + bottom) / 2 + size * 0.55 }));
+  const box = { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)), top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) };
+  const { left, bottom } = node.querySelector('[aria-label="Dismiss celebration"]').getBoundingClientRect();
+  // In his own scene the tiger's whiskers start at x = -50, and his ears at y = -420.
+  const svg = node.querySelector('.wide-act > svg'), { x, y } = new DOMPoint(-50, -420).matrixTransform(svg.getScreenCTM());
+  return { size, box, face: { left: x, top: y }, close: { left, bottom }, wide: innerWidth, high: innerHeight };
+};
 
 try {
   if (community) console.log('The community edition has no Ollie. Skipped.');
@@ -64,21 +83,28 @@ try {
         await page.clock.runFor(ms - last);
         last = ms;
         const now = await read(page);
-        assert.equal(now.message, 'hidden', `${profile.id}: the message waits at ${name}`);
-        assert.equal(now.confetti, 'hidden', `${profile.id}: so does the confetti`);
+        const seen = ms < REVEAL ? 'hidden' : 'visible';
+        assert.equal(now.message, seen, `${profile.id}: the message at ${name}`);
+        assert.equal(now.confetti, seen, `${profile.id}: the confetti at ${name}`);
         assert.ok(now.label.length > 5, 'a screen reader has the message from the start');
         assert.equal(new Set(now.ids).size, now.ids.length, 'every id is used once');
         const { act, width, height } = now;
         assert.ok(act.left >= -1 && act.right <= width + 1 && act.top >= -1 && act.bottom <= height + 1, `${profile.id}: he fits ${JSON.stringify(act)}`);
         title ??= now.title;
-        assert.deepEqual(now.title.top, title.top, 'nothing moves while it waits');
+        assert.deepEqual(now.title.top, title.top, 'nothing moves when it comes');
         await reviewScreenshot(page, { path: `${out}/${profile.id}-${name}.png` });
       }
       await page.clock.runFor(10400 - last);
-      const end = await read(page);
-      assert.equal(end.message, 'visible', `${profile.id}: the message comes`);
-      assert.ok(end.title.left >= -1 && end.title.right <= end.width + 1 && end.title.top >= -1, `${profile.id}: the message fits`);
-      await reviewScreenshot(page, { path: `${out}/${profile.id}-message.png` });
+      // Every usual message, and the longest kind of name, at the size it settles on.
+      for (const words of ['What an effort!', 'You kept at it!', 'Look at you go!', 'What an effort, Alexandria!', 'You kept at it, Alexandria-Josephine Montgomery-Featherstonehaugh!']) {
+        const { size, box, face, close, wide, high } = await page.evaluate(say, words);
+        const where = `${profile.id} “${words}”`;
+        assert.ok(box.left >= 0 && box.right <= wide && box.top >= 0 && box.bottom <= high, `${where}: fits ${JSON.stringify(box)}`);
+        assert.ok(box.right <= face.left || box.bottom <= face.top, `${where}: clear of his face ${JSON.stringify({ box, face })}`);
+        assert.ok(box.right <= close.left || box.top >= close.bottom, `${where}: clear of the close button`);
+        // The usual size is min(11vw, 14vh).
+        if (!words.includes(',')) assert.ok(size >= Math.min(wide * 0.11, high * 0.14) * 1.3, `${where}: clearly larger, ${size}`);
+      }
       await page.clock.runFor(2000);
       await page.locator(stage).waitFor({ state: 'detached' });
       await page.context().close();

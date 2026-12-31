@@ -22,15 +22,15 @@ The [Storybook import pass](../../scripts/ollie-coat.mjs) keeps the tabby M clea
 
 ## His collar
 
-He wears a slim blue collar with a blue and orange plaid bow tie. A little cream O tag hangs from the knot. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes. After changing its shape, run `node scripts/ollie-outlines.mjs`.
+He wears a slim blue collar with a blue and orange plaid bow tie. A little cream O tag hangs from the knot. [collar.js](../../src/official/shared/ui/ollie/collar.js) adds it when his drawings load, because the SVG files are regenerated from Studio. Its pieces are named for his chest or throat, so the rig bends them with his neck. The tiger wears it too, let out as far as it goes and high on his throat. His open jaw presses the front of it down. After changing its shape, run `node scripts/ollie-outlines.mjs`.
 
 His regular toast uses the same [sardine](../../src/official/shared/ui/ollie/sardine.ts) as his other catches in both looks.
 
 ## His daydream
 
-He sits up with an idea, puffs himself into a tiger in three breaths, roars, and shrinks back in the middle of it. He goes on roaring with his eyes shut. Then he looks at us, and at his paws, and only then does the message come. The pause before his eyes open is the joke, so shorten anything else first.
+He sits up with an idea, puffs himself into a tiger in three breaths, roars, and shrinks back in the middle of it. He goes on roaring with his eyes shut. The message arrives with the roar, 1.4 to 2 times its usual size, and stays to the end. Then he looks at us, and at his paws. The pause before his eyes open is the joke, so shorten anything else first.
 
-- [dream.js](../../src/official/shared/ui/ollie/dream.js) holds the timing. `REVEAL` is when the message may come. `HELD` is the roar, which is the one picture for reduced motion.
+- [dream.js](../../src/official/shared/ui/ollie/dream.js) holds the timing. `REVEAL` is when the message comes. `loud` on the act gives it its own place in [celebration.css](../../src/shared/ui/celebration.css): beside him on a wide screen, above him on an upright one. Classic Ollie’s toast does the same. `HELD` is the roar, which is the one picture for reduced motion.
 - [dream-poses.js](../../src/official/shared/ui/ollie/dream-poses.js) holds his faces, as settings of the seated rig.
 - [tiger.js](../../src/official/shared/ui/ollie/tiger.js) draws the animal at any size between the two. Every outline starts as his own and travels point by point to the tiger's. He keeps his green eyes and the M on his forehead. His tail uncurls along the floor and comes up behind him.
 - [outlines.js](../../src/official/shared/ui/ollie/outlines.js) is his own shape at the start and the end, written by [ollie-outlines.mjs](../../scripts/ollie-outlines.mjs). Run that script after any change to the rig or his faces. With `--check` it only compares.
