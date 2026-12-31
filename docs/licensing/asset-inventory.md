@@ -79,6 +79,8 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 
 Justin asked for the pair to announce each Watch demonstration from their booth, like commentators at a sporting event. Claude Opus 5.6 wrote the first [lines](../../src/official/watch/booth/commentary.json) from the two established personalities and added the banner under them, at Justin’s request in the style of a golf broadcast, as text and CSS over the existing [desk](../../src/official/watch/booth/desk.svg). The welcome and all the demonstrations now use a second script with acting directions from Justin’s planning session. Justin set the podcast premise, directed every scene and wrote many of the lines. Claude drafted the rest, and Justin reviewed them. Claude turned the directions into reactions from the existing poses. Five are poses the pair already had, seated, and looking down at the yard is the seated pose with new numbers. The raised paw of a protest moved into view. Justin chose and directed the sound of their [voices](../../src/official/watch/booth/voices.ts) by ear, a small soprano saxophone for Steph and a muted trombone for Carl. Claude wrote the synthesis, which the browser makes from plain tones and noise. Nothing is recorded or sampled. No artwork was added. No third-party material was used, and the existing grant applies.
 
+For Justin’s December 30 review, Codex removed the loose cable under the desk and redrew the [house seen from the oak](../../src/official/watch/booth/oak.svg) to match the blue siding, dark roof and glazed doors of the existing [Sunny Yard](../../src/official/site/yard.ts). Both edits use the project’s own vector and canvas drawings. Codex refreshed the Grand Tour, timer and counting thumbnails with the [Watch screenshot script](../../scripts/watch-thumbnails.mjs) from the running Official edition. No outside artwork or new permissions were needed. The existing grant applies.
+
 ### Steph and Carl · 2026-12-29
 
 Justin specified one selectable practice pair, the two commentators’ personalities, their
@@ -109,6 +111,18 @@ balance and the Super ending. Codex redrew the [cottage](../../src/official/watc
 in SVG, planted Carl’s weight over his feet, and animated two answering tail flicks
 and a shared laugh. Three small leaves drawn from the project’s oak motif fall
 behind the pair. The acorn remains in the toss study and the practice reward.
+
+On December 30, 2026, Justin asked for the generic squirrels in Yard Guard to become
+Steph and Carl. Claude posed the [existing figures](../../src/official/shared/ui/squirrels/perch.js)
+on the branch with larger heads, flatter paint and a heavier outline, and used
+Steph for the squirrel in the Yard Guard badge. The earlier squirrel drawings were
+removed from both places. No outside reference or artwork was used.
+
+On December 31, 2026, Justin asked for a separate generic squirrel for everyone who
+arrives after Steph and Carl. Claude drew [the plain squirrel](../../src/official/shared/ui/squirrels/stranger.js)
+from scratch as original vector paths in project code, with its own silhouette, markings
+and colors. Nothing was traced, and no outside reference or artwork was used. The
+existing GPL grant applies.
 
 Posture, face, paw and movement references only, with no tracing or embedded photos:
 [Berea College](https://forestryoutreach.berea.edu/the-center/the-forest-is-their-home/mammals/eastern-gray-squirrel/),
@@ -198,7 +212,7 @@ The maintainer asked for Daisy to be redrawn from photographs to the standard of
 
 Justin asked for a longer Show & Tail celebration using Percy’s approved pig wrestle and Uno’s existing board catch. Claude moved the v4 scene from the Workshop to the [official runtime](../../src/official/shared/ui/percy-wrestle.js) without changing a drawing or its timing, and wrote the [sequencing](../../src/official/shared/ui/signature.ts). The [community version](../../src/shared/brand/community/signature.ts) rearranges the existing Pip and star shapes. The Celebrate and Super buttons use two new geometric line icons in [the board icon set](../../src/board/ui.ts): a dog treat, and the same treat with six rays. Justin asked for the treat and the step up; Claude drew both paths from scratch. Both editions share them. No new character art, external source or permission. This is the scene’s first use in a student-facing build, so the open questions in the Percy entry above apply to it and publication still needs Justin’s approval.
 
-### Fingering Explorer · 2026-12-29
+### Paw-sition Practice, formerly Fingering Explorer · 2026-12-29
 
 Justin requested an Arcade sandbox for orchestral strings. Codex composed its [badge](../../src/official/shared/ui/arcade-badges.ts) with the existing listening portrait, theme-aware frame and a new code-drawn four-string violin. The [community launcher](../../src/shared/brand/community/launcher.ts) uses a quarter-note symbol. Both use the existing game badge role. No third-party artwork or separate grant was supplied. Existing project terms and uncertainties about the underlying portrait and AI-assisted contributions apply.
 
@@ -408,6 +422,8 @@ The maintainer asked for a Super celebration in which Ollie sits up, turns into 
 - **Human decisions.** The maintainer set the story and the tiger's size, asked earlier for the message to follow the animation, reviewed the stills on December 26, 2026 and approved the film the same day. They set aside an earlier idea with a ball of yarn, which is not in the project.
 - **AI assistance.** Claude drew the tiger, wrote the change between the two animals and proposed the look at his paws and the timing.
 - **References and permissions.** Thumbnails of tigers in a public image search were looked at for general anatomy. Nothing was traced, copied or saved to the project. No photograph, third-party artwork or font was added. The existing GPL grant applies.
+- **Revision, December 30, 2026.** The maintainer asked for the collar at his neck and for a larger message during the roar. This replaces the message that followed the animation. Claude raised the tiger's collar and bow and set the words beside or above him. No outside artwork was used.
+- **Revision, December 31, 2026.** The maintainer asked for the collar a little lower. Claude moved it down in the Storybook and Classic tigers. No outside artwork was used.
 - **Correction.** One neck stripe in [Storybook.svg](../../src/official/shared/ui/ollie/Storybook.svg) reached just past his outline. Its top edge was moved in.
 
 ## Uno Practice and Classic B · U8A

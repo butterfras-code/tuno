@@ -18,6 +18,9 @@ async function exercise(page, theme, touch) {
     await page.goto(new URL('/' + route + '/?theme=' + theme, host.url).href);
     await page.locator('html[data-theme=' + theme + ']').waitFor();
     await page.evaluate(() => document.fonts.ready);
+    // A browser fills an open menu itself wherever its options have no surface, usually with white.
+    const bare = await page.evaluate(() => [...document.querySelectorAll('option')].filter(node => /, 0\)$|^transparent$/.test(getComputedStyle(node).backgroundColor)).map(node => node.text));
+    assert.deepEqual(bare, [], route + ' in ' + theme + ': menus sit on a theme surface');
   };
   const activate = node => touch ? node.tap() : node.press('Space');
   async function inspect(selector, role, active = false) {

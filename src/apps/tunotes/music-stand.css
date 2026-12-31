@@ -21,8 +21,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   }
   .practice-stage, .practice-play { display: contents; }
   .practice-play-header { flex-wrap: nowrap; grid-area: title; min-width: 0; padding: 0; }
-  .practice-play-header h2 { margin: 0; font-size: clamp(16px,1.6vw,24px); white-space: normal; }
-  .counts { grid-area: counts; min-height: 0; padding: 0; }
+  .practice-play-header h2 { margin: 0; font-size: clamp(16px,1.6vw,24px); white-space: normal; text-wrap: balance; }
+  .counts { grid-area: counts; min-height: 0; padding: 0; text-wrap: balance; }
   .practice-play > .staff-panel {
     grid-area: paper; min-width: 0; min-height: 0; align-self: stretch; height: auto; padding: 0;
     grid-template-rows: minmax(0,1fr); border-radius: 18px; border: 0; box-shadow: 0 2px 5px #291d091a;
@@ -33,6 +33,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   &:not([data-fold],[data-hand]) .practice-play > .feedback { min-height: 44px; }
   .practice-play > .control-row { grid-area: actions; align-self: center; justify-content: center; gap: 4px; }
   .practice-play > .control-row .control { min-height: 44px; padding: 4px 10px; }
+  /* Continue keeps its place while it waits, so Pause and Finish never move. */
+  .practice-play > .control-row .control[data-idle] { visibility: hidden; }
   .control-row, .counts, .practice-play-header { justify-content: center; text-align: center; }
   .play-stage > .practice-companion {
     grid-area: friend; container-type: size; display: grid; justify-items: center; align-content: center; position: static;
@@ -73,7 +75,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
       .treat-progress { width: calc(100cqw + 44px); justify-self: start; text-align: center; }
     }
     .practice-companion .treat-progress { font-size: 10px; margin: 0; }
-    .counts { font-size: 12px; text-align: left; }
+    /* The first answer makes this line longer. Keep its second line from the start, so the staff stays put. */
+    .counts { font-size: 12px; line-height: 1.15; text-align: left; min-height: 2.3em; align-content: center; }
     .control-row .control { min-width: 0; font-size: 14px; }
   }
   /* Keep the one-line score and staff height on a 390px phone. */
@@ -90,8 +93,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     }
     .play-stage > .practice-companion { display: none; }
     .counts { font-size: 12px; }
-    .practice-help summary { font-size: 0; min-width: 40px; text-align: center; }
-    .practice-help summary::after { content: '?'; font-size: 16px; }
     .fingering-actions .control { font-size: 13px; padding-inline: 4px; }
     .horn-side { margin: 0; font-size: 12px; width: 100%; }
     .practice-play-header h2 { font-size: 15px; }
@@ -107,12 +108,14 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .answer-rows { display: block; }
     .keyboard-answers .piano { height: clamp(110px,38dvh,180px); }
     .notes-mic { gap: 3px; }
+    &[data-hand] .practice-play > .control-row { align-self: end; }
     &[data-hand] .play-stage.practice-view {
       grid-template-areas: 'paper title' 'paper counts' 'paper actions' 'paper entry' 'feedback feedback';
       grid-template-rows: auto auto minmax(48px,1fr) auto auto;
       grid-template-columns: minmax(0,1fr) minmax(196px,37%);
     }
   }
+  &[data-slim] .counts { min-height: 3.45em; }
   &[data-fold]:not([data-short]) {
     &[data-compact] {
       .play-stage > .practice-companion { height: 60px; }
@@ -132,39 +135,79 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     &:has(> .practice-companion .change-buddy) { grid-template-columns: auto minmax(0,1fr) 88px; }
     .practice-play > .control-row, .fingering-actions { flex-wrap: nowrap; }
     .practice-play > .control-row { position: relative; }
-    .practice-sound-toggle + .control:not([hidden]) + .control { display: none; } /* Finish waits behind Continue. */
+    .control[data-idle], .control:has(~ .practice-continue:not([hidden],[data-idle])):not(:first-child) { display: none; } /* Finish waits behind Continue. */
     .practice-help { position: static; }
     .practice-help[open] p { left: 0; right: auto; }
-    .practice-help summary { font-size: 0; min-width: 24px; text-align: center; }
-    .practice-help summary::after { content: '?'; font-size: 16px; }
     .note-entry { align-self: center; }
     .fingering-actions .control { flex: 1 1 0; justify-content: center; text-align: center; white-space: normal; line-height: 1.15; }
     .horn-side { flex: none; width: 24px; }
   }
-  footer.suite-footer, &[data-fold] .interaction-selector { display: none; }
-  &[data-tools] footer.suite-footer, &[data-tools][data-fold] .interaction-selector {
+  /* Two rows of two beside a side hand. A name may take two lines, and never breaks inside a word. */
+  &[data-beside] .interaction-selector {
+    grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: minmax(44px,1fr);
+    .control { overflow-wrap: normal; line-height: 1.15; }
+  }
+  /* On the smallest phones Sound goes under the name of the notes, or the name would take a line for each word. */
+  &[data-beside] .practice-play-header { flex-wrap: wrap; h2 { flex: 1 1 4em; } }
+  footer.suite-footer, &[data-fold]:not([data-beside]) .interaction-selector { display: none; }
+  &[data-tools] footer.suite-footer, &[data-tools][data-fold]:not([data-beside]) .interaction-selector {
     display: grid; position: fixed; left: 50%; top: var(--tools-top); z-index: 30; transform: translateX(-50%);
     background: var(--color-surface); width: min(550px,96vw); padding: 6px; border-radius: 12px; box-shadow: 0 5px 24px #17211140;
   }
-  &[data-tools][data-fold] footer.suite-footer { top: calc(var(--tools-top) + 64px); }
+  &[data-tools][data-fold]:not([data-beside]) footer.suite-footer { top: calc(var(--tools-top) + 64px); }
 }
 @media (orientation:portrait) and (min-width:730px) {
   #home.is-playing.music-stand[data-hand]:not([data-compact]):where(:not([data-string-region][data-short])) .play-stage.practice-view {
     grid-template-columns: minmax(0,1fr) 30%;
-    grid-template-rows: auto auto minmax(50px,auto) minmax(170px,1fr) auto auto;
-    grid-template-areas: 'title friend' 'counts friend' 'actions friend' 'paper paper' 'feedback feedback' 'entry entry';
+    grid-template-rows: auto minmax(70px,auto) minmax(170px,1fr) auto auto auto;
+    grid-template-areas: 'title friend' 'counts friend' 'paper paper' 'feedback feedback' 'actions actions' 'entry entry';
   }
 }
+/* A hand can leave any row less than the screen. These two rows answer to their own width:
+   the tabs wrap inside themselves, and Pause, Finish and help stay on one line below the music. */
+#home.is-playing.music-stand .notes-workspace-header { container: stand-header / inline-size; }
 @media (max-width:560px) {
+  #home.is-playing.music-stand .notes-workspace-header { padding: 4px 2px; gap: 2px; }
+}
+@container stand-header (width <= 556px) {
   #home.is-playing.music-stand .notes-workspace-header {
-    padding: 4px 2px; gap: 2px;
     .focus-navigation { min-width: 0; flex-basis: 130px; grid-template-columns: 1fr 1.2fr 1fr 1fr; }
     .focus-navigation .control { min-width: 0; padding-inline: 0; white-space: normal; overflow-wrap: anywhere; }
-    .notes-fullscreen { font-size: 0; width: 42px; min-width: 42px; padding: 0; }
+    .notes-fullscreen { font-size: 0; width: 42px; min-width: 42px; padding: 0; justify-content: center; }
     .notes-fullscreen::before { content: '⛶'; font-size: 20px; }
     .stand-tools { padding: 4px; font-size: 13px; }
   }
 }
+#home.is-playing.music-stand .play-stage.practice-view:not(.class-practice, .challenge-active) .practice-play > .control-row {
+  flex-wrap: nowrap; justify-self: stretch; container: round-actions / inline-size;
+}
+#home.is-playing.music-stand[data-tight] .play-stage.practice-view:not(.class-practice, .challenge-active) .practice-play > .control-row { container-type: normal; }
+@container round-actions (width < 270px) {
+  #home.is-playing.music-stand .practice-play > .control-row > .practice-help summary { font-size: 0; min-width: 40px; text-align: center; }
+  #home.is-playing.music-stand .practice-play > .control-row > .practice-help summary::after { content: '?'; font-size: 16px; }
+}
+@container round-actions (width < 360px) {
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) { gap: 4px; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .control { padding-inline: 6px; flex-shrink: 0; }
+}
+@container round-actions (width < 280px) {
+  #home.is-playing.music-stand .practice-play > .control-row > .practice-sound-toggle {
+    span:last-child { display: none; }
+    &::after { content: '♩'; font-size: 20px; line-height: 1; }
+  }
+}
+@container round-actions (width < 430px) {
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary { font-size: 0; min-width: 40px; text-align: center; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary::after { content: '?'; font-size: 16px; }
+}
+@container round-actions (width < 200px) {
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) { gap: 2px; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .control { padding-inline: 2px; }
+  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary { min-width: 24px; }
+}
+/* In the one row a small phone leaves, help is always the short one. */
+#home.is-playing.music-stand[data-tight] .practice-help summary { font-size: 0; min-width: 24px; text-align: center; }
+#home.is-playing.music-stand[data-tight] .practice-help summary::after { content: '?'; font-size: 16px; }
 #home.music-stand:is([data-short],[data-compact]) {
   .answer-rows { display: block; }
   .answer-key-hints { display: none; }
@@ -206,15 +249,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 @media (max-width: 600px) {
   #home .preset-preview-scene .reference-do { display: block; margin: 8px auto 0; }
 }
-/* At 320px the full help label forces a second row over the score.
-   Use the same help affordance as landscape Practice. */
-@media (max-width: 345px) {
-  #home.is-playing.music-stand[data-compact] .practice-play:has(.staff-audio:not([hidden])) {
-    .practice-help summary { font-size: 0; min-width: 32px; text-align: center; }
-    .practice-help summary::after { content: '?'; font-size: 16px; }
-  }
-}
-
 /* One utility row during the clock. The setup navigation returns on Pause. */
 #home.is-playing.music-stand:has(.round-bar:not([hidden])) {
   > .app-header:not(:has([role=alert]:not(:empty))), .focus-navigation, .stand-tools,
@@ -234,6 +268,22 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 .staff-audio [aria-pressed=false] svg path:last-child { display: none; }
 #home.music-stand .practice-play-header { display: flex; align-items: center; gap: 5px; }
 #home.music-stand .practice-play-header h2 { min-width: 0; white-space: nowrap; }
+/* Start puts the focus on the name of the notes. Its frame stays inside, off the score below. */
+#home.is-playing.music-stand #notes-practice .practice-play .practice-play-header h2 { outline-width: 2px; outline-offset: -1px; }
+/* Beside the beats there is no room for the name of the notes. It takes a line of its own. */
+#home.is-playing.music-stand:is([data-compact],[data-short],[data-hand]) .practice-play-header:has(.practice-beats:not([hidden],:empty)) {
+  flex-wrap: wrap; row-gap: 0;
+  h2 { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .practice-beats { flex-wrap: wrap; justify-content: center; gap: 0 3px; max-width: 100%; }
+}
+/* A short, narrow column with the beats has no room for the slide's picture. The position stays. */
+#home.is-playing.music-stand[data-short][data-compact] .practice-view:has(.practice-beats:not([hidden],:empty)) .slide-input {
+  .slide-horn { display: none; }
+  .slide-cue { display: flex; align-items: baseline; justify-content: center; gap: 6px; line-height: 1; }
+}
+/* In the narrowest column the four beats stay together, under their label. */
+#home.is-playing.music-stand[data-slim] .practice-beats { gap: 0; b { width: 1.4em; height: 1.4em; } }
+#home.is-playing.music-stand[data-slim] .practice-beats-label { flex-basis: 100%; justify-items: center; line-height: 1.2; }
 #home.music-stand:is([data-compact],[data-short],[data-hand]) .staff-audio {
   gap: 3px;
   .ui-control { padding-inline: 5px; }
@@ -343,6 +393,14 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 #home.music-stand[data-tight]:has(.string-input[data-docked]) .practice-play > .counts {
   min-height: min-content;
   line-height: 1.15;
+}
+
+/* With the beats as well, Sound stands beside the name and the beats, and the score keeps to one line. */
+#home.is-playing.music-stand[data-tight]:has(.string-input[data-docked]) .practice-play:has(.practice-beats:not([hidden],:empty)) {
+  .practice-play-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 5px; }
+  .practice-play-header > * { grid-column: 1; }
+  .practice-play-header > :not(h2,.practice-beats) { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  > .counts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Freeform hands may leave the playable window on any side of the screen. */

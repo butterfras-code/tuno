@@ -82,7 +82,13 @@ try {
   await student.keyboard.press('ArrowDown');
   // The slide animation temporarily adds moving tiles over the settled cells.
   const positions = () => board.locator('.dw-cell').evaluateAll(cells => cells.map(cell => cell.ariaLabel));
-  const state = await positions();
+  // The game holds a quick second move for a moment, so wait until the board stops changing.
+  let state = await positions();
+  for (let still = 0; still < 5; still++) {
+    await student.waitForTimeout(100);
+    const next = await positions();
+    if (next.join() !== state.join()) { state = next; still = -1; }
+  }
   assert(state.length > 0);
   await appearance(student, 'under');
   assert.deepEqual(await positions(), state);

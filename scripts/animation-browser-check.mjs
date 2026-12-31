@@ -155,7 +155,7 @@ await runHostedModes(async (host, url, mode) => {
 
     await page.setViewportSize({ width: 1120, height: 1000 });
     await tempo.fill('120'); await tempo.press('Enter');
-    await page.getByLabel('Meter', { exact: true }).selectOption('3/4');
+    await page.getByLabel('Accent', { exact: true }).selectOption('3/4');
     await page.getByLabel('Subdivision', { exact: true }).selectOption('3');
     await page.evaluate(() => {
       window.clickTimes = [];
@@ -262,7 +262,7 @@ await runHostedModes(async (host, url, mode) => {
     await tempo.fill('240'); await tempo.press('Enter');
     const face = () => pet.evaluate(dog => ['brow-right', 'ear-right'].map((part, i) =>
       Number(dog.querySelector('[id$="-' + part + '"]').getAttribute('transform').match(/-?[\d.]+/g)[1 - i])));
-    await page.getByLabel('Meter', { exact: true }).selectOption('4/4');
+    await page.getByLabel('Accent', { exact: true }).selectOption('4/4');
     await page.getByRole('button', { name: 'Accent beat 3', exact: true }).click();
     await page.getByRole('button', { name: 'Start metronome', exact: true }).first().click();
     const accents = await page.evaluate(() => new Promise(done => {

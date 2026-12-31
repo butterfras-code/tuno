@@ -35,10 +35,7 @@ export const TOAST = 3;
 export type NoiseEvent = 'arrive' | 'leave' | 'alert' | 'calm' | 'toast';
 export type NoiseRules = ReturnType<typeof noiseRules>;
 
-/**
- * Quiet brings buddies one at a time and noise sends the newest away. The first one never leaves: students earn
- * company and celebrations, not affection (P08).
- */
+/** Visitors step out newest first. Even an empty meter needs just two quiet seconds to welcome one back. */
 export function noiseRules(most: number) {
   let buddies = 0,
     // Quiet collected toward the next buddy, and since anyone last left.
@@ -77,7 +74,7 @@ export function noiseRules(most: number) {
         if (noise >= PATIENCE) {
           noise = 0;
           toward = streak = toasts = 0;
-          if (buddies > 1) {
+          if (buddies > 0) {
             buddies--;
             events.push('leave');
           }

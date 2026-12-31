@@ -111,6 +111,11 @@ export function showPin(grip: HTMLButtonElement, pinned: boolean, action?: strin
   for (const path of grip.querySelectorAll('path')) path.setAttribute('d', paths[pinned ? 'pin' : 'drag']);
 }
 
+export function isDoublePress(last: PointerEvent, up: PointerEvent) {
+  return last.pointerType === up.pointerType && up.timeStamp - last.timeStamp <= 400 &&
+    Math.hypot(up.clientX - last.clientX, up.clientY - last.clientY) <= (up.pointerType === 'mouse' ? 6 : 22);
+}
+
 // The drag handlers report only stationary releases. Never hold up a drag
 // waiting for the second press, or count a click synthesized after a drag.
 export function pinGrip(grip: HTMLButtonElement, toggle: () => void) {
@@ -124,8 +129,7 @@ export function pinGrip(grip: HTMLButtonElement, toggle: () => void) {
     }
   };
   return (up?: PointerEvent) => {
-    if (up && last && last.pointerType === up.pointerType && up.timeStamp - last.timeStamp <= 400 &&
-      Math.hypot(up.clientX - last.clientX, up.clientY - last.clientY) <= (up.pointerType === 'mouse' ? 6 : 22)) {
+    if (up && last && isDoublePress(last, up)) {
       last = undefined;
       toggle();
     } else {

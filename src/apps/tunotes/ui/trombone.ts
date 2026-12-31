@@ -90,6 +90,8 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     if (contact !== e.pointerId || !fit) return;
     const x = e.clientX, y = e.clientY;
     const n = positionAt(fit,x,y,input.position);
+    // Heard, not scored, so a key still held keeps the same note under the finger and after it lifts.
+    if (live) return n ? input.hold('pointer',n) : input.release('pointer');
     if (!n) { input.reset(); anchor = undefined; return; }
     // Slow travel through a stop must settle too. Ignore small finger tremors.
     const moving = !anchor || Math.hypot(x-anchor[0],y-anchor[1]) > 5;
@@ -98,12 +100,14 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
   }
   track.node.onpointerdown = e => {
     if ((!live && !e.isPrimary) || e.button !== 0 || contact !== undefined || dialog || !fit) return;
-    e.preventDefault(); input.reset(); contact = e.pointerId;
+    e.preventDefault(); if (!live) input.reset(); contact = e.pointerId;
     track.node.setPointerCapture(contact); follow(e,true);
   };
   track.node.onpointermove = e => follow(e);
   track.node.onpointerup = track.node.onpointercancel = track.node.onlostpointercapture = e => {
-    if (e.pointerId === contact) reset();
+    if (e.pointerId !== contact) return;
+    if (!live) return reset();
+    contact = undefined; input.release('pointer');
   };
   track.node.oncontextmenu = e => e.preventDefault();
   function dock(b: Bounds, schedule: () => void) {
@@ -199,7 +203,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       place(resume); return true;
     },
     keydown(e: KeyboardEvent) {
-      if (dialog || contact !== undefined) return false;
+      if (dialog || contact !== undefined && !live) return false;
       const arrow = e.target === track.node && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key);
       if (!arrow && !/^[1-7]$/.test(e.key)) return false;
       e.preventDefault();

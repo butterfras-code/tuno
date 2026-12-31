@@ -939,6 +939,22 @@ try {
       await p.keyboard.press('Escape');
     }
   });
+  await scenario('narrow-copy', async () => {
+    await p.setViewportSize(viewportProfiles.find(({ id }) => id === 'narrow').viewport);
+    const tray = await openTray(p);
+    await button('Add Whiteboard', tray).tap();
+    await openTray(p);
+    const card = await button('Hide Whiteboard', tray).boundingBox();
+    // Tap the actual center even if a second button covers it.
+    await p.touchscreen.tap(card.x + card.width / 2, card.y + card.height / 2);
+    assert.equal(await widget('whiteboard').count(), 1);
+    assert(await widget('whiteboard').isHidden());
+    await openTray(p);
+    await button('Show Whiteboard', tray).locator('svg').tap();
+    await openTray(p);
+    await button('Add another Whiteboard', tray).tap();
+    assert.equal(await widget('whiteboard').count(), 2);
+  });
   // Every board is managed from its own card, without opening it.
   await scenario('cards', async () => {
     const field = label('Board name'),
@@ -1582,7 +1598,9 @@ try {
         );
       }
       const [title, dog] = [await stage.locator('h2').boundingBox(), await act().boundingBox()];
-      assert(title.y + title.height <= dog.y + dog.height * 0.2 && dog.height > 40, id + ' title clear of the act');
+      // A shouted message stands beside its performance on a wide screen.
+      const beside = title.x + title.width <= dog.x + 1;
+      assert((beside || title.y + title.height <= dog.y + dog.height * 0.2) && dog.height > 40, id + ' title clear of the act');
     };
     // One press each, and every way out returns to the button that was pressed.
     for (const name of ['Celebrate', super_]) {

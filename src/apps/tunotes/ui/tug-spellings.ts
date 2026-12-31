@@ -59,9 +59,9 @@ export function spellingGrid(apply: (rule: Collection) => void) {
       });
     }
   }
-  node.append(el('small', '', 'Tap to change every octave. Underlined = in key. + = added.'));
+  node.append(el('small', '', 'Tap to change every octave. Underlined = in key. + = added.'), reset);
   return {
-    node, reset,
+    node,
     update(s: Span) {
       span = s;
       defaults.clear();

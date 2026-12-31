@@ -23,7 +23,7 @@ const films = {
   trooper: { at: [400, 2700, 4980, 7300], end: 8300 },
   daisy: { at: [700, 1250, 3900, 7900], end: 8500 },
   squirrels: { at: [300, 1750, 2300, 2620, 4300], end: 6300 },
-  ollie: { at: [400, 3300, 4360, 5600, 7200], end: 9700, reveal: 8520 },
+  ollie: { at: [400, 3300, 4360, 5600, 7200], end: 9700, reveal: 3760 },
 };
 
 async function open({ viewport, hasTouch }, reducedMotion = 'no-preference') {
@@ -91,7 +91,7 @@ try {
           await page.clock.runFor(ms - last);
           last = ms;
           const now = await read(page, ms), { act, title, width, height } = now, where = `${profile.id} ${name} at ${ms}`;
-          assert.equal(now.message, film.reveal ? 'hidden' : 'visible', `${where}: the message`);
+          assert.equal(now.message, film.reveal && ms < film.reveal ? 'hidden' : 'visible', `${where}: the message`);
           assert.equal(new Set(now.ids).size, now.ids.length, `${where}: every id is used once`);
           assert.ok(act.left >= -1 && act.right <= width + 1 && act.top >= -1 && act.bottom <= height + 1, `${where}: fits ${JSON.stringify(act)}`);
           assert.ok(title.left >= -1 && title.right <= width + 1 && title.top >= -1, `${where}: the message fits`);
@@ -100,7 +100,7 @@ try {
           if (profile.whole) await reviewScreenshot(page, { path: `${out}/${profile.id}-${name}-${ms}.png` });
         }
         if (!profile.whole) { await leave(page); continue; }
-        if (film.reveal) {
+        if (film.reveal > last) {
           await page.clock.runFor(film.reveal + 60 - last);
           last = film.reveal + 60;
           assert.equal((await read(page)).message, 'visible', `${profile.id} ${name}: the message comes`);

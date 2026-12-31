@@ -71,6 +71,21 @@ const press = async (page, name) => { await stir(page); await page.getByRole('bu
 /** Past the announcers, straight to the demonstration. */
 const skip = page => page.evaluate(() => { if (document.querySelector('#interlude')) document.querySelector('#next').click(); });
 const visit = async (page, search = '') => { await page.goto(home + search); await skip(page); };
+// Browsers with autoplay already enabled do not need a press.
+async function enableSound(page) {
+  if (await page.locator('#sound').textContent() === 'Enable sound') await page.locator('#sound').click();
+  await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
+}
+// Even in an autoplay-enabled browser, make the first sound wait for a gesture.
+const blockAutoplay = page => page.addInitScript(() => {
+  if (self !== parent) return;
+  let allowed = false;
+  addEventListener('click', event => { if (event.isTrusted) allowed = true; }, true);
+  window.AudioContext = class extends AudioContext {
+    get state() { return allowed ? super.state : 'suspended'; }
+    resume() { return allowed ? super.resume() : new Promise(() => {}); }
+  };
+});
 const wait = ms => new Promise(done => setTimeout(done, ms));
 /** Practice in the ordinary app first, then take a class seat, so there is something to disturb. */
 async function settledIn(page) {
@@ -101,9 +116,12 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   requests.length = 0;
   // Outside the rotation, watching goes on through the shelves.
   const mode = playlist('showcase').includes(journey) ? 'showcase' : 'explore', list = playlist(mode);
-  await visit(page, `?mode=${mode}&journey=${journey.id}`);
+  await page.goto(home + `?mode=${mode}&journey=${journey.id}`);
+  // The pause below must be in one performance, including when autoplay is blocked.
+  if (journey.id === 'count-then-play') { await enableSound(page); await page.locator('#sound').blur(); }
+  await skip(page);
   await page.evaluate(() => { window.announced = []; });
-  await onScreen(page, journey.id);
+  await onScreen(page, journey.id, journey.underWay ? journey.patience : undefined);
   assert.equal(await marked(page), journey.id);
   const frame = page.frameLocator('iframe.ready');
   assert.ok(await frame.locator('html').evaluate(() => self.origin === 'null' && !indexedDB && !navigator.locks && !(navigator.mediaDevices instanceof EventTarget) &&
@@ -177,7 +195,7 @@ const sections = {
     assert.deepEqual(await page.locator('#film .shot').evaluateAll(nodes => nodes.map(node => node.dataset.journey)), playlist('tour').map(item => item.id));
     assert.ok(await page.locator('#film img').evaluateAll(async images => { await Promise.all(images.map(image => image.decode())); return images.every(image => image.naturalWidth === 400); }), 'Real pictures');
     assert.equal(new URL(page.url()).search, '', 'The Tour needs no address of its own');
-    await heard(page, opening.id, opening.milestones[0].id);
+    await heard(page, opening.id, opening.milestones[0].id, opening.patience);
     await stir(page);
     await settles(page, false);
     // From here, a strip with everything in it.
@@ -186,7 +204,11 @@ const sections = {
     await heard(page, 'chromatic-tug', 'pulled');
     await stir(page);
     await settles(page, false);
-    await page.locator('#film [data-journey=note-names]').click();
+    // A press while the strip is centering must choose the picture under the finger.
+    await page.locator('#film').evaluate(node => node.addEventListener('pointerdown', () => {
+      node.scrollTo({ left: node.scrollWidth, behavior: 'smooth' });
+    }, { capture: true, once: true }));
+    await page.locator('#film [data-journey=note-names]').click({ delay: 350 });
     assert.equal(await marked(page), 'note-names', 'The choice shows at once');
     // Three more while that one loads. Only the last may ever play.
     const from = await page.evaluate(() => {
@@ -234,14 +256,24 @@ const sections = {
     await page.keyboard.press('Space');
     await heard(page, 'piano-challenge', 'miss');
 
+    // The strip can already have faded by the fourth answer. Open it from the keyboard.
+    await settles(page, true);
+    await page.locator('#tab').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#film [aria-current=true]:visible').focus();
     // Moving along the strip with the keyboard looks without choosing.
-    await page.locator('#film [aria-current=true]').focus();
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.journey), 'trumpet-warm-up');
     assert.equal(await marked(page), 'piano-challenge');
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'Focus is visible');
+    // Tab can land on a picture just as the strip starts fading after a choice.
+    await page.locator('#film').evaluate(film => film.addEventListener('click', () => {
+      film.querySelector('[aria-current]').focus();
+    }, { once: true }));
     await page.keyboard.press('Enter');
     assert.equal(await marked(page), 'trumpet-warm-up');
+    assert.equal(await away(page), false, 'Focus keeps the fading strip available to the next key');
+    await page.locator('#tab').focus();
     await skip(page);
     await onScreen(page, 'trumpet-warm-up');
 
@@ -281,6 +313,56 @@ const sections = {
     await watch.close();
   },
 
+  /** Neither an idle mouse nor a touch screen should leave a viewer guessing where the controls went. */
+  async handle(browser) {
+    for (const [id, theme] of [['phone', 'sunny'], ['phone-landscape', 'under'], ['chromebook', 'classic'], ['classroom', 'sunny']]) {
+      const watch = await viewer(browser, profile(id)), { page } = watch;
+      await page.addInitScript(theme => { if (self === parent) localStorage.setItem('tuno.theme.v1', theme); }, theme);
+      await visit(page, '?journey=note-names');
+      await onScreen(page, 'note-names');
+      await settles(page, true);
+      const tab = page.locator('#tab');
+      assert.equal(await tab.getAttribute('aria-expanded'), 'false');
+      assert.equal(await tab.getAttribute('aria-label'), 'Show the controls');
+      assert.ok(await tab.isVisible());
+      const speaker = page.locator('#sound');
+      assert.equal(await speaker.count(), 1);
+      assert.ok(await speaker.isVisible());
+      if (profile(id).hasTouch) {
+        await page.locator('#bar').evaluate(node => { node.style.paddingBottom = '24px'; });
+        await page.waitForFunction(() => {
+          const handle = document.querySelector('#tab').getBoundingClientRect();
+          const picture = document.querySelector('#stage').getBoundingClientRect();
+          return handle.bottom <= innerHeight - 24 && picture.bottom <= handle.top;
+        });
+      }
+      if (profile(id).hasTouch) await tab.tap(); else await tab.click();
+      await page.locator('#controls').waitFor();
+      await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
+      await speaker.click();
+      assert.equal(await speaker.textContent(), 'Unmute');
+      await tab.click();
+      await settles(page, true);
+      assert.equal(await speaker.textContent(), 'Unmute');
+      await speaker.click();
+      await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
+      assert.equal(await tab.getAttribute('aria-expanded'), 'false', 'Unmute leaves the strip closed');
+      await tab.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await tab.getAttribute('aria-expanded'), 'true');
+      await page.keyboard.press('Space');
+      assert.equal(await tab.getAttribute('aria-expanded'), 'false');
+      // An upward swipe can be followed by a synthetic click on the same handle.
+      const box = await tab.boundingBox();
+      await page.mouse.move(box.x + 20, box.y + 35);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 20, box.y - 30);
+      await page.mouse.up();
+      assert.equal(await tab.getAttribute('aria-expanded'), 'true', id);
+      await watch.close();
+    }
+  },
+
   /** Put away, the controls stay away until someone asks, whatever plays next. */
   async dismissing(browser) {
     const watch = await viewer(browser), { page } = watch, controls = page.locator('#controls'), tab = page.locator('#tab');
@@ -293,7 +375,7 @@ const sections = {
     await reviewScreenshot(page, { path: `${evidence}/dismissed.png` });
     await stir(page);
     await settles(page, false);
-    assert.equal(await controls.isVisible(), false, 'A moving mouse shows only the tab');
+    assert.equal(await controls.isVisible(), false, 'A moving mouse leaves the strip dismissed');
     assert.equal(await tab.getAttribute('aria-expanded'), 'false');
     await page.locator('body').focus();
     await page.keyboard.press('ArrowRight');
@@ -318,7 +400,9 @@ const sections = {
       return after.map((time, index) => (time - before[index]) / real);
     };
     const near = (rates, wanted) => { for (const rate of rates) assert.ok(Math.abs(rate - wanted) < wanted * .08, `${rate} is not ${wanted}`); };
-    await visit(page, '?journey=note-names');
+    await page.goto(home + '?journey=note-names');
+    await enableSound(page);
+    await skip(page);
     await onScreen(page, 'note-names');
     near(await pass(), 1);
     await press(page, 'Speed 1×. Change to 1.5×');
@@ -339,9 +423,8 @@ const sections = {
     const watch = await viewer(browser), { page } = watch;
     await visit(page, '?journey=count-then-play&speed=1.5');
     await onScreen(page, 'count-then-play');
-    await press(page, 'Turn sound on');
-    await page.evaluate(() => { window.heard = []; });
-    await heard(page, 'count-then-play', 'ready');
+    await enableSound(page);
+    await page.waitForFunction(() => window.heard.some(item => item.watch === 'ready' && item.sound));
     await heard(page, 'count-then-play', 'counting-in', 40_000);
     await press(page, 'Speed 1.5×. Change to 2×');
     await page.evaluate(() => { window.heard = []; });
@@ -428,7 +511,7 @@ const sections = {
     assert.equal(await banner().then(text => text.replace(/\s+/g, ' ').toLowerCase()), `welcome ${welcome.title} ${welcome.about}`.toLowerCase());
     await reviewScreenshot(page, { path: `${evidence}/welcome.png` });
     // Sound asked for now is there from the first demonstration on, and they go on talking.
-    await press(page, 'Turn sound on');
+    await enableSound(page);
     assert.equal(await booth.locator('strong').textContent(), welcome.title);
     await page.mouse.move(400, 300);
     const all = [...lines(welcome), ...lines(commentary[opening.id].takes[0].before)];
@@ -438,7 +521,7 @@ const sections = {
     const announced = await page.evaluate(() => window.announced);
     assert.deepEqual(announced.map(item => item.line), all);
     assert.deepEqual([announced[0].title, announced.at(-1).title], [welcome.title, opening.title]);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound));
     // A page that opens behind another tab waits for someone to come and look.
     await page.addInitScript(() => { if (self === parent) Object.defineProperty(document, 'hidden', { value: true, configurable: true }); });
@@ -569,7 +652,7 @@ const sections = {
   async showcase(browser) {
     const watch = await viewer(browser), { page } = watch;
     await visit(page);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     await press(page, 'All demonstrations');
     assert.equal(await page.getByRole('button', { name: /^Lock the controls/ }).isVisible(), false);
     await page.getByRole('button', { name: /^Showcase/ }).click();
@@ -587,17 +670,21 @@ const sections = {
     for (const key of ['Space', 'ArrowRight', 'Escape']) await page.keyboard.press(key);
     assert.equal(await page.locator('iframe').first().getAttribute('src'), playing);
     assert.equal(new URL(page.url()).pathname, '/watch/');
-    // It survives a restart of the screen, and anyone can open it on purpose, also with a keyboard.
+    // A browser waiting for a gesture stays quiet through a locked restart.
+    await blockAutoplay(page);
     await page.reload();
     await skip(page);
-    await onScreen(page, opening.id);
+    await onScreen(page, opening.id, opening.patience);
     assert.equal(await page.locator('#controls').isVisible(), false);
+    assert.equal(await page.locator('#bar').isVisible(), false);
+    assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false, 'Autoplay was blocked');
     await settles(page, true);
     await stir(page);
     await pill.click();
     await page.locator('#unlock[open]').waitFor();
     await reviewScreenshot(page, { path: `${evidence}/unlock.png` });
     await press(page, 'Keep locked');
+    assert.equal(await page.locator('#sound').textContent(), 'Enable sound', 'Passers-by cannot turn it on');
     assert.equal(await page.locator('#controls').isVisible(), false);
     await settles(page, true);
     await page.keyboard.press('Tab');
@@ -606,7 +693,37 @@ const sections = {
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Unlock', exact: true }).click();
     await page.locator('#controls').waitFor();
+    await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
     assert.equal(new URL(page.url()).search, '?mode=showcase');
+    await watch.close();
+  },
+  /** A projector allowed to play sound keeps the viewer’s choice across a locked restart. */
+  async 'showcase sound'() {
+    const projector = await (engine === 'chromium'
+      ? chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
+      : firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } }));
+    try {
+      const watch = await viewer(projector), { page } = watch;
+      const check = async expected => {
+        await skip(page);
+        await onScreen(page, 'chromatic-tug');
+        assert.equal(await page.locator('#bar').isVisible(), false);
+        assert.equal(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound), expected);
+      };
+      const locked = home + '?mode=showcase&journey=chromatic-tug&lock=1';
+      await page.goto(locked);
+      await check(true);
+      await page.reload();
+      await check(true);
+      await stir(page);
+      await page.locator('#locked').click();
+      await page.locator('#open').click();
+      await page.getByRole('button', { name: 'Mute', exact: true }).click();
+      await page.goto(locked);
+      await check(false);
+      assert.equal(await page.locator('#sound').textContent(), 'Unmute');
+      await watch.close();
+    } finally { await projector.close(); }
   },
   /** Someone pauses the booth, opens the shelves and walks off. */
   async idle(browser) {
@@ -695,7 +812,7 @@ const sections = {
     await context.unroute(/watch\/(notes|tune|rhythm|board)-app\.js/);
     await press(page, 'Try again');
     await skip(page);
-    await heard(page, opening.id, opening.milestones[0].id);
+    await heard(page, opening.id, opening.milestones[0].id, opening.patience);
     assert.equal(await page.locator('#fallback').isVisible(), false);
     await watch.close();
   },
@@ -709,7 +826,7 @@ const sections = {
     await watch.close();
   },
 
-  /** Silent until asked. Then the app's own sound, without its microphone. */
+  /** The first press unlocks blocked sound. A remembered mute survives the same press. */
   async sound(browser) {
     const watch = await viewer(browser), { page } = watch;
     await page.addInitScript(() => {
@@ -719,9 +836,11 @@ const sections = {
       window.AudioContext = class extends Real { constructor(...rest) { super(...rest); window.contexts++; } };
       OscillatorNode.prototype.start = function (...rest) { window.notes++; return start.apply(this, rest); };
     });
-    // Asked for before anything plays, it is there from the first demonstration on.
+    await blockAutoplay(page);
     await page.goto(home + '?journey=yard-guard');
-    await press(page, 'Turn sound on');
+    assert.equal(await page.locator('#sound').textContent(), 'Enable sound');
+    await page.mouse.click(300, 200);
+    await page.getByRole('button', { name: 'Mute', exact: true }).waitFor();
     await skip(page);
     await heard(page, 'yard-guard', 'pressure', 20_000);
     assert.ok(await page.evaluate(() => window.heard.findLast(item => item.watch === 'ready').sound), 'Even while the first one loads');
@@ -730,8 +849,8 @@ const sections = {
     const count = () => page.frames().at(-1).evaluate(() => [window.contexts, window.notes]);
     assert.deepEqual(await count(), [0, 0], 'Silent from the start');
     assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), false);
-    await press(page, 'Turn sound on');
     await page.evaluate(() => { window.heard = []; });
+    await page.mouse.click(300, 200);
     await heard(page, 'note-names', 'ready');
     assert.equal(await page.evaluate(() => window.heard.find(item => item.watch === 'ready').sound), true, 'This browser allows it after a press');
     await heard(page, 'note-names', 'first-answer');
@@ -741,13 +860,18 @@ const sections = {
     assert.equal(await frame.evaluate(() => navigator.mediaDevices), undefined, 'No microphone');
     // Sound off again keeps the demonstration going.
     const src = await page.locator('iframe').getAttribute('src');
-    await press(page, 'Turn sound off');
+    await press(page, 'Mute');
     await heard(page, 'note-names', 'miss');
     assert.equal(await page.locator('iframe').getAttribute('src'), src);
     await page.reload();
     await skip(page);
     await heard(page, 'note-names', 'first-answer');
-    assert.deepEqual(await count(), [0, 0], 'A new visit is silent again');
+    await page.mouse.click(300, 200);
+    assert.equal(await page.locator('#sound').textContent(), 'Unmute');
+    assert.deepEqual(await count(), [0, 0], 'A new visit respects an explicit mute');
+    await press(page, 'Unmute');
+    await page.waitForFunction(() => window.heard.some(item => item.watch === 'ready' && item.sound));
+    assert.equal(await page.evaluate(() => localStorage.getItem('tuno.watch.muted')), null);
     await watch.close();
   },
 
@@ -780,8 +904,10 @@ const sections = {
     };
     await page.goto(home);
     await page.waitForFunction(() => window.announced.length > 1);
-    assert.equal(await page.evaluate(() => window.sounded), 0, 'Silent until someone asks');
-    await press(page, 'Turn sound on');
+    if (await page.locator('#sound').textContent() === 'Enable sound') {
+      assert.equal(await page.evaluate(() => window.sounded), 0, 'Silent while blocked');
+      await page.keyboard.press('Tab');
+    }
     await talk();
     await press(page, 'Pause');
     await quiet('A pause');
@@ -789,10 +915,10 @@ const sections = {
     await talk();
     await stir(page); await page.locator('#speed').click();
     await talk();
-    await press(page, 'Turn sound off');
+    await press(page, 'Mute');
     assert.ok(await page.locator('#interlude').count(), 'They are still talking');
     await quiet('Sound off');
-    await press(page, 'Turn sound on');
+    await press(page, 'Unmute');
     await talk();
     await press(page, 'Next demonstration');
     await quiet('Going on');
@@ -846,9 +972,12 @@ const sections = {
       assert.deepEqual(await page.evaluate(() => {
         const problems = [], sheet = document.querySelector('#dock').getBoundingClientRect(), frame = document.querySelector('iframe').getBoundingClientRect();
         if (document.documentElement.scrollWidth > innerWidth) problems.push('scrolls sideways');
-        if (frame.width !== innerWidth || frame.height !== innerHeight) problems.push('the app gave up room');
+        const app = document.querySelector('iframe'), bar = document.querySelector('#bar').getBoundingClientRect();
+        if (app.offsetWidth !== innerWidth || app.offsetHeight !== innerHeight) problems.push('the app gave up room');
+        if (Math.abs(frame.bottom - bar.top) > 1 || Math.abs(frame.width - frame.height * innerWidth / innerHeight) > 1 ||
+          frame.left < -1 || frame.right > innerWidth + 1 || Math.abs(frame.top) > 1) problems.push('picture cropped, stretched or behind the handle');
         if (sheet.height > innerHeight * .62) problems.push(`the controls take ${Math.round(sheet.height)} of ${innerHeight}`);
-        for (const node of document.querySelectorAll('#transport > *, #turn, #exit, #tab')) {
+        for (const node of document.querySelectorAll('#transport > *, #turn, #exit, #tab, #sound')) {
           const box = node.getBoundingClientRect();
           if (box.width < 44 || box.height < 44) problems.push(`${node.id} is ${box.width} × ${box.height}`);
           if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight) problems.push(node.id + ' is cut off');
@@ -873,7 +1002,7 @@ const sections = {
 const parts = {
   'note-names': ['first-answer', '.shell-area, .practice-play :is(.staff, .answer)'],
   'piano-challenge': ['first-answer', '.practice-play :is(.staff, .piano-key)'],
-  'chromatic-tug': ['colored', '.tug-inline :is(.tug-yard, .tug-stats, .tug-marks, button)'],
+  'chromatic-tug': ['colored', '.tug-inline :is(.tug-yard, .tug-top, .tug-marks, button)'],
   // Watch rests three fingertips on the valves, so those look different on purpose.
   'trumpet-warm-up': ['two-valves', '.warm-up :is(.staff, .warm-up-note)'],
   'mutt-merge': ['won', '.dw-board, .dw-cell, .dw-feedback, .dw-feedback h2'],
@@ -895,16 +1024,24 @@ const parity = (id, size, theme) => ({ name: `${id} looks the same at ${size} in
   // Watch leaves out the line about offline use, which has nothing to say in a demonstration.
   await ordinary.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '#offline-status, .dock-status { display: none !important }' }))));
   const watch = await viewer(browser, calm), { page } = watch;
+  // Compare at native size from the start. Firefox snaps scrolling to the scaled
+  // frame's pixel grid, even if the bar is removed later for the screenshot.
+  await page.addInitScript(() => {
+    if (self === parent) addEventListener('DOMContentLoaded', () => { document.querySelector('#dock').style.display = 'none'; });
+  });
   await page.addInitScript(([milestone, theme]) => { if (self === parent) { window.holdAt = milestone; localStorage.setItem('tuno.theme.v1', theme); } }, [milestone, theme]);
   // Together, because a timer in the ordinary app runs on.
   const [{ page: app }] = await Promise.all([performJourney(ordinary, origin, id, { stopAt: milestone, theme }),
     visit(page, '?journey=' + id).then(() => heard(page, id, milestone, 30_000))]);
   const frame = page.frames().at(-1);
   await app.bringToFront();
+  // A pointer that presses for real can nudge the page by a pixel first. Anything more is a difference.
+  const [here, there] = await Promise.all([app, frame].map(view => view.evaluate(() => scrollY)));
+  assert.ok(Math.abs(here - there) <= 2, `The pages are scrolled alike, not ${there} and ${here}`);
+  if (here !== there) await app.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), there);
   const real = await app.locator(selector).evaluateAll(drawn);
   const shown = await frame.locator(selector).evaluateAll(drawn);
   await reviewScreenshot(app, { path: `${evidence}/parity-${id}-${size}-${theme}-app.png` });
-  await page.evaluate(() => { document.querySelector('#dock').style.display = 'none'; });
   await reviewScreenshot(page, { path: `${evidence}/parity-${id}-${size}-${theme}-watch.png` });
   assert.ok(real.length);
   assert.deepEqual(shown, real);

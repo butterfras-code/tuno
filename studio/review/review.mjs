@@ -35,9 +35,9 @@ const open = (name) => { const folder = folderOf(name), review = readJson(join(f
 export function unsent(folder) {
   const review = readJson(join(folder, 'review.json')), round = readJson(join(folder, 'feedback.json'), { rounds: {} }).rounds[review.round];
   if (!round) return false;
-  const last = round.sends.at(-1), said = ({ items, general }) => ({ items: JSON.parse(JSON.stringify(items)), general: general ?? '' });
+  const last = round.sends.at(-1), said = ({ items, general, pictures }) => ({ items: JSON.parse(JSON.stringify(items)), general: general ?? '', pictures: pictures ?? [] });
   if (last) return !isDeepStrictEqual(said(round), said(readJson(join(folder, last.file.replace(/\.md$/, '.json')), { items: {} })));
-  return !!round.general?.trim() || Object.values(round.items).some((i) => !i.carried && (i.verdict || i.note?.trim() || Object.keys(i.answers ?? {}).length));
+  return !!round.general?.trim() || !!round.pictures?.length || Object.values(round.items).some((i) => !i.carried && (i.verdict || i.note?.trim() || i.pictures?.length || Object.keys(i.answers ?? {}).length));
 }
 
 function create(name, { before, thread = process.env.T3CODE_THREAD_ID }) {

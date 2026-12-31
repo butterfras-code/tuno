@@ -42,7 +42,9 @@
 .outro-note .is-slip { fill: var(--music-incorrect); }
 .outro-note.is-new { color: var(--music-correct); }
 .outro-note.is-new text { fill: var(--music-correct); }
-.outro-note.is-away { opacity: .34; }
+/* Not part of the next goal: lighter, and still readable on the paper of every theme. */
+.outro-note.is-away :is(.notehead, .ledger, [data-symbol]) { opacity: .6; }
+.outro-note.is-away text:not(.is-slip) { opacity: .8; font-weight: 600; }
 .outro-note.is-told .notehead { color: var(--music-playback); }
 .outro-hit { fill: transparent; }
 .outro-note:is(:hover, .is-told) .outro-hit { fill: var(--music-selection); opacity: .55; }

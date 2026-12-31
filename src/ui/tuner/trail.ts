@@ -2,29 +2,56 @@ import { hand, home, nose, plot, PLOT, PLOTS, print, tuft, walker } from '../../
 import type { Buddy } from '../../shared/theme/buddy.ts';
 import { clamp, label, marker, n, place, plate, type Grip, type Room, type Setting, type Sound } from './room.ts';
 
-/** The street shows this much of the past, with a step this often. */
+/** Lengths along the pitch history, in milliseconds of playing: how much is in view, and a step and a pitch this often. */
 export const SPAN = 8000, STEP = 500, SAMPLE = 100;
-/** The street stops shortly after the sound does, so a rest leaves the last notes up to look at. */
-const KEEP_WALKING = 700;
+/** A gap this short is a breath or a tongued note, so the walk goes on. A longer one stops it, with the last notes still up. */
+const GAP = 250;
+/** Held in tune this long, a buddy goes this many times the ordinary pace. Drifting out lets it go again sooner. */
+const BUILD = 4000, LET_GO = 900, HURRY = 4.5;
+/** At speed a buddy takes longer steps as well as quicker ones, so the feet never blur. */
+const CADENCE = .7;
+/** Every change of pace is eased over about this long. */
+const EASE = 160;
+/** After a rest, most of the way over to a new note takes about this long. */
+const CATCH_UP = 110;
 type Past = { t: number; cents: number | null; note: string; step: number | null };
 
-/** The last eight seconds of pitch, on a clock that runs only while there is something to hear. */
+/**
+ * The pitch history behind the buddy, and how far they have come. `t` runs at one rate while there is sound, so the history
+ * always shows the same number of seconds. Only the `ground` they cover and their `feet` go faster.
+ */
 export function createWalk() {
-  let past: Past[] = [], t = SPAN, sampled = 0, count = 0, rest = 0;
+  let past: Past[] = [], ground = 0, feet = 0, t = SPAN, sampled = 0, count = 0, rest = 0, pace = 0, keen = 0, held = '';
+  const clear = () => { past = []; t = SPAN; ground = feet = 0; sampled = SPAN - SAMPLE; count = pace = keen = 0; rest = GAP; held = ''; };
+  clear();
   return {
     get past() { return past; },
     get t() { return t; },
-    clear() { past = []; t = SPAN; sampled = count = rest = 0; },
-    /** True when there is a new sample to draw. */
-    hear(elapsed: number, cents: number | null, note: string) {
+    get ground() { return ground; },
+    get feet() { return feet; },
+    /** 0 stands still, 1 walks and more hurries home. */
+    get pace() { return pace; },
+    clear,
+    /** True when there is a new sample to draw. With `calm`, the pace never builds. */
+    hear(elapsed: number, cents: number | null, note: string, tuned: boolean, calm = false) {
       rest = cents === null ? rest + elapsed : 0;
-      if (rest < KEEP_WALKING) t += elapsed;
-      if (t - sampled < SAMPLE) return false;
-      sampled = t - sampled > 1000 ? t : sampled + SAMPLE;
-      past.push({ t: sampled, cents, note, step: count % (STEP / SAMPLE) ? null : count / (STEP / SAMPLE) });
-      count++;
-      while (past[0]!.t < t - SPAN - 1500) past.shift();
-      return true;
+      const stopped = rest >= GAP;
+      if (stopped || cents !== null && note !== held) { keen = 0; held = stopped ? '' : note; }
+      else if (cents !== null) keen = clamp(keen + (tuned ? elapsed / BUILD : -elapsed / LET_GO), 0, 1);
+      const goal = stopped ? 0 : calm ? 1 : 1 + (HURRY - 1) * keen * keen * (3 - 2 * keen);
+      pace += (goal - pace) * (1 - Math.exp(-elapsed / EASE));
+      if (stopped && pace < .02) pace = 0;
+      ground += elapsed * pace;
+      feet += elapsed * Math.min(pace, pace ** CADENCE);
+      // A rest brings the history to a stop together with the buddy.
+      t += elapsed * (stopped ? Math.min(1, pace) : 1);
+      const before = count;
+      for (; t - sampled >= SAMPLE; count++) {
+        sampled += SAMPLE;
+        past.push({ t: sampled, cents, note, step: count % (STEP / SAMPLE) ? null : count / (STEP / SAMPLE) });
+      }
+      while (past.length && past[0]!.t < t - SPAN - 1500) past.shift();
+      return count > before;
     },
     /** Cents climbed over the last few samples of this note. */
     slope(cents: number | null, note: string) {
@@ -35,7 +62,41 @@ export function createWalk() {
 }
 export type Walk = ReturnType<typeof createWalk>;
 
-/** A buddy on a leash, walking a street whose middle is in tune. Up is sharp. */
+/**
+ * How sharp or flat the buddy stands, in cents. It hears every frame in either view, so the Trail always opens on the last
+ * note. In silence they stay there. After a rest they walk over to the next note, and from then on they are the reading.
+ * A note in tune is never kept waiting, so they never look sharp or flat while the words say otherwise.
+ */
+export function createStance() {
+  let at: number | null = null, goal: number | null = null, behind = 0, rest = GAP, was = false;
+  const fresh = () => { at = goal = null; rest = GAP; };
+  return {
+    /** The microphone is off. It can be on again before the next frame. */
+    fresh,
+    /** `aim` is the target, where a buddy stands before the first note. With `calm` they are always at the note already. */
+    hear(elapsed: number, cents: number | null, aim: number, live: boolean, tuned = false, calm = false) {
+      // Every start of the microphone is a fresh one, also after a typed note.
+      if (!live || !was) fresh();
+      was = live;
+      const from = at ?? aim, begins = cents !== null && rest >= GAP;
+      rest = cents === null ? rest + elapsed : 0;
+      if (cents !== null) goal = clamp(cents);
+      if (goal === null) return from;
+      if (begins) behind = from - goal;
+      behind *= calm || tuned || !live ? 0 : Math.exp(-elapsed / CATCH_UP);
+      // The reading can move while they catch up. They only ever get closer to it, and never stand on the other side of the target.
+      let next = clamp(goal + behind, Math.min(from, goal), Math.max(from, goal));
+      if ((next - aim) * (goal - aim) < 0) next = aim;
+      behind = next - goal;
+      return at = next;
+    },
+  };
+}
+
+/**
+ * A buddy on a leash, walking a street whose middle is in tune. Up is sharp. With the buddy hidden, a marker with a point
+ * is on the leash instead, and everything else stays the same.
+ */
 export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
   let part = (_name: string): SVGGElement => back;
   let grip: Grip = { x: 0, y: 0, at: () => 0 };
@@ -63,7 +124,7 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
   };
   return {
     get grip() { return grip; },
-    /** Where the buddy waits before there is a pitch. */
+    /** Where the buddy naps while the microphone is off. */
     get seat() { return seat; },
     steps,
     draw(room: Room, setting: Setting, buddy: Buddy | null) {
@@ -141,7 +202,8 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       const q = wide ? short ? 8 : 10 : 7;
       front.innerHTML = place(homeX, y0 + house * .33, house / 150, home(), ' class="tuner-home"') + plate(numbers, y0, size, setting) +
         `<path class="tuner-arrow" d="M${n(end + q * .9)} 0L${n(end - q * .7)} ${-q}V${q}Z"/>` +
-        (art ? `<g class="tuner-walker">${place(0, 0, scale, art)}</g>` : '') + marker('tuner-coin-group', coin, print(), art ? 0 : 90);
+        (art ? `<g class="tuner-walker">${place(0, 0, scale, art)}</g>` : '') +
+        `<g class="tuner-pointer">${art ? '' : `<path class="tuner-point" d="M${n(porch - 5 - collar)} 0L${n(coin * .5)} ${n(-coin * .72)}V${n(coin * .72)}Z"/>`}${marker('tuner-coin-group', coin, print(), art ? 0 : 90)}</g>`;
       const parts = new Map([...back.querySelectorAll<SVGGElement>('[class]'), ...front.querySelectorAll<SVGGElement>('[class]')].map(node => [node.classList[0]!, node]));
       part = name => parts.get(name)!;
       hold = { x: from + 33 * k * .9, y: y0 };
@@ -150,31 +212,34 @@ export function createTrail(back: SVGGElement, front: SVGGElement, walk: Walk) {
       seat = { x: porch - wait * .5, y: Math.min(bottom - 6, at(-44)), width: wait };
       steps();
     },
-    /** `stride` runs from -1 to 1 and back as the feet swing. 0 stands still. */
-    move({ cents, tuned }: Sound, slope: number, now: number, stride: number) {
+    /** `stride` runs from -1 to 1 and back as the feet swing. 0 stands still. `stance` is where the buddy is, in cents. */
+    move({ cents, tuned, mode }: Sound, stance: number, slope: number, now: number, ground: number, stride: number) {
+      // The slabs keep to the history, so prints never slip on the pavement. The yards beside it go by at the buddy's own pace.
       const slide = now * speed;
       part('tuner-steps').setAttribute('transform', `translate(${n(lead - slide)} 0)`);
       part('tuner-slab').setAttribute('transform', `translate(${n(-(slide % (slab * 6)))} 0)`);
-      part('tuner-houses').setAttribute('transform', `translate(${n(-(slide % lap))} 0)`);
-      const hidden = cents === null, y = hidden ? 0 : at(cents);
+      part('tuner-houses').setAttribute('transform', `translate(${n(-(ground * speed % lap))} 0)`);
+      // The arrow is always the pitch itself.
+      const hidden = cents === null, waits = hidden && mode === 'quiet', exact = at(cents ?? 0), y = at(stance);
       const show = (name: string, on: boolean) => { const node = part(name) as SVGGElement | undefined; if (node) node.style.display = on ? '' : 'none'; };
-      show('tuner-leash', !hidden && walks);
-      show('tuner-walker', !hidden);
-      show('tuner-coin-group', !hidden && (!walks || tuned));
-      show('tuner-arrow', !hidden && Math.abs(y - hold.y) > near);
-      if (hidden) return;
-      part('tuner-arrow').setAttribute('transform', `translate(0 ${n(y)})`);
-      if (!walks) { part('tuner-coin-group').setAttribute('transform', `translate(${n(collar)} ${n(y)})`); return; }
+      show('tuner-leash', !hidden || waits);
+      show('tuner-walker', !hidden || waits);
+      show('tuner-pointer', walks ? !hidden && tuned : !hidden || waits);
+      show('tuner-arrow', !hidden && Math.abs(exact - hold.y) > near);
+      if (hidden && !waits) return;
+      part('tuner-arrow').setAttribute('transform', `translate(0 ${n(exact)})`);
+      const leash = (x: number, y: number) => {
+        for (const name of ['tuner-leash-edge', 'tuner-leash-cord']) part(name).setAttribute('d', `M${n(hold.x)} ${n(hold.y)}L${n(x)} ${n(y)}`);
+      };
+      if (!walks) { leash(collar, y); part('tuner-pointer').setAttribute('transform', `translate(${n(collar)} ${n(y)})`); return; }
       // The nose is the tip of the needle. Everything else about the buddy turns and bobs around it.
       const turn = clamp(-slope * .25, -9, 9), bob = 1 + (part('tuner-haunches') ? .012 : .03) * stride * stride, lean = turn * Math.PI / 180, x = collar + tip - tip * bob * Math.cos(lean), neck = y - tip * bob * Math.sin(lean);
-      const d = `M${n(hold.x)} ${n(hold.y)}L${n(x)} ${n(neck)}`;
-      part('tuner-leash-edge').setAttribute('d', d);
-      part('tuner-leash-cord').setAttribute('d', d);
+      leash(x, neck);
       part('tuner-walker').setAttribute('transform', `translate(${x.toFixed(2)} ${neck.toFixed(2)}) rotate(${n(turn)}) scale(${bob.toFixed(3)})`);
       part('tuner-haunches')?.setAttribute('transform', `rotate(${n(3.5 * stride)} -5 0)`);
       part('tuner-paws--a')?.setAttribute('transform', `translate(${n(3.6 * stride)} 0)`);
       part('tuner-paws--b')?.setAttribute('transform', `translate(${n(-3.6 * stride)} 0)`);
-      part('tuner-coin-group').setAttribute('transform', `translate(${n(collar - 20 * scale)} ${n(y - 17 * scale - coin)})`);
+      part('tuner-pointer').setAttribute('transform', `translate(${n(collar - 20 * scale)} ${n(y - 17 * scale - coin)})`);
     },
   };
 }

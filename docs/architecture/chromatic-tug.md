@@ -17,7 +17,19 @@ Open `/notes/`. Practice and Challenge share one live editor. Its initial range 
 - The rope and sentence preview the written selection. The original Input control and sentence use the same answer controller. An unavailable combination blocks Start and explains why. There is one editor, always on the setup screen. A draft lasts until a round starts; **Last range** and **Undo** go back. Save, rename and delete are explicit storage operations.
 - Start commits through the preset setup and launches the existing engine. The staff already names every note, so personal Practice starts without the beginner introduction. Shared and class activities still offer it. The first fingering warm-up still runs. Assigned introductions, timing, scoring, adaptive learning and the answer surface belong to the existing controllers. **Change notes** returns to the live selection after Practice, leaving a temporary tricky-note run behind.
 - Multi Player takes the solo notes once for Player 1. Each seat then owns its range. An incompatible spelling remains visible with Start disabled. Copy, the shared answer method, the play style and Challenge rules belong to the roster. Returning to solo leaves the roster alone. A new roster starts with Pass and Play when a pair will not fit.
-- One Start button, placed by the screen in CSS (`.tug-layout`). On computers and tablets it shares the top row with the name of the range, where people look first. On phones it stays over the bottom right corner, by the thumb, and settles below the mode choices at the end of the page. There it steps aside while the student touches the rope or the note grid, opens the key or size list, or types a size, and returns 0.7 seconds after the finger lifts. Its place in the reading order never changes.
+- The sentence comes first: who plays and how to answer, then which notes. It is centered, with **Presets / Custom** at the end of its first line. It takes three lines wherever three fit, and more on narrow phones. Each field is as tall to a finger as its line (`--line`: 40px on touch screens, 34px or more with a mouse), and only its outline is slimmer (`--color-height`). Lines touch and never overlap, so a tap belongs to one field. Fields keep fixed widths, so a pull never wraps a line or moves the rope.
+- One Start button, placed by the screen in CSS (`.tug-layout`). It is as tall as elsewhere in tuNotes in every mode, and never names the instrument, because the sentence already does. On computers and tablets it stands to the right of the sentence. A computer window too narrow for that gives it a line of its own above the sentence. On phones it stays over the bottom right corner, by the thumb, and settles below the mode choices at the end of the page. There it steps aside while the student touches the rope or the note grid, opens the key or size list, or types a size, and returns 0.7 seconds after the finger lifts. A phone held sideways gives it a row of its own along the bottom, since it would cover settings there. Its place in the reading order never changes.
+- One row sits right above the music, left aligned with it: the name of the range, the number of notes, **Last range**, **Undo** and **Reset**. Key signature or On notes, Labels and **Edit notes** are part of the music, so they sit inside its panel.
+- Percy belongs to the rope, so the scene has no change-buddy button. The practice buddy is chosen in **Appearance**, at the bottom of every page, or beside the buddy during a round.
+- Two colors have a meaning on the setup:
+
+  | Color | Meaning |
+  | --- | --- |
+  | Gold | Go: Start, and nothing else |
+  | Green (the theme's accent) | Configure: an outline for a field or a choice that is off, solid for the choice that is on and for the input half of Start |
+
+  The words and pressed states say the same without color. A green ring marks the starting note, the first thing the sentence sets.
+- Music always lies on paper (`.tug-paper`), in every theme. Inside it the theme's colors become the paper's (`--music-*`), so notes, staff lines and labels never depend on a dark page behind them. `tug-contrast-browser-check.mjs` measures the pixels behind them in setup, the key list, editing, a pull, results and an Entry Ticket: at least 4.5 to 1 for words and 3 to 1 for notation.
 - Practice, Challenge and Multi Player all put their mode choices below the rope. **Try fingerings** and **Try slide positions** are in **Input → Fingering**.
 - See P02, P06, P11 and B06 in the [canon](../pedagogy.md).
 
@@ -34,7 +46,9 @@ node scripts/chromatic-tug-dev-rehearsal.mjs
 node scripts/round-outro-rehearsal.mjs
 ```
 
-Where Start sits, and how it steps aside for the rope, is in `tug-start-browser-check.mjs`, which releases run.
+Where Start sits, and how it steps aside for the rope, is in `tug-start-browser-check.mjs`, which releases run. The same check walks the settings by keyboard: focus always stops clear of Start.
+
+A pull never moves the rope. The rows above it keep their height until the pull is over, and a message lies over the next row meanwhile. Save fits on the line it joins at every width. `tug-pull-browser-check.mjs` pulls at widths from 320 to 1920, on short screens too, with long names and messages.
 
 `TUNO_BROWSER=firefox` runs them in Firefox, except the `dev` one. `TUNO_HOSTED=<folder>` uses another build, and `TUNO_URL=http://127.0.0.1:5173` a running dev server.
 

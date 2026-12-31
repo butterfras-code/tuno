@@ -65,7 +65,7 @@ async function screens(mode) {
     else await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     await reviewScreenshot(page, { fullPage: mode === 'setup', path: 'dist/validation/ear-' + engine + '-' + id + '-' + mode + '.png' });
     if (mode === 'setup') {
-      await page.locator('.preset-preview-scene .reference-do:visible, .tug-stats .reference-do:visible').waitFor();
+      await page.locator('.preset-preview-scene .reference-do:visible, .tug-notation .reference-do:visible').waitFor();
       continue;
     }
     const audio = page.locator('.staff-audio button:visible');
