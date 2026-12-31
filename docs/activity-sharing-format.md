@@ -21,7 +21,7 @@ The decoded envelope has exactly four fields:
 
 The payload limit is 16,000 characters; decoded content is limited to 65,536 bytes, nesting to 16 levels, and each collection to 1,024 entries. App limits further restrict notes to eight player ranges and 189 pitches per pool (315 in Practice and Challenge, where a range can hold double sharps and flats), and rhythm passages to four measures with at most 64 written events per measure. Decoding bounds the decompressed stream while reading it. Exceeding a limit fails without partial application.
 
-Links contain only the activity parameter on the adapter's canonical route, plus the optional [tap invitation](#tap-invitation). They do not inherit fixture flags, arbitrary query parameters, or hashes. The current origin is retained for local and preview testing; the share dialog labels links created away from `tuno.cc` so teachers can generate classroom links on the public host.
+Links contain only the activity parameter on the adapter's canonical route, plus the optional [tap invitation](#tap-invitation) or [instrument](#instrument). They do not inherit fixture flags, arbitrary query parameters, or hashes. The current origin is retained for local and preview testing; the share dialog labels links created away from `tuno.cc` so teachers can generate classroom links on the public host.
 
 ## Tap invitation
 
@@ -31,6 +31,14 @@ An Uno234 Counts link may add `invite=tap` beside `activity`. It lets the buddy 
 - Only a single, exact `tap` turns it on. Missing, repeated or unknown values are off and never stop the exercise from opening.
 - Perform links, Class Mode and lessons ignore it, and their share screens do not show the choice.
 - It stays in the address, so it survives reloading and offline opening. Sharing an opened link starts with the same choice. Settings links and **Leave** drop it.
+
+## Instrument
+
+A tuNotes link may add `input=` beside `activity`, with one of the [instruments in the Input menu](../src/apps/tunotes/domain/input.ts), such as `input=trumpet-bb`. The activity opens with that instrument chosen. [Watch](watch.md#your-turn) uses it so that **Your turn** keeps the instrument it just showed. The share screen does not offer it.
+
+- It is separate for the same reason as the tap invitation. An older installed copy opens the activity with its usual input.
+- Only a single, known instrument counts. The microphone is never one of them. A solfège activity ignores it.
+- It lasts for the shared activity and is not saved.
 
 Put future optional behavior that older copies can safely skip beside the payload in the same way. Anything needed to play the exercise correctly belongs in a new schema version.
 
@@ -47,6 +55,8 @@ Adding an app requires an adapter, capture/application integration, the common c
 tUno captures the focused tool and companion musical settings, including manual frequency, reference tuning, transposition, note/octave, sustain, tempo, meter, subdivisions, accents, sounds, and relevant display settings. Volume, playback/microphone state, measurements, and errors are excluded. Saved settings are restored before applying the link; automatic preference writes are disabled for the shared session.
 
 tuNotes captures a resolved source definition, the exact pitch-label pool, and the approved expansion pools for each range. Loading verifies the current normalizer and adaptive envelope preserve those meanings. Matching built-ins resolve to the catalog instance so property ordering in the transport cannot disable adaptive expansion. A changed definition fails explicitly. Custom names and local custom IDs are replaced with a generated range name and temporary identity. Note order remains random.
+
+`sentence` beside `activity` names the way to answer in Chromatic Tug, such as `sentence=names`, and opens Practice on the setup sentence instead of a summary. [Lessons](watch.md#lessons) use it for **Keep practicing**. It is optional, stays outside the payload and is ignored when unknown.
 
 Practice includes pacing and intro behavior. Challenge includes full timed/target rules. Multiplayer includes ordered generic slots, their ranges, round rules, and format. The current multiplayer UI has one round-wide adaptation and accidental-display choice; incoming per-slot values must agree. Loaded multiplayer links bypass the redundant style chooser when starting their configured round.
 

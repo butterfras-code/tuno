@@ -31,6 +31,9 @@ async function writeLauncher(dev, sourceUrl) {
   const hub = launcher.replace('<main>', '<main data-page="resources">')
     .replace(/<title>.*?<\/title>/, `<title>Teacher Resources — ${labels.tuno}</title>`);
   await writeFile(new URL('resources/index.html', out), hub);
+  await mkdir(new URL('learn/', out), { recursive: true });
+  await writeFile(new URL('learn/index.html', out), launcher.replace('<main>', '<main data-page="learn">')
+    .replace(/<title>.*?<\/title>/, `<title>${labels.tutorials} — ${labels.tuno}</title>`));
   if (!community) {
     const licenses = ['pdf-lib/LICENSE.md', '@pdf-lib/standard-fonts/LICENSE.md', '@pdf-lib/upng/LICENSE',
       'pako/LICENSE', 'tslib/LICENSE.txt', 'tslib/CopyrightNotice.txt'];
@@ -127,10 +130,14 @@ export async function buildSuite(dev, sourceUrl, tugOpen = false) {
   const boardOptions = {
     ...sharedOptions,
     entryPoints: { 'board/app': 'src/board/main.ts' },
-    splitting: false,
+    // The note editor for Entry Ticket loads when a teacher opens it.
+    splitting: true, chunkNames: 'chunks/[name]-[hash]',
     plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'board-banner', setup(build) {
       build.onEnd(async result => {
-        if (!result.errors.length) await prependBanner('board/app.js');
+        if (!result.errors.length) {
+          await prependBanner('board/app.js');
+          await verifyAndStripSidecarCss(result.metafile);
+        }
       });
     } }],
   };
@@ -170,11 +177,11 @@ export async function buildSuite(dev, sourceUrl, tugOpen = false) {
   const tune = await readFile(new URL('tune/index.html', out), 'utf8');
   const tuneHtml = tune.replaceAll('href="./', 'href="/tune/').replaceAll('src="./', 'src="/tune/').replaceAll('content="./', 'content="/tune/');
   const boardFiles = ['board/index.html', 'board/app.js', 'board/app.css'];
-  // Collect chunks reachable from launcher.js (board and worksheets build without splitting).
+  // Collect chunks reachable from the launcher and the board (worksheets build without splitting).
   const suiteChunks = [];
   if (graph?.outputs) {
     const visited = new Set();
-    const queue = Object.keys(graph.outputs).filter(k => /(?:^|\/)launcher\.js$/.test(k));
+    const queue = Object.keys(graph.outputs).filter(k => /(?:^|\/)(?:launcher|board\/app)\.js$/.test(k));
     while (queue.length) {
       const key = queue.shift();
       if (visited.has(key)) continue;

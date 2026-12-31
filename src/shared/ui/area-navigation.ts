@@ -21,7 +21,9 @@ const areaArt: Record<'tuno' | 'tunotes' | 'rhythm' | 'arcade', ThemedAssetVaria
 
 export function createAreaNavigation() {
   const game = new URLSearchParams(location.search).has('game');
-  const current = game ? '/arcade/' : focusForPath(location.pathname) ? '/tune/' : location.pathname;
+  // Watch shows an app under its own address, with the same header.
+  const here = location.pathname.replace(/^\/watch(?=\/)/, '');
+  const current = game ? '/arcade/' : focusForPath(here) ? '/tune/' : here;
   const navigation = el('nav', 'area-navigation');
   navigation.setAttribute('aria-label', 'Other practice areas');
   const images: { image: HTMLImageElement; variants: ThemedAssetVariants }[] = [];
@@ -33,7 +35,7 @@ export function createAreaNavigation() {
   ]) {
     const link = el('a', 'shell-area');
     link.href = area.href;
-    if (current === area.href) link.ariaCurrent = location.pathname === current ? 'page' : 'location';
+    if (current === area.href) link.ariaCurrent = here === current ? 'page' : 'location';
     const graphic = el('img');
     const variants = areaArt[area.id];
     Object.assign(graphic, { src: pickAsset(variants), alt: '', width: 48, height: 48 });

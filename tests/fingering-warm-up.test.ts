@@ -8,7 +8,8 @@ import { inputInstruments, instrumentAvailability } from '../src/apps/tunotes/do
 import { binaryFingering } from '../src/shared/input/fingering-code.ts';
 import { markWarmUpSeen, warmUpUnneeded } from '../src/apps/tunotes/persistence/fingering-warm-up.ts';
 
-const fingered = inputInstruments.filter(item => item.instrument);
+// Trombone has its own slide warm-up, covered in tunotes-slide.test.ts.
+const fingered = inputInstruments.filter(item => item.instrument && item.value !== 'trombone');
 const lessons = fingered.map(item => warmUpLesson(item.value)!);
 const wait = (ms: number) => mock.timers.tick(ms);
 beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }));
@@ -34,10 +35,10 @@ function hand(lesson: WarmUpLesson) {
   return h;
 }
 
-test('every instrument with fingering input has a warm-up, and nothing else does', () => {
+test('every instrument played with fingers has a warm-up, and nothing else does', () => {
   assert.equal(lessons.length, 10);
   for (const [i, lesson] of lessons.entries()) assert.ok(lesson, fingered[i]!.value);
-  for (const value of ['piano', 'flute', '']) assert.equal(warmUpLesson(value), undefined);
+  for (const value of ['piano', 'trombone', 'flute', '']) assert.equal(warmUpLesson(value), undefined);
 });
 
 test('an open note always follows a held one, and every shape is in the app’s own chart', () => {

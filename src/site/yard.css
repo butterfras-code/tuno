@@ -62,23 +62,27 @@ main>.launcher-brand p{align-self:start}
  [data-page=arcade] .launcher-card p{align-self:start}
 }
 @media(min-width:981px){
- [data-page=arcade] .launcher-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+ [data-page=arcade] .launcher-cards{grid-template-columns:repeat(6,minmax(0,1fr))}
+ [data-page=arcade] .launcher-card{grid-column:span 2}
  [data-page=arcade] .launcher-card{display:grid;grid-template-columns:29% 1fr;gap:clamp(4px,calc(4vw - 42px),8px) 14px;text-align:left;padding:16px;align-content:center}
  [data-page=arcade] .art{grid-row:1/3;margin:0;width:100%;align-self:center}
  [data-page=arcade] h2{font-size:23px}
  [data-page=arcade] .launcher-card p{margin:0;font-size:15px;text-wrap:pretty}
  [data-page=arcade] .launcher-arrow{display:none}
 }
-/* Free play gets one horizontal invitation below the game grid. */
+/* Free play and the tutorials share one row of horizontal invitations below the game grid. */
 @media(min-width:701px){
  [data-page=arcade] .launcher-card.sandbox{
-   grid-column:1/-1;display:grid;grid-template-columns:78px minmax(0,1fr) auto;
+   grid-column:span 1;display:grid;grid-template-columns:78px minmax(0,1fr) auto;
    gap:0 16px;padding:10px 20px;text-align:left;
  }
  .launcher-card.sandbox .art{grid-row:1/3;width:100%;margin:0}
  .launcher-card.sandbox h2{align-self:end;font-size:23px;padding:0}
  .launcher-card.sandbox p{grid-column:2;align-self:start;margin:0;font-size:16px}
  .launcher-card.sandbox .launcher-arrow{grid-column:3;grid-row:1/3;display:grid;margin:0}
+}
+@media(min-width:981px){
+ [data-page=arcade] .launcher-card.sandbox{grid-column:span 3}
 }
 @media(max-width:980px){
  .launcher-cards{grid-template-columns:repeat(2,minmax(0,1fr))}

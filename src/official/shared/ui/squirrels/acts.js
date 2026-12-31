@@ -60,7 +60,8 @@ function alive(pose, t, span, calm = 1) {
     a = shut([0.19, 0.47, 0.83]),
     b = shut([0.31, 0.72]),
     flag = (p, amp, n, ph) => p.tail.map((v, i) => v + amp * (i / 6) ** 1.3 * k(n, ph - i * 0.55)),
-    lids = (f, x) => f.lids.map((v) => mix(v, 1, x)),
+    // Nobody blinks in the middle of a fright.
+    lids = (f, x) => (f.pupil < 0.8 ? f.lids : f.lids.map((v) => mix(v, 1, x))),
     n1 = Math.max(1, Math.round(span / 2300)),
     n2 = Math.max(1, Math.round(span / 4100));
   return both(
@@ -120,15 +121,26 @@ ACTS.sleep = on(DOZE, {}, {
 // How a broadcast feels. The dogs, the circumstances or the score are always the cause, never the student.
 const MOODS = {
   protest: (w, hop) => on(SEAT,
-    { chest: [46, -208], head: [68, -340], tilt: 5, near: { hand: [58, -158] }, far: { hand: [140, -236 - 34 * hop], bend: -24, curl: 0.95 }, puff: 1.12, face: { yaw: 0.45, smile: -0.5, gaze: [0, 0], lids: [0.08, 0.08], brows: [-0.6, -0.6], tilts: [1.2, 1.2], ears: [14, 14] } },
-    { tilt: 4, near: { hand: [44, -176] }, far: { hand: [126, -216 - 14 * hop], bend: -10, curl: 0.95 }, puff: 1.08, face: { yaw: 0.35, smile: -0.7, gaze: [0, 0], lids: [0.2, 0.2], brows: [-0.6, -0.6], tilts: [1.2, 1.2], ears: [14, 14] } }),
+    { chest: [46, -208], head: [68, -340], tilt: 5, near: { hand: [58, -158] }, far: { hand: [168, -226 - 38 * hop], bend: -24, curl: 1, fan: 0 }, puff: 1.12, face: { yaw: 0.45, smile: -0.5, gaze: [0, 0], lids: [0.08, 0.08], brows: [-0.6, -0.6], tilts: [1.2, 1.2], ears: [14, 14] } },
+    { tilt: 4, near: { hand: [44, -176] }, far: { hand: [158, -222 - 36 * hop], bend: -14, curl: 1, fan: 0 }, puff: 1.08, face: { yaw: 0.35, smile: -0.7, gaze: [0, 0], lids: [0.2, 0.2], brows: [-0.6, -0.6], tilts: [1.2, 1.2], ears: [14, 14] } }),
   cheer: (w, hop) => on(SEAT,
-    { chest: [36, -214 - 4 * hop], head: [48, -350 - 5 * hop], tilt: -3 + 3 * w, near: { hand: [-60, -276 - 12 * hop], bend: 8, elbow: -1, curl: 0.05, fan: 0.24 }, far: { hand: [146, -290 - 14 * hop], bend: -24, curl: 0.05, fan: 0.24 }, face: { ...glee, yaw: 0.45, gaze: [0.1, 0], ears: [-5, -5] } },
+    { chest: [36, -214 - 4 * hop], head: [48, -350 - 5 * hop], tilt: -3 + 3 * w, near: { hand: [-60, -276 - 12 * hop], bend: 8, curl: 0.05, fan: 0.24 }, far: { hand: [146, -290 - 14 * hop], bend: -24, curl: 0.05, fan: 0.24 }, face: { ...glee, yaw: 0.45, gaze: [0.1, 0], ears: [-5, -5] } },
     { head: [26, -360 - 3 * hop], near: { hand: [46, -190 - 8 * hop], bend: 0, curl: 0.4 }, far: { hand: [140, -262 - 16 * hop], bend: -20, curl: 0.9 }, face: { yaw: 0.35, gaze: [0.2, 0], lids: [-0.2, -0.2], brows: [1, 1], tilts: [-0.2, -0.2], smile: 1, ears: [-6, -6] } }),
   dry: (w) => on(SEAT,
     { tilt: -5, near: { hand: [60, -158] }, far: { hand: [106, -168], bend: 10 }, face: { yaw: 0.75, gaze: [0.8, 0], lids: [0.2, 0.1], brows: [-0.1, 1.1], smile: 0.3 } },
     { tilt: -2 + w, face: { yaw: 0.15, gaze: [-0.05, 0.05], lids: [0.52, 0.52], brows: [0, 0.6 + 0.2 * w], tilts: [0.1, 0], smile: -0.15 } }),
+  // The rest are the poses above, seated. The desk hides a paw that hangs low.
+  asleep: () => seated(ACTS.sleep),
+  startled: () => seated(play(360, STARTLE)),
+  skeptical: () => seated(ACTS.skeptical),
+  sly: () => seated(ACTS.mischief),
+  hopeful: () => on(seated(ACTS.expectant), {}, { face: { lids: [-0.1, -0.1], brows: [0.9, 1], tilts: [-0.5, -0.5], smile: 0.4 } }),
+  // The yard is far below, over the front edge of the desk.
+  down: (w) => on(SEAT,
+    { chest: [58, -190], head: [82, -304], tilt: 17 + w, face: { yaw: 0.45, gaze: [0.2, 1], lids: [0.3, 0.3], brows: [0.8, 0.9], smile: 0.3, ears: [8, 8] } },
+    { chest: [34, -204], head: [44, -320], tilt: 15 - w, face: { yaw: 0.4, gaze: [0.2, 1], lids: [0.36, 0.36], brows: [0.5, 0.9], smile: -0.05, ears: [8, 8] } }),
 };
+const seated = (p) => on(p, { x: SEAT.steph.x }, { x: SEAT.carl.x });
 // ---- moving parts
 // Two quick flicks. He checks that nobody is looking, then copies her a little too well.
 const FLICK = {
@@ -168,17 +180,27 @@ const looped = {
     return play(t, [[0, LEAN], [500, lean], [1300, lean], [1900, on(lean, {}, { tilt: 5, face: { ears: [0, 24] } })], [2700, on(lean, {}, { tilt: 6, face: { ears: [-4, 24], gaze: [0.1, 0], lids: [0.28, 0.28] } })], [3400, lean], [4000, LEAN]]);
   },
   broadcast: (t, o) => {
-    // Speech is four uneven syllables to a second, so it never chatters.
-    const say = (n) => clamp(0.42 + 0.34 * Math.sin((TAU * 13 * t) / 4000 + n) + 0.24 * Math.sin((TAU * 21 * t) / 4000 + n * 2)) * 0.8 * (1 - 0.9 * pulse(t, 1700, 260)),
+    // Speech is four uneven syllables to a second, so it never chatters. A host that knows the words moves the mouth itself.
+    const own = o.mouth !== undefined,
+      say = (n) => own ? clamp(o.mouth) : clamp(0.42 + 0.34 * Math.sin((TAU * 13 * t) / 4000 + n) + 0.24 * Math.sin((TAU * 21 * t) / 4000 + n * 2)) * 0.8 * (1 - 0.9 * pulse(t, 1700, 260)),
       s = o.speaker === 'steph' || o.speaker === 'both',
       c = o.speaker === 'carl' || o.speaker === 'both',
       w = Math.sin((TAU * 2 * t) / 4000),
       hop = Math.sin((TAU * 8 * t) / 4000) ** 2,
-      seat = MOODS[o.mood]?.(w, hop) ?? SEAT;
-    if (seat !== SEAT) return on(seat, { face: { open: s ? Math.max(0.12, say(0)) : 0.05 } }, { face: { open: c ? say(2) * 0.85 : 0 } });
-    return on(seat,
-      s ? { chest: [38, -206], head: [62, -338], tilt: 3 + 3 * w, near: { hand: [62, -168 - 8 * w] }, far: { hand: [120 + 10 * w, -204 - 14 * w], curl: 0.3, fan: 0.16, bend: -34 }, face: { open: say(0), smile: 0.8, brows: [0.8 + 0.3 * w, 0.9] } } : c ? { tilt: 5, face: { yaw: 0.95, gaze: [0.7, 0], brows: [0.7, 0.8] } } : {},
-      c ? { tilt: 1 - 2 * w, far: { hand: [84, -158 - 6 * w], curl: 0.4, bend: -20 }, face: { open: say(2) * 0.8, brows: [0, 0.6 + 0.3 * w], gaze: [0.1, 0], lids: [0.32, 0.32] } } : s ? { face: { gaze: [0.85, 0], ears: [0, 6 * w] } } : {});
+      // One mood for both, or one for each.
+      acted = (who) => MOODS[typeof o.mood === 'string' ? o.mood : o.mood?.[who]]?.(w, hop)[who],
+      steph = acted('steph'),
+      carl = acted('carl');
+    // A fright holds the mouth open. Anyone else closes it to listen.
+    const mouth = (p, open) => Math.max(open, p.face.pupil < 1 ? p.face.open * 0.7 : 0);
+    return both(
+      steph
+        ? merge(steph, { face: { open: mouth(steph, s ? Math.max(own ? 0.05 : 0.12, say(0)) : 0.05) } })
+        : merge(SEAT.steph, s ? { chest: [38, -206], head: [62, -338], tilt: 3 + 3 * w, near: { hand: [62, -168 - 8 * w] }, far: { hand: [120 + 10 * w, -204 - 14 * w], curl: 0.3, fan: 0.16, bend: -34 }, face: { open: say(0), smile: 0.8, brows: [0.8 + 0.3 * w, 0.9] } } : c ? { tilt: 5, face: { yaw: 0.95, gaze: [0.7, 0], brows: [0.7, 0.8] } } : {}),
+      carl
+        ? merge(carl, { face: { open: mouth(carl, c ? say(2) * 0.85 : 0) } })
+        : merge(SEAT.carl, c ? { tilt: 1 - 2 * w, far: { hand: [84, -158 - 6 * w], curl: 0.4, bend: -20 }, face: { open: say(2) * 0.8, brows: [0, 0.6 + 0.3 * w], gaze: [0.1, 0], lids: [0.32, 0.32] } } : s ? { face: { gaze: [0.85, 0], ears: [0, 6 * w] } } : {}),
+    );
   },
   guard: (t) => {
     // Squirrels scold with the tail. It flicks from the root and the tip arrives late.
@@ -532,7 +554,12 @@ export function stage(o) {
     // for a catch. Store it in the sample so an interruption can pull back.
     const focus = Number((o.huddle || o.act === 'pitch') && o.who === 'pair' && !o.working);
     pose = both(settle(pose.steph, focus), settle(pose.carl, focus));
-    if (o.transition) pose = enter(o.transition.from, pose, o.transition.progress);
+    if (o.transition) {
+      const target = pose;
+      pose = enter(o.transition.from, pose, o.transition.progress);
+      // The words do not wait for the rest of the body.
+      if (o.mouth !== undefined && target[o.speaker]) pose = on(pose, ...['steph', 'carl'].map((who) => (who === o.speaker ? { face: { open: target[who].face.open } } : {})));
+    }
     if (o.blink > 0) {
       const close = (p, k) => ({ face: { lids: p.face.lids.map((lid) => mix(lid, 1, k)) } });
       pose = on(pose, close(pose.steph, o.blink), close(pose.carl, o.blink ** 2));

@@ -29,6 +29,8 @@ const paths = {
   classroom: 'M3 4h18v12H3z M12 16v5 M7 21h10 M7 8h10 M7 12h6',
   qr: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4v4 M14 19v2h2 M21 14h.1',
   ticket: 'M3 6h18v3.5a2.5 2.5 0 0 0 0 5V18H3v-3.5a2.5 2.5 0 0 0 0-5z M14 8v1.5 M14 11.2v1.6 M14 14.5V16',
+  backdrop: 'M7 5h14v13 M17 19H3V6 M3 3l18 18',
+  noise: 'M3 10v4 M7 7v10 M11 3v18 M15 8v8 M19 5v14 M22.5 10.5v3',
   edit: 'M4 20l1-5L16 4l4 4L9 19z M13.5 6.5l4 4',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
   close: 'M6 6l12 12 M6 18 18 6',
@@ -55,6 +57,7 @@ const paths = {
   list: 'M4 5h.5 M4 12h.5 M4 19h.5 M9 5h12 M9 12h12 M9 19h12',
   repeat: 'M3 10V8q0-3 3-3h13l-3-3 M16 8l3-3 M21 14v2q0 3-3 3H5l3 3 M8 16l-3 3',
   drag: 'M9 6h.5m5.5 0h.5 M9 12h.5m5.5 0h.5 M9 18h.5m5.5 0h.5',
+  pin: 'M7 3h10l-1 2v5l3 4v1H5v-1l3-4V5z M12 15v7',
   lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   unlock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 14v3',
   arrange: 'M3 3h11v7H3z M17 3h4v7h-4z M3 13h6v8H3z M12 13h9v8h-9z',
@@ -89,6 +92,47 @@ export function sym(label: string, key: Icon, run?: () => void, caption = '') {
   b.append(icon(key));
   if (caption) b.append(el('span', '', caption));
   return b;
+}
+export function doublePress() {
+  return matchMedia('(pointer: coarse)').matches ? 'Double-tap' : 'Double-click';
+}
+
+export function showPin(grip: HTMLButtonElement, pinned: boolean, action?: string) {
+  if (!action && grip.ariaPressed === String(pinned)) return;
+  action ??= doublePress();
+  const hint = pinned ? 'Pinned. Arrange leaves this here. ' + action + ' to unpin.'
+    : 'Drag to move. ' + action + ' to pin.';
+  grip.dataset.hint = hint;
+  grip.ariaDescription = hint + ' Enter or Space toggles the pin. Arrows move. Shift moves one pixel.' +
+    (grip.classList.contains('move') ? ' Alt skips snapping.' : '');
+  if (grip.ariaPressed === String(pinned)) return;
+  grip.ariaPressed = String(pinned);
+  // Buddy handles draw the same path twice for a contrasting outline.
+  for (const path of grip.querySelectorAll('path')) path.setAttribute('d', paths[pinned ? 'pin' : 'drag']);
+}
+
+// The drag handlers report only stationary releases. Never hold up a drag
+// waiting for the second press, or count a click synthesized after a drag.
+export function pinGrip(grip: HTMLButtonElement, toggle: () => void) {
+  let last: PointerEvent | undefined;
+  grip.addEventListener('pointerenter', e => showPin(grip, grip.ariaPressed === 'true',
+    e.pointerType === 'touch' ? 'Double-tap' : 'Double-click'));
+  grip.onclick = e => {
+    if (e.detail === 0) {
+      last = undefined;
+      toggle();
+    }
+  };
+  return (up?: PointerEvent) => {
+    if (up && last && last.pointerType === up.pointerType && up.timeStamp - last.timeStamp <= 400 &&
+      Math.hypot(up.clientX - last.clientX, up.clientY - last.clientY) <= (up.pointerType === 'mouse' ? 6 : 22)) {
+      last = undefined;
+      toggle();
+    } else {
+      last = up;
+      if (up?.pointerType === 'touch') grip.dispatchEvent(new Event('griptap', { bubbles: true }));
+    }
+  };
 }
 export function btn(label: string, run: () => void) {
   const b = button(label, run);
@@ -161,7 +205,7 @@ export function notice(message: string) {
 }
 
 // A single top-layer hint stays readable above adjacent windows and the dock.
-// Touch uses the visible labels and the active window's controls.
+// A single tap on the move handle offers its otherwise hidden gesture.
 export function hints(root: HTMLElement) {
   const tip = el('div', 'board-hint');
   tip.popover = 'manual';
@@ -173,11 +217,12 @@ export function hints(root: HTMLElement) {
     if (tip.matches(':popover-open')) tip.hidePopover();
   }
   function offer(e: Event) {
+    const tap = e.type === 'griptap';
     hide();
     const target = (e.target as Element).closest<HTMLElement>('.symbol,[data-hint],.ink,.thickness');
     if (!target || target.matches(':disabled') || target.closest('dialog')) return;
     timer = window.setTimeout(() => {
-      if (!target.isConnected || !target.checkVisibility() || !target.matches(':hover,:focus-visible')) return;
+      if (!target.isConnected || !target.checkVisibility() || (!tap && !target.matches(':hover,:focus-visible'))) return;
       const label = target.dataset.hint || target.ariaLabel;
       if (!label || (label === target.textContent && target.querySelector('span')?.offsetWidth)) return;
       tip.textContent = label;
@@ -188,7 +233,8 @@ export function hints(root: HTMLElement) {
       tip.style.left = Math.max(4, Math.min(x, innerWidth / scale - tip.offsetWidth - 4)) + 'px';
       tip.style.top =
         (r.top / scale > tip.offsetHeight + 8 ? r.top / scale - tip.offsetHeight - 6 : r.bottom / scale + 6) + 'px';
-    }, 350);
+      if (tap) timer = window.setTimeout(hide, 2200);
+    }, tap ? 410 : 350);
   }
   root.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'mouse') offer(e);
@@ -196,7 +242,11 @@ export function hints(root: HTMLElement) {
   root.addEventListener('focusin', (e) => {
     if ((e.target as HTMLElement).matches(':focus-visible')) offer(e);
   });
-  for (const event of ['pointerout', 'pointerdown', 'focusout', 'keydown'])
+  root.addEventListener('griptap', offer);
+  root.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'touch') hide();
+  }, true);
+  for (const event of ['pointerdown', 'focusout', 'keydown'])
     root.addEventListener(event, hide, true);
   window.addEventListener('resize', hide);
 }

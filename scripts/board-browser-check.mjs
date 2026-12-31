@@ -1,4 +1,4 @@
-import { holdCelebrations, verifySurface } from './board-geometry.mjs';
+import { holdCelebrations, otherCards, verifySurface } from './board-geometry.mjs';
 import { isTrayAction, openTray, closeTray, pressInTray } from './board-press.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -82,13 +82,22 @@ try {
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await pose(), 'idle');
     await p.waitForTimeout(1000);
-    const eyelid = () =>
-      trooper.locator('[id$="-catchlight-near"]').first().evaluate((n) => n.getAttribute('opacity'));
     const skull = await trooper.locator('[id$="-skull"]').first().boundingBox();
     const [x, y] = [skull.x + skull.width / 2, skull.y + skull.height * 0.3];
     await p.mouse.move(x, y);
-    await p.waitForTimeout(500);
-    assert.equal(await eyelid(), '1', 'he does not mind the pointer');
+    // Being petted shuts his eyes for about 400 ms. A blink of his own takes about 120. He moves at most 120 ms a frame, however slow the page.
+    const shut = await trooper.locator('[id$="-catchlight-near"]').first().evaluate(async (first) => {
+      const id = first.id, start = performance.now();
+      let last = start, run = 0, longest = 0;
+      while (last - start < 900) {
+        const now = await new Promise(requestAnimationFrame);
+        run = document.getElementById(id).getAttribute('opacity') === '1' ? 0 : run + Math.min(120, Math.max(0, now - last));
+        longest = Math.max(longest, run);
+        last = Math.max(last, now);
+      }
+      return longest;
+    });
+    assert(shut < 300, 'he does not mind the pointer: ' + shut);
     await p.mouse.down();
     // A full yard can take longer to draw than the gesture lasts. Observe while
     // the hand is moving, before Trooper opens his eyes again.
@@ -312,6 +321,10 @@ try {
       throw new DOMException('denied', 'NotAllowedError');
     };
   });
+  // This imported board already has overlapping cards. Adding the tuner
+  // must leave the seven existing cards exactly as they were.
+  const beforeTuner = await otherCards(q, 'tuner');
+  assert.equal(beforeTuner.length, 7);
   await click(q, 'Tuner');
   await click(q, 'Start mic');
   await q.getByText(/Microphone permission denied/).waitFor();
@@ -335,7 +348,8 @@ try {
   assert.equal(await q.locator('dialog[open]').count(), 0);
   await q.locator('.pitch-note').filter({ hasText: 'B4' }).waitFor();
   await shot(q, 'listening');
-  await verifySurface(q, 'synthetic mic');
+  assert.deepEqual(await otherCards(q, 'tuner'), beforeTuner);
+  await verifySurface(q, 'synthetic mic', { allowOverlap: true });
   await click(q, 'Stop mic');
   assert.equal(await q.evaluate(() => window.testTrack.readyState), 'ended');
   await click(q, 'Celebrate');
@@ -344,12 +358,12 @@ try {
   for (const { id, viewport } of [...viewportProfiles, { id: 'panel', viewport: { width: 3840, height: 2160 } }]) {
     await q.setViewportSize(viewport);
     await shot(q, id);
-    await verifySurface(q, id);
+    await verifySurface(q, id, { allowOverlap: true });
   }
   await q.setViewportSize({ width: 1366, height: 768 });
   await q.evaluate(() => (document.documentElement.style.zoom = '2'));
   await shot(q, 'zoom');
-  await verifySurface(q, 'zoom');
+  await verifySurface(q, 'zoom', { allowOverlap: true });
   await q.evaluate(() => (document.documentElement.style.zoom = '1'));
   await q.addInitScript(() => {
     const now = Date.now;

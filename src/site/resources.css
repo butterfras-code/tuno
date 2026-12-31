@@ -220,6 +220,9 @@ main[data-page=resources] .resource-hero .arcade-back { grid-row:1/3 }
   main[data-page=resources] .resource-hero p { font-size:13px }
 }
 
+/* The tutorials take a whole row when the rest would leave one card alone. */
+.resource-grid .tutorials:has(~ :last-child:nth-child(even)) { grid-column:1/-1; grid-template-columns:min(19%,145px) 1fr; gap:4px 3%; padding:12px 5% }
+.resource-grid .launcher-card .tutorial-art { height:auto; max-height:120px }
 .resource-grid .display-card { grid-column:1/-1; grid-template-columns:min(19%,145px) 1fr; gap:4px 3%; padding:12px 5% }
 .resource-grid .display-card img { height:auto }
 .display-card small { display:inline-block; margin-left:12px; font:750 .62em/1.25 var(--font-body); color:var(--color-accent) }
@@ -231,5 +234,6 @@ main[data-page=resources] .resource-hero .arcade-back { grid-row:1/3 }
 }
 @media (max-width:650px) {
   .resource-grid .display-card { grid-template-columns:25% 1fr; padding:13px }
+  .resource-grid .tutorials:has(~ :last-child:nth-child(even)) { grid-template-columns:25% 1fr; padding:13px }
   .display-card small { display:block; margin:3px 0 0; font-size:15px }
 }

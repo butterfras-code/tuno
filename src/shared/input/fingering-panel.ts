@@ -31,6 +31,8 @@ export function createFingeringPanel(node: HTMLElement, options: {
   openWait?: OpenWait;
   /** Hold the activity while a hand is being placed. Returns the way back. */
   beforeFit?: () => () => void;
+  /** For hosts whose other hand plays too. Fit my hand goes on to it, and it calls `resume` when it is placed. */
+  otherHand?: (resume: () => void) => void;
 }) {
   let strings: ReturnType<typeof stringSurface> | undefined;
   function reset() {
@@ -87,11 +89,12 @@ export function createFingeringPanel(node: HTMLElement, options: {
       return;
     }
     placing = moveHand(configuration, {
-      home: node.closest<HTMLElement>('#home') ?? document.body, first, bounds: () => dock.bounds, forget,
+      home: node.closest<HTMLElement>('#home') ?? document.body, first, bounds: () => dock.bounds, forget, more: !!options.otherHand,
       current: b => dock.fit ?? readFit(configuration!,b) ?? earlier(b) ?? automatic(configuration!,b),
-      finish() {
+      finish(kept) {
         placing = undefined;
         loadLayout(); if (dock.active) invalidate?.();
+        if (kept && options.otherHand && !interrupting) return options.otherHand(resume);
         resume();
         // The way in may be further down a long game. Show the question again, then as many pads as fit.
         if (!dock.active) { node.parentElement?.scrollIntoView({ block: 'start' }); fingers.node.scrollIntoView({ block: 'nearest' }); }

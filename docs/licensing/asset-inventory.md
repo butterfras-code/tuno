@@ -17,6 +17,7 @@ Design baseline `22b8dd4` includes PR #124 via `819e55a`. Revision `64a679b` add
 | [Tuner poses](../../src/official/shared/ui/expectant-uno.ts), [beat dog](../../src/official/ui/beat-dog.ts), [drummer](../../src/official/shared/ui/drummer.ts), note catches and gestures | `3a61ed0` extends the drummer and `22b8dd4` moves shared rendering. Keep path morphs, authored sequences and runtime code under current terms. Evaluate any independent animation data separately. Preserve audio phase and gesture handling in public code. |
 | [Launcher cards](../../src/official/site/scenes.ts), [landscape](../../src/official/site/landscape.ts), [badges](../../src/official/shared/ui/arcade-badges.ts), seasonal illustration and decorative tokens | Community replaces illustrated cards, landscapes and badges. CSS, controls, palettes and layout remain shared GPL material. Separate any future commissioned masters before importing. |
 | [Rhythm Craft grids](../../src/official/apps/rhythm-craft/art/), [Yard Guard actors](../../src/official/apps/tunotes/ui/yard-guard-actors.ts), other game illustrations | Community provides geometric grids and actors. Tree, shed and other integrated scene drawings remain GPL in both editions. Review those mixed files, in-game effects and remaining decorative CSS before considering restrictions. |
+| [Watch pictures](../../src/official/watch/thumbnails/) | Screenshots of the official app that [`npm run watch:thumbnails`](../../scripts/watch-thumbnails.mjs) takes from the running build. They contain Uno, Percy, Trooper, Daisy, Ollie, the Rhythm Craft crew, the yard and the Nunito fonts, and nothing from outside the repository. `start-practice.webp` shows the first step of a [lesson](../watch.md#lessons), with the ring that marks it, and `grand-tour.webp` shows Steph and Carl in their booth as they welcome everyone. The library at `/learn/` shows the same pictures. They inherit the questions of the artwork they show. Community shows plain tiles and has no pictures. |
 | Promotional masters, screenshots, tutorials and design studies | No distinct marketing pack cleared. Verify every included layer and publication permission before reuse. Exclude private evidence and third-party references from packs. |
 
 Justin requested a neutral edition and continued visual development. Codex implemented the neutral vectors, geometric sprites and build adapters at `b00ef33` and `64a679b`, reusing the four-bar install study from `0c3d1ba`. Codex added firefly and snow layers to the existing illustrated cards at `c1f0ddc`, retaining the supplied foreground poses and pivots. These edits used code generation with no new imported images. No independent human authorship of the generated details is asserted. The project grant applies to the extent rights exist. Reviewers should record any subsequent human redrawing, arrangement or selection separately.
@@ -77,6 +78,10 @@ Consider separately managing genuinely new wordmark drawings, character models, 
 | AI and imported art | No reliable per-asset AI or human authorship record was found. Do not infer process from appearance or Git history. Ask for tool terms, inputs, human-authored sketches, selection, arrangement and revisions. For US review, [Copyright Office guidance](https://www.copyright.gov/newsnet/2025/1060.html) distinguishes human expression from prompting alone. Eligibility and rights in inputs need individual review. |
 
 ## Design revision notes
+
+### Steph and Carl on air in Watch · 2026-12-30
+
+Justin asked for the pair to announce each Watch demonstration from their booth, like commentators at a sporting event. Claude Opus 5.6 wrote the first [lines](../../src/official/watch/booth/commentary.json) from the two established personalities and added the banner under them, at Justin’s request in the style of a golf broadcast, as text and CSS over the existing [desk](../../src/official/watch/booth/desk.svg). The welcome and all the demonstrations now use a second script with acting directions from Justin’s planning session. Justin set the podcast premise, directed every scene and wrote many of the lines. Claude drafted the rest, and Justin reviewed them. Claude turned the directions into reactions from the existing poses. Five are poses the pair already had, seated, and looking down at the yard is the seated pose with new numbers. The raised paw of a protest moved into view. Justin chose and directed the sound of their [voices](../../src/official/watch/booth/voices.ts) by ear, a small soprano saxophone for Steph and a muted trombone for Carl. Claude wrote the synthesis, which the browser makes from plain tones and noise. Nothing is recorded or sampled. No artwork was added. No third-party material was used, and the existing grant applies.
 
 ### Steph and Carl · 2026-12-29
 
@@ -492,6 +497,15 @@ Regenerate the sheet and frame coordinates with `node src/official/shared/ui/dig
 
 At Justin’s request, Codex reused the seated Storybook practice portraits between actions, mirroring seated Uno to face right and Trooper to face away from the hole. Daisy stays unmirrored. Percy and the pile remain in place during side trips. These frames use the same sources and permissions as the existing portraits and films.
 
+### Uno digs in Mutt Merge · approved December 30, 2026
+
+- **Source.** [bury.webp](../../src/official/shared/ui/dig/bury.webp) is the approved solo Uno cycle from [uno-film3.mjs](../../src/official/shared/ui/dig/uno-film3.mjs), rendered again at twice the size by [render-bury.mjs](../../src/official/shared/ui/dig/render-bury.mjs). There is no new drawing of Uno. The soil, holes and mounds are CSS in [double-whole.css](../../src/apps/tunotes/ui/double-whole.css), shared by both editions. The pile of treats repeats the existing treat from [tuner-art.ts](../../src/official/ui/tuner-art.ts), or the Community star. The maintainer asked for the pile and has not reviewed its look. The eighth rest and tied notes are new SVG path code in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts).
+- **Human decisions.** Justin approved the digging cycle for Uno234. For Mutt Merge they asked for a graphical, game-like way to show that rests can be filled. Reusing the dig was Claude's proposal. After looking at the build, Justin chose to keep it on December 30, 2026.
+- **AI assistance.** Claude wrote the renderer, CSS and path code.
+- **References.** None beyond the project's own artwork.
+- **Rights.** The open questions in Uno's existing inventory entries apply here too.
+- **Longa and maxima, December 30, 2026.** Claude drew both as plain geometric paths in [double-whole-symbol.ts](../../src/apps/tunotes/ui/double-whole-symbol.ts), from Justin's description: a hollow square notehead with a stem down from its right side, and the same notehead stretched wide. They are historical notation signs. No font, manuscript scan or other drawing was copied. Both editions share them.
+
 ### Uno digs with his front paws, u1
 
 - **Sources.** Approved Storybook Uno code on `origin/dev` at `0d57bf48`: gradients, profile head, bone lengths, trunk outline, collar and tail (`uno/story/trot.js`, `profile.js`, `tail.js`, `figure.js`). No photograph or video was opened for this picture.
@@ -545,3 +559,12 @@ At Justin’s request, Codex reused the seated Storybook practice portraits betw
 - **AI assistance.** Claude wrote the motion and drawing as code.
 - **Third parties.** No stock image, font or outside artwork is in the drawings. The note signs in the review scenes are ordinary text.
 - **Rights.** The open questions in the existing inventory entries for Daisy and Trooper apply here too.
+
+### Buddies on tiptoe for the noise meter
+
+- **Sources.** The approved Storybook code for Uno's walk (`uno/story/trot.js`), Trooper's walk (`trooper/walk.js`) and Daisy's trot (`daisy/run.js`), on `origin/dev` at `ccd14855`.
+- **Derivation.** [sneak.js](../../src/official/shared/ui/storybook/sneak.js) plays those movements slowly in the frame of each buddy's seat. Nothing was drawn for it. Percy and Ollie have no walk, so they fade.
+- **Human decisions.** Justin and Chris asked for a noise meter with buddies who sneak in and out. Justin limited it to existing animation and chose fading for Percy and Ollie. The pace, step and placing were Claude's choices and await Justin's review.
+- **AI assistance.** Claude wrote the code.
+- **Third parties.** No stock image, font or outside artwork.
+- **Rights.** The open questions in the existing entries for Uno, Trooper and Daisy apply here too.

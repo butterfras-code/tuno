@@ -3,6 +3,8 @@ import { mixedOutput } from '../../../shared/audio/mix.ts';
 import { createReferenceTone, type ReferenceTone } from '../../../shared/audio/tone.ts';
 import { chromatic, type SpelledPitch } from '../domain/notation.ts';
 
+const wind = 'wind';
+
 /** A fresh attack damps its own string. The others can still ring. */
 export function explorerAudio() {
   let audio: AudioContext | undefined;
@@ -18,14 +20,14 @@ export function explorerAudio() {
     } catch { /* The staff and four pitch labels work without Web Audio. */ }
   }
 
-  function damp(key: string) {
+  function damp(key: string, fade = .005) {
     const voice = voices.get(key);
     if (!voice || !audio) return;
     voices.delete(key);
     const now = audio.currentTime;
     voice.gain.gain.cancelScheduledValues(now);
-    voice.gain.gain.setTargetAtTime(0, now, .005);
-    voice.oscillator.stop(now + .035);
+    voice.gain.gain.setTargetAtTime(0, now, fade);
+    voice.oscillator.stop(now + fade * 7);
   }
 
   function play(pitch: SpelledPitch, offset: number, string = '') {
@@ -53,6 +55,20 @@ export function explorerAudio() {
     tone.oscillator.stop(now + 1.5);
   }
 
+  /** One steady wind voice. A new pitch while it sounds is a slur, not another attack. */
+  function hold(pitch: SpelledPitch, offset: number) {
+    enable();
+    if (!audio) return;
+    const hz = noteFrequency(writtenToConcert(chromatic(pitch), offset)), now = audio.currentTime;
+    const sounding = voices.get(wind);
+    if (sounding) return sounding.setFrequency(hz, now, .012);
+    const tone = createReferenceTone(audio, hz, 'rich', mixedOutput(audio));
+    voices.set(wind, tone);
+    tone.gain.gain.setTargetAtTime(.14, now, .01);
+    tone.oscillator.onended = () => tone.dispose();
+  }
+  function release() { damp(wind, .02); }
+
   function stop() {
     for (const key of voices.keys()) damp(key);
   }
@@ -64,5 +80,5 @@ export function explorerAudio() {
     audio = undefined;
   }
 
-  return { enable, play, stop, dispose };
+  return { enable, play, hold, release, stop, dispose };
 }

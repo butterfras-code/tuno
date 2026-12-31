@@ -2,7 +2,7 @@ import { button, el } from '../../../shared/ui/components.ts';
 import type { Bounds, Point } from '../../../shared/input/hand-geometry.ts';
 import type { PromptToken } from '../../../shared/input/fingering-policy.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
-import { Slide } from '../engine/slide.ts';
+import { Slide, type SlideTiming } from '../engine/slide.ts';
 import { markHandControl } from '../../../shared/input/hand-icon.ts';
 import { fitSlide, positionAt, type Swipe } from '../engine/slide-fit.ts';
 import { slideCodes } from '../domain/fingering.ts';
@@ -45,7 +45,11 @@ function horn() {
 }
 
 export type SlideLayouts = Map<string, Swipe | undefined>;
-export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void, live?: (code: string) => void) {
+/** One placement for every scored activity until the page reloads. */
+export const slideLayouts: SlideLayouts = new Map();
+export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void, live?: (code: string, held: boolean) => void, timing?: SlideTiming,
+  /** For hosts whose other hand plays too. Fit my hand goes on to it. */
+  otherHand?: (resume: () => void) => void) {
   const node = el('div','slide-input'), track = rail(), picture = horn(), label = el('b','','1–7');
   const move = button('Fit my hand', () => place(beforeFit?.() ?? (() => {})));
   markHandControl(move);
@@ -61,29 +65,28 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
   track.node.setAttribute('aria-valuenow','1');
   let selected = 1;
   const input = new Slide((n,token) => submit(slideCodes[n-1]!,token), n => {
-    if (live) {
-      if (n) { selected = n; live(slideCodes[n-1]!); }
-      else n = selected;
-    }
+    if (n) selected = n;
+    // An unscored slide rests in 1st, like valves that come up when they are let go.
+    if (live) { live(slideCodes[(n ?? 1)-1]!,!!n); n ??= 1; }
     track.pads.forEach((pad,i) => pad.classList.toggle('held',i+1===n));
     if (n) {
       picture.style.setProperty('--travel', (n-1)*12+'px');
       track.node.setAttribute('aria-valuenow',String(n));
     }
     label.textContent = n ? ordinal(n) : '1–7';
-  });
+  }, timing);
   if (live) input.reset();
   let contact: number | undefined, anchor: Point | undefined;
   let bounds: Bounds | undefined, fit: ReturnType<typeof fitSlide> | undefined;
   let invalidate: (() => void) | undefined;
-  let dialog: HTMLDialogElement | undefined;
+  let dialog: HTMLDialogElement | undefined, resumeHost: (() => void) | undefined;
   let stopResize: (() => void) | undefined;
   const orientation = () => innerWidth > innerHeight ? 'wide' : 'tall';
   function reset() {
     if (contact !== undefined && track.node.hasPointerCapture(contact)) track.node.releasePointerCapture(contact);
     contact = anchor = undefined; input.reset();
   }
-  function follow(e: PointerEvent) {
+  function follow(e: PointerEvent, fresh = false) {
     if (contact !== e.pointerId || !fit) return;
     const x = e.clientX, y = e.clientY;
     const n = positionAt(fit,x,y,input.position);
@@ -91,14 +94,14 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     // Slow travel through a stop must settle too. Ignore small finger tremors.
     const moving = !anchor || Math.hypot(x-anchor[0],y-anchor[1]) > 5;
     if (moving || input.position !== n) anchor = [x,y];
-    input.select(n,moving);
+    input.select(n,moving,fresh);
   }
   track.node.onpointerdown = e => {
     if ((!live && !e.isPrimary) || e.button !== 0 || contact !== undefined || dialog || !fit) return;
     e.preventDefault(); input.reset(); contact = e.pointerId;
-    track.node.setPointerCapture(contact); follow(e);
+    track.node.setPointerCapture(contact); follow(e,true);
   };
-  track.node.onpointermove = follow;
+  track.node.onpointermove = e => follow(e);
   track.node.onpointerup = track.node.onpointercancel = track.node.onlostpointercapture = e => {
     if (e.pointerId === contact) reset();
   };
@@ -126,13 +129,17 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
   }
   function stopPlacing() {
     stopResize?.(); stopResize = undefined;
-    dialog?.close(); dialog?.remove(); dialog = undefined;
+    dialog?.close(); dialog?.remove(); dialog = resumeHost = undefined;
   }
+  // Runs before the activity's own pause, so what it pauses is the activity as the student left it.
+  const classPause = () => { const resume = resumeHost; stopPlacing(); resume?.(); };
+  window.addEventListener('class-pause',classPause,true);
   function place(resume: () => void) {
     if (dialog) return;
-    reset();
+    reset(); resumeHost = resume;
     const sheet = dialog = el('dialog','slide-place');
     sheet.setAttribute('aria-label','Place your slide');
+    const on = otherHand ? 'choose Next' : 'play';
     const preview = rail(), box = el('div','slide-invite');
     const hint = el('p','','Start at 1st and swipe to 7th. Choose a comfortable reach.');
     hint.setAttribute('role','status');
@@ -144,16 +151,17 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       sheet.dataset.edge = g.edge;
       return g;
     };
-    function done(value?: Swipe) {
+    function done(value?: Swipe, kept = true) {
       layouts.set(orientation(), value);
-      stopPlacing(); invalidate?.(); resume();
+      stopPlacing(); invalidate?.();
+      if (kept && otherHand) otherHand(resume); else resume();
     }
-    const play = button('Play',()=>done(swipe),true);
-    box.append(el('strong','',"Swipe where you'd like your slide to go."),hint,
+    const play = button(otherHand ? 'Next' : 'Play',()=>done(swipe),true);
+    box.append(el('strong','',(otherHand ? '1 of 2 · ' : '')+"Swipe where you'd like your slide to go."),hint,
       button('Use default',()=>done()),button('Cancel',()=>{ stopPlacing(); resume(); }),play);
     sheet.append(preview.node,box);
     (node.closest('#home') ?? document.body).append(sheet);
-    sheet.oncancel = e => {e.preventDefault(); done(layouts.get(orientation()));};
+    sheet.oncancel = e => {e.preventDefault(); done(layouts.get(orientation()),false);};
     sheet.onpointerdown = e => {
       if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
       origin = [e.clientX,e.clientY]; pointer = e.pointerId; sheet.setPointerCapture(pointer);
@@ -170,7 +178,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       origin = pointer = undefined;
       const g = draw();
       hint.textContent = length < 72 ? 'Try a longer swipe or use the default.' :
-        g.adjusted || Math.abs(g.length-length)>1 ? 'Adjusted to leave room for the notes. Swipe again or play.' : 'Looks good! Swipe again or play.';
+        g.adjusted || Math.abs(g.length-length)>1 ? 'Adjusted to leave room for the notes. Swipe again or '+on+'.' : 'Looks good! Swipe again or '+on+'.';
     };
     sheet.onpointercancel = sheet.onlostpointercapture = e => {
       if (pointer === e.pointerId) { origin = pointer = undefined; draw(); }
@@ -182,6 +190,8 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
   }
   return {
     fit() { place(() => {}); },
+    dispose() { reset(); stopPlacing(); window.removeEventListener('class-pause',classPause,true); },
+    get attackStart() { return input.attackStart; },
     node, dock, reset, stopPlacing, update:input.update.bind(input),
     focus: () => track.node.focus({ preventScroll:true }),
     placeFirst(resume: () => void) {
@@ -193,7 +203,8 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       const arrow = e.target === track.node && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key);
       if (!arrow && !/^[1-7]$/.test(e.key)) return false;
       e.preventDefault();
-      const current = Number(track.node.getAttribute('aria-valuenow'));
+      // Arrows go on from the last position chosen, or a resting slide could never step past 2nd.
+      const current = selected;
       const n = arrow ? Math.min(7,Math.max(1,current+(['ArrowLeft','ArrowDown'].includes(e.key)?-1:1))) : Number(e.key);
       if (!e.repeat) input.press(e.code || e.key,n);
       return true;

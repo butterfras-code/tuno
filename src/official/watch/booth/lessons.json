@@ -1,0 +1,14 @@
+{
+  "start-practice": {
+    "label": "You do this one",
+    "about": "Make the sentence yours, then start practicing.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "This sentence tells tUno what you'll do." },
+          { "who": "carl", "says": "Does it have one for 'I nap'?" }
+        ] }
+      }
+    ]
+  }
+}

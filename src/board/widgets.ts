@@ -33,22 +33,27 @@ export function timer(t: Of<'timer'>, view: View) {
   // The time now, worded the way this device writes it.
   const timeNow = el('div', 'clock-now'),
     hours = el('span'),
+    separator = el('span', 'clock-separator'),
+    minutesNow = document.createTextNode(''),
+    right = el('span'),
     half = el('small'),
     today = el('div', 'clock-day'),
     until = el('span', 'until');
-  timeNow.append(hours, half);
+  right.append(minutesNow, half);
+  timeNow.append(hours, separator, right);
   // The minutes left change on their own. Only the alarm itself is worth announcing.
   until.ariaLive = 'off';
   const wording = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
   function showClock(time: number) {
     const parts = wording.formatToParts(time);
     const period = parts.find((part) => part.type === 'dayPeriod')?.value ?? '';
-    const text = parts
-      .filter((part) => part.type !== 'dayPeriod')
-      .map((part) => part.value)
-      .join('')
-      .trim();
-    if (hours.textContent !== text) hours.textContent = text;
+    // Anchor the device's separator even when the hour gains a digit.
+    const hour = parts.findIndex((part) => part.type === 'hour');
+    const minute = parts.findIndex((part) => part.type === 'minute');
+    const between = parts.slice(hour + 1, minute).map((part) => part.value).join('');
+    if (hours.textContent !== parts[hour]!.value) hours.textContent = parts[hour]!.value;
+    if (separator.textContent !== between) separator.textContent = between;
+    if (minutesNow.data !== parts[minute]!.value) minutesNow.data = parts[minute]!.value;
     if (half.textContent !== period) half.textContent = period;
     const day = new Date(time).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
     if (today.textContent !== day) today.textContent = day;
@@ -352,7 +357,13 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
   function fit() {
     text.style.textAlign = d.align;
     if (!body.clientWidth) return;
-    const height = body.clientHeight - parseFloat(getComputedStyle(body).paddingBottom);
+    // Leave one pixel for rounding a fractional panel height, including at compact zoom.
+    const height = body.clientHeight - parseFloat(getComputedStyle(body).paddingBottom) - 1;
+    // Measure at full width. A scrollbar during the 1px height probe can wrap
+    // the last word and keep itself visible even after the panel grows back.
+    text.style.overflow = 'hidden';
+    // Auto keeps words whole. Only a long run such as a web address may break.
+    text.style.overflowWrap = d.size || /\S{25}/.test(d.text) ? '' : 'normal';
     text.style.height = height + 'px';
     // Whole pixels only: with a fractional limit the midpoint rounds back to `lo` and the search never ends.
     let lo = 16,
@@ -383,6 +394,7 @@ export function announcement(d: Of<'announcement'>, { body, changed, controls, d
     text.style.fontSize = (d.size || lo) + 'px';
     text.style.height = '1px';
     text.style.height = Math.min(height, text.scrollHeight + 1) + 'px';
+    text.style.removeProperty('overflow');
   }
   const observer = new ResizeObserver(fit);
   observer.observe(body);

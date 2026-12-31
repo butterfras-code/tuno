@@ -1,0 +1,292 @@
+{
+  "welcome": {
+    "title": "tUno plays itself",
+    "about": "Sit back and watch, or move the mouse or tap to take the controls.",
+    "locked": "Sit back and watch. These are the real apps, running by themselves.",
+    "turns": [
+      { "who": "steph", "says": "Welcome to Down with Dogs!", "steph": "cheer", "carl": "asleep" },
+      { "who": "steph", "says": "Today: every way dogs ruin Carl’s naps.", "carl": ["asleep", "startled"], "when": 0.75 },
+      { "who": "carl", "says": "I have a list. It’s a long list.", "carl": "dry" }
+    ]
+  },
+  "yard-guard": {
+    "label": "Instant replay",
+    "about": "A note-reading game. Right answers feed the dogs guarding the yard.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "Roll the clip! I’d had ENOUGH of dogs.", "carl": "protest" },
+          { "who": "steph", "says": "He had a plan and everything." }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "They read so fast, we had to retreat!", "steph": "startled", "carl": "startled" },
+          { "who": "carl", "says": "That was a tactical nap.", "steph": "skeptical", "carl": "dry" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Roll the tape! Squirrels strike back!", "steph": "cheer" },
+          { "who": "carl", "says": "Watch for me. I’m the handsome one.", "carl": "sly" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Carl, where were you?", "steph": "skeptical" },
+          { "who": "carl", "says": "Planning. With my eyes closed.", "steph": "skeptical", "carl": "dry" }
+        ] }
+      }
+    ]
+  },
+  "chromatic-tug": {
+    "about": "Practice notes, chosen by pulling a rope. One lies outside the key.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "The LOUD one’s out here again.", "carl": "protest" },
+          { "who": "steph", "says": "Grab the rope! Distract him with notes!" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Good news! That kept him busy.", "steph": "cheer" },
+          { "who": "carl", "says": "Now he’s loud AND he knows more notes.", "carl": "dry" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Percy’s got the rope! Toss him a note!" },
+          { "who": "carl", "says": "From outside the key. That’ll stop him.", "carl": "sly" }
+        ] },
+        "after": { "turns": [
+          { "who": "carl", "says": "I heard him from all the way in here.", "carl": "startled" },
+          { "who": "steph", "says": "But the colorful rope kept him busy!" }
+        ] }
+      }
+    ]
+  },
+  "bugle-call": {
+    "about": "One trumpet fingering plays a bugle call. Then, a trombone slide.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "A whole bugle call, and zero valves!" },
+          { "who": "carl", "says": "So it takes NO effort to wake me up?", "carl": "skeptical" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Carl. That call means get up.", "steph": "skeptical", "carl": "asleep" },
+          { "who": "carl", "says": "I was resting my ears.", "steph": "skeptical", "carl": ["startled", "dry"], "when": 0.35 }
+        ] }
+      }
+    ]
+  },
+  "rehearsal-board": {
+    "about": "The class board. A two-minute timer, and one dog in need of petting.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "The dogs are at school today!", "steph": "cheer" },
+          { "who": "carl", "says": "Finally. Set a timer. Two-minute nap.", "carl": ["dry", "asleep"], "when": 0.6 }
+        ] },
+        "after": { "turns": [
+          { "who": "carl", "says": "That was NOT two minutes.", "steph": "startled", "carl": "startled" },
+          { "who": "steph", "says": "Time flies when you’re petting a dog.", "carl": "skeptical" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "The dogs are in class. Peace at last.", "carl": "hopeful" },
+          { "who": "steph", "says": "Unless somebody looks at Trooper.", "steph": "sly" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "They looked at the dog.", "steph": "dry", "carl": "dry" },
+          { "who": "carl", "says": "Everybody looks at him. …I looked.", "steph": "dry", "carl": ["dry", "down"], "when": 0.6 }
+        ] }
+      }
+    ]
+  },
+  "mutt-merge": {
+    "about": "Equal notes merge into longer ones. The target is a double whole.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "Ollie and Daisy have a new game.", "carl": "down" },
+          { "who": "steph", "says": "I want to see! How does it work?", "steph": "down", "carl": "down" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "So you combine notes into a bigger one?", "steph": "down" },
+          { "who": "carl", "says": "I’m gonna get my phone.", "steph": "down", "carl": "dry" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "Move over. I can’t see their game.", "steph": "down", "carl": "down" },
+          { "who": "steph", "says": "Two halves make a whole! Clever!", "steph": "down", "carl": "down" }
+        ] },
+        "after": { "turns": [
+          { "who": "carl", "says": "Ask if we can play.", "carl": "down" },
+          { "who": "steph", "says": "You don’t like them, Carl.", "steph": "dry" },
+          { "who": "carl", "says": "…Ask QUIETLY.", "steph": "dry", "carl": "sly" }
+        ] }
+      }
+    ]
+  },
+  "tuner-trail": {
+    "about": "The tuner, as a dog walk. Straight down the middle is in tune.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "(whistles, very sharp)", "steph": "skeptical" },
+          { "who": "steph", "says": "Good! A use for that whistling." },
+          { "who": "steph", "says": "Lure the dog off the sidewalk!", "steph": "sly" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Carl! You whistled in TUNE!", "steph": "protest" },
+          { "who": "carl", "says": "The cute app made me.", "steph": "skeptical", "carl": "hopeful" },
+          { "who": "steph", "says": "K, he made it home AND gets a treat?", "steph": "skeptical" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Y’all, that dog’s pitch is everywhere." },
+          { "who": "carl", "says": "Finally, some good news.", "carl": "hopeful" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Looks like the cute app got him home." },
+          { "who": "carl", "says": "That’s always what’s best, I guess.", "carl": "skeptical" }
+        ] }
+      }
+    ]
+  },
+  "rhythm-craft": {
+    "about": "A rhythm puzzle in note blocks. Solve it, and the crew builds.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Y’all, there’s construction in the yard." },
+          { "who": "carl", "says": "If that’s my treehouse, I forgive them.", "carl": "hopeful" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "They got the rhythm right… for the dogs.", "carl": ["hopeful", "skeptical"], "when": 0.6 },
+          { "who": "carl", "says": "TREE house! TREE house!", "carl": "protest" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Solve the rhythm and the crew builds!" },
+          { "who": "carl", "says": "I’ll supervise.", "carl": "dry" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Lovely work from the crew down there!", "steph": "down" },
+          { "who": "carl", "says": "Do another! Get the soundproofing!", "carl": "protest" }
+        ] }
+      }
+    ]
+  },
+  "big-dream": {
+    "about": "Ollie celebrates a job well done.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Carl! He’s doing it AGAIN.", "steph": "down", "carl": "dry" },
+          { "who": "carl", "says": "Doing what?", "steph": "down", "carl": "dry" }
+        ] },
+        "after": { "turns": [
+          { "who": "carl", "says": "Was that a TIGER?", "carl": "startled" },
+          { "who": "steph", "says": "Yeah, but a really encouraging one.", "carl": "startled" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "Nothing down there surprises me anymore.", "carl": "dry" },
+          { "who": "steph", "says": "Ollie’s up. Keep watching.", "steph": "down", "carl": "dry" }
+        ] },
+        "after": { "turns": [
+          { "who": "carl", "says": "What did I just SEE?", "carl": "startled" },
+          { "who": "steph", "says": "Ollie encouraging his friends.", "carl": "startled" }
+        ] }
+      }
+    ]
+  },
+  "count-then-play": {
+    "about": "The counts go under the rhythm first. Then it is tapped, in time.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "First they count it. Then they play it!" },
+          { "who": "carl", "says": "Counting’s nice. Counting’s quiet.", "carl": "hopeful" }
+        ] },
+        "after": { "turns": [
+          { "who": "carl", "says": "Why can’t they just stop at the counting?", "carl": "skeptical" },
+          { "who": "steph", "says": "Sometimes getting better is noisy.", "steph": "hopeful" }
+        ] }
+      },
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "Hey, look. They’re counting now.", "carl": "down" },
+          { "who": "steph", "says": "Good. Maybe they’ll find some RESTS." }
+        ] },
+        "after": { "turns": [
+          { "who": "carl", "says": "Well, they did find ONE rest.", "carl": "dry" },
+          { "who": "steph", "says": "Yeah, and tapped everything around it.", "steph": "dry", "carl": "dry" }
+        ] }
+      }
+    ]
+  },
+  "note-names": {
+    "about": "Naming notes on the treble staff. Ten right answers earn a treat.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "Oh, look. A staff.", "steph": "dry" },
+          { "who": "carl", "says": "But can they read it?", "steph": "dry", "carl": "skeptical" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Looks that way.", "steph": "dry" },
+          { "who": "carl", "says": "Second line’s G. Where’s MY treat?", "carl": "protest" }
+        ] }
+      }
+    ]
+  },
+  "trumpet-warm-up": {
+    "about": "Rest your hand on the screen. Your fingers become trumpet valves.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "carl", "says": "Wait, what’s he doing with his paw?", "steph": "down", "carl": "down" },
+          { "who": "steph", "says": "Looks like he’s putting it on the screen.", "steph": "down", "carl": "down" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Oh, neat! He played it like a trumpet.", "steph": "cheer", "carl": "dry" },
+          { "who": "carl", "says": "yeah. neat. want my headphones, bro?", "steph": "hopeful", "carl": "dry" }
+        ] }
+      }
+    ]
+  },
+  "bass-fixed-do": {
+    "about": "Notes in bass clef, answered in fixed-do syllables.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "carl", "carl": "asleep" },
+          { "who": "carl", "says": "What is that HOWLING?", "carl": "startled" },
+          { "who": "steph", "says": "Must be choir practice.", "steph": "dry" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "They Do-Re-Did that!", "steph": "cheer" },
+          { "who": "carl", "says": "Maybe Do is inside. Go look!", "steph": "down", "carl": "protest" }
+        ] }
+      }
+    ]
+  },
+  "piano-challenge": {
+    "about": "Ten notes to find on the piano keys. A miss costs only the streak.",
+    "takes": [
+      {
+        "before": { "turns": [
+          { "who": "steph", "says": "A piano too? Oh, really?", "steph": "skeptical" },
+          { "who": "carl", "says": "It does mean quiet. Fingers crossed!", "carl": "hopeful" }
+        ] },
+        "after": { "turns": [
+          { "who": "steph", "says": "Well, wasn’t that grand?", "steph": "cheer" },
+          { "who": "carl", "says": "I’d rather they play the pianissimo!", "carl": "dry" }
+        ] }
+      }
+    ]
+  }
+}

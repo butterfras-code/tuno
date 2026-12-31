@@ -243,7 +243,10 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       showKeySignature: () => store.data.configuration.showKeySignature,
     },
   );
-  entry.hint('Answer the highlighted note in order. Spend Treats on upgrades.', 'Press 1–6 for upgrades & abilities.');
+  /** Slide positions are the number keys, so upgrades move to Shift with a number. */
+  const slideKeys = () => entry.isFingering && entry.getInputState().selectedInstrument.value === 'trombone';
+  const upgradeHint = () => `Press ${slideKeys() ? 'Shift + ' : ''}1–6 for upgrades & abilities.`;
+  entry.hint('Answer the highlighted note in order. Spend Treats on upgrades.', upgradeHint());
 
   const startButton = actionButton('cta', 'Start game', start);
   const split = startInputControl(startButton, entry);
@@ -319,7 +322,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
   entry.onInputChange(() => {
     if (!game) updateRewardPreview();
     else entry.hint(entry.isSolfege ? entry.solfege.context : 'Answer the highlighted note in order.',
-      entry.isSolfege ? entry.solfege.shortcut : 'Press 1–6 for upgrades & abilities.');
+      entry.isSolfege ? entry.solfege.shortcut : upgradeHint());
   });
 
   picker.onAdaptiveChoice(enabled => {
@@ -720,9 +723,10 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
         refs.lastAffordable = status.affordable;
         refs.btn.dataset.affordable = String(status.affordable);
       }
-      if (refs.lastKey !== status.key) {
-        refs.lastKey = status.key;
-        refs.keyEl.textContent = status.key;
+      const keyLabel = (slideKeys() ? '⇧' : '') + status.key;
+      if (refs.lastKey !== keyLabel) {
+        refs.lastKey = keyLabel;
+        refs.keyEl.textContent = keyLabel;
       }
       if (refs.lastLabel !== status.label) {
         refs.lastLabel = status.label;
@@ -923,6 +927,7 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     const selected = picker.selected();
     const playable = playablePreset(selected, entry.getInputState().mode);
     if (!selected || !playable || sequenceProblem(playable.pool, { chart: entry.chosenFingering })) return;
+    entry.hint('Answer the highlighted note in order. Spend Treats on upgrades.', upgradeHint());
     session++;
     prompt = 1;
     stopLoop();
@@ -998,8 +1003,9 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
       if (game.phase !== 'playing') return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
-      if (/^[1-6]$/.test(event.key) && !event.repeat) {
-        const upgradeId = UPGRADE_ORDER[Number(event.key) - 1]!;
+      const number = slideKeys() ? event.shiftKey ? /^Digit([1-6])$/.exec(event.code)?.[1] : undefined : /^[1-6]$/.exec(event.key)?.[0];
+      if (number && !event.repeat) {
+        const upgradeId = UPGRADE_ORDER[Number(number) - 1]!;
         event.preventDefault();
         buyUpgrade(upgradeId);
       }

@@ -16,6 +16,7 @@ import { clefForPitch, instruments } from '../domain/presets.ts';
 import { HotDog, type PendingAttack } from '../engine/hot-dog.ts';
 import { MIC_HOLD_MS, malletRise, MicrophoneHold, soundsHigher } from '../engine/microphone.ts';
 import { memoryTiming } from '../engine/memory.ts';
+import { SLIDE_GAME_SETTLE_MS } from '../engine/slide.ts';
 import type { NotesStore } from '../persistence/store.ts';
 import { arcadeKeys } from './arcade-keys.ts';
 import { hotDogSetup } from './hot-dog-setup.ts';
@@ -58,7 +59,7 @@ export function hotDogView(store: NotesStore, assigned?: RelaySettings) {
   function pending() {
     if (!game || !audio) return;
     if (game.player.input === 'mic') return attackTime(hold.attackStart, MIC_HOLD_MS + 200);
-    if (entry.isFingering) return attackTime(entry.fingeringAttackStart, memoryTiming.fingeringSettle + 40);
+    if (entry.isFingering) return attackTime(entry.fingeringAttackStart, (entry.inputFingering?.instrument === 'trombone' ? SLIDE_GAME_SETTLE_MS : memoryTiming.fingeringSettle) + 40);
     return attackTime(keys.onset, memoryTiming.keyboardAccidental + 40);
   }
   const keys = arcadeKeys(entry, () => !held && game?.phase === 'playing' && game.player.input !== 'mic',

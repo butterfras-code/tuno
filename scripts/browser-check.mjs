@@ -244,7 +244,8 @@ try {
     assert.equal(await page.locator('.pitch-note').innerText(), 'B4');
     await page.evaluate(() => window.testInput.destination.stream.getAudioTracks()[0].dispatchEvent(new Event('ended')));
     await page.getByText('Microphone disconnected. Reconnect it and start listening again.', { exact: true }).waitFor();
-    assert.equal(await page.locator('.tuner-coin-group').isVisible(), false);
+    // The words change at once. The picture follows on the next animation frame.
+    await page.locator('.tuner-coin-group').waitFor({ state: 'hidden', timeout: 2000 });
     await stopAllAudio();
     // Keep the synthetic input source alive for the visibility fixture below.
     const stoppedClicks = await page.evaluate(() => window.scheduledClicks.length);

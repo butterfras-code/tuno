@@ -40,13 +40,18 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.clock-now span {
-  grid-column: 2;
-  /* Restore the tracking taken off the last digit. */
-  padding-inline-end: 0.04em;
+.clock-now > :first-child {
+  justify-self: end;
+}
+.clock-separator {
+  /* Keep the two dots centered, independent of the digits’ negative tracking. */
+  letter-spacing: normal;
+  margin-inline: -0.02em;
+}
+.clock-now > :last-child {
+  justify-self: start;
 }
 .clock-now small {
-  justify-self: start;
   margin-inline-start: 0.25em;
   font-size: 0.3em;
   letter-spacing: 0;

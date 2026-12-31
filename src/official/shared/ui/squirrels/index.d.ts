@@ -1,6 +1,7 @@
 export type SquirrelAct =
   | 'idle' | 'listen' | 'pitch' | 'agree' | 'highFive' | 'chestBump' | 'rest' | 'sleep' | 'expectant' | 'skeptical' | 'concern' | 'delight'
   | 'beat' | 'tap' | 'mischief' | 'startle' | 'broadcast' | 'guard' | 'throw' | 'front' | 'profile' | 'threeQuarter';
+export type SquirrelMood = 'protest' | 'cheer' | 'dry' | 'asleep' | 'startled' | 'skeptical' | 'sly' | 'hopeful' | 'down';
 export interface SquirrelOptions {
   family?: 'storybook' | 'classic';
   who?: 'pair' | 'steph' | 'carl';
@@ -36,8 +37,10 @@ export interface SquirrelOptions {
   look?: number;
   dial?: number;
   speaker?: 'steph' | 'carl' | 'both' | 'none';
-  /** How a `broadcast` feels. Left out, they are simply on the air. */
-  mood?: 'protest' | 'cheer' | 'dry';
+  /** 0 to 1, how far the speaker’s mouth is open in a `broadcast`. Left out, it talks on its own. */
+  mouth?: number;
+  /** How a `broadcast` feels, to both of them or to each. Left out, they are simply on the air. */
+  mood?: SquirrelMood | '' | Partial<Record<'steph' | 'carl', SquirrelMood | ''>>;
   headphones?: boolean;
   construction?: boolean;
   /** Black line on white, for coloring pages. */

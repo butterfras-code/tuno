@@ -5,6 +5,7 @@ import { renderStaff, staffY } from '../apps/tunotes/ui/staff.ts';
 import { acceptsSpelling } from '../apps/tunotes/domain/enharmonic.ts';
 import {
   diatonic,
+  keyAccidental,
   ledgerPositions,
   sameAnswer,
   spelling,
@@ -222,8 +223,11 @@ export function ticket(d: Of<'ticket'>, view: View) {
     tries++;
     const staff = card.querySelector<SVGSVGElement>('.staff')!;
     staff.querySelector('.ticket-theirs')?.remove();
-    if (answer.letter === pitch.letter) say('Right letter. Now check the key signature.', true);
-    else {
+    if (answer.letter === pitch.letter) {
+      // A note the teacher added has its sharp, flat or natural beside it.
+      const signed = pitch.accidental !== keyAccidental(pitch.letter, presets.get(playing)!.key);
+      say('Right letter. Now check the ' + (signed ? 'sign beside the note.' : 'key signature.'), true);
+    } else {
       // The student compares two places on the staff. Theirs is the answer to nothing but their own guess.
       const goal = diatonic(pitch);
       const near = [-1, 0, 1]
@@ -287,12 +291,14 @@ export function ticket(d: Of<'ticket'>, view: View) {
   editing(!d.parts.length);
   if (d.parts.length) begin();
   view.onHide = () => {
+    setup.close();
     if (!d.parts.length) return;
     left = false;
     editing(false);
     begin();
   };
   dispose(() => {
+    setup.close();
     end();
     stopBuddy();
     buddy.dispose();

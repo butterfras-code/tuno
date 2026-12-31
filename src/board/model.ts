@@ -102,14 +102,17 @@ export type Content =
       accents?: number[];
     }
   | { kind: 'ticket'; buddy?: Buddy; parts: TicketPart[] }
+  /** `line` is the loudest level that counts as quiet, and `wait` the seconds of quiet that bring a buddy. `bare` hides the panel. */
+  | { kind: 'noise'; line: number; wait: number; bare?: true }
   | { kind: 'tuner'; buddy?: Buddy | 'off'; view?: TunerView; a4: number; transposition: number; accuracy: TunerAccuracy };
 export type Kind = Content['kind'];
 export type Of<K extends Kind> = Extract<Content, { kind: K }>;
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Item = { box: Rect; data: Content; hidden?: true; compact?: true; auto?: true };
+export type Item = { box: Rect; pinned?: true; data: Content; hidden?: true; compact?: true; auto?: true };
+export const maxBuddyScale = 4;
 /** The middle of a resting place, in fractions of the board. */
-export type Spot = { x: number; y: number; scale?: number; hidden?: true };
-/** `spots` holds only the buddies a teacher has put somewhere, the latest first. The others choose for themselves. */
+export type Spot = { x: number; y: number; scale?: number; auto?: true; hidden?: true };
+/** `spots` holds saved positions. A spot without auto is pinned, including spots on older boards. */
 export type Board = {
   version: 1;
   locked: boolean;
@@ -231,7 +234,21 @@ export const tools: { [K in Kind]: Tool<K> } = {
     minH: 340,
     initial: () => ({ kind: 'ticket', parts: [] }),
   },
+  noise: {
+    ratio: 1.7,
+    grow: 1.3,
+    name: 'Noise meter',
+    short: 'Noise',
+    width: 0.5,
+    height: 0.72,
+    minW: 300,
+    minH: 220,
+    single: true,
+    initial: () => ({ kind: 'noise', line: 45, wait: 60 }),
+  },
 };
+/** Seconds of quiet a teacher can ask for between buddies. */
+export const noiseWaits = [15, 30, 60, 120, 300];
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 // Fractions are never rewritten by a viewport change. Only a deliberate edit
 // commits a new rectangle, so a round trip through a phone is lossless.
@@ -328,6 +345,7 @@ function valid(d: Content) {
         (d.kind === 'timer' && d.alarm !== undefined ? ' alarm' : '') +
         (d.kind === 'classroom' && d.needsSetup === true ? ' needsSetup' : '') +
         ((d.kind === 'timer' || d.kind === 'metronome' || d.kind === 'tuner' || d.kind === 'ticket') && d.buddy !== undefined ? ' buddy' : '') +
+        (d.kind === 'noise' && d.bare === true ? ' bare' : '') +
         (d.kind === 'tuner' && d.view !== undefined ? ' view' : '') +
         (d.kind === 'announcement' && d.format !== undefined ? ' format' : '') +
         (d.kind === 'metronome' && d.accents !== undefined ? ' accents' : '') +
@@ -408,6 +426,8 @@ function valid(d: Content) {
         d.parts.every(validTicketPart) &&
         new Set(d.parts.map((part) => part.id)).size === d.parts.length
       );
+    case 'noise':
+      return integer(d.line, 5, 95) && noiseWaits.includes(d.wait);
     case 'metronome':
       return (
         (d.buddy === undefined || buddyIds.includes(d.buddy)) &&
@@ -481,8 +501,8 @@ const validSpots = (spots: object, cast: Buddy[]) =>
   typeof spots === 'object' &&
   !Array.isArray(spots) &&
   Object.entries(spots).every(
-    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y' + (spot?.scale === undefined ? '' : ' scale') + (spot?.hidden === true ? ' hidden' : '')) &&
-      (spot.scale === undefined || range(spot.scale, 0.5, 3)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
+    ([id, spot]) => cast.includes(id as Buddy) && shape(spot, 'x y' + (spot?.scale === undefined ? '' : ' scale') + (spot?.hidden === true ? ' hidden' : '') + (spot?.auto === true ? ' auto' : '')) &&
+      (spot.scale === undefined || range(spot.scale, 0.5, maxBuddyScale)) && range(spot.x, 0, 1) && range(spot.y, 0, 1),
   );
 export function validate(raw: unknown): Board {
   const b = raw as Board;
@@ -510,7 +530,7 @@ export function validate(raw: unknown): Board {
         old.url ? [resource(old.label, old.url)] : [] };
     }
     if (
-      !shape(item, 'data box' + (item?.compact === true ? ' compact' : '') + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
+      !shape(item, 'data box' + (item?.pinned === true ? ' pinned' : '') + (item?.compact === true ? ' compact' : '') + (item?.auto === true ? ' auto' : '') + (item?.hidden === true ? ' hidden' : '')) ||
       (item.hidden && item.data?.kind === 'timer' && item.data.since !== 0) ||
       !shape(item.box, 'x y w h') ||
       !valid(item.data)

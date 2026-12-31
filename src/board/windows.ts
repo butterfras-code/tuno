@@ -1,9 +1,10 @@
+import { homeRect } from './yard.ts';
 import { editResources } from './resource-editor.ts';
 import { classroom } from './classroom.ts';
 import { resources } from './resources.ts';
 import { names } from '../shared/brand/names.ts';
 import { arrangeBoard } from './arrange.ts';
-import { compactZoom, layout, place } from './geometry.ts';
+import { compactZoom, layout, place, readingScreen } from './geometry.ts';
 import { covered, nextCopy, scrolledTo } from './layers.ts';
 import { magnets } from './snap.ts';
 import {
@@ -18,7 +19,7 @@ import {
   type Kind,
   type Rect,
 } from './model.ts';
-import { confirmAction, el, notice, sym, type View } from './ui.ts';
+import { confirmAction, el, notice, pinGrip, showPin, sym, type View } from './ui.ts';
 import { picker } from './picker.ts';
 import { ticket } from './ticket.ts';
 import { announcement, timer } from './widgets.ts';
@@ -54,7 +55,7 @@ export function windows(
   const views = new Map<Item, { frame: HTMLElement; move: HTMLButtonElement; hide: () => void; dispose: () => void }>();
   let big: Item | undefined;
   let stacked = false,
-    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; auto?: true; compact?: true }>; hidden: Set<Item> }) | undefined;
+    previous: (Pick<Board, 'spots' | 'cast'> & { items: Map<Item, { box: Rect; pinned?: true; auto?: true; compact?: true }>; hidden: Set<Item> }) | undefined;
   let scroll = 0;
   const vertical = el('div', 'guide vertical'),
     horizontal = el('div', 'guide horizontal');
@@ -71,7 +72,9 @@ export function windows(
     const { x, y, w, h } = r;
     const frame = views.get(item)!.frame;
     // Keep the live view mounted at a usable internal size, even in a tiny overview.
-    const zoom = item.compact && !big ? compactZoom(item, r) : 1;
+    const t = tools[item.data.kind];
+    const small = item.compact || (item.pinned && (w < t.minW - 0.01 || h < t.minH - 0.01));
+    const zoom = small && !big ? compactZoom(item, r) : 1;
     Object.assign(frame.style, {
       zoom: zoom === 1 ? '' : String(zoom),
       left: x / zoom + 'px', top: y / zoom + 'px',
@@ -91,6 +94,7 @@ export function windows(
     area.classList.toggle('empty', !board.items.length);
     board.items.forEach((item, i) => {
       const { frame, move } = views.get(item)!;
+      showPin(move, !!item.pinned);
       frame.style.zIndex = String(i + 1);
       frame.hidden = !!item.hidden || (!!big && item !== big);
       move.disabled = !!big || board.locked || stacked;
@@ -116,6 +120,16 @@ export function windows(
     const width = area.offsetWidth,
       height = area.clientHeight;
     const items = visible();
+    // Older overflow cards have no home yet. Give each one a stable box
+    // on its first wide display, just as if it had been added here.
+    if (!readingScreen(width, height)) for (const item of items) {
+      if (!item.auto) continue;
+      if (item.pinned) delete item.auto;
+      else {
+        const home = newHome(item.data.kind, width, height);
+        placeTool(item, home.box, home.compact);
+      }
+    }
     shown.clear();
     const count = placed(width, height).length;
     const projection = layout(items, width, height, count);
@@ -130,13 +144,21 @@ export function windows(
     if (!stacked || big) area.scrollTop = 0;
     environment();
   }
+  function placeTool(item: Item, box: Rect, compact = false, unpin = false) {
+    if (item.pinned && !unpin) return;
+    if (unpin) delete item.pinned;
+    if (compact) item.compact = true;
+    else delete item.compact;
+    item.box = box;
+    delete item.auto;
+  }
   function arrangeNow() {
-    if (board.locked || !visible().length) return;
-    arrangeBoard(area, board, ({ boxes, cast, spots, compact }) => {
+    if (board.locked) return;
+    arrangeBoard(area, board, ({ boxes, cast, spots, compact, unpin }) => {
       if (big) expand();
       cancelDrag?.();
       previous = {
-        items: new Map(visible().map(i => [i, { box: i.box, auto: i.auto, compact: i.compact }])),
+        items: new Map(visible().map(i => [i, { box: i.box, pinned: i.pinned, auto: i.auto, compact: i.compact }])),
         hidden: new Set(),
         cast: board.cast,
         spots: board.spots,
@@ -151,10 +173,7 @@ export function windows(
           item.hidden = true;
           continue;
         }
-        if (compact) item.compact = true;
-        else delete item.compact;
-        item.box = box;
-        delete item.auto;
+        placeTool(item, box, compact, unpin);
       }
       reflow();
       area.scrollTop = 0;
@@ -170,6 +189,8 @@ export function windows(
     else delete board.spots;
     for (const [item, saved] of previous.items) {
       if (previous.hidden.has(item)) delete item.hidden;
+      if (saved.pinned) item.pinned = true;
+      else delete item.pinned;
       if (saved.compact) item.compact = true;
       else delete item.compact;
       item.box = saved.box;
@@ -298,6 +319,22 @@ export function windows(
   function handle(node: HTMLButtonElement, item: Item, resize: boolean) {
     const t = tools[item.data.kind];
     const blocked = () => board.locked || big || stacked;
+    const tap = resize ? undefined : pinGrip(node, () => {
+      if (blocked() || cancelDrag) return;
+      previous = undefined;
+      const current = shown.get(item)!;
+      if (item.pinned) {
+        delete item.pinned;
+        if (current.w < t.minW - 0.01 || current.h < t.minH - 0.01) item.compact = true;
+      } else {
+        item.pinned = true;
+        // Pin the visible edges, including any minimum-size adjustment.
+        item.box = relative(current, area.clientWidth, area.clientHeight);
+        delete item.auto;
+      }
+      showPin(node, !!item.pinned);
+      changed();
+    });
     const raw = (r: Rect, dx: number, dy: number, W: number, H: number) =>
       resize
         ? { ...r, w: clamp(r.w + dx, Math.min(r.w, t.minW), W - r.x), h: clamp(r.h + dy, Math.min(r.h, t.minH), H - r.y) }
@@ -356,7 +393,7 @@ export function windows(
         if (moved && save && !blocked()) commit(shown.get(item)!, W, H);
         else position(item, start);
       }
-      cancelDrag = () => finish(false);
+      cancelDrag = () => { tap?.(); finish(false); };
       node.setPointerCapture(id);
       node.onpointermove = (ev) => {
         if (ev.pointerId !== id) return;
@@ -369,9 +406,10 @@ export function windows(
         cancelAnimationFrame(frame);
         draw();
         finish(true);
+        tap?.(moved ? undefined : ev);
       };
       node.onpointercancel = node.onlostpointercapture = (ev) => {
-        if (ev.pointerId === id) finish(false);
+        if (ev.pointerId === id) cancelDrag?.();
       };
     };
     node.onkeydown = (e) => {
@@ -401,8 +439,6 @@ export function windows(
     frame.ariaLabel = t.name;
     const move = sym('Move ' + t.name + ' with arrow keys', 'drag', undefined, t.name);
     move.classList.add('move');
-    move.dataset.hint = 'Drag to move · Alt skips snapping';
-    move.ariaDescription = 'Shift and arrow keys move one pixel. Alt ignores snapping while dragging.';
     const controls = el('div', 'inline-controls');
     controls.role = 'group';
     controls.ariaLabel = t.name + ' controls';
@@ -564,6 +600,9 @@ export function windows(
       case 'tuner':
         audio.tuner(d, view);
         break;
+      case 'noise':
+        audio.noise(d, view);
+        break;
     }
   }
   function expose(frame: HTMLElement) {
@@ -657,6 +696,11 @@ export function windows(
     environment();
     changed();
   }
+  function newHome(kind: Kind, width: number, height: number) {
+    const pins = Object.values(board.spots ?? {}).filter(s => !s.auto && !s.hidden);
+    return place(visible().filter(i => !i.auto || i.pinned), kind, width, height, placed,
+      (w, h) => pins.map(s => homeRect(s, w, h)));
+  }
   function add(kind: Kind) {
     const t = tools[kind],
       existing = board.items.find((i) => i.data.kind === kind);
@@ -672,7 +716,7 @@ export function windows(
       notice('Remove a tool to make room for another.');
       return;
     }
-    const item = place(board.items, kind, area.offsetWidth, area.clientHeight, placed);
+    const item = newHome(kind, area.offsetWidth, area.clientHeight);
     if (item.data.kind === 'qr') editResources(item.data, finish);
     else finish();
     function finish() {

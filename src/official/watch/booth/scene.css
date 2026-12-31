@@ -133,11 +133,42 @@
 .broadcast-line[data-speaker=carl] { visibility: visible; right: .8%; }
 .broadcast-line[data-speaker=carl] .broadcast-name { color: #315e65; }
 .broadcast-line[data-speaker=carl]::after { left: 24%; }
-@container (max-width: 405px) {
-  .broadcast-line { top: 0; }
-}
 /* On a tall portrait stage, bring the microphones up to eye level and
    continue the wood under the sign to the bottom of the screen. */
 @container (max-aspect-ratio: 1/1) {
   .broadcast-frame { align-self: center; }
+  /* There is room above, so a long line grows upward and never over a face. */
+  .broadcast-line { top: auto; bottom: 69%; }
+}
+/* A quiet strip along the bottom, over the front of the desk. It is the plain half of the program: no art, no tilt. */
+.broadcast-third {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  min-height: 19.5cqh;
+  padding: 10px max(16px, 50cqw - 68cqh) max(10px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  align-items: center;
+  gap: clamp(3px, 1cqh, 10px) 12px;
+  border-top: 3px solid #d8b45a;
+  background: #17342c;
+  color: #fffced;
+}
+.broadcast-third small { padding: .3em .6em; border-radius: 3px; background: #d8b45a; color: #17342c; font-size: clamp(11px, 1.9cqh, 17px); font-weight: 900; line-height: 1; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.broadcast-third strong { font-size: clamp(18px, 4.4cqh, 44px); font-weight: 900; line-height: 1.1; }
+.broadcast-third p { grid-column: 1 / -1; margin: 0; font-size: clamp(15px, 3.8cqh, 38px); font-weight: 600; line-height: 1.25; text-wrap: pretty; }
+@container (max-aspect-ratio: 1/1) {
+  .broadcast-third { min-height: 0; padding-block: 16px max(18px, env(safe-area-inset-bottom)); gap: 8px 12px; }
+  .broadcast-third strong { font-size: clamp(20px, 5.6cqw, 36px); }
+  .broadcast-third p { font-size: clamp(16px, 4.4cqw, 27px); }
+}
+@container (max-width: 500px) {
+  .broadcast-third { grid-template-columns: 1fr; justify-items: start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .broadcast-third { animation: broadcast-third .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+  @keyframes broadcast-third { from { transform: translateY(100%); } }
 }

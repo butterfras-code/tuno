@@ -5,7 +5,7 @@ const HIDDEN_SHARE = 0.12;
 const GRID = 16;
 
 /** Whether tools in front cover enough of this one that a teacher would call it covered. */
-export function covered(box: Rect, front: readonly Rect[]) {
+export function covered(box: Rect, front: readonly Rect[], share = HIDDEN_SHARE) {
   let under = 0;
   for (let i = 0; i < GRID; i++)
     for (let j = 0; j < GRID; j++) {
@@ -13,7 +13,7 @@ export function covered(box: Rect, front: readonly Rect[]) {
         y = box.y + ((j + 0.5) / GRID) * box.h;
       if (front.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) under++;
     }
-  return under > GRID * GRID * HIDDEN_SHARE;
+  return under > GRID * GRID * share;
 }
 
 /** Whether the page has scrolled to most of this tool, or as much of it as fits. */

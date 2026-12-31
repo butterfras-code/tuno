@@ -12,7 +12,7 @@ const games = {
   memory: ['Start game', '.memory-stage, .memory-clock, .memory-play .answer, .memory-play > button'],
   guard: ['Start game', '.yard-queue-panel, .yard-scene, .yard-play .answer, .yard-upgrades, .yard-hud-actions'],
   relay: ['Start relay', '.relay-play'],
-  merge: [null, '.dw-board, .dw-options button, .dw-rests button, .dw-pad button'],
+  merge: [null, '.dw-board, .dw-options button, .dw-hole, .dw-pad button'],
   sweeper: [null, '.sweeper-stats, .sweeper-toolbar, .sweeper-scroll'],
 };
 const targets = new Set(['chromebook','chromebook-short','classroom','phone','phone-landscape','fold8-cover','full']);

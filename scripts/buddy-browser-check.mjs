@@ -25,7 +25,8 @@ try {
   page.setDefaultTimeout(6000);
   // Compare pixels, since SVG ids can change between mounts of the same pose.
   const homeArt = async () => {
-    const art = page.locator('.shell-bar .display-art, .story img, .resource-card img');
+    // The tutorials keep their squirrel.
+    const art = page.locator('.shell-bar .display-art, .story img, .resource-card img:not(.tutorial-art)');
     await art.nth(10).waitFor({state:'attached'});
     return art.evaluateAll(async images =>
       Promise.all(images.map(async image => {
