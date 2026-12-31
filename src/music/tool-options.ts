@@ -34,6 +34,9 @@ export const TUNER_VIEWS = [
 export type TunerView = typeof TUNER_VIEWS[number]['value'];
 export type TunerLimits = Readonly<{ enterCents: number; leaveCents: number }>;
 export type TunerAccuracy = typeof TUNER_ACCURACIES[number]['value'];
+/** Natural keys on Tone's keyboard: one, two or three octaves, each ending on its upper C. */
+export const TONE_KEYS = [8, 15, 22] as const;
+export type ToneKeys = typeof TONE_KEYS[number];
 export const LIMITS = {
   frequency: { min: 1, max: 24000 },
   a4: { min: 400, max: 480 },

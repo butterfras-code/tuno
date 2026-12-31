@@ -6,10 +6,13 @@
 .piano-key[aria-pressed='true'] { background: var(--color-accent); color: var(--color-surface); box-shadow: inset 0 -5px 0 var(--color-teal); }
 /* Keep accidentals above focused naturals. Match the contrasting key label. */
 #app .piano-key:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
-.piano-key--extension, .piano-key--second { display: none; }
+.piano-key--extension, .piano-key--second, .piano-key--third { display: none; }
 .piano--two { --white-key-count: 15; grid-template-columns: repeat(15, minmax(0, 1fr)); }
 .piano--two :is(.piano-key--extension, .piano-key--second) { display: flex; }
 .piano--two .piano-key--black { width: 4.1%; }
+.piano--three { --white-key-count: 22; grid-template-columns: repeat(22, minmax(0, 1fr)); }
+.piano--three :is(.piano-key--extension, .piano-key--second, .piano-key--third) { display: flex; }
+.piano--three .piano-key--black { width: 3.1%; }
 @media (max-width: 650px) {
 .piano-scroll { margin: 0; padding: 0; border-radius: 10px; overscroll-behavior-x: contain; scrollbar-width: none; }
 .piano { min-width: 512px; height: 174px; padding: 2px; gap: 3px; border-radius: 10px; }
