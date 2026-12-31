@@ -1,3 +1,4 @@
+import { toolTitles } from '../src/shared/brand/names.ts';
 import { brandDefines, brandPlugins, community, install, names } from './brand.mjs';
 import { writeCommunitySource } from './community-source.mjs';
 import { installResources } from './install-resources.ts';
@@ -137,7 +138,7 @@ async function buildApp(app) {
             ? await readFile(path.join(root, 'src/official/shared/ui/dig/dig.webp')) : null;
           const version = createHash('sha256').update(artwork ?? '').update(template + js + css + chunkContents.join('') + worker + manifest + Object.values(audioResources).join('') + packageInfo.version + sourceUrl).update(icons['icon-192.png']).update(icons['icon-512.png']).digest('hex').slice(0, 16);
           const render = (styles, scripts) => template
-            .replace(/<title>.*?<\/title>/, `<title>${install.apps[app.id].title}</title>`)
+            .replace(/<title>.*?<\/title>/, `<title>${app.id === 'tuno' ? toolTitles(names).tuner : install.apps[app.id].title}</title>`)
             .replace('{{name}}', install.apps[app.id].name)
             .replace('<!-- version -->', `<meta name="${app.id}-version" content="${version}"><meta name="${app.id}-release" content="${packageInfo.version}"><meta name="${app.id}-source" content="${sourceUrl}">`)
             .replace('<!-- styles -->', () => styles)
@@ -226,7 +227,7 @@ const watch = {
       const template = await readFile('src/watch/index.html', 'utf8');
       await writeFile(path.join(watch.outdir, 'index.html'), template
         .replace('<!-- fonts -->', await fontPreload('../'))
-        .replaceAll('{{name}}', names.tunotes).replaceAll('{{rhythm}}', names.rhythm));
+        .replaceAll('{{name}}', names.tunotes).replaceAll('{{rhythm}}', names.rhythm).replaceAll('{{suite}}', names.tuno));
       await writeFile(path.join(watch.outdir, 'lesson/index.html'), (await readFile('src/watch/lessons/index.html', 'utf8'))
         .replace('<!-- fonts -->', await fontPreload('/'))
         .replaceAll('{{name}}', names.tunotes).replaceAll('{{library}}', names.tutorials));

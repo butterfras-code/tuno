@@ -302,6 +302,7 @@ function show(journey: Journey) {
   // The strip stays one Tab away while something outside it plays.
   if (!film.querySelector('[aria-current]')) film.querySelector<HTMLElement>('.shot')!.tabIndex = 0;
   progress(live?.journey === journey ? live.seen : 0);
+  document.title = `Watch ${journey.title} — ${names.tuno}`;
   $('title').firstElementChild!.textContent = journey.title;
   $('title').lastElementChild!.textContent = areas[journey.area].name;
   const turn = $<HTMLAnchorElement>('turn');
