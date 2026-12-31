@@ -22,6 +22,10 @@ const SMILE = 1800;
 export const friends: readonly Buddy[] = everyone.filter((id) => !isPair(id));
 /** A cat beside dogs. Sitting, he comes a little over halfway up Uno. */
 const CAT = 0.69;
+// Fill from the middle out, so nobody has to walk past a seated buddy in their row.
+const seats = [0, -1, 1, -2, 2];
+const BACK_SCALE = 0.78;
+const FRONT_MARGIN = 0.13;
 
 type Trip = { from: number; to: number; time: number; length: number; stride: number; walker?: Walker; leaving: boolean };
 type Guest = {
@@ -48,37 +52,52 @@ export function noiseStage() {
   const guests: Guest[] = [];
   let side = 0,
     step = 0,
-    edge = 0,
+    center = 0,
+    front = 0,
+    back = 0,
     frame = 0,
     last = 0,
     sequence = 0,
     held = false,
     show: { act: Act; holder: HTMLElement; timer: number } | undefined;
 
-  const seat = (g: Guest) => edge + g.slot * step;
+  const seat = (g: Guest) => center + g.slot * step;
+  const behind = (g: Guest) => Math.abs(g.slot) === 1;
+  const outside = (g: Guest, right: boolean) =>
+    right ? (node.clientWidth - seat(g)) / size(g) + 1 : -seat(g) / size(g) - 1;
   const later = (g: Guest, ms: number, run: () => void) => g.timers.push(window.setTimeout(run, ms));
   function still(g: Guest) {
     g.timers.forEach(clearTimeout);
     g.timers = [];
   }
-  // The drawings fill their squares differently. Bring the dogs near Uno's size and Ollie to a cat's, on one floor.
-  const size = (g: Guest) => (community ? 1 : Math.min(1, g.pet.seat.asleep / 1.35) * (g.id === 'Ollie' ? CAT : 1)) * side;
+  // The drawings fill their squares differently. Normalize each silhouette before applying perspective.
+  function size(g: Guest) {
+    const scale = community ? 1 : Math.min(1, g.pet.seat.asleep / 1.35) * (g.id === 'Ollie' ? CAT : 1);
+    return side * scale * (behind(g) ? BACK_SCALE : 1);
+  }
   function place(g: Guest) {
     const w = size(g);
     // Asleep, Ollie lies higher in his square than he sits. His seat sets the floor.
-    g.node.style.left = seat(g) + (side - w) / 2 + 'px';
+    const floor = behind(g) ? back : front;
+    g.node.style.left = seat(g) - w / 2 + 'px';
     g.node.style.width = w + 'px';
-    g.node.style.bottom = side * 0.05 - w * (1 - Math.max(0.87, g.pet.seat.ground[1]!)) + 'px';
+    g.node.style.bottom = floor - w * (1 - Math.max(0.87, g.pet.seat.ground[1]!)) + 'px';
     g.node.style.translate = g.away * w + 'px 0';
   }
   function measure() {
     const W = node.clientWidth,
       H = node.clientHeight,
-      gaps = Math.max(1, friends.length - 1);
+      gaps = friends.length - 1;
     if (!W || !H) return;
-    side = Math.min(H, W / (1 + gaps * 0.62));
-    step = Math.min(side * 0.98, (W - side) / gaps);
-    edge = (W - side - step * (friends.length - 1)) / 2;
+    // Allow at least 0.29 of a drawing between rows, plus room for Uno's outstretched paws.
+    side = gaps ? Math.min(H / (FRONT_MARGIN + 0.29 + BACK_SCALE), W / (1 + gaps * 0.78)) : Math.min(W, H);
+    step = gaps ? Math.min(side, (W - side) / gaps) : 0;
+    center = W / 2;
+    // Tall panels can spread the rows farther apart. Center the group in any space left over.
+    const room = H - side * (FRONT_MARGIN + BACK_SCALE);
+    const rise = Math.min(room, side * 0.55);
+    front = gaps ? side * FRONT_MARGIN + (room - rise) / 2 : side * 0.05;
+    back = front + rise;
     for (const g of guests) place(g);
   }
   const observer = new ResizeObserver(measure);
@@ -165,14 +184,16 @@ export function noiseStage() {
     const pet = animatedUno('noise-' + sequence++ + '-', false, id, 'board');
     pet.pose('rest', true);
     box.append(pet.node);
-    const g: Guest = { id, slot: guests.filter((x) => !x.trip?.leaving).length, node: box, pet, away: 0, timers: [] };
+    const slot = seats[guests.filter((x) => !x.trip?.leaving).length]!;
+    const g: Guest = { id, slot, node: box, pet, away: 0, timers: [] };
+    box.classList.toggle('back-row', behind(g));
     guests.push(g);
     node.append(box);
     if (!side) measure();
     const walker = reduce.matches ? undefined : sneak(id);
     if (walker && side) {
-      // From whichever side his walk is drawn for, starting out of sight.
-      g.away = walker.faces < 0 ? (node.clientWidth - seat(g)) / size(g) : -((seat(g) + side) / size(g));
+      const right = slot ? slot > 0 : walker.faces < 0;
+      g.away = outside(g, right);
       travel(g, 0, false, walker);
       place(g);
       walker.draw(0, 0);
@@ -192,7 +213,7 @@ export function noiseStage() {
     const walker = reduce.matches || !side ? undefined : sneak(g.id);
     if (walker) {
       if (!g.node.classList.contains('walking')) g.pet.node.animate([{ opacity: 1 }, { opacity: 0 }], HANDOVER);
-      travel(g, (node.clientWidth - seat(g)) / size(g) + 0.7, true, walker);
+      travel(g, outside(g, g.slot > 0), true, walker);
       walker.node.animate([{ opacity: 0 }, { opacity: 1 }], HANDOVER);
     } else {
       g.trip = { from: 0, to: 0, time: 0, length: 0, stride: 0, leaving: true };

@@ -20,9 +20,10 @@
   bottom: 0;
   aspect-ratio: 1;
   filter: drop-shadow(0 4px 3px #170e0b30);
-}
-.noise-buddy.walking {
   z-index: 1;
+}
+.noise-buddy.back-row {
+  z-index: 0;
 }
 .noise-buddy.walking > .uno {
   opacity: 0;

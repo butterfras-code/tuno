@@ -149,6 +149,29 @@ try {
       await wait(p, 1500);
     });
   if (!community)
+    await scenario('dismiss', async (p) => {
+      const pet = button(p, 'Uno'), dismiss = button(p, 'Dismiss Uno');
+      // The first touch falls exactly where the X will appear.
+      const r = await pet.boundingBox();
+      await p.touchscreen.tap(r.x + r.width - 10, r.y + 10);
+      assert.equal(await pet.locator('.uno').getAttribute('data-pose'), 'catch');
+      const x = await dismiss.boundingBox();
+      assert(x.width >= 44 && x.height >= 44);
+      await dismiss.tap();
+      assert.equal(await pet.count(), 0);
+      await click(p, 'Board menu');
+      await p.getByRole('checkbox', { name: 'Uno', exact: true }).check();
+      await p.keyboard.press('Escape');
+      await click(p, 'Lock layout');
+      assert.equal(await dismiss.count(), 0);
+      await click(p, 'Unlock layout');
+      await button(p, 'Resize Uno').focus();
+      await p.keyboard.press('Tab');
+      assert(await dismiss.evaluate(n => n === document.activeElement));
+      await p.keyboard.press('Enter');
+      assert.equal(await pet.count(), 0);
+    });
+  if (!community)
     await scenario('placed', async (p) => {
       // Four tools and four buddies in the middle of the lawn just fit on a board this high. On a shorter one Arrange asks.
       await p.setViewportSize({ width: 1366, height: 792 });

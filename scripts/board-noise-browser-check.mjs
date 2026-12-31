@@ -135,8 +135,21 @@ await scenario('settings', {}, async (page, { panel, wait, pass, start, here, le
 await scenario('reduced', { reducedMotion: 'reduce' }, async (page, { wait, pass, start, here, room }) => {
   await wait(15); await start(); await pass(40000);
   assert.equal(await here(), 3);
+  await pass(28000);
+  assert.equal(await here(), 5);
   assert.equal(await page.locator('.noise-walk').count(), 0, 'nobody walks');
-  await room(SHOUT); await pass(8000);
+  await room(SHOUT); await pass(850);
+  const rows = await page.locator('.noise-buddy').evaluateAll(nodes => nodes.map(n => {
+    const head = [...n.querySelectorAll('[id$="-head"]')].find(e => !e.id.includes('toy') && e.getBoundingClientRect().width);
+    return { z: Number(getComputedStyle(n).zIndex), bed: n.getBoundingClientRect().bottom, face: head?.getBoundingClientRect().toJSON() };
+  }));
+  for (const [i, row] of rows.entries()) {
+    if (i === 1 || i === 2) assert(row.z < rows[0].z && row.bed < rows[0].bed, 'second and third sit higher and behind');
+    assert(row.face, 'everyone looks up');
+    for (const other of rows.slice(0, i))
+      assert(row.face.right < other.face.left || other.face.right < row.face.left, 'each face has room');
+  }
+  await pass(8000);
   assert.equal(await here(), 1);
 });
 
@@ -164,7 +177,8 @@ await scenario('bare', {}, async (page, { panel, wait, pass, start, shot }) => {
   const paint = () => panel.evaluate((n) => getComputedStyle(n).backgroundColor);
   const solid = await paint();
   await wait(15); await start(); await pass(66000);
-  const box = async (id) => (await panel.locator(`[data-id=${id}]`).boundingBox()).width;
+  // Compare at the same distance, whichever row each drew.
+  const box = (id) => panel.locator(`[data-id=${id}]`).evaluate(n => n.getBoundingClientRect().width / (n.classList.contains('back-row') ? 0.78 : 1));
   assert(await box('Ollie') < await box('Uno') * 0.65, 'Ollie is a cat beside a dog');
   const hide = panel.getByRole('button', { name: 'Hide background', exact: true });
   await hide.click();

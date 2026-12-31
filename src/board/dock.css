@@ -326,6 +326,10 @@ label.tool-card {
   }
 }
 @container board (width < 360px) {
+  /* Leave the middle and icon clear of the 44px Add another target. */
+  .tool-cards {
+    grid-template-columns: 1fr 1fr;
+  }
   .tool-card {
     font-size: 11px;
   }

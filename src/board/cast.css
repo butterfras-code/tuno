@@ -42,7 +42,11 @@
 .visitor .pet-handle svg { stroke-width: 2.6; }
 .visitor .pet-handle path:first-child { stroke: #fff; stroke-width: 5; }
 .visitor .pet-handle:focus-visible { outline: 3px solid #172926; box-shadow: 0 0 0 6px white; }
-.visitor .pet-handle:last-child { cursor: nwse-resize; }
+.visitor .pet-size { cursor: nwse-resize; }
+.visitor .pet-dismiss { cursor: pointer; touch-action: manipulation; }
+/* Keep the ink in the corner even when the full target has to move in over a small buddy. */
+.visitor .pet-dismiss.small { border-radius: 0 8px 0 100%; }
+.visitor .pet-dismiss.small svg { translate: 9px -9px; }
 .visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
   opacity: 1;
   pointer-events: auto;
