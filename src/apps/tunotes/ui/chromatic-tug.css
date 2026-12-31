@@ -953,6 +953,8 @@ html[data-theme='under'] .tug-paper {
     height: calc(64px + env(safe-area-inset-bottom, 0px));
     margin-bottom: calc(-58px - env(safe-area-inset-bottom, 0px));
     background: var(--color-surface);
+    /* As wide as the music's panel, which reaches past the page's edge on a small phone. */
+    box-shadow: -14px 0 var(--color-surface), 14px 0 var(--color-surface);
   }
   #app .tug-layout:not(:has(.multiplayer-start)) > .activity-setup-toolbar,
   #app .tug-layout .multiplayer-start { margin-top: 0; }
