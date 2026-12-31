@@ -1,3 +1,4 @@
+import { names } from './built-brand.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -199,8 +200,8 @@ try {
   await page.reload();
   assert.equal(await page.locator('h1').textContent(), 'Play Time');
   const games = page.getByRole('navigation', {name:'Arcade games'});
-  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Mutt Merge', 'Yard Sweeper', 'Rhythm Craft', 'Fingering Explorer']);
-  assert.equal(await games.getByRole('link').count(), 7);
+  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Mutt Merge', 'Yard Sweeper', 'Rhythm Craft', 'Fingering Explorer', names.tutorials]);
+  assert.equal(await games.getByRole('link').count(), 8);
   await games.getByRole('link', {name:'Play Fingering Explorer'}).click();
   await page.getByRole('heading', {name:'Fingering Explorer', exact:true}).waitFor();
   assert.equal(new URL(page.url()).searchParams.get('game'), 'fingering-explorer');

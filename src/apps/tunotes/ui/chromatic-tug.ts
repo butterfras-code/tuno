@@ -693,6 +693,7 @@ export function chromaticTug(
     const methods = p
       ? availableMethods(p, (draft.adaptive ?? adapt()) ? expansionPlan(p) : [])
       : new Map<string, string>();
+    if (answers && !answers.allowMic) methods.delete('mic');
     // The split control can choose a chart independently of the written part.
     // Keep that explicit choice without suggesting unrelated instruments here.
     if (p && answers && !methods.has(draft.method)) {

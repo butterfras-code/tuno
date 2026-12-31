@@ -1,0 +1,507 @@
+/** The tutorials: the library at /learn/, one demonstration at a time, and the lessons that somebody really does.
+ * LESSONS=library,keyboard runs some sections. docs/watch.md#lessons explains how a lesson works. */
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { spoken } from '../src/music/spelling.ts';
+import { answerButton, readStaff } from '../src/watch/journeys/staff.ts';
+import { officialNames } from '../src/shared/brand/names.ts';
+import { lessons } from '../src/watch/lessons/catalog.ts';
+import { community, names } from './built-brand.mjs';
+import { playlist } from './journeys/built-catalog.mjs';
+import { saved, watchHost } from './journeys/front.mjs';
+import { workers } from './journeys/workers.mjs';
+import { chromium, firefox } from './test-browsers.mjs';
+import { reviewScreenshot } from './verification-screenshots.mjs';
+import { viewportProfiles } from './viewport-profiles.mjs';
+
+const engine = process.env.TUNO_BROWSER || 'chromium', only = process.env.LESSONS?.split(',');
+const evidence = `dist/validation/lessons-${engine}`;
+await mkdir(evidence, { recursive: true });
+/** The catalog here has the official names. This build may call a game something else. */
+const called = title => names[Object.keys(officialNames).find(key => officialNames[key] === title)] ?? title;
+const profile = id => { const { viewport, hasTouch } = viewportProfiles.find(item => item.id === id); return { viewport, hasTouch }; };
+const usual = profile('chromebook');
+const front = await watchHost(), { origin } = front;
+const address = '/watch/lesson/?lesson=start-practice';
+const prompts = { sentence: 'Change the sentence to match how you want to practice.', start: 'Ready? Press Start Practice.', away: 'Look around if you like. The lesson waits here.',
+  done: 'That’s it. You’re ready to practice.' };
+const script = ["This sentence tells tUno what you'll do.", "Does it have one for 'I nap'?"];
+
+async function learner(browser, options = usual, { expectErrors = false } = {}) {
+  const context = await browser.newContext(options), page = await context.newPage(), errors = [], requests = [];
+  // Other checks may keep the computer busy.
+  page.setDefaultTimeout(20_000);
+  page.on('pageerror', error => errors.push(error.message));
+  // The app's dialogs name where their focus goes. A browser mentions that for any frame of another origin.
+  page.on('console', message => { if (message.type() === 'error' && !message.text().includes('Blocked autofocusing')) errors.push(message.text()); });
+  page.on('request', request => requests.push(request.url()));
+  await page.addInitScript(() => {
+    if (self !== parent) return;
+    // Every line the squirrels give, and every prompt, as they appear.
+    window.announced = []; window.prompted = [];
+    new MutationObserver(() => {
+      const line = document.querySelector('#interlude .broadcast-line')?.lastElementChild.textContent.replaceAll('\u2060', ''), words = document.querySelector('#words')?.textContent;
+      if (line && line !== window.announced.at(-1)) window.announced.push(line);
+      if (words && words !== window.prompted.at(-1)) window.prompted.push(words);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  const app = page.frameLocator('#stage iframe');
+  return { context, page, app, errors, requests, async close() { if (!expectErrors) assert.deepEqual(errors, []); await context.close(); } };
+}
+const go = (page, path) => page.goto(origin + path);
+const says = (page, words) => page.waitForFunction(words => document.querySelector('#words').textContent === words, words).catch(async error => {
+  throw Error(`Expected “${words}”, not “${await page.locator('#words').textContent()}”`, { cause: error });
+});
+/** The lesson without the squirrels, at its first step. */
+const begin = async (page, more = '&cutscenes=off') => { await go(page, address + more); await says(page, prompts.sentence); };
+const menu = (app, name) => app.locator(`.tug-who select[aria-label="${name}"]`);
+const start = app => app.getByRole('button', { name: 'Start Practice' });
+const at = page => page.evaluate(() => location.pathname + location.search + location.hash);
+const phase = page => page.evaluate(() => document.body.dataset.phase);
+
+/** What the staff shows, answered as a student would. A wrong one comes from the same keys. */
+async function answer(app, method, right = true) {
+  const label = await app.locator('.practice-play .staff-panel > .staff').first().getAttribute('aria-label'), note = readStaff(label);
+  const keys = app.locator('.note-entry');
+  let name = method === 'Piano keys' ? await pianoKey(keys, note) : method === 'Movable do' ? await movable(app, label, note) : answerButton(note, method);
+  if (!right) name = (await keys.getByRole('button', { disabled: false }).evaluateAll(all => all.filter(node => node.getClientRects().length && !node.closest('.interaction-selector, [role=group][aria-label*=system]')).map(node => node.ariaLabel || node.textContent)))
+    .filter(other => method === 'Piano keys' ? /^Answer [A-G] \d$/.test(other) && other[7] !== name[7]
+      : method === 'Note names' ? /^[A-G]$/.test(other) && other !== name[0] : /^(Do|Re|Mi|Fa|Sol|La|Ti)$/.test(other) && other !== name)[0];
+  await keys.getByRole('button', { name, exact: true }).first().click();
+}
+/** A black key says every name it has here. */
+const pianoKey = async (keys, note) => (await keys.locator('.piano-key:not(:disabled), .piano button:not(:disabled)').evaluateAll(all => all.map(node => node.ariaLabel)))
+  .find(label => label.replace('Answer ', '').split(' or ').some(name => name.replace(/ \d$/, '') === spoken(note)));
+async function movable(app, label, note) {
+  const tonic = /, ([A-G])(?: (?:sharp|flat))? major, /.exec(label)[1];
+  return ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'][('CDEFGAB'.indexOf(note.letter) - 'CDEFGAB'.indexOf(tonic) + 7) % 7];
+}
+/** The app that opens has the learner's sentence and nothing that they answered. */
+async function sentence(page, verb, part, method) {
+  await page.waitForURL(url => url.pathname === '/notes/');
+  await page.locator('.tug-who').waitFor();
+  const shown = name => page.locator(`.tug-who select[aria-label="${name}"]`).evaluate(node => node.selectedOptions[0].textContent);
+  assert.deepEqual([await shown('Activity'), await shown('Part'), await shown('Answer method')], [verb, part, method]);
+  assert.equal(await page.locator('.practice-view').getAttribute('data-screen'), 'setup');
+  assert.equal(await page.getByRole('button', { name: 'Start Practice' }).isEnabled(), true);
+}
+
+/** One whole lesson: this sentence, a wrong answer, a right one, and on to the app. */
+const finishing = (verb, part, method, prompt, options) => ({ name: `finish with ${verb}, ${part}, ${method}`, async run(browser) {
+  const lesson = await learner(browser, options), { page, app } = lesson;
+  await begin(page);
+  assert.equal(await menu(app, 'Answer method').evaluate(node => node.selectedOptions[0].textContent), 'Note names');
+  if (verb !== 'read') {
+    await menu(app, 'Activity').selectOption(verb);
+    // The menu beside it has just changed, so the sentence is still theirs to finish.
+    await says(page, prompts.sentence);
+  }
+  await menu(app, 'Part').selectOption({ label: part });
+  await says(page, prompts.start);
+  if (await menu(app, 'Answer method').evaluate(node => node.selectedOptions[0].textContent) !== method) await menu(app, 'Answer method').selectOption({ label: method });
+  await start(app).click();
+  await says(page, prompt);
+  await answer(app, method, false);
+  await app.locator('#practice-counts', { hasText: '0 correct / 1 attempts' }).waitFor();
+  assert.equal(await phase(page), 'learning', 'A wrong answer does not finish it');
+  assert.equal(await page.locator('#words').textContent(), prompt, 'and the lower third gives nothing away');
+  await answer(app, method);
+  await says(page, prompts.done);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'keep');
+  assert.equal(await page.locator('#stage iframe').evaluate(node => node.inert), true);
+  assert.match(await page.locator('#keep').getAttribute('href'), /^\/notes\/\?activity=[\w.-]+&sentence=[\w-]+$/);
+  await page.getByRole('link', { name: 'Keep practicing' }).click();
+  await sentence(page, verb, part, method);
+  await lesson.close();
+} });
+
+const sections = {
+  async library(browser) {
+    const visitor = await learner(browser, { viewport: { width: 1366, height: 768 } }), { page } = visitor;
+    await go(page, '/learn/');
+    await page.locator('.lesson-card').first().waitFor();
+    assert.equal(await page.locator('h1').textContent(), names.tutorials);
+    assert.equal(await page.locator('.launcher-brand p').textContent(), names.tutorialsLine);
+    const cards = await page.locator('.lesson-card').evaluateAll(all => all.map(node => ({ id: node.id, kind: node.querySelector('.lesson-kind').textContent,
+      title: node.querySelector('h3').textContent, about: node.querySelector('p').textContent })));
+    // The lesson first, and then exactly what the Tour plays, in the Tour's own words.
+    const expected = [...lessons.map(({ id, title, about }) => ({ id, kind: 'You do this one', title: title.replace(officialNames.tunotes, names.tunotes), about })),
+      ...playlist('tour').map(({ id, title, about }) => ({ id, kind: 'Watch', title: called(title), about }))];
+    // Community words two of them without the dogs, so there the order counts.
+    if (community) assert.deepEqual(cards.map(({ id, kind }) => [id, kind]), expected.map(({ id, kind }) => [id, kind]));
+    else assert.deepEqual(cards, expected);
+    const pictures = page.locator('.lesson-picture img');
+    assert.equal(await pictures.count(), community ? 0 : cards.length);
+    for (const picture of await pictures.all()) { await picture.scrollIntoViewIfNeeded(); await picture.evaluate(node => node.decode()); }
+    const cutscenes = page.getByRole('switch', { name: 'Squirrel cutscenes' });
+    if (community) {
+      assert.equal(await cutscenes.count(), 0, 'Without squirrels there is nothing to turn off');
+      assert.doesNotMatch(await page.locator('body').innerText(), /squirrel|dog|uno/i);
+    } else {
+      const links = () => page.locator('.lesson-card').evaluateAll(all => all.map(node => new URL(node.href).searchParams.get('cutscenes')));
+      assert.equal(await cutscenes.isChecked(), true);
+      assert.ok((await links()).every(value => value === null));
+      await cutscenes.press('Space');
+      assert.ok((await links()).every(value => value === 'off'));
+      await go(page, '/learn/');
+      assert.equal(await cutscenes.isChecked(), false, 'It is kept on this device');
+      // An address that someone kept from before knows it too.
+      await go(page, address);
+      await says(page, prompts.sentence);
+      assert.deepEqual(await page.evaluate(() => window.announced), []);
+      await go(page, '/learn/');
+      await cutscenes.check();
+      assert.ok((await links()).every(value => value === null));
+    }
+    await visitor.close();
+  },
+  /** Two ways in, and from everywhere the same way back. */
+  async 'ways in'(browser) {
+    const visitor = await learner(browser, { viewport: { width: 1366, height: 768 } }), { page } = visitor;
+    for (const [from, back] of [['/arcade/', names.arcade], ['/', names.tuno], ['/resources/', 'Teacher Resources']]) {
+      await go(page, from);
+      await page.getByRole('link', { name: names.tutorials }).click();
+      await page.waitForURL(url => url.pathname === '/learn/');
+      const way = page.getByRole('link', { name: `Back to ${back}`, exact: true });
+      // Into a lesson and out again, then into a demonstration and out again.
+      await page.locator('#start-practice').click();
+      await page.locator('#skip').click({ timeout: 1500 }).catch(() => {});
+      await says(page, prompts.sentence);
+      await page.locator('#exit').click();
+      await way.waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'start-practice');
+      await page.locator('#mutt-merge').click();
+      await page.waitForURL(url => url.pathname === '/watch/');
+      // The announcers may have the screen already. Escape leaves at any time.
+      await page.locator('body[data-mode], #stage').first().waitFor({ state: 'attached' });
+      await page.waitForTimeout(500);
+      await page.keyboard.press('Escape');
+      await way.waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'mutt-merge');
+      await way.click();
+      await page.waitForURL(origin + from);
+    }
+    // Anything else in the address leads home.
+    await go(page, '/learn/?from=https://example.com');
+    assert.equal(await page.getByRole('link', { name: `Back to ${names.tuno}`, exact: true }).getAttribute('href'), '/');
+    await visitor.close();
+  },
+  /** The one that was chosen, and not the rest of the Tour. */
+  async 'one demonstration'(browser) {
+    const visitor = await learner(browser, { viewport: { width: 1366, height: 768 } }), { page } = visitor;
+    const played = async () => page.evaluate(() => [...document.querySelectorAll('iframe')].map(node => new URL(node.src).searchParams.get('journey')));
+    await go(page, '/watch/?mode=library&journey=mutt-merge&from=arcade&cutscenes=off&speed=2');
+    await page.locator('iframe.ready').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('#all').isHidden(), true);
+    assert.equal(await page.locator('#exit').getAttribute('aria-label'), `Back to ${names.tutorials}`);
+    const seen = new Set();
+    while (new URL(page.url()).pathname === '/watch/') {
+      for (const id of await played().catch(() => [])) seen.add(id);
+      await page.waitForTimeout(150);
+    }
+    assert.deepEqual([...seen], ['mutt-merge']);
+    await page.locator('#mutt-merge:focus').waitFor();
+    assert.equal(await at(page), '/learn/?from=arcade' + (community ? '' : '&cutscenes=off') + '#mutt-merge');
+    if (!community) {
+      await go(page, '/watch/?mode=library&journey=mutt-merge&from=arcade');
+      await page.locator('#interlude .broadcast-line:not(:empty)').waitFor();
+      await page.waitForTimeout(400);
+      assert.equal(await page.locator('#interlude strong').textContent(), names.merge, 'They introduce it, and do not welcome anyone to the Tour');
+      await page.evaluate(() => document.querySelector('#next').click());
+      await page.locator('iframe.ready').waitFor({ state: 'attached' });
+      assert.deepEqual(await played(), ['mutt-merge']);
+    }
+    await visitor.close();
+  },
+  async intro(browser) {
+    const lesson = await learner(browser), { page } = lesson;
+    await go(page, address + '&cutscenes=on');
+    if (community) {
+      await says(page, prompts.sentence);
+      assert.equal(await page.locator('#interlude').count(), 0);
+      return lesson.close();
+    }
+    await page.locator('#interlude').waitFor();
+    await reviewScreenshot(page, { path: `${evidence}/intro.png` });
+    // Nobody presses anything, so they finish and the lesson begins by itself.
+    await page.waitForFunction(() => document.body.dataset.phase === 'learning', undefined, { timeout: 20_000 });
+    assert.deepEqual(await page.evaluate(() => window.announced), script);
+    assert.equal(await page.locator('#skip').isHidden(), true);
+    await says(page, prompts.sentence);
+    await go(page, address + '&cutscenes=on');
+    await page.locator('#skip').press('Enter');
+    await says(page, prompts.sentence);
+    assert.ok((await page.evaluate(() => window.announced)).length < 2);
+    await lesson.close();
+  },
+  /** The sentence already works. Next is there for whoever wants it, and Start does not wait for it. */
+  async 'no change'(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    for (const next of [false, true]) {
+      await begin(page);
+      assert.equal(await start(app).isEnabled(), true);
+      if (next) {
+        await page.getByRole('button', { name: 'Next' }).click();
+        await says(page, prompts.start);
+        assert.equal(await app.locator('.start-split-main').evaluate(node => node === document.activeElement), true);
+        assert.equal(await app.locator('.start-split').getAttribute('data-lesson-here'), '');
+      }
+      await start(app).click();
+      await says(page, 'Name this note.');
+      await answer(app, 'Note names');
+      await says(page, prompts.done);
+    }
+    await page.locator('#keep').click();
+    await sentence(page, 'read', 'Treble clef', 'Note names');
+    await lesson.close();
+  },
+  async microphone(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    await begin(page);
+    for (const verb of ['read', 'play', 'sing']) {
+      await menu(app, 'Activity').selectOption(verb);
+      assert.ok(!(await menu(app, 'Answer method').locator('option').allTextContents()).includes('Mic'), verb);
+    }
+    await app.locator('.start-split-toggle').click();
+    assert.equal(await app.locator('.input-config-popover').getByText('Mic', { exact: true }).isVisible(), false);
+    await page.keyboard.press('Escape');
+    await start(app).click();
+    await app.locator('.practice-play .staff').first().waitFor();
+    assert.equal(await app.getByRole('button', { name: /^Mic/ }).filter({ visible: true }).count(), 0);
+    assert.equal(await app.locator('body').evaluate(() => navigator.mediaDevices), undefined);
+    // The ordinary app keeps it.
+    await go(page, '/notes/');
+    await page.locator('.tug-who').waitFor();
+    assert.ok((await page.locator('.tug-who select[aria-label="Answer method"] option').allTextContents()).includes('Mic'));
+    await lesson.close();
+  },
+  async wandering(browser) {
+    const lesson = await learner(browser), { page, app } = lesson, away = async back => {
+      await says(page, prompts.away);
+      await page.getByRole('button', { name: 'Back to the lesson' }).click();
+      await says(page, back);
+      assert.equal(await page.locator('#back').isHidden(), true);
+    };
+    await begin(page);
+    for (const tab of ['Challenge', 'Multi Player', 'Options']) { await app.getByRole('button', { name: tab, exact: true }).click(); await away(prompts.sentence); }
+    await app.getByRole('button', { name: 'Presets and Custom' }).click();
+    await away(prompts.sentence);
+    // Coming back alone works as well.
+    await app.getByRole('button', { name: 'Challenge', exact: true }).click();
+    await says(page, prompts.away);
+    await app.getByRole('button', { name: 'Practice', exact: true }).click();
+    await says(page, prompts.sentence);
+    await start(app).click();
+    await says(page, 'Name this note.');
+    await app.getByRole('button', { name: 'Pause', exact: true }).click();
+    await away('Name this note.');
+    await app.getByRole('button', { name: 'Options', exact: true }).click();
+    await away('Name this note.');
+    await app.getByRole('button', { name: 'Finish', exact: true }).click();
+    await away(prompts.start);
+    await start(app).click();
+    await says(page, 'Name this note.');
+    await answer(app, 'Note names');
+    await says(page, prompts.done);
+    await lesson.close();
+  },
+  /** From the library to the app without a pointer. */
+  async keyboard(browser) {
+    const lesson = await learner(browser, { ...usual, reducedMotion: 'reduce' }), { page, app } = lesson;
+    await go(page, '/learn/?cutscenes=off');
+    await page.locator('#start-practice').press('Enter');
+    await says(page, prompts.sentence);
+    const inside = () => app.locator(':focus').evaluate(node => node.ariaLabel ?? node.textContent);
+    await app.locator('select[aria-label="Activity"]:focus').waitFor();
+    await page.keyboard.press('p');
+    await page.waitForFunction(() => true);
+    if (await menu(app, 'Activity').inputValue() !== 'play') await menu(app, 'Activity').selectOption('play');
+    assert.equal(await inside(), 'Activity', 'Focus stays where the learner is');
+    await page.keyboard.press('Tab');
+    assert.equal(await inside(), 'Part');
+    await menu(app, 'Part').selectOption({ label: 'Flute' });
+    await says(page, prompts.start);
+    // Out of the app to its lower third, and in again.
+    await page.locator('#exit').focus();
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'IFRAME');
+    await start(app).press('Enter');
+    await says(page, 'Name this note.');
+    assert.equal(await app.locator('.staff-panel').evaluate(node => getComputedStyle(node).animationName), 'none');
+    const note = readStaff(await app.locator('.practice-play .staff-panel > .staff').first().getAttribute('aria-label'));
+    if (note.accidental) await page.keyboard.down(note.accidental > 0 ? 'ArrowUp' : 'ArrowDown');
+    await page.keyboard.press(note.letter.toLowerCase());
+    await says(page, prompts.done);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'keep');
+    await page.keyboard.press('Enter');
+    await sentence(page, 'play', 'Flute', 'Note names');
+    await lesson.close();
+  },
+  /** Reduced motion is about movement. The squirrels still have their say. */
+  async 'reduced motion'(browser) {
+    const lesson = await learner(browser, { ...usual, reducedMotion: 'reduce' }), { page, app } = lesson;
+    await go(page, address);
+    if (!community) {
+      await page.locator('#interlude').waitFor();
+      await page.waitForFunction(() => window.announced.length === 1);
+      await page.locator('#skip').click();
+    }
+    await says(page, prompts.sentence);
+    assert.equal(await app.locator('[data-lesson-here]').evaluate(node => getComputedStyle(node).animationName), 'none');
+    await lesson.close();
+  },
+  /** On a phone with valves, the app asks for the hand first. */
+  async hand(browser) {
+    const lesson = await learner(browser, profile('phone')), { page, app } = lesson;
+    await begin(page);
+    await menu(app, 'Activity').selectOption('play');
+    await menu(app, 'Part').selectOption({ label: 'B♭ Trumpet' });
+    await start(app).click();
+    await says(page, 'First, place your fingers. The screen shows how.');
+    await app.getByRole('button', { name: 'Place them for me' }).click();
+    await app.getByRole('button', { name: 'Play', exact: true }).click();
+    await says(page, 'Play this note.');
+    await lesson.close();
+  },
+  /** A practiced setup and a history on this device stay exactly as they are, also after practicing on from the lesson. */
+  async 'saved setup'(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    await go(page, '/notes/');
+    await page.locator('.tug-who select[aria-label="Activity"]').selectOption('read');
+    await page.locator('.tug-who select[aria-label="Part"]').selectOption({ label: 'Alto clef' });
+    await page.locator('.tug-who select[aria-label="Answer method"]').selectOption({ label: 'Piano keys' });
+    await page.getByRole('button', { name: 'Start Practice', exact: true }).click();
+    await page.locator('.practice-play .staff:visible').first().waitFor();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await page.waitForTimeout(400);
+    await go(page, '/learn/');
+    const before = await saved(page);
+    assert.ok(before.databases['tunotes-progress'].stores.meta[1].length, 'There is a saved setup');
+    await begin(page);
+    await menu(app, 'Part').selectOption({ label: 'Bass clef' });
+    await start(app).click();
+    await says(page, 'Name this note.');
+    await answer(app, 'Note names');
+    await says(page, prompts.done);
+    await page.locator('#keep').click();
+    await sentence(page, 'read', 'Bass clef', 'Note names');
+    await page.getByRole('button', { name: 'Start Practice' }).click();
+    await page.locator('.practice-play .staff:visible').first().waitFor();
+    assert.match(await page.locator('#practice-counts').textContent(), /^0 correct \/ 0 attempts/, 'No answer came along');
+    await answer(page, 'Note names');
+    await page.waitForTimeout(500);
+    await go(page, '/learn/');
+    assert.deepEqual(await saved(page), before);
+    await go(page, '/notes/');
+    await page.locator('.tug-who').waitFor();
+    assert.equal(await page.locator('.tug-who select[aria-label="Part"]').inputValue(), 'alto');
+    assert.equal(await page.locator('.tug-who select[aria-label="Answer method"]').inputValue(), 'piano');
+    await lesson.close();
+  },
+  /** The same walls as a demonstration, and real focus inside them. */
+  async sealed(browser) {
+    const lesson = await learner(browser), { page, app, requests } = lesson;
+    await begin(page);
+    assert.equal(await page.locator('#stage iframe').getAttribute('sandbox'), 'allow-scripts');
+    assert.deepEqual(await app.locator('body').evaluate(() => ({ origin: self.origin, fetch: typeof fetch, socket: typeof WebSocket, database: typeof indexedDB, worker: 'serviceWorker' in navigator, devices: navigator.mediaDevices })),
+      { origin: 'null', fetch: 'undefined', socket: 'undefined', database: 'undefined', worker: false, devices: undefined });
+    assert.ok(requests.every(url => url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')), 'Everything comes from this site');
+    // Not even a link of the app leaves the lesson.
+    await app.locator('body').evaluate(() => { const link = document.createElement('a'); link.href = '/tune/'; link.textContent = 'away'; document.body.append(link); link.click(); link.remove(); });
+    await page.waitForTimeout(300);
+    await says(page, prompts.sentence);
+    assert.equal(await menu(app, 'Activity').count(), 1);
+    // By itself the frame's page does nothing.
+    await go(page, '/watch/notes/?learn=start-practice');
+    assert.equal(await page.locator('#app').innerHTML(), '');
+    await lesson.close();
+  },
+  /** Ten minutes with nobody there change nothing. */
+  async waiting(browser) {
+    const lesson = await learner(browser), { page, app } = lesson;
+    await page.clock.install();
+    await begin(page);
+    await page.clock.fastForward('10:00');
+    await start(app).click();
+    await says(page, 'Name this note.');
+    await page.clock.fastForward('10:00');
+    await page.clock.runFor(1000);
+    assert.equal(await phase(page), 'learning');
+    await answer(app, 'Note names');
+    await says(page, prompts.done);
+    await lesson.close();
+  },
+  async failures(browser) {
+    const lesson = await learner(browser, usual, { expectErrors: true }), { page, context } = lesson;
+    await context.route('**/watch/notes-app.js', route => route.abort());
+    await go(page, address + '&cutscenes=off&from=arcade');
+    await says(page, 'This lesson isn’t opening right now.');
+    assert.equal(await page.locator('#keep').getAttribute('href'), '/notes/');
+    assert.equal(await page.locator('#library').isVisible(), true);
+    await context.unroute('**/watch/notes-app.js');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await says(page, prompts.sentence);
+    await go(page, '/watch/lesson/?lesson=nothing&from=arcade');
+    await page.waitForURL(url => url.pathname === '/learn/' && url.search === '?from=arcade');
+    await lesson.close();
+  },
+};
+/** Every step where the learner's own controls are all in view above the lower third. */
+const layout = size => ({ name: 'layout ' + size, async run(browser) {
+  const lesson = await learner(browser, profile(size)), { page, app } = lesson;
+  async function fits(step, ...parts) {
+    await page.waitForTimeout(300);
+    await reviewScreenshot(page, { path: `${evidence}/${step}-${size}.png` });
+    const third = await page.locator('#third').boundingBox(), { width } = page.viewportSize();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), true, step);
+    for (const part of parts) for (const [index, node] of (await part.filter({ visible: true }).all()).entries()) {
+      const box = await node.boundingBox();
+      assert.ok(box.y >= -1 && box.y + box.height <= third.y + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: ${index} of ${part} at ${JSON.stringify(box)}, above ${third.y}`);
+    }
+    for (const node of await page.locator('#third :is(button, a):visible').all()) { const box = await node.boundingBox(); assert.ok(box.height >= 44 && box.y + box.height <= page.viewportSize().height, step); }
+  }
+  await go(page, '/learn/?from=arcade');
+  await page.locator('.lesson-card').first().waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await reviewScreenshot(page, { path: `${evidence}/library-${size}.png`, fullPage: true });
+  await begin(page);
+  await fits('sentence', menu(app, 'Activity'), menu(app, 'Part'), menu(app, 'Answer method'), app.locator('.start-split'));
+  await menu(app, 'Activity').selectOption('play');
+  await menu(app, 'Part').selectOption({ label: 'Flute' });
+  await says(page, prompts.start);
+  await fits('start', menu(app, 'Part'), app.locator('.start-split'));
+  await start(app).click();
+  await says(page, 'Name this note.');
+  await fits('answer', app.locator('.practice-play .staff'), app.locator('.note-entry button'));
+  await answer(app, 'Note names', false);
+  await fits('missed', app.locator('.note-entry button'));
+  await answer(app, 'Note names');
+  await says(page, prompts.done);
+  await fits('done');
+  await begin(page);
+  await menu(app, 'Answer method').selectOption({ label: 'Piano keys' });
+  await start(app).click();
+  await says(page, 'Play this note.');
+  await fits('piano', app.locator('.practice-play .staff'), app.locator('.piano-key'));
+  await lesson.close();
+} });
+
+try {
+  const jobs = [
+    ...Object.entries(sections).map(([name, run]) => ({ name, run })),
+    finishing('play', 'Flute', 'Note names', 'Name this note.', profile('phone')),
+    finishing('sing', 'Alto', 'Movable do', 'Name this note’s syllable.', usual),
+    finishing('read', 'Bass clef', 'Fixed do', 'Name this note’s syllable.', profile('fold8-cover')),
+    finishing('play', 'Flute', 'Piano keys', 'Play this note.', usual),
+    ...['classroom', 'chromebook', 'phone', 'fold8-cover', 'phone-landscape', 'narrow'].map(layout),
+  ].filter(job => !only || only.some(name => job.name.includes(name)));
+  await workers(jobs.map(job => ({ ...job, async run(browser) {
+    try { await job.run(browser); }
+    catch (error) {
+      await Promise.all(browser.contexts().flatMap(context => context.pages()).map((page, index) =>
+        page.screenshot({ path: `${evidence}/failed-${job.name.replaceAll(/[ ,♭]+/g, '-')}-${index}.png` }).catch(() => {})));
+      throw error;
+    } finally { await Promise.all(browser.contexts().map(context => context.close())); }
+  } })), () => ({ chromium, firefox })[engine].launch(), { size: 5 });
+  console.log(`Lessons passed in ${engine}: ${jobs.length} sections`);
+} finally { await front.close(); }

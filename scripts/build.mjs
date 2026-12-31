@@ -211,14 +211,15 @@ async function buildApp(app) {
 for (const app of apps) await buildApp(app);
 const watch = {
   entryPoints: { watch: 'src/watch/watch.ts', 'watch-style': 'src/watch/watch.css', frame: 'src/watch/frame/frame.ts',
-    'frame-style': 'src/watch/frame/frame.css' },
+    'frame-style': 'src/watch/frame/frame.css', 'lesson/lesson': 'src/watch/lessons/lesson.ts', 'lesson/lesson-style': 'src/watch/lessons/lesson.css' },
   outdir: path.join(hostedRoot, 'watch'), bundle: true, write: false, loader: { '.svg': 'dataurl' },
   define: { ...brandDefines, WATCH_TURNS: JSON.stringify(await turns()) }, metafile: true, minify: !dev,
-  plugins: [sharedFontsPlugin('../'), ...brandPlugins, { name: 'watch-page', setup(build) {
+  plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'watch-page', setup(build) {
     build.onEnd(async result => {
       if (result.errors.length) return;
       await mkdir(path.join(watch.outdir, 'board'), { recursive: true });
       await mkdir(path.join(watch.outdir, 'thumbnails'), { recursive: true });
+      await mkdir(path.join(watch.outdir, 'lesson'), { recursive: true });
       // The script and the style of one page have the same name. Styles that a script brings along join the page's own.
       const named = Map.groupBy(result.outputFiles, file => file.path.replace('-style.css', '.css'));
       for (const [name, files] of named) await writeFile(name, files.sort((a, b) => b.path.length - a.path.length).map(file => file.text).join(''));
@@ -226,6 +227,9 @@ const watch = {
       await writeFile(path.join(watch.outdir, 'index.html'), template
         .replace('<!-- fonts -->', await fontPreload('../'))
         .replaceAll('{{name}}', names.tunotes).replaceAll('{{rhythm}}', names.rhythm));
+      await writeFile(path.join(watch.outdir, 'lesson/index.html'), (await readFile('src/watch/lessons/index.html', 'utf8'))
+        .replace('<!-- fonts -->', await fontPreload('/'))
+        .replaceAll('{{name}}', names.tunotes).replaceAll('{{library}}', names.tutorials));
       await writeFile(path.join(watch.outdir, 'board/index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${names.board}</title>${watchPolicy}
 ${await fontPreload('/')}<link rel="stylesheet" href="/board/app.css"><link rel="stylesheet" href="../frame.css"></head><body><main></main><script defer src="../frame.js"></script></body></html>
@@ -269,7 +273,7 @@ if (dev) {
   const releaseFile = path.join(root, 'dist/release.json');
   const release = JSON.parse(await readFile(releaseFile, 'utf8'));
   await writeFile(releaseFile, JSON.stringify({ ...release, watch: { checksums } }, null, 2));
-  for (const file of ['src/watch/index.html', 'src/watch/turns.ts', ...thumbnails.map(name => `${thumbnailFolder}/${name}`)]) sourceInputs.add(file);
+  for (const file of ['src/watch/index.html', 'src/watch/lessons/index.html', 'src/watch/turns.ts', ...thumbnails.map(name => `${thumbnailFolder}/${name}`)]) sourceInputs.add(file);
   for (const file of Object.keys(result.metafile.inputs)) sourceInputs.add(file);
   for (const file of Object.keys(appsResult.metafile.inputs)) sourceInputs.add(file);
 }

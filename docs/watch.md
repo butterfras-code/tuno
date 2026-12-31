@@ -1,6 +1,6 @@
 # Watch
 
-Watch is tUno demonstrating itself. The real apps run, a pointer uses their real controls, and nothing is recorded. It lives at `/watch/` and is not linked from anywhere yet.
+Watch is tUno demonstrating itself. The real apps run, a pointer uses their real controls, and nothing is recorded. It lives at `/watch/`. The [tutorial library](#the-library) at `/learn/` links to its demonstrations one at a time, next to the [lessons](#lessons) that a person does. The Grand Tour, Explore and the Showcase are not linked from anywhere yet.
 
 To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.0.1:5183/watch/>. The [inventory](watch-inventory.md) lists every demonstration and the ideas for more.
 
@@ -12,6 +12,8 @@ To see it, run `TUNO_DEV_PORT=5183 npm run dev:official` and open <http://127.0.
 | `/watch/?mode=explore` | Opens on the shelves with everything in them |
 | `/watch/?journey=chromatic-tug&variant=d-major` | One demonstration, then the rest from there |
 | `/watch/?mode=showcase` | The same highlights left running, for a booth or an open house. Add `&lock=1` to lock the controls. |
+| `/watch/?mode=library&journey=…` | One demonstration, chosen in the library, and then back to the library |
+| `/watch/lesson/?lesson=start-practice` | A [lesson](#lessons): the viewer does it |
 | `/watch/?mode=howto&journey=…` | The same journeys at a slower pace. It has no button until there are lessons made for it. |
 
 Journey and variant names in links are permanent. An unknown variant opens the journey, an unknown journey opens the mode, and an unknown mode is the Tour. A journey that the Tour leaves out opens in Explore. A Showcase plays it and then goes back to its own.
@@ -49,6 +51,49 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 ### Your turn
 
 **Your turn** opens the app with what was just shown. These are ordinary [activity links](activity-sharing-format.md), made once by the [build](../src/watch/turns.ts), so they last for that visit and leave a saved setup alone. They never carry an answer, a score or anything from the demonstration. Chromatic Tug, the games, the tuner and Show & Tail open plainly: an activity link holds a finished range and skips the rope, a game starts where everyone starts it, and a board belongs to its teacher.
+
+## The library
+
+**Down With Dogs** at `/learn/` is one page with two ways in: the last card of Play Time, and Teacher Resources on Home and at `/resources/`. `from=arcade`, `from=resources` or nothing (Home) in the address says where someone came from. It travels along through a lesson or a demonstration, so **Back to …** always leads to the same place, and the card they came from has the focus again. Any other value leads Home. [library.ts](../src/watch/library.ts) owns these addresses.
+
+**Try it yourself** has the lessons and comes first. **Watch how it goes** has exactly what the Tour plays: the page asks `playlist('library')`, which is the Tour's `rotation`, and takes the titles, `about` lines and pictures from the catalog. A demonstration added to the rotation appears here by itself. Each card says **You do this one** or **Watch**.
+
+A demonstration in the library has no welcome and plays once, with its results. Then the library comes back. Its strip, Next and Previous still reach the other demonstrations. The rest of the player is the same.
+
+**Squirrel cutscenes** turns the announcers off for lessons and demonstrations. It is kept on the device as `tuno:squirrel-cutscenes` and in the links as `cutscenes=off`, and the address decides. It has nothing to do with reduced motion, which holds the squirrels still and lets them speak. The Tour and the Showcase ignore it. Community has no squirrels, so its **Lessons** page has no switch.
+
+## Lessons
+
+In a journey a script presses and a person watches. In a lesson a person presses, and the page only looks. They share the [frame](../src/watch/frame/frame.ts), the areas, the announcers and the build. A lesson is never in the catalog, so nothing that plays unattended can reach it.
+
+```text
+lessons/catalog.ts   what exists: id, title, card line
+lessons/guides.ts    looks at the app and says where the learner is
+lessons/lesson.ts    the page: the squirrels, the app and the lower third below it
+frame/lesson.ts      runs the guide inside the frame and draws the ring
+```
+
+- **A guide finds the place and does not count steps.** After every change in the app, `find()` reads the screen and answers with a place, `away` or `done`. So any order works, a detour costs nothing, and there is no script that can get out of step. It never presses anything for the learner.
+- **Nothing runs out.** There is no patience and no hint that gives the answer away (P01, P02). Only loading has a limit, 20 seconds, and then the page offers **Try again** and the app itself.
+- **Another tab, a dialog, a pause or the results are `away`**: “Look around if you like. The lesson waits here.” **Back to the lesson** returns to the place, and so does finding the way back alone.
+- **The lower third is beside the app and not over it.** The frame ends where the prompt begins, so it cannot cover the sentence, Start or an answer at any size. The prompt is a status for screen readers, and it is enough without the squirrels.
+- **The controls are the app's own**, with real focus, keyboard and touch. [isolate.ts](../src/watch/frame/isolate.ts) has two parts. `seal` protects the person's tUno and applies to both: memory instead of storage, no databases, network, workers or microphone. `isolate` also takes focus and pointer capture away, and only journeys use it. Links in a lesson go nowhere, and the app's header and footer are left out.
+- **The app knows very little about it.** [shared/lesson.ts](../src/shared/lesson.ts) is the whole contract: Practice leaves Mic out of its answers, hands over the setup for **Keep practicing**, and can go back to its sentence. The frame's parameter is `learn`, because `lesson` in an app's address belongs to class preparation.
+- **Keep practicing** opens an ordinary [activity link](activity-sharing-format.md) with `sentence=` and the way of answering added. Like every such link it is a setup for that visit. It has no answer or score in it and leaves a saved setup alone.
+
+### Start tuNotes practice
+
+1. “Change the sentence to match how you want to practice.” Changing the menu beside the verb, changing the way to answer, or **Next** goes on. Another verb alone does not, because it brings another menu. Start works from the beginning.
+2. “Ready? Press Start Practice.”
+3. “Name this note.”, “Name this note’s syllable.” or “Play this note.”, as the way of answering has it. On a touch screen with valves, a slide or strings the app asks for the hand first, and the prompt says so.
+
+The first right answer finishes it. After a wrong one the app says what it always says and goes on (P04), and the lesson waits.
+
+The lesson needs Chromatic Tug's sentence. In a build with [that switch](architecture/chromatic-tug.md) closed, the library leaves it out.
+
+### Add a lesson
+
+Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts), write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which the commentary editor does not open yet. A lesson without an entry there begins at once.
 
 ## How it fits together
 
@@ -134,7 +179,7 @@ A new app also needs an entry in `areas` and a frame in the [build](../scripts/b
 
 ## Checks
 
-`journeys-browser-check.mjs` performs every variant in the ordinary apps. `watch-browser-check.mjs` covers the player: each journey from start to handover, the welcome, the announcers, the strip, links, Your turn, the Showcase and its lock, leaving and returning, failure, sound, twelve screen sizes and the comparison with the ordinary app. Each takes about a minute and a half. A community build gets the same checks for the journeys it has. With Wrangler stopped, `node classroom/rehearse.mjs watch` shows that a student in another tab keeps their seat while Watch plays.
+`lessons-browser-check.mjs` covers the library and the lessons, each section in a minute or less: `LESSONS=keyboard,wandering node scripts/lessons-browser-check.mjs` runs some of them. `journeys-browser-check.mjs` performs every variant in the ordinary apps. `watch-browser-check.mjs` covers the player: each journey from start to handover, the welcome, the announcers, the strip, links, Your turn, the Showcase and its lock, leaving and returning, failure, sound, twelve screen sizes and the comparison with the ordinary app. Each takes about a minute and a half. A community build gets the same checks for the journeys it has. With Wrangler stopped, `node classroom/rehearse.mjs watch` shows that a student in another tab keeps their seat while Watch plays.
 
 A journey that stops early never passes. The check also renames a button on purpose and expects to be told.
 

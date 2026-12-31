@@ -101,6 +101,16 @@ export function linkedInstrument(href: string): string | undefined {
   const values = new URL(href).searchParams.getAll(inputParameter);
   return values.length === 1 ? inputInstruments.find(item => item.value === values[0])?.value : undefined;
 }
+/** The answer method that goes with the setup sentence. A link that has it opens with the sentence, as an ordinary visit does,
+ * and says how to answer in the sentence's own terms. It is a parameter for the same reasons as the instrument. */
+const sentenceParameter = 'sentence';
+export function withSentence(href: string, method: string): string {
+  const url = new URL(href); url.searchParams.set(sentenceParameter,method); return url.href;
+}
+export function linkedSentence(href: string): string | undefined {
+  const values = new URL(href).searchParams.getAll(sentenceParameter), method = values.length === 1 ? values[0]! : '';
+  return ['names','fixed-do','movable-do'].includes(method) || inputInstruments.some(item => item.value === method) ? method : undefined;
+}
 export const notesAdapter: ActivityAdapter<NotesActivity> = {
   app:'tunotes',version:1,path:() => '/notes/',
   validate(input) {

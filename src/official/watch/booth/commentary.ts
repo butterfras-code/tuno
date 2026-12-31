@@ -1,4 +1,5 @@
 import words from './commentary.json' with { type: 'json' };
+import lessonWords from './lessons.json' with { type: 'json' };
 import type { SquirrelMood } from '../../shared/ui/squirrels/index.js';
 import type { Moment, Speaker } from './scene.ts';
 import { opening, pausing, speech, type Syllable } from './speech.ts';
@@ -44,6 +45,9 @@ export interface Welcome extends Conversation {
 export type Words = Readonly<Record<string, Commentary | Welcome>>;
 export const script = words as Words;
 export const { welcome, commentary } = (({ welcome, ...commentary }) => ({ welcome: welcome as Welcome, commentary: commentary as Readonly<Record<string, Commentary>> }))(script);
+
+/** What they say before a lesson, under the lesson's id. Justin writes it in lessons.json, which the editor does not open. */
+export const lessonCommentary = lessonWords as Readonly<Record<string, Commentary>>;
 
 export const limits = { line: 41, about: 69, title: 24, label: 16, welcome: 4, pace: [.6, 1.4], extra: [-1, 4], when: [.1, .9] } as const;
 
@@ -113,7 +117,7 @@ export const greet = ({ title, about, locked, ...talk }: Welcome, isLocked = fal
 export const bannerOf = (title: string, { about, label }: Pick<Commentary, 'about' | 'label'>): Coming => ({ ...(label ? { label } : {}), title, about });
 
 /** Keeps track of the takes. A demonstration that comes round again gets its next one. */
-export function commentator(all = commentary) {
+export function commentator(all: Readonly<Record<string, Commentary>> = { ...commentary, ...lessonCommentary }) {
   const takes = new Map<string, number>();
   let introduced = '';
   const next = (id: string) => { takes.set(id, (takes.get(id) ?? -1) + 1); };

@@ -23,6 +23,7 @@ const STATIC_ASSET_MAP = new Map([
   ['src/worksheets/index.html', 'dist/hosted/resources/worksheets/index.html'],
   ['src/labs/mic/index.html', 'dist/hosted/labs/mic/index.html'],
   ['src/watch/index.html', 'dist/hosted/watch/index.html'],
+  ['src/watch/lessons/index.html', 'dist/hosted/watch/lesson/index.html'],
   ['src/index.html', 'dist/hosted/tune/index.html'],
   ['src/apps/tunotes/index.html', 'dist/hosted/notes/index.html'],
   ['src/apps/rhythm-walk/index.html', 'dist/hosted/rhythm/index.html'],
@@ -335,6 +336,7 @@ function addFallbackChecksForFile(file, activeList, add) {
   }
   if (/^src\/(official\/)?watch\//.test(file)) {
     add('watch-browser-check.mjs');
+    add('lessons-browser-check.mjs');
     add('journeys-browser-check.mjs');
     return;
   }
@@ -348,6 +350,10 @@ function addFallbackChecksForFile(file, activeList, add) {
   }
   if (file.startsWith('src/official/') || file.startsWith('src/shared/brand/')) {
     for (const name of OFFICIAL_CHECKS) add(name);
+    return;
+  }
+  if (file === 'src/shared/lesson.ts') {
+    add('lessons-browser-check.mjs');
     return;
   }
   if (file.startsWith('src/shared/classroom/')) {
@@ -367,6 +373,7 @@ function addFallbackChecksForFile(file, activeList, add) {
     if (file.startsWith('src/shared/sharing/')) add('activity-sharing-browser-check.mjs');
     if (file.startsWith('src/shared/input/')) { add('notes-input-browser-check.mjs'); add('notes-hand-first-browser-check.mjs'); }
     if (file.startsWith('src/site/')) { add('resources-browser-check.mjs'); add('dual-app-browser-check.mjs'); }
+    if (file.startsWith('src/site/learn.')) add('lessons-browser-check.mjs');
     if (file.startsWith('src/ui/') || file.startsWith('src/practice/')) { add('browser-check.mjs'); add('tuner-control-browser-check.mjs'); add('tuner-gauge-browser-check.mjs'); add('tone-strip-browser-check.mjs'); add('tempo-browser-check.mjs'); }
     return;
   }

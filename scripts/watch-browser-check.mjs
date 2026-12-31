@@ -1,18 +1,17 @@
 /** The Watch player: every journey as a viewer sees it, and everything a viewer can do about it.
  * scripts/journeys-browser-check.mjs performs the same journeys in the ordinary apps. WATCH=sound,layouts runs some sections. */
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
-import { createServer, get } from 'node:http';
+import { mkdir } from 'node:fs/promises';
 import { misfits } from '../studio/commentary/fit.js';
 import { bannerOf, commentary, greet, welcome } from '../src/official/watch/booth/commentary.ts';
 import { areas, journeyById } from '../src/watch/catalog.ts';
 import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
 import { catalog, playlist } from './journeys/built-catalog.mjs';
+import { saved, watchHost } from './journeys/front.mjs';
 import { performJourney } from './journeys/runner.mjs';
 import { workers } from './journeys/workers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
-import { hostBuild, hostedFolder } from './test-host.mjs';
 import { reviewScreenshot } from './verification-screenshots.mjs';
 import { viewportProfiles } from './viewport-profiles.mjs';
 
@@ -21,21 +20,8 @@ const evidence = `dist/validation/watch-${engine}`;
 await mkdir(evidence, { recursive: true });
 const usual = { viewport: { width: 1366, height: 768 } };
 const profile = id => { const { viewport, hasTouch } = viewportProfiles.find(item => item.id === id); return { viewport, hasTouch }; };
-// The headers that Cloudflare sends with this page decide what its frames may do. The test host leaves headers out, and a
-// browser distrusts a page whose answer was rewritten on the way, so a server in front of the test host adds them.
-const headers = (await readFile(new URL('_headers', hostedFolder()), 'utf8')).split(/\n(?=\/)/)
-  .find(rule => rule.startsWith('/watch/*')).split('\n').slice(1).filter(Boolean).map(line => line.trim().split(/:\s*(.*)/s).slice(0, 2));
-const host = await hostBuild();
-const front = createServer((request, response) => {
-  const ask = get(new URL(request.url, host.url), { headers: request.headers }, answer => {
-    if (request.url.startsWith('/watch/')) for (const [name, value] of headers) response.setHeader(name, value);
-    response.writeHead(answer.statusCode, answer.headers);
-    answer.pipe(response);
-  });
-  ask.on('error', () => response.destroy());
-});
-await new Promise(done => front.listen(0, '127.0.0.1', done));
-const origin = `http://127.0.0.1:${front.address().port}`, home = origin + '/watch/';
+const front = await watchHost();
+const { origin } = front, home = origin + '/watch/';
 
 /** A viewer's page. It hears what the frames tell the player and notes which journey said it. */
 async function viewer(browser, options = usual, { expectErrors = false, anyOrder = false } = {}) {
@@ -86,21 +72,6 @@ const press = async (page, name) => { await stir(page); await page.getByRole('bu
 const skip = page => page.evaluate(() => { if (document.querySelector('#interlude')) document.querySelector('#next').click(); });
 const visit = async (page, search = '') => { await page.goto(home + search); await skip(page); };
 const wait = ms => new Promise(done => setTimeout(done, ms));
-/** What a viewer already has in this browser. */
-const saved = page => page.evaluate(async () => {
-  const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-  const databases = {};
-  for (const { name, version } of await indexedDB.databases()) {
-    const db = await request(indexedDB.open(name)), stores = {};
-    for (const store of db.objectStoreNames) {
-      const rows = db.transaction(store).objectStore(store);
-      stores[store] = await Promise.all([request(rows.getAllKeys()), request(rows.getAll())]);
-    }
-    databases[name] = { version, stores };
-    db.close();
-  }
-  return { databases, local: { ...localStorage }, session: { ...sessionStorage } };
-});
 /** Practice in the ordinary app first, then take a class seat, so there is something to disturb. */
 async function settledIn(page) {
   await page.goto(origin + '/notes/');
@@ -965,4 +936,4 @@ try {
   } })), () => ({ chromium, firefox })[engine].launch(), { size: 5 });
   console.log(slow.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([ms, name]) => `${name} ${(ms / 1000).toFixed(0)} s`).join(', '));
   console.log(`Watch passed in ${engine}: ${jobs.length} sections`);
-} finally { front.closeAllConnections(); front.close(); await host.close(); }
+} finally { await front.close(); }

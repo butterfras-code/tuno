@@ -72,6 +72,8 @@ Deploy the complete hosted output together, including the `fonts` directory and 
 | `https://tuno.cc/notes/` | tuNotes |
 | `https://tuno.cc/rhythm/` | Uno234 |
 | `https://tuno.cc/arcade/` | Play Time: six Arcade games |
+| `https://tuno.cc/learn/` | Down With Dogs: lessons and single demonstrations |
+| `https://tuno.cc/watch/` | [Watch](watch.md): the Grand Tour and one lesson at a time |
 | `https://tuno.cc/class/` | Start Class Mode (teacher) |
 | `https://tuno.cc/join/` | Join as student or projector |
 
