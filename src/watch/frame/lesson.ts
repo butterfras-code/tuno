@@ -91,6 +91,7 @@ export function teach(id: string) {
     });
     // After the app has taken the change itself.
     addEventListener('change', event => { if (event.target instanceof Element) guide.changed?.(event.target); look(); });
+    for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, () => say({ lesson: 'touched' }), true);
     for (const type of ['click', 'pointerup', 'keydown'] as const) addEventListener(type, () => queueMicrotask(look));
     addEventListener('resize', look);
     // A link would replace the app in here with a whole page. The ways out are beside the lesson.

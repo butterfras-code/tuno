@@ -1019,6 +1019,7 @@ const sections = {
         // Replay restarts without intro.
         await tunerStart(app).click();
         await says(page, tunePrompts.tune);
+        assert.equal(await tab.getAttribute('aria-expanded'), 'false', 'menu closes on frame interaction');
         await tab.click();
         await page.locator('#replay').click();
         await says(page, tunePrompts.start);

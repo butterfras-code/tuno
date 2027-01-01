@@ -129,11 +129,14 @@ html body :is(.metronome-play, .tempo-controls)[data-lesson-here] { border-radiu
 @media (max-width: 650px) { [data-lesson] #app #view-tuner .tuner-stage { height: clamp(210px, calc(100dvh - 148px), 480px) } }
 @media (min-width: 651px) and (max-height: 500px) { [data-lesson] #app #view-tuner .tuner-stage { height: clamp(136px, calc(100dvh - 122px), 260px) } }
 @media (max-width: 650px) and (max-height: 520px) {
-  [data-lesson] #app #view-metronome { min-height: 0; padding-block: 6px 8px }
-  [data-lesson] #app #view-metronome .metronome-body { min-height: 0; padding-block: 4px 10px }
-  [data-lesson] #app #view-metronome .metronome-body :is(.pulse-friend, .tempo-drag-hint) { height: clamp(132px, 31dvh, 176px) }
+  [data-lesson] #app.app { padding-top: 0 }
+  [data-lesson] #app #view-metronome { min-height: 0; padding-block: 4px 6px }
+  [data-lesson] #app #view-metronome .metronome-body { min-height: 0; padding-block: 2px 6px }
+  [data-lesson] #app #view-metronome .metronome-body :is(.pulse-friend, .tempo-drag-hint) { height: clamp(120px, 28dvh, 168px) }
   [data-lesson] #app #view-metronome .tempo-controls { height: auto }
-  [data-lesson] #app #view-metronome .tempo-input { font-size: 44px }
+  [data-lesson] #app #view-metronome .tempo-nudges .ui-control { min-height: 44px }
+  [data-lesson] #app #view-metronome .tempo-input { font-size: 38px; line-height: 1.05 }
+  [data-lesson] #app #view-metronome .metronome-play { margin-top: 6px }
 }
 /* The words right beside the menus stay readable, also with the keyboard on one of them. */
 html body .tug-subject[data-lesson-here] { border-radius: 14px; outline: 3px solid #1966cf !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px #fff, 0 0 0 7px #ffce55 !important; animation: none }
