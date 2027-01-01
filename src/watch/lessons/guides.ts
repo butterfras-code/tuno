@@ -143,7 +143,7 @@ function setYourBeat(): Guide {
       if (tempo !== lastTempo || !settledAt) { lastTempo = tempo; settledAt = now; lastBeat = beat; beats = 0; }
       else if (beat && beat !== lastBeat) { lastBeat = beat; beats++; }
       const elapsed = now - settledAt;
-      if ((beats >= 2 && elapsed >= 1200) || (beats >= 1 && elapsed >= 2200)) return 'done';
+      if ((beats >= 4 && elapsed >= 2800) || (beats >= 2 && elapsed >= 3800)) return 'done';
       return { step: 'beat', words: 'Hear or see the new speed.', show: [], poll: 120 };
     },
     finish() { window.dispatchEvent(new Event('class-pause')); },

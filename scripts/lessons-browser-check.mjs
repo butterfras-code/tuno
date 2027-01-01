@@ -167,27 +167,41 @@ const sections = {
     await page.locator('.lesson-card').first().waitFor();
     assert.equal(await page.locator('h1').textContent(), names.tutorials);
     assert.equal(await page.locator('.launcher-brand p').textContent(), names.tutorialsLine);
-    const cards = await page.locator('.lesson-card').evaluateAll(all => all.map(node => ({ id: node.id, kind: node.querySelector('.lesson-kind').textContent,
+    const cards = await page.locator('.lesson-card').evaluateAll(all => all.map(node => ({ id: node.id, entry: node.dataset.entry, kind: node.querySelector('.lesson-kind').textContent,
       title: node.querySelector('.lesson-title').textContent, about: node.querySelector('p').textContent })));
-    // The Tour and the first lesson share the first row. Below it is exactly what the Tour plays, in the Tour's own words.
-    const expected = [{ id: tour.id, kind: 'Watch', title: tour.title, about: tour.about.replace(officialNames.tuno, names.tuno) }, ...lessons.map(({ id, title, about }) => ({ id, kind: 'You do this one', title: title.replace(officialNames.tunotes, names.tunotes), about })),
-      ...playlist('tour').map(({ id, title, about }) => ({ id, kind: 'Watch', title: called(title), about }))];
+    // The Tour and a rotating hero lesson share the first row. Below it sit all lessons under Try it yourself, then the Tour's demonstrations.
+    const first = lessons[0];
+    const expected = [
+      { id: tour.id, entry: tour.id, kind: 'Watch', title: tour.title, about: tour.about.replace(officialNames.tuno, names.tuno) },
+      { id: 'try-it', entry: first.id, kind: 'You do this one', title: first.title.replace(officialNames.tunotes, names.tunotes), about: first.about },
+      ...lessons.map(({ id, title, about }) => ({ id, entry: id, kind: 'You do this one', title: title.replace(officialNames.tunotes, names.tunotes), about })),
+      ...playlist('tour').map(({ id, title, about }) => ({ id, entry: id, kind: 'Watch', title: called(title), about })),
+    ];
     // Community words two of them without the dogs, so there the order counts.
-    if (community) assert.deepEqual(cards.map(({ id, kind }) => [id, kind]), expected.map(({ id, kind }) => [id, kind]));
+    if (community) assert.deepEqual(cards.map(({ id, entry, kind }) => [id, entry, kind]), expected.map(({ id, entry, kind }) => [id, entry, kind]));
     else assert.deepEqual(cards, expected);
+    const ids = cards.map(card => card.id);
+    assert.equal(new Set(ids).size, ids.length, 'Card ids stay unique');
+    assert.deepEqual(await page.locator('.lesson-shelf.lessons .lesson-card').evaluateAll(all => all.map(node => node.id)), lessons.map(item => item.id));
     const row = await page.locator('.lesson-lead .lesson-card').evaluateAll(all => all.map(node => { const { top, width } = node.getBoundingClientRect(); return [top, width]; }));
     assert.equal(row.length, 2);
     assert.deepEqual(row[0], row[1], 'They split it evenly');
     const pictures = page.locator('.lesson-picture img');
     assert.equal(await pictures.count(), community ? 0 : cards.length);
     for (const [index, picture] of (await pictures.all()).entries()) {
-      const { id } = cards[index];
-      const cover = id + '.cover.webp';
-      const file = existsSync(new URL('../src/official/watch/thumbnails/' + cover, import.meta.url)) ? cover : id + '.webp';
+      const { entry } = cards[index];
+      const cover = entry + '.cover.webp';
+      const file = existsSync(new URL('../src/official/watch/thumbnails/' + cover, import.meta.url)) ? cover : entry + '.webp';
+      if (['start-practice', 'tune-one-note', 'set-your-beat'].includes(entry)) assert.equal(file, cover, entry + ' uses an episode cover');
       assert.equal(await picture.getAttribute('src'), '/watch/thumbnails/' + file);
       assert.equal(await picture.getAttribute('alt'), '');
       await picture.scrollIntoViewIfNeeded();
       await picture.evaluate(node => node.decode());
+    }
+    for (const nextId of ['tune-one-note', 'set-your-beat', 'start-practice']) {
+      await go(page, '/learn/');
+      await page.locator('#try-it').waitFor();
+      assert.equal(await page.locator('#try-it').getAttribute('data-entry'), nextId, 'Hero lesson rotates across visits');
     }
     const cutscenes = page.getByRole('switch', { name: 'Squirrel cutscenes' });
     if (community) {
@@ -550,7 +564,7 @@ const sections = {
     await page.locator('.practice-play .staff:visible').first().waitFor();
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await page.waitForTimeout(400);
-    await go(page, '/learn/');
+    await go(page, '/watch/notes/');
     const before = await saved(page);
     assert.ok(before.databases['tunotes-progress'].stores.meta[1].length, 'There is a saved setup');
     await begin(page);
@@ -566,7 +580,7 @@ const sections = {
     assert.match(await page.locator('#practice-counts').textContent(), /^0 correct \/ 0 attempts/, 'No answer came along');
     await answer(page, 'Note names');
     await page.waitForTimeout(500);
-    await go(page, '/learn/');
+    await go(page, '/watch/notes/');
     assert.deepEqual(await saved(page), before);
     await go(page, '/notes/');
     await page.locator('.tug-who').waitFor();

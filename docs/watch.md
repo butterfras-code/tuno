@@ -59,7 +59,7 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 
 **Down With Dogs** at `/learn/` is one page with two ways in: the last card of Play Time, and Teacher Resources on Home and at `/resources/`. `from=arcade`, `from=resources` or nothing (Home) in the address says where someone came from. It travels along through a lesson or a demonstration, so **Back to …** always leads to the same place, and the card they came from has the focus again. Any other value leads Home. [library.ts](../src/watch/library.ts) owns these addresses.
 
-**The first row** is split between the Grand Tour and the first lesson: sit back, or have a go. Any further lessons follow under **Try it yourself**. **Watch how it goes** has exactly what the Tour plays: the page asks `playlist('library')`, which is the Tour's `rotation`, and takes the titles, `about` lines and pictures from the catalog. A demonstration added to the rotation appears here by itself. Each card says **You do this one** or **Watch**.
+**The first row** splits between the Grand Tour and a rotating **Try it** lesson card that advances through available lessons across visits (`tuno:learn-lead`). Every available lesson also appears below under **Try it yourself**. **Watch how it goes** has exactly what the Tour plays: the page asks `playlist('library')`, which is the Tour's `rotation`, and takes the titles, `about` lines and pictures from the catalog. A demonstration added to the rotation appears here by itself. Each card says **You do this one** or **Watch**.
 
 **Back goes to where someone came from.** An app that a lesson, a demonstration or the Tour opened, with **Keep practicing** or **Your turn**, has a Back in its header that leads to that card in the library. A game opened that way goes back there and not to Play Time, and it still asks before a round is lost. The app recognizes this from the page that opened it (`document.referrer`), so nothing is added to its address, and going on inside tUno ends it. All of these Backs return to the page that is already in the tab's history ([go-back.ts](../src/shared/ui/go-back.ts)). A second copy would make the browser's own Back open the lesson again.
 
@@ -109,7 +109,7 @@ The lesson needs Chromatic Tug's sentence. In a build with [that switch](archite
 
 1. “Start the beat.” Opens the metronome in memory at 96 BPM without changing saved preferences.
 2. “Change the speed.” Any new speed counts (buttons, typing, dragging, tapping, or changing it before pressing Start).
-3. “Hear or see the new speed.” Runs the metronome inside the sealed frame with an in-process Web Audio beat scheduler ([metronome.ts](../src/audio/metronome.ts)), so the frame never fetches `metronome-worklet.js` or weakens its sandbox. The beat remains visible with sound off (tail/indicator and reduced-motion green edges).
+3. “Hear or see the new speed.” Runs the metronome inside the sealed frame with an in-process Web Audio beat scheduler ([metronome.ts](../src/audio/metronome.ts)), so the frame never fetches `metronome-worklet.js` or weakens its sandbox. Plays ~4 beats (~3 seconds) at the new speed before finishing, and remains visible with sound off (tail/indicator and reduced-motion green edges).
 
 **Keep practicing** opens `/tempo/?activity=...` at the chosen speed as a temporary setup link, leaving saved preferences alone.
 

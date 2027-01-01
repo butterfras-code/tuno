@@ -5,7 +5,7 @@ import { commentator, lessonCommentary, planBreak, problems, script, talking } f
 import { pausing, speech } from '../src/official/watch/booth/speech.ts';
 import { catalog, rotation } from '../src/watch/catalog.ts';
 import { lessonById, lessons } from '../src/watch/lessons/catalog.ts';
-import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, tour, tourAddress, tutorialReturn, wayBack } from '../src/watch/library.ts';
+import { demonstrationAddress, lessonAddress, libraryAddress, nextLeadLesson, readVisit, tour, tourAddress, tutorialReturn, wayBack } from '../src/watch/library.ts';
 import { modes, playlist, readAddress, writeAddress } from '../src/watch/program.ts';
 
 test('the library plays the demonstrations of the Tour, and lessons never play by themselves', () => {
@@ -116,4 +116,13 @@ test('an app goes back to the tutorial that opened it, and only to that', () => 
   for (const path of ['/watch/', '/watch/?journey=mutt-merge', '/watch/lesson/', '/learn/', '/arcade/', '/notes/?lesson=x']) assert.equal(from(path), undefined, path);
   assert.equal(tutorialReturn('', site), undefined);
   assert.equal(tutorialReturn('https://elsewhere.example/watch/lesson/?lesson=start-practice', site), undefined);
+});
+
+test('the hero lesson rotates cleanly across available lessons', () => {
+  assert.equal(nextLeadLesson([]), undefined);
+  assert.equal(nextLeadLesson(lessons, null)?.id, 'start-practice');
+  assert.equal(nextLeadLesson(lessons, 'start-practice')?.id, 'tune-one-note');
+  assert.equal(nextLeadLesson(lessons, 'tune-one-note')?.id, 'set-your-beat');
+  assert.equal(nextLeadLesson(lessons, 'set-your-beat')?.id, 'start-practice');
+  assert.equal(nextLeadLesson(lessons, 'removed-lesson')?.id, 'start-practice');
 });
