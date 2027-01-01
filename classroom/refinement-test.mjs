@@ -1,3 +1,4 @@
+import { reviewScreenshot } from '../scripts/verification-screenshots.mjs';
 import { classroomButton } from './teacher-test-actions.mjs';
 // Exercise the room through teacher, student and projector entry points on a local beta build.
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ const browser = await chromium.launch();
 const errors = [];
 let teacherPage;
 const button = (page, name) => page === teacherPage ? classroomButton(page, name) : page.getByRole('button', {name, exact:true});
-const shot = (page, name) => page.screenshot({path: new URL(name + '.png', output).pathname});
+const shot = (page, name) => reviewScreenshot(page, { path: new URL(name + '.png', output).pathname});
 const state = page => page.evaluate(() => window.roomView);
 async function page(instrument, touch = false) {
   const context = await browser.newContext({hasTouch:touch, viewport:{width:1366,height:768}});

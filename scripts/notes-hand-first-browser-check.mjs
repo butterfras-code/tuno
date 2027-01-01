@@ -84,7 +84,20 @@ scene('one at a time', 'tall', async h => { await taps(h, [100]); await h.says(/
 scene('one finger plays', 'tall', async h => {
   await taps(h, [300, 210, 120]); await h.phase('play'); await h.order('3 2 1');
   await h.hold('1'); await h.lands(1); await h.let('1'); await h.wait(500); await h.tap('One finger'); await h.wait(250);
-  for (const label of ['1', '2']) { await h.hold(label); await h.let(label); } await h.lands(2); await h.lands(3); // Open arrives without a press.
+  // The open note follows automatically. A busy browser may have completed
+  // both notes before the pointer-up reply reaches the test process.
+  await h.page.evaluate(() => {
+    window.completed = [];
+    const observer = new MutationObserver(() => {
+      const count = document.querySelectorAll('.warm-up-note.is-done').length;
+      if (count > 1 && count !== window.completed.at(-1)) window.completed.push(count);
+      if (count >= 3) observer.disconnect();
+    });
+    observer.observe(document.querySelector('.warm-up'), { subtree: true, childList: true, attributeFilter: ['class'] });
+  });
+  for (const label of ['1', '2']) { await h.hold(label); await h.let(label); }
+  await h.lands(3);
+  assert.deepEqual(await h.page.evaluate(() => window.completed), [2, 3], 'One finger plays the second note, then open follows');
   for (const label of ['1', '3']) { await h.hold(label); await h.let(label); } await h.lands(4);
 });
 

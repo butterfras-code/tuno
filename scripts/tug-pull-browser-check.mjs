@@ -18,6 +18,7 @@ async function pulls(browser, start, touch, mode, share) {
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror', error => problems.push(error.message));
+  await page.clock.install();
   await page.goto(host.origin + '/notes/');
   await notesMode(page, mode);
   const tug = page.locator('.tug-inline:visible'), field = name => tug.getByLabel(name, { exact: true });
@@ -54,8 +55,13 @@ async function pulls(browser, start, touch, mode, share) {
     const during = await seen(), said = await page.evaluate(() => window.watchRope.message);
     await page.mouse.up();
     const where = `${size.width}x${size.height}${touch ? ' touch' : ''}, ${mode}, ${start}`;
+    if (!await page.evaluate(() => !!document.querySelector('[data-pulling]'))) problems.push(where + ': pull did not start');
     if (during.length > 1) problems.push(`${where}: the rope moved during the pull, ${during.join(' to ')}`);
+    // The pull itself is real. Jump only the idle grace after release, keeping
+    // a real-time release in every mode as well as the interrupted touch cases.
+    if (size.height !== heights[0] || size.width > widths[2]) await page.clock.fastForward(750);
     await page.waitForFunction(() => !document.querySelector('[data-pulling]'));
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => done())));
     // A message may take its line once the pull is over. Nothing else may.
     if (!said) { const after = await seen(); if (after.length > during.length) problems.push(`${where}: the rope moved after the pull, ${after.join(' to ')}`); }
     if (start === 'message') messages += said;

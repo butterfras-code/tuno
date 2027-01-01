@@ -1794,6 +1794,35 @@ test('a quick check passes a longer job on the hub, one at a time, once no other
   await waitFor(() => job('smart').status === 'passed');
 });
 
+test('the class test with old and new pages shares the computer with nothing', async t => {
+  const gates = new Map(), live = 'f'.repeat(40), dev = 'a'.repeat(40);
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null,
+    desk: { sites: async () => ({ onLive: live, onBeta: dev }), branches: async () => ({ dev, main: live, forward: true, changes: [] }) },
+    runner: job => new Promise(resolve => { gates.set(job.branch, () => resolve({ status: 'passed', sha: job.sha })); }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const settle = () => new Promise(resolve => setTimeout(resolve, 60));
+
+  await daemon.enqueueJob({ kind: 'full', branch: 'long', sha: '1'.repeat(40) });
+  await waitFor(() => gates.has('long'));
+  await daemon.enqueueJob({ kind: 'quick', branch: 'one', sha: '2'.repeat(40) });
+  await waitFor(() => gates.has('one'));
+  await daemon.enqueueJob({ kind: 'releases', branch: 'dev', sha: dev });
+  gates.get('long')();
+  await settle();
+  assert.equal(gates.has('dev'), false, 'it waits for the quick check that is still running');
+  gates.get('one')();
+  await waitFor(() => gates.has('dev'));
+  await daemon.enqueueJob({ kind: 'quick', branch: 'two', sha: '3'.repeat(40) });
+  await settle();
+  assert.equal(gates.has('two'), false, 'a quick check waits for it to end');
+  gates.get('dev')();
+  await waitFor(() => gates.has('two'));
+  gates.get('two')();
+});
+
 test('a commit that is not on GitHub reaches another computer through the hub', async t => {
   const folder = makeTempDir(t), at = name => join(folder, name);
   const git = async (cwd, ...args) => (await execFileAsync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd })).stdout.trim();

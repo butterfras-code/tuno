@@ -1,4 +1,4 @@
-import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
+import { captureFailure, reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -24,7 +24,11 @@ try {
     await page.goto(`${url}?fixture=half`);
     await page.evaluate(() => document.fonts.ready);
     await page.addScriptTag({ content: source });
-    report.checks.push(await page.evaluate(() => countingPlanScenarios()));
+    // Repeat entry, grading and counting rules on a phone and a laptop.
+    // All widths still exercise real keyboard and pointer input, cross-bar
+    // ties, parentheses, duration lines, dense notation and navigation.
+    const checkRules = width === 390 || width === 1366;
+    report.checks.push(await page.evaluate(checkRules => countingPlanScenarios(window, { checkRules }), checkRules));
     await page.locator('[data-count-id]').first().focus();
     await page.keyboard.press('1'); await page.keyboard.press('c');
     assert.equal(await page.locator('[data-count-id]').first().textContent(), '1');
@@ -84,8 +88,18 @@ try {
     return countingLinkScenarios(load, localStorage, window.checkFallbackWidths);
   }));
   await page.evaluate(() => document.querySelector('#link-test').remove());
-  // In-place counting saves, preview behavior, and settings layouts at shared profiles.
-  for (const profile of viewportProfiles) {
+  // Save, cancel, reload and keyboard handling are the same settings flow.
+  // Perform it on a phone and a Chromebook. Measure each open state at all sizes.
+  for (const profile of viewportProfiles.filter(p => ['phone', 'chromebook'].includes(p.id))) {
+    const eachSize = async inspect => {
+      for (const size of viewportProfiles) {
+        if (size.hasTouch !== profile.hasTouch) continue;
+        await page.setViewportSize(size.viewport);
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await inspect(size);
+      }
+      await page.setViewportSize(profile.viewport);
+    };
     await page.setViewportSize(profile.viewport);
     await page.evaluate(() => localStorage.removeItem('tuno.rhythm-walk.preferences.v1'));
     await page.goto(`${url}?fixture=half`);
@@ -118,15 +132,22 @@ try {
     assert.deepEqual(await page.locator('.counting-settings-group').evaluateAll(groups => groups.map(group => [...group.children].filter(child => child.tagName === 'LEGEND' || child.tagName === 'FIELDSET').map(child => child.tagName === 'LEGEND' ? child.textContent : child.querySelector('legend').textContent))), [['Counting', 'Syllables', 'Rests'], ['Subdivision', 'Long Notes', 'Connecting line', 'Dotted Notes']]);
     assert.equal(await page.locator('.counting-save').getByRole('button', {name:'Cancel',exact:true}).count(), 1);
     assert.equal(await page.getByRole('link', {name:'Back to Uno234',exact:true}).count(), 0);
-    assert.equal(await page.locator('.settings-live, .counting-preview-scroll, .counting-settings-group, .counting-save').evaluateAll(nodes => nodes.every(node => ['Top','Right','Bottom','Left'].every(side => getComputedStyle(node)[`border${side}Width`] === '0px'))), true, 'Preview, setting groups and action row have no borders');
-    assert.equal(await page.locator('.counting-save').evaluate(row => row.getBoundingClientRect().top >= document.querySelector('.settings-live-controls').getBoundingClientRect().bottom), true, 'Save actions sit below selectors without covering them');
-    assert.equal(await saved.isDisabled(), true);
-    assert.equal(await page.locator('#settings-view select').count(), 0, 'Counting choices use notation radios');
-    assert.equal(await page.locator('.counting-preview-scroll').evaluate(region => region.scrollWidth <= region.clientWidth + 1 && [...region.querySelectorAll('svg')].every(svg => { const r = svg.getBoundingClientRect(), box = region.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1; })), true, 'Worked measures scale to fit without scrolling');
-    assert.equal(await page.locator('.counting-preview-scroll').getAttribute('tabindex'), null, 'The fitted preview needs no scroll keyboard stop');
-    if (profile.id === 'phone') assert.equal(await page.locator('#settings-view-dialog').evaluate(d => d.scrollHeight <= d.clientHeight), true, 'The standard phone fits the complete Settings page without vertical scrolling');
-    if (['classroom','chromebook','phone','fold8-cover','phone-small'].includes(profile.id)) assert.equal(await page.locator('.counting-save').evaluate(row => row.getBoundingClientRect().bottom <= innerHeight), true, 'All settings and actions fit the primary and short mobile screens');
-    assert.equal(await page.locator('.counting-preview-notation').evaluateAll(examples => examples.length >= 1 && examples.length <= 2 && examples.every(svg => { const box = svg.viewBox.baseVal; return svg.querySelector('[data-example-count]') && [...svg.querySelectorAll('text')].every(text => { const r = text.getBBox(); return r.x >= box.x && r.x + r.width <= box.x + box.width && r.y >= box.y && r.y + r.height <= box.y + box.height; }); })), true, 'Compact preview keeps larger shared glyphs and count labels within each measure');
+    await eachSize(async profile => {
+      assert.equal(await page.locator('.settings-live, .counting-preview-scroll, .counting-settings-group, .counting-save').evaluateAll(nodes => nodes.every(node => ['Top','Right','Bottom','Left'].every(side => getComputedStyle(node)[`border${side}Width`] === '0px'))), true, 'Preview, setting groups and action row have no borders');
+      assert.equal(await page.locator('.counting-save').evaluate(row => row.getBoundingClientRect().top >= document.querySelector('.settings-live-controls').getBoundingClientRect().bottom), true, 'Save actions sit below selectors without covering them');
+      assert.equal(await saved.isDisabled(), true);
+      assert.equal(await page.locator('#settings-view select').count(), 0, 'Counting choices use notation radios');
+      assert.equal(await page.locator('.counting-preview-scroll').evaluate(region => region.scrollWidth <= region.clientWidth + 1 && [...region.querySelectorAll('svg')].every(svg => { const r = svg.getBoundingClientRect(), box = region.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1; })), true, 'Worked measures scale to fit without scrolling');
+      assert.equal(await page.locator('.counting-preview-scroll').getAttribute('tabindex'), null, 'The fitted preview needs no scroll keyboard stop');
+      if (profile.id === 'phone') assert.equal(await page.locator('#settings-view-dialog').evaluate(d => d.scrollHeight <= d.clientHeight), true, 'The standard phone fits the complete Settings page without vertical scrolling');
+      if (['classroom','chromebook','phone','fold8-cover','phone-small'].includes(profile.id)) assert.equal(await page.locator('.counting-save').evaluate(row => row.getBoundingClientRect().bottom <= innerHeight), true, 'All settings and actions fit the primary and short mobile screens');
+      assert.equal(await page.locator('.counting-preview-notation').evaluateAll(examples => examples.length >= 1 && examples.length <= 2 && examples.every(svg => { const box = svg.viewBox.baseVal; return svg.querySelector('[data-example-count]') && [...svg.querySelectorAll('text')].every(text => { const r = text.getBBox(); return r.x >= box.x && r.x + r.width <= box.x + box.width && r.y >= box.y && r.y + r.height <= box.y + box.height; }); })), true, 'Compact preview keeps larger shared glyphs and count labels within each measure');
+      // Check that the choices and Save can actually be reached at this size.
+      await page.locator('[data-connection-style="above"]').check();
+      await saved.click({ trial: true });
+      await page.locator('[data-connection-style="beside"]').check();
+      assert.equal(await saved.isDisabled(), true, profile.id);
+    });
     const previewMusic = () => page.locator('.counting-preview g[data-event]').evaluateAll(nodes => nodes.map(n => n.outerHTML));
     const music = await previewMusic();
     await page.locator('[data-connection-style="above"]').check();
@@ -189,12 +210,16 @@ try {
     assert.equal(await counts.nth(0).textContent(), '1');
     assert.equal(await counts.nth(1).textContent(), '·', 'Changed vocabulary clears incompatible tokens');
     assert.deepEqual(await previewMusic(), music, 'Exercise and counting changes never regenerate the preview');
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await reviewScreenshot(page, { path: `${output}/settings-${profile.id}.png`, fullPage: true });
-    await page.locator('.position-pill-options').first().scrollIntoViewIfNeeded();
-    await reviewScreenshot(page, { path: `${output}/settings-choices-${profile.id}.png` });
-    await countStyle.scrollIntoViewIfNeeded();
-    await reviewScreenshot(page, { path: `${output}/settings-counting-style-${profile.id}.png` });
+    await eachSize(async profile => {
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await reviewScreenshot(page, { path: `${output}/settings-${profile.id}.png`, fullPage: true });
+    });
+    if (savesPictures()) await eachSize(async profile => {
+      await page.locator('.position-pill-options').first().scrollIntoViewIfNeeded();
+      await reviewScreenshot(page, { path: `${output}/settings-choices-${profile.id}.png` });
+      await countStyle.scrollIntoViewIfNeeded();
+      await reviewScreenshot(page, { path: `${output}/settings-counting-style-${profile.id}.png` });
+    });
     assert.equal(await page.locator('[data-counting-preference="offbeat"]').count(), 0, 'One counting selector replaces separate vocabulary and offbeat controls');
     await page.locator('[data-counting-style="&"]').check();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1')).counting.vocabulary), 'syllables', 'Unsaved choices never overwrite saved defaults');
@@ -225,8 +250,10 @@ try {
       await page.locator('[data-rest-style="parentheses"]').focus(); await page.keyboard.press('ArrowRight');
       assert.equal(await page.locator('[data-rest-style="slashes"]').isChecked(), true, 'Rest segments support native radio keyboard navigation');
     }
-    await restGroup.scrollIntoViewIfNeeded();
-    await reviewScreenshot(page, { path: `${output}/settings-rests-${profile.id}.png` });
+    if (savesPictures()) await eachSize(async profile => {
+      await restGroup.scrollIntoViewIfNeeded();
+      await reviewScreenshot(page, { path: `${output}/settings-rests-${profile.id}.png` });
+    });
     await page.goto(`${url}?fixture=dotted-quarter#settings`);
     const dottedGroup = page.locator('.dotted-subdivision-field');
     assert.equal(await dottedGroup.locator('input[type="checkbox"]').count(), 0);
@@ -242,8 +269,10 @@ try {
     assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'), dottedIdentity);
     await page.locator('[data-counting-preference="dotted"][value="false"]').check(); await saveAndReopen();
     assert.equal(await counts.count(), unsubdivided);
-    await dottedGroup.scrollIntoViewIfNeeded();
-    await reviewScreenshot(page, { path: `${output}/settings-dotted-${profile.id}.png` });
+    if (savesPictures()) await eachSize(async profile => {
+      await dottedGroup.scrollIntoViewIfNeeded();
+      await reviewScreenshot(page, { path: `${output}/settings-dotted-${profile.id}.png` });
+    });
     for (const [kind, expectedFields] of [['subdivision', {none:{longNotes:false},above:{longNotes:true,internalAppearance:'raised'},below:{longNotes:true,internalAppearance:'lowered'},beside:{longNotes:true,internalAppearance:'unchanged'}}],['connection',{none:{showDurationLine:false},above:{showDurationLine:true,linePlacement:'above'},below:{showDurationLine:true,linePlacement:'below'},beside:{showDurationLine:true,linePlacement:'beside'}}]]) {
       const labels=await page.locator(`.${kind}-position-options .position-choice-content > span`).allTextContents();
       assert.deepEqual(labels,['None','Above','Below','Beside']);
@@ -254,16 +283,20 @@ try {
         for(const [key,value] of Object.entries(fields)) assert.equal(preferences[key],value,`${kind} ${position}: ${key}`);
       }
     }
-    await page.locator('.subdivision-position-field').scrollIntoViewIfNeeded();
-    await reviewScreenshot(page, {path:`${output}/settings-long-notes-${profile.id}.png`});
+    if (savesPictures()) await eachSize(async profile => {
+      await page.locator('.subdivision-position-field').scrollIntoViewIfNeeded();
+      await reviewScreenshot(page, {path:`${output}/settings-long-notes-${profile.id}.png`});
+    });
     await page.getByRole('button',{name:'Share settings',exact:true}).click();
     const settingsDialog=page.getByRole('dialog',{name:'Share settings',exact:true});
     await page.waitForFunction(()=>document.querySelector('#settings-view-dialog .activity-share-url')?.value);
     const settingsUrl=new URL(await settingsDialog.locator('textarea').inputValue());
     assert.equal(settingsUrl.searchParams.get('counting'), '1');
     assert.equal(settingsUrl.searchParams.has('activity'),false);
-    assert.equal(await settingsDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'Settings sharing dialog fits');
-    await reviewScreenshot(page, {path:`${output}/settings-sharing-${profile.id}.png`});
+    await eachSize(async profile => {
+      assert.equal(await settingsDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'Settings sharing dialog fits');
+      await reviewScreenshot(page, {path:`${output}/settings-sharing-${profile.id}.png`});
+    });
     await settingsDialog.getByRole('button',{name:'Close',exact:true}).click();
     report.checks.push({profile: profile.id, savedCounting: true});
   }

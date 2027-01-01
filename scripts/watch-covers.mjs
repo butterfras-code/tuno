@@ -58,6 +58,19 @@ const covers = {
     layer(carl('down'), 317, 140, 452, -12),
     crop('start-practice', [29, 58, 268, 66], 197, 227, 258, -4),
   ],
+  'tune-one-note': [
+    'linear-gradient(130deg,#ffe074,#bfe7a8)',
+    layer(steph('cheer', { speaker: 'steph', mouth: .7 }), 66, 152, 405, 7),
+    layer(carl('hopeful'), 334, 148, 412, -10),
+    crop('tune-one-note', [10, 6, 134, 42], 200, 112, 146, 3),
+    crop('tune-one-note', [120, 64, 274, 102], 200, 232, 240, -3),
+  ],
+  'set-your-beat': [
+    'linear-gradient(135deg,#ffd670,#c8ecd9)',
+    layer(steph('cheer', { speaker: 'steph', mouth: .75 }), 82, 175, 420, 7),
+    layer(carl('dry', { expression: reactions.exasperated }), 318, 175, 430, -11),
+    crop('set-your-beat', [12, 6, 118, 204], 200, 178, 108, -5),
+  ],
   'bugle-call': [
     'linear-gradient(145deg,#ffe8a2,#e7edb3)',
     crop('bugle-call', [157, 77, 134, 79], 220, 117, 191, 0),
@@ -114,10 +127,15 @@ const covers = {
   ],
 };
 
+const only = process.argv.slice(2);
+const targets = Object.entries(covers).filter(([id]) => !only.length || only.includes(id));
+if (only.length && targets.length !== only.length) {
+  throw Error(`Unknown cover id: ${only.filter(id => !Object.hasOwn(covers, id)).join(', ')}`);
+}
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 400, height: 350 }, deviceScaleFactor: 2 });
-  for (const [id, layers] of Object.entries(covers)) {
+  for (const [id, layers] of targets) {
     await page.evaluate(async layers => {
       document.body.replaceChildren();
       document.body.style.background = 'none';

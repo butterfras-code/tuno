@@ -51,6 +51,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), profile.id + ' ' + screen);
     await reviewScreenshot(page, {path: out + '/' + profile.id + '-' + screen + '.png'});
   };
+  await holdClock(page);
   for (const profile of viewportProfiles) {
     await page.setViewportSize(profile.viewport);
     await capture(profile, 'setup');
@@ -71,15 +72,19 @@ try {
     });
     await page.keyboard.press(letter);
     await capture(profile, 'watch');
-    await page.clock.runFor(1550);
+    await reachDeadline(page, 1550);
     assert.equal(await board.getAttribute('data-phase'), 'response');
     assert.equal(await page.locator('.memory-staff .notehead').count(), 0);
     await capture(profile, 'response');
     await page.keyboard.press(letter);
     await page.clock.runFor(100);
     assert.equal(await board.getAttribute('data-phase'), 'complete');
-    await page.clock.runFor(3550);
-    assert.equal(await board.getAttribute('data-phase'), 'response');
+    // A late frame must never swallow a cue. Cross each boundary in turn,
+    // keeping the same total time. The six-round performance below runs every frame.
+    for (const [ms, phase] of [[950, 'watch'], [900, 'gap'], [350, 'watch'], [1350, 'response']]) {
+      await reachDeadline(page, ms);
+      assert.equal(await board.getAttribute('data-phase'), phase, profile.id);
+    }
     await page.keyboard.press(letter);
     await page.clock.runFor(100);
     assert.match(await page.locator('.memory-feedback').textContent(), /1 \/ 2/);
@@ -97,6 +102,7 @@ try {
     await reachDeadline(page, 6000);
     assert.ok(await page.locator('.memory-setup').isVisible());
   }
+  await page.clock.resume();
   // Six rounds in a fresh profile. Draw ABDFGG and roll across the controls
   // without releasing earlier keys or lifting earlier fingers.
   const burst = await browser.newPage({ hasTouch: true });

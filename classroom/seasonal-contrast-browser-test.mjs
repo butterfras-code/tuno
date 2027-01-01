@@ -1,5 +1,6 @@
 // The visible words on the class pages, measured against the pixels actually painted behind it.
 // Official build and local Wrangler. Christmas Blanket by default; TUNO_THEMES=sunny,under,... for others.
+import { reviewScreenshot } from '../scripts/verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, firefox } from '../scripts/test-browsers.mjs';
@@ -42,7 +43,7 @@ async function inspect(page, name) {
     for (const { id: size, viewport } of primaryViewports) {
       await page.setViewportSize(viewport);
       await page.waitForTimeout(250);
-      await page.screenshot({ path: new URL(`${theme}-${name}-${size}.png`, output).pathname });
+      await reviewScreenshot(page, { path: new URL(`${theme}-${name}-${size}.png`, output).pathname });
       const { checked, low } = await lowContrastText(page);
       assert.ok(checked, `${name} ${size}: no text measured`);
       screens++;

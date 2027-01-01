@@ -1,6 +1,7 @@
 // Practice through a whole Hot Dog round, including after a student's last miss. Build first and run Wrangler.
 // node classroom/continued-practice-browser-test.mjs [turns] [recovery] [sole] [out] [ending] [methods] [inputs] [hands] [handoff] [held] [lessons] [traffic]
 // `traffic` starts its own metered server. The others use CLASSROOM_URL. No arguments run every part.
+import { reviewScreenshot } from '../scripts/verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -145,14 +146,14 @@ async function turns(port) {
     await p.waitForFunction(() => /^Play your notes/.test(document.querySelector('.ts-foot span').textContent), undefined, { polling: 30, timeout: 25000 });
     const start = (await relayOf(p)).self.points;
     assert.equal(await practising(p), 0);
-    await p.screenshot({ path: output + '/invitation.png' });
+    await reviewScreenshot(p, { path: output + '/invitation.png' });
     await btn(p, 'Practice').click();
     await mode(p, 'practice');
     // Space must not press the button that was just used.
     assert.equal(await p.evaluate(() => document.activeElement.tagName), 'H1');
     await p.keyboard.press(' ');
     assert.equal(await practising(p), 1);
-    await p.screenshot({ path: output + '/practice-waiting.png' });
+    await reviewScreenshot(p, { path: output + '/practice-waiting.png' });
 
     // Two whole laps: practice, cue, turn, result, practice again.
     for (let i = 1; i <= 2; i++) {
@@ -270,7 +271,7 @@ async function sole(port) {
     await p.locator('.ts-feature').getByText('Your turn could come at any moment').waitFor();
     assert.equal(await feedback(p).then((x) => /Correct|Get ready/.test(x)), true);
     assert.equal(await btn(p, 'Practice').isVisible(), false);
-    await p.screenshot({ path: output + '/any-moment.png' });
+    await reviewScreenshot(p, { path: output + '/any-moment.png' });
     await p.waitForFunction(() => window.openAtOnce !== undefined, undefined, { polling: 30, timeout: 6000 });
     const { trail, openAtOnce } = await p.evaluate(() => ({ trail, openAtOnce }));
     assert.ok(trail.some((x) => x[1] === 'earned'));
@@ -322,8 +323,8 @@ async function out(port) {
     assert.deepEqual(await Promise.all(pages.map(practising)), [1, 0, 0]);
     await heading(off, 'Sidelines');
     assert.equal(await feedback(off), 'Cheer with your buddy');
-    await unset.screenshot({ path: output + '/out-invitation.png' });
-    await on.screenshot({ path: output + '/out-practice.png' });
+    await reviewScreenshot(unset, { path: output + '/out-invitation.png' });
+    await reviewScreenshot(on, { path: output + '/out-practice.png' });
     for (const p of pages) assert.equal(await btn(p, 'Go team!').isVisible(), true);
 
     // Practice, cheer and team news live together. No cue ever interrupts, because no turn is coming.
@@ -399,7 +400,7 @@ async function ending(port) {
     for (const k of 'abcdefg') await p.keyboard.press(k);
     assert.equal(await practising(p), 0);
     assert.deepEqual((await commands(p)).filter((x) => /^relay/.test(x)), []);
-    await p.screenshot({ path: output + '/closed.png' });
+    await reviewScreenshot(p, { path: output + '/closed.png' });
     console.log('PASS ending: the finish, a replaced activity and a closed class');
   } finally { await c.close(); await p.context().close(); }
 }
@@ -468,7 +469,7 @@ async function methods(port) {
       if (id === 'trumpet') for (const [width, height] of [[390, 844], [320, 568]]) {
         await p.setViewportSize({ width, height });
         await p.waitForTimeout(150);
-        await p.screenshot({ path: `${output}/doghouse-names-${kind}-${width}x${height}.png` });
+        await reviewScreenshot(p, { path: `${output}/doghouse-names-${kind}-${width}x${height}.png` });
         await namesOnly(p, `${id} Doghouse at ${width}`);
       }
       await comeBack(p, play);
@@ -512,7 +513,7 @@ async function wholeNames(p, screen) {
         return b.left < panel.left - 2 || b.right > panel.right + 2 || b.top < panel.top - 2 || b.bottom > panel.bottom + 2 ? [n.textContent] : [];
       })];
     });
-    await p.screenshot({ path: `${output}/names-${screen}-${width}x${height}.png` });
+    await reviewScreenshot(p, { path: `${output}/names-${screen}-${width}x${height}.png` });
     assert.deepEqual(cut, [17, []], `${screen} names at ${width}×${height}`);
   }
 }
@@ -578,7 +579,7 @@ async function inputRound(port, chosen) {
             wide: document.documentElement.scrollWidth - innerWidth,
           };
         });
-        await p.screenshot({ path: `${output}/${id}-${size}.png` });
+        await reviewScreenshot(p, { path: `${output}/${id}-${size}.png` });
         const at = id + ' at ' + size + ' ' + JSON.stringify(layout);
         assert.deepEqual(layout.foot.map((x) => x[0]), ['Stop practicing', 'Go team!'], at);
         assert.ok(layout.foot.every((x) => x[1] && x[2] >= 47), at);
@@ -746,7 +747,7 @@ async function lessons(port) {
     await says(taught(note) + ' +1 point');
     const lines = await p.evaluate(() => lines);
     assert.ok(lines.filter(([text]) => /sounds like/.test(text)).every(([text, status]) => status === 'waiting' && text === taught(note) + ' +1 point'), JSON.stringify(lines));
-    await p.screenshot({ path: output + '/lesson-turn.png' });
+    await reviewScreenshot(p, { path: output + '/lesson-turn.png' });
     await mode(p, 'practice', { timeout: 12000 });
     assert.equal(await feedback(p), 'Just for you');
     await inPractice(false);
@@ -773,7 +774,7 @@ async function lessons(port) {
     assert.equal((await relayOf(p)).self.feedback, plain, 'the class last said exactly what practice is about to say');
     await inPractice(false);
     assert.equal(await feedback(p), plain, 'the last Doghouse lesson appeared under a practice note');
-    await p.screenshot({ path: output + '/lesson-practice.png' });
+    await reviewScreenshot(p, { path: output + '/lesson-practice.png' });
     await inPractice(true);
     await inPractice(false);
     console.log('PASS lessons: practice, a turn and the Doghouse each taught only their own note, after the result');
