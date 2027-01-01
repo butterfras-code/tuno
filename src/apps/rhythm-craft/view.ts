@@ -526,7 +526,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
   const classReceipt = el('p', 'rc-class-receipt');
   classReceipt.setAttribute('role', 'status');
   classReceipt.hidden = true;
-  foremanCopy.append(foremanName, foremanStatus, classReceipt);
+  const draftWarning = el('p', 'rc-class-receipt rc-draft-warning');
+  draftWarning.setAttribute('role', 'status');
+  foremanCopy.append(foremanName, foremanStatus, classReceipt, draftWarning);
   foremanWrap.append(buddyHost, foremanCopy);
 
   let lastBuddyRenderKey = '';
@@ -1233,12 +1235,18 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
         ...(pendingResult ? { pendingResult } : {}),
       };
       sessionStorage.setItem(craftStorageKey, JSON.stringify(draft));
-    } catch { /* Solo / memory fallback when storage is unavailable. */ }
+      if (draftWarning.textContent) draftWarning.textContent = '';
+    } catch {
+      if (!draftWarning.textContent) draftWarning.textContent = 'Draft not saved. Refreshing may lose your work.';
+    }
   }
 
   function clearRoundDraft() {
     if (!craftStorageKey) return;
-    try { sessionStorage.removeItem(craftStorageKey); } catch { /* Ignore storage errors. */ }
+    draftWarning.textContent = '';
+    try { sessionStorage.removeItem(craftStorageKey); } catch {
+      // The round has ended. readCraftDraft rejects this draft on the next round.
+    }
   }
 
   function computeActiveMs(): number {
@@ -1260,7 +1268,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     const serverRes = state?.response as RhythmCraftResult | undefined;
     if (pendingResult) {
       if (!room?.connected) {
-        classReceipt.textContent = 'Draft saved locally. Reconnecting to submit score…';
+        classReceipt.textContent = 'Reconnecting to submit score…';
       } else if (state?.classMode?.paused) {
         classReceipt.textContent = 'Paused for Eyes up. Your score will submit when class resumes.';
       } else {
@@ -1275,7 +1283,7 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
         : `Score submitted · ${pctScore}% (${serverRes.correct}/${serverRes.total}) — keep refining or wait for the next round.`;
       return;
     }
-    classReceipt.textContent = 'Round open · Build the rhythm and press Submit to send your score.';
+    classReceipt.textContent = draftWarning.textContent ? '' : 'Round open · Build the rhythm and press Submit to send your score.';
   }
 
   function flushPendingResult() {
