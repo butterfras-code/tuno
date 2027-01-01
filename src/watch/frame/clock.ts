@@ -1,3 +1,5 @@
+import type { Speakers } from './sound.ts';
+
 /** Time that can stop, and run faster or slower. It covers the app's timers, animation, transitions and performance clock.
  * Install it before the app loads. */
 export function stoppableClock() {
@@ -10,13 +12,16 @@ export function stoppableClock() {
   let from = { real: real.now(), shown: real.now() }, rate = 1, stopped = false, hurried = false;
   const epoch = real.date() - from.shown;
   let last = 0, queued = false, pacing = false, held: Animation[] = [];
-  const at = (time: number) => stopped ? from.shown : from.shown + (time - from.real) * rate;
+  const at = (time: number) => stopped ? from.shown : from.shown + Math.max(0, time - from.real) * rate;
   const now = () => at(real.now());
   const mark = () => { const time = real.now(); from = { real: time, shown: at(time) }; };
 
   interface Timer { run: () => void; due: number; every?: number; handle?: number }
   const timers = new Map<number, Timer>(), frames = new Map<number, FrameRequestCallback>();
-  const arm = (id: number, timer: Timer) => { timer.handle = real.setTimeout(() => fire(id, timer), Math.max(0, (timer.due - now()) / rate)); };
+  const arm = (id: number, timer: Timer) => {
+    timer.handle = real.setTimeout(() => fire(id, timer), Math.max(0, from.real - real.now()) + Math.max(0, (timer.due - now()) / rate));
+  };
+  const rearm = () => { for (const [id, timer] of timers) { real.clearTimeout(timer.handle); arm(id, timer); } };
   function fire(id: number, timer: Timer) {
     if (timer.every === undefined) timers.delete(id);
     else { timer.due = Math.max(now(), timer.due + timer.every); arm(id, timer); }
@@ -66,7 +71,7 @@ export function stoppableClock() {
       if (value === rate) return;
       mark();
       rate = value;
-      if (!stopped) for (const [id, timer] of timers) { real.clearTimeout(timer.handle); arm(id, timer); }
+      if (!stopped) rearm();
       if (!pacing) pace();
     },
     stop() {
@@ -79,16 +84,74 @@ export function stoppableClock() {
       held = document.getAnimations().filter(item => !(item instanceof CSSAnimation) && item.playState === 'running');
       for (const item of held) item.pause();
     },
+    now,
+    /** Skips `ms` of shown time. Below zero, time stands still until that much has passed. Time never goes back. */
+    skip(ms: number) {
+      mark();
+      if (ms > 0) from.shown += ms; else from.real -= ms / rate;
+      if (!stopped) rearm();
+    },
     go() {
       if (!stopped) return;
-      from.real = real.now();
+      from = { real: real.now(), shown: from.shown };
       stopped = false;
       document.documentElement.classList.remove('watch-held');
       for (const item of held) item.play();
       held = [];
-      for (const [id, timer] of timers) arm(id, timer);
+      rearm();
       ask();
     },
   };
 }
 export type StoppableClock = ReturnType<typeof stoppableClock>;
+
+/** Stops the picture and its sound, and lets them go on together. Sound takes a moment to stop and to start, and its
+ * clock runs on meanwhile, so every pause would put taps further behind the beat. Each audio clock has a usual distance
+ * to the picture. After a pause the picture takes that distance again, so that small errors cannot add up. */
+export function pausing(clock: Pick<StoppableClock, 'stop' | 'go' | 'now' | 'skip'>, output?: Pick<Speakers, 'stop' | 'go' | 'clocks'>) {
+  let turn = 0;
+  const usual = new Map<object, number>();
+  const gaps = () => (output?.clocks() ?? []).map(({ owner, now }) => ({ owner, gap: now - clock.now() }));
+  /** How far the sound is further ahead than usual. */
+  const slip = (found = gaps()) => found.reduce<number | undefined>((most, { owner, gap }) => {
+    const wanted = usual.get(owner);
+    return wanted === undefined ? most : Math.max(most ?? -Infinity, gap - wanted);
+  }, undefined) ?? 0;
+  /** An audio clock moves in small steps, and in a larger one when it starts. The middle of some frames is steadier than one look. */
+  async function settle(own: number) {
+    const looks: ReturnType<typeof gaps>[] = [];
+    while (looks.length < 15) {
+      await new Promise(requestAnimationFrame);
+      if (own !== turn) return;
+      looks.push(gaps());
+    }
+    const middle = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1]!;
+    const steady = looks.slice(4);
+    const off = middle(steady.map(look => slip(look)));
+    if (off) clock.skip(off);
+    for (const { owner } of steady.at(-1)!) if (!usual.has(owner)) {
+      const seen = steady.flatMap(look => look.filter(item => item.owner === owner).map(item => item.gap));
+      usual.set(owner, middle(seen) - off);
+    }
+  }
+  return {
+    /** Learns the usual distances while both run. */
+    learn() { if (output) void settle(turn); },
+    stop() {
+      turn++;
+      // Made since the last look.
+      for (const { owner, gap } of gaps()) if (!usual.has(owner)) usual.set(owner, gap);
+      clock.stop();
+      output?.stop();
+    },
+    async go() {
+      const own = ++turn;
+      await output?.go();
+      // Paused again while the sound was still starting.
+      if (own !== turn) return;
+      clock.skip(Math.max(0, slip()));
+      clock.go();
+      if (output) void settle(own);
+    },
+  };
+}
