@@ -900,10 +900,15 @@ try {
     const core = ['Announcement', 'Clock & timer', 'Metronome', 'Tuner', 'Whiteboard', 'Name picker'];
     const problems = [],
       seen = { full: 0, short: 0, none: 0, tray: 0 };
+    // Every 20 and then 60 pixels. Wide windows are slow to draw and change little, so above 1400 take fewer: both sides
+    // of the one breakpoint up there, 2200 in dock.css, and sizes between. BOARD_DENSE=1 keeps the even steps to the end.
+    const widths = [];
+    for (let width = 320; width <= (process.env.BOARD_DENSE ? 2560 : 1400); width += width < 1000 ? 20 : 60) widths.push(width);
+    if (!process.env.BOARD_DENSE) widths.push(1420, 1540, 1660, 1800, 2000, 2200, 2201, 2380, 2560);
     for (const mic of [false, true]) {
       await p.locator('.mic-active').evaluate((node, on) => (node.hidden = !on), mic);
       for (const height of [480, 768])
-        for (let width = 320; width <= 2560; width += width < 1000 ? 20 : 60) {
+        for (const width of widths) {
           await p.setViewportSize({ width, height });
           // The dock fits itself in the next layout.
           await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
