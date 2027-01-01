@@ -39,15 +39,18 @@ function horn() {
   node.setAttribute('aria-hidden','true');
   const rim = 600*bellRim;
   node.innerHTML = `<svg viewBox="0 -76 600 106" preserveAspectRatio="none" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M38 -52H4a16 15.5 0 0 0 0 31H36" stroke="#75421e" stroke-width="14"/>
+    <path d="M38 -52H4a16 15.5 0 0 0 0 31H36" stroke="#ecab3e" stroke-width="9"/>
+    <path d="M38 -55H4a19 18.5 0 0 0 0 37" stroke="#ffedab" stroke-width="2"/>
     <g transform="translate(${rim} 0)">
-      <path d="M-300 -58H-134Q-40 -58 -3 -74V-30Q-40 -46 -134 -46H-300Z" fill="#e9a13b" stroke="#75421e" stroke-width="3"/>
-      <path d="M-300 -55H-128Q-44 -55 -6 -68L-6 -58Q-60 -51 -128 -51H-300Z" fill="#ffeb98"/>
+      <path d="M-200 -58H-134Q-40 -58 -3 -74V-30Q-40 -46 -134 -46H-200Z" fill="#e9a13b" stroke="#75421e" stroke-width="3"/>
+      <path d="M-200 -55H-128Q-44 -55 -6 -68L-6 -58Q-60 -51 -128 -51H-200Z" fill="#ffeb98"/>
       <path d="M-136 -48Q-46 -48 -5 -42V-34Q-46 -46 -136 -48" fill="#ac5520"/>
       <path class="slide-rim" d="M0 -73V-31" stroke="#713911" stroke-width="9"/>
       <path d="M0 -73V-31" stroke="#ffd563" stroke-width="4"/>
     </g>
-    <path d="M-48 -21H605M-48 21H605" stroke="#415159" stroke-width="8"/>
-    <path d="M-48 -22H605M-48 20H605" stroke="#dce7ec" stroke-width="4"/>
+    <path d="M0 -21H650M-48 21H650" stroke="#415159" stroke-width="8"/>
+    <path d="M0 -22H650M-48 20H650" stroke="#dce7ec" stroke-width="4"/>
     <g class="slide-bow">
       <path d="M-12 -21H650M-12 21H650" stroke="#79451f" stroke-width="12"/>
       <path d="M-12 -22H650M-12 20H650" stroke="#f4b340" stroke-width="7"/>
@@ -55,6 +58,8 @@ function horn() {
       <path class="slide-grip" d="M0 -23V23" stroke="#723912" stroke-width="14"/>
       <path d="M0 -23V23" stroke="#ffc04a" stroke-width="9"/>
       <path d="M-2 -23V23" stroke="#fff2bf" stroke-width="3"/>
+      <rect x="-15" y="-29" width="30" height="13" rx="4" fill="#ffcd57" stroke="#6b3810" stroke-width="3"/>
+      <path d="M-10 -25H10" stroke="#fff7c6" stroke-width="3"/>
     </g></svg>`;
   return node;
 }
@@ -134,15 +139,18 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
       track.node.setAttribute('aria-orientation',fit.edge === 'bottom' ? 'horizontal' : 'vertical');
     }
     // Continue past first position where there is room. Otherwise stay beside
-    // that end of the rail, clear of both the swipe and the edge gesture area.
+    // seventh, where the control clears both the swipe and the fixed bell.
     const bottom = next.edge === 'bottom';
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo,Math.min(hi,v));
     const x = clamp(next.startX - next.vx*72,b.safe.left+32,b.width-b.safe.right-32);
     const y = clamp(next.startY - next.vy*72,b.top+30,b.height-b.safe.bottom-32);
     const beside = Math.hypot(x-next.startX,y-next.startY) < 64;
     const depth = next.depth + (beside ? 60 : 46);
-    const cx = !bottom && beside ? next.edge === 'left' ? depth-30 : b.width-depth+30 : x;
-    const cy = bottom && beside ? b.height-depth+30 : y;
+    const cx = !beside ? x : bottom
+      ? clamp(next.startX + next.vx*next.length, b.safe.left+32, b.width-b.safe.right-32)
+      : next.edge === 'left' ? depth-30 : b.width-depth+30;
+    const cy = !beside ? y : bottom ? b.height-depth+30
+      : clamp(next.startY + next.vy*next.length, b.top+30, b.height-b.safe.bottom-32);
     move.style.left = cx-24+'px'; move.style.top = cy-24+'px';
     return { edge:next.edge, depth };
   }
