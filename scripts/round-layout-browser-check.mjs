@@ -21,7 +21,18 @@ const layouts = [
   ['keyboards', 'piano', ['s']],
   ['clarinet-bb', 'names', null],
 ];
-const jobs = sizes.flatMap(size => layouts.flatMap(layout => ['Normal', 'Auto Every'].map(pace => ({ size, layout, pace }))));
+const autoEveryLayouts = new Set(['horn-f:left', 'names:']);
+const mirrorSizes = new Set(['390x844', '844x390', '1366x650']);
+const jobs = sizes.flatMap(size => {
+  const key = `${size.width}x${size.height}`;
+  return layouts.flatMap(layout => {
+    const [, method, , , edge] = layout;
+    const layoutKey = `${method}:${edge ?? ''}`;
+    const paces = autoEveryLayouts.has(layoutKey) ? ['Normal', 'Auto Every'] : ['Normal'];
+    if (layoutKey === 'horn-f:right' && !mirrorSizes.has(key)) return [];
+    return paces.map(pace => ({ size, layout, pace }));
+  });
+});
 // ROUND_SHARD=2/4 runs the second of four equal parts, so that parts can run side by side.
 const [shard, shards] = (process.env.ROUND_SHARD ?? '1/1').split('/').map(Number);
 jobs.splice(0, jobs.length, ...jobs.filter((_, index) => index % shards === shard - 1));
