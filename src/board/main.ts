@@ -274,6 +274,8 @@ async function start() {
   more.classList.add('menu-foot');
   menu.append(workspace.panel, characters, more);
   workspace.reflect();
+  // At once, so that nothing measures the board beside a dock without its foot. The browser reports sizes only when it paints.
+  foot.fit(main.getBoundingClientRect());
   // The board fills the page and never depends on the dock, so watching it cannot start a loop.
   new ResizeObserver(([entry]) => {
     foot.fit(entry!.contentRect);
