@@ -471,8 +471,8 @@
           <p class="note">${p.total ? `${(p.passed || 0) + (p.failed || 0)} of ${p.total}${p.failed ? `, ${p.failed} failed` : ''}, ` : ''}<span data-since="${at(job.startedAt)}">${took(Date.now() - at(job.startedAt))}</span></p></div>`;
       };
       const desks = state.workers.map(worker => {
-        const own = running.filter(([, job]) => job.workerId === worker.id).sort(([, a], [, b]) => !!a.passing - !!b.passing), off = worker.status === 'offline' ? 'Offline' : worker.status === 'paused' ? `Paused, ${worker.pauseReason === 'battery' || !worker.pauseReason ? 'on battery' : worker.pauseReason}` : 'Free';
-        return [worker.id, `<div class="desk"><h2>${worker.role === 'local' ? 'Desktop' : esc(worker.name || worker.id)}</h2>${own.map(task).join('') || `<p>${esc(off)}</p>`}</div>`];
+        const own = running.filter(([, job]) => job.workerId === worker.id).sort(([, a], [, b]) => !!a.passing - !!b.passing), off = worker.status === 'offline' ? 'Offline' : worker.status === 'paused' ? `Paused, ${worker.pauseReason === 'battery' || !worker.pauseReason ? 'on battery' : worker.pauseReason}` : worker.standbyMs ? 'On standby' : 'Free';
+        return [worker.id, `<div class="desk"><h2>${esc(worker.name || worker.id)}</h2>${own.map(task).join('') || `<p>${esc(off)}</p>`}</div>`];
       });
       const waiting = runs.filter(run => run.status === 'queued').reverse();
       if (waiting.length) desks.push(['waiting', `<p class="waiting">Waiting: ${waiting.map(run => `<b>${esc(run.branch)}</b> ${esc(run.name.toLowerCase())}`).join(', ')}</p>`]);

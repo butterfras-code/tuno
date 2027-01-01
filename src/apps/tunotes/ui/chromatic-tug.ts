@@ -56,7 +56,7 @@ import {
 import { storedForm } from '../domain/saved-range.ts';
 import { UnknownFormat } from '../domain/unknown-format.ts';
 import { customized, EmptyCollection } from '../domain/collection.ts';
-import { encodeInput, practiceInstruments, instrumentAvailability } from '../domain/input.ts';
+import { encodeInput, inputInstruments, instrumentAvailability } from '../domain/input.ts';
 import { expansionPlan } from '../engine/adaptive.ts';
 
 const parts = {
@@ -113,9 +113,12 @@ export function chromaticTug(
     canPractice?: () => boolean;
     reference?: HTMLButtonElement;
     preview: (preset: Preset | undefined, valid: boolean) => void;
+    /** A page that keeps ranges itself, for a part it has already chosen. There is no other part, preset list or saved
+     * range here, and every note is read with its key signature. `refuse` says why the page cannot use a range. */
+    only?: { start: PresetSource; refuse: (preset: Preset) => string };
   },
 ) {
-  const { answers, adapt } = host;
+  const { answers, adapt, only } = host;
   const dialog = el('dialog', 'chromatic-tug tug-inline');
   const inputMethod = () => {
     if (!answers) return 'names';
@@ -124,11 +127,8 @@ export function chromaticTug(
   };
   dialog.id = answers ? 'solo-tug' : 'multi-tug';
   dialog.setAttribute('aria-label', 'Choose Notes · Chromatic Tug');
-  // Challenge uses note names in place of the Practice-only slide chart.
-  // Keep the draft intact so returning to Practice restores slide positions.
-  const activeMethod = () => draft.method === 'trombone' && !host.canPractice?.() ? 'names' : draft.method;
   const fresh = (): Draft => ({
-    source: startingPreset('vocal-soprano'),
+    source: only?.start ?? startingPreset('vocal-soprano'),
     method: 'movable-do',
     signature: true,
   });
@@ -179,6 +179,7 @@ export function chromaticTug(
   }
   const last = control('Last range', () => load(opening)),
     reset = signed('↻', 'Reset', () => load(fresh()));
+  last.classList.add('tug-last');
   const mode = select('Activity'),
     part = select('Part'),
     method = select('Answer method'),
@@ -186,7 +187,7 @@ export function chromaticTug(
   string.onchange = () => {
     const focus = string.value || undefined;
     if (!focus) load({ ...draft, focus });
-    else load({ ...draft, focus, source: stringRange(activeMethod(), focus) });
+    else load({ ...draft, focus, source: stringRange(draft.method, focus) });
   };
   for (const id of ['play', 'sing', 'read']) mode.add(new Option(id, id));
   const context = () => parts[mode.value as keyof typeof parts];
@@ -306,6 +307,7 @@ export function chromaticTug(
     const other = alias(span.first);
     if (other) setPitch(other);
   });
+  respell.classList.add('tug-respell');
   const link = control('', () =>
     update(move({ ...span, rule: { ...span.rule, linked: !span.rule.linked } }, span.first)),
   );
@@ -398,7 +400,7 @@ export function chromaticTug(
     'phrase',
     row('words', el('span', '', 'Start on'), stepper(pitch, 'pitch', steps.pitch)),
     row('words', link, stepper(key, 'key', stepKey)),
-    row('words', el('span', 'tug-wide', 'and go up'), el('span', 'tug-narrow', 'Size'), sizeBox, el('span', 'tug-wide', 'notes.')),
+    row('words', el('span', '', 'and go up'), sizeBox, el('span', '', 'notes.')),
   );
   const regular = control('Replace custom selection with a scale', () => {
     const p = runningPreset(draft.source);
@@ -419,7 +421,7 @@ export function chromaticTug(
     labels = !labels;
     render();
   });
-  const summary = el('strong');
+  const summary = el('span', 'tug-count');
   summary.setAttribute('aria-live', 'polite');
   const grid = spellingGrid((rule) => update({ ...span, rule }));
   const edit = control('Edit notes', () => {
@@ -430,7 +432,8 @@ export function chromaticTug(
     // On short phones reveal only the part of the scene pushed below the fold.
     if (!grid.node.hidden) yard.scrollIntoView({ block: 'nearest' });
   });
-  const continuation = el('small', '', 'Dots lead to the highest note'),
+  edit.classList.add('tug-edit');
+  const continuation = el('small', 'tug-dots', 'Dots lead to the highest note'),
     prompt = row('hint'),
     message = el('small', 'tug-message');
   prompt.append(
@@ -520,16 +523,16 @@ export function chromaticTug(
   const methodRow = row('method', 'I’ll answer with', method, string, '.');
   methodRow.hidden = !answers;
   const title = el('strong');
-  const top = row('top', title, last, undo, reset, store, message);
+  const who = row('who', row('subject', 'I', mode, part, '.', toolbox), methodRow), notation = row('switch', sign, inline);
+  // The notes chosen by the sentence: their name, their number and the ways back. They sit right above the staff.
+  const top = row('top', row('name', title, summary), last, undo, reset, store, message);
+  who.hidden = toolbox.hidden = notation.hidden = !!only;
+  const notesRow = row('notation', notation, respell, labelToggle, continuation, ...(host.reference ? [host.reference] : []), edit);
   dialog.append(
-    top,
-    row('who', row('subject', 'I', mode, part, '.'), methodRow, toolbox),
-    phrase,
-    regular,
+    row('sentence', who, phrase, regular),
     keys,
-    row('paper', row('notation', row('switch', sign, inline), respell, labelToggle), score.node),
-    row('stats', summary, continuation, grid.reset, edit, ...(host.reference ? [host.reference] : [])),
-    grid.node,
+    top,
+    row('paper', notesRow, score.node, grid.node),
     prompt,
     yard,
     naming,
@@ -538,7 +541,6 @@ export function chromaticTug(
   setup.node.classList.add('has-tug');
   let published: Draft | undefined;
   let publishedValid = false;
-  let practiceMode: boolean | undefined;
   let syncing = false;
   let selected = setup.selected();
   let lastInput = inputMethod();
@@ -602,13 +604,43 @@ export function chromaticTug(
   };
   // On phones Start sits over the bottom of the page. It steps aside while a finger works here.
   let returning: ReturnType<typeof setTimeout> | undefined;
-  const pulling = () => { clearTimeout(returning); dialog.dataset.pulling = ''; };
-  const letGo = () => {
-    if (!('pulling' in dialog.dataset)) return;
-    clearTimeout(returning);
-    returning = setTimeout(() => delete dialog.dataset.pulling, 700);
+  // Whatever a pull says or offers above the rope, every row there keeps its height until the pull is over.
+  const above = [who, phrase, top, notesRow, prompt];
+  const fingers = new Set<number>();
+  const loosen = () => { delete dialog.dataset.pulling; for (const node of above) node.style.height = ''; };
+  const keep = () => {
+    for (const [node, height] of above.map(node => [node, node.getBoundingClientRect().height] as const)) if (height) node.style.height = height + 'px';
+    dialog.dataset.pulling = '';
   };
-  for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling);
+  const pulling = (event: PointerEvent) => {
+    clearTimeout(returning);
+    // The first finger of a new touch means that none are left from the last one.
+    if (event.isPrimary) fingers.clear();
+    fingers.add(event.pointerId);
+    if (!('pulling' in dialog.dataset)) keep();
+  };
+  // Only the fingers working here count. Another one may come and go elsewhere.
+  const letGo = (event: PointerEvent) => {
+    if (!fingers.delete(event.pointerId) || fingers.size) return;
+    clearTimeout(returning);
+    returning = setTimeout(loosen, 700);
+  };
+  // A button pressed elsewhere means that the pull is over, and what it opens needs its true height.
+  dialog.addEventListener('click', event => {
+    const target = event.target as Element;
+    if (fingers.size || !('pulling' in dialog.dataset) || yard.contains(target) || grid.node.contains(target) || !target.closest('button')) return;
+    clearTimeout(returning);
+    loosen();
+  });
+  // A turned phone lays these rows out again, so they are measured again.
+  let across = innerWidth;
+  const turned = () => {
+    if (innerWidth === across) return;
+    across = innerWidth;
+    if ('pulling' in dialog.dataset) { loosen(); keep(); }
+  };
+  window.addEventListener('resize', turned);
+  for (const area of [yard, grid.node]) area.addEventListener('pointerdown', pulling, true);
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, letGo);
   let wheelTarget: Target | undefined,
     wx = 0,
@@ -692,19 +724,20 @@ export function chromaticTug(
     const methods = p
       ? availableMethods(p, (draft.adaptive ?? adapt()) ? expansionPlan(p) : [])
       : new Map<string, string>();
+    if (answers && !answers.allowMic) methods.delete('mic');
     // The split control can choose a chart independently of the written part.
     // Keep that explicit choice without suggesting unrelated instruments here.
     if (p && answers && !methods.has(draft.method)) {
-      const chart = practiceInstruments.find(item => item.value === draft.method);
+      const chart = inputInstruments.find(item => item.value === draft.method);
       if (chart && !instrumentAvailability(chart, p).disabled) methods.set(chart.value, chart.label);
     }
-    if (!host.canPractice?.()) methods.delete('trombone');
     if (host.reference) host.reference.hidden = !host.canPractice?.() || kind !== 'sing' || !methods.has('movable-do');
     title.textContent = p?.name ?? source.name;
     title.title = title.textContent;
     const unsupported = !answers && !!p && !fitsStorage(p);
-    allowed = !!p && !unsupported && (!answers || methods.has(activeMethod()));
-    const chart = fingeringFor(activeMethod());
+    const refused = p && !unsupported && only?.refuse(p) || '';
+    allowed = !!p && !unsupported && !refused && (!answers || methods.has(draft.method));
+    const chart = fingeringFor(draft.method);
     string.hidden = !chart?.placements;
     if (chart?.strings) {
       string.replaceChildren(new Option('All strings', ''), ...chart.strings.map(name => new Option(name + ' string', name)));
@@ -712,7 +745,7 @@ export function chromaticTug(
     }
     const outside = !!(p && chart?.placements && draft.focus && p.pool.some(note => !onString(chart, note, draft.focus)));
     if (outside) allowed = false;
-    if (!allowed && activeMethod() === draft.method)
+    if (!allowed)
       methods.set(
         draft.method,
         draft.method === 'movable-do'
@@ -726,8 +759,9 @@ export function chromaticTug(
               : draft.method === 'trombone' ? 'Slide positions' : 'Fingerings',
       );
     method.replaceChildren(...Array.from(methods, ([id, label]) => new Option(label, id)));
-    method.value = activeMethod();
+    method.value = draft.method;
     message.textContent = !p ? reason : unsupported ? 'This spelling is available in Practice and Challenge only. Undo or choose another key.'
+        : refused ? refused
         : outside ? 'Choose notes on the ' + draft.focus + ' string or select All strings.'
         : note?.draft === draft ? note.text
         : !allowed && draft.method === 'trombone' ? (slideRestriction(p.pool) || 'Choose Trombone to use slide positions.') + ' Or choose another answer method.'
@@ -736,7 +770,7 @@ export function chromaticTug(
           ? 'Movable do needs a key and a syllable for every spelling. Change the notes or answer method.'
           : 'These fingerings don’t cover every note. Choose another answer method.';
     message.hidden = !message.textContent;
-    store.hidden = presets.some((preset) => preset.id === source.id);
+    store.hidden = !!only || presets.some((preset) => preset.id === source.id);
     store.disabled = !p || unsupported;
     store.textContent = setup.presetById(source.id) ? 'Rename…' : 'Save…';
     undo.disabled = !history.length;
@@ -760,8 +794,7 @@ export function chromaticTug(
 
     key.textContent = p?.keyless ? 'No key' : spelling(span.key.tonic) + ' major';
     link.replaceChildren(
-      el('span', 'tug-wide', 'in'),
-      el('span', 'tug-narrow', 'Key'),
+      el('span', '', 'in'),
       icon('M9 7H7a5 5 0 0 0 0 10h2m6 0h2a5 5 0 0 0 0-10h-2' + (span.rule.linked ? 'M7 12h10' : 'M14 3l-4 18')),
     );
     link.setAttribute('aria-pressed', String(span.rule.linked));
@@ -829,16 +862,15 @@ export function chromaticTug(
   // Preview through the existing input control without saving a range. Pointer moves and
   // ResizeObserver redraws must not repeatedly reconfigure the input or chart.
   function publish() {
-    if (drag || (published === draft && publishedValid === allowed && practiceMode === host.canPractice?.())) return;
-    practiceMode = host.canPractice?.();
+    if (drag || (published === draft && publishedValid === allowed)) return;
     published = draft;
     publishedValid = allowed;
     syncing = true;
     try {
       if (answers && current) {
-        answers.setStringFocus(activeMethod(), draft.focus);
+        answers.setStringFocus(draft.method, draft.focus);
         answers.syncPreset(current);
-        if (allowed && inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
+        if (allowed && inputMethod() !== draft.method) answers.applyInput(draft.method);
         lastInput = inputMethod();
       }
       host.preview(current, allowed);
@@ -853,7 +885,7 @@ export function chromaticTug(
       selected = setup.selected();
       if (answers && selected) {
         answers.syncPreset(selected);
-        if (inputMethod() !== activeMethod()) answers.applyInput(activeMethod());
+        if (inputMethod() !== draft.method) answers.applyInput(draft.method);
         lastInput = inputMethod();
       }
       opening = draft;
@@ -887,16 +919,13 @@ export function chromaticTug(
       syncing = true;
       try { answers.syncPreset(p); } finally { syncing = false; }
     }
-    // Challenge temporarily answers by name. Returning from its results
-    // must not erase the slide choice for this same Practice range.
-    const resumeSlide = selected === p && draft.method === 'trombone' && practiceMode === false && inputMethod() === 'names';
     const sameRange = selected === p;
     selected = p;
     lastInput = inputMethod();
     const chart = fingeringFor(lastInput);
     const focus = sameRange && chart?.placements && answers?.stringFocus && p.pool.every(note => onString(chart, note, answers.stringFocus))
       ? answers.stringFocus : undefined;
-    opening = { focus, source: ownSource(p), method: resumeSlide ? 'trombone' : lastInput, signature: setup.showKeySignature() };
+    opening = { focus, source: ownSource(p), method: lastInput, signature: setup.showKeySignature() };
     history.length = 0;
     closeGrid();
     load(initial ? { ...opening, source: ownSource(initial.preset), signature: initial.signature } : opening, false);
@@ -909,6 +938,7 @@ export function chromaticTug(
     offInput?.();
     clearTimeout(returning);
     for (const type of ['pointerup', 'pointercancel'] as const) window.removeEventListener(type, letGo);
+    window.removeEventListener('resize', turned);
     scene.stop();
     score.clear();
     observer.disconnect();
@@ -922,6 +952,6 @@ export function chromaticTug(
     valid: () => allowed && !drag,
     signature: () => draft.signature,
     adaptive: () => draft.adaptive ?? adapt(),
-    focus: () => (simple ? handle : toolbox).focus(),
+    focus: () => (simple ? handle : only ? regular : toolbox).focus(),
   };
 }

@@ -5,6 +5,7 @@ import { renderStaff, staffY } from '../apps/tunotes/ui/staff.ts';
 import { acceptsSpelling } from '../apps/tunotes/domain/enharmonic.ts';
 import {
   diatonic,
+  keyAccidental,
   ledgerPositions,
   sameAnswer,
   spelling,
@@ -19,9 +20,9 @@ import { community } from '../shared/brand/names.ts';
 import { getBuddy, subscribeBuddy, type Buddy } from '../shared/theme/buddy.ts';
 import { faces } from './faces.ts';
 import type { Of } from './model.ts';
-import { ticketPreset } from './ticket-parts.ts';
+import { partWord, ticketPreset } from './ticket-parts.ts';
 import { partFaces, partName, ticketSetup } from './ticket-setup.ts';
-import { el, sym, type View } from './ui.ts';
+import { actionButton, btn, el, sym, type View } from './ui.ts';
 
 /** The welcome holds long enough to read, then clears while the next student can already start. */
 const hold = 1100,
@@ -46,34 +47,76 @@ export function ticket(d: Of<'ticket'>, view: View) {
   const desk = el('div', 'ticket-desk'),
     card = el('section', 'ticket-card'),
     friend = el('div', 'ticket-friend'),
-    said = el('p', 'ticket-said');
+    said = el('p', 'ticket-said'),
+    // Only finishing Setup opens this, for the teacher. It is never saved, and no student turn leads back to it.
+    ready = el('div', 'ticket-ready');
   card.ariaLabel = 'Ticket';
   said.role = 'status';
+  ready.hidden = true;
   desk.append(card, friend);
   const setup = ticketSetup((parts) => {
     d.parts = parts;
     changed();
-    editing(false);
-    begin(true);
+    handOff();
   });
-  body.append(setup.node, desk);
+  body.append(setup.node, ready, desk);
 
-  const edit = sym('Change parts and range', 'list', () => {
-    if (!setup.node.hidden) {
-      editing(false);
-      return begin();
-    }
+  // From the card, Setup reopens exactly as it was left, down to the step.
+  let left = false;
+  function openSetup() {
     end();
     editing(true);
-    setup.open(d.parts);
+    if (left) setup.node.querySelector('h3')!.focus({ preventScroll: true });
+    else setup.open(d.parts);
+    left = false;
+  }
+  const edit = sym('Change parts and range', 'list', () => {
+    if (setup.node.hidden) return openSetup();
+    editing(false);
+    begin();
   }, 'Setup');
   controls.append(edit);
   function editing(on: boolean) {
+    ready.hidden = true;
     setup.node.hidden = !on;
     desk.hidden = on;
     // A new ticket is already in its setup, with nothing to go back to.
     edit.hidden = !d.parts.length;
     edit.ariaPressed = String(on);
+  }
+  const line = 'ticket-' + ++tickets + '-ready';
+  /** Setup is over. The teacher decides how the ticket goes up, and only then can a student see it. */
+  function handOff() {
+    editing(false);
+    desk.hidden = true;
+    ready.hidden = false;
+    left = true;
+    const title = el('h3', '', 'Ready for students'),
+      what = el(
+        'p',
+        '',
+        d.parts.length === 1
+          ? 'Each student names one note.'
+          : 'Each student taps their ' + partWord(d.parts.map(({ id }) => id)) + ', then names one note.',
+      ),
+      choices = el('div', 'ticket-ready-choices');
+    // The title takes the focus, so it is read once with the line that explains it.
+    title.tabIndex = -1;
+    what.id = line;
+    title.setAttribute('aria-describedby', line);
+    const start = (full: boolean) => {
+      left = false;
+      editing(false);
+      if (full) view.enlarge?.();
+      begin(true);
+    };
+    choices.append(
+      actionButton('primary', 'Full screen', () => start(true)),
+      btn('Start here', () => start(false)),
+      btn('Back to setup', openSetup),
+    );
+    ready.replaceChildren(title, what, choices);
+    title.focus({ preventScroll: true });
   }
 
   // Each drawing names its own parts, so two tickets on one board stay apart.
@@ -116,7 +159,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
     end();
     presets.clear();
     for (const part of d.parts) presets.set(part.id, ticketPreset(part));
-    if (d.parts.length === 1) ask(d.parts[0]!.id);
+    if (d.parts.length === 1) ask(d.parts[0]!.id, focus);
     else {
       const band = el('div', 'ticket-band');
       for (const { id, name, art } of partFaces) {
@@ -128,10 +171,10 @@ export function ticket(d: Of<'ticket'>, view: View) {
         b.onclick = () => ask(id, true);
         band.append(b);
       }
-      const title = el('h3', '', 'What do you play?');
+      const title = el('h3', '', 'Tap your ' + partWord([...presets.keys()]));
       title.tabIndex = -1;
       card.dataset.state = 'choosing';
-      card.replaceChildren(top('One note to get in'), title, band);
+      card.replaceChildren(top('One note to get in'), title, el('p', 'ticket-then', 'Then name the note you see.'), band);
       if (focus) title.focus({ preventScroll: true });
     }
   }
@@ -143,7 +186,7 @@ export function ticket(d: Of<'ticket'>, view: View) {
     const pool = fresh.length ? fresh : preset.pool;
     pitch = pool[Math.floor(Math.random() * pool.length)]!;
     last.set(id, spelling(pitch) + pitch.octave);
-    say('What note is this?');
+    say('What note is this? Tap its name.');
     const paper = el('div', 'ticket-staff');
     const staff = renderStaff(pitch, preset.clef, preset.key, preset.keyless, true, undefined, undefined, 'turn');
     // Room past the staff lines for the name of a wrong answer, kept from the start so the staff never shifts sideways.
@@ -180,8 +223,11 @@ export function ticket(d: Of<'ticket'>, view: View) {
     tries++;
     const staff = card.querySelector<SVGSVGElement>('.staff')!;
     staff.querySelector('.ticket-theirs')?.remove();
-    if (answer.letter === pitch.letter) say('Right letter. Now check the key signature.', true);
-    else {
+    if (answer.letter === pitch.letter) {
+      // A note the teacher added has its sharp, flat or natural beside it.
+      const signed = pitch.accidental !== keyAccidental(pitch.letter, presets.get(playing)!.key);
+      say('Right letter. Now check the ' + (signed ? 'sign beside the note.' : 'key signature.'), true);
+    } else {
       // The student compares two places on the staff. Theirs is the answer to nothing but their own guess.
       const goal = diatonic(pitch);
       const near = [-1, 0, 1]
@@ -245,11 +291,14 @@ export function ticket(d: Of<'ticket'>, view: View) {
   editing(!d.parts.length);
   if (d.parts.length) begin();
   view.onHide = () => {
+    setup.close();
     if (!d.parts.length) return;
+    left = false;
     editing(false);
     begin();
   };
   dispose(() => {
+    setup.close();
     end();
     stopBuddy();
     buddy.dispose();

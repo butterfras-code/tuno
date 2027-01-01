@@ -498,7 +498,7 @@ try {
   const edited = 'F4 F♯4 G4 A4 B♭4 C5 D5 E5 F5 F♯5';
   assert.equal(await notes(), edited);
   assert.equal(await size.inputValue(), '8');
-  assert.equal(await tug.locator('.tug-stats strong').innerText(), '10 notes selected');
+  assert.equal(await tug.locator('.tug-count').innerText(), '10 notes selected');
   await applyDraft(page);
   const verifyApplied = async () => {
     await page.locator('.tug-inline .tug-top strong').filter({hasText:'F4–F♯5 · F major'}).waitFor();

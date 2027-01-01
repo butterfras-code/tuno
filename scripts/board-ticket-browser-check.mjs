@@ -35,7 +35,16 @@ async function perform(browser, [id, run, { theme = 'sunny', clock = false, who,
       ticket, button, card: ticket.locator('.ticket-card:not(.ticket-pass)'), pass: ticket.locator('.ticket-pass'), said: ticket.locator('.ticket-said'),
       press: name => button(name).click(),
       control: async name => { await ticket.hover({ position: { x: 40, y: 12 } }); await button(name).click(); },
-      async setUp(group = 'Whole band') { await button(group).click(); await button('Set the range').click(); await button('Match the others').click(); await button('Good to go').click(); },
+      async setUp(group = 'Whole band') { await button(group).click(); await button('Set the range').click(); await button('Match the others').click(); await button('Good to go').click(); await button('Start here').click(); },
+      // Chromatic Tug, in its window over the board.
+      tug: page.locator('.ticket-notes-window'),
+      async notes({ size, key, start } = {}, open = 'Change notes') {
+        await button(open).click(); await this.tug.waitFor();
+        if (start) await this.tug.getByLabel('Starting pitch', { exact: true }).selectOption({ label: start });
+        if (key) { await this.tug.getByRole('button', { name: 'Major key', exact: true }).click(); await this.tug.locator('.tug-keys').getByRole('button', { name: key + ' major', exact: true }).click(); }
+        if (size) { const field = this.tug.getByLabel('Range size'); await field.fill(String(size)); await field.press('Enter'); }
+      },
+      async apply() { await this.tug.getByRole('button', { name: 'Apply', exact: true }).click(); await this.tug.waitFor({ state: 'detached' }); },
       play: part => ticket.locator(`.ticket-player[data-part=${part}]`).click(),
       note: () => ticket.locator('.ticket-staff .staff').getAttribute('aria-label'),
       // The page never says the answer, so work it out from where the note is printed and the key signature.
@@ -96,7 +105,7 @@ async function perform(browser, [id, run, { theme = 'sunny', clock = false, who,
 const audit = (node, least = 44) => node.evaluate((widget, least) => {
   const issues = [], slack = 1.1;
   const scrollers = [...widget.querySelectorAll('.ticket-setup-main,.ticket-band')].filter(n => n.checkVisibility());
-  const targets = [...widget.querySelectorAll('.ticket-player,.answer,.ticket-setup button,.ticket-setup select')].filter(n => n.checkVisibility() && !n.closest('[inert]'));
+  const targets = [...widget.querySelectorAll('.ticket-player,.answer,.ticket-setup button,.ticket-setup select,.ticket-ready button')].filter(n => n.checkVisibility() && !n.closest('[inert]'));
   for (const target of targets) {
     // A small screen scrolls the whole board to reach the rest of a tool.
     target.scrollIntoView({ block: 'nearest' });
@@ -113,7 +122,7 @@ const audit = (node, least = 44) => node.evaluate((widget, least) => {
     }
   }
   for (const n of scrollers) if (n.scrollWidth > n.clientWidth + 1) issues.push(n.className + ' scrolls sideways');
-  for (const n of widget.querySelectorAll('.widget-head,.widget-body,.ticket-card,.ticket-setup,.ticket-setup-foot,.ticket-said,.ticket-welcome'))
+  for (const n of widget.querySelectorAll('.widget-head,.widget-body,.ticket-card,.ticket-ready,.ticket-setup,.ticket-setup-foot,.ticket-said,.ticket-welcome'))
     if (n.checkVisibility() && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 2)) issues.push(`${n.className} overflows ${n.scrollWidth}x${n.scrollHeight} in ${n.clientWidth}x${n.clientHeight}`);
   const staff = widget.querySelector('.ticket-staff .staff');
   if (staff?.checkVisibility()) {
@@ -139,7 +148,7 @@ scenario('setup', async h => {
   await h.ticket.getByText('Flute reads B♭4–B♭5.').waitFor();
   await h.shot('setup-range');
   await h.press('Match the others');
-  await h.ticket.getByText('1 octave from concert B♭').waitFor();
+  await h.ticket.getByText('Matched to Flute in concert B♭').waitFor();
   for (const [part, range] of Object.entries(approved)) {
     const card = h.ticket.locator(`[data-part=${part}]`), octave = card.locator('select');
     const text = await octave.count() ? await octave.evaluate(s => s.selectedOptions[0].textContent) : await card.locator('.ticket-only').textContent();
@@ -148,8 +157,8 @@ scenario('setup', async h => {
   await h.shot('setup-check');
   // A different octave is the teacher's to choose, and Setup remembers it.
   await h.ticket.getByLabel('Horn octave').selectOption({ label: 'F4–F5 · higher' });
-  await h.press('Good to go');
-  await h.ticket.getByText('What do you play?').waitFor();
+  await h.press('Good to go'); await h.press('Start here');
+  await h.ticket.getByText('Tap your instrument').waitFor();
   assert.equal(await h.ticket.locator('.ticket-player').count(), 12);
   await h.shot('picker');
   await h.saved(); await h.page.reload(); await h.ready();
@@ -158,7 +167,7 @@ scenario('setup', async h => {
   await h.press('Match the others');
   assert.equal(await h.ticket.getByLabel('Horn octave').evaluate(s => s.selectedOptions[0].textContent), 'F4–F5 · higher');
   // Setup again goes back without changing anything.
-  await h.press('Back'); await h.press('Eb'.replace('b', '♭')); await h.control('Change parts and range');
+  await h.press('Back'); await h.notes({ key: 'E♭' }); await h.apply(); await h.control('Change parts and range');
   await h.play('horn-f');
   assert.match(await h.note(), /F major/);
 });
@@ -166,12 +175,15 @@ scenario('setup', async h => {
 scenario('own-range', async h => {
   // Two octaves do not fit every part. The ticket waits for a decision instead of changing one.
   await h.press('Choir'); await h.press('Set the range');
-  await h.ticket.getByRole('button', { name: '2 octaves', exact: true }).click();
-  assert(await h.button('Match the others').isDisabled(), 'the first part has to fit');
+  await h.notes({ size: 15 });
+  assert(await h.tug.getByRole('button', { name: 'Apply' }).isDisabled(), 'the first part has to fit');
+  await h.tug.getByText('This part reads C4–F5. Move or shorten the range.').waitFor();
   await h.shot('setup-too-wide');
+  await h.tug.getByRole('button', { name: 'Cancel' }).click();
   await h.press('Back'); await h.ticket.locator('[data-at=flute]').click();
   await h.press('Set the range');
   await h.ticket.getByLabel('Part to set first').selectOption('flute');
+  await h.notes({ start: 'B♭4', size: 15 }); await h.apply();
   await h.press('Match the others');
   assert(await h.button('Good to go').isDisabled());
   assert.equal(await h.ticket.locator('.ticket-match.stuck').count(), 4);
@@ -179,11 +191,103 @@ scenario('own-range', async h => {
   await h.shot('setup-stuck');
   for (const part of ['soprano', 'alto', 'tenor']) await h.ticket.locator(`[data-part=${part}]`).getByRole('button', { name: /^Use / }).click();
   await h.ticket.locator('[data-part=bass]').getByRole('button', { name: 'Leave out' }).click();
-  await h.press('Good to go');
+  await h.press('Good to go'); await h.press('Start here');
   assert.equal(await h.ticket.locator('.ticket-player').count(), 4);
   await h.control('Change parts and range'); await h.press('Match the others');
   assert.equal(await h.ticket.getByText('Same key, their own range').count(), 3, 'Setup remembers the exceptions');
 });
+
+// The range picker is Chromatic Tug, over the board and on its own store (Justin, 2026-12-30).
+scenario('tug', async h => {
+  const asked = [];
+  h.page.on('request', r => { if (/ticket-tug/.test(r.url())) asked.push(r.url()); });
+  await h.page.evaluate(() => localStorage.setItem('probe', 'kept'));
+  const stored = () => h.page.evaluate(async () => JSON.stringify([Object.entries(localStorage).filter(([k]) => /notes/i.test(k)), (await indexedDB.databases()).map(d => d.name).filter(n => /notes/i.test(n))]));
+  const before = await stored();
+  await h.press('Whole band'); await h.press('Set the range');
+  assert.equal(asked.length, 0, 'the board waits for the teacher before it loads Tug');
+  const focus = () => h.page.evaluate(() => document.activeElement.textContent);
+  const button = name => h.tug.getByRole('button', { name, exact: true });
+  const reads = text => h.ticket.locator('.ticket-see').getByText(text).waitFor();
+  // The part being edited, with its own notes, and nothing here for another part or a saved range.
+  await h.notes();
+  assert.equal(asked.length, 1);
+  assert.equal(await focus(), 'Flute notes');
+  assert.equal(await h.tug.getByLabel('Starting pitch', { exact: true }).evaluate(s => s.selectedOptions[0].textContent), 'B♭4');
+  assert.equal(await h.tug.getByLabel('Range size').inputValue(), '8');
+  for (const name of ['Presets and Custom', 'Save…', 'On notes']) assert.equal(await button(name).count(), 0, name);
+  assert.equal(await h.tug.getByRole('combobox', { name: 'Part', exact: true }).count(), 0);
+  // Cancel and Escape change nothing, and the focus goes back.
+  await h.tug.locator('.tug-handle').focus(); await h.page.keyboard.press('ArrowRight');
+  assert.equal(await h.tug.getByLabel('Range size').inputValue(), '9');
+  await button('Cancel').click(); await h.tug.waitFor({ state: 'detached' });
+  assert.equal(await focus(), 'Change notes'); await reads('Flute reads B♭4–B♭5.');
+  await h.notes({ start: 'C5' }); await h.tug.locator('.tug-handle').focus();
+  await h.page.keyboard.press('Escape'); await h.tug.waitFor({ state: 'detached' });
+  assert.equal(await focus(), 'Change notes'); await reads('Flute reads B♭4–B♭5.');
+  // What the ticket cannot ask is refused here, with the reason.
+  await h.notes({ size: 22 }); await h.tug.getByText('This part reads B3–C7. Move or shorten the range.').waitFor(); assert(await button('Apply').isDisabled());
+  await h.shot('tug-refused');
+  await h.tug.getByLabel('Range size').fill('8'); await h.tug.getByLabel('Range size').press('Enter'); assert(await button('Apply').isEnabled());
+  // Single notes, and how the others get them.
+  await button('Edit notes').click();
+  const grid = h.tug.locator('.tug-grid');
+  await grid.getByRole('button', { name: 'F♯', exact: true }).click();
+  await grid.getByRole('button', { name: 'E♭', exact: true }).click();
+  await h.shot('tug-edited');
+  await h.apply(); await reads('Added F♯. Left out E♭.');
+  await h.press('Match the others');
+  const card = part => h.ticket.locator(`.ticket-match[data-part=${part}]`);
+  assert.equal(await card('trumpet-bb').locator('.ticket-single').textContent(), 'Added G♯. Left out F.');
+  assert.equal(await card('alto-sax').locator('.ticket-single').textContent(), 'Added D♯. Left out C.');
+  // One part on its own, then back to matching.
+  await h.notes({ size: 5 }, 'Change notes for Tuba');
+  assert.equal(await h.tug.locator('#ticket-notes-title').textContent(), 'Tuba notes');
+  await h.apply();
+  assert.equal(await h.page.evaluate(() => document.activeElement.ariaLabel), 'Change notes for Tuba');
+  await card('tuba').getByText('Set on its own').waitFor();
+  await h.press('Match Tuba again'); assert.equal(await card('tuba').getByText('Set on its own').count(), 0);
+  await h.notes({ size: 5 }, 'Change notes for Tuba'); await h.apply();
+  await h.shot('tug-check');
+  await h.press('Good to go'); await h.press('Start here');
+  // Every note can be answered, and an added one points at its own sign.
+  await h.page.evaluate(() => { const real = Math.random; Math.random = () => window.pick ?? real(); window.pick = 4.5 / 8; });
+  await h.play('flute');
+  assert.match(await h.note(), /B flat major/);
+  assert.equal(await h.ticket.locator('.ticket-staff .note-accidental').count(), 1, 'the F sharp carries its sign');
+  await h.key({ letter: 'F', accidental: 0 }).click();
+  assert.equal(await h.said.textContent(), 'Right letter. Now check the sign beside the note.');
+  await h.key({ letter: 'F', accidental: 1 }).click(); await h.pass.getByText('Yes, F♯!').waitFor();
+  // The board keeps it, and Setup reopens on it.
+  await h.saved(); await h.page.reload(); await h.ready();
+  await h.control('Change parts and range'); await reads('Added F♯. Left out E♭.');
+  await h.press('Match the others'); await card('tuba').getByText('Set on its own').waitFor();
+  assert.equal(await stored(), before, 'the range in tuNotes is not touched');
+});
+for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewports]) scenario('tug-' + id, async h => {
+  const problems = [];
+  await h.press('Whole band'); await h.press('Set the range'); await h.notes();
+  const look = async step => {
+    problems.push(...(await h.tug.evaluate((win, step) => {
+      const issues = [], frame = win.getBoundingClientRect(), body = win.querySelector('.ticket-notes-body'), foot = win.querySelector('.ticket-notes-actions').getBoundingClientRect();
+      if (frame.left < 0 || frame.top < 0 || frame.right > innerWidth + 1 || frame.bottom > innerHeight + 1) issues.push('the window leaves the page');
+      if (body.scrollWidth > body.clientWidth + 1) issues.push('it scrolls sideways');
+      if (foot.bottom > frame.bottom + 1) issues.push('Apply is out of reach');
+      for (const b of win.querySelectorAll('.ticket-notes-actions button')) if (b.getBoundingClientRect().height < 44) issues.push(b.textContent + ' is too low');
+      return issues.map(issue => step + ': ' + issue);
+    }, step)));
+    await h.shot(`tug-${id}-${step}`);
+  };
+  await look('open');
+  const rope = h.tug.locator('.tug-handle'); await rope.scrollIntoViewIfNeeded();
+  const box = await rope.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const size = () => h.tug.getByLabel('Range size').inputValue(), was = await size();
+  await h.page.mouse.move(x, y); await h.page.mouse.down(); await h.page.mouse.move(x - 60, y, { steps: 5 }); await h.page.mouse.up();
+  assert.notEqual(await size(), was, 'the rope can be pulled');
+  await h.tug.getByRole('button', { name: 'Edit notes' }).click(); await look('edit');
+  await h.tug.getByRole('button', { name: 'Apply' }).click(); await h.tug.waitFor({ state: 'detached' });
+  assert.deepEqual(problems, []);
+}, { viewport, hasTouch });
 
 scenario('turn', async h => {
   await h.setUp();
@@ -221,7 +325,7 @@ scenario('turn', async h => {
   await h.page.clock.runFor(15000);
   assert.equal(await h.ticket.locator('.ticket-player').count(), 0);
   await h.page.clock.runFor(5100);
-  await h.ticket.getByText('What do you play?').waitFor();
+  await h.ticket.getByText('Tap your instrument').waitFor();
   // Keyboard, start to finish.
   await h.ticket.locator('.ticket-player[data-part=oboe]').focus();
   await h.page.keyboard.press('Enter');
@@ -234,11 +338,10 @@ scenario('turn', async h => {
 scenario('any-answer', async h => {
   await h.ticket.locator('[data-at=trumpet-bb]').click();
   const boards = [];
-  // Trumpet reads a whole step above concert pitch: concert A♭ is B♭ major, and concert C is D major.
-  for (const [concert, name, letter, accidental, wrongs] of [['A♭', 'B flat', 'B', -1, [0, 1]], ['C', 'D', 'F', 1, [0, -1]]]) {
+  for (const [key, name, letter, accidental, wrongs] of [['B♭', 'B flat', 'B', -1, [0, 1]], ['D', 'D', 'F', 1, [0, -1]]]) {
     if (boards.length) await h.control('Change parts and range');
     else await h.press('Set the range');
-    await h.press(concert); await h.press('Good to go');
+    await h.notes({ key }); await h.apply(); await h.press('Good to go'); await h.press('Start here');
     assert.match(await h.note(), new RegExp(`, ${name} major`));
     for (let tries = 0; (await h.answer()).letter !== letter; tries++) {
       assert(tries < 60, letter + ' comes up');
@@ -292,12 +395,80 @@ scenario('any-answer', async h => {
   assert.deepEqual(boards[0], boards[1], 'a flat key and a sharp key show the same board');
 }, { viewport: { width: 1920, height: 1080 }, clock: true });
 
+// A visitor thought the first student screen was more setup. Now a card for the teacher stands between the two.
+const card = h => ({
+  node: h.ticket.locator('.ticket-ready'), title: h.ticket.getByRole('heading', { name: 'Ready for students' }),
+  focus: () => h.page.evaluate(() => document.activeElement.textContent),
+});
+scenario('hand-off', async h => {
+  const { node, title, focus } = card(h);
+  const student = async why => { await h.ticket.getByText('Tap your instrument').waitFor(); assert(await node.isHidden(), why); };
+  await h.press('Whole band'); await h.press('Set the range'); await h.press('Match the others');
+  await h.ticket.getByLabel('Horn octave').selectOption({ label: 'F4–F5 · higher' });
+  await h.button('Good to go').focus(); await h.page.keyboard.press('Enter');
+  await title.waitFor();
+  assert.equal(await h.ticket.locator('.ticket-player').count(), 0, 'no student screen until the teacher starts it');
+  // Focus on the title reads it once with the line that explains it. No live region says it again.
+  assert.equal(await focus(), 'Ready for students');
+  assert.equal(await title.evaluate(n => document.getElementById(n.getAttribute('aria-describedby')).textContent), 'Each student taps their instrument, then names one note.');
+  assert.equal(await node.locator('[role=status],[aria-live]').count(), 0);
+  assert.equal(await h.button('Full screen ticket').count(), 0, 'one way to full screen');
+  await h.shot('hand-off');
+  // Setup comes back as it was left, from the card or the title bar, and its own button returns to the student screen.
+  const higher = () => h.ticket.getByLabel('Horn octave').evaluate(s => s.selectedOptions[0].textContent);
+  await h.press('Back to setup'); assert.equal(await higher(), 'F4–F5 · higher');
+  assert.equal(await focus(), 'Matched to Flute in concert B♭');
+  await h.press('Good to go'); await h.control('Change parts and range'); assert.equal(await higher(), 'F4–F5 · higher');
+  await h.control('Change parts and range'); await student('closing Setup');
+  await h.control('Change parts and range'); await h.press('Match the others'); await h.press('Good to go');
+  // By keyboard: the main button comes first, and it opens the ticket itself.
+  await h.page.keyboard.press('Tab'); assert.equal(await focus(), 'Full screen');
+  await h.page.keyboard.press('Enter');
+  await h.button('Exit full screen ticket').waitFor(); await student('full screen');
+  await h.page.waitForFunction(() => document.fullscreenElement);
+  assert.equal(await focus(), 'Tap your instrument', 'a stray key does not press Exit');
+  // No student turn leads back to the card.
+  await h.play('flute');
+  assert.equal(await h.said.textContent(), 'What note is this? Tap its name.');
+  await h.right(); await h.pass.waitFor(); await h.page.clock.runFor(3000); await student('a finished ticket');
+  await h.play('flute'); await h.page.clock.runFor(20100); await student('the 20 second reset');
+  await h.press('Exit full screen ticket'); await h.page.locator('.dock').waitFor(); await student('leaving full screen');
+  // Neither does the board: a card that was never answered is gone after hiding or a reload.
+  const again = async () => { await h.control('Change parts and range'); await h.press('Match the others'); await h.press('Good to go'); await title.waitFor(); };
+  await again(); await h.dock('Entry Ticket'); await h.ticket.waitFor({ state: 'hidden' }); await h.dock('Entry Ticket'); await student('hidden and shown');
+  await again(); await h.page.clock.runFor(700); await h.page.waitForTimeout(300); await h.page.reload(); await h.ready(); await student('a reload');
+}, { clock: true });
+scenario('hand-off-one', async h => {
+  await h.ticket.locator('[data-at=violin]').click(); await h.press('Set the range'); await h.press('Good to go');
+  await h.ticket.getByText('Each student names one note.').waitFor();
+  await h.press('Start here');
+  assert.equal(await h.said.textContent(), 'What note is this? Tap its name.');
+  assert(await h.page.evaluate(() => document.activeElement.matches('.answer')), 'the keyboard is at the answers');
+  await h.control('Change parts and range'); await h.press('Back');
+  await h.press('Choir'); await h.press('Set the range'); await h.notes({ size: 5 }); await h.apply(); await h.press('Match the others');
+  for (const use of await h.ticket.getByRole('button', { name: /^Use / }).all()) await use.click();
+  await h.press('Good to go');
+  await h.ticket.getByText('Each student taps their voice part, then names one note.').waitFor();
+  await h.press('Start here');
+  await h.ticket.getByText('Tap your voice part').waitFor();
+});
+for (const theme of ['sunny', 'under']) scenario('hand-off-sizes-' + theme, async h => {
+  const problems = [];
+  await h.press('Whole band'); await h.press('Set the range'); await h.press('Match the others'); await h.press('Good to go');
+  for (const [name, [w, ht]] of Object.entries(shapes)) {
+    await h.size(w, ht);
+    problems.push(...(await audit(h.ticket)).map(issue => `${name}: ${issue}`));
+    if (['smallest', 'large'].includes(name)) await h.shot(`hand-off-${theme}-${name}`, h.ticket);
+  }
+  assert.deepEqual(problems, []);
+}, { theme, viewport: { width: 1920, height: 1080 } });
+
 scenario('one-part', async h => {
   await h.ticket.locator('[data-at=violin]').click();
   await h.press('Set the range');
   await h.ticket.getByText('Violin reads D4–A4.').waitFor();
   assert.equal(await h.ticket.getByLabel('Part to set first').count(), 0);
-  await h.press('Good to go');
+  await h.press('Good to go'); await h.press('Start here');
   assert.equal(await h.ticket.locator('.ticket-player').count(), 0, 'one part needs no picker');
   const first = await h.note();
   await h.page.clock.runFor(60000);
@@ -321,13 +492,13 @@ scenario('sizes-setup', async h => {
   await h.press('Match the others'); await all('check');
   assert.deepEqual(problems, []);
   // A resize never starts the setup over.
-  await h.ticket.getByText('1 octave from concert B♭').waitFor();
+  await h.ticket.getByText('Matched to Flute in concert B♭').waitFor();
   assert.equal(await h.ticket.locator('.ticket-match').count(), 12);
 }, { viewport: { width: 1920, height: 1080 } });
 scenario('sizes-turn', async h => {
   // Concert A gives alto sax six sharps, with an E♯ that shows second names on the board.
-  await h.press('Whole band'); await h.press('Set the range'); await h.press('A'); await h.press('Match the others');
-  await h.press('Good to go');
+  await h.press('Whole band'); await h.press('Set the range'); await h.notes({ key: 'A' }); await h.apply(); await h.press('Match the others');
+  await h.press('Good to go'); await h.press('Start here');
   const problems = [];
   const all = async step => { for (const [name, [w, ht]] of Object.entries(shapes)) {
     await h.size(w, ht);
@@ -369,11 +540,19 @@ for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewp
   await h.press('Whole band'); await look('parts');
   await h.press('Set the range'); await look('range');
   await h.press('Match the others'); await look('check');
-  await h.press('Good to go'); await look('picker');
+  await h.press('Good to go'); await look('ready'); await h.press('Start here'); await look('picker');
   await h.control('Full screen ticket');
   await h.button('Exit full screen ticket').waitFor();
   await look('full-picker', true);
-  await h.play('horn-f'); await h.wrong(); await look('full-miss', true);
+  if (id === 'chromebook-short') {
+    // At 1280 × 600, F3 and a C♯3 guess need the most room after leaving full screen.
+    await h.ticket.locator('.ticket-player[data-part=horn-f]').evaluate(horn => {
+      const random = Math.random;
+      try { Math.random = () => 0; horn.click(); } finally { Math.random = random; }
+    });
+    assert.match(await h.note(), /6 half-space steps below staff/);
+  } else await h.play('horn-f');
+  await h.wrong(); await look('full-miss', true);
   const note = await h.note();
   await h.press('Exit full screen ticket');
   assert.equal(await h.note(), note);
@@ -381,9 +560,39 @@ for (const { id, viewport, hasTouch } of [...primaryViewports, ...secondaryViewp
   assert.deepEqual(problems, []);
 }, { viewport, hasTouch });
 
+// The checks above draw notes by chance. The staff is smallest when a note at the end of a range meets a guess further out,
+// such as C for a horn's low F, so here every part shows its lowest and highest note with every other letter.
+for (const [id, size] of [['', 0], ['-smallest', [322, 340]], ['-below-wide', [600, 340]]]) scenario('outer-notes' + id, async h => {
+  await h.setUp();
+  await h.page.evaluate(() => { const real = Math.random; Math.random = () => window.pick ?? real(); });
+  const problems = [], seen = new Set(), places = new Set();
+  if (size) await h.size(...size);
+  for (const part of Object.keys(approved)) for (const pick of [0, .999]) {
+    await h.page.evaluate(pick => { window.pick = pick; }, pick);
+    await h.play(part);
+    const { letter } = await h.answer();
+    seen.add(part + letter + (pick ? ' high' : ' low'));
+    const place = () => h.ticket.locator('.answers').evaluate(n => Math.round(n.getBoundingClientRect().top));
+    places.add(await place());
+    for (const guess of 'CDEFGAB'.replace(letter, '')) {
+      await h.key({ letter: guess, accidental: 0 }).dispatchEvent('click');
+      assert.equal(await h.ticket.locator('.ticket-theirs text').textContent(), guess);
+      places.add(await place());
+      problems.push(...(await audit(h.ticket)).map(issue => `${part} ${pick ? 'high' : 'low'} ${letter}, guess ${guess}: ${issue}`));
+    }
+    await h.key({ letter, accidental: (await h.answer()).accidental ? 0 : letter === 'B' || letter === 'E' ? -1 : 1 }).dispatchEvent('click');
+    assert.equal(await h.said.textContent(), 'Right letter. Now check the key signature.');
+    places.add(await place());
+    await h.page.clock.runFor(20100);
+  }
+  assert(seen.has('horn-fF low'), 'the horn starts on its low F');
+  assert.deepEqual(problems, []);
+  assert.equal(places.size, 1, 'no reply moves the answers');
+}, { viewport: size ? { width: 1920, height: 1080 } : secondaryViewports.find(({ id }) => id === 'chromebook-short').viewport, clock: true });
+
 // Whenever there is room for the buddy, all of them shows, and no word, staff or button is under them.
 const everything = '.ticket-top > *, .ticket-card h3, .ticket-card p, .ticket-player, .ticket-staff, .answer, .widget-head button, .ticket-setup button';
-const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie'];
+const buddies = community ? ['Uno'] : ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'];
 for (const who of buddies) scenario('buddy-' + who, async h => {
   const problems = [], seen = new Set(), node = h.ticket.locator('.ticket-friend .uno');
   const look = async step => {
@@ -475,7 +684,7 @@ scenario('only-exit', async h => {
   assert.equal(await start.count(), 0);
   await h.press('Whole band'); await h.press('Set the range'); assert.equal(await start.count(), 0);
   await h.press('Match the others'); assert.equal(await start.count(), 0);
-  await h.press('Good to go');
+  await h.press('Good to go'); await h.press('Start here');
   const place = () => h.ticket.evaluate(n => ['left', 'top', 'width', 'height'].map(k => n.style[k]).join());
   const before = await place();
   const only = async () => {
@@ -522,7 +731,7 @@ scenario('only-exit', async h => {
   assert.equal(await start.count(), 0);
   await h.press('Back'); assert.equal(await start.count(), 0);
   await h.control('Change parts and range');
-  await h.ticket.getByText('What do you play?').waitFor();
+  await h.ticket.getByText('Tap your instrument').waitFor();
   await h.control('Full screen ticket');
   assert.deepEqual(await only(), ['Exit full screen ticket', 'part']);
   await h.press('Exit full screen ticket'); await back();
@@ -593,7 +802,7 @@ scenario('missed', async h => {
     assert.deepEqual(await alert.evaluate(n => { const r = n.getBoundingClientRect(); return [r.x, r.y, Math.round(r.width - innerWidth), Math.round(r.height - innerHeight), n.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))]; }), [0, 0, 0, 0, true], 'the notice covers the ticket');
     assert.equal(await door(), 1);
   };
-  const fresh = async () => { assert.equal(await door(), 1); await h.ticket.getByText('What do you play?').waitFor(); await h.play('oboe'); assert.equal(await h.ticket.locator('.ticket-staff').count(), 1); await h.page.clock.fastForward(21000); await h.ticket.getByText('What do you play?').waitFor(); };
+  const fresh = async () => { assert.equal(await door(), 1); await h.ticket.getByText('Tap your instrument').waitFor(); await h.play('oboe'); assert.equal(await h.ticket.locator('.ticket-staff').count(), 1); await h.page.clock.fastForward(21000); await h.ticket.getByText('Tap your instrument').waitFor(); };
   // The browser spends the first Escape on its full screen. The notice still waits, and so does the ticket under it.
   await miss();
   await h.shot('full-missed');
@@ -611,14 +820,14 @@ scenario('missed', async h => {
   // Dismiss leaves the browser's full screen alone.
   await miss();
   await h.page.waitForFunction(() => document.fullscreenElement);
-  await alert.getByRole('button').click();
+  await alert.locator('.control--primary').click();
   await alert.waitFor({ state: 'detached' });
   assert(await h.page.evaluate(() => !!document.fullscreenElement));
   await fresh();
   await h.press('Exit full screen ticket');
   // Coming back to the tab also offers the next class. The notice comes first and the ticket is still there after both.
   await miss(true);
-  await alert.getByRole('button').click();
+  await alert.locator('.control--primary').click();
   await alert.waitFor({ state: 'detached' });
   await offer.click();
   await fresh();
@@ -637,11 +846,11 @@ scenario('board', async h => {
   await h.play('flute');
   await h.dock('Entry Ticket'); await h.ticket.waitFor({ state: 'hidden' });
   await h.dock('Entry Ticket');
-  await h.ticket.getByText('What do you play?').waitFor();
+  await h.ticket.getByText('Tap your instrument').waitFor();
   await h.play('flute');
   const press = (name, scope = h.page) => isTrayAction(name) ? pressInTray(h.page, name) : scope.getByRole('button', { name, exact: true }).click();
   await press('Board menu'); await press('Next class'); await press('Reset for next class');
-  await h.ticket.getByText('What do you play?').waitFor();
+  await h.ticket.getByText('Tap your instrument').waitFor();
   // A locked layout keeps its place and still takes answers.
   await press('Lock layout');
   await h.play('oboe'); await h.right(); await h.pass.waitFor();
@@ -673,9 +882,9 @@ scenario('board', async h => {
   assert.deepEqual(tickets.map(data => Object.keys(data).sort()), [community ? ['kind', 'parts'] : ['buddy', 'kind', 'parts'], ['kind', 'parts']]);
   assert.deepEqual(tickets[0].parts[0], { id: 'flute', range: ['Bb4', 'Bb5'], key: 'Bb' });
   // The same tickets come back, ready for a new student, after a reload, in a copy and from a file.
-  const same = async () => { await h.ready(); assert.equal(await h.ticket.getByText('What do you play?').count(), 2); assert.equal(await h.page.locator('.ticket-theirs').count(), 0); assert.deepEqual(setups(await download()), tickets); };
+  const same = async () => { await h.ready(); assert.equal(await h.ticket.getByText('Tap your instrument').count(), 2); assert.equal(await h.page.locator('.ticket-theirs').count(), 0); assert.deepEqual(setups(await download()), tickets); };
   await h.page.reload(); await same();
-  await press('Board menu'); await press('Duplicate'); await press('Create copy'); await same();
+  await press('Board menu'); await h.page.locator('.board-card[aria-current] .copy').click(); await press('Save name'); await h.page.locator('.board-card:has(.rename:focus) .card-open').click({ position: { x: 12, y: 12 } }); await same();
   await press('Board menu');
   await h.page.locator('input[type=file]').setInputFiles({ name: 'door.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
   await press('Import board'); await same();

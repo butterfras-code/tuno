@@ -8,7 +8,8 @@ export type Storage = {
   saved: Saved;
   skipped?: string;
   temporary?: boolean;
-  recover?: (id: string, board: Board) => void;
+  /** Keep unsaved edits beside the saved board. The next save takes them away again. */
+  recover?: (id: string, board: Board) => Promise<void>;
   recovered?: boolean;
   damagedDraft?: boolean;
   read: (id: string) => Promise<Saved>;
@@ -49,8 +50,9 @@ export async function openBoard(): Promise<Storage> {
   // The final edit may arrive just before the document is detached. Fold
   // pending snapshots into the catalog in this same startup transaction.
   // A stale revision becomes a separate copy, never a destructive overwrite.
+  const drafted = IDBKeyRange.bound('draft:', 'draft;');
   function drafts() {
-    const cursor = table.openCursor(IDBKeyRange.bound('draft:', 'draft;'));
+    const cursor = table.openCursor(drafted);
     cursor.onsuccess = () => {
       const c = cursor.result;
       if (!c) return;
@@ -64,11 +66,17 @@ export async function openBoard(): Promise<Storage> {
         return;
       }
       const original = library.entries.find((i) => i.id === v.id);
+      // A board leaves the catalog only when a teacher deletes it. Edits another tab still held must not bring it back.
+      if (!original) {
+        c.delete();
+        c.continue();
+        return;
+      }
       const own = library.revision === v.revision || v.unconfirmed?.includes(library.revision);
-      if (original && own) {
+      if (own) {
         table.put(v, original.id);
       } else {
-        const copy = entry('Recovered · ' + (original?.name ?? 'Board'), library.entries);
+        const copy = entry('Recovered · ' + original.name, library.entries);
         library.entries.push(copy);
         table.put(v, copy.id);
         recovered = true;
@@ -114,6 +122,7 @@ export async function openBoard(): Promise<Storage> {
     const t = transaction();
     t.objectStore('boards').put({ ...record(board), id, revision, unconfirmed: [...unconfirmed] }, draftKey);
     t.commit();
+    return done(t);
   }
   function read(id: string) {
     return new Promise<Saved>((resolve, reject) => {
@@ -148,7 +157,15 @@ export async function openBoard(): Promise<Storage> {
       }
       try {
         for (const [id, board] of writes) store.put(record(board), id);
-        if (remove) store.delete(remove);
+        if (remove) {
+          store.delete(remove);
+          // Edits another tab was still holding to this board go with it.
+          store.openCursor(drafted).onsuccess = (e) => {
+            const c = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
+            if (c?.value?.id === remove) c.delete();
+            c?.continue();
+          };
+        }
         store.delete(draftKey);
         store.put({ ...(next ?? r.result), revision: token }, 'library');
       } catch (error) {

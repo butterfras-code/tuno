@@ -61,6 +61,7 @@ export function sequenceProblem(pool: readonly SpelledPitch[], input: TargetInpu
     if (previous && !targetChoices(pool, input, previous).length) return 'Choose notes that can follow the last note, or start a new round.';
     return '';
   }
+  if (input.chart?.instrument === 'trombone') return 'Choose two different notes with no slide position in common.';
   return input.chart ? 'Choose two notes with no fingering in common, including one that requires a finger or valve.'
     : 'Choose at least two different pitches for microphone play.';
 }

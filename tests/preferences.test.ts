@@ -82,3 +82,18 @@ test('activity clicks follow saved metronome volume including mute and default t
   storage.setItem(PREFERENCES_KEY, 'invalid');
   assert.deepEqual(activityClickSettings(), { accent: true, clickSound: 'beep', clickVolume: 50 });
 });
+
+test('the range of keys on Tone is remembered, and only the three offered are accepted', () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  const first = createPracticeStore();
+  keepPreferences(first, storage);
+  assert.equal(first.get().toneKeys, 22);
+  const note = first.get().toneNote;
+  first.dispatch({ type: 'tone-keys', value: 15 });
+  first.dispatch({ type: 'tone-keys', value: 16 as 15 });
+  assert.deepEqual([first.get().toneKeys, first.get().toneNote], [15, note]);
+  const next = createPracticeStore();
+  keepPreferences(next, storage);
+  assert.equal(next.get().toneKeys, 15);
+});

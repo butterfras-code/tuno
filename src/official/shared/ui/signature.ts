@@ -1,7 +1,8 @@
 import type { Act } from '../../../shared/ui/celebration.ts';
 import { buddies, type Buddy } from '../../../shared/theme/buddy.ts';
 import { getTheme } from '../../../shared/theme/state.ts';
-import { toasts } from './classic-pack/toasts/index.ts';
+import { chestBump } from './squirrel-performer.ts';
+import { toasts, type Toast } from './classic-pack/toasts/index.ts';
 import { animatedUno } from './expectant-uno.ts';
 import { HELD, LENGTH as ZOOMIES, zoomies } from './daisy/zoomies.js';
 import { BOX, cast, dream, HELD as ROAR, LENGTH as DREAM, REVEAL } from './ollie/dream.js';
@@ -100,7 +101,8 @@ function dash(): Act {
   };
 }
 
-// Ollie puffs himself into a tiger and roars. It does not last, and he is the last to know. The message waits until he does.
+// Ollie puffs himself into a tiger and roars. The message arrives, large, with the
+// roar. The tiger does not last, and he is the last to know.
 function daydream(): Act {
   const art = actor(dream(reduced.matches ? ROAR : 0));
   delete art.root.dataset.uno;
@@ -125,6 +127,7 @@ function daydream(): Act {
     node,
     duration: reduced.matches ? 5000 : DREAM + 300,
     reveal: reduced.matches ? 0 : REVEAL,
+    loud: true,
     start() {
       began = performance.now();
       film.request();
@@ -147,10 +150,10 @@ function bigTreat(): Act {
   };
 }
 
-// Classic has a performance of its own for every buddy, each a drawing that depends only on its time.
-function toast(id: Buddy): Act {
-  const { LENGTH: length, HELD: held, REVEAL: reveal = 0, draw } = toasts[id];
-  const art = actor(draw(reduced.matches ? held : 0));
+// A complete performance drawn from time, including Classic and the pair's two looks.
+function toast(filmstrip: Toast): Act {
+  const { LENGTH: length, HELD: held, REVEAL: reveal = 0, draw } = filmstrip;
+  const art = actor(draw(reduced.matches ? held : 0, undefined, reduced.matches));
   delete art.root.dataset.uno;
   // Biscuits, dust and Daisy come and go past the edge of the drawing. The stage does the cropping.
   art.root.style.overflow = 'visible';
@@ -164,13 +167,14 @@ function toast(id: Buddy): Act {
     const t = Math.min(length, now - began);
     // Uno's biscuit and Daisy come from beyond the edge of whatever screen they are on.
     const scale = Math.min(node.clientWidth / box.width, node.clientHeight / box.height);
-    art.draw(draw(reduced.matches ? held : t, scale ? innerWidth / 2 / scale : undefined));
+    art.draw(draw(reduced.matches ? held : t, scale ? innerWidth / 2 / scale : undefined, reduced.matches));
     return !reduced.matches && t < length;
-  });
+  }, filmstrip.frameGap);
   return {
     node,
     duration: reduced.matches ? 5000 : length + 300,
     reveal: reduced.matches ? 0 : reveal,
+    loud: !!filmstrip.LOUD,
     start() {
       began = performance.now();
       film.request();
@@ -209,13 +213,13 @@ function encore(id: Buddy): Act {
 }
 
 // The specials that make a celebration. A buddy without one still has the stock celebration.
-const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles, zoomies: dash, daydream };
+const performances: Partial<Record<Special, () => Act>> = { biscuit: bigTreat, wrestle, wiggle: wiggles, zoomies: dash, daydream, chestBump: () => toast(chestBump('storybook')) };
 const own = (id: Buddy) => specials[id].map((act) => performances[act]).find(Boolean);
 /** The buddies with an approved signature performance. The others join when theirs is drawn. */
 export const signatures: readonly Buddy[] = buddies.filter(own);
 
 export function signature(id: Buddy): Act {
-  if (getTheme() === 'classic') return toast(id);
+  if (getTheme() === 'classic') return toast(toasts[id]);
   const act = own(id);
   return act ? act() : encore(id);
 }

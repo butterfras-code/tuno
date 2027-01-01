@@ -1,6 +1,7 @@
 import { select } from '../shared/ui/components.ts';
 import {
   backupLimit,
+  copyName,
   dock,
   docked,
   duplicate,
@@ -13,7 +14,7 @@ import {
   type Entry,
   type Named,
 } from './library.ts';
-import { maxBytes, portable, tools, type Board, type Item, type Kind } from './model.ts';
+import { isClock, maxBytes, portable, tools, type Board, type Item, type Kind } from './model.ts';
 import type { Storage } from './storage.ts';
 import {
   actionButton,
@@ -27,7 +28,17 @@ import {
   notice,
   sym,
   toggle,
+  type Icon,
 } from './ui.ts';
+
+type CopyMode = Parameters<typeof duplicate>[1];
+/** What one press of Copy leaves out. */
+const usualCopy: CopyMode = 'anonymous';
+const copyModes: { label: string; value: CopyMode }[] = [
+  { label: 'Without name lists or picks', value: 'anonymous' },
+  { label: 'Everything, names and picks too', value: 'all' },
+  { label: 'Clean copy for a new class', value: 'clean' },
+];
 
 type Host = {
   area: HTMLElement;
@@ -35,7 +46,7 @@ type Host = {
   opener: HTMLButtonElement;
   /** Draw the dock again after its tools or the board's name change. */
   redock: () => void;
-  replace: (board: Board) => void;
+  replace: (board: Board, id: string) => void;
   offer: (time: number) => void;
   failure: (e: unknown) => string;
   reset: () => void;
@@ -54,6 +65,7 @@ export function workspaces(
     history = el('small', 'backup-time');
   status.role = 'status';
   let generation = 0,
+    kept = 0,
     dirty = false;
   function report() {
     status.textContent = warning.textContent || (dirty ? 'Saving…' : 'Saved in this browser on this device');
@@ -80,7 +92,16 @@ export function workspaces(
     generation++;
     dirty = true;
     report();
+    keep();
     pending = window.setTimeout(flush, 180);
+  }
+  /** Write the recovery copy with each edit. Firefox can end a closing tab's script before it writes one. */
+  function keep() {
+    const version = generation;
+    try {
+      // A copy that could not be written leaves the save to report the problem.
+      store.recover?.(current().id, board).then(() => (kept = version), () => {});
+    } catch {}
   }
   // Keep the old board live until the destination has been validated and the
   // whole transaction commits. A failed switch must never discard edits.
@@ -133,7 +154,7 @@ export function workspaces(
       menu.close();
       dirty = false;
       generation++;
-      replace(saved.board);
+      replace(saved.board, current().id);
       area.scrollTop = 0;
       offer(saved.time);
     });
@@ -164,24 +185,6 @@ export function workspaces(
       field.select();
     }
   }
-  function rename() {
-    const field = title(current().name);
-    const d = dialog('Rename board', labeled('Board name', field));
-    submit(
-      d,
-      field,
-      'Rename',
-      (name) =>
-        void run(async () => {
-          const others = library.entries.slice(1);
-          await commit(
-            [{ ...current(), name: uniqueName(name, others) }, ...others],
-            new Map([[current().id, board]]),
-          );
-          menu.close();
-        }),
-    );
-  }
   function create() {
     const field = title(uniqueName('My board', library.entries));
     const cards = el('div', 'starters');
@@ -208,7 +211,7 @@ export function workspaces(
           width: box.w * 100 + '%',
           height: box.h * 100 + '%',
         });
-        cell.append(icon(data.kind));
+        cell.append(icon(isClock({ data }) ? 'clock' : data.kind));
         icons.append(cell);
       }
       b.ariaDescription = template.kinds.map((k) => tools[k].name).join(', ') || 'Start with an empty board';
@@ -219,34 +222,115 @@ export function workspaces(
       switchTo(undefined, [{ name, board: starter(chosen, area.clientWidth, area.clientHeight) }]),
     );
   }
-  function copy() {
-    const field = title(uniqueName(current().name, library.entries));
-    const choice = select([
-      { label: 'Without name lists or picks', value: 'anonymous' },
-      { label: 'Everything, including name lists and picks', value: 'all' },
-      { label: 'Clean copy for a new class', value: 'clean' },
-    ]);
-    const note = el('p');
-    const explain = () =>
-      (note.textContent =
-        choice.value === 'clean'
-          ? 'Clear lists, picks and drawings. Reset timers. Keep messages, links, settings and layout.'
-          : 'Keep messages, links, settings, drawings and layout. Timers copy paused.');
-    choice.onchange = explain;
-    explain();
-    const d = dialog('Duplicate board', labeled('Board name', field), labeled('Copy options', choice), note);
-    submit(d, field, 'Create copy', (name) =>
-      switchTo(undefined, [{ name, board: duplicate(board, choice.value as Parameters<typeof duplicate>[1]) }]),
+  // One card at a time has its name open for typing. A new copy starts that way.
+  // The snapshot it was copied from can hold names, so it goes when the menu closes or that board is deleted.
+  type Draft = { id: string; copy?: { from: string; source: Board; mode: CopyMode } };
+  let draft: Draft | undefined;
+  /** Change the library without leaving the menu, then draw it again as it now stands, saved or not. */
+  async function manage(fn: () => Promise<void>, after?: () => void) {
+    if (busy) return;
+    await run(fn);
+    if (!menu.open) return;
+    filter();
+    after?.();
+  }
+  const card = (id: string) => panel.querySelector<HTMLElement>('[data-board="' + id + '"]');
+  // A search can leave a card out once it is renamed. The keyboard waits in the search then.
+  const focusCard = (id: string, control: string) =>
+    (card(id)?.querySelector<HTMLElement>(control) ?? search).focus();
+  function edit(item: Entry, copy?: Draft['copy']) {
+    draft = { id: item.id, ...(copy ? { copy } : {}) };
+    filter();
+    const field = card(item.id)?.querySelector('input');
+    field?.focus({ preventScroll: true });
+    field?.select();
+    card(item.id)?.scrollIntoView({ block: 'nearest' });
+  }
+  function finish(id: string) {
+    draft = undefined;
+    filter();
+    focusCard(id, '.rename');
+  }
+  function rename(item: Entry, value: string) {
+    if (value === item.name) return finish(item.id);
+    void manage(
+      async () => {
+        const name = uniqueName(value, library.entries.filter((e) => e.id !== item.id));
+        await commit(library.entries.map((e) => (e.id === item.id ? { ...e, name } : e)), new Map());
+        draft = undefined;
+      },
+      () => (draft ? card(item.id)?.querySelector('input')?.focus() : focusCard(item.id, '.rename')),
     );
   }
-  function remove() {
+  // The new card can arrive under a finger that is already pressing Copy again. That press belongs to the old list.
+  let copiedAt = -Infinity,
+    pressed = { x: 0, y: 0 };
+  const again = (e: MouseEvent) => {
+    const { clientX: x, clientY: y, detail } = e;
+    if (!draft?.copy) pressed = { x, y };
+    if (!draft?.copy || !detail || performance.now() - copiedAt > 500 || Math.hypot(x - pressed.x, y - pressed.y) > 24)
+      return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  /** One press leaves out names and picks. The other choices wait on the new card while it is being named. */
+  function copy(item: Entry) {
+    let made: Entry | undefined, source: Board;
+    void manage(
+      async () => {
+        source = structuredClone(item.id === current().id ? board : (await store.read(item.id)).board);
+        const next = { id: crypto.randomUUID(), name: copyName(item.name, library.entries) };
+        const entries = library.entries.slice();
+        entries.splice(entries.findIndex((e) => e.id === item.id) + 1, 0, next);
+        await commit(entries, new Map([[next.id, duplicate(source, usualCopy)]]));
+        made = next;
+      },
+      () => {
+        if (!made) return focusCard(item.id, '.copy');
+        copiedAt = performance.now();
+        edit(made, { from: item.id, source, mode: usualCopy });
+      },
+    );
+  }
+  function recopy(item: Entry, chosen: NonNullable<Draft['copy']>, mode: CopyMode) {
+    void manage(
+      async () => {
+        await commit(library.entries, new Map([[item.id, duplicate(chosen.source, mode)]]));
+        chosen.mode = mode;
+        seen.delete(item.id);
+      },
+      () => focusCard(item.id, 'select'),
+    );
+  }
+  function remove(item: Entry) {
     confirmAction(
-      'Delete this board?',
-      '“' + current().name + '” and all its contents will be removed from this browser. This cannot be undone.',
+      'Delete “' + item.name + '”?',
+      'This board and everything on it will be removed from this browser. This cannot be undone.',
       'Delete board',
       () => {
-        const next = library.entries[1];
-        switchTo(next, next ? [] : [{ name: 'My board', board: starter(templates[0], 0, 0) }], true);
+        if (item.id === current().id) {
+          const next = library.entries[1];
+          switchTo(next, next ? [] : [{ name: 'My board', board: starter(templates[0], 0, 0) }], true);
+          return;
+        }
+        const at = library.entries.findIndex((e) => e.id === item.id);
+        void manage(
+          async () => {
+            let entries = library.entries.filter((e) => e.id !== item.id);
+            const copied = draft?.copy?.from === item.id ? draft : undefined;
+            if (copied) {
+              // Its other choices went with the board. Keep the name as far as it was typed.
+              const name = card(copied.id)?.querySelector('input')?.value.trim();
+              const others = entries.filter((e) => e.id !== copied.id);
+              if (name) entries = entries.map((e) => (e.id === copied.id ? { ...e, name: uniqueName(name, others) } : e));
+            }
+            await commit(entries, new Map(), item.id);
+            if (copied) draft = undefined;
+            seen.delete(item.id);
+          },
+          // Never leave the keyboard on another board's delete button.
+          () => focusCard((library.entries[at] ?? library.entries.at(-1)!).id, '.card-open, .rename'),
+        );
       },
     );
   }
@@ -295,51 +379,116 @@ export function workspaces(
       card.note.textContent = used;
     }
   }
+  /** The name, with a check to save it and an X to leave it as it was. */
+  function editor(item: Entry, { copy: chosen }: Draft) {
+    const field = title(item.name);
+    const save = sym('Save name', 'check', () => {
+      field.setCustomValidity(field.value.trim() ? '' : 'Give your board a name.');
+      if (field.reportValidity()) rename(item, field.value.trim());
+    });
+    const cancel = sym('Cancel name', 'close', () => finish(item.id));
+    save.classList.add('save-name');
+    field.oninput = () => field.setCustomValidity('');
+    const line = el('div', 'name-editor');
+    line.append(field, save, cancel);
+    line.onkeydown = (e) => {
+      if (e.isComposing) return;
+      // Escape belongs to the name first. The menu stays open.
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(item.id);
+      } else if (e.key === 'Enter' && e.target === field) {
+        e.preventDefault();
+        save.click();
+      }
+    };
+    if (!chosen) return [line];
+    const choice = select(copyModes);
+    choice.value = chosen.mode;
+    choice.onchange = () => recopy(item, chosen, choice.value as CopyMode);
+    const options = labeled('Copy options', choice);
+    options.classList.add('copy-options');
+    return [line, options];
+  }
+  function boardCard(item: Entry, cards: Map<string, { picture: HTMLElement; note: HTMLElement }>) {
+    const open = item.id === current().id,
+      node = el('div', 'board-card'),
+      picture = open ? preview(board.items) : el('span', 'mini-layout'),
+      text = el('div', 'card-text'),
+      note = el('small', '', open ? 'Open now' : '');
+    node.dataset.board = item.id;
+    node.role = 'group';
+    node.ariaLabel = item.name;
+    if (open) node.ariaCurrent = 'true';
+    else cards.set(item.id, { picture, note });
+    if (draft?.id === item.id) {
+      node.classList.add('editing');
+      node.append(...editor(item, draft));
+      return node;
+    }
+    const name = el('span', 'card-name', item.name);
+    if (!open) {
+      // The button covers the whole card, under the controls that sit on it.
+      const go = el('button', 'card-open');
+      go.type = 'button';
+      go.ariaLabel = 'Switch to ' + item.name;
+      go.onclick = () => switchTo(item);
+      node.append(go);
+    }
+    const control = (verb: string, key: Icon, run: () => void) => {
+      const b = sym(verb + ' ' + item.name, key, run);
+      b.classList.add(verb.toLowerCase());
+      b.title = verb;
+      return b;
+    };
+    text.append(name, control('Rename', 'edit', () => edit(item)), note);
+    node.append(
+      picture,
+      text,
+      control('Copy', 'copy', () => copy(item)),
+      control('Delete', 'clear', () => remove(item)),
+    );
+    return node;
+  }
+  const recent = el('div', 'recent');
+  recent.role = 'group';
+  recent.ariaLabel = 'Recent boards';
+  for (const event of ['mousedown', 'click'] as const) menu.addEventListener(event, again, true);
+  recent.addEventListener('input', () => (copiedAt = -Infinity));
+  let search = input('Find a board', '', titleLimit);
+  function filter() {
+    const cards = new Map<string, { picture: HTMLElement; note: HTMLElement }>();
+    const query = search.value.toLowerCase().trim();
+    const top = recent.scrollTop;
+    // Drawing the cards again must not lose what the teacher has typed.
+    const typed = draft && card(draft.id)?.querySelector('input')?.value;
+    // A card being named stays, whatever the search says.
+    const found = library.entries.filter((e) => e.id === draft?.id || e.name.toLowerCase().includes(query));
+    recent.replaceChildren(...found.map((item) => boardCard(item, cards)));
+    if (!found.length) recent.append(el('p', '', 'No matching boards'));
+    const field = draft && card(draft.id)?.querySelector('input');
+    if (field && typed !== undefined) field.value = typed;
+    recent.scrollTop = top;
+    search.hidden = library.entries.length < 6 && !query;
+    void illustrate(cards);
+  }
+  menu.addEventListener('close', () => {
+    if (menu.open) return;
+    draft = undefined;
+    recent.replaceChildren();
+  });
   function list() {
-    const heading = el('h2', '', current().name);
-    heading.ariaDescription = 'Current board';
-    heading.classList.toggle('long-title', current().name.length > 32);
+    draft = undefined;
     const named = el('div', 'board-name');
-    named.append(heading, status);
+    named.append(el('h2', '', 'My boards'), status);
     const titleRow = el('div', 'menu-head');
     titleRow.append(
       named,
-      sym('Rename board', 'edit', rename),
       sym('Close', 'close', () => menu.close()),
     );
-    const here = el('div', 'board-card');
-    here.ariaCurrent = 'true';
-    const hereText = el('span', 'card-text', current().name);
-    hereText.append(el('small', '', 'Open now'));
-    here.append(preview(board.items), hereText);
-    const recent = el('div', 'recent');
-    recent.role = 'group';
-    recent.ariaLabel = 'Recent boards';
-    const search = input('Find a board', '', titleLimit);
+    search = input('Find a board', '', titleLimit);
     search.placeholder = 'Find a board';
-    search.hidden = library.entries.length < 6;
-    const filter = () => {
-      recent.replaceChildren(here);
-      const cards = new Map<string, { picture: HTMLElement; note: HTMLElement }>();
-      const query = search.value.toLowerCase().trim();
-      here.hidden = !!query;
-      for (const item of library.entries.slice(1)) {
-        if (!item.name.toLowerCase().includes(query)) continue;
-        const b = el('button', 'board-card'),
-          picture = el('span', 'mini-layout'),
-          text = el('span', 'card-text', item.name),
-          note = el('small');
-        b.type = 'button';
-        b.onclick = () => switchTo(item);
-        b.ariaLabel = 'Switch to ' + item.name;
-        text.append(note);
-        b.append(picture, text);
-        recent.append(b);
-        cards.set(item.id, { picture, note });
-      }
-      if (query && !cards.size) recent.append(el('p', '', 'No matching boards'));
-      void illustrate(cards);
-    };
     search.oninput = filter;
     const fresh = el('button', 'board-card new-card');
     fresh.type = 'button';
@@ -503,12 +652,8 @@ export function workspaces(
   }
   function depart() {
     clearTimeout(pending);
-    if (dirty && store.recover)
-      try {
-        store.recover(current().id, board);
-      } catch (error) {
-        failure(error);
-      }
+    // Another tab may already have recovered the copy of these edits. Writing it again would recover it twice.
+    if (dirty && kept !== generation) keep();
   }
-  return { depart, reflect, pinned, pin, create, copy, remove, panel, files, list, changed, flush };
+  return { depart, reflect, pinned, pin, create, panel, files, list, changed, flush };
 }

@@ -12,6 +12,47 @@ const probe = await readFile(new URL('controls/probe.css', import.meta.url), 'ut
 const host = await hostBuild();
 const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
 
+/** Every control on this page that uses the shared styles, by tool and role. A new one is listed here once it has been reviewed. */
+const START = ['Start listening', 'Play tone', 'Start metronome'];
+const OPTED_IN = {
+  'transport tuner': [START[0]], 'transport tone': [START[1]], 'transport metronome': [START[2]],
+  'compact transport strip': START,
+  'list tuner': ['Transposition'], 'setting tuner': ['A4 = 440 Hz'], 'segment tuner': ['Dial', 'Trail'], 'picture tuner': ['Show Uno'],
+  'list metronome': ['Accent', 'Subdivision', 'Click sound'], 'picture metronome': ['Show beats', 'Show Uno'],
+  'setting metronome': ['+1', '+5', '−1', '−5', 'Volume · 50%'],
+  'segment tone': ['8', '15', '22'],
+};
+async function optedIn(page) {
+  const { found, raised } = await page.evaluate(() => {
+    const found = {}, raised = [];
+    for (const node of document.querySelectorAll('.ui-control, .ui-field, .ui-row')) {
+      const name = node.ariaLabel || node.textContent, has = role => node.classList.contains('control--' + role);
+      const role = has('transport') ? has('compact') ? 'compact transport' : 'transport' : node.closest('.segmented') ? 'segment' : node.closest('.option-select') ? 'list' : node.classList.contains('icon-toggle') ? 'picture' : node.closest('.option-group') ? 'setting' : node.className;
+      (found[role + ' ' + (node.closest('.practice-view')?.id.replace('view-', '') ?? 'strip')] ??= []).push(name);
+      if (!/^none$|inset$/.test(getComputedStyle(node).boxShadow)) raised.push(name);
+    }
+    return { found, raised };
+  });
+  assert.deepEqual(found, OPTED_IN);
+  assert.deepEqual(raised, START, 'Only the Start of each tool is raised');
+  assert.equal(await page.locator('.option-group .control').count(), 0, 'A strip holds no control in the old style');
+  // A strip paints one surface behind its settings, so read their ink against that, in every tool.
+  const faint = await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const light = color => {
+      ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      if (a !== 255) throw Error('Not opaque: ' + color);
+      return [r, g, b].map(c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+    };
+    return [...document.querySelectorAll('.option-group .ui-control:not(.icon-toggle), .segmented .ui-control, .option-group .option-name')].map(node => {
+      const [dark, bright] = [light(getComputedStyle(node).color), light(getComputedStyle(node.matches('.segmented [aria-pressed=true]') ? node : node.closest('.segmented, .option-group')).backgroundColor)].sort((a, b) => a - b);
+      return { name: node.ariaLabel || node.textContent, ratio: (bright + .05) / (dark + .05) };
+    }).filter(({ ratio }) => ratio < 4.5);
+  });
+  assert.deepEqual(faint, [], 'Every setting is readable');
+}
+
 async function check(page, role) {
   const mic = page.locator('.tuner-mic');
   const active = role === 'teal';
@@ -54,13 +95,36 @@ async function checkMask(control, role) {
   assert(ratio >= 4.5, role + ' contrast ' + ratio);
 }
 
+/** The two kinds of choice in the strips say what is chosen, by name and by sight. */
+async function choices(page) {
+  const views = page.getByRole('group', { name: 'Tuner view', exact: true }), stage = page.locator('.tuner-stage');
+  for (const name of ['Trail', 'Dial']) {
+    await views.getByRole('button', { name, exact: true }).click();
+    assert.deepEqual(await views.locator('[aria-pressed=true]').allTextContents(), [name]);
+    await page.waitForFunction(name => document.querySelector('.tuner-stage').dataset.view === name, name.toLowerCase());
+  }
+  const [on, off] = await views.getByRole('button').evaluateAll(all => all.map(node => getComputedStyle(node).backgroundColor));
+  assert.notEqual(on, off, 'The chosen view is filled');
+  const dog = page.locator('#view-tuner .buddy-toggle'), face = dog.locator('.icon-toggle-face'), look = () => face.evaluate(node => [getComputedStyle(node).borderTopColor, getComputedStyle(node, '::after').content]);
+  assert.equal(await dog.getAttribute('aria-pressed'), 'true');
+  const shown = await look();
+  await dog.click();
+  assert.equal(await dog.getAttribute('aria-pressed'), 'false');
+  assert.equal(await stage.locator('.tuner-friend').isVisible(), false);
+  const hidden = await look();
+  assert.ok(shown[0] !== hidden[0] && shown[1] === 'none' && hidden[1] !== 'none', 'A hidden buddy is struck through');
+  await dog.click();
+  await stage.locator('.tuner-friend').waitFor();
+}
+
 async function exercise(page, theme, hasTouch) {
   await page.goto(host.url + '?theme=' + theme);
   const mic = page.locator('.tuner-mic');
-  await mic.waitFor();
+  await page.locator('.wake-uno-button').waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
-  assert.equal(await page.locator('.ui-control, .ui-field, .ui-row').count(), 6);
+  await optedIn(page);
+  await choices(page);
   for (const action of ['tuner-mic', 'tone-play', 'metronome-play']) {
     assert.equal(await page.locator('.ui-control.control--transport.' + action).count(), 1);
   }
@@ -80,6 +144,16 @@ async function exercise(page, theme, hasTouch) {
     return ['backgroundColor', 'color', 'boxShadow'].every(key => getComputedStyle(el)[key] === mic[key]);
   }));
   await checkMask(wake, 'Wake');
+  // A phone has one main button at a time. Hiding the buddy leaves Start listening in Wake's place.
+  const dog = page.locator('#view-tuner .buddy-toggle');
+  const phone = page.viewportSize().width <= 650;
+  assert.equal(await mic.isVisible(), !phone);
+  if (phone) {
+    const place = await wake.boundingBox();
+    await dog.click();
+    const now = await mic.boundingBox();
+    assert.ok(Math.abs(place.x + place.width - now.x - now.width) < 2 && Math.abs(place.y - now.y) < 6, 'Start listening takes the same corner');
+  }
   await check(page, 'cta');
   for (let i = 0; i < 20 && !await mic.evaluate(el => el.matches(':focus-visible')); i++) {
     await page.keyboard.press('Tab');
@@ -199,6 +273,7 @@ async function exercise(page, theme, hasTouch) {
 
   // Wake is a second entry to the same microphone. Stop all returns focus
   // to the workspace, even when only the square is visible on a phone.
+  if (phone) await dog.click();
   await wake.press('Enter');
   await page.waitForFunction(() => document.querySelector('.pitch-note').textContent === 'A4');
   await tone();
@@ -231,7 +306,13 @@ async function exercise(page, theme, hasTouch) {
   assert.equal(await mic.evaluate(el => getComputedStyle(el).opacity), '0.6');
   await mic.evaluate(el => { el.disabled = false; });
 
+  for (const setting of await page.locator('#view-tuner .option-group .ui-control').all()) {
+    await page.keyboard.press('Shift'); await setting.focus();
+    assert(await setting.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid'), 'A setting shows keyboard focus');
+  }
+
   // Test-only palette on the actual production control. Keep the rest of the page intact.
+  if (phone) await dog.click();
   await page.addStyleTag({ content: probe.replace('#probe', '.tuner-options.ui-controls') });
   await check(page, 'cta');
   const css = await mic.evaluate(el => {

@@ -1,8 +1,9 @@
 @import '../shared/ui/celebration.css';
-/* Tools and their controls stay on top, even of a buddy being carried. */
-.cast {
-  isolation: isolate;
-}
+/* Buddies stay behind the tools. One pinned where a card covers most of
+   it shows through instead, and leaves the card's controls usable. */
+.visitor { isolation: isolate; }
+.visitor.over-card { position: relative; z-index: 25; }
+.visitor.over-card .pet { opacity: 0.72; pointer-events: none; }
 .pet {
   position: absolute;
   border: 0;
@@ -16,9 +17,8 @@
   -webkit-touch-callout: none;
   filter: drop-shadow(0 5px 4px #170e0b30);
 }
-.pet.carried {
+.visitor.holding .pet {
   z-index: 1;
-  cursor: grabbing;
 }
 .pet .uno {
   width: 100%;
@@ -26,3 +26,114 @@
   display: block;
   pointer-events: none;
 }
+.visitor .pet-handle {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.visitor .pet-handle.symbol:enabled { background: transparent; color: #172926; }
+.visitor .pet-handle svg { stroke-width: 2.6; }
+.visitor .pet-handle path:first-child { stroke: #fff; stroke-width: 5; }
+.visitor .pet-handle:focus-visible { outline: 3px solid #172926; box-shadow: 0 0 0 6px white; }
+/* Keyboard and screen reader access to the double-tap action, even when locked. */
+.visitor .pet-super {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.visitor .pet-super:focus-visible {
+  z-index: 3;
+  opacity: 1;
+  pointer-events: auto;
+  background: var(--color-surface);
+}
+.visitor .pet-size { cursor: nwse-resize; }
+.visitor .pet-dismiss { cursor: pointer; touch-action: manipulation; }
+/* Keep the ink in the corner even when the full target has to move in over a small buddy. */
+.visitor .pet-dismiss.small { border-radius: 0 8px 0 100%; }
+.visitor .pet-dismiss.small svg { translate: 11px -12px; }
+.visitor:is(.holding, .pointing, .reveal, :has(:focus-visible)) .pet-handle {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .visitor .pet-handle { transition: opacity 160ms; }
+}
+.locked .visitor .pet-handle { display: none; }
+
+.board-dialog.busy-board {
+  width: min(680px, 96vw);
+  grid-template-rows: auto auto minmax(80px, 1fr) auto auto auto;
+  gap: 10px;
+}
+.keep-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  overflow: auto;
+  gap: 5px;
+}
+.busy-board .keep-list .check {
+  min-height: 46px;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  overflow-wrap: normal; word-break: normal;
+}
+.keep-list label:has(:checked) { background: var(--color-tint); }
+.keep-list :is(img, svg) {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.keep-list svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.keep-list input { flex: none; }
+.busy-board .b-row button:last-child:enabled {
+  background: var(--color-accent);
+  color: var(--color-surface);
+}
+@media (max-width: 520px) {
+  .board-dialog.busy-board { padding: 12px; font-size: 14px; }
+  .busy-board .keep-list .check { font-size: 14px; gap: 4px; }
+}
+.busy-board > .b-row:first-child { flex-wrap: nowrap; }
+.busy-board h2 { text-wrap: balance; }
+@media (max-width: 520px) {
+  .keep-list :is(img, svg) { width: 20px; height: 20px; }
+  .busy-board h2 { font-size: 21px; }
+}
+
+/* Tiny live previews open as a whole. The resize corner stays a full-size target. */
+.board .tiny-tool .open-tiny {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  align-items: start;
+  justify-content: end;
+  background: transparent;
+  cursor: zoom-in;
+}
+.tiny-tool .open-tiny:focus-visible { outline-offset: -4px; }
+.board .tiny-tool .widget-head { opacity: 0; }
+.board .tiny-tool .resize {
+  width: var(--board-handle);
+  height: var(--board-handle);
+}
+.board-dialog.busy-board .b-row > .ui-control { white-space: normal; }
+.busy-board strong { font-size: 14px; }
+.busy-board .keep-all { font-weight: 850; }
+
+.widget .move[aria-pressed=true] svg { stroke-width: 2; fill: currentColor; }
+.visitor .pet-handle[aria-pressed=true] path:last-child { fill: #ffc63d; }

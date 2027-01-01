@@ -1,6 +1,6 @@
 # Shared controls and visual baselines
 
-The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. The three main audio transports and their compact counterparts opt in. Wake and settings still use local styles. See [B2 production actions](#b2-production-actions) for the tuNotes and Uno234 rollout. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
+The [tuner microphone](../../src/ui/views/tuner.ts) is the first production consumer of [controls.css](../../src/shared/ui/controls.css). Tune, Tone and UnoMet load one bundle. The three main audio transports, their compact counterparts and the [settings of the Tuner and UnoMet](#settings-beside-a-start) opt in. Wake and Tone's settings still use local styles. See [B2 production actions](#b2-production-actions) for the tuNotes and Uno234 rollout. The [development specimen](../../scripts/controls/specimen.ts) shows factory markup with shared styles, a diagnostic palette and plain markup. Its actions are illustrative.
 
 ## Migrate one control
 
@@ -160,6 +160,30 @@ Official Chromium against `ece07e8`. The workspace sheets show idle and simultan
 
 The Stop all square in Under the Shed previously measured 1.09. The [tuner check](../../scripts/tuner-control-browser-check.mjs) checks the primary and secondary pairs separately, including keyboard activation of Wake and focus recovery after Stop all.
 
+## Settings beside a Start
+
+In the Tuner and UnoMet, one raised button starts the sound and everything else sits in a light outlined strip. The strip is at the top left and Start at the top right, as in tuNotes. `optionGroup(...)` in [components.ts](../../src/ui/components.ts) makes the strip and moves its buttons and selects to `.ui-control`. Its look is local to [styles.css](../../src/styles.css). Every target is at least 44px high. On a phone the strip takes the full width, and the one main button is at the bottom for a thumb: across the whole card in UnoMet, and at the right beside the treat bar in the Tuner.
+
+Each kind of choice has one control, taken from how the rest of tUno already does it:
+
+| Choice | Control | Where |
+| --- | --- | --- |
+| Two or three words | `segmented`: a track with the chosen word filled, like the tools above it and the tabs in tuNotes | Dial or Trail, 8, 15 or 22 keys |
+| A longer list | `optionSelect`: the device's own menu, with an arrow | Transposition, accent, subdivision, click sound |
+| Something shown or hidden | `iconToggle`: a picture, framed while shown, grey and struck through while hidden | the buddy (`buddyToggle`), the beats |
+| A number on a slider | `volumePopover` | A4 reference, volume |
+
+- `optionText` separates a setting's name from its value. A phone puts the small name above the value.
+- `buddyToggle` in [buddy-head.ts](../../src/ui/buddy-head.ts) is the same button in both tools, and changes the one saved setting. In UnoMet it only hides the buddy. The beats have their own toggle, which is there only while an accent is chosen. The labels say “Accent” and “None”; the saved and shared names stay `meter`, `free` and `numbered`.
+- The Tuner on a phone shows one main button at a time: Wake while the buddy sleeps, Start listening in the same corner while the buddy is hidden, and Stop beside the treat bar.
+- The ±1 and ±5 steps are two of these strips.
+- **Stop all audio** is in the page header, left of Share, or in the room's bar during a class. Its slot keeps the room while the button is hidden, so nothing moves when sound starts. When the header scrolls away, the button stays in the corner of the window. Tune, Tone and UnoMet use the full width of an ordinary card and stay in the same place in all three tools, also while Tone's card is wider. [The layout check](../../scripts/layout-browser-check.mjs) compares all of these positions with and without sound.
+- Tone's card alone fills the window. Its white keys are 48 to 96px wide. Three octaves show where they fit, 8, 15 or 22 keys can be chosen, and a choice that does not fit is disabled. A change of range never changes the note.
+
+[The tuner check](../../scripts/tuner-control-browser-check.mjs) lists every one of these controls by name, tool and role, so another control fails it until it is reviewed. It also checks that only the three Starts are raised, that every setting has 4.5 to 1 contrast in each theme, what each kind of choice shows, and that the Tuner's settings show keyboard focus.
+
+Tone's two rows still use the raised buttons.
+
 ## Compact audio and classroom relay contrast
 
 [Before and after in all four themes](relay-compact-contrast.png) · [Transport checks](../../scripts/tuner-control-browser-check.mjs) · [Live relay rehearsal](../../classroom/hot-dog-browser-test.mjs)
@@ -183,8 +207,8 @@ Neon layout remains outside this pilot. Related work includes [#151](https://git
 
 ## Class Mode submission and safety controls
 
-Use [the local receipt rehearsal](../../classroom/receipt-browser-test.mjs) against [Wrangler](../../classroom/README.md#run-locally) for this consumer. A static control specimen cannot exercise authoritative acknowledgment. Capture each revision in a separate directory with `TUNO_EVIDENCE_DIR` and run with `--layouts`. Check the action, Erase position, status, roster, isolated projector and both steps of End room. Use synthetic rooms and keep credentials and join information out of evidence.
+Use [the local receipt rehearsal](../../classroom/receipt-browser-test.mjs) against [Wrangler](../../classroom/README.md#run-locally) for this consumer. A static control specimen cannot exercise authoritative acknowledgment. Capture each revision in a separate directory with `TUNO_EVIDENCE_DIR` and run with `--layouts`. Check the action, Erase position, status, roster, isolated projector and both steps of End class. Use synthetic rooms and keep credentials and join information out of evidence.
 
 The Uno234 student action uses the existing native button factory and toggles the primary role. Importing `actionButton` in the classroom module also ships the practice marker in `launcher.js` through the embedded teacher view. Keep the shared deployment guard unchanged. Keep the button width stable through sending and receipt so a second tap cannot erase work. Preserve keyboard focus with `aria-disabled` and guard activation explicitly. Update the single polite status only when its message changes. Match the full written answer against the current seat's accepted value. A generic room update is insufficient to release a pending send. Keep a newer local draft even if it matches the previous accepted answer.
 
-The suite also mounts confirmations on routes outside the shared recipe's deployment allowlist. Use the classroom-scoped destructive tint, foreground and border on both steps of End room. Consolidate when the shared sheet supports those routes. Test the intended action by accessible name or `[data-confirm]`, independently of paint. Do not use a positive primary style to identify destructive confirmations.
+The suite also mounts confirmations on routes outside the shared recipe's deployment allowlist. Use the classroom-scoped destructive tint, foreground and border on both steps of End class. Consolidate when the shared sheet supports those routes. Test the intended action by accessible name or `[data-confirm]`, independently of paint. Do not use a positive primary style to identify destructive confirmations.

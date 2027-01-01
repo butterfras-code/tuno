@@ -1,14 +1,16 @@
 import { names as brandNames } from '../../shared/brand/names.ts';
-import { startWithClass, setClassActivity, needsRefresh } from '../../shared/classroom/suite.ts';
+import { setClassActivity, needsRefresh } from '../../shared/classroom/suite.ts';
+import { startWithClass } from '../../shared/classroom/suite-start.ts';
 import { activeRoom, reportStudentStatus } from '../../shared/classroom/connection.ts';
 import { arcadeAdapters, type GameNotes } from './arcade-sharing.ts';
 import { isNotesArcadeActivity, classActivities, type ClassActivity } from '../../shared/classroom/activities.ts';
 import { captureYardRange, yardAdapter } from './yard-sharing.ts';
 import { chooseClassRange, personalRange } from './ui/class-range.ts';
-import { readActivityLink, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
+import { readActivityLink, receivedUrl, type ActivityAdapter } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
+import { lessonHost } from '../../shared/lesson.ts';
 import { rangeSpan } from './domain/presets.ts';
-import { notesAdapter, resolveSharedPreset, validateRange } from './sharing.ts';
+import { linkedInstrument, linkedSentence, notesAdapter, withSentence, resolveSharedPreset, validateRange } from './sharing.ts';
 import type { ActivityLink } from '../../shared/sharing/activity-link.ts';
 import type { NotesActivity, RangeSelection } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
@@ -43,6 +45,7 @@ import { practiceView } from './ui/practice-view.ts';
 import { tugParts } from './ui/tug-parts.ts';
 import { multiplayerView } from './ui/multiplayer-view.ts';
 import { playSurface } from './ui/play-surface.ts';
+import { goBack } from '../../shared/ui/go-back.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
 import { tunotes } from '../../distribution/identity.ts';
@@ -276,8 +279,10 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     navigation?.querySelectorAll<HTMLAnchorElement>('.shell-link, .shell-area').forEach(back => back.addEventListener('click', event => {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      activeGame.beforeLeave(() => location.assign(back.href));
-    }));
+      // The game asks first. Only then may Back do what it does.
+      event.stopImmediatePropagation();
+      activeGame.beforeLeave(() => { if (!back.classList.contains('shell-back') || !goBack(back.href)) location.assign(back.href); });
+    }, { capture: true }));
     home.replaceChildren(header, game.node, footer);
     root.append(home);
     mountLandscape(header);
@@ -289,7 +294,9 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     : createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
   const workspace = el('div', 'notes-workspace');
   const workspaceHeader = el('div', 'notes-workspace-header');
-  const practice = practiceView(session.store, linked.kind === 'loaded', false, () => links[0]!.click(), zoomies);
+  /** Someone made this setup out of the sentence, so they get it back as a sentence. */
+  const sentence = linked.kind === 'loaded' && linked.value.mode === 'practice' ? linkedSentence(location.href) : undefined;
+  const practice = practiceView(session.store, linked.kind === 'loaded', false, () => links[0]!.click(), !!sentence, zoomies);
   const saving = savingNotice(session.store);
   header.append(saving.node);
   const practicePanel = el('section'); practicePanel.append(practice.node);
@@ -359,7 +366,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   document.addEventListener('fullscreenchange',updateFullscreen);
   workspaceHeader.append(fullscreen,fullscreenStatus);
   workspace.append(workspaceHeader, ...views);
-  workspaceHeader.prepend(sharedActivityNotice(linked,notesAdapter));
+  workspaceHeader.prepend(sharedActivityNotice(linked,notesAdapter,undefined,sentence && 'Your sentence'));
   home.append(header, workspace, footer);
   if (linked.kind === 'loaded') {
     const value = linked.value;
@@ -369,7 +376,14 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     } else {
       if (value.mode === 'challenge') links[1]!.click();
       practice.loadActivity(value);
+      const instrument = sentence ?? (value.solfege ? undefined : linkedInstrument(location.href));
+      if (instrument) practice.applyInput(instrument);
     }
+  }
+  const lesson = lessonHost();
+  if (lesson) {
+    lesson.setup = async () => withSentence(await receivedUrl(location.href,notesAdapter,practice.captureActivity()),practice.answerMethod());
+    lesson.back = () => { links[0]!.click(); practice.endDemo(); };
   }
   root.append(home);
   mountLandscape(header);

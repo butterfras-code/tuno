@@ -305,9 +305,12 @@ function teacherToolbar(
     }),
     copied,
     toggle,
-    endRoomButton(() => room.send('end')),
   );
   menu.append(summary, menuBody);
+  function dismissMenu(event: PointerEvent) {
+    if (menu.open && !event.composedPath().includes(menu)) menu.open = false;
+  }
+  document.addEventListener('pointerdown', dismissMenu, true);
   menu.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.open) {
       menu.open = false;
@@ -355,14 +358,14 @@ function teacherToolbar(
   pausedBanner.setAttribute('role', 'status');
   pausedBanner.append(el('strong', '', 'Class paused · Eyes up is on'), button('Resume class', () => room.send('resume')));
   const workspaceNav = el('div', 'teacher-workspace-nav');
+  workspaceNav.setAttribute('role', 'group');
+  workspaceNav.setAttribute('aria-label', 'Your view');
   workspaceNav.append(live, prepare);
-  toolbar.append(bar, joined, pause, projector, workspaceNav, context, pausedBanner);
+  const endClass = endRoomButton(() => room.send('end'));
+  toolbar.append(bar, joined, pause, projector, workspaceNav, endClass, context, pausedBanner);
   context.append(browseHint);
   const stopDemo = button('Return projector to class', () => room.send('clearProjectorDemo'));
   menuBody.append(stopDemo);
-  const danger = el('div', 'teacher-danger');
-  const endRoom = [...menuBody.querySelectorAll('button')].find(control => control.textContent === 'End room')!;
-  danger.append(endRoom); menuBody.append(danger);
   const filters = teacherRosterFilters(() => update(room.state!));
   const results = el('section', 'class-round-results');
   const liveHeading = el('h2');
@@ -431,7 +434,7 @@ function teacherToolbar(
   let init = false;
   let wasConnected = true;
   function connectionChanged(connected: boolean) {
-    pause.disabled = endRound.disabled = !connected;
+    pause.disabled = endRound.disabled = endClass.disabled = !connected;
     livePrimary.inert = !connected;
     results.inert = !connected;
     app.inert = showingLive && onLive && !connected;
@@ -635,16 +638,17 @@ function teacherToolbar(
     const footer = app.querySelector('.suite-footer');
     if (footer) app.after(footer);
     const share = app.querySelector('.suite-header > .activity-share');
-    if (share) menuBody.insertBefore(share, danger);
+    if (share) menuBody.append(share);
     const utilities = app.querySelector('.suite-header > .practice-utilities');
-    if (utilities) menuBody.insertBefore(utilities, danger);
+    if (utilities) menuBody.append(utilities);
     if (params.has('game')) {
-      menuBody.insertBefore(projector, danger);
-      menuBody.insertBefore(context, danger);
+      menuBody.append(projector);
+      menuBody.append(context);
     }
     choose(showingLive, false);
   }
   function dispose() {
+    document.removeEventListener('pointerdown', dismissMenu, true);
     disposeRhythm?.();
     desk?.dispose();
     craftPlayer.stop();
@@ -794,13 +798,34 @@ export function runActiveRoom(
       } else if (role === 'student' && last) {
         sessionStorage.setItem(endedNoticeKey, 'Class has ended. Choose an activity to continue.');
         location.replace(last.mode === 'rhythm' ? '/rhythm/' : last.mode === 'rhythm-craft' ? '/rhythm/?game=rhythm-craft' : last.collective ? '/notes/' : '/');
+      } else if (role === 'teacher') {
+        window.dispatchEvent(new Event('class-pause'));
+        document.querySelector<HTMLDialogElement>('dialog.class-confirm[open]')?.close();
+        if (onLive) history.replaceState(null, '', '/rhythm/');
+        // The activity root may still be hidden or owned by the live rhythm editor.
+        document.querySelector('#app, main')?.replaceChildren();
+        const panel = el('section', 'class-ended');
+        const heading = el('h1', '', 'Class has ended');
+        heading.tabIndex = -1;
+        panel.append(heading);
+        const boardTab = namespace(code) + 'boardTab';
+        if (sessionStorage.getItem(boardTab)) {
+          sessionStorage.removeItem(boardTab);
+          panel.append(
+            el('p', '', `Return to your open ${brandNames.board} tab.`),
+            button('Close this tab', () => window.close()),
+            link(`Board tab closed? Open ${brandNames.board}`, '/board/'),
+          );
+        } else panel.append(link(`Back to ${brandNames.board}`, '/board/'));
+        panel.append(link(`Go to ${brandNames.tuno}`, '/'));
+        notice.replaceWith(panel);
+        heading.focus();
       } else if (!onLive || !mounted) {
         const root = document.querySelector<HTMLElement>('#app, main');
         if (root) root.hidden = false;
         document.querySelector('#app, main')?.replaceChildren();
         notice.hidden = false;
-        notice.replaceChildren(el('span', '', 'Room ended or expired.'), ' ', link(`Return to ${brandNames.tuno}`, '/'));
-        if (role === 'teacher') notice.append(' ', link(brandNames.board, '/board/'));
+        notice.replaceChildren(el('span', '', 'Class has ended.'), ' ', link(`Return to ${brandNames.tuno}`, '/'));
       }
       return;
     }

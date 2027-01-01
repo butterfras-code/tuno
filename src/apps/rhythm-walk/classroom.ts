@@ -333,7 +333,7 @@ export function openClassroom(target = document.querySelector<HTMLElement>('#app
     phase.replaceChildren();
     clock.replaceChildren();
     identity.textContent = 'Room ' + code;
-    notice.textContent = 'Room ended or expired.';
+    notice.textContent = 'Class has ended.';
   }
   const unsubscribe = connection.subscribe((event) => {
     if (event.kind === 'ended') { finish(); return; }

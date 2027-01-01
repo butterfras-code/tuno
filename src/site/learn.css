@@ -1,0 +1,77 @@
+body > main[data-page=learn] { padding: 0 0 24px; max-width: none }
+main[data-page=learn] > .launcher-brand { margin-bottom: clamp(12px, 2vh, 20px) }
+.lesson-bar, .lesson-lead, .lesson-shelf, main[data-page=learn] > .suite-footer { width: min(1160px, 92%); margin-inline: auto }
+.lesson-bar {
+  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; padding: 2px 16px;
+  background: var(--color-surface); border: var(--rim); border-radius: var(--radius-card); box-shadow: var(--lift);
+}
+.lesson-back, .lesson-cutscenes {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px;
+  color: var(--color-ink); font: 850 17px/1.2 var(--font-heading);
+}
+.lesson-back::before { content: ''; width: 10px; height: 10px; margin-left: 3px; border: solid; border-width: 0 0 3px 3px; rotate: 45deg }
+.lesson-back:not(:hover) { text-decoration: none }
+.lesson-cutscenes { cursor: pointer }
+.lesson-cutscenes input {
+  appearance: none; flex: none; box-sizing: border-box; width: 52px; height: 30px; margin: 0; padding: 3px; cursor: pointer;
+  border: 2px solid var(--color-ink); border-radius: 30px; background: var(--color-surface);
+}
+.lesson-cutscenes input::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--color-ink) }
+.lesson-cutscenes input:checked { background: var(--color-teal); border-color: var(--color-teal) }
+.lesson-cutscenes input:checked::before { translate: 22px; background: var(--color-on-teal) }
+.lesson-cutscenes input:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px }
+@media (forced-colors: active) {
+  .lesson-cutscenes input { appearance: auto; width: 24px; height: 24px }
+}
+
+.lesson-shelf { margin-top: clamp(14px, 2.4vh, 26px) }
+/* On its own ground, clear of the grass. */
+.lesson-shelf h2 {
+  width: fit-content; margin-bottom: 10px; padding: 5px 16px 6px; border-radius: 30px; background: var(--color-surface); color: var(--color-ink);
+  font: 950 clamp(21px, 2vw, 28px)/1.2 var(--font-heading); letter-spacing: -.03em;
+}
+.lesson-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--launcher-gap) }
+.lesson-card.launcher-card { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: var(--radius-card); text-align: left }
+.lesson-picture { display: block; aspect-ratio: 8 / 5; overflow: hidden; background: var(--color-tint); border-bottom: var(--rim) }
+.launcher-card .lesson-picture img { display: block; aspect-ratio: 8 / 5; width: 100%; height: 100%; margin: 0; object-fit: cover }
+/* Without a picture the icon is the picture. */
+.lesson-picture > .lesson-icon { display: grid; place-items: center; height: 100%; color: var(--color-accent) }
+.lesson-picture > .lesson-icon svg { width: auto; height: 52% }
+.lesson-words { display: flex; flex-direction: column; flex: 1; gap: 3px; padding: 12px 16px 14px }
+.lesson-kind { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; font: 850 14px/1.2 var(--font-heading); color: var(--color-muted) }
+.lesson-kind .lesson-icon, .lesson-kind svg { display: block; width: 18px; height: 18px }
+.lesson-card .lesson-title { margin: 0; color: var(--color-ink); font: 950 23px/1.2 var(--font-heading); letter-spacing: -.03em }
+.lesson-card.launcher-card p { margin: 0; font-size: 16px; line-height: 1.35; text-wrap: pretty }
+.lesson-card small { margin-top: auto; padding-top: 6px; font: 700 14px/1.2 var(--font-body); color: var(--color-muted) }
+
+/* The first row: the Tour and the first lesson share it, with bigger pictures. */
+.lesson-lead { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--launcher-gap); margin-top: clamp(12px, 2vh, 20px) }
+.lesson-card--leading.launcher-card { border: 3px solid var(--color-teal) }
+.lesson-card--leading .lesson-picture { aspect-ratio: 2 / 1 }
+.lesson-card--leading .lesson-words { gap: 7px; padding: 16px clamp(16px, 2vw, 28px) 20px }
+.lesson-card--leading .lesson-kind { padding: 7px 15px 7px 11px; border-radius: 30px; background: var(--color-teal); color: var(--color-on-teal); font-size: 17px }
+.lesson-card--leading :is(.lesson-kind .lesson-icon, .lesson-kind svg) { width: 23px; height: 23px }
+.lesson-card--leading .lesson-title { font-size: clamp(26px, 2.6vw, 38px) }
+.lesson-card--leading.launcher-card p { font-size: clamp(17px, 1.5vw, 20px) }
+/* The ones to do have the color of a Start button. */
+.lesson-card--do.launcher-card { border: 3px solid #ca8e31 }
+.lesson-card--do .lesson-kind { padding: 7px 15px 7px 11px; border-radius: 30px; background: var(--cta); color: #253128 }
+
+@media (max-width: 980px) { .lesson-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 700px) {
+  .lesson-back, .lesson-cutscenes { font-size: 15px }
+  .lesson-cards { grid-template-columns: 1fr }
+  .lesson-card--watch.launcher-card { flex-direction: row }
+  .lesson-card--watch .lesson-picture { flex: 0 0 40%; aspect-ratio: auto; min-height: 104px; border: 0; border-right: var(--rim) }
+  .lesson-card--watch .lesson-words { padding: 10px 12px; gap: 2px }
+  .lesson-card .lesson-title { font-size: 19px }
+  .lesson-card.launcher-card p { font-size: 14px }
+  .lesson-card small { font-size: 13px; padding-top: 3px }
+  .lesson-lead { grid-auto-flow: row; grid-auto-columns: auto }
+  .lesson-card--leading.launcher-card { flex-direction: column }
+  .lesson-card--leading .lesson-picture { flex: none; aspect-ratio: 2 / 1; min-height: 0; border: 0; border-bottom: var(--rim) }
+  .lesson-card--leading .lesson-words { padding: 12px 16px 14px; gap: 5px }
+  .lesson-card--leading .lesson-title { font-size: 25px }
+  .lesson-card--leading.launcher-card p { font-size: 16px }
+  .lesson-card--leading .lesson-kind { font-size: 15px }
+}

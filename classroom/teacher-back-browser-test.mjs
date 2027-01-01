@@ -32,6 +32,12 @@ try {
   const confirm = () => teacher.locator('dialog.class-confirm[open] [data-confirm]').click();
   await teacher.goto(base);
   await button(teacher, 'Start class').click();
+  const views = teacher.getByRole('group', { name: 'Your view' });
+  assert.equal(await button(views, 'Live class').getAttribute('aria-pressed'), 'true');
+  assert(await button(teacher, 'End class').isVisible());
+  await button(views, 'Change exercise').click();
+  assert.equal(await button(views, 'Change exercise').getAttribute('aria-pressed'), 'true');
+  await live();
   const join = await teacher.locator('.suite-menu-body a[href*="/join/"]').getAttribute('href');
   await Promise.all([student.goto(join), projector.goto(join + '&display')]);
   await student.locator('.class-lobby').waitFor();
@@ -91,12 +97,12 @@ try {
   }
   await teacher.reload();
   await checkRoom(round, 'rhythm', false);
-  await teacher.locator('.suite-toolbar summary').click();
-  await button(teacher, 'End room').click();
+  await button(teacher, 'End class').click();
   await confirm();
   await student.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
   await projector.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
   await teacher.waitForFunction(() => !sessionStorage.getItem('tuno.class.seat'));
+  await teacher.getByRole('heading', { name: 'Class has ended' }).waitFor();
   console.log('Setup Back, browser Back, home, Change exercise, Live class, results, reload and explicit room end passed.');
 } finally {
   await browser.close();

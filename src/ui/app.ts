@@ -1,5 +1,3 @@
-import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
-import { portrait } from '../official/shared/ui/buddies.ts';
 import { names as brandNames } from '../shared/brand/names.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import './practice-art.css';
@@ -8,21 +6,16 @@ import { captureTools, toolAdapter } from '../practice/sharing.ts';
 import { addActivityShare } from '../shared/ui/shell.ts';
 import { createAppHeader } from '../shared/ui/app-header.ts';
 import { toolPaths } from '../shared/ui/tuno-routes.ts';
-import classicTap from '../official/assets/character/classic/tap.svg';
-import tapHeadAsset from '../official/assets/uno-tap-head.svg';
-import tapHeadWonderlandAsset from '../official/assets/uno-tap-head-wonderland.svg';
 import micAsset from '../assets/mic.svg';
 import playAsset from '../assets/play.svg';
 import stopAsset from '../assets/stop.svg';
-import { pickAsset } from '../shared/theme/assets.ts';
-import { subscribeTheme } from '../shared/theme/state.ts';
-import { onUnmount } from '../shared/ui/unmount.ts';
 import { prepareOffline } from '../distribution/offline.ts';
 import { createAudioController } from '../audio/controller.ts';
 import { noteName } from '../music/pitch.ts';
 import { LIMITS, TOOLS, TUNER_ACCURACIES } from '../practice/state.ts';
 import type { PracticeStore } from '../practice/state.ts';
 import { actionButton, button, el, micStatusText, pitchText, responsiveLabel, selectorPopover, volumePopover } from './components.ts';
+import { buddyHead } from './buddy-head.ts';
 import { createSettings } from './settings.ts';
 import { createTuner } from './views/tuner.ts';
 import { createTone } from './views/tone.ts';
@@ -31,8 +24,6 @@ import { tempoInput } from './tempo.ts';
 import { createMobileTools } from './mobile-tools.ts';
 import { createAppFooter } from '../shared/ui/app-footer.ts';
 import { toolLabel } from './tool-label.ts';
-
-const tapHeads = { classic: classicTap, default: tapHeadAsset, wonderland: tapHeadWonderlandAsset } as const;
 
 /** Mount once. Views observe the same store and retain DOM/focus across updates. */
 export function mountApp(root: HTMLElement, store: PracticeStore) {
@@ -73,11 +64,29 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
   const stopAllIcon = el('span', 'control-icon');
   stopAllIcon.setAttribute('aria-hidden', 'true');
   stopAllIcon.style.maskImage = `url(${JSON.stringify(stopAsset)})`;
-  stopAllButton.replaceChildren(stopAllIcon, el('span', 'stop-all-label', 'Stop all audio'));
+  const stopAllLabel = el('span', 'stop-all-label', 'Stop all');
+  stopAllLabel.append(el('span', 'stop-all-more', ' audio'));
+  stopAllButton.replaceChildren(stopAllIcon, stopAllLabel);
   stopAllButton.hidden = true;
   const panelHeader = el('div', 'practice-navigation');
-  panelHeader.append(navigation, stopAllButton);
+  panelHeader.append(navigation);
   addActivityShare(header, shareControl(toolAdapter,() => captureTools(store)));
+  // Its slot keeps the room while the button is hidden, so nothing moves when sound starts.
+  const stopAllSlot = el('span', 'stop-all-slot');
+  stopAllSlot.append(stopAllButton);
+  const demonstration = new URLSearchParams(location.search).has('class-demo');
+  // In a class the room's bar is the page header, and it can arrive after this page. A class demonstration has neither.
+  const houseStopAll = () => {
+    const right = header.querySelector('.shell-right') ?? document.querySelector('.shell-bar .shell-right');
+    if (right && stopAllSlot.parentElement !== right) right.prepend(stopAllSlot);
+    else if (!stopAllSlot.isConnected) root.append(stopAllSlot);
+    stopAllSlot.classList.toggle('stop-all-slot--class', !header.contains(stopAllSlot));
+  };
+  if (!demonstration) houseStopAll();
+  // Scrolling the header away leaves the button in the corner of the window. A busy page reports several moves at once: the last one counts.
+  const slotSeen = new IntersectionObserver(entries => stopAllSlot.classList.toggle('stop-all-slot--away', !entries[entries.length - 1]!.isIntersecting));
+  if (demonstration) { root.append(stopAllSlot); stopAllSlot.classList.add('stop-all-slot--away'); }
+  else slotSeen.observe(stopAllSlot);
   main.append(panelHeader, createTuner(store, audio), createTone(store, audio), createMetronome(store, audio));
   const tools = el('aside', 'tool-strip');
   tools.setAttribute('aria-label', 'Practice tools');
@@ -155,15 +164,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
       const tap = button('Tap tempo', audio.tapTempo);
       tap.classList.add('tool-tap');
       tap.setAttribute('aria-label', 'Tap tempo');
-      const tapIcon = el('img', 'control-icon tap-head');
-      tapIcon.alt = '';
-      tap.replaceChildren(tapIcon);
-      const refresh = () => {
-        tapIcon.src = getBuddy()==='Uno' ? pickAsset(tapHeads) : portrait(getBuddy(),true);
-      };
-      refresh();
-      onUnmount(tap, subscribeTheme(refresh));
-      onUnmount(tap, subscribeBuddy(refresh));
+      tap.replaceChildren(buddyHead('control-icon tap-head'));
       compactControl('TAP', tap);
       compactControl('SUBDIVISION', subdivPicker.trigger);
     }
@@ -191,6 +192,7 @@ export function mountApp(root: HTMLElement, store: PracticeStore) {
     const listening = ['requesting', 'listening', 'no-signal', 'unreliable'].includes(state.micStatus);
     const anyActive = listening || state.tonePlaying || state.metronomePlaying;
     const stopAllHadFocus = !anyActive && document.activeElement === stopAllButton;
+    if (!demonstration) houseStopAll();
     stopAllButton.hidden = !anyActive;
     if (stopAllHadFocus) main.focus();
     summaries[0]!.updateAction(listening);

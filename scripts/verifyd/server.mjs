@@ -182,6 +182,9 @@ function sanitizeWorkerId(raw) {
   return s || null;
 }
 
+/** How long a job must have waited before a standby computer may take it. 0 is an ordinary worker, also an older one. */
+const standbyTime = body => Number(body.standbyMs) > 0 ? Number(body.standbyMs) : 0;
+
 function publicWorker(worker) {
   return {
     id: worker.id,
@@ -193,6 +196,7 @@ function publicWorker(worker) {
     onAc: worker.onAc,
     paused: worker.paused,
     pauseReason: worker.pauseReason ?? null,
+    standbyMs: worker.standbyMs || 0,
     activeJobId: worker.activeJobId ?? null,
     lastSeenAt: worker.lastSeenAt,
   };
@@ -365,11 +369,13 @@ export function createVerifydServer({
     return [localWorker, ...remotes];
   }
 
+  // A standby computer only helps when the hub is behind, so nothing is planned around it.
+  const canPlanWith = (worker, ts) => worker.status === 'online' && !worker.paused && !worker.standbyMs && ts - worker.lastSeenMs <= effectiveLeaseMs;
+
   function hasAvailableRemoteWorker({ idleOnly = false, handover = false } = {}) {
     const ts = now();
     for (const worker of remoteWorkers.values()) {
-      if (worker.status !== 'online' || worker.paused) continue;
-      if (ts - worker.lastSeenMs > effectiveLeaseMs) continue;
+      if (!canPlanWith(worker, ts)) continue;
       if (idleOnly && worker.activeJobId) continue;
       if (handover && !worker.handover) continue;
       return true;
@@ -379,8 +385,10 @@ export function createVerifydServer({
 
   const computers = () => {
     const ts = now();
-    return 1 + [...remoteWorkers.values()].filter(worker => worker.status === 'online' && !worker.paused && ts - worker.lastSeenMs <= effectiveLeaseMs).length;
+    return 1 + [...remoteWorkers.values()].filter(worker => canPlanWith(worker, ts)).length;
   };
+  /** How long a job must still wait. A big job on a standby computer holds up no other: it leaves the hub as it was. */
+  const holdFor = (job, ts) => holdMs(job, state.jobs.filter(item => !remoteWorkers.get(item.workerId)?.standbyMs), computers(), ts);
 
   const snapshot = () => {
     const runningJobs = state.jobs.filter(job => job.status === 'running');
@@ -769,7 +777,7 @@ export function createVerifydServer({
 
     for (const job of inTurn(state.jobs)) {
       if (lane && job.kind === 'preview') continue;
-      const held = holdMs(job, state.jobs, computers(), ts);
+      const held = holdFor(job, ts);
       if (held > 0) {
         shortestWait = shortestWait === null ? held : Math.min(shortestWait, held);
         continue;
@@ -1164,13 +1172,17 @@ export function createVerifydServer({
     }
 
     worker.handover = body.handover === true;
+    worker.standbyMs = standbyTime(body);
 
     if (worker.paused || worker.activeJobId) {
       broadcast('worker:updated', publicWorker(worker));
       return { ok: true, job: null, leaseMs: effectiveLeaseMs };
     }
 
-    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub && holdMs(job, state.jobs, computers(), ts) === 0
+    const mayStart = job => worker.standbyMs
+      ? Boolean(activeJob) && ts - Date.parse(job.queuedAt || '') >= worker.standbyMs
+      : holdFor(job, ts) === 0;
+    const candidates = inTurn(state.jobs).filter(job => job.remoteEligible && !job.pinnedToHub && mayStart(job)
       // A computer that has not been updated yet would fail a kind it does not know.
       && (job.kind !== 'quick' || body.kinds?.includes?.('quick')) && (!job.handover || worker.handover));
     // Prioritize split legs marked preferRemote before general PR jobs.
@@ -1324,6 +1336,7 @@ export function createVerifydServer({
           pauseReason: paused ? (body.pauseReason || 'battery') : null,
           activeJobId,
           handover: existing?.handover ?? false,
+          standbyMs: standbyTime(body),
           lastSeenMs: ts,
           lastSeenAt: new Date(ts).toISOString(),
         };

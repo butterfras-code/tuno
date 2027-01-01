@@ -5,10 +5,11 @@ import { notePlayer } from './note-player.ts';
 import { autoControls } from './auto-controls.ts';
 import { createThemeControl } from '../../../shared/theme/control.ts';
 import { activeRoom, reportStudentStatus } from '../../../shared/classroom/connection.ts';
+import { lessonHost } from '../../../shared/lesson.ts';
 import { defaultAuto, quarterBeats } from '../engine/auto-every.ts';
 import { AutoEveryClock } from './auto-every-clock.ts';
 import { slideWarmUp } from './slide-warm-up.ts';
-import type { SlideLayouts } from './trombone.ts';
+import { slideLayouts } from './trombone.ts';
 import { slideRestriction } from '../domain/fingering.ts';
 import type { NoteAnswer } from '../domain/fingering.ts';
 import { captureRange, rangePreset } from '../sharing.ts';
@@ -30,7 +31,7 @@ import type { NextRound } from '../engine/next-round.ts';
 import { RoundTally } from '../engine/round-outro.ts';
 import type { roundOutro } from './round-outro.ts';
 import { resultInvitation } from './result-invitation.ts';
-import { practiceInstruments as inputInstruments, instrumentAvailability, encodeInput } from '../domain/input.ts';
+import { encodeInput, inputInstruments, instrumentAvailability } from '../domain/input.ts';
 import { warmUpLesson } from '../engine/fingering-warm-up.ts';
 import { askInstrument, fingeringWarmUp } from './fingering-warm-up.ts';
 import { markWarmUpSeen, warmUpUnneeded } from '../persistence/fingering-warm-up.ts';
@@ -59,7 +60,7 @@ import { renderStaff } from './staff.ts';
 function button(text: string, action: () => void) {
   const node = el('button', 'control', text); node.type = 'button'; node.addEventListener('click', action); return node;
 }
-export function practiceView(store: NotesStore, shared = false, namesOnly = false, openPractice?: () => void, zoomies = false) {
+export function practiceView(store: NotesStore, shared = false, namesOnly = false, openPractice?: () => void, sentence = false, zoomies = false) {
   const classroom = shared ? activeRoom() : undefined;
   const classRound = classroom?.state?.round;
   const mode = classroom?.state?.classMode;
@@ -176,7 +177,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   /** Fingering help belongs to one person's own Practice. Classes, shared links, Challenge and games only ask for a hand. */
   const ownPractice = () => personal && soloPractice();
   const personalInputs = () => ownPractice() || !!race && soloChallenge();
-  const slideLayouts: SlideLayouts = new Map();
   const answers = noteEntry((answer, token) => submit(answer, token), {
     movableDoAllowed: preset => {
       const active = setup.hidden ? session : undefined;
@@ -190,8 +190,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
         if (resume && current === session && !disposed && !document.hidden && !classHold && session?.state === 'paused') { pause.click(); if (!(session instanceof Challenge)) answers.focus(); }
       };
     },
-    slidePractice: personal && !namesOnly ? {enabled:personalInputs,layouts:slideLayouts} : undefined,
-    fingering: !namesOnly, allowMic: !namesOnly, shared,
+    fingering: !namesOnly, allowMic: !namesOnly && !lessonHost(), shared,
     onMethodChange: () => {
       player.stop();
       resetGestures();
@@ -447,7 +446,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     // A trial may be using an uncommitted draft. Replaying the old saved range
     // here would switch its fingering chart to piano before the editor returns.
     if (!tug || !hadActive) syncSetupInput();
-    if (pickerShortcut) (tug?.top ?? dog.node).append(pickerShortcut);
+    if (pickerShortcut) dog.node.append(pickerShortcut);
     presetsUI.companion.prepend(dog.node); play.insertBefore(staff,feedback); scene.node.hidden = true; node.classList.remove('challenge-active'); treatProgress.hidden = true;
     roundBar.hidden = true;
     node.dataset.screen = 'setup';
@@ -596,7 +595,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     doubleHelp.hidden = solfege || !session.preset.pool.some(p => Math.abs(p.accidental) === 2);
     if (helpCopy.textContent !== help) helpCopy.textContent = help;
     showModifier();
-    continueButton.hidden = !(session.selfPaced && session.state === 'feedback');
+    continueButton.hidden = !session.selfPaced;
+    continueButton.toggleAttribute('data-idle', session.state !== 'feedback');
     answers.paused(paused);
     if (!isChallenge && presentedState !== session.state) {
       if (paused || presentedState === 'paused') {
@@ -716,8 +716,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const microphone = () => answers.micOffset;
   function incompatible(preset: Preset) {
     const chart = inputFingering();
-    const problem = (chart?.instrument === 'trombone' && slideRestriction(preset.pool))
-      || sequenceProblem(preset.pool, { chart, micOffset: microphone() });
+    const problem = sequenceProblem(preset.pool, { chart, micOffset: microphone() });
     if (!problem) return false;
     showSetup();
     inputProblem.hidden = false; inputProblem.textContent = problem;
@@ -808,7 +807,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   }
   const practiceLabel = () => continuing() && !tug?.changed() ? 'Continue' : 'Start Practice';
   // Where Tug is open is decided in scripts/chromatic-tug-switch.mjs.
-  if (CHROMATIC_TUG_OPEN && personal && !namesOnly) {
+  if (CHROMATIC_TUG_OPEN && (personal || sentence && !activeRoom()) && !namesOnly) {
     void tugParts().then(({ chromaticTug }) => {
       if (disposed) return;
       tug = chromaticTug(presetsUI, {
@@ -820,11 +819,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
           syncTry();
         },
       });
-      if (pickerShortcut) tug.top.append(pickerShortcut);
       setup.classList.add('tug-layout');
       syncTry();
     }, () => {});
-    void tugParts().then(({roundOutro}) => {
+    if (personal) void tugParts().then(({roundOutro}) => {
       if (disposed) return;
       outro = roundOutro({ retry: () => void start(), practice: next => void playNext(next), done: showSetup, change: () => { showSetup(); tug?.focus(); } });
       node.append(outro.node);
@@ -853,7 +851,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   /** Instruments that these notes allow. A preset for one instrument already answers the question. */
   const tryChoices = () => {
     const preset = editing();
-    return preset ? inputInstruments.filter(item => item.instrument && (item.value !== 'trombone' || preset.instrument === 'trombone') && (!preset.instrument || item.instrument === preset.instrument)) : [];
+    return preset ? inputInstruments.filter(item => item.instrument && (item.value !== 'trombone' || preset.instrument === 'trombone' || !slideRestriction(preset.pool)) && (!preset.instrument || item.instrument === preset.instrument)) : [];
   };
   const tryButton = button('Try fingerings', () => {
     startControl.close();
@@ -948,7 +946,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   const identity = el('div','round-identity');
   identity.append(el('strong','',race ? brandNames.zoomies : 'Challenge'),inputLabel);
   roundBar.append(identity);
-  const controls = el('div', 'control-row'); controls.append(pause, soundButton, continueButton, button('Finish', finish));
+  const controls = el('div', 'control-row'); controls.append(pause, soundButton, button('Finish', finish), continueButton);
+  continueButton.classList.add('practice-continue');
   const keyboardHelp = el('details', 'practice-help');
   const slideHelp = 'Hold a key from 1 to 7 or slide to a number and stay there. First is in. One position can play several notes. The spacing is only a guide to the order.';
   const otherHelp = 'Strings: hold F/D/S/A for 1–4, use the key below for low or above for high, then tap J/K/L/; from lowest to highest string. Tap a string alone for open. Fingering: hold J/K/L (horn: E/W/Q) for valves 1/2/3, Space = Open, V = horn trigger. Note names: A–G = natural · hold ↑ + letter = ♯ · hold ↓ + letter = ♭ · hold → + letter = ♮.';
@@ -1082,6 +1081,11 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const selectedPace = setup.hidden && session ? session.continueAfter : pace;
       const automatic = activity === 'practice' && selectedPace === 'auto';
       return {mode:activity,...(answers.isSolfege ? {solfege:answers.solfege.system} : {}),ranges:[range],...(automatic ? {auto} : {}),pace:automatic ? 'auto' : selectedPace === 'correct' ? 'correct' : 'instant',intro:showIntro,rules,format:'turns'};
+    },
+    applyInput: answers.applyInput,
+    answerMethod: () => {
+      const input = answers.getInputState();
+      return encodeInput(input.mode, input.selectedInstrument.value, answers.solfege.system);
     },
     loadActivity: (value: NotesActivity) => {
       if (value.solfege && !namesOnly) {

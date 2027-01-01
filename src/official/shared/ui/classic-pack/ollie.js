@@ -1,3 +1,5 @@
+import { knead } from '../ollie/beat.js';
+import { BLUE, LIGHT, bow } from '../ollie/collar.js';
 // Ollie · Classic. Stage coordinates follow the approved 320-unit model sheet.
 const duration = 14;
 const {sin,cos,PI}=Math;
@@ -51,7 +53,7 @@ const skull = `<g id="ears">
 <g clip-path="url(#head-clip)">
 <path fill="#c97438" d="M59 132Q129 184 215 117V179H59Z"/>
 <path fill="#ffc477" d="M70 103Q79 73 116 67Q86 79 80 101Z"/>
-<path fill="#914320" d="M91 73Q101 75 111 84L122 70Q125 66 128 71L138 85Q148 76 164 76Q150 83 136 97L125 80L111 96Q101 81 91 73ZM55 112Q73 114 84 133Q70 125 55 127ZM217 113Q195 108 171 131Q195 122 218 133Z"/>
+<path fill="#914320" d="M91 90Q101 88 111 79L122 93Q125 97 128 92L138 78Q148 87 164 87Q150 80 136 66L125 83L111 67Q101 82 91 90ZM55 112Q73 114 84 133Q70 125 55 127ZM217 113Q195 108 171 131Q195 122 218 133Z"/>
 </g>
 <use href="#face" fill="none" stroke="#432119" stroke-width="3.8"/>
 `;
@@ -74,9 +76,9 @@ const neaEye = `<path d="M-17-4Q-1-14 17-6C15 19-14 20-17-4Z" fill="#82ad52" str
 // The gaze moves before the chin. The sleeping arc replaces the aperture only at closure.
 export const NECK=[132,150];
 export const LIPS=[124,145];
-function placement({q,b,tap,breath,stretch,nod,prep,tilt:turn,lift}){
+function placement({q,b,tap,breath,stretch,nod,prep,tilt:turn,lift,bump=0}){
  const lower=key(q,0,0,.12,-.032,.56,.74,.76,.93,.89,.91,1,1);
- const x=6*b+key(q,0,0,.16,-4,.48,-27,.68,-29,1,-29)+10*stretch;
+ const x=-8*bump+6*b+key(q,0,0,.16,-4,.48,-27,.68,-29,1,-29)+10*stretch;
  const y=-7*b+92*lower+6*nod+2*tap+4*prep-2*breath+6*stretch;
  const tilt=-5+12*b+key(q,0,0,.45,-4,.78,4,1,10)-7*nod-2*stretch+tap*1.7;
  return [n(x),n(y+lift),n(tilt+turn)];
@@ -151,7 +153,7 @@ function portrait(c){
 }
 
 // The hook opens outward, then the tip slides along the floor toward the chin.
-function tail({q,sway,wag,beating=0,sweep=0,raise=0}){
+function tail({q,sway,wag,beating=0,sweep=0,raise=0,lagTip=0}){
  const grounded=ramp(q,.75,.98);
  sway-=1.5*wag*(1-ramp(q,.36,.49));
  // A wrapped tail can slide only a little along the floor.
@@ -245,7 +247,7 @@ function tail({q,sway,wag,beating=0,sweep=0,raise=0}){
    const theta=(swing-1)*PI/2;
    // Fade the lift out on the backswing, even during a mode change.
    const lift=raise*ramp(sweep,0,1);
-   const elevation=lift*PI/3;
+   const elevation=lift*1.23;
    // Project a fixed-length chain. On the right it recedes into the
    // stage, turning back toward the picture plane as the tail lifts.
    const depth=.74*Math.max(0,sin(swing*PI/2))*(1-.49*lift);
@@ -254,7 +256,7 @@ function tail({q,sway,wag,beating=0,sweep=0,raise=0}){
      const p=source[i],u=p.length/length;
      const a=source[Math.max(i-1,0)],b=source[Math.min(count,i+1)];
      p.angle=angle(b.x-a.x,b.y-a.y);
-     const lag=.32*sin(PI*lift)*(u*u-.17);
+     const lag=lagTip*1.12*(u*u-.17);
      const turn=theta-elevation+lag;
      const roll=(.17-.26*u)*sweep;
      const curl=(.31+.60*ramp(-sweep,0,1)+.44*lift)*ramp(u,.74,1);
@@ -319,16 +321,17 @@ function spine(roll){return poses(roll,
  'M255 231C273 195 245 161 211 159C145 150 107 196 72 222',
  'M262 232C279 205 260 163 218 153C150 137 86 174 77 241');
 }
-function trunk({q,b,stretch,breath,lift,tilt}){
+function trunk({q,b,stretch,breath,lift,tilt,bump=0}){
  const fold=key(q,0,0,.12,0,.48,1,.71,2,.97,3,1,3);
  const roll=key(q,0,0,.30,0,.54,1,.71,2,.9,3,1,3);
- let back=roll===0?'M222 225C216 184 173 179 176 132':spine(roll);
- let front=poses(fold,blend(b,'M110 145C107 170 105 193 111 223','M108 135C99 178 106 200 111 223'),
+ // On a downbeat move the shoulders but keep the seam at the hip fixed.
+ let back=roll===0?blend(bump,'M222 225C216 184 173 179 176 132','M222 225C216 184 168 187 176 132'):spine(roll);
+ let front=poses(fold,blend(b,blend(bump,'M110 145C107 170 105 193 111 223','M110 145C102 178 105 193 111 223'),'M108 135C99 178 106 200 111 223'),
  'M78 162C85 192 85 221 102 242','M71 193C73 219 72 240 87 255','M77 241C88 246 99 251 110 255');
  // Carry the hidden tips of both neck contours under the turning jaw.
  const neck=1-ramp(q,.3,.55);
  if(neck&&(lift||tilt)){
-   const follow=(x,y)=>n(+x+neck*.23*tilt)+' '+n(+y+neck*(lift- .56*Math.abs(tilt)));
+   const follow=(x,y)=>n(+x+neck*(.23*tilt-5*bump))+' '+n(+y+neck*(lift- .56*Math.abs(tilt)));
    front=front.replace(/^M *([.0-9]+) +([.0-9]+)/,(_,x,y)=>'M'+follow(x,y));
    back=back.replace(/([.0-9]+) +([.0-9]+) *$/,(_,x,y)=>follow(x,y));
  }
@@ -365,15 +368,16 @@ function along(p,far){
 function collar(front,back,q,tilt,tf){
  const down=ramp(q,.45,1),both=(a,b,u=down)=>a.map((v,i)=>mix(v,b[i],u)),s=p=>n(p[0])+' '+n(p[1]);
  const a=front.match(num).slice(0,8).map(Number),z=back.match(num).slice(-8).map(Number),b=[6,7,4,5,2,3,0,1].map(i=>z[i]);
- const A=both(along(a,21),[150,232]),B=both(along(a,34),[148,244]),D=both(along(b,27),[168,176]),C=both(along(b,41),[176,166]);
+ const A=both(along(a,23),[150,234]),B=both(along(a,31),[149,242]),D=both(along(b,29),[169,174]),C=both(along(b,38),[174,168]);
  const w=Math.hypot(C[0]-B[0],C[1]-B[1])||1,ux=(C[0]-B[0])/w,uy=(C[1]-B[1])/w,move=(p,x,y)=>[p[0]+ux*x-uy*y,p[1]+uy*x+ux*y];
  const sag=mix(.27,.52,down)*w,edge=(p,r,y)=>'C'+s(move(both(p,r,.26),0,y))+' '+s(move(both(p,r,.74),0,y))+' '+s(r);
  const [a1,b1,c1,d1]=[move(A,-1,0),move(B,-1,0),move(C,1,0),move(D,1,0)];
  const band='M'+s(a1)+edge(a1,d1,sag)+'Q'+s(move(both(d1,c1,.5),3.5,0))+' '+s(c1)+edge(c1,b1,sag+4*down)+'Q'+s(move(both(b1,a1,.5),-3.5,0))+' '+s(a1)+'Z';
  const la=both(a1,b1,.34),ld=both(d1,c1,.34),l1=move(both(la,ld,.09),0,sag*.25),l2=move(both(la,ld,.86),0,sag*.36);
  const hang=move(both(b1,c1,.36),0,sag*.7+9),x=mix(hang[0],130,down),y=mix(hang[1],212,down);
- return group('collar',tf,'<path d="'+band+'" fill="#23918b"/><path d="M'+s(l1)+edge(l1,l2,sag*.72)+'" fill="none" stroke="#7fd0c2" stroke-width="2.2" opacity="'+n(1-down)+'"/><path d="'+band+'" fill="none" stroke="#432119" stroke-width="3.4"/>'+
-  group('tag',rot(-.35*tilt,x,y-12),'<circle cx="'+n(x)+'" cy="'+n(y)+'" r="12" fill="#fff1cf" stroke="#432119" stroke-width="2.8"/><ellipse cx="'+n(x)+'" cy="'+n(y)+'" rx="4.2" ry="6" fill="none" stroke="#14605f" stroke-width="3"/>'));
+ return group('collar',tf,'<path d="'+band+'" fill="'+BLUE+'"/><path d="M'+s(l1)+edge(l1,l2,sag*.72)+'" fill="none" stroke="'+LIGHT+'" stroke-width="1.5" opacity="'+n(1-down)+'"/><path d="'+band+'" fill="none" stroke="#432119" stroke-width="3.4"/>'+
+  group('bow',rot(-.35*tilt,x,y-12),bow(n(x),n(y-3),.62)));
+
 }
 function hip(q,stretch){
  const r=key(q,0,0,.3,0,.54,1,.71,2,.9,3);
@@ -407,7 +411,13 @@ function hip(q,stretch){
 }
 
 // The far foot gets a head start. The two feet slide forward, then fold back under the bib.
-function farSide(q,b,stretch){
+// The outline, toes, stripes and clips all follow the same bent limb.
+function press(leg, pose, near){
+ if(!pose)return leg;
+ const bend=knead(pose,near,true);
+ return leg.replace(/ d="([^"]+)"/g,(_,d)=>' d="'+bend(d)+'"');
+}
+function farSide(q,b,stretch,left){
  const t=key(q,0,0,.16,0,.42,1,.59,2,.71,3);
  const x=key(t,0,0,1,-36,2,-14,3,23)-stretch*13;
  const y=-34*clamp(t-2);
@@ -419,12 +429,12 @@ function farSide(q,b,stretch){
  const foot=offset(bottom,x,y);
  const band=offset(blend(b,'M112 231Q126 239 141 229L140 242Q127 250 113 243Z','M113 242Q126 249 141 241L140 251Q127 259 114 253Z'),x*.54,y);
  const rear=group('far-hind-leg',tr(62*ramp(q,.14,.57),-34*ramp(q,.19,.62)),'<path fill="#c97438" stroke="#432119" stroke-width="3.6" d="'+blend(b,'M137 202C99 209 87 250 112 269L143 272Z','M137 202C99 209 87 250 112 269L132 268Z')+'"/>',q<.62);
- return rear+group('far-foreleg','','<clipPath id="far-bounds"><path d="'+leg+foot+edge+'Z"/></clipPath>'+path(leg+foot+edge+'Z','shade')+group('far-elbow','','<g clip-path="'+(t===0?'none':'url(#far-bounds)')+'">'+path(band,'stripe')+'</g>'+group('far-wrist',ankle,path('M110 281Q107 276 111 273M119 282Q116 278 120 273','toes')))+path(leg+foot+edge,'outline'),t<3);
+ return rear+press(group('far-foreleg','','<clipPath id="far-bounds"><path d="'+leg+foot+edge+'Z"/></clipPath>'+path(leg+foot+edge+'Z','shade')+group('far-elbow','','<g clip-path="'+(t===0&&!left?'none':'url(#far-bounds)')+'">'+path(band,'stripe')+'</g>'+group('far-wrist',ankle,path('M110 281Q107 276 111 273M119 282Q116 278 120 273','toes')))+path(leg+foot+edge,'outline'),t<3),left,false);
 }
 function offset(d,x,y){
  let i=0;return d.replace(num,v=>' '+n(+v+(i++%2?y:x))+' ');
 }
-function offer(q,a,tap,stretch){
+function offer(q,a,tap,stretch,right){
  const l=key(q,0,0,.25,0,.5,1,.65,2,.945,3);
  const move=key(l,0,0,1,-43,2,-33,2.52,-18,3,-14)-21*stretch;
  const lift=key(l,0,0,1,0,2,-1,2.52,-3,3,-36);
@@ -458,9 +468,9 @@ function offer(q,a,tap,stretch){
  const fore=offered?'M136 207C111 199 84 164 63 182L77 202Q97 224 127 233Z':inside;
  const line=offered?'M127 202C106 195 83 164 63 182M81 206Q100 225 129 233.6':side+bottom;
  const shoulder=planted?'M129 206Q138 230 137 263C121 268 124 284 136 284Q141 287 147 285Q161 287 161 275Q158 244 166 213Z':offered?'M166 192C174 229 145 242 124 232L115 199Q132 207 134 191Z':fill;
- const arm=path(shoulder)+path(planted?'M0 0':offered?outer+'M127 202Q132 202 134 191':outer+'Z',offered?'outline':'armFill')+path(planted?'M0 0':fore)+clip+'<g clip-path="'+(offered||planted?'none':'url(#arm-clip)')+'">'+path(offset(band,-10*stretch,0),'stripe')+'</g>'+path(planted?'M132 216Q138 235 137 263C121 268 124 284 136 284Q141 287 147 285Q161 287 161 275Q159 243 164 228':line,'outline')+paw;
+ const arm=path(shoulder)+path(planted?'M0 0':offered?outer+'M127 202Q132 202 134 191':outer+'Z',offered?'outline':'armFill')+path(planted?'M0 0':fore)+clip+'<g clip-path="'+(offered||planted&&!right?'none':'url(#arm-clip)')+'">'+path(offset(band,-10*stretch,0),'stripe')+'</g>'+path(planted?'M132 216Q138 235 137 263C121 268 124 284 136 284Q141 287 147 285Q161 287 161 275Q159 243 164 228':line,'outline')+paw;
  const taper=path(blend(a,'M130 217L134 216Q131 206 127 203Q129 210 130 217Z','M125 203L129 202Q132 202 134 191Q130 199 125 203Z'),'ink');
- return group('near-foreleg',bent,group('near-elbow','',arm)+group('crease','',taper,a<.001&&l===0)+group('elbow-line','',path(crease,'outline'),(a>=.001&&a<1)||l>0),l<3);
+ return press(group('near-foreleg',bent,group('near-elbow','',arm)+group('crease','',taper,a<.001&&l===0)+group('elbow-line','',path(crease,'outline'),(a>=.001&&a<1)||l>0),l<3),right,true);
 }
 
 export function channels(seconds){
@@ -493,6 +503,6 @@ export function figure(c){
  const swish=tail(c),chest=trunk(c),rear=hip(q,stretch);
  return (header+'<path id="curl" d="'+swish.curve+'"/><path id="sitting" d="'+chest.body+'"/>'+face+
  '<path id="rump" d="'+rear.rump+'"/>'+clips+'<ellipse id="ground" cx="'+(169-4*q)+'" cy="279" rx="'+(106+18*q)+'" ry="10" fill="#48293a" opacity=".14"/><g id="body">'+
- swish.art+farSide(q,b,stretch)+chest.art+rear.art+offer(q,a,tap,stretch)+chest.collar+portrait(c)+'<g id="equipment"/></g></g>')
+ swish.art+farSide(q,b,stretch,c.left)+chest.art+rear.art+offer(q,a,tap,stretch,c.right)+chest.collar+portrait(c)+'<g id="equipment"/></g></g>')
  .replaceAll('id="','id="ollie-').replaceAll('href="#','href="#ollie-').replaceAll('url(#','url(#ollie-');
 }

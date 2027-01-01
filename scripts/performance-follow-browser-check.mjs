@@ -11,8 +11,22 @@ try {
     { width: 320, fixture: 'dense-sixteenths', counts: true },
     { width: 320, fixture: 'tie-across-bar', counts: true },
     { width: 1440, fixture: 'half', counts: false },
-  ], async ({ width, fixture, counts }) => {
+    { width: 1440, fixture: 'half', counts: false, buddy: 'Squirrels', skipMotionEvent: true },
+  ], async ({ width, fixture, counts, buddy = 'Uno', skipMotionEvent }) => {
     const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: true });
+    if (buddy !== 'Uno') await page.addInitScript(id => localStorage.setItem('tuno.buddy.v1', id), buddy);
+    if (skipMotionEvent) await page.addInitScript(() => {
+      // Reproduce a frame that sees the new preference before its change
+      // listener runs. Keep the real media query and the live drawing clock.
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = query => {
+        const result = match(query);
+        if (query === '(prefers-reduced-motion: reduce)') {
+          result.addEventListener('change', e => e.stopImmediatePropagation(), { once: true });
+        }
+        return result;
+      };
+    });
     await page.addInitScript(() => {
       const NativeAudioContext = window.AudioContext;
       window.AudioContext = class extends NativeAudioContext {
@@ -113,7 +127,8 @@ try {
       }).join(' ');
       return window.stickTips();
     });
-    assert.equal(resting.split(' ').length, 2, 'Uno holds two sticks');
+    assert.equal(await page.locator('.pad .rhythm-drummer').getAttribute('data-buddy'), buddy);
+    assert.equal(resting.split(' ').length, 2, `${buddy} has two sticks`);
     // Use browser input directly; locator.click can itself scroll the target.
     await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height / 2);
     await page.keyboard.down('Space');
@@ -121,7 +136,7 @@ try {
       // Compare the live drawing's stick tips with where they rested before this input.
       await page.waitForFunction(rest => window.stickTips() !== rest, resting, { timeout: 2000, polling: 'raf' });
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      // The preference reaches the page with its next frame. A stroke lasts eleven, so this one is cut short.
+      // Check the visible tips well before the stroke could finish naturally.
       const frames = count => page.evaluate(async count => {
         const seen = [];
         for (let i = 0; i < count; i++) {
@@ -131,9 +146,10 @@ try {
         return seen;
       }, count);
       assert.equal((await frames(3)).at(-1), resting, 'Reduced motion stops a stroke already under way');
+      assert.equal(await page.locator('.pad svg[data-uno=storybook]').getAttribute('data-stroke'), null, 'The stroke was cancelled');
       const quiet = frames(12);
       await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height / 2);
-      assert.deepEqual([...new Set(await quiet)], [resting], 'Reduced motion keeps Uno still');
+      assert.deepEqual([...new Set(await quiet)], [resting], `Reduced motion keeps ${buddy} still`);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
     }
     await page.keyboard.up('Space');
@@ -163,7 +179,7 @@ try {
     await page.waitForTimeout(200);
     assert.equal(await page.locator('.passage-scroll').evaluate(el => el.scrollLeft), stopped, 'Interruption stops following');
     assert.deepEqual(errors, []);
-    console.log(`${engine}: ${width}px ${fixture}, written counts ${counts}: passed`);
+    console.log(`${engine}: ${width}px ${fixture}, ${buddy}, written counts ${counts}: passed`);
     await page.close();
   });
 } catch (error) {

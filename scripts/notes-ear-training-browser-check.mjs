@@ -44,7 +44,9 @@ async function listenThroughTail(hear) {
     window.listening = undefined;
     button.addEventListener('click', () => {
       const score = () => document.querySelector('#practice-counts').textContent;
-      const before = score();
+      // A beat that ended just before the click is counted on the app's next 25 ms tick. It is not one that Do let through.
+      let before;
+      setTimeout(() => { before = score(); }, 100);
       const observer = new MutationObserver(() => {
         if (button.textContent !== 'Hear Do') return;
         observer.disconnect();
@@ -63,7 +65,7 @@ async function screens(mode) {
     else await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     await reviewScreenshot(page, { fullPage: mode === 'setup', path: 'dist/validation/ear-' + engine + '-' + id + '-' + mode + '.png' });
     if (mode === 'setup') {
-      await page.locator('.preset-preview-scene .reference-do:visible, .tug-stats .reference-do:visible').waitFor();
+      await page.locator('.preset-preview-scene .reference-do:visible, .tug-notation .reference-do:visible').waitFor();
       continue;
     }
     const audio = page.locator('.staff-audio button:visible');

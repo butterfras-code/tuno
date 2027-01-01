@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" preserveAspectRatio="none">
+  <title>Over the yard, from the fork of the old oak</title>
+  <defs>
+    <linearGradient id="yard" x2=".35" y2="1">
+      <stop stop-color="#76a774"/><stop offset=".48" stop-color="#c4cf77"/><stop offset="1" stop-color="#79a861"/>
+    </linearGradient>
+    <linearGradient id="branch" x2="0" y2="1">
+      <stop stop-color="#e9ad64"/><stop offset=".3" stop-color="#bd743e"/><stop offset=".52" stop-color="#985536"/><stop offset="1" stop-color="#653d32"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff1b9" stop-opacity=".79"/><stop offset="1" stop-color="#fff1b9" stop-opacity="0"/>
+    </radialGradient>
+    <!-- The white doors on the blue house in Sunny Yard (official/site/yard.ts). -->
+    <g id="door">
+      <path fill="#e1e5cf" d="M0 0H28V68H0Z"/>
+      <path fill="#334f57" d="M4 4h9v11H4ZM15 4h9v11h-9ZM4 17h9v11H4ZM15 17h9v11h-9ZM4 30h9v11H4ZM15 30h9v11h-9ZM4 43h9v11H4ZM15 43h9v11h-9Z"/>
+    </g>
+    <g id="sprig">
+      <path d="M0 0Q18 -24 54 -40Q19 -29 0 0" fill="#54402c"/>
+      <path d="M15 -17C-9 -21 -17 -47 -10 -74Q24 -62 15 -17M24 -23Q19 -66 65 -86C65 -50 51 -33 24 -23M34 -31Q62 -56 96 -37Q65 -12 34 -31M18 -15Q54 -30 76 2C56 5 32 2 18 -15" fill="currentColor"/>
+      <path d="M14 -21Q-5 -36 -9 -70Q-3 -46 14 -21M27 -28Q35 -61 61 -82ZM37 -31Q59 -35 91 -37ZM21 -14Q46 -13 73 0Z" fill="#fff1a0" opacity=".36"/>
+    </g>
+    <g id="oak">
+      <path d="M0 0Q-4 -19 -24 -33C-32 -41 -26 -49 -12 -45C-24 -61 -15 -69 -8 -67C-8 -82 4 -98 11 -92C20 -87 18 -76 17 -69C34 -81 40 -63 26 -48C43 -57 49 -38 35 -29Q8 -16 0 0Z" fill="currentColor"/>
+      <path d="M-2 8Q4 -16 10 -82L6 -44L23 -58L5 -39L3 -22L-17 -40L2 -18Z" fill="#fdf1a5" opacity=".47"/>
+    </g>
+    <g id="crown">
+      <path fill="#315e47" opacity=".4" d="M-56 11C-16 -34 66 -45 119 1Q151 32 102 57Q40 82 -57 52Q-92 33 -56 11Z"/>
+      <path fill="currentColor" d="M-91 0Q-103 -24 -79 -29Q-79 -60 -46 -56Q-34 -84 0 -69Q34 -81 48 -51Q84 -55 82 -26Q108 2 72 20Q59 56 17 47Q-12 65 -42 38Q-81 43 -83 15Z"/>
+      <path fill="#fff3a1" opacity=".45" d="M-82 -6Q-96 -24 -73 -27Q-69 -58 -45 -50Q-26 -78 0 -62Q28 -73 42 -50Q21 -52 8 -39Q-14 -55 -30 -29Q-57 -34 -52 -7Q-65 -19 -82 -6"/>
+    </g>
+    <pattern id="boards" width="24" height="65" patternUnits="userSpaceOnUse">
+      <path fill="#b79d68" d="M0 7L11 0L22 4L24 65H0Z"/>
+      <path fill="#d6bd7f" d="M1 8L12 1L16 5V59H1Z"/>
+    </pattern>
+    <g id="rail">
+      <path fill="#507c50" d="M-8 47H1240L1313 98H57Z" opacity=".5"/>
+      <path fill="#836e53" d="M0 29H1246V49H0Z"/>
+      <path fill="url(#boards)" d="M0 0H1248V57H0Z"/>
+      <path stroke="#e4c488" stroke-width="7" d="M0 17H1248"/>
+    </g>
+    <g id="stone">
+      <path d="M-32 0Q-34 -15 -6 -16Q35 -20 31 0Q28 14 -12 13Q-30 11 -32 0" fill="#a6a978"/>
+      <path d="M-32 -4Q-34 -18 -6 -19Q32 -21 29 -4Q27 9 -12 8Q-30 8 -32 -4" fill="#f7e6ad"/>
+    </g>
+  </defs>
+  <!-- Looking down past the eaves. Keep the grass in the middle quiet
+       and the miniature yard well below the sunlit branch. -->
+  <path fill="url(#yard)" d="M0 0H1600V900H0Z"/>
+  <path fill="#669762" d="M0 0H1600V85L1340 259L374 90L0 530Z"/>
+  <g opacity=".9">
+    <use xlink:href="#rail" transform="translate(310 12) rotate(10) scale(.84)"/>
+    <use xlink:href="#rail" transform="translate(1336 192) rotate(-46) scale(.75)"/>
+    <path d="M-45 584Q89 518 249 537T543 437Q680 153 1057 268T1670 176"
+        fill="none" stroke="#e8cf90" stroke-width="84"/>
+    <path d="M-45 574Q89 508 249 527T543 427Q680 143 1057 258T1670 166"
+        fill="none" stroke="#f2dc9e" stroke-width="64"/>
+    <use xlink:href="#crown" color="#5a984e" transform="translate(553 62) scale(.92)"/>
+    <use xlink:href="#crown" color="#89ae50" transform="translate(1000 144) scale(.97)"/>
+    <use xlink:href="#crown" color="#609c59" transform="translate(1098 160) scale(.72)"/>
+    <use xlink:href="#crown" color="#86ab54" transform="translate(1399 193) scale(1.5)"/>
+    <use xlink:href="#crown" color="#9cba5a" transform="translate(1198 603) scale(1.32)"/>
+    <use xlink:href="#crown" color="#74a45e" transform="translate(1341 618) scale(1.02)"/>
+    <use xlink:href="#crown" color="#79a256" transform="translate(304 644) scale(1.32)"/>
+  </g>
+  <g transform="translate(1450 414) rotate(22) scale(.9)">
+    <path fill="#507a4f" opacity=".5" d="M-282 35H0L120 155H-258Z"/>
+    <path fill="#debb7b" d="M-279 -39H-133V119H-279Z"/>
+    <path fill="#855e49" d="M-133 0L-13 -69V43L-133 119Z"/>
+    <path fill="#6f5143" d="M-245 119V73Q-207 10 -173 73V119Z"/>
+    <path fill="#be7150" d="M-304 -11L-208 -105L-94 -151L13 -66L-116 24L-208 -59L-300 25Z"/>
+    <path fill="#df9161" d="M-208 -105L-94 -151L13 -66L-116 24Z"/>
+    <path d="M-303 17L-208 -76L-115 18L12 -66" fill="none" stroke="#ffe3a2" stroke-linejoin="round" stroke-width="11"/>
+  </g>
+  <use xlink:href="#stone" transform="translate(1154 478) rotate(-20)"/>
+  <use xlink:href="#stone" transform="translate(1103 518) rotate(7)"/>
+  <use xlink:href="#stone" transform="translate(1029 541) rotate(-12)"/>
+  <use xlink:href="#stone" transform="translate(956 577) rotate(-23)"/>
+  <ellipse cx="542" cy="609" rx="33" ry="13" fill="#5e8a55"/>
+  <circle cx="524" cy="590" r="21" fill="#c56549"/>
+  <path d="M506 595Q531 589 528 571" fill="none" stroke="#fff2b5" stroke-width="4"/>
+  <ellipse fill="url(#light)" cx="779" cy="419" rx="811" ry="591"/>
+  <!-- From the tree the long wall recedes to the right. Keep the siding and door sills on that same slope. -->
+  <g transform="translate(0 -38)">
+    <path fill="#567b50" opacity=".48" d="M63 350L500 304L629 406L400 479L267 427Z"/>
+    <path fill="#49677a" d="M63 238L174 167L286 302V415L63 351Z"/>
+    <g transform="matrix(1.16 -.336 0 1.3 286 302)">
+      <path fill="#607f94" d="M0 0H188V87H0Z"/>
+      <path stroke="#49677a" fill="none" d="M0 11H188M0 20H188M0 29H188M0 38H188M0 47H188M0 56H188M0 65H188M0 74H188M0 83H188"/>
+      <use xlink:href="#door" x="16" y="17"/>
+      <use xlink:href="#door" x="44" y="17"/>
+      <use xlink:href="#door" x="101" y="17"/>
+      <use xlink:href="#door" x="141" y="17"/>
+    </g>
+    <path fill="#334f57" opacity=".55" d="M63 238L174 167L286 302L504 239V265L286 331L174 196L63 267Z"/>
+    <path fill="#424b4b" d="M36 242L164 162L404 92L524 242L282 313Z"/>
+    <path fill="#535f60" d="M164 162L404 92L524 242L282 313Z"/>
+    <path fill="none" stroke="#dfd7bd" stroke-width="9" stroke-linejoin="round" d="M36 242L164 162L282 313L524 242"/>
+  </g>
+  <path fill="#fff5d3" opacity=".18" d="M0 0H1600V811H0Z"/>
+  <!-- The window in the canopy. -->
+  <path fill="#638b52" d="M0 0H740Q681 65 614 37Q554 103 454 80Q424 136 364 115Q274 215 179 183Q135 266 0 260ZM1600 0H982Q1039 68 1159 48Q1185 110 1289 99Q1408 215 1502 179Q1539 219 1600 219Z"/>
+  <path fill="#3c724c" d="M0 0H583Q524 65 468 41Q398 99 348 62Q285 122 233 113Q150 186 0 193ZM1600 0H1152Q1223 56 1289 42Q1365 107 1439 84Q1497 149 1600 139Z"/>
+  <path fill="#654333" d="M0 0H138L131 172Q166 89 407 0H518Q202 121 171 290Q93 653 265 762L0 824ZM1600 0H1479L1501 113Q1443 35 1331 0H1224Q1427 70 1462 291Q1512 476 1380 679L1495 797H1600Z"/>
+  <path fill="#95603b" d="M88 0H135Q111 220 74 283Q154 78 417 8Q154 134 129 276Q73 630 186 737L107 769Q40 543 76 326Q18 429 0 378V314Q63 298 88 0ZM1465 137Q1557 295 1514 525L1480 633L1433 676Q1503 442 1470 294Q1451 178 1349 69Z"/>
+  <path stroke="#cc8a4e" stroke-width="9" stroke-linecap="round" fill="none" d="M172 246Q211 147 328 89M135 339Q109 489 142 580M53 496Q53 687 158 745M1499 288Q1543 471 1460 572"/>
+  <use xlink:href="#sprig" color="#67983e" transform="translate(107 248) rotate(43) scale(1.6)"/>
+  <use xlink:href="#sprig" color="#57843d" transform="translate(285 80) rotate(90) scale(1.1)"/>
+  <use xlink:href="#sprig" color="#398051" transform="translate(1321 54) rotate(159) scale(1.3)"/>
+  <use xlink:href="#sprig" color="#69963c" transform="translate(1500 339) rotate(199) scale(1.6)"/>
+  <use xlink:href="#oak" color="#90b347" transform="translate(368 41) rotate(158) scale(1.28)"/>
+  <use xlink:href="#oak" color="#9dbb50" transform="translate(462 6) rotate(128)"/>
+  <use xlink:href="#oak" color="#376447" transform="translate(240 10) rotate(181) scale(1.31)"/>
+  <use xlink:href="#oak" color="#7ba445" transform="translate(1198 18) rotate(227) scale(1.13)"/>
+  <use xlink:href="#oak" color="#315d41" transform="translate(1465 13) rotate(154) scale(1.65)"/>
+  <!-- Top plane of the bough sits under the performers' planted feet. -->
+  <path fill="url(#branch)" d="M0 658Q166 706 413 723Q650 733 895 726Q1330 718 1600 642V900H0Z"/>
+  <path fill="#f4cb84" d="M0 661Q259 738 698 733Q1291 738 1600 650V697Q1182 808 689 799Q259 804 0 732Z"/>
+  <path fill="#dfa15a" d="M0 676Q253 733 509 744L274 742Q313 761 613 780Q282 771 115 722L156 741L0 700ZM1600 673Q1446 739 1189 756L1400 716Q1525 701 1600 655Z"/>
+  <path fill="#955632" d="M0 753Q447 857 1044 801Q1302 781 1600 711V773Q1365 832 1075 841L1161 820Q573 880 313 829L342 843L0 790Z"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#6b432f" stroke-width="9" d="M0 822Q121 864 281 856Q308 855 337 869Q445 897 809 867M1268 876Q1492 857 1600 804M1102 858Q1170 853 1334 825"/>
+    <path stroke="#e3a15e" stroke-width="6" d="M256 805Q418 840 698 831M1277 793Q1439 774 1551 734M99 813L206 836M621 855L914 835"/>
+    <path stroke="#855135" stroke-width="8" d="M1045 879Q994 873 967 890Q894 904 775 895M1188 859L1292 841"/>
+  </g>
+  <path fill="#486f3e" d="M0 713Q124 695 155 726Q200 692 243 749Q347 737 374 778Q456 759 492 811Q284 789 139 810L0 777ZM1600 680Q1471 641 1439 701Q1307 708 1304 744Q1221 733 1173 786Q1354 786 1600 734Z"/>
+  <path fill="#8ead41" d="M0 715Q109 681 159 721Q206 705 238 750Q315 738 356 770Q232 758 158 742Q100 718 0 741ZM1352 742Q1373 710 1441 702Q1494 638 1600 686V706Q1481 693 1352 742Z"/>
+  <use xlink:href="#sprig" color="#326d47" transform="translate(119 795) rotate(-18) scale(1.5)"/>
+  <use xlink:href="#sprig" color="#6e9a46" transform="translate(0 862) rotate(-7) scale(2.32)"/>
+  <use xlink:href="#sprig" color="#426f45" transform="translate(1587 760) rotate(-94) scale(1.85)"/>
+  <use xlink:href="#sprig" color="#325e45" transform="translate(1600 890) rotate(-98) scale(2.6)"/>
+  <use xlink:href="#oak" color="#a8be48" transform="translate(1426 749) rotate(-38) scale(1.1)"/>
+  <use xlink:href="#oak" color="#7da440" transform="translate(193 781) rotate(70) scale(1.3)"/>
+</svg>

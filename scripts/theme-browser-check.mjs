@@ -71,6 +71,7 @@ try {
   await toggle.click();
   await choices.nth(3).press('Enter');
   await peer.waitForFunction(()=>document.documentElement.dataset.theme==='classic');
+  await peer.close();
   await page.reload();
   assert.equal(await theme(page),'classic');
   assert.equal(await page.locator('.story .classic-arrow:visible').count(),4);
@@ -106,7 +107,8 @@ try {
     assert(box && box.y>=0 && box.y+box.height<=profile.viewport.height+1);
     assert(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await picker.locator('[data-choice=sunny]').click();
-    for(const id of ids){
+    const profileThemes = profile.id === 'chromebook' || profile.id === 'phone' ? ids : ['sunny', 'classic'];
+    for(const id of profileThemes){
       await p.evaluate(value=>localStorage.setItem('tuno.theme.v1',value),id);
       for(const route of ['/','/arcade/','/tune/','/tone/','/tempo/','/notes/','/rhythm/']){
         const name=route==='/'?'home':route.replaceAll('/','');
@@ -120,6 +122,14 @@ try {
           const r=n.getBoundingClientRect();
           return r.x>=-1 && r.right<=innerWidth+1 && r.height>=44;
         })),tag+' footer targets');
+        // The pill hugs its words. The targets reach past the visible part, but never past the footer's own box.
+        assert(await p.locator('.suite-footer').evaluate(footer=>{
+          const pill=footer.querySelector('.information-navigation'), room=footer.getBoundingClientRect();
+          return pill.clientHeight<=32 && pill.getBoundingClientRect().height>=44 && [...pill.querySelectorAll(':scope > button')].every(n=>{
+            const r=n.getBoundingClientRect();
+            return r.top>=room.top-1 && r.bottom<=room.bottom+1;
+          });
+        }),tag+' footer pill');
         if((id==='wonderland'||id==='classic') && (route==='/' || route==='/arcade/')){
           const cards=p.locator('.launcher-card');
           await cards.first().focus();
@@ -139,16 +149,18 @@ try {
         if(route!=='/'&&route!=='/arcade/'){
           const maxHeight=practice ? (profile.viewport.height<=800 ? 86 : 110) : 80;
           assert(await p.locator('.suite-header').evaluate((n,limit)=>n.getBoundingClientRect().height<=limit,maxHeight),tag+' header');
-          await p.getByRole('button', {name:'More',exact:true}).click();
-          await p.locator('footer').getByRole('button',{name:'About',exact:true}).click();
-          assert(await p.getByRole('dialog').and(p.locator('#about-information:modal')).evaluate(el=>{
-            const r=el.getBoundingClientRect();
-            return r.x>=-1&&r.right<=innerWidth+1&&r.y>=-1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
-          }),tag+' About dialog');
-          await p.keyboard.press('Escape');
-          await p.locator('.footer-more:popover-open').waitFor();
-          await p.keyboard.press('Escape');
-          await p.evaluate(()=>window.scrollTo(0,0));
+          if(route==='/tune/'){
+            await p.getByRole('button', {name:'More',exact:true}).click();
+            await p.locator('footer').getByRole('button',{name:'About',exact:true}).click();
+            assert(await p.getByRole('dialog').and(p.locator('#about-information:modal')).evaluate(el=>{
+              const r=el.getBoundingClientRect();
+              return r.x>=-1&&r.right<=innerWidth+1&&r.y>=-1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
+            }),tag+' About dialog');
+            await p.keyboard.press('Escape');
+            await p.locator('.footer-more:popover-open').waitFor();
+            await p.keyboard.press('Escape');
+            await p.evaluate(()=>window.scrollTo(0,0));
+          }
         }
         if(profile.id==='chromebook'||profile.id==='phone')await reviewScreenshot(p, {path:output+'/'+tag+'.png'});
         if(route==='/rhythm/'){

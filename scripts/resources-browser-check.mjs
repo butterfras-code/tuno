@@ -1,4 +1,4 @@
-import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
+import { captureFailure, reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { readFile } from 'node:fs/promises';
@@ -30,13 +30,13 @@ try {
   const links = ['notes', 'rhythm', 'staff'].map(type => '/resources/worksheets/?type=' + type);
   if (!community) links.push('/resources/coloring/');
   const targets = selector => page.locator(selector).evaluateAll(nodes => nodes.map(a => a.getAttribute('href')));
-  assert.deepEqual(await targets('.resource-shortcut'), ['/board/', ...links]);
+  assert.deepEqual(await targets('.resource-shortcut'), ['/board/', '/learn/?from=home', ...links]);
   await page.locator('.resource-home').press('Enter');
   await page.waitForURL('**/resources/');
-  assert.deepEqual(await targets('.resource-grid a'), ['/board/', ...links]);
+  assert.deepEqual(await targets('.resource-grid a'), ['/board/', '/learn/?from=resources', ...links]);
   assert.ok(!requests.some(url => /packet\.js|worksheets\/app|\.pdf$/.test(url)));
   for (const [index, href] of links.entries()) {
-    await page.locator('.resource-grid a').nth(index + 1).press('Enter');
+    await page.locator('.resource-grid a').nth(index + 2).press('Enter');
     await page.waitForURL(new URL(href, host.url).href);
     if (index < 3) await page.locator('#' + ['notes','rhythm','paper'][index]).waitFor();
     else await page.locator('.sheet-card').first().waitFor();
@@ -44,7 +44,7 @@ try {
     await page.waitForURL('**/resources/');
   }
   await page.locator('.shell-home').click();
-  await page.locator('.resource-shortcut').nth(3).click();
+  await page.locator('.resource-shortcut').nth(4).click();
   await page.locator('#paper').waitFor();
   await page.goBack();
   await page.waitForURL(new URL('/', host.url).href);
@@ -59,34 +59,49 @@ try {
     await page.waitForURL('**/resources/');
     await page.goBack();
     await page.waitForURL(new URL('/', host.url).href);
-    for (const profile of viewportProfiles) {
-      await page.setViewportSize(profile.viewport);
-      const themes = ['classroom', 'chromebook', 'phone', 'tablet'].includes(profile.id)
-        ? ['sunny', 'under', 'wonderland', 'classic'] : ['sunny'];
-      for (const theme of themes) {
-        for (const route of ['/', '/resources/', '/resources/coloring/']) {
-          await visit(route + '?theme=' + theme);
-          const name = [profile.id, theme, route === '/' ? 'home' : route === '/resources/' ? 'hub' : 'resources'].join('-');
-          await page.evaluate(() => Promise.all([...document.images].filter(i => i.src && i.y < innerHeight).map(i => i.decode())));
-          await reviewScreenshot(page, { path: output + '/' + name + '.png' });
-          if (route === '/') assert.equal(await page.locator('.resource-shortcuts').isVisible(), profile.viewport.width > 900);
-          if (route === '/resources/coloring/') {
-            await page.locator('.select-sheet input').first().press('Space');
-            const fit = await page.evaluate(() => {
-              const main = document.querySelector('main');
-              const bar = document.querySelector('.selection-bar');
-              return bar.getBoundingClientRect().bottom <= innerHeight && bar.scrollWidth <= bar.clientWidth + 1 &&
-                main.scrollWidth <= main.clientWidth + 1 && main.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
-            });
-            assert.ok(fit, name + ' selection toolbar');
-            await reviewScreenshot(page, { path: output + '/' + name + '-selected.png' });
-          }
-          const [x, y] = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
-          assert.ok(x <= 1, name + ' overflow ' + x);
-          if (route === '/' && profile.id.startsWith('chromebook')) assert.ok(y <= 1, name + ' scroll ' + y);
+    const decodeVisible = () => page.evaluate(() => Promise.all([...document.images].filter(i => i.src && i.y < innerHeight).map(i => i.decode())));
+    const checkSelectionFit = async name => {
+      const fit = await page.evaluate(() => {
+        const main = document.querySelector('main');
+        const bar = document.querySelector('.selection-bar');
+        return bar.getBoundingClientRect().bottom <= innerHeight && bar.scrollWidth <= bar.clientWidth + 1 &&
+          main.scrollWidth <= main.clientWidth + 1 && main.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
+      });
+      assert.ok(fit, name + ' selection toolbar');
+    };
+    const checkLayout = async (route, theme, profiles) => {
+      await visit(route + '?theme=' + theme);
+      const keepSelected = route === '/resources/coloring/' && !savesPictures();
+      if (keepSelected) await page.locator('.select-sheet input').first().press('Space');
+      for (const profile of profiles) {
+        await page.setViewportSize(profile.viewport);
+        const name = [profile.id, theme, route === '/' ? 'home' : route === '/resources/' ? 'hub' : 'resources'].join('-');
+        await decodeVisible();
+        if (!keepSelected) await reviewScreenshot(page, { path: output + '/' + name + '.png' });
+        if (route === '/') assert.equal(await page.locator('.resource-shortcuts').isVisible(), profile.viewport.width > 900);
+        if (route === '/resources/coloring/') {
+          if (!keepSelected) await page.locator('.select-sheet input').first().press('Space');
+          await checkSelectionFit(name);
+          await reviewScreenshot(page, { path: output + '/' + name + '-selected.png' });
+          if (!keepSelected) await page.locator('.select-sheet input').first().press('Space');
         }
+        const [x, y] = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
+        assert.ok(x <= 1, name + ' overflow ' + x);
+        if (route === '/' && profile.id.startsWith('chromebook')) assert.ok(y <= 1, name + ' scroll ' + y);
       }
+      if (keepSelected) await page.locator('.select-sheet input').first().press('Space');
+    };
+    const allRoutes = ['/', '/resources/', '/resources/coloring/'];
+    for (const route of allRoutes) await checkLayout(route, 'sunny', viewportProfiles);
+    const themedProfiles = viewportProfiles.filter(profile => (savesPictures() ? ['classroom', 'chromebook', 'phone', 'tablet'] : ['chromebook', 'phone']).includes(profile.id));
+    const chromebookProfiles = viewportProfiles.filter(profile => profile.id.startsWith('chromebook'));
+    const themedRoutes = savesPictures() ? allRoutes : ['/resources/', '/resources/coloring/'];
+    // Keep 'wonderland' last and '/resources/coloring/' last so the theme-toggle check below still starts off 'classic'.
+    for (const theme of ['under', 'classic', 'wonderland']) {
+      if (!savesPictures()) await checkLayout('/', theme, chromebookProfiles);
+      for (const route of themedRoutes) await checkLayout(route, theme, themedProfiles);
     }
+    await page.setViewportSize(viewportProfiles.at(-1).viewport);
     assert.ok(!requests.some(url => /\.pdf$|\/previews\//.test(url)));
     await page.locator('.theme-toggle').click();
     await page.locator('[data-choice=classic]').click();

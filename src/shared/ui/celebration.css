@@ -91,7 +91,56 @@
   background: none;
   color: #347263;
 }
-/* Some performances have an ending. What celebrates it comes afterwards, and its own entrance starts then. */
+/* A message that is shouted. It stands above the performance on an upright screen and beside it on a wide one, so it can be
+   this large and still leave the face alone. Two short lines read faster than one long one. */
+.celebration.super.loud h2 {
+  width: 94vw;
+  margin: 0;
+  font-size: min(22vw, 14dvh);
+  line-height: 0.98;
+  text-wrap: balance;
+  z-index: 2;
+}
+/* The words come first on a short upright screen, clear of the close button. */
+.celebration.super.loud .wide-act {
+  height: min(96vw * var(--tall, 0.625), 42dvh);
+}
+.celebration.super.loud h2.named-cheer {
+  font-size: min(14vw, 10dvh);
+}
+.celebration.super.loud h2.long-cheer {
+  font-size: min(9vw, 6dvh);
+}
+@media (min-aspect-ratio: 5/4) {
+  .celebration.super.loud[open] {
+    --middle: 68%;
+    flex-direction: row;
+    gap: 1vw;
+  }
+  .celebration.super.loud {
+    background: radial-gradient(ellipse at var(--middle) 60%, #fff9db 0 26%, #ffe48a 60%, #ffb351);
+  }
+  .celebration.super.loud::before {
+    background: repeating-conic-gradient(from 12deg at var(--middle) 64%, #fffbe454 0 10deg, transparent 10deg 24deg);
+  }
+  .celebration.super.loud h2 {
+    width: 47vw;
+    font-size: min(11.2vw, 30dvh);
+  }
+  .celebration.super.loud .wide-act {
+    width: 50vw;
+    height: 76vh;
+    /* The scene has empty floor on both sides, which may run under the edge of the words and off the screen. */
+    overflow: visible;
+  }
+  .celebration.super.loud h2.named-cheer {
+    font-size: min(8.4vw, 18dvh);
+  }
+  .celebration.super.loud h2.long-cheer {
+    font-size: min(5.2vw, 9dvh);
+  }
+}
+/* Some performances keep their message back. What celebrates it comes with it, and its own entrance starts then. */
 .celebration.waiting :is(h2, .celebration-message, i) {
   visibility: hidden;
   animation: none;
@@ -146,15 +195,15 @@
   }
 }
 
-:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog > img,
-:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog .grin,
-:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog[data-pose='sleep'] > svg {
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend, .noise-stage) .pitch-dog > img,
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend, .noise-stage) .pitch-dog .grin,
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend, .noise-stage) .pitch-dog[data-pose='sleep'] > svg {
   display: none;
 }
-:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog[data-pose='happy'] .grin {
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend, .noise-stage) .pitch-dog[data-pose='happy'] .grin {
   display: inline;
 }
-:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend) .pitch-dog[data-pose='sleep'] > img {
+:where(.celebration, .alarm-alert, .ts-yard, .pet, .tuner-stage--panel, .ticket-friend, .noise-stage) .pitch-dog[data-pose='sleep'] > img {
   display: block;
   width: 100%;
   height: 100%;

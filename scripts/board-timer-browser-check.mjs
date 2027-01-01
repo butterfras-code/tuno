@@ -484,7 +484,7 @@ scenario('busy', async ({ p, click, screen, gone, focused, button }) => {
   await click('1 min');
   await click('Start');
   await click('Announcement');
-  const text = p.locator('textarea');
+  const text = p.locator('.message');
   await text.fill('');
   await p.clock.fastForward(59000);
   // Mid-sentence: every word lands, and a space is a space.
@@ -498,14 +498,14 @@ scenario('busy', async ({ p, click, screen, gone, focused, button }) => {
   await p.keyboard.press('Enter');
   await p.keyboard.type('Thanks');
   assert.equal(await screen.count(), 1);
-  assert.equal(await text.inputValue(), 'Pack up, quietly pl\nThanks');
+  assert.equal(await text.innerText(), 'Pack up, quietly pl\nThanks');
   // After a pause a space answers the screen instead, and the cursor is where it was.
   await p.clock.runFor(1500);
   await p.keyboard.press('Space');
   await gone();
   assert(await focused(text));
   await p.keyboard.type('!');
-  assert.equal(await text.inputValue(), 'Pack up, quietly pl\nThanks!');
+  assert.equal(await text.innerText(), 'Pack up, quietly pl\nThanks!');
   // Time runs out in the middle of a stroke.
   await click('Whiteboard');
   await click('Restart');
@@ -592,7 +592,7 @@ for (const theme of community ? ['classic', 'under'] : ['classic', 'under', 'won
   );
 
 if (!community)
-  for (const buddy of ['Percy', 'Trooper', 'Daisy', 'Ollie'])
+  for (const buddy of ['Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels'])
     scenario('buddy-' + buddy, async ({ p, click, screen, shot, ready }) => {
       const key = await p.evaluate(() => Object.keys(localStorage).find((k) => /buddy/i.test(k)));
       await p.evaluate(([key, buddy]) => localStorage.setItem(key ?? 'tuno.buddy.v1', buddy), [key, buddy]);

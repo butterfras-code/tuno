@@ -1,6 +1,9 @@
 import { community, names } from '../shared/brand/names.ts';
-import { displayArt, displayLink } from '../shared/ui/display-link.ts';
+import { displayArt, displayLink, tutorialArt } from '../shared/ui/display-link.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
+import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
+import { onUnmount } from '../shared/ui/unmount.ts';
+import { portrait } from '../official/shared/ui/buddies.ts';
 import { resourceArt } from '../official/site/scenes.ts';
 import { mountLandscape } from '../official/site/landscape.ts';
 import { getTheme, subscribeTheme } from '../shared/theme/state.ts';
@@ -31,11 +34,13 @@ function link(href: string, label: string, style: string) {
   return a;
 }
 
-function illustration() {
+function illustration(personal = false) {
   const image = el('img', 'resource-uno');
   image.alt = '';
-  image.src = resourceArt(getTheme());
-  subscribeTheme(theme => { image.src = resourceArt(theme); });
+  const update = () => { image.src = resourceArt(getTheme(), personal ? getBuddy() : 'Uno'); };
+  update();
+  onUnmount(image, subscribeTheme(update));
+  if (personal) onUnmount(image, subscribeBuddy(update));
   return image;
 }
 
@@ -50,6 +55,14 @@ const destinations = [
     description: `Color ${names.character} and his friends in musical adventures.` } as const]),
 ] as const;
 
+function tutorialsLink(compact: boolean) {
+  // Each page says where it was, so the library can lead back there.
+  const card = link(compact ? '/learn/?from=home' : '/learn/?from=resources', '', compact ? 'resource-shortcut' : 'launcher-card tutorials');
+  card.append(tutorialArt(), el(compact ? 'span' : 'h2', '', names.tutorials));
+  if (!compact) card.append(el('p', '', names.tutorialsLine));
+  return card;
+}
+
 function destinationLinks(compact: boolean) {
   const nav = el('nav', compact ? 'resource-shortcuts' : 'launcher-cards resource-grid');
   nav.ariaLabel = 'Teaching tools and printables';
@@ -62,9 +75,11 @@ function destinationLinks(compact: boolean) {
       el('p', '', 'Put a tuner, metronome, timers and announcements on one screen. No class code needed.'));
     nav.append(display);
   }
+  nav.append(tutorialsLink(compact));
+  const face = () => getBuddy() === 'Uno' ? undefined : portrait(getBuddy(), true);
   for (const { badge, title, description, href } of destinations) {
     const card = link(href, '', compact ? 'resource-shortcut' : 'launcher-card');
-    card.append(createArcadeArtwork(badge), el(compact ? 'span' : 'h2', '', title));
+    card.append(createArcadeArtwork(badge, compact ? face : undefined), el(compact ? 'span' : 'h2', '', title));
     if (!compact) card.append(el('p', '', description));
     nav.append(card);
   }
@@ -78,7 +93,7 @@ export function resourceCard() {
   copy.append(el('h2', '', 'Teacher Resources'), el('span', 'browse', 'Browse all →'));
   const arrow = el('span', 'resource-chevron', '›');
   arrow.ariaHidden = 'true';
-  home.append(illustration(), copy, arrow);
+  home.append(illustration(true), copy, arrow);
   row.append(home, destinationLinks(true));
   return row;
 }
@@ -86,7 +101,7 @@ export function resourceCard() {
 export function mountHub(main: HTMLElement) {
   const hero = el('header', 'launcher-brand resource-hero');
   hero.append(illustration(), el('h1', '', 'Teacher Resources'),
-    el('p', '', 'A classroom display and printable activities.'));
+    el('p', '', 'A classroom display, tutorials and printable activities.'));
   main.append(hero, destinationLinks(false), createAppFooter());
   mountLandscape(hero);
 }

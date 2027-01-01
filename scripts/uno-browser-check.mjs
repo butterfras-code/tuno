@@ -188,7 +188,7 @@ async function checkTempoTargets(browser) {
           const node = panel.querySelector('.uno-head');
           const hit = panel.querySelector('.pet-head');
           const button = hit.getBoundingClientRect();
-          const view = document.querySelector('.beat-mode').getBoundingClientRect();
+          const view = document.querySelector('.metronome-heading .option-group').getBoundingClientRect();
           if (view.right > button.left && button.right > view.left && view.bottom > button.top)
             return { miss: 'Tap area crosses view control' };
           const copy = svg.cloneNode(false);

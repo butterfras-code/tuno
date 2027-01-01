@@ -78,11 +78,11 @@
   color: var(--color-accent);
   box-shadow: inset 0 -3px color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
-.dock:has(:popover-open) .symbol[aria-label='All tools'] {
+.dock:has(.tray:popover-open) .symbol[aria-label='All tools'] {
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
-.dock:has(:popover-open) .symbol[aria-label='All tools'] svg {
+.dock:has(.tray:popover-open) .symbol[aria-label='All tools'] svg {
   color: inherit;
 }
 /* The picker's pair uses the matching alternative and cta controls. Both keep their names at every width. */
@@ -326,6 +326,10 @@ label.tool-card {
   }
 }
 @container board (width < 360px) {
+  /* Leave the middle and icon clear of the 44px Add another target. */
+  .tool-cards {
+    grid-template-columns: 1fr 1fr;
+  }
   .tool-card {
     font-size: 11px;
   }

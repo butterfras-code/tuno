@@ -59,12 +59,22 @@ try {
     await page.locator('.feedback-action').evaluate(button=>button.click());
     await inspect('correcting',{score:'.passage-scroll',tokens:'.plan-token-palette button',recheck:'.write-actions > button'});
     await open('tune');
-    await inspect('tuner',{mic:'.tuner-options .tuner-mic',meter:'.tuner-rim',wake:'.wake-uno-button'});
+    // A phone has one main button. While the buddy sleeps, that is Wake.
+    await inspect('tuner',{...(viewport.width > 650 && {mic:'.tuner-options .tuner-mic'}),meter:'.tuner-rim',wake:'.wake-uno-button'});
     await open('tone');
     await inspect('tone',{play:'.tone-controls .tone-play',keyboard:'.piano-scroll'});
+    const repeatedTaps = async selector => {
+      const actions = await page.locator(selector).evaluateAll(nodes => nodes.map(n => getComputedStyle(n).touchAction));
+      assert.ok(actions.length && actions.every(action => action === 'manipulation'), id + ' ' + selector);
+    };
+    await repeatedTaps('.keyboard-heading button, .piano-key');
     await open('tempo');
+    assert.equal(await page.locator('.tempo-nudges button').count(), 4);
+    await repeatedTaps('.tempo-nudges button');
+    await repeatedTaps('.tool-tap');
+    await repeatedTaps('.beat-number');
     await inspect('tempo',{bpm:'.tempo-input',tap:'.pet-head',play:'.metronome-play'});
-    await page.getByLabel('Meter',{exact:true}).selectOption('7/4');
+    await page.getByLabel('Accent',{exact:true}).selectOption('7/4');
     await inspect('numbered',{beats:'.beat-grid',bpm:'.tempo-input',tap:'.pet-head',play:'.metronome-play'});
     if (viewport.height <= 500 && viewport.width > viewport.height) {
       const dog = await page.locator('.pulse-friend .pulse-dog').boundingBox();

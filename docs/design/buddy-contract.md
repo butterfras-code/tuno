@@ -12,7 +12,7 @@ Every buddy should have the same stock set of Storybook animations. Each can als
 | `foreman` | `moods` | Rhythm Craft | [foremen.ts](../../src/official/shared/ui/storybook/foremen.ts) |
 | `guard` | `watch`, `bark`, `bonk`, `leave` (go home) | Yard Guard | [guards.ts](../../src/official/shared/ui/storybook/guards.ts) |
 
-Uno, Trooper and Daisy are in every table. Percy is in the companion table. The rest of his set, and all of Ollie's, still run through older code outside the tables. `gaps` lists the stock acts they lack:
+Uno, Trooper and Daisy are in every table. [Steph and Carl](squirrels.md) share one Squirrels entry in the first four tables. Their Yard Guard acts are in `notApplicable` because they keep their existing role as opponents. Percy is in the companion table. The rest of his set, and all of Ollie's, still run through older code outside the tables. `gaps` lists the stock acts they lack:
 
 | Buddy | Missing |
 | --- | --- |
@@ -30,6 +30,7 @@ The tests fail if a gap appears without being listed, or stays listed after it i
 | Percy | `wrestle`, with his pig |
 | Daisy | `zoomies`, flat out round the whole screen, and `petting` (she holds out for a second, then leans in) |
 | Ollie | `daydream`, in which he is a tiger until he opens his eyes |
+| Squirrels | `highFive` for the catch and `chestBump` for Super |
 
 `petting` is the one special that buddies share. Each answers a hand in their own way.
 
@@ -39,7 +40,7 @@ A screen asks what a buddy can do and is ready for a no. It never checks for a n
 - `dog.performs(act)` answers for the drawing showing now, so it is always no in Classic and in the community edition.
 - `dog.specials` lists the acts that belong to this buddy.
 - `dog.lasts` says how long the act under way has left.
-- `signature(id)` plays the buddy's special celebration, or the stock one of three treats. Classic has [its own five](classic.md#super-toasts).
+- `signature(id)` plays the buddy's special celebration, or the stock one of three treats. [Classic](classic.md#super-toasts) has a performance for each of the six.
 
 Shared code reaches these through the dog object or a registered [artwork role](../architecture/branding.md). It must not import the contract itself, because that would pull official code into the community build.
 
@@ -94,7 +95,7 @@ A new act for everyone also goes in `stock`. List it in `gaps` for each buddy wh
 ## Adding a special
 
 1. Add the name to `Special` and to that buddy in `specials`. A special belongs to one buddy.
-2. If it is a celebration, add its scene to `performances` in [signature.ts](../../src/official/shared/ui/signature.ts). The other buddies keep the stock celebration. If it has an ending to wait for, give the act a `reveal` time. The message, confetti and sound wait until then.
+2. If it is a celebration, add its scene to `performances` in [signature.ts](../../src/official/shared/ui/signature.ts). The other buddies keep the stock celebration. If it has an ending to wait for, give the act a `reveal` time. The message, confetti and sound wait until then. `loud` makes the message much larger and gives it a place of its own.
 3. If a screen starts it, have the screen ask `dog.specials` or `dog.performs()` and do something sensible when the answer is no.
 
 ## Checks

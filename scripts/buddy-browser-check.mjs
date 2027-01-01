@@ -12,7 +12,7 @@ const host = await hostBuild();
 const out = 'dist/validation/buddies-'+engine;
 await mkdir(out,{recursive:true});
 const url = path => new URL(path,host.url).href;
-const ids = ['Uno','Percy','Trooper','Daisy','Ollie'];
+const ids = ['Uno','Percy','Trooper','Daisy','Squirrels','Ollie'];
 const errors = [];
 const pick = async (page,id,control='.theme-toggle') => {
   await page.locator(control).first().click();
@@ -23,10 +23,57 @@ try {
   context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
+  // Compare pixels, since SVG ids can change between mounts of the same pose.
+  const homeArt = async () => {
+    // The tutorials keep their squirrel.
+    const art = page.locator('.shell-bar .display-art, .story img, .resource-card img:not(.tutorial-art)');
+    await art.nth(10).waitFor({state:'attached'});
+    return art.evaluateAll(async images =>
+      Promise.all(images.map(async image => {
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 48;
+        canvas.getContext('2d').drawImage(image, 0, 0, 48, 48);
+        const pixels = canvas.getContext('2d').getImageData(0, 0, 48, 48).data;
+        return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pixels))).join('-');
+      })));
+  };
+  await page.goto(url('/'));
+  for (const theme of ['sunny', 'classic']) {
+    await page.locator('.theme-toggle').click();
+    await page.locator('[data-choice='+theme+']').click();
+    const uno = await homeArt();
+    assert.equal(uno.length, 11);
+    for (const id of ids.slice(1)) {
+      await pick(page, id);
+      const chosen = await homeArt();
+      assert.equal(chosen.length, uno.length);
+      chosen.forEach((image, i) => assert(image !== uno[i], theme+' '+id+' home image '+i+' still shows Uno'));
+    }
+    await pick(page, 'Uno');
+    assert.deepEqual(await homeArt(), uno);
+  }
+  await pick(page, 'Squirrels');
+  const saved = await homeArt();
+  await page.reload();
+  assert.deepEqual(await homeArt(), saved);
+  await page.locator('.story[href="/notes/"]').click();
+  await page.locator('.shell-home').click();
+  assert.deepEqual(await homeArt(), saved);
+  for (const {id, viewport} of viewportProfiles) {
+    await page.setViewportSize(viewport);
+    await reviewScreenshot(page, {path:out+'/home-'+id+'.png', fullPage:true});
+  }
+  await page.setViewportSize({width:1366,height:650});
+  await pick(page, 'Uno');
+  await page.locator('.theme-toggle').click();
+  await page.locator('.appearance-picker input[type=checkbox]').check();
+  await page.keyboard.press('Escape');
   await page.goto(url('/notes/'));
   const toggle = page.locator('.theme-toggle');
   const group = page.locator('.buddy-picker');
   await toggle.click();
+  assert.deepEqual(await group.locator('button').allTextContents(), ['Uno', 'Percy', 'Trooper', 'Daisy', 'Ollie', 'Squirrels']);
   assert.equal(await group.locator('[aria-pressed=true]').textContent(),'Uno');
   await group.locator('button').first().press('ArrowRight');
   await page.keyboard.press('Enter');
@@ -64,6 +111,32 @@ try {
     const shapes = new Set();
     for (const id of ids.slice(1)) {
       await pick(peer,id);
+      if (id === 'Squirrels') {
+        const pair = peer.locator('.pulse-dog > svg');
+        const scene = theme === 'classic' ? 'squirrels/classic-beat' : 'squirrels/beat';
+        assert.equal(await pair.getAttribute('data-drawing'), scene);
+        // The pair share one pulse. Both actors must actually move on the playing surface.
+        const motion = await pair.evaluate(async svg => {
+          const actors = ['steph','carl'].map(name => svg.querySelector(`[data-squirrel="${name}"]`));
+          const frames = actors.map(() => new Set());
+          const headTap = svg.closest('.pet-tempo').querySelector('.pet-head');
+          for (let start = performance.now(); performance.now() - start < 1050;) {
+            await new Promise(requestAnimationFrame);
+            const tap = headTap.getBoundingClientRect();
+            actors.forEach((actor, i) => {
+              frames[i].add(actor.querySelector('[data-part=tail] path').getAttribute('d'));
+              const head = actor.querySelector('[data-part=head]').getBoundingClientRect();
+              const x = head.left + head.width / 2, y = head.top + head.height / 2;
+              if (x < tap.left || x > tap.right || y < tap.top || y > tap.bottom)
+                throw Error(actor.dataset.squirrel + ' moved out of the tap target');
+            });
+          }
+          return frames.map(set => set.size);
+        });
+        assert.ok(motion.every(n => n > 2), 'both performers follow the beat: ' + motion);
+        shapes.add(scene);
+        continue;
+      }
       if (theme==='classic') {
         // One live drawing each. Only the tail keeps the beat, from the same place on the body.
         shapes.add(await peer.locator('.pulse-dog > svg').evaluate(async svg => {
@@ -138,10 +211,18 @@ try {
     assert.equal(shapes.size,ids.length-1,'Each buddy has its own tail silhouette');
 
     if (theme==='classic') continue;
-    // Alternate the curl on the seated side. Mirroring would cross the paws.
+    // Ollie tucks his tail aside and alternates his paws.
     const bodyButton = peer.locator('.pet-body');
     await bodyButton.press('Enter');
-    await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(catMotion);
+    await peer.locator('.pet-tempo[data-tail-motion=sides] .buddy-tail').evaluate(async tail => {
+      const paws = [...tail.ownerSVGElement.querySelectorAll('[id$="-Paw"]')];
+      const heights = [];
+      for (const start = performance.now(); performance.now() - start < 1600;) {
+        await new Promise(requestAnimationFrame);
+        heights.push(paws[0].getBoundingClientRect().bottom - paws[1].getBoundingClientRect().bottom);
+      }
+      if (Math.min(...heights) >= 0 || Math.max(...heights) <= 0) throw Error('Ollie did not alternate paws');
+    });
     await bodyButton.press('Enter'); // Green edges
     await bodyButton.press('Enter'); // Vertical wag
     // Stopping must leave the same seated rig in place for tap tempo.
@@ -235,6 +316,30 @@ try {
     await pick(page,id);
     assert.equal(await page.locator('.pitch-dog').getAttribute('data-buddy'),id);
     await page.getByRole('button',{name:'Wake '+id+'!'}).waitFor();
+    if (id === 'Squirrels') {
+      assert.equal(await page.evaluate(() => localStorage.getItem('tuno.buddy.v1')), id);
+      await page.reload();
+      await page.getByRole('button',{name:'Wake Squirrels!'}).waitFor();
+      assert.equal(await page.locator('.pitch-dog[data-buddy=Squirrels] [data-squirrel]').count(), 2);
+      for (const width of [320, 360, 400, 390]) {
+        await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForFunction(() => {
+          const labels = [...document.querySelectorAll('.tuner-back text')].filter(n => n.textContent.startsWith('50 '));
+          const tails = [...document.querySelectorAll('.pitch-dog [data-part=tail]')];
+          return labels.length === 2 && tails.length === 2 && labels.every(label => {
+            const a = label.getBoundingClientRect();
+            return tails.every(tail => {
+              const b = tail.getBoundingClientRect();
+              return a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left;
+            });
+          });
+        });
+        const clipped = await page.locator('.tuner-options button').evaluateAll(nodes =>
+          nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent));
+        assert.deepEqual(clipped, [], `${width}: full tuner labels`);
+      }
+    }
   }
   await pick(page,'Ollie');
   // Exercise the visible sleeper, not the seated SVG hidden behind it.

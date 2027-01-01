@@ -31,11 +31,13 @@ function responseSummary(state: View) {
   return `${count} of ${seats.length} received · ${seats.length - count} missing`;
 }
 
-export function endRoomButton(end: () => void) {
-  const control = button('End room', async () => {
-    if (await confirmClassAction('End this class?',
-      'Everyone disconnects and all room responses are deleted. Independent practice can continue on each device.',
-      'End room', 'transition')) end();
+export function endRoomButton(end: () => void, restoreFocus?: () => void) {
+  const control = button('End class', async () => {
+    const accepted = await confirmClassAction('End this class?',
+      'Everyone disconnects and all responses are deleted. Independent practice can continue on each device.',
+      'End class', 'transition');
+    restoreFocus?.();
+    if (accepted) end();
   });
   control.classList.add('class-destructive');
   return control;
@@ -64,7 +66,12 @@ export function confirmClassAction(title: string, detail: string, action: string
     dialog.append(body, row(cancel, accept));
     cancel.autofocus = true;
     document.body.append(dialog);
+    // The click that opened the dialog has finished. A second press may land
+    // right on Accept. Exclude it from hit testing until a fresh pointer-down
+    // is safe, leaving keyboard and assistive activation available throughout.
+    accept.style.pointerEvents = 'none';
     dialog.showModal();
+    window.setTimeout(() => accept.style.removeProperty('pointer-events'), 500);
     // While the teacher considers the action, more seats can submit or disconnect.
     const unsubscribe = room?.subscribe(event => {
       if (event.kind === 'notice' && room.connected) return;

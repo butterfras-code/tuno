@@ -1,4 +1,5 @@
 import { home, print } from '../../official/ui/tuner-art.ts';
+import type { BuddySeat } from '../../shared/ui/uno-pose.ts';
 import { clamp, label, marker, n, place, plate, textWidth, type Grip, type Room, type Setting, type Sound } from './room.ts';
 
 // Degrees of the arc for each cent.
@@ -12,12 +13,12 @@ const polar = (cx: number, cy: number, r: number, degrees: number): [number, num
 export function createDial(back: SVGGElement, front: SVGGElement) {
   let needle: SVGElement, coin: SVGElement, cx = 0, cy = 0, r = 0;
   let grip: Grip = { x: 0, y: 0, at: () => 0 };
-  let seat = { x: 0, y: 0, r: 0, floor: 0 };
+  let seat = { x: 0, y: 0, r: 0, floor: 0, clearance: 0 };
   return {
     get grip() { return grip; },
     /** Where the buddy sits: the line of his eyes, the floor, and the dial's radius to size him by. */
     get seat() { return seat; },
-    draw(room: Room, setting: Setting, showBuddy: boolean) {
+    draw(room: Room, setting: Setting, buddy: BuddySeat | null) {
       const { wide, roomy, short } = room, { target, enter, leave } = setting;
       const thick = wide ? short ? 24 : 34 : roomy ? 27 : 23, size = wide ? short ? 13 : 17 : 13;
       const house = wide ? short ? 44 : 60 : roomy ? 46 : 42;
@@ -41,16 +42,22 @@ export function createDial(back: SVGGElement, front: SVGGElement) {
         const [x, y] = polar(cx, cy, r + thick / 2 + 5 + size * .62, i * SPREAD);
         o += label(x, y + size * .35, i ? size : size + 2, String(Math.abs(i)), { weight: i ? 800 : 1000 });
       }
+      let clearance = room.width / 2;
       for (const side of [-1, 1]) {
         const [x, y] = polar(cx, cy, r, side * EDGE * SPREAD), below = y + thick / 2 + size;
-        const words = side < 0 ? '50 flat' : '50 sharp';
-        o += wide ? label(x, below + 12, size - 1, side < 0 ? 'FLAT' : 'SHARP', { weight: 900, name: 'tuner-side' })
-          // The bed lies between these two, so they hang outside the scale as far as the room allows.
-          : label(clamp(x + side * Math.max(thick * .6, textWidth(words, size, 800) - 2), 12, room.w - 12), below + 9, size, words, { anchor: side < 0 ? 'start' : 'end' });
+        if (wide) {
+          o += label(x, below + 12, size - 1, side < 0 ? 'FLAT' : 'SHARP', { weight: 900, name: 'tuner-side' });
+        } else {
+          // A wide pair of tails shares this line with the two end labels.
+          const words = side < 0 ? '50 flat' : '50 sharp', width = textWidth(words, size, 800);
+          const edge = clamp(x + side * Math.max(thick * .6, width - 2), 12, room.w - 12);
+          clearance = Math.min(clearance, Math.abs(edge - cx) - width);
+          o += label(edge, below + 9, size, words, { anchor: side < 0 ? 'start' : 'end' });
+        }
       }
-      const half = wide ? 6 : 5;
-      o += `<path class="tuner-needle" d="M${n(cx - half)} ${n(cy)}L${n(cx - 1.5)} ${n(cy - r + thick / 2)}H${n(cx + 1.5)}L${n(cx + half)} ${n(cy)}Z"/>`;
-      if (!showBuddy) o += `<circle class="tuner-pivot" cx="${n(cx)}" cy="${n(Math.min(cy, floor - 18))}" r="${wide ? 17 : 13}"/>`;
+      const half = wide ? 6 : 5, base = n(cy - r * (buddy?.needleInset ?? 0));
+      o += `<path class="tuner-needle" d="M${n(cx - half)} ${base}L${n(cx - 1.5)} ${n(cy - r + thick / 2)}H${n(cx + 1.5)}L${n(cx + half)} ${base}Z"/>`;
+      if (!buddy) o += `<circle class="tuner-pivot" cx="${n(cx)}" cy="${n(Math.min(cy, floor - 18))}" r="${wide ? 17 : 13}"/>`;
       back.innerHTML = o;
       const [hx, hy] = polar(cx, cy, r + thick / 2 + (wide ? short ? 15 : 20 : 15), target * SPREAD);
       front.innerHTML = place(hx, hy + house * .33, house / 150, home(), ' class="tuner-home"') +
@@ -58,7 +65,7 @@ export function createDial(back: SVGGElement, front: SVGGElement) {
       needle = back.querySelector('.tuner-needle')!;
       coin = front.querySelector('.tuner-coin-group')!;
       grip = { x: hx, y: hy, at: (x, y) => Math.atan2(x - cx, cy - y) * 180 / Math.PI / SPREAD };
-      seat = { x: cx, y: y0 + r * .64, r, floor };
+      seat = { x: cx, y: y0 + r * .64, r, floor, clearance };
     },
     move({ cents }: Sound) {
       const shown = cents === null ? 'none' : '';

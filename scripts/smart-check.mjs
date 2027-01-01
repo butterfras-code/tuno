@@ -23,6 +23,7 @@ const STATIC_ASSET_MAP = new Map([
   ['src/worksheets/index.html', 'dist/hosted/resources/worksheets/index.html'],
   ['src/labs/mic/index.html', 'dist/hosted/labs/mic/index.html'],
   ['src/watch/index.html', 'dist/hosted/watch/index.html'],
+  ['src/watch/lessons/index.html', 'dist/hosted/watch/lesson/index.html'],
   ['src/index.html', 'dist/hosted/tune/index.html'],
   ['src/apps/tunotes/index.html', 'dist/hosted/notes/index.html'],
   ['src/apps/rhythm-walk/index.html', 'dist/hosted/rhythm/index.html'],
@@ -34,9 +35,11 @@ const BOARD_CHECKS = [
   'board-spatial-browser-check.mjs',
   'board-resources-browser-check.mjs',
   'board-timer-browser-check.mjs',
+  'board-noise-browser-check.mjs',
   'board-tuner-browser-check.mjs',
   'board-buddy-browser-check.mjs',
   'board-ticket-browser-check.mjs',
+  'board-closing-browser-check.mjs',
 ];
 const RHYTHM_CRAFT_CHECKS = [
   'rhythm-craft-browser-check.mjs',
@@ -301,7 +304,7 @@ function addFallbackChecksForFile(file, activeList, add) {
     if (/hot-dog/.test(file)) { add('hot-dog-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
     if (/double-whole/.test(file)) { add('double-whole-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
     if (/memory/.test(file)) { add('notes-memory-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
-    if (/slide|trombone/.test(file)) { add('notes-slide-browser-check.mjs'); add('notes-fingering-browser-check.mjs'); return; }
+    if (/slide|trombone/.test(file)) { add('notes-slide-browser-check.mjs'); add('notes-slide-games-browser-check.mjs'); add('notes-fingering-browser-check.mjs'); return; }
     if (/solfege/.test(file)) { add('notes-solfege-browser-check.mjs'); return; }
     if (/ear-training/.test(file)) { add('notes-ear-training-browser-check.mjs'); return; }
     if (/multiplayer/.test(file)) { add('notes-multiplayer-browser-check.mjs'); return; }
@@ -333,8 +336,10 @@ function addFallbackChecksForFile(file, activeList, add) {
     add('resources-browser-check.mjs');
     return;
   }
-  if (file.startsWith('src/watch/')) {
+  if (/^src\/(official\/)?watch\//.test(file)) {
     add('watch-browser-check.mjs');
+    add('lessons-browser-check.mjs');
+    add('journeys-browser-check.mjs');
     return;
   }
   if (file.startsWith('src/labs/mic/')) {
@@ -347,6 +352,10 @@ function addFallbackChecksForFile(file, activeList, add) {
   }
   if (file.startsWith('src/official/') || file.startsWith('src/shared/brand/')) {
     for (const name of OFFICIAL_CHECKS) add(name);
+    return;
+  }
+  if (file === 'src/shared/lesson.ts') {
+    add('lessons-browser-check.mjs');
     return;
   }
   if (file.startsWith('src/shared/classroom/')) {
@@ -366,6 +375,7 @@ function addFallbackChecksForFile(file, activeList, add) {
     if (file.startsWith('src/shared/sharing/')) add('activity-sharing-browser-check.mjs');
     if (file.startsWith('src/shared/input/')) { add('notes-input-browser-check.mjs'); add('notes-hand-first-browser-check.mjs'); }
     if (file.startsWith('src/site/')) { add('resources-browser-check.mjs'); add('dual-app-browser-check.mjs'); }
+    if (file.startsWith('src/site/learn.')) add('lessons-browser-check.mjs');
     if (file.startsWith('src/ui/') || file.startsWith('src/practice/')) { add('browser-check.mjs'); add('tuner-control-browser-check.mjs'); add('tuner-gauge-browser-check.mjs'); add('tone-strip-browser-check.mjs'); add('tempo-browser-check.mjs'); }
     return;
   }

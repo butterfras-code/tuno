@@ -48,11 +48,14 @@ type ScoreRange = StaffRange & Pick<PresetSource, 'collection' | 'range'>;
 export function tugScore() {
   const node = el('div', 'tug-score');
   let previous: StaffPitch[] = [],
-    lastSwap = -Infinity;
+    lastSwap = -Infinity,
+    size = { width: 800, height: 0 };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function update(p: ScoreRange, show: boolean, labels: boolean, span: number, effect?: 'swap' | 'alias' | 'pitch' | 'key' | 'notes') {
+    // Changing modes redraws while the page is hidden. It comes back at the size it had, so nothing would redraw it.
+    if (node.clientWidth) size = { width: node.clientWidth, height: node.clientHeight };
     const pool = [...p.pool],
-      width = node.clientWidth || 800;
+      { width, height } = size;
     const key = p.key;
     const first = pool[0]!,
       high = pool.at(-1)!;
@@ -78,7 +81,7 @@ export function tugScore() {
     const contentWidth = 125 + sig + shown.length * 58 + wide + (gap ? 48 : 0),
       labelH = labels ? 35 : 0,
       h = bottom - top + labelH,
-      scale = Math.min(node.clientHeight / h, width / contentWidth);
+      scale = Math.min(height / h, width / contentWidth);
     const minZoom = 0.37,
       zoom = Math.max(minZoom, scale),
       w = Math.max(width / zoom, contentWidth);
@@ -157,6 +160,7 @@ export function tugScore() {
           'text-anchor': 'middle',
           'font-size': Math.min(31, Math.max(18, 14 / zoom), step / 2.15),
           'font-weight': 700,
+          fill: 'currentColor',
         });
         t.textContent = pitchLabel(n);
         g.append(t);

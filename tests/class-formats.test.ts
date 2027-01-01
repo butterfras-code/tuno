@@ -69,6 +69,12 @@ test('a payload needs exactly the formats that a baseline page would refuse or g
   assert.equal(needs({ range: gameNotes({ ...selection('E#5'), key: keySignature('F#') }, 'names') }, activity(key('C', { collection }))), 'range-collection-1 uncommon-names-1', 'several payloads together');
   assert.equal(needs(null, undefined, 'collection', 5, []), '');
 });
+test('a game answered with slide positions needs its own format', () => {
+  const preset = presets.find(p => p.id === 'trombone-one-octave')!;
+  assert.deepEqual(requiredFormats({ range: gameNotes(preset, 'trombone') }), ['slide-positions-1']);
+  assert.deepEqual(requiredFormats(yardAdapter.validate({ timerMode: '2m', input: 'trombone', muted: false, expansionModel: 'yard-v1', range: captureYardRange(preset, 'trombone', false, true) })), ['slide-positions-1']);
+  assert.deepEqual(requiredFormats({ range: gameNotes(preset, 'names') }, activity(preset)), [], 'trombone notes alone are nobody’s news');
+});
 test('a format newer than the list is needed by nobody’s declaration', () => {
   for (const later of [{ version: 3 }, { version: '2' }, {}, null, 'one']) {
     const needs = requiredFormats({ source: { collection: later } });
@@ -97,7 +103,7 @@ test('a range with double sharps or flats has its own format, which says nothing
 });
 
 /** New since the baseline, with the format that `requiredFormats` reports for it. */
-const registered: Record<string, string> = { collection: 'range-collection-1', drill: 'chromatic-solfege-1' };
+const registered: Record<string, string> = { collection: 'range-collection-1', drill: 'chromatic-solfege-1', trombone: 'slide-positions-1', goal: 'merge-beats-1' };
 const advice = `Released pages do not know this. Give it a name in formats.ts, find it in format-needs.ts, and list it in this test. See docs/architecture/class-formats.md.`;
 test('every field, choice and activity that a class can send is in the baseline or has a format name', () => {
   assert.deepEqual(Object.keys(classActivities).filter(id => !baseline.activities[id]), [], 'New activity. ' + advice);
@@ -119,6 +125,6 @@ test('everything that baseline pages can send is still accepted, and needs no fo
 });
 test('the guard notices a new field and a new choice', () => {
   const { validate } = adapterFor('mutt-merge'), examples = baseline.activities['yard-sweeper']!.examples;
-  assert.deepEqual(vocabulary(validate, [{ layout: 3 }]), { '.': ['layout'] });
+  assert.deepEqual(vocabulary(validate, [{ layout: 3 }]), { '.': ['goal', 'layout'] });
   assert.ok(vocabulary(adapterFor('yard-sweeper').validate, examples)['.size=']!.includes('Medium'));
 });

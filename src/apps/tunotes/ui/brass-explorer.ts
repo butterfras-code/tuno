@@ -6,6 +6,7 @@ import { fingeringFor, OPEN_FINGERING, slideCodes } from '../domain/fingering.ts
 import { pitchLabel } from '../domain/notation.ts';
 import type { explorerAudio } from './explorer-audio.ts';
 import { explorerStaff } from './explorer-staff.ts';
+import { partialAxis } from './partial-axis.ts';
 import { trombone, type SlideLayouts } from './trombone.ts';
 
 export const brassChoices = brassInstruments.flatMap(i => i.id === 'tuba' || i.id === 'euphonium'
@@ -19,119 +20,122 @@ export function brassExplorer(choice: string, home: HTMLElement, staff: HTMLElem
   const horn = id === 'horn-f', slide = id === 'trombone';
   const keys = horn || slide ? 'YUIOP[' : '123456';
   const node = el('div','brass-input');
-  const axis = el('div','partial-axis');
-  const rail = el('div','partial-rail');
-  axis.append(el('strong','','Partial'),rail);
-  rail.tabIndex = 0;
-  rail.setAttribute('role','slider');
-  rail.setAttribute('aria-label','Partial');
-  rail.setAttribute('aria-orientation','vertical');
-  rail.setAttribute('aria-valuemin','1');
-  rail.setAttribute('aria-valuemax','6');
-  rail.setAttribute('aria-keyshortcuts',[...keys,'ArrowUp','ArrowDown'].join(' '));
-  const stops = [...keys].map((key,i) => {
-    const stop = el('span','',String(i+1));
-    stop.append(el('kbd','',key));
-    rail.append(stop);
-    return stop;
-  });
-  let partial = 2, code = slide ? slideCodes[0]! : OPEN_FINGERING;
+  const axis = partialAxis({ instrument:id, keys, change:() => { waiting = false; draw(); bend(); } });
+  let code = slide ? slideCodes[0]! : OPEN_FINGERING, blown = false;
+  /** Valves or a slide position tried without air. They are silent, so the partials are pointed out until one is held. */
+  let waiting = false, slideHeld = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  function draw(play: boolean) {
-    clearTimeout(timer);
-    const pitch = brassPitch(id,code,partial);
+  /** Where the slide still sounds while it waits to return to 1st. */
+  let leaving: string | undefined;
+  const pitchNow = () => brassPitch(id,code,axis.partial);
+  function draw() {
+    blown ||= axis.blowing;
+    axis.node.toggleAttribute('data-waiting',waiting);
+    const {partial} = axis, pitch = pitchNow();
     const shape = pitch.position ? 'Position '+pitch.position : pitch.valves.join(' + ') || 'Open';
     const side = pitch.side ? pitch.side+' side · ' : '';
-    rail.setAttribute('aria-valuenow',String(partial));
-    stops.forEach((stop,i) => stop.toggleAttribute('data-selected',i+1 === partial));
     staff.replaceChildren(explorerStaff(pitch.clef,pitch.written));
     note.textContent = pitchLabel(pitch.written);
     note.parentElement!.dataset.code = code;
     detail.textContent = side+shape+' · Partial '+partial;
     if (pitch.transpose) detail.append(el('small','','Sounds '+pitchLabel(pitch.sounding)));
-    detail.append(el('small','',partial === 1 ? 'Pedal · may be hard to sound' : 'Nominal pitch · tuning varies'));
-    if (play) {
-      audio.enable();
-      timer = setTimeout(() => audio.play(pitch.written,pitch.transpose),65);
-    }
+    detail.append(el('small','',!blown || waiting ? 'Hold a partial to blow' : partial === 1 ? 'Pedal · may be hard to sound' : 'Nominal pitch · tuning varies'));
   }
-  function select(n: number) {
-    partial = Math.max(1,Math.min(6,n));
-    draw(true);
+  /** One voice. While it sounds, a new position, valve or partial only changes its pitch. */
+  function sound() {
+    clearTimeout(timer);
+    leaving = undefined;
+    if (!axis.blowing) return audio.release();
+    const pitch = pitchNow();
+    audio.hold(pitch.written,pitch.transpose);
   }
-  let pointer: number | undefined;
-  function follow(e: PointerEvent) {
-    if (pointer !== e.pointerId) return;
-    const box = rail.getBoundingClientRect();
-    const n = Math.max(1,Math.min(6,Math.floor(6*(box.bottom-e.clientY)/box.height)+1));
-    if (partial !== n || e.type === 'pointerdown') select(n);
+  /** A partial changed. A slide on its way back to 1st keeps its position until the wait is over. */
+  function bend() {
+    if (!leaving || !axis.blowing) return sound();
+    const pitch = brassPitch(id,leaving,axis.partial);
+    audio.hold(pitch.written,pitch.transpose);
   }
-  rail.onpointerdown = e => {
-    if (pointer !== undefined || e.button !== 0) return;
-    e.preventDefault();
-    pointer = e.pointerId;
-    rail.setPointerCapture(pointer);
-    follow(e);
-  };
-  rail.onpointermove = follow;
-  rail.onpointerup = rail.onpointercancel = rail.onlostpointercapture = e => {
-    if (pointer === e.pointerId) pointer = undefined;
-  };
-  rail.oncontextmenu = e => e.preventDefault();
-  function live(next: string, intentional = true) {
+  function live(next: string, wait = 65) {
+    if (next === code) return;
     code = next;
-    draw(intentional);
+    waiting = !axis.blowing;
+    draw();
+    clearTimeout(timer);
+    // Valves in one fingering rarely land together. A slide passes through its positions, but waits before it returns
+    // to 1st, so changing fingers or keys does not sound 1st in between.
+    if (axis.blowing) timer = setTimeout(sound,wait);
+  }
+  function slideTo(next: string, held: boolean) {
+    // A finger trembling in place is not a new note.
+    if (next === code && held === slideHeld) return;
+    slideHeld = held;
+    if (axis.blowing) {
+      leaving = held ? undefined : code;
+      return live(next,held ? 0 : 65);
+    }
+    // The position touched may be 1st itself.
+    code = next;
+    waiting = true;
+    draw();
   }
   function silence() {
+    waiting = false;
+    axis.reset();
+    leaving = undefined;
     clearTimeout(timer);
     audio.stop();
-    pointer = undefined;
   }
   function beforeFit() {
     silence();
     return layout;
   }
+  // Laying out again is all this host resumes, and Back may have come through a second first step.
+  function otherHand() {
+    axis.fit({ home:node.closest<HTMLElement>('#home') ?? document.body, back:() => hand.fit(), finish() {
+      layout();
+      axis.focus();
+    }});
+  }
   const panel = slide ? undefined : createFingeringPanel(node,{
     active:()=>true, paused:()=>false, locked:()=>false, instrument:()=>id,
-    submit:()=>{}, live, beforeFit,
+    submit:()=>{}, live:next => live(next), beforeFit, otherHand,
   });
-  const bone = slide ? trombone(()=>{},layouts,beforeFit,live) : undefined;
+  const bone = slide ? trombone(()=>{},layouts,beforeFit,slideTo,undefined,otherHand) : undefined;
   const hand = panel ?? bone!;
-  node.append(axis,hand.node);
+  node.append(axis.node,hand.node);
   home.append(node);
   panel?.configure(chart);
   panel?.sync();
   hand.node.hidden = false;
-  draw(false);
-  function reset() { silence(); hand.reset(); }
+  draw();
+  function reset() { hand.reset(); silence(); draw(); }
   window.addEventListener('blur',reset);
+  // Touch only counts as a gesture for audio once it lifts.
+  node.addEventListener('pointerup',audio.enable,true);
   return {
-    focus: () => rail.focus({preventScroll:true}),
+    focus: axis.focus,
     reset,
     dock(b: Bounds) {
       const g = hand.dock(b,layout) ?? {edge:'bottom',depth:160};
       const right = g.edge === 'left' || (g.edge === 'bottom' && horn);
-      const width = b.width < 520 ? 66 : 100;
       const left = b.safe.left + 8 + (g.edge === 'left' ? g.depth : 0);
       const end = b.width - b.safe.right - 8 - (g.edge === 'right' ? g.depth : 0);
       const height = b.height-b.top-b.safe.bottom-8-(g.edge === 'bottom' ? g.depth : 0);
-      Object.assign(axis.style,{left:(right ? end-width : left)+'px',top:b.top+'px',width:width+'px',height:height+'px'});
-      return {left:left+(right ? 0 : width),top:b.top,width:end-left-width,height};
+      return axis.dock({left,top:b.top,width:end-left,height},right ? 'right' : 'left');
     },
     keydown(e: KeyboardEvent) {
+      // macOS never reports a key lifted while Command is down.
+      if (e.metaKey) { axis.reset(); bone?.reset(); }
       if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLSelectElement) return false;
-      const key = keys.indexOf(e.key.toUpperCase());
-      if (key < 0 && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return hand.keydown(e);
-      e.preventDefault();
-      if (!e.repeat) select(key >= 0 ? key+1 : partial+(e.key === 'ArrowUp' ? 1 : -1));
-      return true;
+      return axis.keydown(e) || hand.keydown(e);
     },
-    keyup:hand.keyup,
+    keyup(e: KeyboardEvent) { axis.keyup(e); hand.keyup(e); },
     dispose() {
       window.removeEventListener('blur',reset);
       reset();
       panel?.dispose();
-      bone?.stopPlacing();
+      bone?.dispose();
+      axis.dispose();
       node.remove();
     },
   };

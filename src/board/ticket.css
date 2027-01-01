@@ -1,3 +1,7 @@
+/* Chromatic Tug's own look, for the window at the end of this file. */
+@import '../apps/tunotes/ui/range-picker.css';
+@import '../apps/tunotes/ui/chromatic-tug.css';
+
 /* Entry Ticket. Every rule answers to the widget's own size, never the page. When room runs out the buddy goes
    first, then the ticket's trim. The staff, the answers and their touch targets stay. */
 .widget[data-kind='ticket'] .widget-body {
@@ -18,6 +22,41 @@
 }
 [data-kind='ticket'] .resize {
   min-height: 26px;
+}
+/* Setup has ended. This card is the teacher's, so it keeps the board's own colors and leaves the paper to students. */
+.ticket-ready {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(8px, 2.4cqh, 26px);
+  padding: 4px clamp(10px, 4cqw, 60px);
+  text-align: center;
+}
+.ticket-ready h3 {
+  margin: 0;
+  font: 1000 clamp(24px, min(5.4cqw, 9cqh), 64px) / 1.1 var(--font-heading);
+  letter-spacing: -0.03em;
+  outline: none;
+}
+.ticket-ready p {
+  font: 750 clamp(16px, min(2.8cqw, 5cqh), 34px) / 1.25 var(--font-heading);
+}
+.ticket-ready-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.widget-body .ticket-ready .ui-control {
+  min-height: clamp(48px, 10cqh, 72px);
+  padding: 6px clamp(14px, 2cqw, 30px);
+  font: 850 clamp(16px, min(2.2cqw, 4cqh), 28px) var(--font-heading);
+}
+.ticket-ready .control--primary {
+  flex: 1 0 100%;
+  max-width: 420px;
 }
 .ticket-desk {
   flex: 1;
@@ -51,7 +90,12 @@
   display: none;
 }
 
-/* What do you play? */
+/* Tap your instrument */
+.ticket-then {
+  flex: none;
+  font: 800 clamp(15px, min(3cqw, 4.6cqh), 38px) / 1.2 var(--font-heading);
+  text-align: center;
+}
 .ticket-band {
   flex: 1;
   min-height: 0;
@@ -66,14 +110,16 @@
   min-width: 0;
   padding: 4px 2px;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* A tall button keeps the name with its picture. */
+  grid-template-rows: minmax(0, auto) auto;
+  align-content: center;
   justify-items: center;
   gap: 3px;
   border: 2px solid #d9ae5b;
   border-radius: clamp(10px, 2cqmin, 22px);
   color: inherit;
   background: var(--page);
-  font: 900 clamp(14px, min(2.2cqw, 4cqh), 30px) / 1.1 var(--font-heading);
+  font: 900 clamp(14px, min(2.3cqw, 4.4cqh), 40px) / 1.1 var(--font-heading);
   touch-action: manipulation;
 }
 .ticket-player:hover {
@@ -81,13 +127,17 @@
   background: #fff;
 }
 .ticket-player .range-picker-instrument-icon {
+  width: min(100%, 200px);
   min-height: 24px;
-  max-height: 130px;
+  max-height: 100%;
+  aspect-ratio: 1;
   background: var(--stamp);
 }
-:is(.ticket-player, .ticket-part) .range-picker-instrument-icon {
+.ticket-part .range-picker-instrument-icon {
   width: 100%;
   height: 100%;
+}
+:is(.ticket-player, .ticket-part) .range-picker-instrument-icon {
   mask: center / contain no-repeat;
 }
 
@@ -251,8 +301,25 @@
   }
 }
 
-/* Short and wide: the staff moves beside the answers. */
-@container (width >= 620px) and (height < 480px) {
+/* The lowest tickets: every pixel between the parts goes to the staff. */
+@container (height < 360px) {
+  .ticket-card {
+    gap: 1px;
+  }
+  .ticket-said {
+    min-height: 1.2em;
+    line-height: 1.2;
+  }
+}
+/* A stacked one also gives up its padding, for a low horn note with a lower guess. Every key keeps its height. */
+@container (width < 600px) and (height < 360px) {
+  .ticket-card[data-state='asking'] {
+    padding-block: 0;
+  }
+}
+/* Short and wide: the staff moves beside the answers. From 600, because a new ticket on a short Chromebook is 619 wide
+   inside, and the strip above the answers there is too low for a horn's F3 with a guess under it. */
+@container (width >= 600px) and (height < 480px) {
   .ticket-card[data-state='asking'] {
     display: grid;
     grid-template: 'staff said' auto 'staff answers' minmax(0, 1fr) / minmax(0, 1fr) minmax(322px, 1.1fr);
@@ -263,6 +330,11 @@
   }
   .ticket-said {
     grid-area: said;
+    /* Room for two lines from the start, so a longer reply never moves the answers. */
+    min-height: 2.4em;
+    display: grid;
+    align-content: center;
+    line-height: 1.2;
   }
   .ticket-answers {
     grid-area: answers;
@@ -477,7 +549,8 @@
   flex: 1 0 auto;
   height: clamp(150px, 36cqh, 420px);
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  /* What changed comes first, so a small ticket shows it without scrolling. */
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 4px;
   padding: 8px;
   border-radius: 16px;
@@ -540,6 +613,14 @@
   place-items: center;
   font: 850 16px var(--font-heading);
 }
+.ticket-single {
+  text-align: center;
+  font: 800 14px/1.25 var(--font-heading);
+}
+.ticket-trouble {
+  display: block;
+  color: #8a3a12;
+}
 .ticket-warn {
   text-align: center;
   font-size: 14px;
@@ -564,8 +645,8 @@
 .at-door .widget[data-kind='ticket'] .maximize {
   margin-left: auto;
 }
-/* Full screen starts from a ticket that is ready. A teacher finishes or closes Setup first. */
-.board:not(.at-door) .widget[data-kind='ticket']:has(.ticket-setup:not([hidden])) .maximize {
+/* Full screen starts from a ticket that is ready. A teacher finishes or closes Setup first, and the card has its own. */
+.board:not(.at-door) .widget[data-kind='ticket']:has(:is(.ticket-setup, .ticket-ready):not([hidden])) .maximize {
   display: none;
 }
 .board.at-door {
@@ -581,6 +662,67 @@
 .at-door .widget[data-kind='ticket'] {
   border: 0;
   border-radius: 0;
+}
+
+/* Chromatic Tug in a window over the board. The page's size decides here, not the ticket's. */
+.ticket-notes-window {
+  box-sizing: border-box;
+  width: min(910px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 12px 42px var(--color-shadow);
+}
+.ticket-notes-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ticket-notes-window::backdrop {
+  background: color-mix(in srgb, var(--color-canvas) 80%, transparent);
+}
+.ticket-notes-window > h2 {
+  flex: none;
+  margin: 0;
+  padding: 10px 14px 0;
+  font: 900 22px/1.2 var(--font-heading);
+  outline: none;
+}
+.ticket-notes-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 4px 14px 8px;
+}
+/* tuNotes keeps Start in this corner. */
+.ticket-notes .ticket-notes-body .chromatic-tug .tug-top {
+  padding-inline-end: var(--pad);
+}
+.ticket-notes .tug-score svg.staff {
+  border-radius: var(--radius-control);
+  background: var(--music-paper);
+}
+.ticket-notes-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--color-line);
+}
+@media (max-height: 500px) {
+  .ticket-notes-window > h2 {
+    padding-top: 4px;
+    font-size: 18px;
+  }
+  .ticket-notes-actions {
+    padding-block: 4px;
+  }
 }
 @media (forced-colors: active) {
   .ticket-player,

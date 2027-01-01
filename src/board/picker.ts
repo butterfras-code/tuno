@@ -9,21 +9,26 @@ export function picker(d: Of<'picker'>, { body, controls, edit: editor, dispose,
   // Let a longer section name use multiple lines at the largest size that fits.
   function fitName() {
     if (!name.clientHeight) return;
-    // Fit complete words first. Only break a word if it cannot fit at the minimum size.
-    name.style.overflowWrap = 'normal';
-    let lo = 14,
-      hi = Math.min(name.clientHeight, 320);
-    while (hi - lo > 1) {
-      const mid = Math.floor((lo + hi) / 2);
-      name.style.fontSize = mid + 'px';
-      if (name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth) hi = mid;
-      else lo = mid;
+    // Prefer whole words. An unusually long name may need to wrap within a word.
+    for (const wrap of ['normal', 'anywhere']) {
+      name.style.overflowWrap = wrap;
+      let lo = wrap === 'normal' ? 14 : 1,
+        hi = Math.min(name.clientHeight, 320);
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        name.style.fontSize = mid + 'px';
+        if (name.scrollHeight > name.clientHeight || name.scrollWidth > name.clientWidth) hi = mid - 1;
+        else lo = mid + 1;
+      }
+      if (hi >= 14 || wrap === 'anywhere') {
+        name.style.fontSize = Math.max(1, hi) + 'px';
+        break;
+      }
     }
-    name.style.fontSize = lo + 'px';
-    if (lo === 14) name.style.removeProperty('overflow-wrap');
   }
   const observer = new ResizeObserver(fitName);
   observer.observe(name);
+  void document.fonts.ready.then(fitName);
   dispose(() => observer.disconnect());
   let previous: number[] | undefined;
   function update() {

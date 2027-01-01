@@ -20,7 +20,7 @@ import { canMovePool, movePool } from '../scripts/verifyd/more-runners.mjs';
 import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mjs';
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
-import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
+import { configuredToken, configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
 import { countSecondTries, keepStumbling } from '../scripts/verifyd/fixes.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -372,6 +372,8 @@ test('SSE events, lastGreenDev stamping, persistence across restart, and watch-d
 
   // Connect to SSE stream
   const abort = new AbortController();
+  // Also after a failed assertion: an open server or stream keeps the whole test run from ending.
+  t.after(async () => { abort.abort(); await srv1.close(); });
   const sseRes = await fetch(`${srv1.dashboardUrl}api/events`, { signal: abort.signal });
   assert.equal(sseRes.status, 200);
   const reader = sseRes.body.getReader();
@@ -407,9 +409,8 @@ test('SSE events, lastGreenDev stamping, persistence across restart, and watch-d
   assert.equal(await daemon1.pollDevOnce(), true);
   assert.equal(await daemon1.pollDevOnce(), false, 'same polled SHA should not enqueue twice');
   await waitFor(() => daemon1.getState().lastGreenDev?.sha === 'a'.repeat(40));
-  assert.ok(events.some(e => e.event === 'green-dev:updated'));
-  assert.ok(events.some(e => e.event === 'job:progress'));
-  assert.ok(events.some(e => e.event === 'preview:updated'));
+  // The state changes before its events have crossed the connection.
+  for (const name of ['green-dev:updated', 'job:progress', 'preview:updated']) await waitFor(() => events.some(e => e.event === name));
 
   // Failing dev-train must NOT overwrite lastGreenDev
   pollSha = 'b'.repeat(40);
@@ -1161,6 +1162,10 @@ test('verify:bg --wait reports the result, and the address comes from the settin
   writeFileSync(join(dir, 'on.env'), '# hub\nTUNO_VERIFYD_URL=http://100.64.0.9:7777\n');
   assert.equal(configuredUrl(join(dir, 'on.env')), 'http://100.64.0.9:7777');
   assert.equal(configuredUrl(join(dir, 'missing.env')), undefined);
+  writeFileSync(join(dir, 'token.env'), 'TUNO_VERIFYD_TOKEN=secret\nTUNO_VERIFYD_URL=http://100.64.0.9:7777/\n');
+  assert.equal(configuredToken('http://100.64.0.9:7777', join(dir, 'token.env')), 'secret');
+  assert.equal(configuredToken('http://100.64.0.8:7777', join(dir, 'token.env')), undefined, 'the token goes to no other address');
+  assert.equal(configuredToken('http://100.64.0.9:7777', join(dir, 'on.env')), undefined);
 
   const home = makeTempDir(t);
   const daemon = createVerifydServer({
@@ -1247,8 +1252,10 @@ test('a commit with older check scripts runs as many checks as the computer allo
   writeFileSync(join(scripts, 'verification-runner.mjs'), 'export const GLOBAL_RUNNERS = 6;\nexport const TASK_RUNNERS = 3;\n');
   writeFileSync(join(scripts, 'browser-suite.mjs'), "import { GLOBAL_RUNNERS, TASK_RUNNERS } from './verification-runner.mjs';\nconsole.log(TASK_RUNNERS, GLOBAL_RUNNERS, process.env.NODE_OPTIONS);\n");
   const preload = fileURLToPath(new URL('../scripts/verifyd/more-runners.mjs', import.meta.url));
+  // An overlapping quick job sets a pool override, which selects pool relocation instead of raising limits.
+  const { TUNO_VERIFYD_POOL, ...env } = process.env;
   const run = async checkout => (await execFileAsync(process.execPath, [join(scripts, 'browser-suite.mjs')], {
-    env: { ...process.env, NODE_OPTIONS: `--import=${preload}`, TUNO_VERIFYD_RUNNERS: '8', TUNO_VERIFYD_CHECKOUT: root, TUNO_VERIFICATION_CHECKOUT: checkout },
+    env: { ...env, NODE_OPTIONS: `--import=${preload}`, TUNO_VERIFYD_RUNNERS: '8', TUNO_VERIFYD_CHECKOUT: root, TUNO_VERIFICATION_CHECKOUT: checkout },
   })).stdout.trim();
   assert.equal(await run(root), '8 8 undefined');
   assert.match(await run('/elsewhere'), /^3 6 /);
@@ -1351,6 +1358,49 @@ test('a big job held for a free computer starts after the longest hold', async t
   clock += 100;
   await daemon.enqueueJob({ kind: 'preview', branch: 'wake', sha: '3'.repeat(40) });
   await waitFor(() => started.includes('held'));
+});
+
+test('a standby computer changes nothing until a job has waited long enough behind a busy hub', async t => {
+  let clock = Date.now();
+  const gates = new Map(), wait = 15 * 60_000;
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, leaseMs: 3_600_000,
+    isPublished: () => true, estimateMinutes: async () => null, now: () => clock,
+    runner: (job, { signal }) => new Promise(resolve => {
+      gates.set(job.branch, () => resolve({ status: 'passed', sha: job.sha }));
+      signal.addEventListener('abort', () => resolve({ status: 'cancelled' }));
+    }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const events = [];
+  const worker = createVerifydWorker({
+    hubUrl: srv.dashboardUrl, id: 'spare', standbyMs: wait, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), checkAcPower: () => true,
+    syncCache: async () => ({}), onEvent: (event, info) => events.push([event, info]),
+    runner: job => new Promise(resolve => gates.set(`spare ${job.branch}`, () => resolve({ status: 'passed', sha: job.sha }))),
+  });
+  await worker.sendHeartbeat();
+  assert.equal(daemon.getState().workers.find(item => item.id === 'spare').standbyMs, wait);
+
+  assert.equal((await daemon.enqueueJob({ kind: 'dev-train', branch: 'dev', sha: '1'.repeat(40) })).split, undefined, 'a full run is not split for it');
+  await waitFor(() => gates.has('dev'));
+  await daemon.enqueueJob({ kind: 'smart', branch: 'two', sha: '2'.repeat(40) });
+  clock += wait - 1;
+  assert.equal((await worker.pollOnce()).claimed, false, 'not before its time');
+  clock += 1;
+  const helping = worker.pollOnce();
+  await waitFor(() => gates.has('spare two'));
+
+  // Its big job does not make the hub hold the next one back.
+  await daemon.enqueueJob({ kind: 'smart', branch: 'three', sha: '3'.repeat(40) });
+  gates.get('dev')();
+  await waitFor(() => gates.has('three'));
+  gates.get('spare two')();
+  await helping;
+  assert.equal(daemon.getState().recentJobs.find(job => job.branch === 'two').status, 'passed');
+  gates.get('three')();
+  await waitFor(() => daemon.getState().activeJob === null);
+  assert.deepEqual(events.filter(([event]) => event === 'error'), []);
 });
 
 test('a job waits for a stopped one to leave the folder, and ends what will not go', { skip: !existsSync('/proc/self/cwd') }, async t => {

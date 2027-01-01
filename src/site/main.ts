@@ -5,15 +5,19 @@ import { createAppFooter } from '../shared/ui/app-footer.ts';
 import './styles.css';
 import './yard.css';
 import './classic.css';
+import './learn.css';
 import { mountColoring, mountHub, resourceCard } from './resources.ts';
-import { illustrations } from '../official/site/scenes.ts';
+import { tutorialArt } from '../shared/ui/display-link.ts';
+import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
+import { homeDisplay, illustrations } from '../official/site/scenes.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
 import { initTheme, getTheme, subscribeTheme } from '../shared/theme/state.ts';
 
 
-import { startWithClass, classEntry } from '../shared/classroom/suite.ts';
+import { classEntry, needsRefresh } from '../shared/classroom/suite.ts';
+import { startWithClass } from '../shared/classroom/suite-start.ts';
 import { activeRoom } from '../shared/classroom/connection.ts';
 import { shellBar } from '../shared/ui/shell.ts';
 import { onUnmount } from '../shared/ui/unmount.ts';
@@ -30,12 +34,23 @@ function lobbyNotesArt() {
 declare const COMMUNITY_BUILD: boolean;
 const collections = document.querySelector('#collections');
 const resources = document.querySelector<HTMLElement>('main[data-page="resources"]');
+const learn = document.querySelector<HTMLElement>('main[data-page="learn"]');
 startWithClass(() => {
 if (resources) {
   if (!activeRoom()) resources.before(shellBar(collections ? 'Coloring Pages' : 'Teacher Resources', classEntry()));
   initTheme();
   if (!COMMUNITY_BUILD && collections) mountColoring(resources, JSON.parse(collections.textContent!));
   else mountHub(resources);
+  return;
+}
+if (learn) {
+  if (!activeRoom()) learn.before(shellBar(brandNames.tutorials, classEntry()));
+  initTheme();
+  // Its lists come from Watch, which nobody needs for choosing a tool or a game.
+  void import('./learn.ts').then(({ mountLibrary }) => mountLibrary(learn)).catch(error => {
+    console.error(error);
+    needsRefresh(learn, 'This page didn’t open. Refresh to try again.');
+  });
   return;
 }
 initTheme();
@@ -79,6 +94,9 @@ if (arcade) {
     card.setAttribute('aria-label', 'Play ' + name);
     cards.append(card);
   }
+  const lessons = launcherCard(brandNames.tutorials, brandNames.tutorialsLine, '/learn/?from=arcade', tutorialArt());
+  lessons.classList.add('sandbox', 'tutorials');
+  cards.append(lessons);
 } else {
   brand.append(el('h1', '', brandNames.tuno), el('p', '', brandNames.suite));
   const compact=matchMedia('(max-width:700px)');
@@ -90,10 +108,12 @@ if (arcade) {
   ] as const;
   illustrations.forEach((scene,i)=>{
     const image=el('img'); image.alt='';
-    const update=()=>{image.src=scene.source(compact.matches, getTheme())};
+    const update=()=>{image.src=scene.source(compact.matches, getTheme(), getBuddy())};
     update();
     compact.addEventListener('change',update);
-    subscribeTheme(update);
+    onUnmount(image, subscribeTheme(update));
+    onUnmount(image, subscribeBuddy(update));
+    onUnmount(image, () => compact.removeEventListener('change',update));
     const [name,subtitle]=labels[i]!;
     cards.append(launcherCard(name,subtitle,'/'+scene.id+'/',image));
   });
@@ -105,7 +125,19 @@ if (!arcade) {
   main.append(header);
 } else main.append(brand);
 main.append(cards);
-if (!arcade) main.append(resourceCard());
+if (!arcade) {
+  main.append(resourceCard());
+  // Show & Tail appears both in Class and beside the printable shortcuts.
+  if (location.pathname === '/') {
+    for (const image of document.querySelectorAll<HTMLImageElement>('.display-link .display-art')) {
+      const original = image.src;
+      const update = () => { image.src = homeDisplay(getBuddy(), original); };
+      update();
+      onUnmount(image, subscribeTheme(update));
+      onUnmount(image, subscribeBuddy(update));
+    }
+  }
+}
 mountLandscape(brand.parentElement === main ? brand : brand.parentElement!);
 const status = el('div');
 const footer = createAppFooter({ status });

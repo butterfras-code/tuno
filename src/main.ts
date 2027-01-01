@@ -1,6 +1,7 @@
 import { preparingLesson } from './shared/classroom/lesson-editor.ts';
 import { activeRoom } from './shared/classroom/connection.ts';
-import { startWithClass, setClassActivity } from './shared/classroom/suite.ts';
+import { setClassActivity } from './shared/classroom/suite.ts';
+import { startWithClass } from './shared/classroom/suite-start.ts';
 import './styles.css';
 import { createPracticeStore } from './practice/state.ts';
 import { mountApp } from './ui/app.ts';
@@ -8,9 +9,10 @@ import { keepPreferences } from './practice/preferences.ts';
 
 import { connectToolRoutes } from './shared/ui/tuno-routes.ts';
 
-import { readActivityLink } from './shared/sharing/activity-link.ts';
+import { readActivityLink, receivedUrl } from './shared/sharing/activity-link.ts';
 import { sharedActivityNotice } from './shared/sharing/share-control.ts';
 import { applyTools, captureTools, toolAdapter } from './practice/sharing.ts';
+import { lessonHost } from './shared/lesson.ts';
 
 async function start() {
 const link = await readActivityLink(location.href, toolAdapter);
@@ -32,6 +34,8 @@ if (room?.role === 'teacher' || preparingLesson) {
   });
 }
 mountApp(root, store);
+const lesson = lessonHost();
+if (lesson) lesson.setup = () => receivedUrl(location.href, toolAdapter, captureTools(store));
 if (link.kind === 'loaded') root.querySelector('main')!.prepend(sharedActivityNotice(link,toolAdapter));
 }
 startWithClass(start);

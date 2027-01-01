@@ -57,8 +57,9 @@ const tools = page => {
     async hear(cents) {
       await page.evaluate(cents => window.hear(cents), cents);
       if (cents === null) return page.waitForFunction(() => document.querySelector('.pitch-note').textContent === '—');
+      // A drag can land on the very cent that is played. The stage says so in words, without a number.
       const target = Number(await page.locator('.tuner-target').getAttribute('aria-valuenow')), shown = Math.abs(cents - target);
-      await page.waitForFunction(shown => { const text = document.querySelector('.pitch-cents').textContent.replace(/[+−]/, ''); return text !== '' && Math.abs(Number(text) - shown) <= 1; }, shown);
+      await page.waitForFunction(shown => { const text = document.querySelector('.pitch-cents').textContent.replace(/[+−]/, ''); if (document.querySelector('.pitch-unit').textContent === 'On target') return shown <= 1; return text !== '' && Math.abs(Number(text) - shown) <= 1; }, shown);
       await page.waitForTimeout(250);
     },
   };

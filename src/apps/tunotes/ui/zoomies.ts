@@ -1,7 +1,7 @@
 import { actionButton, el } from '../../../shared/ui/components.ts';
 import { raceTrack } from '../../../shared/ui/race-track.ts';
-import { buddies, chooseBuddy, getBuddy, resolveBuddy } from '../../../shared/theme/buddy.ts';
-import { community, companionNames, names } from '../../../shared/brand/names.ts';
+import { buddies, buddyName, chooseBuddy, getBuddy, isPair, resolveBuddy } from '../../../shared/theme/buddy.ts';
+import { community, names } from '../../../shared/brand/names.ts';
 import { portrait } from '../../../official/shared/ui/buddies.ts';
 import { entrants, opponents, racePace, type RaceResult, type Zoomies } from '../engine/zoomies.ts';
 import { fingerprint } from '../domain/presets.ts';
@@ -11,7 +11,7 @@ export function raceSetup() {
   const node = el('div','race-setup');
   const select = el('select','control');
   select.setAttribute('aria-label','Race buddy');
-  for (const id of buddies) select.add(new Option(companionNames[id],id));
+  for (const id of buddies) select.add(new Option(buddyName(id),id));
   select.value = getBuddy();
   const keep = el('input'); keep.type = 'checkbox';
   const label = el('label'); label.append(keep,' Keep this buddy everywhere');
@@ -25,12 +25,12 @@ export function raceSetup() {
     const player = resolveBuddy(select.value);
     if (keep.checked) chooseBuddy(player);
     const buddy = el('img','race-buddy');
-    buddy.src = portrait(player); buddy.alt = companionNames[player];
+    buddy.src = portrait(player); buddy.alt = buddyName(player);
     const context = fingerprint(session.preset,session.adaptive,'challenge');
     const plans = opponents(racePace(history ?? guest,context,session.comparison));
-    // A student can choose the cat, but opponents are always dogs.
-    const racers = entrants(player,buddies.filter(id => id !== 'Ollie')).map((id,i) => ({
-      name: companionNames[id], image: portrait(id,true), celebration: portrait(id), player: id === player,
+    // A student can choose Ollie or the squirrels, but opponents are always dogs.
+    const racers = entrants(player,buddies.filter(id => id !== 'Ollie' && !isPair(id))).map((id,i) => ({
+      name: buddyName(id), image: portrait(id,true), celebration: portrait(id), player: id === player,
       score: id === player ? () => session.score : plans[i]!,
     }));
     const track = raceTrack(racers);

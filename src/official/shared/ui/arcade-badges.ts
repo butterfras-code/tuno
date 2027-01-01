@@ -3,6 +3,7 @@ import happy from '../../assets/character/classic/happy.svg' with {type:'text'};
 import { classicDrawing } from './classic.ts';
 import { badge } from './uno/story/stills.js';
 import { hardHat } from './hard-hat.ts';
+import { perch } from './squirrels/perch.js';
 import type { ThemeId } from '../../../shared/theme/registry.ts';
 
 // Classic portraits share one head. Storybook Uno has a drawing for each job.
@@ -56,16 +57,8 @@ const hotDog = (classic:boolean) => `
   </g>
   ${shine(130,43)}`;
 
-const squirrel = `
-  <g transform="translate(119 51) rotate(8) scale(.93)" stroke="#522d24" stroke-width="3">
-    <path d="M8 12C37 12 6-15 14-30C24-48 49-27 39-11Q34-26 28-19C26-13 54 13 15 22Z" fill="#bc5c2c"/>
-    <path d="M14-19Q12-40 31-33Q39-29 39-19Q25-35 20-20L18-23Q17-16 25-5Z" fill="#f5a450" stroke="none"/>
-    <path d="M-8 17Q-15 14-14 4Q-23 3-24-3L-15-11L-12-21L-6-13Q2-14 3-6Q17-6 17 8Q17 18 5 18H-2L2 13Z" fill="#d87c39"/>
-    <path d="M-22-3Q-13 0-8-4Q-7 2-1 4L-6 13L-14 3Z" fill="#ffdb95" stroke="none"/>
-    <path d="M-5 8L-16 12M10 6Q2 4 2 13" fill="none"/>
-    <circle cx="-12" cy="-6" r="2.8" fill="#29191d" stroke="none"/>
-    <circle cx="-23" cy="-3" r="2" fill="#29191d" stroke="none"/>
-  </g>`;
+// Steph, as she looks in play. There is only room for one.
+const squirrel = `<g transform="translate(127 50) scale(-.78 .78)">${perch('steph')}</g>`;
 
 const yardGuard = (classic:boolean) => `
   <circle cx="66" cy="72" r="46" fill="#fff2a7"/>
@@ -155,8 +148,14 @@ const craft = (classic:boolean) => `
 const stave = '<path d="M0 0H88M0 8H88M0 16H88M0 24H88M0 32H88" stroke="#755548" stroke-width="1.7"/>';
 const clef = '<path d="M19 30C8 29 11 17 20 18C33 20 28 35 17 35C4 35 3 23 10 16C16 10 27 5 19-10C6-2 24 30 22 39C21 47 10 47 12 40" fill="none" stroke="#382737" stroke-width="4"/>';
 const paper = '<rect width="110" height="81" rx="7" fill="#fffae5" stroke="#492b39" stroke-width="4"/>';
-const noteSheet = (classic:boolean) => `
-  ${portrait(76,80,.239,'inspect',classic)}${shine(149,46)}
+// Round off the picker crop where the paper does not cover the shoulders.
+function sheetBuddy(face: string, x: number) {
+  return `<clipPath id="bust"><ellipse cx="${x + 64}" cy="79" rx="64" ry="62"/></clipPath>
+    <g clip-path="url(#bust)"><image href="${face}" x="${x}" y="14" width="128" height="128"/></g>`;
+}
+
+const noteSheet = (classic:boolean, face?: string) => `
+  ${!face ? portrait(76,80,.239,'inspect',classic) : sheetBuddy(face, 29)}${shine(149,46)}
   <g transform="translate(69 116) rotate(-13)">
     ${paper}<g transform="translate(10 23)">${stave}${clef}
     <ellipse cx="55" cy="24" rx="10" ry="7" transform="rotate(-22 55 24)" fill="#332539"/>
@@ -167,20 +166,20 @@ const grip = (x:number, y:number, angle:number) => `
     <path fill="#393138" d="M-16 1Q-17-15 0-15Q17-15 16 3Q17 13 7 12Q0 18-6 13Q-16 15-16 1Z"/>
     <path fill="none" d="M-6 12L-7 5M7 12L6 5"/>
   </g>`;
-const rhythmSheet = (classic:boolean) => `
-  ${portrait(90,74,.225,'hurry',classic)}
+const rhythmSheet = (classic:boolean, face?: string) => `
+  ${!face ? portrait(90,74,.225,'hurry',classic) : sheetBuddy(face, 36)}
   <g stroke="#522c35" stroke-width="4">
     <path d="M43 130H158V180Q94 200 43 180Z" fill="#e94737"/>
     <path d="M52 146L68 186L86 150L104 188L122 150L140 183L151 144" fill="none" stroke="#ffd266"/>
     <ellipse cx="100" cy="134" rx="58" ry="15" fill="#fff7d6"/>
     <path d="M18 88L77 134Q91 140 81 126L25 79ZM181 83L122 126Q112 140 127 134L188 93Z" fill="#ffbd5e"/>
   </g>
-  ${grip(44,103,34)}${grip(155,105,-34)}
+  ${!face ? grip(44,103,34) + grip(155,105,-34) : ''}
   <path d="M144 76V47L164 42V71" fill="none" stroke="#fff7d6" stroke-width="4"/>
   <path d="M144 47L164 42" stroke="#fff7d6" stroke-width="8"/>
   <g fill="#fff7d6"><ellipse cx="138" cy="76" rx="8" ry="6"/><ellipse cx="158" cy="71" rx="8" ry="6"/></g>`;
-const staffSheet = (classic:boolean) => `
-  ${portrait(117,77,.235,'sniff',classic)}
+const staffSheet = (classic:boolean, face?: string) => `
+  ${!face ? portrait(117,77,.235,'sniff',classic) : sheetBuddy(face, 43)}
   <g transform="translate(29 105) rotate(8)">
     ${paper}<g transform="translate(11 17) scale(1 .62)">${stave}${clef}</g>
     <g transform="translate(11 49) scale(1 .62)">${stave}</g>
@@ -190,8 +189,8 @@ const staffSheet = (classic:boolean) => `
     <path d="M24-11H96V11H24Z" fill="#ffc137"/><path d="M96-11H114V11H96Z" fill="#ff8577"/>
     <path d="M0 0L10-4V4Z" fill="#492b39"/>
   </g>`;
-const colorSheet = (classic:boolean) => `
-  ${portrait(82,79,.245,'listen',classic)}${shine(148,52)}
+const colorSheet = (classic:boolean, face?: string) => `
+  ${!face ? portrait(82,79,.245,'listen',classic) : sheetBuddy(face, 26)}${shine(148,52)}
   <g transform="translate(26 119) rotate(-8)">
     ${paper}
     <g stroke="#533145" stroke-width="3">
@@ -252,12 +251,12 @@ export type Badge = keyof typeof badges;
 // and reuse the same drawing when Appearance changes.
 const scenes = new Map<string, string>();
 
-export function arcadeBadge(game: Badge, theme: ThemeId) {
+export function arcadeBadge(game: Badge, theme: ThemeId, face?: string) {
   const [sky, draw] = badges[game];
   const classic = theme==='classic';
   const key = classic ? 'classic-'+game : game;
-  const scene = scenes.get(key) ?? draw(classic);
-  scenes.set(key, scene);
+  const scene = face ? draw(classic, face) : scenes.get(key) ?? draw(classic);
+  if (!face) scenes.set(key, scene);
   const holiday = theme === 'wonderland';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" stroke-linejoin="round" stroke-linecap="round">
     <defs>
