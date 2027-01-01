@@ -80,30 +80,40 @@ try {
     page.setDefaultTimeout(6000);
     page.setDefaultNavigationTimeout(15000);
   }
-  for (const profile of viewportProfiles.filter(p => ['chromebook','chromebook-short','classroom','phone','fold8-cover','phone-landscape'].includes(p.id))) {
-    const {width} = profile.viewport;
-    const page = profile.hasTouch ? phone : desktop;
-    await page.setViewportSize(profile.viewport);
-    let anchor;
+  // Navigation is shared across routes. Load each one once per input type,
+  // then check its alignment against the other routes at every size.
+  const profiles = viewportProfiles.filter(p => ['chromebook','chromebook-short','classroom','phone','fold8-cover','phone-landscape'].includes(p.id));
+  const anchors = new Map();
+  for (const page of [desktop, phone]) {
+    const sizes = profiles.filter(profile => profile.hasTouch === (page === phone));
     for (const route of Object.keys(routes)) {
+      await page.setViewportSize(sizes[0].viewport);
       await visit(page, route, 'sunny');
-      const bar = page.locator('.shell-bar');
-      assert.equal(await bar.count(), 1);
-      assert.equal(await page.locator('footer.suite-footer').count(), 1);
-      assert.equal(await page.locator('.activity-share-button:visible').count(), ['tune','tone','tempo','notes','rhythm','merge'].includes(route) ? 1 : 0);
-      assert.equal(await bar.locator('.shell-choices a[href="/board/"]').count(), 1);
-      if (route !== 'home') {
-        assert.deepEqual(await bar.locator('.area-navigation a').evaluateAll(links => links.map(a => a.pathname)),
-          ['/tune/', '/notes/', '/rhythm/', '/arcade/']);
-        const logo = bar.getByRole('link',{name:names.tuno+' home',exact:true});
-        assert.equal(await logo.getAttribute('href'), '/');
-        const menu = bar.locator('.shell-menu');
-        assert.equal(await menu.isVisible(), width < 1100);
-        const box = await (width < 1100 ? logo : bar.locator('.area-navigation')).boundingBox();
-        anchor ??= box;
-        assert(Math.abs(box.x-anchor.x) <= 1 && Math.abs(box.y-anchor.y) <= 2, profile.id+' '+route+' alignment');
+      for (const profile of sizes) {
+        const { width } = profile.viewport;
+        if (profile !== sizes[0]) {
+          await page.setViewportSize(profile.viewport);
+          await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        }
+        const bar = page.locator('.shell-bar');
+        assert.equal(await bar.count(), 1);
+        assert.equal(await page.locator('footer.suite-footer').count(), 1);
+        assert.equal(await page.locator('.activity-share-button:visible').count(), ['tune','tone','tempo','notes','rhythm','merge'].includes(route) ? 1 : 0);
+        assert.equal(await bar.locator('.shell-choices a[href="/board/"]').count(), 1);
+        if (route !== 'home') {
+          assert.deepEqual(await bar.locator('.area-navigation a').evaluateAll(links => links.map(a => a.pathname)),
+            ['/tune/', '/notes/', '/rhythm/', '/arcade/']);
+          const logo = bar.getByRole('link',{name:names.tuno+' home',exact:true});
+          assert.equal(await logo.getAttribute('href'), '/');
+          const menu = bar.locator('.shell-menu');
+          assert.equal(await menu.isVisible(), width < 1100);
+          const box = await (width < 1100 ? logo : bar.locator('.area-navigation')).boundingBox();
+          if (!anchors.has(profile.id)) anchors.set(profile.id, box);
+          const anchor = anchors.get(profile.id);
+          assert(Math.abs(box.x-anchor.x) <= 1 && Math.abs(box.y-anchor.y) <= 2, profile.id+' '+route+' alignment');
+        }
+        if (width===1366 || width===390) await capture(page, route+'-'+width);
       }
-      if (width===1366 || width===390) await capture(page, route+'-'+width);
     }
   }
 

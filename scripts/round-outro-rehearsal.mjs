@@ -389,8 +389,7 @@ const scenes = {
   },
 };
 /** Everything fits, nothing jumps and every control is big enough. */
-async function layout(name, range, count, slips, view, theme = 'sunny') {
-  const page = await round(range, count, slips, { view, theme }), id = `${name}-${view.id}-${theme}`;
+async function layout(page, id) {
   const measure = () => shown(page).evaluate(panel => {
     const seen = node => node.getClientRects().length > 0, box = node => node.getBoundingClientRect();
     const main = [...panel.querySelectorAll('.tug-actions button')].at(-1), notes = [...panel.querySelectorAll('.outro-name')].map(box);
@@ -405,15 +404,39 @@ async function layout(name, range, count, slips, view, theme = 'sunny') {
     await shown(page).locator('.tug-handle').press(key); check(await measure(), first.height);
     assert.equal(await shown(page).locator('.outro-burst').count(), 0, 'no sparks with reduced motion');
   }
-  if (await shown(page).locator('.outro-goal:visible').count()) await shot(page, `${id}-chosen`);
-  await page.context().close();
+  if (await shown(page).locator('.outro-goal:visible').count()) {
+    await shot(page, `${id}-chosen`);
+    await shown(page).locator('.tug-handle').press('ArrowLeft');
+    assert.equal(await shown(page).locator('.outro-goal-main[aria-pressed=true]').count(), 0, id + ' resets');
+  }
 }
 const pictures = [['strong', preset('trumpet-bb-starter'), 24, { E4: 2 }], ['rough', preset('trumpet-bb-one-octave'), 20, { '*': 9 }], ['wide', wide, 44, { 'B♭4': 1, E5: 1, G6: 1 }], ['many', wide, 44, { '*': 20 }], ['bass', preset('double-bass-starter-e'), 20, {}], ['none', preset('trumpet-bb-one-octave'), 0, {}]];
 const views = ['classroom', 'chromebook', 'phone', 'fold8-cover', 'chromebook-short'].map(profile);
 const only = process.env.OUTRO_ONLY;
-const jobs = [...Object.entries(scenes).map(([name, run]) => [name, run]),
-  ...pictures.flatMap(([name, ...rest]) => views.map(view => [`${name} ${view.id}`, () => layout(name, ...rest, view)])),
-  ...['under', 'wonderland'].flatMap(theme => ['chromebook', 'phone'].map(id => [`strong ${id} ${theme}`, () => layout(...pictures[0], profile(id), theme)]))].filter(([name]) => !only || name.startsWith(only));
+const selected = name => !only || name.startsWith(only);
+const jobs = Object.entries(scenes).filter(([name]) => selected(name));
+// The result depends on the notes played, not the screen dimensions. Keep
+// separate touch and desktop starts, and try every choice after each resize.
+function addLayouts([name, range, count, slips], profiles, theme) {
+  const title = id => [name, id, theme].filter(Boolean).join(' ');
+  for (const touch of [false, true]) {
+    const group = profiles.filter(view => view.hasTouch === touch && selected(title(view.id)));
+    if (!group.length) continue;
+    jobs.push([group.map(view => title(view.id)).join(', '), async () => {
+      const page = await round(range, count, slips, { view: group[0], theme });
+      try {
+        for (const view of group) {
+          if (view !== group[0]) await page.setViewportSize(view.viewport);
+          await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+          await layout(page, `${name}-${view.id}-${theme ?? 'sunny'}`);
+        }
+      } finally { await page.context().close(); }
+    }]);
+  }
+}
+for (const picture of pictures) addLayouts(picture, views);
+for (const theme of ['under', 'wonderland']) addLayouts(pictures[0], ['chromebook', 'phone'].map(profile), theme);
+assert.ok(jobs.length, 'No matching result scene: ' + only);
 const failed = [];
 const work = async () => { for (let job; job = jobs.shift();) await job[1]().catch(error => { failed.push(job[0]); console.error(`✖ ${job[0]}\n${error.stack ?? error}`); }); };
 try {
