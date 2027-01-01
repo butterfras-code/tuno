@@ -134,7 +134,7 @@ html body :is(.metronome-play, .tempo-controls)[data-lesson-here] { border-radiu
   [data-lesson] #app #view-metronome .metronome-body { min-height: 0; padding-block: 2px 6px }
   [data-lesson] #app #view-metronome .metronome-body :is(.pulse-friend, .tempo-drag-hint) { height: clamp(120px, 28dvh, 168px) }
   [data-lesson] #app #view-metronome .tempo-controls { height: auto }
-  [data-lesson] #app #view-metronome .tempo-nudges .ui-control { min-height: 44px }
+  [data-lesson] #app #view-metronome .tempo-nudges button { min-height: 44px }
   [data-lesson] #app #view-metronome .tempo-input { font-size: 38px; line-height: 1.05 }
   [data-lesson] #app #view-metronome .metronome-play { margin-top: 6px }
 }
