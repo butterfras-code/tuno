@@ -207,6 +207,9 @@ async function review(browser, name, surface) {
       }
       await page.setViewportSize(wide);
     }
+  } catch (error) {
+    await captureFailure(browser, error, name.replace(/\W+/g, '-'));
+    throw error;
   } finally {
     await page.context().close();
   }
@@ -218,12 +221,14 @@ try {
   else {
     const browser = await { chromium, firefox }[engine].launch();
     try {
+      const failed = [];
       for (const [name, surface] of Object.entries(surfaces)) {
         try { await review(browser, name, surface); }
-        catch (error) { await captureFailure(browser, error, name.replace(/\W+/g, '-')); throw error; }
+        catch (error) { failed.push(error); }
       }
+      if (failed.length) throw new AggregateError(failed, 'Reduced motion check failed');
       assert.deepEqual(problems, []);
-      console.log(`Every head stays joined and still with reduced motion in ${engine}: ${themes.length} themes, ${buddies.length} buddies, ${Object.keys(surfaces).join(' and ')}.`);
+      console.log(`Heads stay joined and still with reduced motion in ${engine}: ${buddies.length} buddies in sunny/classic + Uno in under/wonderland, ${Object.keys(surfaces).join(' and ')}.`);
     } finally {
       await browser.close();
     }

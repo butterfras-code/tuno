@@ -94,9 +94,11 @@ try {
     const allRoutes = ['/', '/resources/', '/resources/coloring/'];
     for (const route of allRoutes) await checkLayout(route, 'sunny', viewportProfiles);
     const themedProfiles = viewportProfiles.filter(profile => (savesPictures() ? ['classroom', 'chromebook', 'phone', 'tablet'] : ['chromebook', 'phone']).includes(profile.id));
+    const chromebookProfiles = viewportProfiles.filter(profile => profile.id.startsWith('chromebook'));
     const themedRoutes = savesPictures() ? allRoutes : ['/resources/', '/resources/coloring/'];
-    // Keep 'wonderland' last so the theme-toggle check below still starts off 'classic'.
+    // Keep 'wonderland' last and '/resources/coloring/' last so the theme-toggle check below still starts off 'classic'.
     for (const theme of ['under', 'classic', 'wonderland']) {
+      if (!savesPictures()) await checkLayout('/', theme, chromebookProfiles);
       for (const route of themedRoutes) await checkLayout(route, theme, themedProfiles);
     }
     await page.setViewportSize(viewportProfiles.at(-1).viewport);
