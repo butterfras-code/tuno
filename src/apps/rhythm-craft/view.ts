@@ -1268,7 +1268,9 @@ export function createRhythmCraftView(classroom?: RhythmCraftClassroomOptions, d
     const serverRes = state?.response as RhythmCraftResult | undefined;
     if (pendingResult) {
       if (!room?.connected) {
-        classReceipt.textContent = 'Reconnecting to submit score…';
+        classReceipt.textContent = craftStorageKey && !draftWarning.textContent
+          ? 'Draft saved in this tab. Reconnecting to submit score…'
+          : 'Reconnecting to submit score…';
       } else if (state?.classMode?.paused) {
         classReceipt.textContent = 'Paused for Eyes up. Your score will submit when class resumes.';
       } else {

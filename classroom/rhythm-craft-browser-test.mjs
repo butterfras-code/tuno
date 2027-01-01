@@ -422,7 +422,7 @@ try {
   await solveFromBlueprint(studentB);
   await studentB.evaluate(() => sessionStorage.setItem('dropSend', '1'));
   await btn(studentB, 'Submit').click();
-  await studentB.locator('.rc-class-receipt').filter({ hasText: /Reconnecting|Submitting|Score submitted · 100%/ }).waitFor();
+  await studentB.locator('.rc-class-receipt').filter({ hasText: /Draft saved in this tab. Reconnecting|Submitting|Score submitted · 100%/ }).waitFor();
   await teacher.getByText('2 of 2 submitted · 2 solved', { exact: true }).waitFor();
   await teacher.locator('.class-round-results li').filter({ hasText: new RegExp(`^${bName} · ✓ Solved · 100%.*Try 2`) }).waitFor();
 
