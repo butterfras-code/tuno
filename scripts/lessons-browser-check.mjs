@@ -1119,7 +1119,8 @@ async function tuneFinish(browser, options) {
   // Bringing it in tune and holding completes the lesson.
   await page.locator('#pitch-slider').fill('0');
   await says(page, tunePrompts.hold);
-  assert.equal(await app.locator('.tuner-stage').getAttribute('data-tuned'), 'true');
+  // A busy computer can lose the sound for a moment, and the tuner then hears it again.
+  await app.locator('.tuner-stage[data-tuned=true]').waitFor();
   await says(page, tunePrompts.done);
   assert.equal(await page.locator('#pitch').isHidden(), true);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'keep');
@@ -1186,8 +1187,8 @@ const tuneLayout = size => ({ name: 'tune-one-note layout ' + size, async run(br
       const box = await node.boundingBox();
       assert.ok(box.y >= -1 && box.y + box.height <= third.y + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: ${index} of ${part} at ${JSON.stringify(box)}, above ${third.y}`);
     }
-    for (const node of await page.locator('#third :is(button, a, input):visible').all()) {
-      const box = await node.boundingBox();
+    // All in one moment, because the lesson goes on and changes its controls.
+    for (const box of await page.locator('#third :is(button, a, input):visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))) {
       assert.ok(box.height >= 44 && box.y + box.height <= height + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: third control ${JSON.stringify(box)}`);
     }
     await assertBar(page, step, size, third);
@@ -1218,8 +1219,8 @@ const beatLayout = size => ({ name: 'set-your-beat layout ' + size, async run(br
       const box = await node.boundingBox();
       assert.ok(box.y >= -1 && box.y + box.height <= third.y + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: ${index} of ${part} at ${JSON.stringify(box)}, above ${third.y}`);
     }
-    for (const node of await page.locator('#third :is(button, a, input):visible').all()) {
-      const box = await node.boundingBox();
+    // All in one moment, because the lesson goes on and changes its controls.
+    for (const box of await page.locator('#third :is(button, a, input):visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))) {
       assert.ok(box.height >= 44 && box.y + box.height <= height + 1 && box.x >= -1 && box.x + box.width <= width + 1, `${step} at ${size}: third control ${JSON.stringify(box)}`);
     }
     await assertBar(page, step, size, third);

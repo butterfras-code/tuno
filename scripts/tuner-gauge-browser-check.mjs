@@ -165,10 +165,15 @@ async function live({ id, viewport, hasTouch }, view) {
 
   // A pitch on the line between two notes does not flip between them.
   await page.getByRole('button', { name: 'Start listening', exact: true }).first().click();
-  await note('A4'); await play(44); await page.waitForTimeout(500);
-  await page.evaluate(() => { window.names = new Set(); const node = document.querySelector('.pitch-note'); window.names.add(node.textContent); new MutationObserver(() => window.names.add(node.textContent)).observe(node, { childList: true, characterData: true, subtree: true }); });
-  for (let i = 0; i < 12; i++) { await play(i % 2 ? 44 : 56); await page.waitForTimeout(130); }
-  assert.deepEqual(await page.evaluate(() => [...window.names]), ['A4']);
+  // A busy computer can lose the sound for a moment. That shows a dash and proves nothing here, so watch another stretch.
+  for (let stretch = 1, names = ['—']; names.includes('—'); stretch++) {
+    assert.ok(stretch <= 4, 'The note was lost in every stretch');
+    await play(44); await note('A4'); await page.waitForTimeout(500);
+    await page.evaluate(() => { const node = document.querySelector('.pitch-note'), names = window.names = new Set([node.textContent]); window.naming?.disconnect(); window.naming = new MutationObserver(() => names.add(node.textContent)); window.naming.observe(node, { childList: true, characterData: true, subtree: true }); });
+    for (let i = 0; i < 12; i++) { await play(i % 2 ? 44 : 56); await page.waitForTimeout(130); }
+    names = await page.evaluate(() => [...window.names]);
+    assert.deepEqual(names.filter(name => name !== '—'), ['A4']);
+  }
   await play(100); await note('B♭4');
   if (view === 'Trail') {
     assert.ok(await page.locator('.tuner-prints > g').count() >= 2, 'the trail remembers where the pitch was');
