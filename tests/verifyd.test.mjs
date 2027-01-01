@@ -20,7 +20,7 @@ import { canMovePool, movePool } from '../scripts/verifyd/more-runners.mjs';
 import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mjs';
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
-import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
+import { configuredToken, configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
 import { countSecondTries, keepStumbling } from '../scripts/verifyd/fixes.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -1162,6 +1162,10 @@ test('verify:bg --wait reports the result, and the address comes from the settin
   writeFileSync(join(dir, 'on.env'), '# hub\nTUNO_VERIFYD_URL=http://100.64.0.9:7777\n');
   assert.equal(configuredUrl(join(dir, 'on.env')), 'http://100.64.0.9:7777');
   assert.equal(configuredUrl(join(dir, 'missing.env')), undefined);
+  writeFileSync(join(dir, 'token.env'), 'TUNO_VERIFYD_TOKEN=secret\nTUNO_VERIFYD_URL=http://100.64.0.9:7777/\n');
+  assert.equal(configuredToken('http://100.64.0.9:7777', join(dir, 'token.env')), 'secret');
+  assert.equal(configuredToken('http://100.64.0.8:7777', join(dir, 'token.env')), undefined, 'the token goes to no other address');
+  assert.equal(configuredToken('http://100.64.0.9:7777', join(dir, 'on.env')), undefined);
 
   const home = makeTempDir(t);
   const daemon = createVerifydServer({

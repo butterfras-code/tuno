@@ -8,10 +8,15 @@ import { resolveEvidenceStore, validateEvidenceSegment } from './verifyd/store.m
 
 const DEFAULT_URL = 'http://127.0.0.1:7777';
 
+const SETTINGS = join(homedir(), '.config/tuno-verifyd.env');
+const configured = (name, file) => {
+  try { return new RegExp(`^\\s*${name}=["']?([^"'\\s]+)`, 'm').exec(readFileSync(file, 'utf8'))?.[1]; } catch { return undefined; }
+};
 /** The address in the service's own settings file, for shells that do not export it. */
-export function configuredUrl(file = join(homedir(), '.config/tuno-verifyd.env')) {
-  try { return /^\s*TUNO_VERIFYD_URL=["']?([^"'\s]+)/m.exec(readFileSync(file, 'utf8'))?.[1]; } catch { return undefined; }
-}
+export const configuredUrl = (file = SETTINGS) => configured('TUNO_VERIFYD_URL', file);
+/** The token in that file. Only for the hub that the same file names, so that it never goes to another address. */
+export const configuredToken = (url, file = SETTINGS) =>
+  configuredUrl(file) && normalizeBaseUrl(configuredUrl(file)) === normalizeBaseUrl(url) ? configured('TUNO_VERIFYD_TOKEN', file) : undefined;
 
 function normalizeBaseUrl(raw) {
   return String(raw || DEFAULT_URL).replace(/\/+$/, '');
@@ -224,7 +229,7 @@ export async function runClient(argv = [], {
   });
 
   const baseUrl = normalizeBaseUrl(values.url || env.TUNO_VERIFYD_URL || configuredUrl() || DEFAULT_URL);
-  const token = values.token ?? env.TUNO_VERIFYD_TOKEN ?? '';
+  const token = values.token ?? env.TUNO_VERIFYD_TOKEN ?? configuredToken(baseUrl) ?? '';
 
   if (command === 'enqueue') {
     const git = detectGitContext(cwd);
