@@ -2,6 +2,10 @@
 
 Historical baseline of `origin/dev` at `96637b6` and [design PR #122](https://github.com/butterfras-code/tuno/pull/122) at `a580aec`. Paths below are relative to the repository root. The [asset index](../../ASSET-LICENSES.md) describes current terms and the proposed review process. Findings are grouped by what a maintainer can change together.
 
+## Home buddy illustrations (TUNODEVELO-212)
+
+Justin chose to personalize the ten Official home illustrations and retain the hero. Codex adapted the [existing portraits](../../src/official/shared/ui/buddies.ts), drummer poses, classroom display, [launcher props](../../src/official/site/scenes.ts) and [printable badges](../../src/official/shared/ui/arcade-badges.ts) through SVG composition, framing and layering. No external references or new third-party assets were used. The existing GPL grant and source artwork uncertainties below remain unchanged.
+
 ## Transition review
 
 Design baseline `22b8dd4` includes PR #124 via `819e55a`. Revision `64a679b` adds the [role register](../../src/shared/brand/artwork.json). It identifies replaceable inputs, all currently GPL-3.0-only. **No family has evidence sufficient to clear a separately restricted distribution.** Existing grants, third-party terms and unresolved inputs stay as documented below. Source identifiers are assessed separately under the [draft policy](../../TRADEMARKS.md).
