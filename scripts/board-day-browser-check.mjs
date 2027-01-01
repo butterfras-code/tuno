@@ -47,20 +47,21 @@ async function ready() {
   await p.evaluate(() => document.fonts.ready);
   await p.waitForTimeout(115);
 }
-async function scenario(id, run, theme = 'sunny', dpr = 1) {
+/** `before` runs ahead of the only page load, for clocks and scripts the page must start with. */
+async function scenario(id, run, theme = 'sunny', dpr = 1, { path = '/board/', before } = {}) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
   if (!mine()) return;
   const started = performance.now();
   let outcome = 'failed';
   try {
-    await perform(id, run, theme, dpr);
+    await perform(id, run, theme, dpr, path, before);
     outcome = 'passed';
   } finally {
     // From opening the browser context to closing it, so runs can be compared scenario by scenario.
     console.log('Timing:', engine, id, 'shard ' + (process.env.TUNO_SHARD ?? '1/1'), Math.round(performance.now() - started) + ' ms', outcome);
   }
 }
-async function perform(id, run, theme, dpr) {
+async function perform(id, run, theme, dpr, path, before) {
   // Headless Chromium normally hides the scrollbar that can steal a word's worth of width.
   const runner = id === 'message' ? await { chromium, firefox }[engine].launch(
     engine === 'chromium' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } :
@@ -87,8 +88,9 @@ async function perform(id, run, theme, dpr) {
   });
   p.setDefaultTimeout(8000);
   try {
-    await p.goto(new URL('/board/?theme=' + theme, host.url).href);
-    await ready();
+    await before?.();
+    await p.goto(new URL(path + '?theme=' + theme, host.url).href);
+    if (path === '/board/') await ready();
     await run();
     assert.deepEqual(errors, []);
     console.log(engine, id, 'passed');
@@ -171,7 +173,9 @@ async function tempo(value, meter) {
   await label('Meter').selectOption(meter);
   await p.mouse.move(3, 3);
 }
-async function draw() {
+/** What to draw: 'full' is notes, a triangle and a red circle, 'circle' only what proportions() measures, 'stroke' any ink at all. */
+async function draw(what = 'circle') {
+  if (pictures) what = 'full';
   const { x, y, width: w, height: h } = await p.locator('.paper canvas').boundingBox();
   const unit = Math.min(w / 3, h);
   async function path(pairs) {
@@ -182,29 +186,36 @@ async function draw() {
     }
     await p.mouse.up();
   }
-  for (const a of [-0.9, -0.55, -0.2, 0.15])
+  if (what === 'stroke') {
+    await path([[-0.2, 0], [0, 0.1], [0.2, 0]]);
+    await p.mouse.move(2, 2);
+    return;
+  }
+  if (what === 'full') {
+    for (const a of [-0.9, -0.55, -0.2, 0.15])
+      await path([
+        [a, 0.12],
+        [a + 0.04, 0.07],
+        [a + 0.1, 0.08],
+        [a + 0.11, 0.12],
+        [a + 0.06, 0.155],
+        [a, 0.15],
+        [a, 0.12],
+        [a + 0.11, 0.09],
+        [a + 0.11, -0.22],
+      ]);
     await path([
-      [a, 0.12],
-      [a + 0.04, 0.07],
-      [a + 0.1, 0.08],
-      [a + 0.11, 0.12],
-      [a + 0.06, 0.155],
-      [a, 0.15],
-      [a, 0.12],
-      [a + 0.11, 0.09],
-      [a + 0.11, -0.22],
+      [-0.44, -0.22],
+      [-0.09, -0.22],
     ]);
-  await path([
-    [-0.44, -0.22],
-    [-0.09, -0.22],
-  ]);
-  await path([
-    [-0.14, 0.39],
-    [-0.08, 0.25],
-    [-0.02, 0.39],
-    [-0.07, 0.32],
-    [-0.11, 0.32],
-  ]);
+    await path([
+      [-0.14, 0.39],
+      [-0.08, 0.25],
+      [-0.02, 0.39],
+      [-0.07, 0.32],
+      [-0.11, 0.32],
+    ]);
+  }
   await widget('whiteboard').hover();
   await click('Red pen');
   await path(
@@ -638,7 +649,7 @@ try {
     await stop();
     await quiet();
   });
-  await scenario('alarm-late', async () => {
+  const lateClock = async () => {
     // Browser timers follow this clock too, so the one-minute limit can be checked.
     await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
     await p.addInitScript(() => {
@@ -656,8 +667,8 @@ try {
         return start.apply(this, args);
       };
     });
-    await p.reload();
-    await ready();
+  };
+  await scenario('alarm-late', async () => {
     const alert = p.locator('.alarm-alert');
     const dismissal = button('Dismiss', alert);
     const stop = button('Stop alarm', alert);
@@ -882,7 +893,7 @@ try {
     assert.equal(await alert.count(), 0);
     assert.equal(await notes(), 0);
     assert.deepEqual(await boxes(), original);
-  });
+  }, 'sunny', 1, { before: lateClock });
   // One line of tools at every width. Labels go first, then tools leave from the end for the tray. Nothing scrolls.
   await scenario('dock-room', async () => {
     await create('Full Rehearsal', 'Wind Ensemble, third period');
@@ -1201,7 +1212,7 @@ try {
     assert.equal(await p.locator(':popover-open').count(), 0);
   });
   // One press quiets everything the board plays. The beat and the news go on without sound.
-  await scenario('mute', async () => {
+  const listen = async () => {
     // Listen to what reaches the speakers.
     await p.addInitScript(() => {
       const connect = AudioNode.prototype.connect,
@@ -1222,8 +1233,8 @@ try {
           return wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
         }));
     });
-    await p.reload();
-    await ready();
+  };
+  await scenario('mute', async () => {
     const sounding = () => p.waitForFunction(() => window.loudness() > 0.01);
     // The listening window is under a second long. Every sound in it must be gone.
     const silent = async (what) => {
@@ -1312,7 +1323,7 @@ try {
     await p.reload();
     await ready();
     assert(await button('Mute all').isVisible());
-  });
+  }, 'sunny', 1, { before: listen });
   // A dock button brings a covered or far away tool into view before it hides anything.
   await scenario('forward', async () => {
     const data = (kind, more) => ({ kind, ...more });
@@ -1359,10 +1370,10 @@ try {
     assert.equal(await p.locator('[data-kind=timer]:visible').count(), 0);
   });
   // Controls nobody is using fade, and the touch that brings them back does nothing else.
-  await scenario('resting', async () => {
+  const restingClock = async () => {
     await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
-    await p.reload();
-    await ready();
+  };
+  await scenario('resting', async () => {
     const idle = () => p.locator('main.idle').count();
     const rest = () => p.clock.fastForward(46000);
     const wake = async () => {
@@ -1409,12 +1420,12 @@ try {
     }
     await rest();
     assert.equal(await idle(), 1);
-  });
+  }, 'sunny', 1, { before: restingClock });
   // The clock tells the time first. An alarm is one press away, and it is plain when one is set.
-  await scenario('clock', async () => {
+  const nearlyTen = async () => {
     await p.clock.install({ time: new Date(2026, 8, 8, 9, 59, 30) });
-    await p.reload();
-    await ready();
+  };
+  await scenario('clock', async () => {
     await click('Clock & timer');
     const timer = widget('timer'),
       reads = (text) => timer.locator('.clock-now').filter({ hasText: text }).waitFor();
@@ -1507,7 +1518,7 @@ try {
       }
     }
     assert.deepEqual(problems, []);
-  });
+  }, 'sunny', 1, { before: nearlyTen });
   // A clock in the yard with the buddies, worth leaving up. It borrows a clock when the board has none.
   await scenario('yard', async () => {
     const view = (await openTray(p)).getByRole('button', { name: /^(Yard|Clock) view$/ });
@@ -2069,7 +2080,7 @@ try {
     const tall = await staffHeight();
     await size.selectOption('0.3');
     assert(tall > 2 * (await staffHeight()));
-    await draw();
+    await draw('stroke');
     assert(await size.isDisabled());
     await click('Clock & timer');
     await click('Start', widget('timer'));
@@ -2358,8 +2369,7 @@ try {
   };
   for (const standalone of [false, true])
     await scenario(standalone ? 'practice-buddy' : 'display-buddy', async () => {
-      if (standalone) await p.goto(new URL('/tune/?theme=sunny', host.url).href);
-      else await click('Tuner');
+      if (!standalone) await click('Tuner');
       await p.evaluate(() => {
         navigator.mediaDevices.getUserMedia = async () => {
           const ac = new AudioContext(),
@@ -2443,7 +2453,7 @@ try {
         await ready();
         assert.equal(await buddy.getAttribute('data-id'), 'off');
       }
-    });
+    }, 'sunny', 1, standalone ? { path: '/tune/' } : {});
   // The words, highlight, band and treat follow one in-tune state, buddy or not.
   await scenario('tuner-limits', async () => {
     await click('Tuner');
@@ -2809,7 +2819,7 @@ try {
       await white.hover();
       await label('Staff size').selectOption('0.7');
       await label('Staff size').selectOption('0.3');
-      await draw();
+      await draw('full');
       const original = await proportions();
       await shot('staff');
       await white.hover();
@@ -3029,7 +3039,7 @@ try {
     await p.keyboard.press('Escape');
     await download();
   });
-  await scenario('unavailable', async () => {
+  const blockStorage = async () => {
     await p.addInitScript(() =>
       Object.defineProperty(window, 'indexedDB', {
         get() {
@@ -3037,15 +3047,15 @@ try {
         },
       }),
     );
-    await p.reload();
-    await ready();
+  };
+  await scenario('unavailable', async () => {
     await click('Clock & timer');
     await menu();
     await shot('temporary');
     await p.keyboard.press('Escape');
     const file = await download();
     assert(JSON.parse(file.buffer).items.length === 1);
-  });
+  }, 'sunny', 1, { before: blockStorage });
   await scenario('recovery', async () => {
     // Recreate the exact single-record database from Phase 2.
     const old = {
