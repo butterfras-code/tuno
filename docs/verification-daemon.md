@@ -23,7 +23,9 @@ npm run verify:status
 
 Open `http://127.0.0.1:7777/` for the live dashboard.
 
-## Desktop setup (Primary Hub: `wjbdt2-cachey` / `100.125.52.13`, `systemd --user` + Tailscale)
+Since January 1, 2027 the hub is a computer of its own, `wjbdt3-t3os`, on the home network ([Another computer as the hub](#another-computer-as-the-hub)). The desktop and the laptop stand by for it with `--standby 15`. The sections about the desktop hub below describe the setup before that, which still works and is the fallback.
+
+## Desktop setup (`wjbdt2-cachey` / `100.125.52.13`, `systemd --user` + Tailscale)
 
 1. Copy the unit template and adjust `WorkingDirectory` / `ExecStart` if your repo checkout is not at `~/repos/tuno`. If you manage Node 24 with `fnm`, uncomment the `Environment=PATH=%h/.local/share/fnm/node-versions/v24.22.1/installation/bin:/usr/local/bin:/usr/bin:/bin` line because `systemd --user` does not load shell init files:
 
@@ -138,7 +140,7 @@ Three levels, so that working stays fast and nothing reaches tuno.cc unchecked:
 
 A quick pass can miss a break in a distant part of the app. It is not enough for a merge.
 
-Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
+Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` and `TUNO_VERIFYD_TOKEN` from the environment, then from `~/.config/tuno-verifyd.env`. It sends the token in that file only to the address in that file.
 
 ## The dashboard
 
