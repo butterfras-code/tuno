@@ -41,10 +41,10 @@ export function cast() {
     return { image, show, place, margin: width ? 1.25 : 1 };
   }
   const pair = actor('pair', 'dig-digger'), solo = actor('solo', 'dig-runner');
-  const friends = helpers.map(({ side }) => {
+  const friends = helpers.map(({ name, side }) => {
     const friend = actor(side < 0 ? 'left' : 'right', 'dig-friend');
     if (side > 0) friend.image.style.transform = 'scaleX(-1)';
-    return { ...friend, side };
+    return { ...friend, name, side };
   });
   return { pair, solo, friends };
 }

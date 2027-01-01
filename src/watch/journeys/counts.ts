@@ -12,12 +12,12 @@ export const counts: Script = async stage => {
   await stage.linger(2000);
   await stage.press('Numbers and plus');
   await stage.linger(1400);
-  // Keep the notes in the layer clear of a phone’s floating Start button.
+  // Keep the layer clear of a phone’s floating Start button, which names the level there.
   await stage.press(dig.label, { center: true });
   await until(stage, 'the first layer', async () => (await stage.see('.dig-sentence strong'))[0]?.text === layer);
   await stage.reach('level');
   await stage.linger(2100);
-  await stage.press('Start Practice');
+  await stage.press((await stage.see('.dig-start'))[0]!.text);
   await shown(stage, 'the rhythm', '.notation');
   await stage.linger(950);
   const attacks: number[] = [];

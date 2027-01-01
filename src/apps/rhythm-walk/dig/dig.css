@@ -83,6 +83,7 @@
 .dig-soil, .dig-clods { position:absolute; inset:0; width:100%; height:100% }
 .dig-clods { z-index:3; pointer-events:none; &.is-behind { z-index:0 } }
 /* No dirt crosses a friend's face, whoever throws it. */
+.dig-friend.is-absent { display:none }
 .dig-friend { position:absolute; z-index:4; object-fit:contain; pointer-events:none }
 .dig-digger { position:absolute; transform-origin:50% 100%; z-index:1; pointer-events:none }
 .dig-runner { position:absolute; z-index:3; object-fit:contain; pointer-events:none }
@@ -137,10 +138,11 @@
 }
 .dig-rows.is-small {
   & .dig-row { display:block; padding-top:0 }
-  & .dig-row:first-child { padding-top:9px; & .dig-layer { top:9px } }
-  & .dig-layer, #rhythm-dig & span.dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; height:auto; padding-top:5px; font-size:13px; line-height:1 }
-  #rhythm-dig & button.dig-layer { height:44px; align-items:center; justify-content:flex-start; padding:0 }
-  & .dig-lines { position:relative; top:var(--label-space); pointer-events:none }
+  & .dig-row:first-child { padding-top:6px; & .dig-layer, #rhythm-dig & span.dig-layer { top:6px } #rhythm-dig & button.dig-layer { top:-6px } }
+  & .dig-layer, #rhythm-dig & span.dig-layer { position:absolute; inset:0; display:flex; align-items:flex-start; width:100%; height:auto; padding-top:6px; font-size:14px; line-height:1 }
+  /* A full tap around the name. It reaches under the cards above and below, which stay on top. */
+  #rhythm-dig & button.dig-layer { top:-12px; height:44px; justify-content:flex-start; padding-top:18px }
+  & .dig-lines { position:relative; top:var(--label-space); z-index:1; pointer-events:none }
   #rhythm-dig &.is-flat .dig-find::after { top:0; right:-3px }
   & .dig-find { flex:0 1 46px; pointer-events:auto; height:45px; padding:1px 2px }
 }
@@ -153,28 +155,38 @@
   #rhythm-dig > .dig-top { grid-column:1 }
   #rhythm-dig > .dig-start { position:static; grid-column:2; grid-row:1 }
   .dig-paper { margin-top:12px }
-  .dig-sentence br { display:none }
 }
-/* On a phone Start waits at the bottom right and steps aside for the hole. */
+/* On a phone every level shows at once, with Start over bare dirt at the end. It steps aside for the hole. */
 @media(max-width:700px) {
-  #rhythm-dig { display:flex; flex-direction:column }
-  .dig-top { margin-bottom:8px; gap:8px }
-  .dig-sentence { font-size:17px; line-height:2.8 }
+  #rhythm-dig { display:grid; grid-template-columns:minmax(0,1fr) }
+  .dig-top { margin-bottom:3px; gap:8px; min-height:44px }
+  /* The music keeps its size. Only the empty edges above and below it go. */
+  .dig-example { padding-top:0; overflow-y:hidden }
+  #rhythm-dig .dig-example .counting-preview-strip { padding-block:0; & > svg { margin-bottom:-11px } }
+  .dig-counting { top:0 }
+  .dig-sentence { font-size:17px; line-height:44px; white-space:nowrap; & strong { display:none } }
   #rhythm-dig .dig-sentence select { padding:0 4px }
-  .dig-ask { margin:7px 2px 4px; font-size:14px }
+  #rhythm-dig .dig-hint { display:none }
+  /* A message takes the place of the question for a moment, so the yard stays put. */
+  .dig-ask, .dig-notes { grid-area:3/1; box-sizing:border-box; height:38px; margin:0; padding:0 2px; font-size:14px; line-height:1.15 }
+  .dig-ask { display:flex; align-items:center; text-wrap:balance; #rhythm-dig:has(.dig-undo:not([hidden])) & { padding-right:88px } }
+  #rhythm-dig:has(:is(.dig-said,.dig-problem):not(:empty)) .dig-ask { visibility:hidden }
+  /* Three lines are rare, and may reach a little over both edges. */
+  .dig-notes { position:relative; z-index:1; pointer-events:none; & p { font-size:13px; line-height:1.15 } }
+  #rhythm-dig .dig-undo { width:78px; padding:0; font-size:13px; line-height:1.2; pointer-events:auto }
   /* Focus must not land under Start. */
-  #rhythm-dig :is(.dig-find,.dig-layer,.dig-hole,.dig-undo,.dig-pill button) { scroll-margin-block:100px 76px }
+  #rhythm-dig :is(.dig-find,.dig-layer,.dig-hole,.dig-undo,.dig-pill button,.dig-yard select) { scroll-margin-block:100px 76px }
+  /* Clear of the friend on the grass. */
+  .dig-pill { left:max(84px,50% - 113px); translate:none }
   #rhythm-dig .dig-pill button { padding:0 10px; font-size:14px }
-  .dig-hint { font-size:14px; min-height:2.7em }
-  /* Room for a long message, so that none of them moves the yard. */
-  .dig-notes { font-size:14px; min-height:54px }
-  #rhythm-dig .dig-undo { max-width:86px; line-height:1.2 }
-  .dig-yard { height:560px; margin-inline:-4px }
+  #rhythm-dig .dig-yard { height:auto; margin-inline:-4px;
+    & select { position:absolute; top:54px; right:6px; z-index:5; width:auto; min-height:44px; margin:0; padding:0 8px; border:0; border-radius:12px; background:var(--color-surface); box-shadow:inset 0 0 0 1px var(--color-line); color:var(--color-ink); font-weight:800; font-size:15px } }
+  .dig-grip { width:44px; &::before { inset:5px } }
   #rhythm-dig .dig-start {
-    position:sticky; right:auto; top:auto; bottom:calc(8px + env(safe-area-inset-bottom,0px)); z-index:9; align-self:flex-end; margin-top:10px;
-    outline:4px solid var(--color-surface); outline-offset:0; transition:translate .18s ease-out,opacity .18s ease-out;
+    position:sticky; right:auto; top:auto; bottom:calc(8px + env(safe-area-inset-bottom,0px)); z-index:9; justify-self:stretch; width:auto; margin:-62px 4px 8px; transition:translate .18s ease-out,opacity .18s ease-out;
     &.is-aside { translate:0 90px; opacity:0; pointer-events:none }
-    &:focus-visible { outline-color:var(--color-focus) }
+    /* On its side a phone has no height to spare for a full-width button. */
+    @media(max-height:539px) { justify-self:end; width:212px }
   }
 }
 
@@ -184,9 +196,6 @@
   & svg { flex:none; border-radius:7px }
 }
 .dig-chip-name { min-width:0; overflow-wrap:anywhere }
-@media(max-width:380px) { .dig-hint { min-height:4.05em } }
-@media(max-width:359px) {
-}
 @media(max-width:700px) { #editor .level-configuration .dig-chip.dig-chip { gap:5px; padding:4px; & svg { width:27px; height:auto } } }
 @media(prefers-reduced-motion:reduce) { #rhythm-dig, #rhythm-dig * { animation:none!important; transition:none!important } }
 
