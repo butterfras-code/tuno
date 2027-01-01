@@ -59,7 +59,7 @@ The mouths follow the same syllables, with or without sound: open on each one, w
 
 **Down With Dogs** at `/learn/` is one page with two ways in: the last card of Play Time, and Teacher Resources on Home and at `/resources/`. `from=arcade`, `from=resources` or nothing (Home) in the address says where someone came from. It travels along through a lesson or a demonstration, so **Back to …** always leads to the same place, and the card they came from has the focus again. Any other value leads Home. [library.ts](../src/watch/library.ts) owns these addresses.
 
-**The first row** is split between the Grand Tour and the first lesson: sit back, or have a go. Any further lessons follow under **Try it yourself**. **Watch how it goes** has exactly what the Tour plays: the page asks `playlist('library')`, which is the Tour's `rotation`, and takes the titles, `about` lines and pictures from the catalog. A demonstration added to the rotation appears here by itself. Each card says **You do this one** or **Watch**.
+**The first row** splits between the Grand Tour and a rotating **Try it** lesson card that advances through available lessons across visits (`tuno:learn-lead`). Every available lesson also appears below under **Try it yourself**. **Watch how it goes** has exactly what the Tour plays: the page asks `playlist('library')`, which is the Tour's `rotation`, and takes the titles, `about` lines and pictures from the catalog. A demonstration added to the rotation appears here by itself. Each card says **You do this one** or **Watch**.
 
 **Back goes to where someone came from.** An app that a lesson, a demonstration or the Tour opened, with **Keep practicing** or **Your turn**, has a Back in its header that leads to that card in the library. A game opened that way goes back there and not to Play Time, and it still asks before a round is lost. The app recognizes this from the page that opened it (`document.referrer`), so nothing is added to its address, and going on inside tUno ends it. All of these Backs return to the page that is already in the tab's history ([go-back.ts](../src/shared/ui/go-back.ts)). A second copy would make the browser's own Back open the lesson again.
 
@@ -82,6 +82,7 @@ frame/lesson.ts      runs the guide inside the frame and draws the ring
 - **Nothing runs out.** There is no patience and no hint that gives the answer away (P01, P02). Only loading has a limit, 20 seconds, and then the page offers **Try again** and the app itself.
 - **Another tab, a dialog, a pause or the results are `away`**: “Look around if you like. The lesson waits here.” **Back to the lesson** returns to the place, and so does finding the way back alone.
 - **The lower third is beside the app and not over it.** The frame ends where the prompt begins, so it cannot cover the sentence, Start or an answer at any size. The prompt is a status for screen readers, and it is enough without the squirrels.
+- **The bottom bar and Controls menu match Watch.** Every lesson keeps the **Controls** handle and **Mute** / **Unmute** / **Enable sound** button along the bottom edge, during both the announcers' intro and the lesson itself. Sound asks to start on open and shares `tuno.watch.muted` with `/watch/`, covering both Steph and Carl's voices and the audio inside the lesson frame (app clicks, note sounds and the simulated player) without allowing a microphone. Opening **Controls** (tap, click, swipe up, Enter or Space) slides up a menu over the page with Previous, Replay, Next, **Open …**, **Back to …**, and a horizontal strip of **Try it yourself** lessons and **Watch how it goes** demonstrations; while open during an intro or outro it pauses the announcers, and Escape or clicking outside closes it.
 - **The controls are the app's own**, with real focus, keyboard and touch. [isolate.ts](../src/watch/frame/isolate.ts) has two parts. `seal` protects the person's tUno and applies to both: memory instead of storage, no databases, network, workers or microphone. `isolate` also takes focus and pointer capture away, and only journeys use it. Links in a lesson go nowhere, and the app's header and footer are left out.
 - **The app knows very little about it.** [shared/lesson.ts](../src/shared/lesson.ts) is the whole contract: Practice leaves Mic out of its answers, hands over the setup for **Keep practicing**, and can go back to its sentence. The frame's parameter is `learn`, because `lesson` in an app's address belongs to class preparation.
 - **Keep practicing** opens an ordinary [activity link](activity-sharing-format.md) with `sentence=` and the way of answering added. Like every such link it is a setup for that visit. It has no answer or score in it and leaves a saved setup alone.
@@ -96,9 +97,25 @@ The first right answer finishes it. After a wrong one the app says what it alway
 
 The lesson needs Chromatic Tug's sentence. In a build with [that switch](architecture/chromatic-tug.md) closed, the library leaves it out.
 
+### Tune one note
+
+1. “Start the tuner. No microphone is on.” The frame opens on Trail view in memory without changing saved preferences.
+2. “Bring the note in tune.” A [simulated player](#someone-plays-for-the-tuner) holds concert B♭4 out of tune (+36 cents) with no microphone, and the lower third adds a simple pitch control labeled “Practice player · No microphone is on”. The prompt stays neutral so the learner reads the tuner to decide which way to move (P01, P03).
+3. “Hold it steady.” Once the learner moves into tune, holding the note fills the treat bar and finishes the lesson.
+
+**Keep practicing** opens the real tuner at `/tune/`.
+
+### Set your beat
+
+1. “Start the beat.” Opens the metronome in memory at 96 BPM without changing saved preferences.
+2. “Change the speed.” Any new speed counts (buttons, typing, dragging, tapping, or changing it before pressing Start).
+3. “Hear or see the new speed.” Runs the metronome inside the sealed frame with an in-process Web Audio beat scheduler ([metronome.ts](../src/audio/metronome.ts)), so the frame never fetches `metronome-worklet.js` or weakens its sandbox. Plays ~4 beats (~3 seconds) at the new speed before finishing, and remains visible with sound off (tail/indicator and reduced-motion green edges).
+
+**Keep practicing** opens `/tempo/?activity=...` at the chosen speed as a temporary setup link, leaving saved preferences alone.
+
 ### Add a lesson
 
-Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts), write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which the commentary editor does not open yet. A lesson without an entry there begins at once.
+Describe it in [lessons/catalog.ts](../src/watch/lessons/catalog.ts) with its `steps`, write its guide, and give it a picture with `npm run watch:thumbnails -- my-lesson`. Justin directs what the squirrels say. The words are in [lessons.json](../src/official/watch/booth/lessons.json), which holds the two-line *Down with Dogs* intros for all three lessons (`before`) and supports optional `after` (outro) takes; the commentary editor does not open it yet. A lesson without an entry there begins and finishes at once.
 
 ## How it fits together
 
@@ -146,7 +163,7 @@ The player, the stages and the activity journeys are shared. Demonstrations that
 - **Time inside the frame belongs to the player.** It can run faster, slower or not at all: timers, animation and the audio clock. Tapping a rhythm goes on exactly where it stopped. After switching tabs, the demonstration starts again, because browsers slow or discard hidden pages.
 - **The next frame loads behind the results and the announcers.** They cost about nine seconds for each demonstration and hide up to five seconds of loading. Two frames exist for a moment and never more. Replaced frames are removed and ignored.
 - **Failures move on.** A journey that fails gives way to the next and leaves its name, variant and last steps in the console. When a whole round fails, the page offers the apps and **Try again**. The Showcase also tries again every minute.
-- **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Its metronome cannot run there, because it loads its beat as a separate file.
+- **Show & Tail is the whole board, unsaved.** Its warning that nothing can be saved is removed in the frame, where saving nothing is the point. Sealed frames run the metronome with an in-process Web Audio beat scheduler rather than fetching `metronome-worklet.js`, keeping network and worklet restrictions intact.
 - **Yard Guard and the board's timer keep real time**, in checks as well. How many notes fit depends on the computer, so the check compares what happened and not which buttons were pressed.
 
 ### What a frame may not do

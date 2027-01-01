@@ -47,6 +47,22 @@ export const demonstrationAddress = (id: string, visit: Visit) => address('/watc
 
 /** The Tour has a card of its own in the library. It plays on by itself, so its address says that the way out leads back there. */
 export const tour = { id: 'grand-tour', title: 'The Grand Tour', about: `See what ${names.tuno} can do, one highlight after another.` } as const;
+const leadKey = 'tuno:learn-lead';
+/** Pick the next lesson for the hero card, cycling across visits without repeating. */
+export function nextLeadLesson<T extends { id: string }>(available: readonly T[], lastId?: string | null): T | undefined {
+  if (!available.length) return undefined;
+  const index = lastId ? available.findIndex(item => item.id === lastId) : -1;
+  return available[(index + 1) % available.length];
+}
+export function pickLeadLesson<T extends { id: string }>(available: readonly T[]): T | undefined {
+  let last: string | null = null;
+  try { last = localStorage.getItem(leadKey); } catch { /* Private visit. */ }
+  const chosen = nextLeadLesson(available, last);
+  if (chosen) {
+    try { localStorage.setItem(leadKey, chosen.id); } catch { /* Private visit. */ }
+  }
+  return chosen;
+}
 const via = { via: 'learn' };
 export const openedHere = (search: string) => new URLSearchParams(search).get('via') === via.via;
 export const tourParameters = (visit: Visit) => ({ ...via, ...visitParameters(visit) });
