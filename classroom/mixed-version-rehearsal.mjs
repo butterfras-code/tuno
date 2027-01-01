@@ -5,11 +5,12 @@
 //   node classroom/mixed-version-rehearsal.mjs --previous <SHA> [--candidate <ref>] [--case <text>]
 //   node classroom/mixed-version-rehearsal.mjs --releases   Lists the releases it knows.
 //
-// The named previous release is built once, outside the checkout.
+// The named previous release is cached outside the checkout.
 // The candidate is this checkout's dist/ and class server unless you name a ref. TUNO_BROWSER=firefox selects Firefox.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cachedRelease, releaseParts } from './release-cache.mjs';
 import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -61,30 +62,23 @@ const reads = format => releases.get(previous).includes(format);
 const teamSurvival = reads('team-survival-1');
 const sentWhole = sendWhole.has(previous);
 
-/** Builds a release from its commit. The folder is reused, because a commit never changes. */
 function release(ref) {
   const sha = run('git', ['rev-parse', '--verify', ref + '^{commit}']).toString().trim();
-  const folder = path.join(tmpdir(), 'tuno-releases', sha);
-  if (!existsSync(folder)) {
+  const folder = path.join(tmpdir(), 'tuno-releases', 'isolated', sha);
+  const locks = new Map(releaseParts.map(part => [part, run('git', ['show', sha + ':' + path.posix.join(part, 'package-lock.json')])]));
+  return cachedRelease(folder, locks, work => {
     console.log('Building', sha.slice(0, 7));
-    mkdirSync(path.dirname(folder), { recursive: true });
-    const work = mkdtempSync(folder + '-');
     execFileSync('tar', ['x', '-C', work], { input: run('git', ['archive', sha]) });
-    for (const part of ['', 'classroom']) {
-      // The installed packages fit if both commits lock the same ones.
-      if (readFileSync(path.join(root, part, 'package-lock.json')).equals(readFileSync(path.join(work, part, 'package-lock.json')))) symlinkSync(path.join(root, part, 'node_modules'), path.join(work, part, 'node_modules'));
-      else run('npm', ['ci', '--no-audit', '--no-fund'], path.join(work, part));
-    }
+    // A checkout can change or disappear while the cached server still needs Wrangler.
+    for (const part of releaseParts) run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], path.join(work, part));
     run('npm', ['run', 'build:official'], work);
-    renameSync(work, folder);
-  }
-  return folder;
+  });
 }
 /** The candidate with everything in sending.ts turned off, as the release that stops sending would have it. */
 function stoppedRelease(source) {
   const work = path.join(scratch, 'stopped'); mkdirSync(work);
   execFileSync('tar', ['x', '-C', work], { input: run('tar', ['c', ...['node_modules', 'dist', '.git', '.wrangler'].map(name => '--exclude=' + name), '.'], source) });
-  for (const part of ['', 'classroom']) symlinkSync(path.join(root, part, 'node_modules'), path.join(work, part, 'node_modules'));
+  for (const part of releaseParts) symlinkSync(path.join(source, part, 'node_modules'), path.join(work, part, 'node_modules'));
   const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices)): true,$/gm, '$1: false,');
   assert.equal(off.match(/: false,$/gm).length, 4); writeFileSync(file, off);
   run('npm', ['run', 'build:official'], work); return work;
