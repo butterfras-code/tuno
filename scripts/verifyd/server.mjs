@@ -1312,7 +1312,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Worker heartbeat
       if (method === 'POST' && rawPathname === '/api/workers/heartbeat') {
         if (!tokenMatches(authToken, req.headers.authorization)) {
           sendJson(res, 401, { error: 'Unauthorized' });
@@ -1511,7 +1510,6 @@ export function createVerifydServer({
         return;
       }
 
-      // List jobs
       if (method === 'GET' && rawPathname === '/api/jobs') {
         let jobs = state.jobs;
         const statusFilter = params.get('status');
@@ -1565,7 +1563,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Job log
       const logMatch = /^\/api\/jobs\/([^/]+)\/log$/.exec(rawPathname);
       if (method === 'GET' && logMatch) {
         const id = safeDecode(logMatch[1]);
@@ -1594,7 +1591,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Cancel job
       const cancelMatch = /^\/api\/jobs\/([^/]+)\/cancel$/.exec(rawPathname);
       if (method === 'POST' && cancelMatch) {
         if (!tokenMatches(authToken, req.headers.authorization)) {
@@ -1686,7 +1682,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Single job
       const jobMatch = /^\/api\/jobs\/([^/]+)$/.exec(rawPathname);
       if (method === 'GET' && jobMatch) {
         const id = safeDecode(jobMatch[1]);

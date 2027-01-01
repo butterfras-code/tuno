@@ -95,7 +95,7 @@ export function parseValidationProgress(worktreeDir) {
       // Legacy origin/dev format: [{ name, result, seconds }]
       countResults(rehearsalSummary);
     } else if (Array.isArray(rehearsalSummary.results)) {
-      // Step 1+2 format: { passed, total, executed, reused, results: [...] }
+      // Summary object: { passed, total, executed, reused, results: [...] }
       countResults(rehearsalSummary.results);
     } else if (typeof rehearsalSummary.total === 'number') {
       const passed = Number(rehearsalSummary.passed ?? 0);

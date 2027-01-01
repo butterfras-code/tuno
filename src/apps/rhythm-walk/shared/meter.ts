@@ -4,7 +4,7 @@ import { add, compare, divide, fraction, multiply } from '../../../music/fractio
 
 export const meters = ['2/4', '3/4', '4/4', '6/8'] as const;
 export type CountMeter = typeof meters[number];
-/** Counting, notation grouping and future performance pulse are separate policies. */
+/** Counting, notation grouping and performance pulse are separate policies. */
 export function meterPolicy(id: CountMeter = '4/4') {
   if (!meters.includes(id)) throw new Error('Choose a supported meter: 2/4, 3/4, 4/4 or 6/8.');
   const compound = id === '6/8';
