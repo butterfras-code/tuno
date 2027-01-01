@@ -128,7 +128,7 @@ export const browserChecks = [
   { file: 'notes-results-browser-check.mjs', status: 'active', parts: ['results'], engines: ['chromium', 'firefox'] },
   { file: 'notes-invitation-browser-check.mjs', status: 'active', parts: ['results'], engines: ['chromium', 'firefox'] },
   { file: 'notes-playability-browser-check.mjs', status: 'active', parts: ['playability'], engines: ['chromium', 'firefox'] },
-  { file: 'buddy-browser-check.mjs', status: 'active', parts: ['buddies'], engines: ['chromium', 'firefox'] },
+  { file: 'buddy-browser-check.mjs', status: 'active', parts: ['buddies', 'home'], engines: ['chromium', 'firefox'] },
   { file: 'buddy-contract-browser-check.mjs', status: 'active', parts: ['buddies'], engines: ['chromium', 'firefox'] },
   { file: 'uno-browser-check.mjs', status: 'active', parts: ['uno'], engines: ['chromium', 'firefox'] },
   { file: 'ollie-browser-check.mjs', status: 'active', parts: ['buddies'], engines: ['chromium', 'firefox'] },

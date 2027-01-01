@@ -65,7 +65,7 @@ export const parts = {
   'metronome': { name: 'UnoMet', files: ['src/ui/views/metronome.ts', 'src/ui/{tempo,pet-tempo}.ts', 'src/audio/{metronome,click}*', 'src/shared/audio/click*', 'src/shared/ui/tempo-badge*', 'src/official/ui/beat-dog.ts'] },
   'tools-screen': { name: 'The screen around the Tuner, Tone and UnoMet', files: ['src/{main.ts,index.html,styles.css}', 'src/ui/{app,settings,components,buddy-head}.ts', 'src/ui/{mobile-tools,tool-label,practice-art}*', 'src/practice/{state,preferences,sharing}.ts', 'src/official/ui/companion.css', 'src/audio/controller.ts'] },
   // The site around the tools
-  'home': { name: 'The home page', files: ['src/site/{index.html,main.ts,styles.css,classic.css,yard.css,404.html,_headers,_redirects}', 'src/official/site/**'] },
+  'home': { name: 'The home page', files: ['src/site/{index.html,main.ts,styles.css,classic.css,yard.css,404.html,_headers,_redirects}', 'src/official/site/**', `${official}/home-buddy.ts`] },
   'resources': { name: 'Resources', files: ['src/site/{resources,packet}*', 'src/official/resources/**'] },
   'worksheets': { name: 'Worksheets', own: ['src/worksheets/**'] },
   'lessons': { name: 'Lessons', files: ['src/watch/lessons/**', 'src/site/learn.*', 'src/shared/lesson.ts', 'src/watch/frame/**'] },
