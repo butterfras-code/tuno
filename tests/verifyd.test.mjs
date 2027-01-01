@@ -17,7 +17,7 @@ import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/serve
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
 import { VerificationPool } from '../scripts/verification-runner.mjs';
 import { canMovePool, movePool } from '../scripts/verifyd/more-runners.mjs';
-import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mjs';
+import { changedSince, quickChecks, quickNotes, takeTurn } from '../scripts/verifyd/quick.mjs';
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredToken, configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
@@ -1346,6 +1346,30 @@ test('quick runs a few close checks, never the ones that must run alone', () => 
   assert.deepEqual(quickChecks({ ...selected, closest: [], sources: { direct: [], evidence: [] } }), many.slice(0, 4), 'a broad change still gets a sample');
   assert.equal(quickChecks({ ...selected, closest: many }).length, 8);
   assert.deepEqual(quickChecks({ checks: [], closest: [], sources: { direct: [], evidence: [] } }), []);
+});
+
+test('quick runs what tests the changed parts, and says what it does not test', () => {
+  const many = Array.from({ length: 20 }, (_, i) => `c${String(i).padStart(2, '0')}`), sources = { direct: [], evidence: ['c19'] };
+  const claims = more => ({ parts: [], checks: [], untested: [], unlisted: [], ...more });
+  const run = (more, options) => { const selected = { checks: many, closest: ['c01'], sources, claims: claims(more) }, ran = quickChecks(selected, options); return [ran, quickNotes(selected, ran, options?.alone).join(' ')]; };
+
+  assert.deepEqual(run({ checks: ['c12', 'c07'] }), [['c12', 'c07'], ''], 'no random checks beside the right ones');
+  const [alone, tooSlow] = run({ checks: ['c12', 'c07'] }, { alone: new Set(['c12']) });
+  assert.deepEqual(alone, ['c07']);
+  assert.match(tooSlow, /must run alone.*c12/);
+  const [full, noRoom] = run({ checks: many.slice(0, 10) });
+  assert.equal(full.length, 8);
+  assert.match(noRoom, /no room: c08, c09/);
+
+  const [none, shared] = run({ untested: ['music-rules'] });
+  assert.deepEqual(none, [], 'a shared piece without its own check gets no random sample');
+  assert.match(shared, /No browser check directly tests: Shared music rules/);
+  const [sample, unlisted] = run({ unlisted: ['src/new.ts', 'tests/new.test.ts'] });
+  assert.deepEqual(sample, ['c01', 'c19', 'c00', 'c02']);
+  assert.match(unlisted, /Nothing here directly tests: src\/new\.ts\. /);
+  const [room, rehearsed] = run({ untested: ['class-mode'] });
+  assert.equal(room.length, 4);
+  assert.match(rehearsed, /Only the class rehearsals directly test: Class Mode/);
 });
 
 test('quick looks at what the branch changed since its last pass, not at what dev brought in', async t => {

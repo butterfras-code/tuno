@@ -1,4 +1,6 @@
-// A pull never moves the rope, whatever it says or offers above: Save, a long name, a message or another spelling.
+// A pull never moves the rope's place on the page, whatever it says or offers above: Save, a long name, a message or
+// another spelling. Inside that place, the end of the rope stays under the finger. That part can run alone:
+//   node scripts/tug-pull-browser-check.mjs follow
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { tugHost } from './test-host.mjs';
@@ -77,6 +79,37 @@ async function pulls(browser, start, touch, mode, share) {
   }
   await context.close();
 }
+/** The handle and the drawn end of the rope go where the finger goes: left, right, up and down. */
+async function follows(browser) {
+  for (const reducedMotion of ['reduce', 'no-preference']) for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+    const page = await browser.newPage({ viewport, reducedMotion, serviceWorkers: 'block' });
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', error => problems.push(error.message));
+    await page.goto(host.origin + '/notes/');
+    await notesMode(page, 'Practice');
+    const tug = page.locator('.tug-inline:visible'), handle = tug.locator('.tug-handle');
+    await handle.scrollIntoViewIfNeeded();
+    const ends = () => tug.locator('.tug-yard').evaluate(async yard => {
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const middle = node => { const box = node.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+      return { handle: middle(yard.querySelector('.tug-handle')), rope: middle(yard.querySelector('.tug-handle circle')) };
+    });
+    const start = await ends(), [x, y] = start.handle;
+    await page.mouse.move(x, y); await page.mouse.down();
+    // Short pulls: the rope stops at the edges of the yard, and the ground is close below it.
+    for (const [way, dx, dy] of [['left', -24, 0], ['up', -24, -16], ['down', -24, 9], ['right', 8, 0]]) {
+      await page.mouse.move(x + dx, y + dy, { steps: 3 });
+      const now = await ends(), where = `${viewport.width}x${viewport.height}, ${reducedMotion}, pulled ${way}`;
+      // The dog tugs back a little, which moves the drawn end but never the handle.
+      for (const [part, near] of [['handle', 2], ['rope', 11]]) {
+        const off = [now[part][0] - start[part][0] - dx, now[part][1] - start[part][1] - dy].map(Math.round);
+        if (Math.hypot(...off) > near) problems.push(`${where}: the ${part} is ${off.join(' and ')} px away from the finger`);
+      }
+    }
+    await page.mouse.up();
+    await page.close();
+  }
+}
 /** What else can happen while the rope is held: a second finger, a turned phone, and a warning over the row below. */
 async function interrupted() {
   const browser = await chromium.launch(), context = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true, isMobile: true });
@@ -120,20 +153,22 @@ async function interrupted() {
   console.log('chromium: a second finger, a turned phone and a warning leave the setup in order');
 }
 
-let messages = 0;
+let messages = 0, followed = false;
 try {
-  if (engine === 'chromium') await interrupted();
+  const alone = process.argv[2] === 'follow';
+  if (engine === 'chromium' && !alone) await interrupted();
   // Together these cover every size at least twice.
   const jobs = [['a built-in name', false, 'Practice', 0], ['a built-in name', false, 'Practice', 1], ['a built-in name', false, 'Challenge', 2], ['a built-in name', true, 'Practice', 0],
     ['long name', false, 'Practice', 1], ['long name', true, 'Challenge', 2], ['message', false, 'Challenge', 0], ['a built-in name', false, 'Multi Player', 1]]
-    .filter(([, touch]) => !touch || engine === 'chromium');
+    .filter(([, touch]) => !alone && (!touch || engine === 'chromium'));
   await Promise.all(Array.from({ length: 4 }, async () => {
     // Each its own browser: in Firefox a held mouse in one window stalls the others.
     const browser = await ({ chromium, firefox })[engine].launch();
+    if (!followed) { followed = true; await follows(browser).catch(error => problems.push('following the finger: ' + error.message.split('\n')[0])); }
     while (jobs.length) { const job = jobs.shift(); await pulls(browser, ...job).catch(error => problems.push(job.join(', ') + ': ' + error.message.split('\n')[0])); }
     await browser.close();
   }));
   assert.deepEqual(problems, []);
-  assert.ok(messages, 'a pull past the fingerings says so');
-  console.log(engine + ': the rope holds still in every pull, ' + messages + ' with a message');
+  assert.ok(alone || messages, 'a pull past the fingerings says so');
+  console.log(engine + ': the rope keeps its place and follows the finger in every pull, ' + messages + ' with a message');
 } finally { await host.close(); }

@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { build } from 'esbuild';
 import { THEMES } from '../src/shared/theme/registry.ts';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports, viewportProfiles } from './viewport-profiles.mjs';
 import { checkControlDeployment } from './controls/deployment.mjs';
+import { specimenPage } from './controls/build.mjs';
 import { measure, checkPairs } from './controls/measure.mjs';
 import { checkComparator, comparePixels } from './controls/pixels.mjs';
 
@@ -44,17 +44,6 @@ const scenarios = [
   ['tempo', '/tempo/', '.metronome-play'],
   ['tuner', '/tune/', '.tuner-mic'],
 ];
-
-async function specimen() {
-  const { outputFiles } = await build({
-    entryPoints: ['scripts/controls/specimen.ts'], bundle: true, write: false,
-    outdir: 'controls', loader: { '.ttf': 'dataurl' }, target: 'es2022',
-    define: { COMMUNITY_BUILD: String(release.edition === 'community') },
-  });
-  const file = ext => outputFiles.find(item => item.path.endsWith(ext)).text;
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
-    '<title>Control reference</title><style>' + file('.css') + '</style><body><script>' + file('.js') + '</script></body></html>';
-}
 
 async function ready(page) {
   await page.evaluate(async () => {
@@ -173,7 +162,7 @@ try {
   if (previous) assert.deepEqual(previous.environment, environment, 'Reference environment mismatch');
   const decoder = await browser.newPage();
   await checkComparator(decoder);
-  const html = await specimen();
+  const html = await specimenPage({ community: release.edition === 'community' });
   await writeFile(join(output, 'specimen.html'), html);
   host = await hostBuild();
   const files = host.files;
