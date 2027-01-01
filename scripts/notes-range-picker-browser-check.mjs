@@ -243,6 +243,7 @@ try {
     await open();
     assert.match(await low.getAttribute('aria-valuetext'),/^E 4/,'reopening reloads committed range');
     await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
+    assert.match(await low.getAttribute('aria-valuetext'),/^F 4/,'draft starts on the first space');
     if (checkEdits) {
       await dialog.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
       assert.match(await summary.textContent(),/F4–F5/);
@@ -252,8 +253,7 @@ try {
     await spaces.click();
     await practiceClefs.getByRole('button',{name:'Bass',exact:true}).click();
     await dialog.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
-    assert.match(await summary.textContent(),/F4–F5/);
-    assert.match(await summary.textContent(),/ · Lines · /,'content selection applies to practice');
+    assert.match(await summary.textContent(),/G4–F5 · Lines · /,'excluding spaces moves the first playable note from F4 to G4');
     assert.match(await summary.textContent(),/Treble \/ Bass/,'practice clefs apply');
     await open('Change notes');
     assert.deepEqual(await selectedClefs(),['Treble','Bass'],'saved practice clefs reload');
