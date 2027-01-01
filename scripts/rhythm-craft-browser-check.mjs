@@ -198,7 +198,7 @@ try {
     assert.equal(artStats[0].height, 72);
   }
 
-  // On Chromebook (1366x768) gallery fits 4-across with no gallery overflow and Start building is above the fold
+  // Cards may wrap. The gallery should fit without horizontal scrolling and both actions should be in view.
   await page.evaluate(() => document.fonts.ready);
   const chromebookFit = await page.evaluate(() => {
     const gallery = document.querySelector('.rc-build-gallery');
@@ -212,7 +212,7 @@ try {
     };
   });
   assert.equal(chromebookFit.docOverflow, false);
-  assert.equal(chromebookFit.galleryOverflow, false, 'All 4 build cards fit without scrolling on Chromebook');
+  assert.equal(chromebookFit.galleryOverflow, false, 'The Chromebook gallery fits without horizontal scrolling');
   assert.ok(chromebookFit.startBottom <= 768, `Start building fits above 768px fold (got ${chromebookFit.startBottom})`);
   assert.ok(chromebookFit.tutBottom <= 768, `Tutorial fits above 768px fold (got ${chromebookFit.tutBottom})`);
 
@@ -976,7 +976,7 @@ try {
     }));
     assert.equal(check.docOverflow, true, `${profile.id}: configurator overflow`);
     if (profile.viewport.width >= 1120) {
-      assert.equal(check.galleryOverflow, false, `${profile.id}: wide viewport shows all 4 cards across`);
+      assert.equal(check.galleryOverflow, false, `${profile.id}: the gallery fits without horizontal scrolling`);
     } else {
       assert.equal(check.galleryOverflow, true, `${profile.id}: smaller viewport enables horizontal gallery scroll`);
     }
