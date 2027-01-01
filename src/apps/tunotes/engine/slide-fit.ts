@@ -1,5 +1,11 @@
 import type { Bounds, Edge, Point } from '../../../shared/input/hand-geometry.ts';
 
+/** Nominal equal-tempered extension. Each semitone multiplies the sounding
+ * length by the same ratio. Both legs extend, so the factor of two cancels
+ * when normalizing the travel from first to seventh. */
+export const slideStops = Array.from({length: 7}, (_, i) => (2 ** (i/12) - 1) / (2 ** (6/12) - 1));
+export const bellRim = (slideStops[2]! + slideStops[3]!) / 2;
+
 export type Swipe = [Point, Point];
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 
@@ -36,7 +42,11 @@ export function positionAt(fit: ReturnType<typeof fitSlide>, x: number, y: numbe
   const dx = x-fit.startX, dy = y-fit.startY;
   const along = dx*fit.vx + dy*fit.vy;
   if (Math.abs(dx*fit.vy-dy*fit.vx)>52 || along < -40 || along > fit.length+40) return;
-  const value = 1+along*6/fit.length;
+  const reach = clamp(along / fit.length, 0, 1);
+  const hi = slideStops.findIndex(stop => stop >= reach);
+  if (hi === 0) return 1;
+  const left = slideStops[hi-1]!;
+  const value = hi + (reach-left)/(slideStops[hi]!-left);
   if (held && Math.abs(value-held) < .64) return held;
   return clamp(Math.round(value),1,7);
 }

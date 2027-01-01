@@ -4,7 +4,7 @@ import type { PromptToken } from '../../../shared/input/fingering-policy.ts';
 import { device } from '../../../shared/input/hand-stage.ts';
 import { Slide, type SlideTiming } from '../engine/slide.ts';
 import { markHandControl } from '../../../shared/input/hand-icon.ts';
-import { fitSlide, positionAt, type Swipe } from '../engine/slide-fit.ts';
+import { bellRim, slideStops, fitSlide, positionAt, type Swipe } from '../engine/slide-fit.ts';
 import { slideCodes } from '../domain/fingering.ts';
 
 const ordinal = (n: number) => n + (['','st','nd','rd'][n] || 'th');
@@ -12,34 +12,49 @@ function rail() {
   const node = el('div','slide-rail');
   const pads = slideCodes.map((_, i) => {
     const pad = el('span','',String(i+1));
-    pad.style.left = (100*i/6)+'%';
+    pad.style.left = (100*slideStops[i]!)+'%';
     node.append(pad);
     return pad;
   });
+  const picture = horn();
+  node.append(picture);
   function draw(fit: ReturnType<typeof fitSlide>) {
     const angle = Math.atan2(fit.vy,fit.vx);
+    // Keep the bell on the inboard side, including a reversed or vertical swipe.
+    const flip = fit.edge === 'bottom' ? fit.vx < 0 : fit.edge === 'left' ? fit.vy < 0 : fit.vy > 0;
+    picture.classList.toggle('flipped', flip);
+    node.style.setProperty('--pad', Math.min(38, fit.length*slideStops[1]!-3)+'px');
     node.style.left = fit.startX+'px'; node.style.top = (fit.startY-26)+'px';
     node.style.width = fit.length+'px';
     node.style.transform = `rotate(${angle}rad)`;
     node.style.setProperty('--upright',-angle+'rad');
   }
-  return {node, pads, draw};
+  return {node, pads, draw, picture};
 }
 
-/** Only the U-shaped outer slide and its brace travel. The bell stays put. */
+/** A close view of the playing hand. The silver inner tubes stay put.
+ * The brass sleeves and grip move as one piece, with the far bow beyond the frame. */
 function horn() {
   const node = el('div','slide-horn');
   node.setAttribute('aria-hidden','true');
-  node.innerHTML = `<svg viewBox="0 0 216 62" fill="none" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M80 16H21a11 11 0 0 0 0 22h89M26 54h83M49 19v18" stroke="#723d19" stroke-width="8"/>
-    <path d="M80 16H21a11 11 0 0 0 0 22h89M26 54h83M49 19v18" stroke="#ffcc58" stroke-width="4"/>
-    <path d="M44 13Q74 13 89 3v26Q74 19 44 19Z" fill="#ffc34b" stroke="#874416" stroke-width="2"/>
-    <path d="M88 3v26M23 49v10" stroke="#874416" stroke-width="5"/>
-    <path d="M87 4v24M23 50v8" stroke="#ffe791" stroke-width="2"/>
+  const rim = 600*bellRim;
+  node.innerHTML = `<svg viewBox="0 -76 600 106" preserveAspectRatio="none" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(${rim} 0)">
+      <path d="M-300 -58H-134Q-40 -58 -3 -74V-30Q-40 -46 -134 -46H-300Z" fill="#e9a13b" stroke="#75421e" stroke-width="3"/>
+      <path d="M-300 -55H-128Q-44 -55 -6 -68L-6 -58Q-60 -51 -128 -51H-300Z" fill="#ffeb98"/>
+      <path d="M-136 -48Q-46 -48 -5 -42V-34Q-46 -46 -136 -48" fill="#ac5520"/>
+      <path class="slide-rim" d="M0 -73V-31" stroke="#713911" stroke-width="9"/>
+      <path d="M0 -73V-31" stroke="#ffd563" stroke-width="4"/>
+    </g>
+    <path d="M-48 -21H605M-48 21H605" stroke="#415159" stroke-width="8"/>
+    <path d="M-48 -22H605M-48 20H605" stroke="#dce7ec" stroke-width="4"/>
     <g class="slide-bow">
-      <path d="M32 38h80a8 8 0 0 1 0 16H32M39 38v16" stroke="#714015" stroke-width="8"/>
-      <path d="M32 38h80a8 8 0 0 1 0 16H32M39 38v16" stroke="#ffbc3c" stroke-width="4"/>
-      <path d="M32 37h80M32 53h80" stroke="#fff1b0" stroke-width="2"/>
+      <path d="M-12 -21H650M-12 21H650" stroke="#79451f" stroke-width="12"/>
+      <path d="M-12 -22H650M-12 20H650" stroke="#f4b340" stroke-width="7"/>
+      <path d="M-12 -24H650M-12 18H650" stroke="#fff0a9" stroke-width="2"/>
+      <path class="slide-grip" d="M0 -23V23" stroke="#723912" stroke-width="14"/>
+      <path d="M0 -23V23" stroke="#ffc04a" stroke-width="9"/>
+      <path d="M-2 -23V23" stroke="#fff2bf" stroke-width="3"/>
     </g></svg>`;
   return node;
 }
@@ -50,13 +65,13 @@ export const slideLayouts: SlideLayouts = new Map();
 export function trombone(submit: (code: string, token: PromptToken) => void, layouts: SlideLayouts, beforeFit?: () => () => void, live?: (code: string, held: boolean) => void, timing?: SlideTiming,
   /** For hosts whose other hand plays too. Fit my hand goes on to it. */
   otherHand?: (resume: () => void) => void) {
-  const node = el('div','slide-input'), track = rail(), picture = horn(), label = el('b','','1–7');
+  const node = el('div','slide-input'), track = rail(), label = el('b','','1–7');
   const move = button('Fit my hand', () => place(beforeFit?.() ?? (() => {})));
   markHandControl(move);
   label.setAttribute('aria-live','polite');
   const cue = el('div','slide-cue');
   cue.append(label,el('small','','Hold'));
-  node.append(picture,cue,move,track.node);
+  node.append(cue,move,track.node);
   node.hidden = true;
   track.node.tabIndex = 0;
   track.node.setAttribute('role','slider');
@@ -70,7 +85,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     if (live) { live(slideCodes[(n ?? 1)-1]!,!!n); n ??= 1; }
     track.pads.forEach((pad,i) => pad.classList.toggle('held',i+1===n));
     if (n) {
-      picture.style.setProperty('--travel', (n-1)*12+'px');
+      track.picture.style.setProperty('--travel', 600*slideStops[n-1]!+'px');
       track.node.setAttribute('aria-valuenow',String(n));
     }
     label.textContent = n ? ordinal(n) : '1–7';
@@ -125,7 +140,7 @@ export function trombone(submit: (code: string, token: PromptToken) => void, lay
     const x = clamp(next.startX - next.vx*72,b.safe.left+32,b.width-b.safe.right-32);
     const y = clamp(next.startY - next.vy*72,b.top+30,b.height-b.safe.bottom-32);
     const beside = Math.hypot(x-next.startX,y-next.startY) < 64;
-    const depth = next.depth + (beside ? 60 : 0);
+    const depth = next.depth + (beside ? 60 : 46);
     const cx = !bottom && beside ? next.edge === 'left' ? depth-30 : b.width-depth+30 : x;
     const cy = bottom && beside ? b.height-depth+30 : y;
     move.style.left = cx-24+'px'; move.style.top = cy-24+'px';

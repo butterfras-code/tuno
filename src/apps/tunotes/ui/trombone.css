@@ -7,22 +7,25 @@
   position: fixed; z-index: 5; width: 48px; height: 48px; padding: 0;
   border-radius: 50%; justify-content: center; border: 1px solid var(--color-teal);
 }
-.slide-horn { min-width: 0; flex-shrink: 1; width: min(40vw, 164px); }
-.slide-horn svg { width: 100%; display: block; }
+.slide-horn {
+  position: absolute; pointer-events: none; overflow: hidden;
+  inset: -50px -22px auto; height: 106px;
+  &.flipped { transform: scaleY(-1); transform-origin: center 76px; }
+  & svg { display: block; margin-inline: 22px; width: calc(100% - 44px); height: 100%; overflow: visible; }
+}
 .slide-bow { transform: translateX(var(--travel,0px)); }
 @media (prefers-reduced-motion:no-preference) { .slide-bow { transition: transform 95ms ease-out; } }
 .slide-rail {
   position: fixed; height: 52px; z-index: 5; transform-origin: left center;
   user-select: none; touch-action: none; cursor: grab; -webkit-touch-callout: none;
   &::before { content: ''; position: absolute; inset: 0 -25px; background: var(--color-tint); border-radius: 28px; box-shadow: 0 2px 7px #30220e33; }
-  &::after { content: ''; position: absolute; inset: 20px 0; background: linear-gradient(#a8661e,#ffdd75,#c28320); }
   & span {
     position: absolute; top: 50%; transform: translate(-50%,-50%) rotate(var(--upright)); z-index: 1;
-    width: 42px; height: 42px; display: grid; place-items: center;
+    box-sizing: border-box; width: var(--pad); height: var(--pad); display: grid; place-items: center;
     font: 800 20px/1 system-ui; color: #402f14; border: 2px solid #995c18;
     border-radius: 50%; background: #ffdb79; box-shadow: inset 0 3px #ffefb9, 0 2px #995c18;
   }
-  & .held { background: #09665d; color: white; border-color: #073e3a; box-shadow: 0 0 0 4px #fff; }
+  & .held { background: #09665d; color: white; border-color: #073e3a; box-shadow: 0 0 0 2px #fff; }
   &:focus-visible::before { outline: 3px solid var(--color-ink); }
 }
 .slide-lesson[open], .slide-place[open] {
