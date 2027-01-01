@@ -302,6 +302,12 @@ export async function runRehearsals(args = [], options = {}) {
   const folder = path.join(projectRoot, 'dist/validation/rehearsals');
   mkdirSync(folder, { recursive: true });
   const queue = chosen.filter(name => !reusedResults.has(name));
+  // The bell uses sockets only, waiting nearly five minutes for one last answer.
+  // Give it its own server without letting a fifth browser rehearsal take its place.
+  const bell = 'survival-bell-test.mjs';
+  const separateBell = options.laneCount === undefined && availableParallelism() >= 10
+    && queue.length > laneCount && queue.includes(bell);
+  if (separateBell) queue.splice(queue.indexOf(bell), 1);
   const children = new Set();
   const proxies = [];
   const servers = [];
@@ -315,7 +321,7 @@ export async function runRehearsals(args = [], options = {}) {
     state = mkdtempSync(path.join(tmpdir(), 'tuno-class-'));
     activeTempDirs.add(state);
     try {
-      const count = Math.min(laneCount, queue.length);
+      const count = Math.min(laneCount, queue.length) + Number(separateBell);
       await Promise.all(Array.from({ length: count }, async () => {
         const upstream = serverFactory
           ? await serverFactory({ projectRoot, state, folder })
@@ -324,8 +330,9 @@ export async function runRehearsals(args = [], options = {}) {
         const proxy = await startRecordingProxy({ projectRoot, upstreamPort: upstream.port });
         proxies.push(proxy);
       }));
-      await Promise.all(proxies.map(async proxy => {
-        for (let name; (name = queue.shift());) {
+      await Promise.all(proxies.map(async (proxy, index) => {
+        const pending = separateBell && index === 0 ? [bell] : queue;
+        for (let name; (name = pending.shift());) {
           proxy.reset();
           const [file, ...fileArgs] = name.split(' ');
           const log = path.join(folder, name.replace(/[^a-z0-9.-]+/gi, '-') + '.log');
@@ -336,6 +343,7 @@ export async function runRehearsals(args = [], options = {}) {
           const childEnv = {
             ...cleanEnv,
             CI: '1',
+            TUNO_FAILURE_DIR: path.join(folder, name + '-failures'),
             WRANGLER_SEND_METRICS: 'false',
             CLASSROOM_URL: `http://${name.endsWith('--band') ? '127.0.0.1' : 'localhost'}:${proxy.port}`,
             ...(traceDir ? evidence.env(traceDir) : {}),
@@ -402,7 +410,7 @@ export async function runRehearsals(args = [], options = {}) {
     const item = results.find(entry => entry.name === name);
     logLine(`Unsteady: ${name} also failed ${item.earlierFailures} time${item.earlierFailures === 1 ? '' : 's'} on exactly this code.`);
   }
-  logLine(`${summary.passed} of ${chosen.length} rehearsals passed (${executedCount} executed, ${reusedCount} reused) in ${Math.round(summary.elapsedMs / 1000)}s, ${laneCount} at a time.`);
+  logLine(`${summary.passed} of ${chosen.length} rehearsals passed (${executedCount} executed, ${reusedCount} reused) in ${Math.round(summary.elapsedMs / 1000)}s, ${laneCount} at a time${separateBell ? ' plus the bell' : ''}.`);
   if (bad.length || results.length !== chosen.length) {
     logLine(`Did not pass: ${bad.map(item => item.name).join(', ')}`);
   }

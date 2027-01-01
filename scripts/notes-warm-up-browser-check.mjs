@@ -2,7 +2,7 @@ import { practiceResult, answerName, choosePreset, notesMode, printedNote, tryFi
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { chromium, firefox } from './test-browsers.mjs';
+import { runHandScenes } from './hand-scenes.mjs';
 import { hostBuild } from './test-host.mjs';
 import { openMethods } from './notes-hand-checks.mjs';
 import { viewportProfiles, primaryViewports } from './viewport-profiles.mjs';
@@ -20,7 +20,6 @@ import { lessonAttack, warmUpLesson } from '../src/apps/tunotes/engine/fingering
 // from a resting hand, covered in notes-hand-first-browser-check.mjs. Here Uno places their valves.
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const only = process.argv[2];
-const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild();
 const output = `dist/validation/warm-up-${engine}`;
 await mkdir(output, { recursive: true });
@@ -36,7 +35,7 @@ const counts = page => page.locator('#practice-counts').textContent();
 /** Before a game, Challenge or a shared activity: the same hand screen, without the lesson. */
 const handStep = page => page.getByRole('dialog', { name: 'Rest your hand', exact: true });
 
-async function open({ url = '/notes/', viewport = { width: 1366, height: 650 }, touch = false, stored = {} } = {}) {
+async function openPage(browser, { url = '/notes/', viewport = { width: 1366, height: 650 }, touch = false, stored = {} } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: touch, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const page = await context.newPage(); page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
@@ -112,12 +111,12 @@ async function playAll(page, lesson, touch, seen = async () => {}) {
   }
   await h.up(...down);
 }
-const scene = (name, run) => async () => { if (only && !name.includes(only)) return; try { await run(); console.log(`${engine}: ${name} passed.`); } catch (error) { failures.push(error); console.error(`${engine}: ${name} FAILED. ${error.stack}`); } };
+const scene = (name, run) => async browser => { if (only && !name.includes(only)) return; try { await run(options => openPage(browser, options)); console.log(`${engine}: ${name} passed.`); } catch (error) { failures.push(error); await captureFailure(browser, error); console.error(`${engine}: ${name} FAILED. ${error.stack}`); } };
 
 try {
   const scenes = [
     // Input picker, for every instrument: the warm-up replaces the tip, then Practice starts at zero with the same notes.
-    ...lessons.map((lesson, i) => scene(`first use on ${lesson.value}`, async () => {
+    ...lessons.map((lesson, i) => scene(`first use on ${lesson.value}`, async open => {
       const touch = engine === 'chromium' && i % 2 === 0;
       const page = await open(touch ? { viewport: { width: 390, height: 844 }, touch } : {});
       await choosePreset(page, lesson.starter.id);
@@ -140,9 +139,13 @@ try {
       assert.deepEqual(await warmUp(page).locator('.hand-actions button:visible').allInnerTexts(), ['Start Practice', 'Play again']);
       assert.equal(await warmUp(page).locator('.control--cta:visible').count(), 1);
       assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Start Practice');
-      await button(page, 'Play again').click(); assert.equal(await played(page), 0);
-      await playAll(page, lesson, touch);
-      assert.equal(await says(page), 'You played all four.');
+      // First use covers every instrument. Exercise replay for each distinct
+      // control arrangement, and go directly to Practice on the others.
+      if (['trumpet-bb', 'horn-f', 'euphonium-4', 'violin'].includes(lesson.value)) {
+        await button(page, 'Play again').click(); assert.equal(await played(page), 0);
+        await playAll(page, lesson, touch);
+        assert.equal(await says(page), 'You played all four.');
+      }
       await warmUp(page).getByRole('button', { name: 'Start Practice', exact: true }).click(); await toPractice(page);
       assert.match(await counts(page), /0 correct \/ 0 attempts/);
       assert.equal(await page.locator('.practice-play-header h2').textContent(), lesson.starter.name);
@@ -156,7 +159,7 @@ try {
       await page.context().close();
     })),
     // Once with valves placed for keys, once with fixed pads.
-    ...['trumpet-bb', 'euphonium-4'].map(value => scene(`mistakes and help on ${value}`, async () => {
+    ...['trumpet-bb', 'euphonium-4'].map(value => scene(`mistakes and help on ${value}`, async open => {
       const lesson = warmUpLesson(value), page = await open({ stored: { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': value } });
       if (value !== 'trumpet-bb') { await choosePreset(page, lesson.starter.id); await pick(page, value); }
       // A saved choice is enough.
@@ -187,7 +190,7 @@ try {
       await page.context().close();
     })),
     // Games open the hand step alone: notes-games-hand covers it.
-    scene('once, and never where it does not belong', async () => {
+    scene('once, and never where it does not belong', async open => {
       const saved = { 'tunotes:input-method': 'instrument', 'tunotes:input-instrument': 'trumpet-bb' };
       const never = async (what, options) => {
         const page = await open(options); await start(page); await toPractice(page); await page.waitForTimeout(150);
@@ -227,7 +230,7 @@ try {
       if (engine === 'firefox') { for (const check of checks) await check(); }
       else await Promise.all(checks.map(run => run()));
     }),
-    scene('placement evidence on a shared violin range', async () => {
+    scene('placement evidence on a shared violin range', async open => {
       const preset = normalizePreset({ id:'custom-shared', name:'F', clef:'treble', instrument:'violin',
         range:['F4','F4'], content:'lines-and-spaces', exactRange:true, accidentals:'key-only',
         key:{tonic:{letter:'C',accidental:0,octave:4},fifths:0,mode:'major'} });
@@ -266,7 +269,7 @@ try {
       assert.match(await page.locator('.practice-results:visible .practice-result-details').innerText(),/Low 2 on D.*2 reminders.*twice/);
       await page.context().close();
     }),
-    scene('changing input in the middle of a round', async () => {
+    scene('changing input in the middle of a round', async open => {
       const page = await open(); await choosePreset(page, 'trumpet-bb-starter'); await start(page); await toPractice(page);
       const note = answerName(await printedNote(page)); await button(page, note).first().click();
       await page.waitForFunction(() => /1 correct \/ 1 attempts/.test(document.querySelector('#practice-counts').textContent));
@@ -282,7 +285,7 @@ try {
       await page.keyboard.down('j'); await page.waitForTimeout(450); await page.keyboard.up('j'); assert.match(await counts(page), /\/ 2 attempts/, 'the round goes on');
       await page.context().close();
     }),
-    scene('Uno’s invitation', async () => {
+    scene('Uno’s invitation', async open => {
       const page = await open(); await choosePreset(page, 'trumpet-bb-starter'); await start(page); await toPractice(page);
       for (let i = 0; i < 20; i++) { await button(page, answerName(await printedNote(page))).first().click(); await page.waitForFunction(n => document.querySelector('#practice-counts').textContent.includes(`/ ${n} attempts`), i + 1); }
       await button(page, 'Finish').click();
@@ -297,7 +300,7 @@ try {
       await button(page, 'Skip').click(); await toPractice(page); assert.equal(await method(page), 'fingering');
       await page.context().close();
     }),
-    scene('Try fingerings from Input', async () => {
+    scene('Try fingerings from Input', async open => {
       const page = await open();
       // Choosing Fingering is a choice. Only what comes after it must leave no trace.
       await tryFingerings(page); await page.keyboard.press('Escape');
@@ -319,7 +322,7 @@ try {
       await choosePreset(page, 'flute-starter', false, {commit:false}); assert.equal(await page.locator('.try-fingerings').isVisible(), false);
       await page.context().close();
     }),
-    ...['euphonium-4', 'violin', 'tuba-4'].map(value => scene(`every size on ${value}`, async () => {
+    ...['euphonium-4', 'violin', 'tuba-4'].map(value => scene(`every size on ${value}`, async open => {
       const lesson = warmUpLesson(value);
       const page = await open({ touch: engine === 'chromium' }); await choosePreset(page, lesson.starter.id);
       await reviewScreenshot(page, { path: `${output}/setup-chromebook.png` });
@@ -379,12 +382,7 @@ try {
       await page.context().close();
     })),
   ];
-  // Firefox contexts can take focus mid-slide or during the transition to Practice.
-  // Keep real blur cancellation enabled and give each scene the foreground.
-  await Promise.all(Array.from({ length: engine === 'firefox' ? 1 : 4 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await runHandScenes(scenes, engine, 4);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];
-} catch (error) {
-  await captureFailure(browser, error);
-  throw error;
-} finally { await browser.close(); await host.close(); }
+} finally { await host.close(); }

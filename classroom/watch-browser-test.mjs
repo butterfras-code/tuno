@@ -36,10 +36,15 @@ try {
     addEventListener('message', event => { if (event.data.watch === 'done') window.finished++; });
   });
   for (const journey of ['note-names', 'tuner-trail', 'rehearsal-board', 'count-then-play']) {
-    await demo.goto(base + '/watch/?journey=' + journey);
+    // Keep a normal-speed visit, then use the player's fast setting. Every app still finishes.
+    const speed = journey === 'note-names' ? 1 : 2;
+    await demo.goto(base + '/watch/?journey=' + journey + '&speed=' + speed);
     // Past the announcers, who have nothing to do with this.
     await demo.evaluate(() => { if (document.querySelector('#interlude')) document.querySelector('#next').click(); });
     await demo.waitForFunction(() => window.finished === 1, null, {timeout:60_000});
+    assert.deepEqual(connections, [], journey);
+    assert.deepEqual(await seat(), before, journey);
+    assert.ok(!socket.isClosed(), journey);
   }
   await demo.close();
   assert.deepEqual(connections, []);

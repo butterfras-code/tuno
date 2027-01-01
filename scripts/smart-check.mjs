@@ -39,6 +39,7 @@ const BOARD_CHECKS = [
   'board-tuner-browser-check.mjs',
   'board-buddy-browser-check.mjs',
   'board-ticket-browser-check.mjs',
+  'board-closing-browser-check.mjs',
 ];
 const RHYTHM_CRAFT_CHECKS = [
   'rhythm-craft-browser-check.mjs',

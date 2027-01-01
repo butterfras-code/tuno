@@ -191,8 +191,8 @@ const play = (journey, variant, profile) => ({ name: `${journey.id} (${variant.i
     // board leaves out the announcement, and Rhythm Craft pieces are tapped where they cannot be dragged.
     const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Fit my hand').join(', ');
     const key = journey.id + variant.id + (['yard-guard', 'rehearsal-board', 'rhythm-craft'].includes(journey.id) ? profile.id : '');
-    assert.equal(asked, presses.get(key) ?? asked, 'One variant always plays the same');
-    presses.set(key, asked);
+    if (presses.has(key)) assert.equal(asked, presses.get(key), 'One variant always plays the same');
+    else presses.set(key, asked);
   } catch (error) {
     await error.page?.screenshot({ path: `${evidence}/failed-${journey.id}-${variant.id}-${profile.id}.png` }).catch(() => {});
     throw error;

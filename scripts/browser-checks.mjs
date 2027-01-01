@@ -14,6 +14,7 @@ export const browserChecks = [
   { file: 'board-tuner-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-buddy-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'board-ticket-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
+  { file: 'board-closing-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'tug-start-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'tug-pull-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },
   { file: 'tug-contrast-browser-check.mjs', status: 'active', engines: ['chromium', 'firefox'] },

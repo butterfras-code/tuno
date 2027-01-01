@@ -14,7 +14,9 @@ const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
   browser = await { chromium, firefox }[engine].launch();
 const out = process.env.BOARD_CAPTURE || 'dist/validation/day-' + engine,
-  video = !!process.env.BOARD_VIDEO;
+  video = !!process.env.BOARD_VIDEO,
+  // Steps that only make something to look at. Nothing they do is checked.
+  pictures = savesPictures() || video;
 await mkdir(out, { recursive: true });
 const size = { width: 1366, height: 768 };
 const { mine } = shard();
@@ -31,20 +33,35 @@ async function click(name, scope) {
   await pause(370);
 }
 const shot = async (id) => {
+  const failed = /^fail/i.test(id);
+  if (!failed && !savesPictures()) return;
   await p.evaluate(() => document.fonts.ready);
   if (savesPictures()) await p.waitForTimeout(220);
   const options = { path: out + '/' + id + '.png' };
-  await (/^fail/i.test(id) ? p.screenshot(options) : reviewScreenshot(p, options));
+  await (failed ? p.screenshot(options) : reviewScreenshot(p, options));
 };
 const menu = () => click('Board menu');
 async function ready() {
   await p.locator('dialog[open]').waitFor({ state: 'detached' });
   await p.locator('main:not([inert]) .dock').waitFor();
+  await p.evaluate(() => document.fonts.ready);
   await p.waitForTimeout(115);
 }
-async function scenario(id, run, theme = 'sunny', dpr = 1) {
+/** `before` runs ahead of the only page load, for clocks and scripts the page must start with. */
+async function scenario(id, run, theme = 'sunny', dpr = 1, { path = '/board/', before } = {}) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
   if (!mine()) return;
+  const started = performance.now();
+  let outcome = 'failed';
+  try {
+    await perform(id, run, theme, dpr, path, before);
+    outcome = 'passed';
+  } finally {
+    // From opening the browser context to closing it, so runs can be compared scenario by scenario.
+    console.log('Timing:', engine, id, 'shard ' + (process.env.TUNO_SHARD ?? '1/1'), Math.round(performance.now() - started) + ' ms', outcome);
+  }
+}
+async function perform(id, run, theme, dpr, path, before) {
   // Headless Chromium normally hides the scrollbar that can steal a word's worth of width.
   const runner = id === 'message' ? await { chromium, firefox }[engine].launch(
     engine === 'chromium' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } :
@@ -71,8 +88,9 @@ async function scenario(id, run, theme = 'sunny', dpr = 1) {
   });
   p.setDefaultTimeout(8000);
   try {
-    await p.goto(new URL('/board/?theme=' + theme, host.url).href);
-    await ready();
+    await before?.();
+    await p.goto(new URL(path + '?theme=' + theme, host.url).href);
+    if (path === '/board/') await ready();
     await run();
     assert.deepEqual(errors, []);
     console.log(engine, id, 'passed');
@@ -155,7 +173,9 @@ async function tempo(value, meter) {
   await label('Meter').selectOption(meter);
   await p.mouse.move(3, 3);
 }
-async function draw() {
+/** What to draw: 'full' is notes, a triangle and a red circle, 'circle' only what proportions() measures, 'stroke' any ink at all. */
+async function draw(what = 'circle') {
+  if (pictures) what = 'full';
   const { x, y, width: w, height: h } = await p.locator('.paper canvas').boundingBox();
   const unit = Math.min(w / 3, h);
   async function path(pairs) {
@@ -166,29 +186,36 @@ async function draw() {
     }
     await p.mouse.up();
   }
-  for (const a of [-0.9, -0.55, -0.2, 0.15])
+  if (what === 'stroke') {
+    await path([[-0.2, 0], [0, 0.1], [0.2, 0]]);
+    await p.mouse.move(2, 2);
+    return;
+  }
+  if (what === 'full') {
+    for (const a of [-0.9, -0.55, -0.2, 0.15])
+      await path([
+        [a, 0.12],
+        [a + 0.04, 0.07],
+        [a + 0.1, 0.08],
+        [a + 0.11, 0.12],
+        [a + 0.06, 0.155],
+        [a, 0.15],
+        [a, 0.12],
+        [a + 0.11, 0.09],
+        [a + 0.11, -0.22],
+      ]);
     await path([
-      [a, 0.12],
-      [a + 0.04, 0.07],
-      [a + 0.1, 0.08],
-      [a + 0.11, 0.12],
-      [a + 0.06, 0.155],
-      [a, 0.15],
-      [a, 0.12],
-      [a + 0.11, 0.09],
-      [a + 0.11, -0.22],
+      [-0.44, -0.22],
+      [-0.09, -0.22],
     ]);
-  await path([
-    [-0.44, -0.22],
-    [-0.09, -0.22],
-  ]);
-  await path([
-    [-0.14, 0.39],
-    [-0.08, 0.25],
-    [-0.02, 0.39],
-    [-0.07, 0.32],
-    [-0.11, 0.32],
-  ]);
+    await path([
+      [-0.14, 0.39],
+      [-0.08, 0.25],
+      [-0.02, 0.39],
+      [-0.07, 0.32],
+      [-0.11, 0.32],
+    ]);
+  }
   await widget('whiteboard').hover();
   await click('Red pen');
   await path(
@@ -622,7 +649,7 @@ try {
     await stop();
     await quiet();
   });
-  await scenario('alarm-late', async () => {
+  const lateClock = async () => {
     // Browser timers follow this clock too, so the one-minute limit can be checked.
     await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
     await p.addInitScript(() => {
@@ -640,8 +667,8 @@ try {
         return start.apply(this, args);
       };
     });
-    await p.reload();
-    await ready();
+  };
+  await scenario('alarm-late', async () => {
     const alert = p.locator('.alarm-alert');
     const dismissal = button('Dismiss', alert);
     const stop = button('Stop alarm', alert);
@@ -652,10 +679,11 @@ try {
       hour = 60 * minute;
     const now = () => p.evaluate(() => Date.now());
     const until = async (time) => p.clock.fastForward(time - (await now()));
-    // Long enough for a sound to start or repeat. It repeats on the page's clock; a first one waits on the real one.
+    // Long enough for a sound to start or repeat, 1.9 seconds for Bells. It repeats on the page's clock; a first one waits on the real one.
+    // A skip still plays a repeat that is due, without drawing every frame on the way, which took as long as the wait.
     const silence = async () => {
       await p.waitForTimeout(150);
-      await p.clock.runFor(1600);
+      await p.clock.fastForward(2000);
       await p.waitForTimeout(100);
     };
     // Returning after the board's own class gap also offers the next class underneath.
@@ -866,17 +894,22 @@ try {
     assert.equal(await alert.count(), 0);
     assert.equal(await notes(), 0);
     assert.deepEqual(await boxes(), original);
-  });
+  }, 'sunny', 1, { before: lateClock });
   // One line of tools at every width. Labels go first, then tools leave from the end for the tray. Nothing scrolls.
   await scenario('dock-room', async () => {
     await create('Full Rehearsal', 'Wind Ensemble, third period');
     const core = ['Announcement', 'Clock & timer', 'Metronome', 'Tuner', 'Whiteboard', 'Name picker'];
     const problems = [],
       seen = { full: 0, short: 0, none: 0, tray: 0 };
+    // Every 20 and then 60 pixels. Wide windows are slow to draw and change little, so above 1400 take fewer: both sides
+    // of the one breakpoint up there, 2200 in dock.css, and sizes between. BOARD_DENSE=1 keeps the even steps to the end.
+    const widths = [];
+    for (let width = 320; width <= (process.env.BOARD_DENSE ? 2560 : 1400); width += width < 1000 ? 20 : 60) widths.push(width);
+    if (!process.env.BOARD_DENSE) widths.push(1420, 1540, 1660, 1800, 2000, 2200, 2201, 2380, 2560);
     for (const mic of [false, true]) {
       await p.locator('.mic-active').evaluate((node, on) => (node.hidden = !on), mic);
       for (const height of [480, 768])
-        for (let width = 320; width <= 2560; width += width < 1000 ? 20 : 60) {
+        for (const width of widths) {
           await p.setViewportSize({ width, height });
           // The dock fits itself in the next layout.
           await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -1089,6 +1122,7 @@ try {
   // The footer sits under the tools. Where there is no room for a line, one button opens it.
   await scenario('footer', async () => {
     await create('Full Rehearsal', 'Period 1');
+    const opened = new Set();
     for (const { id, viewport } of viewportProfiles) {
       await p.setViewportSize(viewport);
       await p.waitForTimeout(100);
@@ -1139,12 +1173,30 @@ try {
         assert(list.x >= 0 && list.y >= 0 && list.x + list.width <= viewport.width, id + ' list');
         await shot('footer-open-' + id);
       }
+      // A trial finds the button in reach, with nothing over it, and does not press it.
+      await look.tap({ trial: true });
+      // Appearance opens once for each way the dock is laid out: a line under the tools, or buttons beside or below them.
+      const mode = small
+        ? await p.evaluate(() => {
+            const bottom = document.querySelector('.dock > .tools').getBoundingClientRect().bottom;
+            return document.querySelector('.dock .foot-more').getBoundingClientRect().top >= bottom ? 'below' : 'beside';
+          })
+        : 'line';
+      if (opened.has(mode)) {
+        if (small) {
+          await p.keyboard.press('Escape');
+          await p.locator(':popover-open').waitFor({ state: 'detached' });
+        }
+        continue;
+      }
+      opened.add(mode);
       await look.tap();
       await p.locator('.appearance-picker[open]').waitFor();
       await p.keyboard.press('Escape');
       await p.locator('.appearance-picker').waitFor({ state: 'detached' });
       if (small) assert(await dots.evaluate((n) => n === document.activeElement), id + ' focus');
     }
+    assert.deepEqual([...opened].sort(), ['below', 'beside', 'line'], 'every layout opened Appearance');
     // A connection problem has a place on a wide page. On a phone it waits under More, so the board's own button stays.
     const trouble = 'Offline preparation failed · Reopen online to retry',
       warning = p.getByText(trouble, { exact: true });
@@ -1185,7 +1237,7 @@ try {
     assert.equal(await p.locator(':popover-open').count(), 0);
   });
   // One press quiets everything the board plays. The beat and the news go on without sound.
-  await scenario('mute', async () => {
+  const listen = async () => {
     // Listen to what reaches the speakers.
     await p.addInitScript(() => {
       const connect = AudioNode.prototype.connect,
@@ -1206,8 +1258,8 @@ try {
           return wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
         }));
     });
-    await p.reload();
-    await ready();
+  };
+  await scenario('mute', async () => {
     const sounding = () => p.waitForFunction(() => window.loudness() > 0.01);
     // The listening window is under a second long. Every sound in it must be gone.
     const silent = async (what) => {
@@ -1296,7 +1348,7 @@ try {
     await p.reload();
     await ready();
     assert(await button('Mute all').isVisible());
-  });
+  }, 'sunny', 1, { before: listen });
   // A dock button brings a covered or far away tool into view before it hides anything.
   await scenario('forward', async () => {
     const data = (kind, more) => ({ kind, ...more });
@@ -1343,10 +1395,10 @@ try {
     assert.equal(await p.locator('[data-kind=timer]:visible').count(), 0);
   });
   // Controls nobody is using fade, and the touch that brings them back does nothing else.
-  await scenario('resting', async () => {
+  const restingClock = async () => {
     await p.clock.install({ time: new Date(2026, 8, 8, 10, 0, 0) });
-    await p.reload();
-    await ready();
+  };
+  await scenario('resting', async () => {
     const idle = () => p.locator('main.idle').count();
     const rest = () => p.clock.fastForward(46000);
     const wake = async () => {
@@ -1393,12 +1445,12 @@ try {
     }
     await rest();
     assert.equal(await idle(), 1);
-  });
+  }, 'sunny', 1, { before: restingClock });
   // The clock tells the time first. An alarm is one press away, and it is plain when one is set.
-  await scenario('clock', async () => {
+  const nearlyTen = async () => {
     await p.clock.install({ time: new Date(2026, 8, 8, 9, 59, 30) });
-    await p.reload();
-    await ready();
+  };
+  await scenario('clock', async () => {
     await click('Clock & timer');
     const timer = widget('timer'),
       reads = (text) => timer.locator('.clock-now').filter({ hasText: text }).waitFor();
@@ -1431,12 +1483,18 @@ try {
     await click('Unlock layout');
     assert.deepEqual(await position(), initial, 'unlocking keeps the time still');
     await shot('clock');
-    await p.clock.runFor(31000);
+    // Skip to just before a minute turns, then let the page's own timers carry it across.
+    const cross = async (minute) => {
+      const left = new Date(2026, 8, 8, 10, minute).getTime() - (await p.evaluate(() => Date.now()));
+      if (left > 1500) await p.clock.fastForward(left - 1500);
+      await p.clock.runFor(2500);
+    };
+    await cross(3);
     await reads(/^10:03/);
     await click('Alarm in 5 min');
     await timer.getByText(/^Alarm at 10:08.* · Silent · in 5 min$/).waitFor();
     await reads(/^10:03/);
-    await p.clock.runFor(61000);
+    await cross(4);
     await timer.getByText(/in 4 min$/).waitFor();
     await click('Cancel alarm');
     await click('Alarm at…');
@@ -1491,7 +1549,7 @@ try {
       }
     }
     assert.deepEqual(problems, []);
-  });
+  }, 'sunny', 1, { before: nearlyTen });
   // A clock in the yard with the buddies, worth leaving up. It borrows a clock when the board has none.
   await scenario('yard', async () => {
     const view = (await openTray(p)).getByRole('button', { name: /^(Yard|Clock) view$/ });
@@ -1656,6 +1714,11 @@ try {
       assert(await p.evaluate(() => !!document.fullscreenElement), name + ' keeps the full screen');
     }
     await click('Exit full screen');
+    // A new page deals the performers afresh. Everyone has a turn before anyone has a second (tests/board-turns.test.mjs),
+    // so the six named Supers below show all six, as long as nothing else starts a Super first.
+    await p.reload();
+    await ready();
+    await holdCelebrations(p);
     // The picker offers both levels for the picked name, which is stored nowhere new.
     await click('Name picker');
     const long = 'Alexandria-Josephine Montgomery-Featherstonehaugh';
@@ -1719,6 +1782,12 @@ try {
       assert(edges.every(([left, right]) => left >= 0 && right <= width), `microphone dock ${width} ${edges}`);
     }
     await mic(false);
+    // A performance is laid out as it opens, so each of these opens at its own size. The buttons are checked at every size.
+    const launches = {
+      standard: ['narrow', 'phone-landscape'],
+      super: ['classroom', 'phone', 'chromebook-short', 'fold8-cover-short', 'narrow', 'phone-landscape'],
+    };
+    let launched = 0;
     for (const { id, viewport } of viewportProfiles) {
       await p.setViewportSize(viewport);
       await picker.scrollIntoViewIfNeeded();
@@ -1737,6 +1806,12 @@ try {
       await named(p.locator('.dock'), id + ' dock');
       await shot('levels-' + id);
       for (const [level, control] of Object.entries({ standard: both[0], super: both[1] })) {
+        if (!launches[level].includes(id)) {
+          // In reach, with nothing over it.
+          await control.click({ trial: true });
+          continue;
+        }
+        launched++;
         await control.click();
         // Some performances bring the message in themselves.
         await stage.locator('h2').waitFor();
@@ -1749,6 +1824,7 @@ try {
       }
       assert(await button(super_).isVisible(), id + ' dock');
     }
+    assert.equal(launched, 8);
     assert.equal(await stored(), kept);
   });
   await scenario('message', async () => {
@@ -2053,7 +2129,7 @@ try {
     const tall = await staffHeight();
     await size.selectOption('0.3');
     assert(tall > 2 * (await staffHeight()));
-    await draw();
+    await draw('stroke');
     assert(await size.isDisabled());
     await click('Clock & timer');
     await click('Start', widget('timer'));
@@ -2342,8 +2418,7 @@ try {
   };
   for (const standalone of [false, true])
     await scenario(standalone ? 'practice-buddy' : 'display-buddy', async () => {
-      if (standalone) await p.goto(new URL('/tune/?theme=sunny', host.url).href);
-      else await click('Tuner');
+      if (!standalone) await click('Tuner');
       await p.evaluate(() => {
         navigator.mediaDevices.getUserMedia = async () => {
           const ac = new AudioContext(),
@@ -2397,7 +2472,8 @@ try {
       await set(440, 900);
       await snap('again');
       if (!standalone) {
-        for (const [width, height] of [
+        // How the panel fits each screen is checked in board-tuner-browser-check.mjs. This ends at the size it began.
+        for (const [width, height] of pictures ? [
           [1920, 1080],
           [768, 1024],
           [768, 800],
@@ -2405,7 +2481,7 @@ try {
           [360, 780],
           [3840, 2160],
           [1366, 768],
-        ]) {
+        ] : []) {
           await p.setViewportSize({ width, height });
           await snap(width === 768 ? '768-' + height : String(width));
         }
@@ -2426,7 +2502,7 @@ try {
         await ready();
         assert.equal(await buddy.getAttribute('data-id'), 'off');
       }
-    });
+    }, 'sunny', 1, standalone ? { path: '/tune/' } : {});
   // The words, highlight, band and treat follow one in-tune state, buddy or not.
   await scenario('tuner-limits', async () => {
     await click('Tuner');
@@ -2457,10 +2533,12 @@ try {
     const tuned = () => widget('tuner').locator('.tuner-stage[data-tuned=true]').count();
     const progress = () => widget('tuner').locator('progress').evaluate((bar) => bar.value);
     const limits = { beginner: [18, 25], intermediate: [12, 18], advanced: [8, 12] };
-    for (const buddy of ['Uno', 'off']) {
+    // Every accuracy with a buddy, and one without.
+    for (const [buddy, names] of [['Uno', Object.keys(limits)], ['off', ['beginner']]]) {
       await widget('tuner').hover();
       await pickBuddy(buddy);
-      for (const [name, [enter, leave]] of Object.entries(limits)) {
+      for (const name of names) {
+        const [enter, leave] = limits[name];
         await hear(null, 400);
         await widget('tuner').hover();
         await label('Accuracy').selectOption(name);
@@ -2596,69 +2674,79 @@ try {
       const before = JSON.parse(annotated.buffer).items[0].data.strokes;
       assert.equal(before.filter((s) => s.stamp).length, 10);
       assert.equal(before.filter((s) => s.mark === 'highlight').length, 1);
-      await wipe();
-      await click('Bass clef');
-      await tap(0.1, 0);
-      await click('Quarter note');
-      for (const [i, n] of [-10, -8, -6, -5, 5, 6, 8, 10].entries()) await tap(0.23 + i * 0.093, n);
-      await shot('ledger');
-      await wipe();
-      await click('Treble clef');
-      await tap(0.1, 0);
-      await click('C clef');
-      for (let i = 0; i < 5; i++) await tap(0.23 + i * 0.13, 4 - 2 * i);
-      await click('Bass clef');
-      await tap(0.9, 0);
-      await shot('clefs');
-      await wipe();
-      for (const [i, name] of [
-        'Treble clef',
-        'Bass clef',
-        'C clef',
-        'Whole note',
-        'Half note',
-        'Quarter note',
-        'Eighth note',
-      ].entries()) {
+      // The stamps used nowhere else, and a note on ledger lines. End on a note: a clef turns Stem direction off.
+      for (const [name, x, n] of [['Bass clef', 0.1, 0], ['C clef', 0.9, 0], ['Quarter note', 0.23, -10]]) {
         await click(name);
-        await tap(0.09 + i * 0.125, i > 2 ? 2 : 0);
+        assert.equal(await button(name).getAttribute('aria-pressed'), 'true');
+        await tap(x, n);
       }
-      await shot('reference');
       await wipe();
-      await click('Quarter note');
-      await tap(0.25, 2);
-      await tap(0.5, 2);
-      await click('Eighth note');
-      await tap(0.75, 2);
-      await tap(0.875, 2);
-      await click('Return to pen');
-      await click('Blue pen');
-      // Handwritten count for two quarter notes and a pair of eighths.
-      const write = async (x, strokes) => {
-        const [left, top] = at(x, 6);
-        for (const points of strokes) {
-          for (const [i, [dx, dy]] of points.entries()) {
-            await p.mouse.move(left + dx * space / 10, top + dy * space / 10);
-            if (!i) await p.mouse.down();
-          }
-          await p.mouse.up();
+      // Either way the stem test starts with a clean sheet and the stamps open. While they are open,
+      // the Musical stamps button is hidden, so only the pictures, which put them away, press it again.
+      if (pictures) {
+        await click('Bass clef');
+        await tap(0.1, 0);
+        await click('Quarter note');
+        for (const [i, n] of [-10, -8, -6, -5, 5, 6, 8, 10].entries()) await tap(0.23 + i * 0.093, n);
+        await shot('ledger');
+        await wipe();
+        await click('Treble clef');
+        await tap(0.1, 0);
+        await click('C clef');
+        for (let i = 0; i < 5; i++) await tap(0.23 + i * 0.13, 4 - 2 * i);
+        await click('Bass clef');
+        await tap(0.9, 0);
+        await shot('clefs');
+        await wipe();
+        for (const [i, name] of [
+          'Treble clef',
+          'Bass clef',
+          'C clef',
+          'Whole note',
+          'Half note',
+          'Quarter note',
+          'Eighth note',
+        ].entries()) {
+          await click(name);
+          await tap(0.09 + i * 0.125, i > 2 ? 2 : 0);
         }
-      };
-      await write(0.25, [[[-3, 3], [0, 0], [0, 10]]]);
-      await write(0.5, [[[-3, 2], [-1, 0], [2, 0], [3, 2], [3, 4], [-3, 10], [4, 10]]]);
-      await write(0.75, [[[-3, 0], [3, 0], [-1, 5], [2, 5], [4, 7], [3, 9], [1, 10], [-3, 9]]]);
-      await write(0.875, [[[0, 2], [0, 8]], [[-3, 5], [3, 5]]]);
-      await click('Shapes and highlighter');
-      await click('Highlighter');
-      await click('Yellow highlighter');
-      await p.mouse.move(...at(0.715, 2));
-      await p.mouse.down();
-      await p.mouse.move(...at(0.91, 2));
-      await p.mouse.up();
-      await click('Close drawing tools');
-      await shot('counts');
-      await wipe();
-      await click('Musical stamps');
+        await shot('reference');
+        await wipe();
+        await click('Quarter note');
+        await tap(0.25, 2);
+        await tap(0.5, 2);
+        await click('Eighth note');
+        await tap(0.75, 2);
+        await tap(0.875, 2);
+        await click('Return to pen');
+        await click('Blue pen');
+        // Handwritten count for two quarter notes and a pair of eighths.
+        const write = async (x, strokes) => {
+          const [left, top] = at(x, 6);
+          for (const points of strokes) {
+            for (const [i, [dx, dy]] of points.entries()) {
+              await p.mouse.move(left + dx * space / 10, top + dy * space / 10);
+              if (!i) await p.mouse.down();
+            }
+            await p.mouse.up();
+          }
+        };
+        await write(0.25, [[[-3, 3], [0, 0], [0, 10]]]);
+        await write(0.5, [[[-3, 2], [-1, 0], [2, 0], [3, 2], [3, 4], [-3, 10], [4, 10]]]);
+        await write(0.75, [[[-3, 0], [3, 0], [-1, 5], [2, 5], [4, 7], [3, 9], [1, 10], [-3, 9]]]);
+        await write(0.875, [[[0, 2], [0, 8]], [[-3, 5], [3, 5]]]);
+        await click('Shapes and highlighter');
+        await click('Highlighter');
+        await click('Yellow highlighter');
+        await p.mouse.move(...at(0.715, 2));
+        await p.mouse.down();
+        await p.mouse.move(...at(0.91, 2));
+        await p.mouse.up();
+        await click('Close drawing tools');
+        await shot('counts');
+        await wipe();
+        await click('Musical stamps');
+      }
       for (const direction of ['up', 'down']) {
         await label('Stem direction').selectOption(direction);
         for (const [i, name] of ['Whole note', 'Half note', 'Quarter note', 'Eighth note'].entries()) {
@@ -2674,14 +2762,15 @@ try {
       await load(file);
       await p.reload();
       await ready();
-      for (const [width, height] of [
+      // A phone and back to a large screen. The strokes are compared with the file below, so resizing may not change them.
+      for (const [width, height] of pictures ? [
         [390, 844],
         [400, 650],
         [768, 800],
         [1366, 650],
         [3840, 2160],
         [1920, 1080],
-      ]) {
+      ] : [[390, 844], [1920, 1080]]) {
         await p.setViewportSize({ width, height });
         await widget('whiteboard').hover();
         await shot('paper-' + width);
@@ -2781,7 +2870,7 @@ try {
       await white.hover();
       await label('Staff size').selectOption('0.7');
       await label('Staff size').selectOption('0.3');
-      await draw();
+      await draw('full');
       const original = await proportions();
       await shot('staff');
       await white.hover();
@@ -2879,7 +2968,8 @@ try {
       await click('Next class');
       await click('Reset for next class');
       await ready();
-      const count = Number(process.env.BOARD_CYCLES || 8);
+      // Three reach the board with a name picker. BOARD_CYCLES=200 looks for slow leaks.
+      const count = Number(process.env.BOARD_CYCLES || 3);
       const probe = engine === 'chromium' && process.env.BOARD_CYCLES ? await p.context().newCDPSession(p) : null;
       if (probe) await probe.send('Performance.enable');
       await p.evaluate(() => {
@@ -3001,7 +3091,7 @@ try {
     await p.keyboard.press('Escape');
     await download();
   });
-  await scenario('unavailable', async () => {
+  const blockStorage = async () => {
     await p.addInitScript(() =>
       Object.defineProperty(window, 'indexedDB', {
         get() {
@@ -3009,15 +3099,15 @@ try {
         },
       }),
     );
-    await p.reload();
-    await ready();
+  };
+  await scenario('unavailable', async () => {
     await click('Clock & timer');
     await menu();
     await shot('temporary');
     await p.keyboard.press('Escape');
     const file = await download();
     assert(JSON.parse(file.buffer).items.length === 1);
-  });
+  }, 'sunny', 1, { before: blockStorage });
   await scenario('recovery', async () => {
     // Recreate the exact single-record database from Phase 2.
     const old = {

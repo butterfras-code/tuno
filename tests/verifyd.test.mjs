@@ -20,7 +20,7 @@ import { canMovePool, movePool } from '../scripts/verifyd/more-runners.mjs';
 import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mjs';
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
-import { configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
+import { configuredToken, configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
 import { countSecondTries, keepStumbling } from '../scripts/verifyd/fixes.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -1240,6 +1240,10 @@ test('verify:bg --wait reports the result, and the address comes from the settin
   writeFileSync(join(dir, 'on.env'), '# hub\nTUNO_VERIFYD_URL=http://100.64.0.9:7777\n');
   assert.equal(configuredUrl(join(dir, 'on.env')), 'http://100.64.0.9:7777');
   assert.equal(configuredUrl(join(dir, 'missing.env')), undefined);
+  writeFileSync(join(dir, 'token.env'), 'TUNO_VERIFYD_TOKEN=secret\nTUNO_VERIFYD_URL=http://100.64.0.9:7777/\n');
+  assert.equal(configuredToken('http://100.64.0.9:7777', join(dir, 'token.env')), 'secret');
+  assert.equal(configuredToken('http://100.64.0.8:7777', join(dir, 'token.env')), undefined, 'the token goes to no other address');
+  assert.equal(configuredToken('http://100.64.0.9:7777', join(dir, 'on.env')), undefined);
 
   const home = makeTempDir(t);
   const daemon = createVerifydServer({
@@ -1842,6 +1846,35 @@ test('a quick check passes a longer job on the hub, one at a time, once no other
   await waitFor(() => gates.has('smart'));
   gates.get('smart')();
   await waitFor(() => job('smart').status === 'passed');
+});
+
+test('the class test with old and new pages shares the computer with nothing', async t => {
+  const gates = new Map(), live = 'f'.repeat(40), dev = 'a'.repeat(40);
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null,
+    desk: { sites: async () => ({ onLive: live, onBeta: dev }), branches: async () => ({ dev, main: live, forward: true, changes: [] }) },
+    runner: job => new Promise(resolve => { gates.set(job.branch, () => resolve({ status: 'passed', sha: job.sha })); }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const settle = () => new Promise(resolve => setTimeout(resolve, 60));
+
+  await daemon.enqueueJob({ kind: 'full', branch: 'long', sha: '1'.repeat(40) });
+  await waitFor(() => gates.has('long'));
+  await daemon.enqueueJob({ kind: 'quick', branch: 'one', sha: '2'.repeat(40) });
+  await waitFor(() => gates.has('one'));
+  await daemon.enqueueJob({ kind: 'releases', branch: 'dev', sha: dev });
+  gates.get('long')();
+  await settle();
+  assert.equal(gates.has('dev'), false, 'it waits for the quick check that is still running');
+  gates.get('one')();
+  await waitFor(() => gates.has('dev'));
+  await daemon.enqueueJob({ kind: 'quick', branch: 'two', sha: '3'.repeat(40) });
+  await settle();
+  assert.equal(gates.has('two'), false, 'a quick check waits for it to end');
+  gates.get('dev')();
+  await waitFor(() => gates.has('two'));
+  gates.get('two')();
 });
 
 test('a commit that is not on GitHub reaches another computer through the hub', async t => {

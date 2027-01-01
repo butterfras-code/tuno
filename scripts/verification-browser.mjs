@@ -65,10 +65,12 @@ export const releaseShards = {
 // Keep the slowest scenarios off the tail of the queue in both engines.
 // Interleave engines even for unranked jobs. Launching an entire queue of
 // Firefox instances together can stall navigation on an otherwise idle host.
+// Watch and Journeys each drive several browsers per engine. Space them
+// apart so their playback and the tuner gauge do not all compete for frames.
 const priority = [
-  'notes-games-hand', 'board-day', 'notes-multiplayer', 'rhythm-uil', 'hot-dog', 'counting-plan', 'notes-memory', 'board-ticket', 'notes-hand-first', 'board-buddy',
+  'notes-games-hand', 'board-day', 'notes-multiplayer', 'rhythm-uil', 'hot-dog', 'watch', 'counting-plan', 'notes-memory', 'board-ticket', 'notes-hand-first', 'board-buddy',
   'board-timer', 'notes-move-hand', 'notes-invitation', 'classic-toasts', 'ollie-daydream',
-  'responsive-workspace', 'notes-range-picker', 'activity-sharing', 'notes-challenge',
+  'responsive-workspace', 'notes-range-picker', 'activity-sharing', 'journeys', 'notes-challenge',
   'theme', 'notes-mobile-layout', 'updates', 'yard-guard', 'suite', 'rhythm-source',
   'layout', 'notes-viewport', 'viewport', 'notes-microphone', 'notes-solfege',
   'double-whole', 'notes-results', 'drummer', 'rhythm-craft', 'rhythm-preset-picker',

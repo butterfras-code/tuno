@@ -65,6 +65,7 @@ export function workspaces(
     history = el('small', 'backup-time');
   status.role = 'status';
   let generation = 0,
+    kept = 0,
     dirty = false;
   function report() {
     status.textContent = warning.textContent || (dirty ? 'Saving…' : 'Saved in this browser on this device');
@@ -91,7 +92,16 @@ export function workspaces(
     generation++;
     dirty = true;
     report();
+    keep();
     pending = window.setTimeout(flush, 180);
+  }
+  /** Write the recovery copy with each edit. Firefox can end a closing tab's script before it writes one. */
+  function keep() {
+    const version = generation;
+    try {
+      // A copy that could not be written leaves the save to report the problem.
+      store.recover?.(current().id, board).then(() => (kept = version), () => {});
+    } catch {}
   }
   // Keep the old board live until the destination has been validated and the
   // whole transaction commits. A failed switch must never discard edits.
@@ -642,12 +652,8 @@ export function workspaces(
   }
   function depart() {
     clearTimeout(pending);
-    if (dirty && store.recover)
-      try {
-        store.recover(current().id, board);
-      } catch (error) {
-        failure(error);
-      }
+    // Another tab may already have recovered the copy of these edits. Writing it again would recover it twice.
+    if (dirty && kept !== generation) keep();
   }
   return { depart, reflect, pinned, pin, create, panel, files, list, changed, flush };
 }

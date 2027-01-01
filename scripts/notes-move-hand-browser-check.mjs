@@ -1,7 +1,7 @@
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { chromium, firefox } from './test-browsers.mjs';
+import { runHandScenes } from './hand-scenes.mjs';
 import { adjustHand, handFits, handPage, handSizes, spots } from './hand-stage-helpers.mjs';
 import { captureRange } from '../src/apps/tunotes/sharing.ts';
 import { presets } from '../src/apps/tunotes/domain/presets.ts';
@@ -11,16 +11,15 @@ import { hostBuild } from './test-host.mjs';
 // waits exactly as it was, and nothing done on the hand screen can be scored.
 // node scripts/notes-move-hand-browser-check.mjs [part of a scene name]
 const engine = process.env.TUNO_BROWSER || 'chromium', only = process.argv[2] ?? '';
-const browser = await ({ chromium, firefox })[engine].launch();
 const host = await hostBuild(), output = `dist/validation/move-hand-${engine}`;
 await mkdir(output, { recursive: true });
 const errors = [], failures = [], scenes = [];
 const sizes = { ...handSizes, tablet: [1024, 768], phone320: [320, 568], class: [1920, 1080] };
-const open = handPage({ browser, host, engine, output, errors, sizes });
-const scene = (title, size, run, options) => { if (`${size} ${title}`.includes(only)) scenes.push(async () => {
+const scene = (title, size, run, options) => { if (`${size} ${title}`.includes(only)) scenes.push(async browser => {
+  const open = handPage({ browser, host, engine, output, errors, sizes });
   let h; const from = performance.now();
   try { h = await open(size, options); await run(h); await h.page.context().close(); console.log(`${engine}: ${size} ${title} passed. ${Math.round(performance.now() - from)} ms`); }
-  catch (error) { failures.push(error); console.error(`${engine}: ${size} ${title} FAILED. ${error.stack}`); await h?.shot(`FAILED-${size}-${title}`).catch(() => {}); await h?.page.context().close(); }
+  catch (error) { failures.push(error); console.error(`${engine}: ${size} ${title} FAILED. ${error.stack}`); if (!h) await captureFailure(browser, error); else await h.shot(`FAILED-${size}-${title}`).catch(() => {}); await h?.page.context().close(); }
 }); };
 const close = (a, b, within = 1.5) => assert.ok(a.length === b.length && a.every(([x, y], i) => Math.hypot(x - b[i][0], y - b[i][1]) <= within), JSON.stringify({ a, b }));
 const order = (pads, axis) => pads.slice(0, 3).map(p => p[axis]).every((v, i, all) => !i || v > all[i - 1]) ? 'up' : 'down';
@@ -261,13 +260,8 @@ scene('nothing offers the old controls', 'tall', async h => { await challenge(h)
 try {
   const [part, parts] = (process.env.TUNO_SHARD ?? '1/1').split('/').map(Number); scenes.splice(0, scenes.length, ...scenes.filter((_, i) => i % parts === part - 1));
   const total = scenes.length;
-  // As in notes-open-lift, Firefox contexts take focus from each other.
-  // A blur must cancel a held stop, so finish each scene before opening the next.
-  await Promise.all(Array.from({ length: engine === 'firefox' ? 1 : 8 }, async () => { while (scenes.length) await scenes.shift()(); }));
+  await runHandScenes(scenes, engine, 8);
   console.log(`${engine}: ${total - failures.length} of ${total} scenes passed.`);
   assert.deepEqual(errors, []);
   if (failures.length) throw failures[0];
-} catch (error) {
-  await captureFailure(browser, error);
-  throw error;
-} finally { await browser.close(); await host.close(); }
+} finally { await host.close(); }

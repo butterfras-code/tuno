@@ -23,7 +23,9 @@ npm run verify:status
 
 Open `http://127.0.0.1:7777/` for the live dashboard.
 
-## Desktop setup (Primary Hub: `wjbdt2-cachey` / `100.125.52.13`, `systemd --user` + Tailscale)
+Since January 1, 2027 the hub is a computer of its own, `wjbdt3-t3os`, on the home network ([Another computer as the hub](#another-computer-as-the-hub)). The desktop and the laptop stand by for it with `--standby 15`. The sections about the desktop hub below describe the setup before that, which still works and is the fallback.
+
+## Desktop setup (`wjbdt2-cachey` / `100.125.52.13`, `systemd --user` + Tailscale)
 
 1. Copy the unit template and adjust `WorkingDirectory` / `ExecStart` if your repo checkout is not at `~/repos/tuno`. If you manage Node 24 with `fnm`, uncomment the `Environment=PATH=%h/.local/share/fnm/node-versions/v24.22.1/installation/bin:/usr/local/bin:/usr/bin:/bin` line because `systemd --user` does not load shell init files:
 
@@ -121,7 +123,7 @@ Worker options: `--hub <url>`, `--ac-only`, `--standby <minutes>`, `--name <labe
 - **Closest checks first**: a `smart` job starts with up to eight checks that are most specific to the diff, before the timing checks that must run alone (`closestChecks` in `smart-check.mjs`).
 - **Turns**: a job's turn is when it was queued plus how long it should take (`turns.mjs`). Small jobs pass big ones, but only when queued that soon after, so nothing waits forever.
 - **A free computer**: while a second computer is online, big jobs run one at a time, so quick checks do not wait for them. A big job is held for ten minutes at most, so that a slow computer does not hold up the rest.
-- **Passing lane**: when the hub is busy with a longer job, one `quick` at a time runs beside it, in `~/.cache/tuno-verifyd/worktree-passing/`. A free second computer gets five seconds to take it first. It waits for a check that must run alone to end, and then goes through in one turn; the longer job's next such check waits for it. It runs three browser checks at a time, and its typecheck, unit tests and build at low priority. After 40 minutes it is stopped and says that it ran out of time.
+- **Passing lane**: when the hub is busy with a longer job, one `quick` at a time runs beside it, in `~/.cache/tuno-verifyd/worktree-passing/`. A free second computer gets five seconds to take it first. It waits for a check that must run alone to end, and then goes through in one turn; the longer job's next such check waits for it. It runs three browser checks at a time, and its typecheck, unit tests and build at low priority. After 40 minutes it is stopped and says that it ran out of time. No check runs beside the class test with old and new pages, which takes about five minutes.
 - **Restarts**: the queue survives a restart of the hub. A job it was running starts again and reuses the checks that passed; a job on another computer carries on. A job that was running during three unexpected stops is given up as failed.
 - **`dev`**: `--watch-dev` looks for new commits even while other jobs run, and queues one `dev-train` in turn. Merges that land meanwhile are covered by the next one.
 - **Failure logs**: the full log of each failed check is kept in `~/.cache/tuno-verifyd/artifacts/<job>/logs/` on the computer that ran it, and served by the hub for its own jobs. The last 60 lines of each failed browser check also appear in the job's log as soon as the check fails.
@@ -138,7 +140,7 @@ Three levels, so that working stays fast and nothing reaches tuno.cc unchecked:
 
 A quick pass can miss a break in a distant part of the app. It is not enough for a merge.
 
-Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` from the environment, then from `~/.config/tuno-verifyd.env`.
+Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` and `TUNO_VERIFYD_TOKEN` from the environment, then from `~/.config/tuno-verifyd.env`. It sends the token in that file only to the address in that file.
 
 ## The dashboard
 

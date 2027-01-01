@@ -8,7 +8,8 @@ import './classic.css';
 import './learn.css';
 import { mountColoring, mountHub, resourceCard } from './resources.ts';
 import { tutorialArt } from '../shared/ui/display-link.ts';
-import { illustrations } from '../official/site/scenes.ts';
+import { getBuddy, subscribeBuddy } from '../shared/theme/buddy.ts';
+import { homeDisplay, illustrations } from '../official/site/scenes.ts';
 import { createArcadeArtwork } from '../shared/ui/arcade-artwork.ts';
 import { el } from '../shared/ui/components.ts';
 import { prepareSuiteOffline } from '../distribution/suite-offline.ts';
@@ -106,10 +107,12 @@ if (arcade) {
   ] as const;
   illustrations.forEach((scene,i)=>{
     const image=el('img'); image.alt='';
-    const update=()=>{image.src=scene.source(compact.matches, getTheme())};
+    const update=()=>{image.src=scene.source(compact.matches, getTheme(), getBuddy())};
     update();
     compact.addEventListener('change',update);
-    subscribeTheme(update);
+    onUnmount(image, subscribeTheme(update));
+    onUnmount(image, subscribeBuddy(update));
+    onUnmount(image, () => compact.removeEventListener('change',update));
     const [name,subtitle]=labels[i]!;
     cards.append(launcherCard(name,subtitle,'/'+scene.id+'/',image));
   });
@@ -121,7 +124,19 @@ if (!arcade) {
   main.append(header);
 } else main.append(brand);
 main.append(cards);
-if (!arcade) main.append(resourceCard());
+if (!arcade) {
+  main.append(resourceCard());
+  // Show & Tail appears both in Class and beside the printable shortcuts.
+  if (location.pathname === '/') {
+    for (const image of document.querySelectorAll<HTMLImageElement>('.display-link .display-art')) {
+      const original = image.src;
+      const update = () => { image.src = homeDisplay(getBuddy(), original); };
+      update();
+      onUnmount(image, subscribeTheme(update));
+      onUnmount(image, subscribeBuddy(update));
+    }
+  }
+}
 mountLandscape(brand.parentElement === main ? brand : brand.parentElement!);
 const status = el('div');
 const footer = createAppFooter({ status });

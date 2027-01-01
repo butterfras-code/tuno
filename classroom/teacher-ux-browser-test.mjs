@@ -1,4 +1,5 @@
 // Real local Worker sessions: teacher intent, student continuity, and projector privacy.
+import { reviewScreenshot } from '../scripts/verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, firefox } from '../scripts/test-browsers.mjs';
@@ -29,7 +30,7 @@ async function layout(page, name) {
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow at '+profile.id);
     checks.push(name+'/'+profile.id);
-    if(primaryViewports.includes(profile))await page.screenshot({path:new URL(name+'-'+profile.id+'.png',output).pathname,fullPage:true});
+    if(primaryViewports.includes(profile))await reviewScreenshot(page, { path:new URL(name+'-'+profile.id+'.png',output).pathname,fullPage:true});
   }
   await page.setViewportSize({width:1366,height:650});
 }
