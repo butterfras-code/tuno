@@ -1708,6 +1708,11 @@ try {
       assert(await p.evaluate(() => !!document.fullscreenElement), name + ' keeps the full screen');
     }
     await click('Exit full screen');
+    // A new page deals the performers afresh. Everyone has a turn before anyone has a second (tests/board-turns.test.mjs),
+    // so the six named Supers below show all six, as long as nothing else starts a Super first.
+    await p.reload();
+    await ready();
+    await holdCelebrations(p);
     // The picker offers both levels for the picked name, which is stored nowhere new.
     await click('Name picker');
     const long = 'Alexandria-Josephine Montgomery-Featherstonehaugh';
@@ -1771,6 +1776,12 @@ try {
       assert(edges.every(([left, right]) => left >= 0 && right <= width), `microphone dock ${width} ${edges}`);
     }
     await mic(false);
+    // A performance is laid out as it opens, so each of these opens at its own size. The buttons are checked at every size.
+    const launches = {
+      standard: ['narrow', 'phone-landscape'],
+      super: ['classroom', 'phone', 'chromebook-short', 'fold8-cover-short', 'narrow', 'phone-landscape'],
+    };
+    let launched = 0;
     for (const { id, viewport } of viewportProfiles) {
       await p.setViewportSize(viewport);
       await picker.scrollIntoViewIfNeeded();
@@ -1789,6 +1800,12 @@ try {
       await named(p.locator('.dock'), id + ' dock');
       await shot('levels-' + id);
       for (const [level, control] of Object.entries({ standard: both[0], super: both[1] })) {
+        if (!launches[level].includes(id)) {
+          // In reach, with nothing over it.
+          await control.click({ trial: true });
+          continue;
+        }
+        launched++;
         await control.click();
         // Some performances bring the message in themselves.
         await stage.locator('h2').waitFor();
@@ -1801,6 +1818,7 @@ try {
       }
       assert(await button(super_).isVisible(), id + ' dock');
     }
+    assert.equal(launched, 8);
     assert.equal(await stored(), kept);
   });
   await scenario('message', async () => {
