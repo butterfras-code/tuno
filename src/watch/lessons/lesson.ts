@@ -109,14 +109,14 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     const strip = film.getBoundingClientRect(), box = shot.getBoundingClientRect();
     film.scrollBy({ left: box.x + box.width / 2 - strip.x - strip.width / 2, behavior: calm.matches ? 'auto' : 'smooth' });
   }
-  function setMenu(open: boolean, returnFocus = false) {
+  function setMenu(open: boolean, focus: 'auto' | 'tab' | 'keep' = 'auto') {
     menuOpen = open;
     controls.hidden = !open;
     tab.ariaExpanded = String(open);
     tab.ariaLabel = open ? 'Hide the controls' : 'Show the controls';
     hosts.hold(open && hosts.on);
     if (open) center();
-    else if (returnFocus || controls.contains(document.activeElement)) tab.focus({ preventScroll: true });
+    else if (focus === 'tab' || (focus === 'auto' && controls.contains(document.activeElement))) tab.focus({ preventScroll: true });
   }
 
   function buildShot(item: { id: string; title: string }, current: boolean, choose: () => void) {
@@ -188,6 +188,7 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     show('learned', doneMessage.words, keep, library);
     keep.textContent = 'Keep practicing';
     keep.href = turn.href = own(doneMessage.setup) ?? lesson.otherwise;
+    if (menuOpen) setMenu(false, 'keep');
     // What was answered stays in sight. The keyboard goes on from here.
     frame.inert = true;
     keep.focus();
@@ -245,7 +246,11 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     hasPitch = wantsPitch;
     pitchBox.hidden = !wantsPitch;
     if (wantsPitch && Number(pitchSlider.value) !== at.pitch) pitchSlider.value = String(at.pitch);
-    if (enteredPitch) { window.focus(); pitchSlider.focus(); }
+    if (enteredPitch) {
+      if (menuOpen) setMenu(false, 'keep');
+      window.focus();
+      pitchSlider.focus();
+    }
     $('count').textContent = steps.includes(at.step) ? `Step ${steps.indexOf(at.step) + 1} of ${steps.length}` : '';
   }
   function fail(reason: string) {
@@ -267,6 +272,7 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     if (event.source !== frame.contentWindow || event.origin !== 'null') return;
     const message = event.data;
     if (message.lesson === 'sounding') { frameSound = true; drawSound(); return; }
+    if (message.lesson === 'touched') { if (menuOpen) setMenu(false, 'keep'); return; }
     if (phase === 'outro' || phase === 'learned' || phase === 'failed') return;
     if (message.lesson === 'failed') fail(message.reason);
     if (message.lesson === 'ready') {
@@ -337,12 +343,12 @@ function open(lesson: NonNullable<ReturnType<typeof lessonById>>) {
     setMenu(false);
   });
   addEventListener('blur', () => setTimeout(() => {
-    if (menuOpen && document.activeElement === frame) setMenu(false);
+    if (menuOpen && document.activeElement === frame) setMenu(false, 'keep');
   }));
   addEventListener('keydown', event => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === 'Escape') {
-      if (menuOpen) { event.preventDefault(); setMenu(false, true); }
+      if (menuOpen) { event.preventDefault(); setMenu(false, 'tab'); }
       else if (!skip.hidden) skip.click();
       return;
     }
