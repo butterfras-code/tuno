@@ -95,6 +95,35 @@ test('only the newest commit of a branch is built, and the one before stays up u
   assert.equal(preview('b').sha, id('4'));
 });
 
+test('optional preview files can be absent, but an unreadable file warns and leaves the other rules live', async t => {
+  const previews = new PreviewHub({ home: makeTempDir(t), portStart: 0 }), page = makeTempDir(t);
+  t.after(() => previews.closeAll());
+  const warnings = [];
+  t.mock.method(console, 'warn', message => warnings.push(message));
+  writeFileSync(join(page, 'index.html'), 'ok');
+  await previews.publish('example', page, { sha: id('1') });
+  assert.deepEqual(warnings, []);
+
+  // A directory fails to read as a file even when the test runs as root.
+  mkdirSync(join(page, '_redirects'));
+  writeFileSync(join(page, '_headers'), '/*\n  X-Preview: present\n');
+  const preview = await previews.publish('example', page, { sha: id('2') });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /_redirects.*EISDIR/);
+  assert.equal((await fetch(preview.url)).headers.get('x-preview'), 'present');
+
+  rmSync(join(page, '_headers'));
+  mkdirSync(join(page, '_headers'));
+  rmSync(join(page, '_redirects'), { recursive: true });
+  writeFileSync(join(page, '_redirects'), '/old /new 302\n');
+  await previews.publish('example', page, { sha: id('3') });
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[1], /_headers.*EISDIR/);
+  const response = await fetch(new URL('/old', preview.url), { redirect: 'manual' });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), '/new');
+});
+
 test('a check of an older commit cannot put its page back', async t => {
   const hubHome = makeTempDir(t), page = makeTempDir(t), previews = new PreviewHub({ home: hubHome, portStart: 0 });
   t.after(() => previews.closeAll());

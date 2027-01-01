@@ -1,4 +1,3 @@
-/** Chromatic Tug is open in every build. Only tuno.cc can be closed. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as esbuild from 'esbuild';

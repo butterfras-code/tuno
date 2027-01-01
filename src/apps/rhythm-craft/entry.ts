@@ -306,7 +306,6 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
     const activeCurrent = getItemLevel(state.activeGoalPath, state.progress.levels[state.activeGoalPath]);
     const activeGoalLabel = activeNext ? activeNext.name : `${activeCurrent.name} (Max)`;
 
-    // --- 1. Compact Welcome & Wallet Banner ---
     const welcome = el('section', 'card rc-entry-welcome');
     const foremanBox = el('div', 'rc-welcome-foreman');
     const art = createArcadeArtwork('rhythm-craft');
@@ -349,7 +348,6 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
     }
     welcome.append(foremanBox, welcomeRight);
 
-    // --- 2. Adaptive Horizontal Build Gallery ---
     const gallerySection = el('section', 'card rc-gallery-section');
     gallerySection.setAttribute('aria-label', `Pick a build for ${brandNames.character}`);
 
@@ -473,7 +471,6 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
 
     gallerySection.append(galleryHead, gallery);
 
-    // --- 3. Rhythm Level Preview + Action Trigger (Reusing Uno234 Picker) ---
     const levelSection = el('section', 'card rc-level-section');
     levelSection.setAttribute('aria-label', 'Choose your rhythm level');
     const levelHead = el('div', 'rc-section-head');
@@ -582,7 +579,6 @@ export function createEntryConfigurator(callbacks: EntryConfiguratorCallbacks) {
       }
     }
 
-    // --- 4. Bottom Action Bar: Tutorial or Start Building ---
     const actionBar = el('section', 'card rc-entry-actions');
     const summary = el('p', 'rc-entry-summary', `Ready: ${activeGoalLabel} · ${levelLabel} (${metersLabel})${melody?.enabled ? ' · Melodic' : ''}${state.listenFirst ? ' · Listen First' : ''}`);
     const ctaGroup = el('div', 'rc-entry-cta-group');

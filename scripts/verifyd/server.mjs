@@ -282,11 +282,17 @@ export function createVerifydServer({
     }
   };
 
-  const appendJobLog = (jobId, text) => {
+  const appendJobLog = (job, text, onlyIfEmpty = false) => {
     if (!text) return;
-    mkdirSync(dirs.logs, { recursive: true });
-    const logPath = safeResolveWithin(dirs.logs, `${jobId}.log`);
-    if (logPath) appendFileSync(logPath, text);
+    try {
+      mkdirSync(dirs.logs, { recursive: true });
+      const logPath = safeResolveWithin(dirs.logs, `${job.id}.log`);
+      if (!logPath || (onlyIfEmpty && existsSync(logPath) && statSync(logPath).size > 0)) return;
+      appendFileSync(logPath, text);
+    } catch (error) {
+      if (!job.incompleteHubLog) console.warn(`[verifyd] ${job.id}: incomplete hub log: ${error.message}`);
+      job.incompleteHubLog = true;
+    }
   };
 
   const hub = previewHub ?? new PreviewHub({
@@ -949,7 +955,7 @@ export function createVerifydServer({
   function rerunOnce(job) {
     if (closing || !deservesRerun(job)) return false;
     job.firstFailures = failedChecks(job);
-    appendJobLog(job.id, `[verifyd] Running ${job.firstFailures.length} failed checks once more before reporting them: ${job.firstFailures.join(', ')}\n`);
+    appendJobLog(job, `[verifyd] Running ${job.firstFailures.length} failed checks once more before reporting them: ${job.firstFailures.join(', ')}\n`);
     Object.assign(job, {
       status: 'queued', phase: 'rerunning', fresh: false, workerId: null, workerName: null, leaseExpiresAt: null, startedAt: null, finishedAt: null, elapsedMs: null, error: null, attempts: 0,
       progress: { total: 0, passed: 0, reused: 0, failed: 0, pending: 0, running: 0, sources: [] },
@@ -1084,7 +1090,7 @@ export function createVerifydServer({
     job.preferRemote = false;
     job.remoteEligible = false;
     job.failoverReason = reason;
-    appendJobLog(job.id, `[verifyd] Re-queuing job onto hub local worker (attempt ${job.attempts}/${job.maxAttempts ?? maxJobAttempts}).\n`);
+    appendJobLog(job, `[verifyd] Re-queuing job onto hub local worker (attempt ${job.attempts}/${job.maxAttempts ?? maxJobAttempts}).\n`);
     broadcast('job:queued', job);
   }
 
@@ -1108,7 +1114,7 @@ export function createVerifydServer({
       if (!job.leaseExpiresAt || ts < job.leaseExpiresAt) continue;
 
       const expiredWorker = job.workerName || job.workerId;
-      appendJobLog(job.id, `[verifyd] Lease expired for remote worker ${expiredWorker}.\n`);
+      appendJobLog(job, `[verifyd] Lease expired for remote worker ${expiredWorker}.\n`);
       const remote = remoteWorkers.get(job.workerId);
       if (remote && remote.activeJobId === job.id) {
         remote.activeJobId = null;
@@ -1309,7 +1315,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Worker heartbeat
       if (method === 'POST' && rawPathname === '/api/workers/heartbeat') {
         if (!tokenMatches(authToken, req.headers.authorization)) {
           sendJson(res, 401, { error: 'Unauthorized' });
@@ -1397,7 +1402,7 @@ export function createVerifydServer({
         job.leaseExpiresAt = ts + effectiveLeaseMs;
         if (typeof body.phase === 'string' && body.phase) job.phase = body.phase;
         if (body.progress && typeof body.progress === 'object') job.progress = body.progress;
-        if (typeof body.logChunk === 'string' && body.logChunk.length) appendJobLog(job.id, body.logChunk);
+        if (typeof body.logChunk === 'string' && body.logChunk.length) appendJobLog(job, body.logChunk);
 
         const worker = remoteWorkers.get(workerId);
         if (worker) {
@@ -1472,10 +1477,7 @@ export function createVerifydServer({
         job.error = finalStatus === 'passed' ? null : (wrong || body.error || (finalStatus === 'cancelled' ? 'Cancelled' : 'Remote verification failed'));
 
         if (typeof body.logTail === 'string' && body.logTail.length) {
-          const logPath = safeResolveWithin(dirs.logs, `${job.id}.log`);
-          if (logPath && (!existsSync(logPath) || statSync(logPath).size === 0)) {
-            appendJobLog(job.id, body.logTail);
-          }
+          appendJobLog(job, body.logTail, true);
         }
 
         const worker = remoteWorkers.get(workerId);
@@ -1511,7 +1513,6 @@ export function createVerifydServer({
         return;
       }
 
-      // List jobs
       if (method === 'GET' && rawPathname === '/api/jobs') {
         let jobs = state.jobs;
         const statusFilter = params.get('status');
@@ -1565,7 +1566,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Job log
       const logMatch = /^\/api\/jobs\/([^/]+)\/log$/.exec(rawPathname);
       if (method === 'GET' && logMatch) {
         const id = safeDecode(logMatch[1]);
@@ -1594,7 +1594,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Cancel job
       const cancelMatch = /^\/api\/jobs\/([^/]+)\/cancel$/.exec(rawPathname);
       if (method === 'POST' && cancelMatch) {
         if (!tokenMatches(authToken, req.headers.authorization)) {
@@ -1686,7 +1685,6 @@ export function createVerifydServer({
         return;
       }
 
-      // Single job
       const jobMatch = /^\/api\/jobs\/([^/]+)$/.exec(rawPathname);
       if (method === 'GET' && jobMatch) {
         const id = safeDecode(jobMatch[1]);
