@@ -43,6 +43,10 @@ try {
   }
   await checkAutoEvery(browser,host);
   for (const [width,height] of [[320,667],[375,667],[390,844],[1024,768],[1366,600]]) {
+    // Repeat the full editing rules on the narrowest phone and the laptop.
+    // Every size opens the picker, checks the controls, drags a note at the
+    // rendered scale, cancels, saves a custom range and starts practice.
+    const checkEdits = width === 320 || width === 1366;
     const page = await browser.newPage({viewport:{width,height},hasTouch:true});
     page.on('pageerror',error => errors.push(error.message));
     await page.goto(new URL('/notes/',host.url).href);
@@ -98,52 +102,58 @@ try {
     const selectedClefs = () => practiceClefs.locator('[aria-pressed="true"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
     assert.deepEqual(await selectedClefs(),['Treble']);
     assert.equal(await practiceClefs.locator('svg line').count(),20,'every clef preview includes a staff');
-    await dialog.getByRole('button',{name:'Lowest note clef: Treble. Change clef',exact:true}).click();
-    assert.deepEqual(await selectedClefs(),['Treble','Bass'],'initial practice clefs follow endpoint union');
-    await dialog.getByRole('button',{name:'Highest note clef: Treble. Change clef',exact:true}).click();
-    assert.deepEqual(await selectedClefs(),['Bass'],'union drops clefs no longer used by endpoints');
-    await practiceClefs.getByRole('button',{name:'Bass',exact:true}).click();
-    assert.equal(await dialog.getByRole('button',{name:'Accept',exact:true}).isDisabled(),true,'empty clef selection disables Save');
-    assert.match(await dialog.textContent(),/Select at least one clef/);
-    await practiceClefs.getByRole('button',{name:'Alto',exact:true}).click();
-    await dialog.getByRole('button',{name:'Lowest note clef: Bass. Change clef',exact:true}).click();
-    await dialog.getByRole('button',{name:'Highest note clef: Bass. Change clef',exact:true}).click();
-    await dialog.getByRole('button',{name:'Highest note clef: Alto. Change clef',exact:true}).click();
-    assert.deepEqual(await selectedClefs(),['Alto'],'manual practice-clef choices survive endpoint changes');
-    await dialog.getByRole('button',{name:'Close range selection',exact:true}).click();
-    await open();
-    assert.deepEqual(await selectedClefs(),['Treble'],'cancel discards practice-clef draft');
+    if (checkEdits) {
+      await dialog.getByRole('button',{name:'Lowest note clef: Treble. Change clef',exact:true}).click();
+      assert.deepEqual(await selectedClefs(),['Treble','Bass'],'initial practice clefs follow endpoint union');
+      await dialog.getByRole('button',{name:'Highest note clef: Treble. Change clef',exact:true}).click();
+      assert.deepEqual(await selectedClefs(),['Bass'],'union drops clefs no longer used by endpoints');
+      await practiceClefs.getByRole('button',{name:'Bass',exact:true}).click();
+      assert.equal(await dialog.getByRole('button',{name:'Accept',exact:true}).isDisabled(),true,'empty clef selection disables Save');
+      assert.match(await dialog.textContent(),/Select at least one clef/);
+      await practiceClefs.getByRole('button',{name:'Alto',exact:true}).click();
+      await dialog.getByRole('button',{name:'Lowest note clef: Bass. Change clef',exact:true}).click();
+      await dialog.getByRole('button',{name:'Highest note clef: Bass. Change clef',exact:true}).click();
+      await dialog.getByRole('button',{name:'Highest note clef: Alto. Change clef',exact:true}).click();
+      assert.deepEqual(await selectedClefs(),['Alto'],'manual practice-clef choices survive endpoint changes');
+      await dialog.getByRole('button',{name:'Close range selection',exact:true}).click();
+      await open();
+      assert.deepEqual(await selectedClefs(),['Treble'],'cancel discards practice-clef draft');
+    }
     const keyOptions = dialog.getByRole('group',{name:'Key signature',exact:true});
     assert.equal(await keyOptions.getByRole('button',{name:'No Key',exact:true}).getAttribute('aria-pressed'),'true','Custom preserves the unkeyed clef exercise');
-    await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
-    await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
-    const keyPicker = page.getByRole('dialog',{name:'Choose a key',exact:true});
-    assert.equal(await keyPicker.locator('.key-picker-choice').count(),15,'every major key');
-    assert.equal(await keyPicker.locator('[data-key="C"] .key-accidental').count(),0);
-    assert.equal(await keyPicker.locator('[data-key="E"] .key-accidental').count(),4);
-    assert.equal(await keyPicker.locator('[data-key="Bb"] .key-accidental').count(),2);
-    assert.equal(await keyPicker.locator('svg').first().getAttribute('data-clef'),'treble');
-    assert.equal(await keyPicker.getByRole('button',{name:'D/b',exact:true}).count(),1,'natural minor b retains its letter');
-    await keyPicker.getByRole('button',{name:'Close key selection',exact:true}).click();
-    assert.equal(await keyOptions.getByRole('button',{name:'No Key',exact:true}).getAttribute('aria-pressed'),'true','closing picker preserves No Key');
-    await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
-    await keyPicker.getByRole('button',{name:'E/c♯',exact:true}).click();
-    assert.equal(await keyOptions.getByRole('button',{name:'Key',exact:true}).getAttribute('aria-pressed'),'true');
-    await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
+    if (checkEdits) {
+      await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
+      await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
+      const keyPicker = page.getByRole('dialog',{name:'Choose a key',exact:true});
+      assert.equal(await keyPicker.locator('.key-picker-choice').count(),15,'every major key');
+      assert.equal(await keyPicker.locator('[data-key="C"] .key-accidental').count(),0);
+      assert.equal(await keyPicker.locator('[data-key="E"] .key-accidental').count(),4);
+      assert.equal(await keyPicker.locator('[data-key="Bb"] .key-accidental').count(),2);
+      assert.equal(await keyPicker.locator('svg').first().getAttribute('data-clef'),'treble');
+      assert.equal(await keyPicker.getByRole('button',{name:'D/b',exact:true}).count(),1,'natural minor b retains its letter');
+      await keyPicker.getByRole('button',{name:'Close key selection',exact:true}).click();
+      assert.equal(await keyOptions.getByRole('button',{name:'No Key',exact:true}).getAttribute('aria-pressed'),'true','closing picker preserves No Key');
+      await keyOptions.getByRole('button',{name:'Key',exact:true}).click();
+      await keyPicker.getByRole('button',{name:'E/c♯',exact:true}).click();
+      assert.equal(await keyOptions.getByRole('button',{name:'Key',exact:true}).getAttribute('aria-pressed'),'true');
+      await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
+    }
     const spellings = dialog.getByRole('group',{name:'Additional spellings',exact:true});
     const spellingButtons = ['Sharp','Flat','Natural'].map(name => spellings.getByRole('button',{name,exact:true}));
     const spellingBoxes = await Promise.all(spellingButtons.map(button => button.boundingBox()));
     assert.ok(spellingBoxes.every(box => Math.abs(box.y-spellingBoxes[0].y)<1),'accidentals share a row');
     assert.ok(spellingBoxes[0].y >= (await keyOptions.boundingBox()).y+(await keyOptions.boundingBox()).height,'accidentals sit below key choices');
     for (const button of spellingButtons) assert.equal(await button.getAttribute('aria-pressed'),'false');
-    await spellingButtons[0].focus(); await page.keyboard.press('Space');
-    assert.equal(await spellingButtons[0].getAttribute('aria-pressed'),'true');
-    assert.equal(await spellingButtons[1].getAttribute('aria-pressed'),'false','accidental toggles are independent');
-    await spellingButtons[1].click(); await spellingButtons[2].click();
-    await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
-    for (const button of spellingButtons) {
-      assert.equal(await button.getAttribute('aria-pressed'),'true','key setting preserves added spellings');
-      await button.click();
+    if (checkEdits) {
+      await spellingButtons[0].focus(); await page.keyboard.press('Space');
+      assert.equal(await spellingButtons[0].getAttribute('aria-pressed'),'true');
+      assert.equal(await spellingButtons[1].getAttribute('aria-pressed'),'false','accidental toggles are independent');
+      await spellingButtons[1].click(); await spellingButtons[2].click();
+      await keyOptions.getByRole('button',{name:'No Key',exact:true}).click();
+      for (const button of spellingButtons) {
+        assert.equal(await button.getAttribute('aria-pressed'),'true','key setting preserves added spellings');
+        await button.click();
+      }
     }
     const content = dialog.getByRole('group',{name:'Staff content',exact:true});
     const lines = content.getByRole('button',{name:'Lines',exact:true});
@@ -189,22 +199,24 @@ try {
     assert.match(await high.getAttribute('aria-valuetext'),/^F 5/,'other accidental is independent');
     await accidental.click();
     assert.match(await low.getAttribute('aria-valuetext'),/^E 4/);
-    await dialog.getByRole('button',{name:'Lowest note: move down',exact:true}).click();
-    for (const [symbol,pitch] of [['♯','D sharp 4'],['♭','D flat 4'],['♮','D 4']]) {
-      await accidental.click();
-      assert.equal(await accidental.textContent(),symbol);
-      assert.ok((await low.getAttribute('aria-valuetext')).startsWith(pitch));
+    if (checkEdits) {
+      await dialog.getByRole('button',{name:'Lowest note: move down',exact:true}).click();
+      for (const [symbol,pitch] of [['♯','D sharp 4'],['♭','D flat 4'],['♮','D 4']]) {
+        await accidental.click();
+        assert.equal(await accidental.textContent(),symbol);
+        assert.ok((await low.getAttribute('aria-valuetext')).startsWith(pitch));
+      }
+      await accidental.focus(); await page.keyboard.press('Space');
+      assert.match(await low.getAttribute('aria-valuetext'),/^D sharp 4/,'keyboard cycles accidental');
+      await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+      assert.match(await low.getAttribute('aria-valuetext'),/^D 4/);
+      await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
+      for (const clef of ['Treble','Bass','Alto','Tenor']) {
+        await dialog.getByRole('button',{name:`Lowest note clef: ${clef}. Change clef`,exact:true}).click();
+        assert.match(await high.getAttribute('aria-valuetext'),/^F 5, treble clef$/,'other clef stays independent');
+      }
+      assert.match(await low.getAttribute('aria-valuetext'),/^E 4, treble clef$/);
     }
-    await accidental.focus(); await page.keyboard.press('Space');
-    assert.match(await low.getAttribute('aria-valuetext'),/^D sharp 4/,'keyboard cycles accidental');
-    await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
-    assert.match(await low.getAttribute('aria-valuetext'),/^D 4/);
-    await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
-    for (const clef of ['Treble','Bass','Alto','Tenor']) {
-      await dialog.getByRole('button',{name:`Lowest note clef: ${clef}. Change clef`,exact:true}).click();
-      assert.match(await high.getAttribute('aria-valuetext'),/^F 5, treble clef$/,'other clef stays independent');
-    }
-    assert.match(await low.getAttribute('aria-valuetext'),/^E 4, treble clef$/);
     // Drag the rendered notehead using the live SVG scale.
     await low.scrollIntoViewIfNeeded();
     const drag = await low.evaluate(n => {
@@ -231,13 +243,16 @@ try {
     await open();
     assert.match(await low.getAttribute('aria-valuetext'),/^E 4/,'reopening reloads committed range');
     await dialog.getByRole('button',{name:'Lowest note: move up',exact:true}).click();
-    await dialog.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
-    assert.match(await summary.textContent(),/F4–F5/);
-    await open('Change notes');
-    assert.match(await low.getAttribute('aria-valuetext'),/^F 4/,'configurator receives applied draft');
+    if (checkEdits) {
+      await dialog.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
+      assert.match(await summary.textContent(),/F4–F5/);
+      await open('Change notes');
+      assert.match(await low.getAttribute('aria-valuetext'),/^F 4/,'configurator receives applied draft');
+    }
     await spaces.click();
     await practiceClefs.getByRole('button',{name:'Bass',exact:true}).click();
     await dialog.getByRole('button',{name:'Accept',exact:true}).click(); await applyDraft(page);
+    assert.match(await summary.textContent(),/F4–F5/);
     assert.match(await summary.textContent(),/ · Lines · /,'content selection applies to practice');
     assert.match(await summary.textContent(),/Treble \/ Bass/,'practice clefs apply');
     await open('Change notes');

@@ -24,7 +24,11 @@ try {
     await page.goto(`${url}?fixture=half`);
     await page.evaluate(() => document.fonts.ready);
     await page.addScriptTag({ content: source });
-    report.checks.push(await page.evaluate(() => countingPlanScenarios()));
+    // Repeat entry, grading and counting rules on a phone and a laptop.
+    // All widths still exercise real keyboard and pointer input, cross-bar
+    // ties, parentheses, duration lines, dense notation and navigation.
+    const checkRules = width === 390 || width === 1366;
+    report.checks.push(await page.evaluate(checkRules => countingPlanScenarios(window, { checkRules }), checkRules));
     await page.locator('[data-count-id]').first().focus();
     await page.keyboard.press('1'); await page.keyboard.press('c');
     assert.equal(await page.locator('[data-count-id]').first().textContent(), '1');

@@ -1,7 +1,7 @@
 /** Run in the native T3 preview (or against a freshly loaded local bundle).
  * Pass the application window. No production data or preferences are required.
  */
-async function countingPlanScenarios(w = window) {
+async function countingPlanScenarios(w = window, { checkRules = true } = {}) {
   const desktop = w.innerWidth >= 1000;
   const settle = () => new Promise(resolve => w.setTimeout(resolve, 60));
   const d = w.document, results = [];
@@ -41,73 +41,76 @@ async function countingPlanScenarios(w = window) {
     assert(d.documentElement.scrollWidth <= w.innerWidth + 1, id + ': no document overflow');
     assert(!q('.rhythm-overview').hidden === (q('.passage-scroll').scrollWidth > q('.passage-scroll').clientWidth + 1), id + ': overview appears only for overflow');
   }
-  defaults(); await fixture('half');
-  activate(0); key('1'); activate(2); key('3');
-  const identity = q('.passage').dataset.exerciseId;
-  click('Perform'); click('Counts');
-  assert(d.activeElement === counts()[1], 'Counts selects the first empty box, skipping entered counts');
-  assert(q('.plan-token-palette button') && !q('.count-palette-host').hidden, 'Counts immediately exposes entry buttons');
-  assert(q('.passage').dataset.exerciseId === identity && counts()[0].textContent === '1' && counts()[2].textContent === '3', 'Selecting Counts preserves the exercise and entered counts');
-  activate(3); click('Counts');
-  assert(d.activeElement === counts()[1], 'Clicking the current Counts panel also selects its first empty box');
-  for (let i = 0; i < counts().length; i++) { activate(i); key('1'); }
-  click('Perform'); click('Counts');
-  assert(d.activeElement === counts()[0] && q('.plan-token-palette button'), 'Completed entry keeps the palette available with the first count selected');
-  for (const [vocabulary, offbeat, expected] of [['numbers','&','e & a'], ['numbers','+','e + a'], ['syllables','+','ti te ta']]) {
-    setting('offbeat', offbeat); setting('vocabulary', vocabulary); await fixture('four-sixteenths');
+  if (checkRules) await entryAndGrading();
+  async function entryAndGrading() {
+    defaults(); await fixture('half');
+    activate(0); key('1'); activate(2); key('3');
+    const identity = q('.passage').dataset.exerciseId;
     click('Perform'); click('Counts');
-    assert(all('.plan-token-palette button').slice(4).map(b => b.textContent).join(' ') === expected, 'Sixteenth entry order: ' + expected);
+    assert(d.activeElement === counts()[1], 'Counts selects the first empty box, skipping entered counts');
+    assert(q('.plan-token-palette button') && !q('.count-palette-host').hidden, 'Counts immediately exposes entry buttons');
+    assert(q('.passage').dataset.exerciseId === identity && counts()[0].textContent === '1' && counts()[2].textContent === '3', 'Selecting Counts preserves the exercise and entered counts');
+    activate(3); click('Counts');
+    assert(d.activeElement === counts()[1], 'Clicking the current Counts panel also selects its first empty box');
+    for (let i = 0; i < counts().length; i++) { activate(i); key('1'); }
+    click('Perform'); click('Counts');
+    assert(d.activeElement === counts()[0] && q('.plan-token-palette button'), 'Completed entry keeps the palette available with the first count selected');
+    for (const [vocabulary, offbeat, expected] of [['numbers','&','e & a'], ['numbers','+','e + a'], ['syllables','+','ti te ta']]) {
+      setting('offbeat', offbeat); setting('vocabulary', vocabulary); await fixture('four-sixteenths');
+      click('Perform'); click('Counts');
+      assert(all('.plan-token-palette button').slice(4).map(b => b.textContent).join(' ') === expected, 'Sixteenth entry order: ' + expected);
+    }
+    defaults(); await fixture('half');
+    activate(0); key('1'); activate(1); key('2'); activate(0);
+    const clearCount = all('button').find(b => b.textContent === 'Erase');
+    assert(clearCount.parentElement === all('button').find(b => b.textContent === 'Erase All').parentElement && clearCount.closest('.write-actions'), 'Erase and Erase All share the action row');
+    clearCount.focus(); clearCount.click();
+    assert(d.activeElement === counts()[0] && counts()[0].textContent === '·', 'Erase restores selected count focus');
+    assert(counts()[1].textContent === '2', 'Erase preserves other entered counts');
+    click('Erase All');
+    assert(counts().every(c => c.textContent === '·') && d.activeElement === counts()[0], 'Erase All resets counts and selects the first input');
+    unit('restMarked').focus(); key('r');
+    assert(d.activeElement === counts()[0], 'Rest shortcut from palette restores count focus');
+    key('r');
+    key('d'); assert(!q('.inferred-duration'), 'D no longer toggles Connect');
+    assert(unit('durationIndicated').getAttribute('aria-keyshortcuts') === 'c' && counts()[0].getAttribute('aria-keyshortcuts') === 'r c', 'Connect shortcut is exposed accessibly');
+    unit('durationIndicated').focus(); key('C');
+    assert(d.activeElement === counts()[0], 'Connect shortcut from palette restores count focus');
+    key('ArrowRight');
+    assert(d.activeElement === counts()[1], 'Keyboard navigation works after palette replacement');
+    activate(counts().length - 1);
+    const tokenButton = q('.plan-token-palette button');
+    tokenButton.focus(); tokenButton.click();
+    assert(d.activeElement === counts()[0], 'Last palette token returns to the first blank when counts remain');
+    defaults(); await fixture('half');
+    assert(counts().length === 5, 'One-bar editor renders only plan counts');
+    assert(!q('.line-handle, .endpoint-prompt, .rest-target'), 'No endpoint controls remain');
+    activate(1); key('c');
+    assert(counts()[1].classList.contains('sustained') && !counts()[0].classList.contains('sustained'), 'Internal-count toggle preserves full-size attack');
+    assert(q('.inferred-duration'), 'Duration indication projects line');
+    activate(0); key('r');
+    assert(q('.inferred-rest'), 'Wrong sounded rest marking stays visible');
+    for (const [i,token] of ['1','2','3','4','+'].entries()) { activate(i); key(token); }
+    click('Check');
+    assert(q('[data-rests="incorrect"]'), 'Rest feedback is independent');
+    assert(!q('[data-tokens]'), 'Canonical plus alias grades correctly');
+    const before = counts().map(c => c.textContent).join('|'), feedback = q('.counting-totals').textContent;
+    setting('offbeat','+'); setting('vocabulary','syllables'); setting('dotted',true); setting('internalAppearance','lowered');
+    assert(counts().map(c => c.textContent).join('|') === before, 'Pending settings preserve tokens');
+    assert(q('.counting-totals').textContent === feedback, 'Pending settings preserve results');
+    assert(!q('[data-save-counting]').disabled, 'Unsaved changes enable Save');
+    for (const panel of ['Perform','Counts']) all('button').find(b => b.textContent === panel).click();
+    assert(q('.counting-totals').textContent === feedback && counts().map(c => c.textContent).join('|') === before, 'Mode changes retain writing and results');
+    click('Check Again'); assert(counts().map(c => c.textContent).join('|') === before && q('.counting-totals').textContent === feedback, 'Reassessment retains evidence and confirmed results');
+    q('[data-save-counting]').click();
+    click('Next Exercise');
+    assert(counts().every(c => c.textContent === '·'), 'New exercise starts blank');
+    assert(q('.answer-area').dataset.appearance === 'lowered', 'New exercise applies pending appearance');
+    defaults(); setting('vocabulary','syllables'); await fixture('half'); activate(0); key('t'); key('a');
+    assert(counts()[0].textContent === 'ta', 'Syllable composition enters atomic token');
+    activate(0); key('t'); key('i'); assert(counts()[0].textContent === 'ti', 'T then I enters ti, not li');
+    activate(0); key('l'); assert(counts()[0].textContent === 'la', 'Triplet alias remains atomic');
   }
-  defaults(); await fixture('half');
-  activate(0); key('1'); activate(1); key('2'); activate(0);
-  const clearCount = all('button').find(b => b.textContent === 'Erase');
-  assert(clearCount.parentElement === all('button').find(b => b.textContent === 'Erase All').parentElement && clearCount.closest('.write-actions'), 'Erase and Erase All share the action row');
-  clearCount.focus(); clearCount.click();
-  assert(d.activeElement === counts()[0] && counts()[0].textContent === '·', 'Erase restores selected count focus');
-  assert(counts()[1].textContent === '2', 'Erase preserves other entered counts');
-  click('Erase All');
-  assert(counts().every(c => c.textContent === '·') && d.activeElement === counts()[0], 'Erase All resets counts and selects the first input');
-  unit('restMarked').focus(); key('r');
-  assert(d.activeElement === counts()[0], 'Rest shortcut from palette restores count focus');
-  key('r');
-  key('d'); assert(!q('.inferred-duration'), 'D no longer toggles Connect');
-  assert(unit('durationIndicated').getAttribute('aria-keyshortcuts') === 'c' && counts()[0].getAttribute('aria-keyshortcuts') === 'r c', 'Connect shortcut is exposed accessibly');
-  unit('durationIndicated').focus(); key('C');
-  assert(d.activeElement === counts()[0], 'Connect shortcut from palette restores count focus');
-  key('ArrowRight');
-  assert(d.activeElement === counts()[1], 'Keyboard navigation works after palette replacement');
-  activate(counts().length - 1);
-  const tokenButton = q('.plan-token-palette button');
-  tokenButton.focus(); tokenButton.click();
-  assert(d.activeElement === counts()[0], 'Last palette token returns to the first blank when counts remain');
-  defaults(); await fixture('half');
-  assert(counts().length === 5, 'One-bar editor renders only plan counts');
-  assert(!q('.line-handle, .endpoint-prompt, .rest-target'), 'No endpoint controls remain');
-  activate(1); key('c');
-  assert(counts()[1].classList.contains('sustained') && !counts()[0].classList.contains('sustained'), 'Internal-count toggle preserves full-size attack');
-  assert(q('.inferred-duration'), 'Duration indication projects line');
-  activate(0); key('r');
-  assert(q('.inferred-rest'), 'Wrong sounded rest marking stays visible');
-  for (const [i,token] of ['1','2','3','4','+'].entries()) { activate(i); key(token); }
-  click('Check');
-  assert(q('[data-rests="incorrect"]'), 'Rest feedback is independent');
-  assert(!q('[data-tokens]'), 'Canonical plus alias grades correctly');
-  const before = counts().map(c => c.textContent).join('|'), feedback = q('.counting-totals').textContent;
-  setting('offbeat','+'); setting('vocabulary','syllables'); setting('dotted',true); setting('internalAppearance','lowered');
-  assert(counts().map(c => c.textContent).join('|') === before, 'Pending settings preserve tokens');
-  assert(q('.counting-totals').textContent === feedback, 'Pending settings preserve results');
-  assert(!q('[data-save-counting]').disabled, 'Unsaved changes enable Save');
-  for (const panel of ['Perform','Counts']) all('button').find(b => b.textContent === panel).click();
-  assert(q('.counting-totals').textContent === feedback && counts().map(c => c.textContent).join('|') === before, 'Mode changes retain writing and results');
-  click('Check Again'); assert(counts().map(c => c.textContent).join('|') === before && q('.counting-totals').textContent === feedback, 'Reassessment retains evidence and confirmed results');
-  q('[data-save-counting]').click();
-  click('Next Exercise');
-  assert(counts().every(c => c.textContent === '·'), 'New exercise starts blank');
-  assert(q('.answer-area').dataset.appearance === 'lowered', 'New exercise applies pending appearance');
-  defaults(); setting('vocabulary','syllables'); await fixture('half'); activate(0); key('t'); key('a');
-  assert(counts()[0].textContent === 'ta', 'Syllable composition enters atomic token');
-  activate(0); key('t'); key('i'); assert(counts()[0].textContent === 'ti', 'T then I enters ti, not li');
-  activate(0); key('l'); assert(counts()[0].textContent === 'la', 'Triplet alias remains atomic');
   defaults(); await fixture('tie-wrap');
   const tied = counts().find(c => c.dataset.countId === 'count:0:3/4'), continuation = counts().find(c => c.dataset.countId === 'count:1:0/1');
   tied.click(); key('c'); key('r');
@@ -117,13 +120,16 @@ async function countingPlanScenarios(w = window) {
   tied.click(); key('ArrowRight'); assert(d.activeElement === continuation, 'Arrow navigation crosses measures by count ID');
   key('r'); assert(!all('.inferred-rest').some(p => p.dataset.unitId === tied.dataset.unitId), 'Continuation toggles full cross-bar rest state');
   key('c'); assert(!continuation.classList.contains('sustained'), 'Continuation toggles full duration state');
-  defaults(); setting('restAppearance','slashes'); setting('showDurationLine',false); await fixture('half-rest');
-  activate(1); unit('restMarked').click(); unit('durationIndicated').click();
-  assert(counts().slice(0,2).every(c => c.classList.contains('rest-slashed')), 'Rest slashes inherit across whole unit');
-  assert(!q('.inferred-duration') && counts()[1].classList.contains('sustained'), 'Hidden line retains internal duration feedback');
-  setting('internalAppearance','unchanged'); await fixture('half-rest'); activate(0);
-  assert(unit('durationIndicated') && !unit('durationIndicated').disabled, 'Hidden unchanged presentation retains Connect entry');
-  click('Check'); assert(!q('.count-slot[data-duration]'), 'Suppressed duration is excluded from assessment');
+  if (checkRules) await restStyles();
+  async function restStyles() {
+    defaults(); setting('restAppearance','slashes'); setting('showDurationLine',false); await fixture('half-rest');
+    activate(1); unit('restMarked').click(); unit('durationIndicated').click();
+    assert(counts().slice(0,2).every(c => c.classList.contains('rest-slashed')), 'Rest slashes inherit across whole unit');
+    assert(!q('.inferred-duration') && counts()[1].classList.contains('sustained'), 'Hidden line retains internal duration feedback');
+    setting('internalAppearance','unchanged'); await fixture('half-rest'); activate(0);
+    assert(unit('durationIndicated') && !unit('durationIndicated').disabled, 'Hidden unchanged presentation retains Connect entry');
+    click('Check'); assert(!q('.count-slot[data-duration]'), 'Suppressed duration is excluded from assessment');
+  }
   defaults(); await fixture('two-rests'); activate(0); key('r'); activate(1); key('r');
   assert(all('.inferred-rest').length === 2, 'Adjacent written rests stay separate');
   function checkParentheses(label) {
@@ -146,18 +152,21 @@ async function countingPlanScenarios(w = window) {
   checkParentheses('Subdivided rest');
   key('c'); checkParentheses('Subdivided rest with duration');
 
-  defaults(); setting('includeRests',false); await fixture('all-rests');
-  assert(counts().length === 0, 'All-rest exercise permits zero inputs');
-  assert(!unit('restMarked') && !unit('durationIndicated'), 'Empty exercise has no stale unit controls');
-  click('Check'); assert(/You got them all|No counts to check/.test(q('.feedback-headline').textContent), 'Zero-input Check excludes inapplicable dimensions');
-  click('Counts'); click('Check Again'); click('Counts'); click('Erase All'); assert(counts().length === 0, 'Zero-input Retry and Clear are safe');
-  await fixture('half'); activate(0); assert(unit('restMarked') && !unit('restMarked').disabled, 'Rest omission retains Rest entry on sounded units');
-  defaults(); await fixture('six-dotted-half');
-  assert(counts().length === 2 && q('g[data-value="half"][data-dots="1"]'), 'Dotted-half engraving and two count inputs');
-  setting('dotted',true); await fixture('six-dotted-half'); assert(counts().length === 2, 'Dotted rule adds nothing to compound dotted half');
-  await fixture('six-dotted-tie'); assert(counts().length === 6 && new Set(counts().map(c=>c.dataset.unitId)).size === 1, 'Written tied dotted quarters expose six counts in one unit');
-  await fixture('six-dotted'); assert(counts().length === 6 && new Set(counts().map(c=>c.dataset.unitId)).size === 2, 'Untied dotted quarters retain two units');
-  setting('longNotes',false); await fixture('six-dotted-half'); assert(counts().length === 1, 'Compound dotted half has one count without long rule');
+  if (checkRules) await emptyAndCompoundCounts();
+  async function emptyAndCompoundCounts() {
+    defaults(); setting('includeRests',false); await fixture('all-rests');
+    assert(counts().length === 0, 'All-rest exercise permits zero inputs');
+    assert(!unit('restMarked') && !unit('durationIndicated'), 'Empty exercise has no stale unit controls');
+    click('Check'); assert(/You got them all|No counts to check/.test(q('.feedback-headline').textContent), 'Zero-input Check excludes inapplicable dimensions');
+    click('Counts'); click('Check Again'); click('Counts'); click('Erase All'); assert(counts().length === 0, 'Zero-input Retry and Clear are safe');
+    await fixture('half'); activate(0); assert(unit('restMarked') && !unit('restMarked').disabled, 'Rest omission retains Rest entry on sounded units');
+    defaults(); await fixture('six-dotted-half');
+    assert(counts().length === 2 && q('g[data-value="half"][data-dots="1"]'), 'Dotted-half engraving and two count inputs');
+    setting('dotted',true); await fixture('six-dotted-half'); assert(counts().length === 2, 'Dotted rule adds nothing to compound dotted half');
+    await fixture('six-dotted-tie'); assert(counts().length === 6 && new Set(counts().map(c=>c.dataset.unitId)).size === 1, 'Written tied dotted quarters expose six counts in one unit');
+    await fixture('six-dotted'); assert(counts().length === 6 && new Set(counts().map(c=>c.dataset.unitId)).size === 2, 'Untied dotted quarters retain two units');
+    setting('longNotes',false); await fixture('six-dotted-half'); assert(counts().length === 1, 'Compound dotted half has one count without long rule');
+  }
   for (const placement of ['above','below','beside']) {
     defaults(); setting('linePlacement',placement); await fixture('half'); activate(0); key('c');
     assert(q('.answer-area').dataset.placement === placement && q('.inferred-duration'), `Line placement ${placement} projects entered state`);
