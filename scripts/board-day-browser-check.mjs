@@ -14,7 +14,9 @@ const host = await hostBuild(),
   engine = process.env.TUNO_BROWSER || 'chromium',
   browser = await { chromium, firefox }[engine].launch();
 const out = process.env.BOARD_CAPTURE || 'dist/validation/day-' + engine,
-  video = !!process.env.BOARD_VIDEO;
+  video = !!process.env.BOARD_VIDEO,
+  // Steps that only make something to look at. Nothing they do is checked.
+  pictures = savesPictures() || video;
 await mkdir(out, { recursive: true });
 const size = { width: 1366, height: 768 };
 const { mine } = shard();
@@ -31,15 +33,18 @@ async function click(name, scope) {
   await pause(370);
 }
 const shot = async (id) => {
+  const failed = /^fail/i.test(id);
+  if (!failed && !savesPictures()) return;
   await p.evaluate(() => document.fonts.ready);
   if (savesPictures()) await p.waitForTimeout(220);
   const options = { path: out + '/' + id + '.png' };
-  await (/^fail/i.test(id) ? p.screenshot(options) : reviewScreenshot(p, options));
+  await (failed ? p.screenshot(options) : reviewScreenshot(p, options));
 };
 const menu = () => click('Board menu');
 async function ready() {
   await p.locator('dialog[open]').waitFor({ state: 'detached' });
   await p.locator('main:not([inert]) .dock').waitFor();
+  await p.evaluate(() => document.fonts.ready);
   await p.waitForTimeout(115);
 }
 async function scenario(id, run, theme = 'sunny', dpr = 1) {
@@ -2408,7 +2413,8 @@ try {
       await set(440, 900);
       await snap('again');
       if (!standalone) {
-        for (const [width, height] of [
+        // How the panel fits each screen is checked in board-tuner-browser-check.mjs. This ends at the size it began.
+        for (const [width, height] of pictures ? [
           [1920, 1080],
           [768, 1024],
           [768, 800],
@@ -2416,7 +2422,7 @@ try {
           [360, 780],
           [3840, 2160],
           [1366, 768],
-        ]) {
+        ] : []) {
           await p.setViewportSize({ width, height });
           await snap(width === 768 ? '768-' + height : String(width));
         }
@@ -2607,69 +2613,79 @@ try {
       const before = JSON.parse(annotated.buffer).items[0].data.strokes;
       assert.equal(before.filter((s) => s.stamp).length, 10);
       assert.equal(before.filter((s) => s.mark === 'highlight').length, 1);
-      await wipe();
-      await click('Bass clef');
-      await tap(0.1, 0);
-      await click('Quarter note');
-      for (const [i, n] of [-10, -8, -6, -5, 5, 6, 8, 10].entries()) await tap(0.23 + i * 0.093, n);
-      await shot('ledger');
-      await wipe();
-      await click('Treble clef');
-      await tap(0.1, 0);
-      await click('C clef');
-      for (let i = 0; i < 5; i++) await tap(0.23 + i * 0.13, 4 - 2 * i);
-      await click('Bass clef');
-      await tap(0.9, 0);
-      await shot('clefs');
-      await wipe();
-      for (const [i, name] of [
-        'Treble clef',
-        'Bass clef',
-        'C clef',
-        'Whole note',
-        'Half note',
-        'Quarter note',
-        'Eighth note',
-      ].entries()) {
+      // The stamps used nowhere else, and a note on ledger lines. End on a note: a clef turns Stem direction off.
+      for (const [name, x, n] of [['Bass clef', 0.1, 0], ['C clef', 0.9, 0], ['Quarter note', 0.23, -10]]) {
         await click(name);
-        await tap(0.09 + i * 0.125, i > 2 ? 2 : 0);
+        assert.equal(await button(name).getAttribute('aria-pressed'), 'true');
+        await tap(x, n);
       }
-      await shot('reference');
       await wipe();
-      await click('Quarter note');
-      await tap(0.25, 2);
-      await tap(0.5, 2);
-      await click('Eighth note');
-      await tap(0.75, 2);
-      await tap(0.875, 2);
-      await click('Return to pen');
-      await click('Blue pen');
-      // Handwritten count for two quarter notes and a pair of eighths.
-      const write = async (x, strokes) => {
-        const [left, top] = at(x, 6);
-        for (const points of strokes) {
-          for (const [i, [dx, dy]] of points.entries()) {
-            await p.mouse.move(left + dx * space / 10, top + dy * space / 10);
-            if (!i) await p.mouse.down();
-          }
-          await p.mouse.up();
+      // Either way the stem test starts with a clean sheet and the stamps open. While they are open,
+      // the Musical stamps button is hidden, so only the pictures, which put them away, press it again.
+      if (pictures) {
+        await click('Bass clef');
+        await tap(0.1, 0);
+        await click('Quarter note');
+        for (const [i, n] of [-10, -8, -6, -5, 5, 6, 8, 10].entries()) await tap(0.23 + i * 0.093, n);
+        await shot('ledger');
+        await wipe();
+        await click('Treble clef');
+        await tap(0.1, 0);
+        await click('C clef');
+        for (let i = 0; i < 5; i++) await tap(0.23 + i * 0.13, 4 - 2 * i);
+        await click('Bass clef');
+        await tap(0.9, 0);
+        await shot('clefs');
+        await wipe();
+        for (const [i, name] of [
+          'Treble clef',
+          'Bass clef',
+          'C clef',
+          'Whole note',
+          'Half note',
+          'Quarter note',
+          'Eighth note',
+        ].entries()) {
+          await click(name);
+          await tap(0.09 + i * 0.125, i > 2 ? 2 : 0);
         }
-      };
-      await write(0.25, [[[-3, 3], [0, 0], [0, 10]]]);
-      await write(0.5, [[[-3, 2], [-1, 0], [2, 0], [3, 2], [3, 4], [-3, 10], [4, 10]]]);
-      await write(0.75, [[[-3, 0], [3, 0], [-1, 5], [2, 5], [4, 7], [3, 9], [1, 10], [-3, 9]]]);
-      await write(0.875, [[[0, 2], [0, 8]], [[-3, 5], [3, 5]]]);
-      await click('Shapes and highlighter');
-      await click('Highlighter');
-      await click('Yellow highlighter');
-      await p.mouse.move(...at(0.715, 2));
-      await p.mouse.down();
-      await p.mouse.move(...at(0.91, 2));
-      await p.mouse.up();
-      await click('Close drawing tools');
-      await shot('counts');
-      await wipe();
-      await click('Musical stamps');
+        await shot('reference');
+        await wipe();
+        await click('Quarter note');
+        await tap(0.25, 2);
+        await tap(0.5, 2);
+        await click('Eighth note');
+        await tap(0.75, 2);
+        await tap(0.875, 2);
+        await click('Return to pen');
+        await click('Blue pen');
+        // Handwritten count for two quarter notes and a pair of eighths.
+        const write = async (x, strokes) => {
+          const [left, top] = at(x, 6);
+          for (const points of strokes) {
+            for (const [i, [dx, dy]] of points.entries()) {
+              await p.mouse.move(left + dx * space / 10, top + dy * space / 10);
+              if (!i) await p.mouse.down();
+            }
+            await p.mouse.up();
+          }
+        };
+        await write(0.25, [[[-3, 3], [0, 0], [0, 10]]]);
+        await write(0.5, [[[-3, 2], [-1, 0], [2, 0], [3, 2], [3, 4], [-3, 10], [4, 10]]]);
+        await write(0.75, [[[-3, 0], [3, 0], [-1, 5], [2, 5], [4, 7], [3, 9], [1, 10], [-3, 9]]]);
+        await write(0.875, [[[0, 2], [0, 8]], [[-3, 5], [3, 5]]]);
+        await click('Shapes and highlighter');
+        await click('Highlighter');
+        await click('Yellow highlighter');
+        await p.mouse.move(...at(0.715, 2));
+        await p.mouse.down();
+        await p.mouse.move(...at(0.91, 2));
+        await p.mouse.up();
+        await click('Close drawing tools');
+        await shot('counts');
+        await wipe();
+        await click('Musical stamps');
+      }
       for (const direction of ['up', 'down']) {
         await label('Stem direction').selectOption(direction);
         for (const [i, name] of ['Whole note', 'Half note', 'Quarter note', 'Eighth note'].entries()) {
@@ -2685,14 +2701,15 @@ try {
       await load(file);
       await p.reload();
       await ready();
-      for (const [width, height] of [
+      // A phone and back to a large screen. The strokes are compared with the file below, so resizing may not change them.
+      for (const [width, height] of pictures ? [
         [390, 844],
         [400, 650],
         [768, 800],
         [1366, 650],
         [3840, 2160],
         [1920, 1080],
-      ]) {
+      ] : [[390, 844], [1920, 1080]]) {
         await p.setViewportSize({ width, height });
         await widget('whiteboard').hover();
         await shot('paper-' + width);
