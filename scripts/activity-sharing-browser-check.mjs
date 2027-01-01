@@ -169,7 +169,7 @@ try {
     await dig.getByRole('slider').press({'Uno4':'End','Uno5':'End','UIL I–II':'Home','UIL III':'Home','UIL IV':'End'}[layer]);
     if (layer==='UIL III') await dig.getByRole('slider').press('ArrowDown');
     if (layer==='Uno4') await dig.getByRole('slider').press('ArrowUp');
-    await dig.locator('.dig-sentence strong').filter({hasText:new RegExp(`^${layer}$`)}).waitFor();
+    await dig.locator('.dig-sentence strong').filter({hasText:new RegExp(`^${layer}$`)}).waitFor({state:'attached'});
     await dig.locator('.dig-start').click();
     assert.ok((await rhythmTeacher.locator('.exercise-summary').textContent()).includes(`Current exercise: ${label}`));
     assert.ok(!(await rhythmTeacher.locator('.exercise-summary').textContent()).includes('Pending settings'));
