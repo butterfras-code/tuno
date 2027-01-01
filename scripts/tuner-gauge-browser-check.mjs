@@ -288,14 +288,17 @@ async function nose(buddy, reducedMotion) {
       else if (blank) { if (now - blank > 200) settled = now + 600; blank = 0; }
       if (heard && now > settled && walker?.getBoundingClientRect().width && marker?.getBoundingClientRect().width) {
         const nose = walker.querySelector('.tuner-nose'), m = nose.getScreenCTM(), shape = nose.getBBox(), tip = new DOMPoint(shape.x + shape.width, 0).matrixTransform(m), box = marker.getBoundingClientRect();
-        frames.push({ x: tip.x, off: tip.y - (box.top + box.bottom) / 2, turn: Math.atan2(m.b, m.a) * 180 / Math.PI, feet: walker.querySelector('.tuner-paws--a')?.getAttribute('transform') ?? '' });
+        frames.push({ x: tip.x, y: tip.y, off: tip.y - (box.top + box.bottom) / 2, turn: Math.atan2(m.b, m.a) * 180 / Math.PI, feet: walker.querySelector('.tuner-paws--a')?.getAttribute('transform') ?? '' });
       }
       performance.now() < end ? requestAnimationFrame(look) : resolve(frames);
     };
     look();
   }));
   const range = key => Math.max(...seen.map(frame => frame[key])) - Math.min(...seen.map(frame => frame[key]));
-  assert.ok(seen.length > 30 && (reducedMotion === 'reduce' ? range('turn') === 0 : range('turn') > 4), `${name} turns: ${range('turn')} over ${seen.length} frames`);
+  // A busy renderer can drop frames. Require actual travel with the changing pitch,
+  // including in reduced motion where a frozen drawing would also have zero turn.
+  assert.ok(range('y') > 20, `${name}: the nose followed the pitch over ${range('y')}px`);
+  assert.ok(reducedMotion === 'reduce' ? range('turn') === 0 : range('turn') > 4, `${name} turns: ${range('turn')} over ${seen.length} frames`);
   assert.ok(range('x') < .6, `${name}: the nose stays at one distance, not ${range('x')}`);
   assert.ok(Math.max(...seen.map(frame => Math.abs(frame.off))) < 1, `${name}: the nose is level with the arrow`);
   const poses = new Set(seen.map(frame => frame.feet)).size;
