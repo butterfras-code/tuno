@@ -679,10 +679,11 @@ try {
       hour = 60 * minute;
     const now = () => p.evaluate(() => Date.now());
     const until = async (time) => p.clock.fastForward(time - (await now()));
-    // Long enough for a sound to start or repeat. It repeats on the page's clock; a first one waits on the real one.
+    // Long enough for a sound to start or repeat, 1.9 seconds for Bells. It repeats on the page's clock; a first one waits on the real one.
+    // A skip still plays a repeat that is due, without drawing every frame on the way, which took as long as the wait.
     const silence = async () => {
       await p.waitForTimeout(150);
-      await p.clock.runFor(1600);
+      await p.clock.fastForward(2000);
       await p.waitForTimeout(100);
     };
     // Returning after the board's own class gap also offers the next class underneath.
