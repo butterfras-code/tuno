@@ -4,7 +4,8 @@ import type { Bounds, Edge, Point } from '../../../shared/input/hand-geometry.ts
  * length by the same ratio. Both legs extend, so the factor of two cancels
  * when normalizing the travel from first to seventh. */
 export const slideStops = Array.from({length: 7}, (_, i) => (2 ** (i/12) - 1) / (2 ** (6/12) - 1));
-export const bellRim = (slideStops[2]! + slideStops[3]!) / 2;
+/** The brace sits closer to the rim in third than in fourth. */
+export const bellRim = slideStops[2]! + (slideStops[3]! - slideStops[2]!) / 3;
 
 export type Swipe = [Point, Point];
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));

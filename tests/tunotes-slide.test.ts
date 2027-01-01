@@ -114,6 +114,7 @@ test('the slide reaches farther per semitone and the bell separates third and fo
   assert.equal(slideStops[0], 0);
   assert.equal(slideStops[6], 1);
   assert.ok(slideStops[2]! < bellRim && bellRim < slideStops[3]!);
+  assert.ok(bellRim - slideStops[2]! < slideStops[3]! - bellRim);
   const gaps = slideStops.slice(1).map((x,i) => x-slideStops[i]!);
   for (let i=1; i<gaps.length; i++) assert.ok(Math.abs(gaps[i]!/gaps[i-1]! - 2**(1/12)) < 1e-10);
 });
