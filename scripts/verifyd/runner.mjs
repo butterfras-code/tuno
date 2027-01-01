@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -128,26 +128,23 @@ function listFilesRecursive(dir, baseDir = dir) {
 /**
  * Copies validation summaries and failure screenshots/logs into the job artifact directory.
  */
-export function collectArtifacts(worktreeDir, artifactDir) {
+export function collectArtifacts(worktreeDir, artifactDir, warn = console.warn) {
   const validationDir = join(worktreeDir, 'dist/validation');
   if (!existsSync(validationDir)) return { files: [], screenshots: [] };
 
-  mkdirSync(artifactDir, { recursive: true });
-  const copied = new Set();
-
-  for (const entry of readdirSync(validationDir, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.json')) {
-      cpSync(join(validationDir, entry.name), join(artifactDir, entry.name));
-      copied.add(entry.name);
+  const copy = (src, target) => {
+    try {
+      cpSync(src, join(artifactDir, target), { recursive: true });
+    } catch (error) {
+      warn(target === 'failures' ? 'failure screenshots and files' : 'validation summaries', error);
     }
+  };
+  for (const entry of readdirSync(validationDir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.json')) copy(join(validationDir, entry.name), entry.name);
   }
 
   const rehearsalSummaryPath = join(validationDir, 'rehearsals/summary.json');
-  if (existsSync(rehearsalSummaryPath)) {
-    mkdirSync(join(artifactDir, 'rehearsals'), { recursive: true });
-    cpSync(rehearsalSummaryPath, join(artifactDir, 'rehearsals/summary.json'));
-    copied.add('rehearsals/summary.json');
-  }
+  if (existsSync(rehearsalSummaryPath)) copy(rehearsalSummaryPath, 'rehearsals/summary.json');
 
   const failureSources = [join(validationDir, 'failures')];
   for (const summaryName of ['summary.json', 'browser-summary.json']) {
@@ -161,8 +158,8 @@ export function collectArtifacts(worktreeDir, artifactDir) {
     if (!existsSync(src)) continue;
     try {
       if (!statSync(src).isDirectory()) continue;
-      cpSync(src, join(artifactDir, 'failures'), { recursive: true });
-    } catch { /* ignore unreadable source */ }
+      copy(src, 'failures');
+    } catch (error) { warn('failure screenshots and files', error); }
   }
 
   const files = listFilesRecursive(artifactDir).sort();
@@ -177,7 +174,7 @@ const failureName = name => name.replace(/[^a-zA-Z0-9_.-]+/g, '-');
  * originals with it. Returns the end of each log; `print` is false for rehearsals, which print their own. Checks in `seen`
  * are skipped, and new ones added to it, so that this can run while the job does.
  */
-export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60, seen = new Set() } = {}) {
+export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60, seen = new Set(), warn = console.warn } = {}) {
   const validation = join(worktreeDir, 'dist/validation');
   const failed = item => item && ['failed', 'timed out'].includes(String(item.result));
   const checks = new Map();
@@ -192,12 +189,15 @@ export function keepFailureLogs(worktreeDir, artifactDir, { lines = 60, seen = n
   }
   const tails = [];
   for (const [check, { log, print }] of checks) {
-    if (seen.has(check) || !log.startsWith(resolve(worktreeDir) + sep) || !existsSync(log)) continue;
-    seen.add(check);
+    if (seen.has(check) || !log.startsWith(resolve(worktreeDir) + sep)) continue;
     const file = `logs/${failureName(check)}.log`;
-    mkdirSync(join(artifactDir, 'logs'), { recursive: true });
-    cpSync(log, join(artifactDir, file));
-    tails.push({ check, file, print, tail: readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n') });
+    try {
+      mkdirSync(join(artifactDir, 'logs'), { recursive: true });
+      cpSync(log, join(artifactDir, file));
+      const tail = readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n');
+      tails.push({ check, file, print, tail });
+      seen.add(check);
+    } catch (error) { warn('failed check logs', error); }
   }
   return tails;
 }
@@ -223,29 +223,14 @@ function runGit(args, cwd) {
   }).trim();
 }
 
-function runCommand(command, args, { cwd, env, logFile, signal, onLogChunk }) {
+function runCommand(command, args, { cwd, env, writeLog, signal }) {
   return new Promise(resolve => {
     if (signal?.aborted) {
       resolve({ code: null, cancelled: true });
       return;
     }
-    const fd = openSync(logFile, 'a');
-    const streaming = typeof onLogChunk === 'function';
-    const child = spawn(command, args, {
-      cwd,
-      env,
-      detached: true,
-      stdio: streaming ? ['ignore', 'pipe', 'pipe'] : ['ignore', fd, fd],
-    });
-    if (streaming) {
-      const handleChunk = chunk => {
-        const text = chunk.toString('utf8');
-        try { appendFileSync(logFile, text); } catch { /* ignore log write error */ }
-        try { onLogChunk(text); } catch { /* ignore callback error */ }
-      };
-      child.stdout?.on('data', handleChunk);
-      child.stderr?.on('data', handleChunk);
-    }
+    const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', writeLog);
     let cancelled = false;
     let escalation = null;
     const killGroup = sig => {
@@ -266,7 +251,6 @@ function runCommand(command, args, { cwd, env, logFile, signal, onLogChunk }) {
       if (done) return;
       done = true;
       signal?.removeEventListener('abort', abort);
-      closeSync(fd);
       resolve({ ...result, cancelled });
     };
     child.once('error', err => finish({ code: 1, error: err.message }));
@@ -348,11 +332,6 @@ export function createDefaultRunner({
   const artifactsRoot = join(home, 'artifacts');
   const ghRepoSlug = ghStatus ? detectGithubRepoSlug(repoPath) : null;
 
-  function appendLog(logFile, line) {
-    mkdirSync(logsDir, { recursive: true });
-    appendFileSync(logFile, `[verifyd] ${line}\n`);
-  }
-
   /**
    * The commit a job is about. A job that names one gets exactly that one or fails: this computer's copy of the branch
    * can be old, and a pass on another commit would count for the named one. Without a name, the newest pushed one counts.
@@ -393,34 +372,34 @@ export function createDefaultRunner({
     throw new Error(`Unable to resolve git commit for ${[job.sha, ...names].filter(Boolean).join(', ') || 'HEAD'}`);
   }
 
-  function prepareWorktree(sha, logFile) {
+  function prepareWorktree(sha, emitLog) {
     const hasWorktree = existsSync(join(worktreeDir, '.git'));
     if (!hasWorktree) {
       rmSync(worktreeDir, { recursive: true, force: true });
       try { runGit(['worktree', 'prune'], repoPath); } catch { /* ignore */ }
-      appendLog(logFile, `Creating detached worktree at ${worktreeDir} (${sha.slice(0, 12)})`);
+      emitLog(`Creating detached worktree at ${worktreeDir} (${sha.slice(0, 12)})`);
       runGit(['worktree', 'add', '--detach', worktreeDir, sha], repoPath);
     } else {
-      appendLog(logFile, `Checking out ${sha.slice(0, 12)} in isolated worktree`);
+      emitLog(`Checking out ${sha.slice(0, 12)} in isolated worktree`);
       runGit(['checkout', '--detach', '--force', sha], worktreeDir);
       runGit(['clean', '-fdx', '-e', '/node_modules/', '-e', '/classroom/node_modules/'], worktreeDir);
     }
   }
 
-  async function ensureDependencies(kind, env, logFile, signal, onLogChunk) {
+  async function ensureDependencies(kind, env, writeLog, emitLog, signal) {
     const cached = readJsonSafe(depsFile) ?? {};
     const rootLock = sha256File(join(worktreeDir, 'package-lock.json'));
     const needRootInstall = !rootLock || cached.rootLock !== rootLock || !existsSync(join(worktreeDir, 'node_modules/.bin/esbuild'));
 
     if (needRootInstall) {
-      appendLog(logFile, 'Lockfile changed or node_modules missing: running npm ci');
-      const outcome = await runCommand('npm', ['ci'], { cwd: worktreeDir, env, logFile, signal, onLogChunk });
+      emitLog('Lockfile changed or node_modules missing: running npm ci');
+      const outcome = await runCommand('npm', ['ci'], { cwd: worktreeDir, env, writeLog, signal });
       if (outcome.cancelled) return { cancelled: true };
       if (outcome.code !== 0) return { failed: 'npm ci failed' };
       cached.rootLock = rootLock;
       atomicWriteJson(depsFile, cached);
     } else {
-      appendLog(logFile, 'Reusing cached root node_modules (lockfile unchanged)');
+      emitLog('Reusing cached root node_modules (lockfile unchanged)');
     }
 
     const needsClassroom = ['classroom', 'classroom-only', 'full', 'dev-train', 'smart', 'releases'].includes(kind);
@@ -428,27 +407,27 @@ export function createDefaultRunner({
       const classLock = sha256File(join(worktreeDir, 'classroom/package-lock.json'));
       const needClassInstall = cached.classroomLock !== classLock || !existsSync(join(worktreeDir, 'classroom/node_modules/.bin/wrangler'));
       if (needClassInstall) {
-        appendLog(logFile, 'Classroom lockfile changed or missing: running npm ci --prefix classroom');
-        const outcome = await runCommand('npm', ['ci', '--prefix', 'classroom'], { cwd: worktreeDir, env, logFile, signal, onLogChunk });
+        emitLog('Classroom lockfile changed or missing: running npm ci --prefix classroom');
+        const outcome = await runCommand('npm', ['ci', '--prefix', 'classroom'], { cwd: worktreeDir, env, writeLog, signal });
         if (outcome.cancelled) return { cancelled: true };
         if (outcome.code !== 0) return { failed: 'npm ci --prefix classroom failed' };
         cached.classroomLock = classLock;
         atomicWriteJson(depsFile, cached);
       } else {
-        appendLog(logFile, 'Reusing cached classroom/node_modules (lockfile unchanged)');
+        emitLog('Reusing cached classroom/node_modules (lockfile unchanged)');
       }
     }
 
     return { ok: true };
   }
 
-  async function publishPreviewIfBuilt(job, sha, logFile) {
+  async function publishPreviewIfBuilt(job, sha, emitLog) {
     const hostedDir = join(worktreeDir, 'dist/hosted');
     if (!existsSync(join(hostedDir, 'index.html'))) return null;
     if (!previewHub) return null;
     const shown = previewHub.get(job.slug);
     if (shown?.status === 'ready' && shown.sha === sha) return shown;
-    appendLog(logFile, `Publishing live preview for ${job.slug}`);
+    emitLog(`Publishing live preview for ${job.slug}`);
     return previewHub.publish(job.slug, hostedDir, {
       branch: job.branch || job.slug,
       sha,
@@ -466,29 +445,36 @@ export function createDefaultRunner({
     let poller = null;
     let lastProgressJson = '';
 
-    const emitLog = line => {
-      appendLog(logFile, line);
-      if (typeof onLogChunk === 'function') {
-        try { onLogChunk(`[verifyd] ${line}\n`); } catch { /* ignore */ }
-      }
+    const missing = new Set();
+    const warn = (part, error) => {
+      if (missing.has(part)) return;
+      missing.add(part);
+      console.warn(`[verifyd] ${job.id}: incomplete ${part}: ${error.message}`);
     };
+    const writeLog = text => {
+      try { appendFileSync(logFile, text); } catch (error) { warn('job log', error); }
+      try { onLogChunk?.(text); } catch { /* Live output is optional and independent of the saved log. */ }
+    };
+    const emitLog = line => writeLog(`[verifyd] ${line}\n`);
+    const evidence = () => missing.size ? { incompleteEvidence: [...missing] } : {};
 
     const seenFailures = new Set(), failures = [];
     // The job's own log also reaches the hub from another computer, whose copied files do not.
-    const reportFailures = () => {
-      for (const { check, file, print, tail } of keepFailureLogs(worktreeDir, artifactDir, { seen: seenFailures })) {
+    const reportFailures = final => {
+      for (const { check, file, print, tail } of keepFailureLogs(worktreeDir, artifactDir, { seen: seenFailures, warn: final ? warn : () => {} })) {
         if (print) emitLog(`${check} failed. Full log: ${join(artifactDir, file)}\n${tail.replace(/^/gm, '    ')}`);
         // Enough for a waiting agent to start on it. The first few are plenty to carry with every update.
         failures.push({ check, ...(failures.length < 5 ? { tail: tail.split('\n').slice(-30).join('\n').slice(-3000) } : {}) });
       }
     };
 
-    const pollProgress = () => {
+    const pollProgress = (final = false) => {
       const progress = parseValidationProgress(worktreeDir);
       if (progress.failed) {
-        try { reportFailures(); } catch { /* A log can still be moving; the next look finds it. */ }
+        try { reportFailures(final); } catch (error) { if (final) warn('failed check logs', error); }
         progress.failures = failures;
       }
+      Object.assign(progress, evidence());
       const serialized = JSON.stringify(progress);
       if (serialized !== lastProgressJson) {
         lastProgressJson = serialized;
@@ -498,16 +484,16 @@ export function createDefaultRunner({
     };
 
     try {
-      mkdirSync(logsDir, { recursive: true });
+      try { mkdirSync(logsDir, { recursive: true }); } catch (error) { warn('job log', error); }
       onPhase('preparing');
       sha = resolveCommitSha(job);
       if (ghStatus) reportGithubStatus({ repoSlug: ghRepoSlug, sha, state: 'pending', description: `Running ${job.kind}`, targetUrl: job.dashboardUrl });
 
       await waitUntilUnused(worktreeDir);
-      prepareWorktree(sha, logFile);
-      const deps = await ensureDependencies(job.kind, env, logFile, signal, onLogChunk);
-      if (deps.cancelled) return { status: 'cancelled', sha, elapsedMs: Date.now() - startedAt };
-      if (deps.failed) return { status: 'failed', sha, error: deps.failed, elapsedMs: Date.now() - startedAt };
+      prepareWorktree(sha, emitLog);
+      const deps = await ensureDependencies(job.kind, env, writeLog, emitLog, signal);
+      if (deps.cancelled) return { status: 'cancelled', sha, elapsedMs: Date.now() - startedAt, progress: evidence() };
+      if (deps.failed) return { status: 'failed', sha, error: deps.failed, elapsedMs: Date.now() - startedAt, progress: evidence() };
 
       poller = setInterval(pollProgress, 1500);
       poller.unref?.();
@@ -515,7 +501,7 @@ export function createDefaultRunner({
       const step = async (phase, command, args) => {
         onPhase(phase);
         emitLog(`Running: ${command} ${args.join(' ')}`);
-        const outcome = await runCommand(command, args, { cwd: worktreeDir, env, logFile, signal, onLogChunk });
+        const outcome = await runCommand(command, args, { cwd: worktreeDir, env, writeLog, signal });
         pollProgress();
         return outcome;
       };
@@ -538,12 +524,12 @@ export function createDefaultRunner({
         const res = await step('building', ...(previewLane ? ['nice', ['-n', '19', 'npm', 'run', 'build:official']] : ['npm', ['run', 'build:official']]));
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = 'Official build failed';
-        else if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
+        else if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, emitLog);
       } else if (job.kind === 'quick') {
         const res = await step('checking', process.execPath, [QUICK, ...(job.base ? ['--base', job.base] : []), ...(fresh ? ['--fresh'] : []), ...(passing ? ['--passing'] : [])]);
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = res.code === OUT_OF_TIME ? `Quick check ran out of time after ${PASSING_MINUTES} minutes beside a longer job` : 'Quick check failed';
-        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
+        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, emitLog);
       } else if (job.kind === 'smart') {
         const smartScript = join(worktreeDir, 'scripts/smart-check.mjs');
         if (existsSync(smartScript)) {
@@ -580,12 +566,12 @@ export function createDefaultRunner({
             if (!cancelled && rc.code !== 0) failed = 'release:check failed';
           }
         }
-        if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, logFile);
+        if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, emitLog);
       } else if (job.kind === 'browser') {
         const b = await step('building', 'npm', ['run', 'build:official']);
         cancelled = b.cancelled;
         if (!cancelled && b.code !== 0) failed = 'Official build failed';
-        if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, logFile);
+        if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, emitLog);
         if (!cancelled && !failed) {
           const suiteArgs = ['scripts/browser-suite.mjs'];
           if (fresh && supportsOption(join(worktreeDir, 'scripts/browser-suite.mjs'), '--fresh')) suiteArgs.push('--fresh');
@@ -598,7 +584,7 @@ export function createDefaultRunner({
         const b = await step('building', 'npm', ['run', 'build:official']);
         cancelled = b.cancelled;
         if (!cancelled && b.code !== 0) failed = 'Official build failed';
-        if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, logFile);
+        if (!cancelled && !failed) preview = await publishPreviewIfBuilt(job, sha, emitLog);
         if (!cancelled && !failed) {
           const rehearseArgs = ['classroom/rehearse.mjs'];
           if (fresh && supportsOption(join(worktreeDir, 'classroom/rehearse.mjs'), '--fresh')) rehearseArgs.push('--fresh');
@@ -618,14 +604,14 @@ export function createDefaultRunner({
         if (fresh) verifyArgs.push('--fresh');
         const verifyRes = await step('verifying', process.execPath, verifyArgs);
         cancelled = verifyRes.cancelled;
-        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
+        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, emitLog);
         if (!cancelled && verifyRes.code !== 0) failed = 'Release verification failed';
       } else if (job.kind === 'full' || job.kind === 'dev-train') {
         const verifyArgs = ['scripts/verify.mjs'];
         if (fresh) verifyArgs.push('--fresh');
         const verifyRes = await step('verifying', process.execPath, verifyArgs);
         cancelled = verifyRes.cancelled;
-        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, logFile);
+        if (!cancelled) preview = await publishPreviewIfBuilt(job, sha, emitLog);
         if (!cancelled && verifyRes.code !== 0) failed = 'Release verification failed';
         if (!cancelled && !failed && existsSync(join(worktreeDir, 'classroom/rehearse.mjs'))) {
           const rehearseArgs = ['classroom/rehearse.mjs'];
@@ -638,8 +624,11 @@ export function createDefaultRunner({
         failed = `Unknown job kind: ${job.kind}`;
       }
 
-      const progress = pollProgress();
-      const artifacts = collectArtifacts(worktreeDir, artifactDir);
+      const progress = pollProgress(true);
+      let artifacts;
+      try { artifacts = collectArtifacts(worktreeDir, artifactDir, warn); }
+      catch (error) { warn('validation files', error); }
+      Object.assign(progress, evidence());
       const elapsedMs = Date.now() - startedAt;
 
       if (cancelled) {
@@ -665,7 +654,7 @@ export function createDefaultRunner({
       const elapsedMs = Date.now() - startedAt;
       emitLog(`Error: ${err.message}`);
       if (ghStatus && sha) reportGithubStatus({ repoSlug: ghRepoSlug, sha, state: 'error', description: err.message, targetUrl: job.dashboardUrl });
-      return { status: 'failed', sha, error: err.message, elapsedMs };
+      return { status: 'failed', sha, error: err.message, elapsedMs, progress: evidence() };
     } finally {
       if (poller) clearInterval(poller);
     }

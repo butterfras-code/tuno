@@ -1130,6 +1130,79 @@ test('only commits that origin has go to another computer', async t => {
   assert.equal(record().status, 'passed');
 });
 
+test('the hub keeps the remote result when the streamed log cannot be saved', async t => {
+  const home = makeTempDir(t);
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const daemon = createVerifydServer({
+    home, evidenceStore: makeTempDir(t), host: '127.0.0.1', port: 0, previewPortStart: 0,
+    runner: async () => { await hold; return { status: 'passed' }; },
+  });
+  const srv = await daemon.start();
+  t.after(() => { release(); return srv.close(); });
+  await daemon.enqueueJob({ kind: 'preview', branch: 'busy', sha: 'a'.repeat(40) });
+  await waitFor(() => daemon.getState().activeJob);
+  const { jobId } = await daemon.enqueueJob({ kind: 'smart', branch: 'remote', sha: 'b'.repeat(40) });
+  const post = async (path, data) => {
+    const response = await fetch(new URL('/api/workers/' + path, srv.dashboardUrl), {
+      method: 'POST', body: JSON.stringify({ workerId: 'laptop', ...data }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  assert.equal((await post('claim', {})).job.id, jobId);
+  mkdirSync(join(home, 'logs', jobId + '.log'), { recursive: true });
+  const warnings = [];
+  t.mock.method(console, 'warn', text => warnings.push(text));
+  for (const logChunk of ['one', 'two']) await post('jobs/' + jobId + '/progress', { logChunk });
+  await post('jobs/' + jobId + '/complete', { status: 'failed', error: 'original failure', logTail: 'tail' });
+  const job = daemon.getState().recentJobs.find(item => item.id === jobId);
+  assert.equal(job.error, 'original failure');
+  assert.equal(job.incompleteHubLog, true);
+  assert.equal(warnings.length, 1);
+});
+
+test('incomplete job logs and artifacts do not change verification results', async t => {
+  const repo = makeTempDir(t), home = makeTempDir(t);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo }).toString().trim();
+  git('init', '-q', '-b', 'dev');
+  mkdirSync(join(repo, 'node_modules/.bin'), { recursive: true });
+  writeFileSync(join(repo, 'node_modules/.bin/esbuild'), '');
+  writeFileSync(join(repo, 'package-lock.json'), '{}');
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { 'build:official': 'node build.mjs' } }));
+  writeFileSync(join(repo, 'build.mjs'), `
+    import { mkdirSync, writeFileSync } from 'node:fs';
+    mkdirSync('dist/validation/failures', { recursive: true });
+    writeFileSync('dist/validation/failures/view.png', 'shot');
+    writeFileSync('dist/validation/summary.json', '{"results":[]}');
+    console.log('build output');
+  `);
+  git('add', '-Af');
+  git('commit', '-qm', 'one');
+  const job = { sha: git('rev-parse', 'HEAD'), kind: 'preview', slug: 'demo' };
+  const { createHash } = await import('node:crypto');
+  writeFileSync(join(home, 'worktree-deps.json'), JSON.stringify({ rootLock: createHash('sha256').update('{}').digest('hex') }));
+  const run = createDefaultRunner({ repoPath: repo, home, evidenceStore: makeTempDir(t) });
+  const warnings = [];
+  t.mock.method(console, 'warn', text => warnings.push(text));
+  mkdirSync(join(home, 'logs/broken.log'), { recursive: true });
+  mkdirSync(join(home, 'artifacts/broken'), { recursive: true });
+  writeFileSync(join(home, 'artifacts/broken/failures'), 'blocked');
+  const chunks = [];
+  const broken = await run({ ...job, id: 'broken' }, { onLogChunk: text => chunks.push(text) });
+  assert.equal(broken.status, 'passed', broken.error);
+  assert.match(chunks.join(''), /build output/);
+  assert.deepEqual(broken.progress.incompleteEvidence, ['job log', 'failure screenshots and files']);
+  assert.equal(warnings.length, 2);
+  assert.ok(broken.artifacts.files.includes('summary.json'));
+
+  const live = await run({ ...job, id: 'live' }, { onLogChunk() { throw Error('disconnected'); } });
+  assert.equal(live.status, 'passed');
+  assert.equal(live.progress.incompleteEvidence, undefined);
+  assert.match(readFileSync(join(home, 'logs/live.log'), 'utf8'), /build output/);
+  assert.deepEqual(live.artifacts.screenshots, ['failures/view.png']);
+});
+
 test('failure logs are kept with the job, outside the worktree that the next job clears', t => {
   const worktree = makeTempDir(t), artifacts = makeTempDir(t), outside = makeTempDir(t);
   const run = join(worktree, '.verification-runs/run/browser'), validation = join(worktree, 'dist/validation');
@@ -1151,6 +1224,11 @@ test('failure logs are kept with the job, outside the worktree that the next job
   const seen = new Set();
   assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 2);
   assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 0, 'each failure is reported once');
+  const blocked = join(artifacts, 'blocked'), warnings = [], retry = new Set();
+  writeFileSync(blocked, 'not a directory');
+  keepFailureLogs(worktree, blocked, { seen: retry, warn: part => warnings.push(part) });
+  assert.deepEqual(warnings, ['failed check logs', 'failed check logs']);
+  assert.equal(keepFailureLogs(worktree, artifacts, { seen: retry }).length, 2, 'failed copies remain retryable');
   rmSync(worktree, { recursive: true });
   assert.match(readFileSync(join(artifacts, 'logs/firefox-bad.mjs-1-of-2-.log'), 'utf8'), /^line 0\n/);
   assert.equal(readFileSync(join(artifacts, 'logs/classroom-tug-class.mjs-turns.log'), 'utf8'), 'class failure');

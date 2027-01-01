@@ -385,17 +385,22 @@
 
     function drawRun(run) {
       const jobs = run.parts, log = jobs.find(job => state.showLog.has(job.id)), prompt = run.bad && state.prompts.get(run.bad.id);
+      const missing = new Set(jobs.flatMap(job => [
+        ...(job.incompleteHubLog ? ['hub log'] : []),
+        ...(Array.isArray(job.progress?.incompleteEvidence) ? job.progress.incompleteEvidence : []),
+      ]));
       const shots = jobs.flatMap(job => (job.artifacts?.screenshots || []).map(rel => [rel, `/api/jobs/${encodeURIComponent(job.id)}/artifacts/${rel.split('/').map(encodeURIComponent).join('/')}`]));
       const where = [...new Set(jobs.map(job => job.workerName).filter(Boolean))].join(' and ');
       const facts = [
         run.total && !run.live ? `${run.passed} of ${run.total} passed${run.reused ? `, ${run.reused} of them unchanged since an earlier pass` : ''}.` : '',
         run.live && run.started ? `Going for <span data-since="${run.started}">${took(Date.now() - run.started)}</span>${where ? ` on ${esc(where)}` : ''}.` : run.ended && run.started ? `Took ${took(lengthOf(run))}${where ? ` on ${esc(where)}` : ''}.` : '',
       ].filter(Boolean).join(' ');
-      const trouble = run.status === 'failed' && !run.failures.length ? `<p>${esc(run.bad?.error?.split('\n')[0] || 'It stopped before its checks.')} The log has the rest.</p>` : '';
+      const trouble = run.status === 'failed' && !run.failures.length ? `<p>${esc(run.bad?.error?.split('\n')[0] || 'It stopped before its checks.')}${missing.size ? '' : ' The log has the rest.'}</p>` : '';
       return `<div class="open" id="open-${esc(run.id)}">
         <h4>${esc(run.name)} <span class="${tone(run)}">${esc(says(run))}</span></h4>
         <p class="note"><code>${esc(short(run.sha))}</code>, ${agoTag(run.ended || run.queued)}</p>
         ${facts ? `<p>${facts}</p>` : ''}${trouble}
+        ${missing.size ? `<p role="status"><strong>Incomplete evidence</strong> · ${[...missing].map(esc).join(', ')}</p>` : ''}
         ${run.failures.length ? `<ul class="checks">${run.failures.map(name => `<li>${sayCheck(name)}</li>`).join('')}</ul>` : ''}
         ${run.unsteady.length ? `<p>Unsteady, passed on the second try: ${run.unsteady.map(sayCheck).join(', ')}.</p>` : ''}
         <div class="acts">${fixActs(run)}
