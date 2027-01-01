@@ -1,3 +1,4 @@
+import { savesPictures } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { hostBuild } from './test-host.mjs';
@@ -11,6 +12,7 @@ const engine = process.env.TUNO_BROWSER || 'chromium', out = process.env.BOARD_C
 await mkdir(out, { recursive: true });
 const host = await hostBuild(), browser = await { chromium, firefox }[engine].launch();
 const only = process.argv.slice(2);
+const pictures = savesPictures() || Boolean(process.env.BOARD_CAPTURE);
 const QUIET = 0.002, LOUD = 0.025, SHOUT = 0.45;
 
 async function scenario(id, options, run) {
@@ -42,7 +44,7 @@ async function scenario(id, options, run) {
     here: () => panel.locator('.noise-buddy:not([data-leaving])').count(),
     words: () => panel.locator('.noise-words').textContent(),
     level: async () => Number(await panel.locator('.noise-level').textContent()),
-    shot: (name) => page.screenshot({ path: `${out}/${id}-${name}.png` }),
+    shot: async (name, scene = id) => { if (pictures) await page.screenshot({ path: `${out}/${scene}-${name}.png` }); },
     // A real pause lets the analyser hear the new level before the page's clock runs on.
     async room(rms) { await page.evaluate((v) => window.room(v), rms); await page.waitForTimeout(220); },
     async pass(ms) { for (let t = 0; t < ms; t += 200) await page.clock.fastForward(Math.min(200, ms - t)); },
@@ -167,22 +169,43 @@ await scenario('reduced', { reducedMotion: 'reduce' }, async (page, { wait, pass
 await scenario('classic', { theme: 'classic' }, async (page, { wait, pass, start, here, shot }) => {
   await wait(15); await start(); await pass(82000);
   assert.equal(await here(), 6);
-  await page.waitForTimeout(1200); await shot('six');
+  if (pictures) { await page.waitForTimeout(1200); await shot('six'); }
 });
 
-for (const { id, viewport } of primaryViewports) await scenario('fit-' + id, { viewport }, async (page, { panel, wait, pass, start, shot }) => {
-  await wait(15); await start(); await pass(82000); await page.waitForTimeout(1200);
-  for (const size of ['panel', 'enlarged']) {
-    if (size === 'enlarged') { await panel.hover({ position: { x: 100, y: 60 } }); await panel.getByRole('button', { name: 'Enlarge', exact: true }).click(); await page.waitForTimeout(300); await pass(200); }
-    const over = await panel.evaluate((node) => {
-      const body = node.querySelector('.widget-body'), frame = node.getBoundingClientRect();
-      return { clip: body.scrollHeight - body.clientHeight, out: [...node.querySelectorAll('.noise-telling,.noise-meter,.b-row button:not([hidden])')].filter((n) => { const r = n.getBoundingClientRect(); return n.checkVisibility() && (r.left < frame.left - 1 || r.right > frame.right + 1 || r.bottom > frame.bottom + 1); }).length, stage: node.querySelector('.noise-stage').clientHeight };
-    });
-    assert(over.clip <= 1 && !over.out, `${id} ${size} fits ` + JSON.stringify(over));
-    assert(over.stage >= 60, `${id} ${size} leaves room for the buddies ` + JSON.stringify(over));
-    await shot(size);
-  }
-});
+// Growing six visitors needs 410 meter ticks. Keep one live microphone
+// for each board layout and measure the whole group before and after Enlarge.
+for (const touch of [false, true]) {
+  const group = primaryViewports.filter(p => p.hasTouch === touch && (!only.length || only.includes('fit-' + p.id)));
+  if (!group.length) continue;
+  const first = group[0];
+  await scenario('fit-' + first.id, { viewport: first.viewport }, async (page, { panel, wait, pass, start, shot, here }) => {
+    await wait(15); await start(); await pass(82000); await page.waitForTimeout(1200);
+    for (const { id, viewport } of group) {
+      if (id !== first.id) await page.setViewportSize(viewport);
+      for (const size of ['panel', 'enlarged']) {
+        if (size === 'enlarged') {
+          await panel.hover({ position: { x: 100, y: 60 } });
+          await panel.getByRole('button', { name: 'Enlarge', exact: true }).click();
+          await page.waitForTimeout(300);
+        }
+        await pass(200);
+        assert.equal(await here(), 6, id + ' keeps all six visitors');
+        const over = await panel.evaluate((node) => {
+          const body = node.querySelector('.widget-body'), frame = node.getBoundingClientRect();
+          return { clip: body.scrollHeight - body.clientHeight, out: [...node.querySelectorAll('.noise-telling,.noise-meter,.b-row button:not([hidden])')].filter((n) => { const r = n.getBoundingClientRect(); return n.checkVisibility() && (r.left < frame.left - 1 || r.right > frame.right + 1 || r.bottom > frame.bottom + 1); }).length, stage: node.querySelector('.noise-stage').clientHeight };
+        });
+        assert(over.clip <= 1 && !over.out, `${id} ${size} fits ` + JSON.stringify(over));
+        assert(over.stage >= 60, `${id} ${size} leaves room for the buddies ` + JSON.stringify(over));
+        await shot(size, 'fit-' + id);
+      }
+      if (id !== group.at(-1).id) {
+        await panel.hover({ position: { x: 100, y: 60 } });
+        await panel.getByRole('button', { name: 'Restore size', exact: true }).click();
+        await page.waitForTimeout(300);
+      }
+    }
+  });
+}
 
 await scenario('bare', {}, async (page, { panel, wait, pass, start, shot }) => {
   const paint = () => panel.evaluate((n) => getComputedStyle(n).backgroundColor);
@@ -199,7 +222,7 @@ await scenario('bare', {}, async (page, { panel, wait, pass, start, shot }) => {
   assert.equal(await paint(), 'rgba(0, 0, 0, 0)');
   await shot('controls');
   await page.mouse.move(1300, 400); await page.evaluate(() => document.activeElement.blur());
-  await page.waitForTimeout(1200); await shot('yard');
+  if (pictures) { await page.waitForTimeout(1200); await shot('yard'); }
   await page.evaluate(() => { document.documentElement.dataset.theme = 'under'; }); await page.waitForTimeout(300); await shot('under');
   await pass(2000); await page.reload(); await panel.waitFor();
   assert.equal(await paint(), 'rgba(0, 0, 0, 0)', 'the choice is saved');
@@ -210,7 +233,7 @@ for (const { id, viewport } of primaryViewports) await scenario('advisory-' + id
   await press('Board menu'); await press('New board'); await press('Advisory'); await press('Create board');
   await panel.waitFor(); await page.locator('[data-kind=timer] .clock-now').waitFor();
   assert.equal(await page.locator('.widget').count(), 3);
-  await page.waitForTimeout(400); await shot('board');
+  if (pictures) { await page.waitForTimeout(400); await shot('board'); }
 });
 
 // Real time, for the eye: tiptoeing in, holding still at a noise, a super toast and leaving.

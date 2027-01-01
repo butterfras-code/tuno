@@ -34,6 +34,21 @@ const sample = async (page, cents, words, number = Math.abs(Math.round(cents))) 
       && document.querySelector('.pitch-unit').textContent.includes(words), [number, words ?? '']);
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 };
+// The live drag check exercises single steps. Use the same keyboard shortcuts
+// as a player moving across the scale to set up each wording and geometry case.
+async function aim(page, target) {
+  await page.locator('.tuner-target').focus();
+  if (target === 40) await page.keyboard.press('End');
+  else {
+    let delta = target;
+    while (Math.abs(delta) >= 5) {
+      await page.keyboard.press(delta > 0 ? 'PageUp' : 'PageDown');
+      delta -= Math.sign(delta) * 5;
+    }
+    for (let i = 0; i < Math.abs(delta); i++) await page.keyboard.press(delta > 0 ? 'ArrowUp' : 'ArrowDown');
+  }
+  assert.equal(await page.locator('.tuner-target').getAttribute('aria-valuenow'), String(target));
+}
 async function atEverySize({ id, viewport, hasTouch }) {
   const page = await browser.newPage({ viewport, hasTouch, reducedMotion: 'reduce' }), errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -48,8 +63,7 @@ async function atEverySize({ id, viewport, hasTouch }) {
     for (const { label, enterCents, leaveCents } of TUNER_ACCURACIES) {
       await choose(page, label);
       for (const target of label === 'INT' ? [0, -14] : [0]) {
-        await page.locator('.tuner-target').focus();
-        for (let i = 0; i < -target; i++) await page.keyboard.press('ArrowDown');
+        await aim(page, target);
         const name = `${id} ${view} ${label} target ${target}`;
         for (const [off, inside] of [[enterCents - .6, true], [-(enterCents - .6), true], [enterCents + 1, false]]) {
           // Words measure from a moved target.
@@ -179,12 +193,11 @@ async function live({ id, viewport, hasTouch }, view) {
 }
 
 /** In both views every place that puts the pitch into words agrees with the house. */
-async function wording({ id, viewport, hasTouch }, view) {
+async function wording({ id, viewport, hasTouch }) {
   const page = await browser.newPage({ viewport, hasTouch });
   await page.goto(host.url);
   await page.locator('.tuner-stage[data-layout]').waitFor();
   await page.evaluate(() => document.fonts.ready);
-  await showView(page, view);
   await page.evaluate(() => { document.querySelector('#pitch-form').closest('details').open = true; });
   const read = cents => page.evaluate(async cents => {
     const form = document.querySelector('#pitch-form');
@@ -202,23 +215,24 @@ async function wording({ id, viewport, hasTouch }, view) {
     '-15': [[0, '15 cents above target', 'A little lower.'], [-15, 'On target', 'Right there.'], [-16, '1 cent below target', 'Right there.'], [-40, '25 cents below target', 'A little higher.']],
     40: [[-5, '45 cents below target', 'A little higher.'], [40, 'On target', 'Right there.']],
   };
-  for (const [target, readings] of Object.entries(rows)) {
-    const reset = page.getByRole('button', { name: /^Reset the target/ });
-    if (await reset.isVisible()) await reset.click();
-    await page.locator('.tuner-target').focus();
-    for (let i = 0; i < Math.abs(target); i++) await page.keyboard.press(target > 0 ? 'ArrowUp' : 'ArrowDown');
-    await page.waitForFunction(value => document.querySelector('.tuner-target').getAttribute('aria-valuenow') === value, String(+target));
-    for (const [cents, words, hint] of readings) {
-      const said = await read(cents), name = `${id} ${view}: house ${target}, note ${cents}`;
-      assert.equal(said.big, words, name); assert.equal(said.hint, hint, `${name} hint`);
-      assert.equal(said.strip, words === 'On target' ? 'A4 On target' : `A4 · ${words.replace(/ cents?/, '¢')}`, `${name} strip`);
-      assert.ok(said.spoken.endsWith(words), `${name} spoken: ${said.spoken}`);
-      assert.ok(said.fits && said.clear, `${name}: the words fit ${JSON.stringify(said)}`);
+  for (const view of ['Dial', 'Trail']) {
+    await showView(page, view);
+    for (const [target, readings] of Object.entries(rows)) {
+      const reset = page.getByRole('button', { name: /^Reset the target/ });
+      if (await reset.isVisible()) await reset.click();
+      await aim(page, Number(target));
+      for (const [cents, words, hint] of readings) {
+        const said = await read(cents), name = `${id} ${view}: house ${target}, note ${cents}`;
+        assert.equal(said.big, words, name); assert.equal(said.hint, hint, `${name} hint`);
+        assert.equal(said.strip, words === 'On target' ? 'A4 On target' : `A4 · ${words.replace(/ cents?/, '¢')}`, `${name} strip`);
+        assert.ok(said.spoken.endsWith(words), `${name} spoken: ${said.spoken}`);
+        assert.ok(said.fits && said.clear, `${name}: the words fit ${JSON.stringify(said)}`);
+      }
     }
-  }
-  await page.getByRole('button', { name: /^Reset the target/ }).click();
-  for (const [cents, big, strip] of [[0, '0 cents · in tune', 'A4 · 0.0¢'], [30, '30 cents sharp', 'A4 · +30.0¢'], [-30, '30 cents flat', 'A4 · −30.0¢']]) {
-    const said = await read(cents); assert.equal(said.big, big); assert.equal(said.strip, strip);
+    await page.getByRole('button', { name: /^Reset the target/ }).click();
+    for (const [cents, big, strip] of [[0, '0 cents · in tune', 'A4 · 0.0¢'], [30, '30 cents sharp', 'A4 · +30.0¢'], [-30, '30 cents flat', 'A4 · −30.0¢']]) {
+      const said = await read(cents); assert.equal(said.big, big); assert.equal(said.strip, strip);
+    }
   }
   await page.close();
 }
@@ -398,8 +412,8 @@ try {
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   // Firefox delivers one page's mouse to the others open beside it, so these take turns.
   for (const id of ['chromebook', 'phone']) for (const view of ['Dial', 'Trail']) await live(profiles.find(profile => profile.id === id), view);
-  const rest = profiles.flatMap(profile => ['Dial', 'Trail'].map(view => [profile, view]));
-  await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(...rest.shift()); }));
+  const rest = [...profiles];
+  await Promise.all(Array.from({ length: 4 }, async () => { while (rest.length) await wording(rest.shift()); }));
   console.log('Words measured from the house passed');
   await remembers();
   for (const [id, view, motion] of [['chromebook', 'Trail', 'no-preference'], ['phone', 'Trail', 'reduce'], ['phone', 'Dial', 'no-preference']]) await hidden(id, view, motion);

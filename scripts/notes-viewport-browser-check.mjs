@@ -65,7 +65,19 @@ try {
   const sizes = new Map([...viewportProfiles.map(({ viewport }) => [viewport.width, viewport.height]),
     [3840,2160],[2560,1440],[1920,1080],[1184,1104],[1366,768],[1024,768],[960,600],[390,844],[844,390]]
     .map(size => [size.join('x'), size]));
-  for (const [width,height] of sizes.values()) {
+  // Start a new game at each primary size and at the two phone extremes.
+  // Keep playing the same round through the other sizes, so every layout
+  // must still accept an answer on each panel and support pause and resume.
+  const groups = new Map(['1920x1080','1366x650','390x844','400x650','320x568','844x390']
+    .map(key => [key, [sizes.get(key)]]));
+  for (const [key, size] of sizes) {
+    if (groups.has(key)) continue;
+    const [w,h] = size;
+    const start = w >= 1920 ? '1920x1080' : w > h ? '1366x650' : w >= 400 ? '400x650' : '390x844';
+    groups.get(start).push(size);
+  }
+  for (const group of groups.values()) {
+    const [width,height] = group[0];
     for (const mode of viewportModes) {
       if (section && section !== mode) continue;
       const page = await browser.newPage({viewport:{width,height},hasTouch:engine==='chromium'});
@@ -73,7 +85,6 @@ try {
       await page.clock.install(); await page.goto(new URL('/notes/',host.url).href);
       await page.evaluate(()=>document.fonts.ready);
       if (mode === 'Practice') {
-
         await startPractice(page);
       } else if (mode === 'Challenge') {
         await button(page,'Challenge').click();await button(page,'Start Challenge').click();
@@ -84,9 +95,20 @@ try {
         assert.equal(await button(page,'Start round').isDisabled(),false);
         await startRound(page,mode);
       }
-      const label=`${engine} ${width}×${height} ${mode}`;
-      // Practice is already playing. The other modes have a separate ready screen.
-      if (mode !== 'Practice') await check(page,`${label} ready`);
+      const labelAt = ([w,h]) => `${engine} ${w}×${h} ${mode}`;
+      const resize = async ([width,height]) => {
+        await page.setViewportSize({width,height});
+        // Let the resize observer schedule its fit before advancing the page clock.
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      };
+      if (mode !== 'Practice') {
+        await check(page, labelAt(group[0]) + ' ready');
+        for (const size of group.slice(1)) {
+          await resize(size);
+          await check(page, labelAt(size) + ' ready');
+        }
+        if (group.length > 1) await resize(group[0]);
+      }
       if (mode==='Pass and Play') {
         const lane = page.locator('.multiplayer-panel');
         await page.clock.fastForward(65000);
@@ -100,73 +122,87 @@ try {
         await page.clock.fastForward(3000);
         await page.clock.runFor(100);
       }
-      assert.ok((await check(page,`${label} playing`)).answers>0,`${label}: answers displayed`);
-      const conflicts = await page.evaluate(() => {
-        const seen = new Set();
-        const errors = [];
-        for (const svg of document.querySelectorAll('.notes-dog > svg')) {
-          const ids = new Set();
-          for (const {id} of svg.querySelectorAll('[id]')) {
-            if (seen.has(id)) errors.push('duplicate ' + id);
-            seen.add(id);
-            ids.add(id);
-          }
-          for (const part of svg.querySelectorAll('[fill],[stroke]')) {
-            for (const attr of ['fill','stroke']) {
-              const ref = part.getAttribute(attr)?.match(/^url\(#(.+)\)$/)?.[1];
-              if (ref && !ids.has(ref)) errors.push('missing ' + ref);
+      const lanes = page.locator('.multiplayer-panel');
+      for (const [index, size] of group.entries()) {
+        const [width,height] = size, label = labelAt(size);
+        if (index) {
+          await page.clock.fastForward(1500); // Finish the preceding answer's feedback.
+          await resize(size);
+        }
+        assert.ok((await check(page,`${label} playing`)).answers>0,`${label}: answers displayed`);
+        const conflicts = await page.evaluate(() => {
+          const seen = new Set();
+          const errors = [];
+          for (const svg of document.querySelectorAll('.notes-dog > svg')) {
+            const ids = new Set();
+            for (const {id} of svg.querySelectorAll('[id]')) {
+              if (seen.has(id)) errors.push('duplicate ' + id);
+              seen.add(id);
+              ids.add(id);
+            }
+            for (const part of svg.querySelectorAll('[fill],[stroke]')) {
+              for (const attr of ['fill','stroke']) {
+                const ref = part.getAttribute(attr)?.match(/^url\(#(.+)\)$/)?.[1];
+                if (ref && !ids.has(ref)) errors.push('missing ' + ref);
+              }
             }
           }
+          return errors;
+        });
+        assert.deepEqual(conflicts, [], label + ': local character paint servers');
+        if(width===1920 || width===390) await reviewScreenshot(page, {path:`dist/validation/viewport-${engine}-${width}-${mode.replaceAll(' ','-')}.png`});
+        // Pointer targeting must still work through any fitting transform/rotation.
+        if (mode !== 'Practice' && mode !== 'Challenge') {
+          assert.equal(await lanes.count(), mode === 'Pass and Play' ? 1 : 2, label);
+          for (const lane of await lanes.all()) {
+            await lane.locator('.answer-natural').first().click();
+            assert.match(await lane.locator('.muted').first().textContent(), new RegExp(`\\b${index+1} attempts`), label);
+          }
+        } else if (mode === 'Practice' && width === 844 && height === 390) {
+          // A 100% score can wrap in Firefox. Exercise it on every run, regardless of the prompt.
+          const transform = await page.locator('.practice-play .staff .notehead').first().getAttribute('transform');
+          const y = Number(/translate\([^ ]+ ([^)]+)\)/.exec(transform)[1]);
+          const letter = 'EFGABCDEF'[(140 - y) / 10]; // E4 through F5 on the default treble staff
+          await page.locator('.answer-natural:visible').filter({hasText:new RegExp('^'+letter+'$')}).first().click();
+          assert.match(await page.locator('#practice-counts').textContent(), /1 correct \/ 1 attempts · Accuracy 100%/);
+        } else {await page.locator('.answer-natural:visible').first().click();}
+        await check(page,`${label} feedback`);
+        if (mode === 'Practice' && width === 844 && height === 390) {
+          // Below 760px the phone companion rule must not pull the buddy over the input tabs.
+          await page.setViewportSize({width:740,height:360});
+          await check(page,'740×360 Practice feedback');
+          const buddy = await page.locator('.practice-companion .change-buddy').boundingBox();
+          const input = await page.locator('.practice-play .note-entry').boundingBox();
+          assert.ok(buddy.x + buddy.width <= input.x,'Buddy stays in the staff column');
+          await page.setViewportSize({width,height});
+          await check(page,`${label} restored`);
         }
-        return errors;
-      });
-      assert.deepEqual(conflicts, [], label + ': local character paint servers');
-      if(width===1920 || width===390) await reviewScreenshot(page, {path:`dist/validation/viewport-${engine}-${width}-${mode.replaceAll(' ','-')}.png`});
-      // Pointer targeting must still work through any fitting transform/rotation.
-      const lanes=page.locator('.multiplayer-panel');
-      if(await lanes.count()) {
-        for(const lane of await lanes.all()) {await lane.locator('.answer-natural').first().click();assert.match(await lane.locator('.muted').first().textContent(),/1 attempts/);}
-      } else if (mode === 'Practice' && width === 844 && height === 390) {
-        // A 100% score can wrap in Firefox. Exercise it on every run, regardless of the prompt.
-        const transform = await page.locator('.practice-play .staff .notehead').first().getAttribute('transform');
-        const y = Number(/translate\([^ ]+ ([^)]+)\)/.exec(transform)[1]);
-        const letter = 'EFGABCDEF'[(140 - y) / 10]; // E4 through F5 on the default treble staff
-        await page.locator('.answer-natural:visible').filter({hasText:new RegExp('^'+letter+'$')}).first().click();
-        assert.match(await page.locator('#practice-counts').textContent(), /1 correct \/ 1 attempts · Accuracy 100%/);
-      } else {await page.locator('.answer-natural:visible').first().click();}
-      await check(page,`${label} feedback`);
-      if (mode === 'Practice' && width === 844 && height === 390) {
-        // Below 760px the phone companion rule must not pull the buddy over the input tabs.
-        await page.setViewportSize({width:740,height:360});
-        await check(page,'740×360 Practice feedback');
-        const buddy = await page.locator('.practice-companion .change-buddy').boundingBox();
-        const input = await page.locator('.practice-play .note-entry').boundingBox();
-        assert.ok(buddy.x + buddy.width <= input.x,'Buddy stays in the staff column');
-        await page.setViewportSize({width,height});
-        await check(page,`${label} restored`);
-      }
-      await button(page,'Pause').click();await check(page,`${label} paused`);
-      await button(page,'Resume').click();await check(page,`${label} resumed`);
-      if (width===1920 && await button(page,'Enter fullscreen').isVisible()) {
-        const home=await button(page,'Enter fullscreen').boundingBox();
-        await button(page,'Enter fullscreen').click();
-        await page.waitForFunction(()=>Boolean(document.fullscreenElement));
-        await check(page,`${label} fullscreen`);
-        // Firefox clears fullscreenElement before it sends fullscreenchange, which is when the page
-        // pauses an active round. It then lays the controls out again for the restored window.
-        await page.evaluate(()=>{window.leftFullscreen=new Promise(done=>document.addEventListener('fullscreenchange',()=>{
-          if(!document.fullscreenElement) done();
-        }));});
-        await button(page,'Exit fullscreen').click();
-        await page.evaluate(()=>window.leftFullscreen);
-        const enter=await button(page,'Enter fullscreen').elementHandle();
-        await page.waitForFunction(([node,x])=>Math.abs(node.getBoundingClientRect().x-x)<1,[enter,home.x]);
-        if (await button(page,'Resume').isVisible()) await button(page,'Resume').click();
-        await check(page,`${label} exited fullscreen`);
+        await button(page,'Pause').click();await check(page,`${label} paused`);
+        await button(page,'Resume').click();await check(page,`${label} resumed`);
+        if (width===1920 && await button(page,'Enter fullscreen').isVisible()) {
+          const home=await button(page,'Enter fullscreen').boundingBox();
+          await button(page,'Enter fullscreen').click();
+          await page.waitForFunction(()=>Boolean(document.fullscreenElement));
+          await check(page,`${label} fullscreen`);
+          // Firefox clears fullscreenElement before it sends fullscreenchange, which is when the page
+          // pauses an active round. It then lays the controls out again for the restored window.
+          await page.evaluate(()=>{window.leftFullscreen=new Promise(done=>document.addEventListener('fullscreenchange',()=>{
+            if(!document.fullscreenElement) done();
+          }));});
+          await button(page,'Exit fullscreen').click();
+          await page.evaluate(()=>window.leftFullscreen);
+          const enter=await button(page,'Enter fullscreen').elementHandle();
+          await page.waitForFunction(([node,x])=>Math.abs(node.getBoundingClientRect().x-x)<1,[enter,home.x]);
+          if (await button(page,'Resume').isVisible()) await button(page,'Resume').click();
+          await check(page,`${label} exited fullscreen`);
+        }
+        console.log(`${label}: fits`);
       }
       // Same destination at every size. Cover shrinking from a large display,
       // growing from a narrow phone and turning a landscape phone.
       if (mode==='Side by Side' && ['1920x1080','320x568','844x390'].includes(`${width}x${height}`)) {
+        if (group.length > 1) await resize(group[0]);
+        const label = labelAt(group[0]);
         await page.setViewportSize({width:760,height:600});await page.clock.runFor(100);
         assert.equal(await button(page,'Pause').isVisible(),true,'Resize must not pause or disable Side by Side');
         assert.equal(await page.locator('.multiplayer-fit-warning').isVisible(),true);
@@ -178,7 +214,6 @@ try {
         assert.equal(await lanes.count(),1);await check(page,`${label} switched to turns`);
       }
       assert.deepEqual(errors,[]);await page.close();
-      console.log(`${label}: fits`);
     }
   }
   if (!section || section === 'display') await checkDisplay();

@@ -87,6 +87,8 @@ try {
   for (const page of [desktop, phone]) {
     const sizes = profiles.filter(profile => profile.hasTouch === (page === phone));
     for (const route of Object.keys(routes)) {
+      // Alternate the starting size so both ends get fresh page loads.
+      if (page.viewportSize().width === sizes.at(-1).viewport.width) sizes.reverse();
       await page.setViewportSize(sizes[0].viewport);
       await visit(page, route, 'sunny');
       for (const profile of sizes) {
