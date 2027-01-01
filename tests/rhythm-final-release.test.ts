@@ -52,22 +52,25 @@ function play(exercise: Music, delay: number, options: Options = {}) {
 const tick = 21;
 
 test('a last note held to its end scores 100 whatever delay is corrected, and with every saved offset', () => {
-  let aligned = 0;
   for (const exercise of [four, five, compoundFour, compoundFive, six, compoundLong, long]) for (const bpm of exercise.score.measures.length > 2 ? [80] : [40, 80, 120]) for (const delay of [0, .29, .3, .35]) {
     for (const [name, offset] of [['none', undefined], ['matching', delay], ['too small', delay - .2], ['too large', delay + .05]] as const) {
       if (offset !== undefined && (offset < 0 || offset > .4)) continue;
       const context = `${exercise.id} ${bpm} BPM ${delay * 1000} ms ${name}`;
       const known = offset === undefined ? undefined : saved(offset);
       const result = play(exercise, delay, { bpm, offset: known });
-      // Quick even notes this late can also be the next note played early. Those stay as they were.
-      if (Math.abs((result.record.timingOffset?.seconds ?? 0) - delay) > .15) continue;
-      aligned++;
+      // In these short compound exercises a late attack could belong to the next pulse.
+      // Decide from the fixture, never from the correction the scorer chose.
+      const compound = exercise === compoundFour || exercise === compoundFive;
+      if (compound && !known && (bpm === 120 && delay >= .29 || bpm === 80 && delay === .35)) {
+        assert.equal(result.record.timingOffset, undefined, context);
+        assert.ok(result.rhythm === null || result.rhythm < 100, context);
+        continue;
+      }
       assert.equal(result.rhythm, 100, context);
       assert.equal(result.hold, 100, context);
       if (name === 'none') assert.equal(play(exercise, delay, { bpm, style: 'tap' }).rhythm, 100, context);
     }
   }
-  assert.ok(aligned > 170, `most takes line up: ${aligned}`);
 });
 test('the reported take: five notes, no saved offset, 350 ms late', () => {
   const late = play(five, .35), known = play(five, .35, { offset: saved(.35) });

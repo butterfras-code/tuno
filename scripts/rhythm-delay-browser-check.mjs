@@ -2,6 +2,8 @@
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
+import { workers } from './journeys/workers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
 import { primaryViewports } from './viewport-profiles.mjs';
@@ -9,16 +11,16 @@ import { defaultPreferences } from '../src/apps/rhythm-walk/activity.ts';
 
 const engine = process.env.TUNO_BROWSER || 'chromium';
 const host = await hostBuild();
-const browser = await ({ chromium, firefox })[engine].launch(engine === 'chromium'
+const launch = () => ({ chromium, firefox })[engine].launch(engine === 'chromium'
   ? { args: ['--autoplay-policy=no-user-gesture-required'] } : { firefoxUserPrefs: { 'media.autoplay.default': 0 } });
 const output = `dist/validation/rhythm-delay-${engine}`;
 await mkdir(output, { recursive: true });
-const errors = [], takes = [];
+const errors = [], takes = [], lastTake = new WeakMap();
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
 const saved = page => page.evaluate(() => JSON.parse(sessionStorage.getItem('tuno.rhythm-walk.timing.v1')));
 const summary = page => page.locator('.result-summary').textContent();
 
-async function open({ viewport = { width: 390, height: 844 }, stall = 0, steady = false, preferences = {}, fixture = 'quarters' } = {}) {
+async function open(browser, { viewport = { width: 390, height: 844 }, stall = 0, steady = false, preferences = {}, fixture = 'quarters' } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: true });
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
@@ -92,47 +94,43 @@ async function play(page, delay, { hold = false, start = true, bpm = 180, at = [
   }, { delay, hold, at, bpm, ends, late });
   await page.locator('.feedback-snapshot:visible').waitFor();
   const offset = await saved(page);
-  takes.push({ delay, hold, offset: offset?.seconds, summary: await summary(page) });
+  const take = { delay, hold, offset: offset?.seconds, summary: await summary(page) };
+  takes.push(take);
+  lastTake.set(page, take);
   return offset;
 }
-const scored = async page => assert.match(await summary(page), /You (kept|matched)/, JSON.stringify(takes.at(-1)));
+async function scored(page, { exact = false } = {}) {
+  const take = lastTake.get(page);
+  assert.match(take.summary, /You (kept|matched)/, JSON.stringify(take));
+  // A tempo compliment alone can hide an ungraded rhythm. The five-note
+  // fixture also supplies exact touch timestamps, even at the release cutoff.
+  take.grade = await page.locator('.feedback-snapshot:visible .rhythm-grade').innerText();
+  if (exact) assert.equal(take.grade, 'Rhythm accuracy 100%', JSON.stringify(take));
+  else assert.match(take.grade, /^Rhythm accuracy (?:9\d|100)%$/, JSON.stringify(take));
+}
 
 const scenarios = {
-  'count, tap, invitation, hold and retries while the delay moves': async () => {
+  'count, tap, invitation, hold and retries while the delay moves': async browser => {
     // At 120 BPM a 180 ms change is under half a beat. At 180 it could also be playing off the beat.
-    const page = await open({ preferences: { bpm: 120 } });
+    const page = await open(browser, { preferences: { bpm: 120 } });
     await btn(page, 'Counts').click();
     for (const [i, key] of ['1', '2', '3', '4', '1', '2', '3', '4'].entries()) { await page.locator('.count-slot').nth(i).focus(); await page.keyboard.press(key); }
     await page.locator('.count-check').click();
     await btn(page, 'Now tap it!').tap();
-    await play(page, .02, { bpm: 120 }); await scored(page);
+    const corrected = async (delay, options = {}) => {
+      const offset = await play(page, delay, { bpm: 120, ...options });
+      await scored(page);
+      assert.ok(offset && Math.abs(offset.seconds - delay) < .05, JSON.stringify(lastTake.get(page)));
+    };
+    await corrected(.02);
     await btn(page, 'Try Tap + Hold').tap();
-    for (const [i, delay] of [.2, .02, .2].entries()) { await play(page, delay, { hold: true, bpm: 120, start: i === 0 }); await scored(page); }
+    for (const [i, delay] of [.2, .02, .2].entries()) await corrected(delay, { hold: true, start: i === 0 });
   },
-  'a wrong saved offset is measured again and replaced': async () => {
-    const page = await open({ preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
-    await page.evaluate(() => sessionStorage.setItem('tuno.rhythm-walk.timing.v1', JSON.stringify({ version: 1, seconds: .32, input: 'pointer', method: 'estimated', samples: 8, spread: .02 })));
-    await page.reload();
-    const offset = await play(page, .1, { hold: true, bpm: 100 });
-    await scored(page);
-    assert(Math.abs(offset.seconds - .1) < .05, JSON.stringify(offset));
-    await btn(page, 'Perform').tap();
-    await page.locator('.timing-evidence > summary').tap();
-    assert.match(await page.locator('.timing-evidence').textContent(), /this take was measured and the new offset saved/);
-  },
-  'an audio stall in the count-in does not become a delay': async () => {
-    const page = await open({ stall: .2, preferences: { mode: 'tap', bpm: 100 } });
-    const offset = await play(page, .06, { bpm: 100 });
-    await scored(page);
-    assert(offset && Math.abs(offset.seconds - .06) < .08, 'saved ' + JSON.stringify(offset));
-    await play(page, .06, { hold: true, bpm: 100, start: false });
-    await scored(page);
-  },
-  'a last note held to its end keeps its release when the sound is late': async () => {
+  'a last note held to its end keeps its release when the sound is late': async browser => {
     // Five sounds, too few to have been measured before. The last quarter ends 320 ms after the written end.
     // That has to be past the usual 300 ms and under the 350 ms a short take may correct, so the clock runs evenly here.
     const five = { bpm: 100, hold: true, delay: .32, at: [0, 2, 3, 5, 7], ends: [1.8, 2.8, 4.8, 6.8, 8] };
-    const open100 = () => open({ steady: true, fixture: 'tie-across-bar', preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
+    const open100 = () => open(browser, { steady: true, fixture: 'tie-across-bar', preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
     const evidence = async page => {
       await btn(page, 'Perform').tap();
       await page.locator('.timing-evidence > summary').tap();
@@ -140,7 +138,7 @@ const scenarios = {
     };
     const page = await open100();
     await play(page, five.delay, five);
-    await scored(page);
+    await scored(page, { exact: true });
     const text = await evidence(page);
     assert.match(text, /this take uses its own measurement/);
     assert.doesNotMatch(text, /no release observed/);
@@ -149,44 +147,19 @@ const scenarios = {
       const page = await open100();
       await play(page, five.delay, { ...five, late: { action, after: .42 } });
       const waited = await page.evaluate(() => ({ stillPlaying: window.stillPlaying, closedAtOnce: window.closedAtOnce, closedAfter: window.closedAfter }));
-      takes.at(-1).late = { action, ...waited };
+      lastTake.get(page).late = { action, ...waited };
       assert(waited.stillPlaying, 'the pad waits for the release: ' + JSON.stringify(waited));
       // Without a release, recording closes 300 ms after the corrected ending. Scoring then takes a moment.
       assert.equal(waited.closedAtOnce, action !== 'nothing', action);
       assert(waited.closedAfter < 1, action + ' ' + JSON.stringify(waited));
-      await scored(page);
+      await scored(page, { exact: true });
       const text = await evidence(page);
       assert.match(text, /no release observed/, action);
       assert.doesNotMatch(text, /not graded/, action);
     }
   },
-  'steady displaced taps disclose the correction only in See details': async () => {
-    const page = await open({ preferences: { mode: 'tap', bpm: 100 } });
-    const offset = await play(page, .22, { bpm: 100 });
-    await scored(page);
-    assert(Math.abs(offset.seconds - .22) < .05);
-    const details = page.locator('.treat-details');
-    const note = details.locator('.timing-adjustment');
-    assert.equal(await page.locator('.performance-guide .timing-adjustment').count(), 0);
-    assert.equal(await page.locator('.timing-adjustment').count(), 1);
-    assert.equal(await note.textContent(), 'Timing adjusted to match the beat.');
-    assert.equal(await note.isVisible(), false);
-    await details.locator('summary').tap();
-    for (const { id, viewport } of primaryViewports) {
-      await page.setViewportSize(viewport);
-      await details.scrollIntoViewIfNeeded();
-      assert(await note.isVisible());
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
-      await reviewScreenshot(page, { path: `${output}/adjusted-${id}.png` });
-    }
-    await details.locator('summary').tap();
-    assert.equal(await note.isVisible(), false);
-    await btn(page, 'Perform').tap();
-    await page.locator('.timing-evidence > summary').tap();
-    assert((await page.locator('.timing-evidence').innerText()).includes(`${Math.round(offset.seconds * 1000)} ms timing offset`));
-  },
-  'an unscored take points to the timing check': async () => {
-    const page = await open({ preferences: { mode: 'tap' } });
+  'an unscored take points to the timing check': async browser => {
+    const page = await open(browser, { preferences: { mode: 'tap' } });
     const at = [0, .5, 1, 1.5, 2, 2.5, 3, 3.5];
     await play(page, 0, { at });
     assert.equal(await summary(page), 'We couldn’t line up your taps with the sound.');
@@ -224,16 +197,68 @@ const scenarios = {
     await play(page, 0, { at });
     assert.equal(await page.locator('.result-suggestion').textContent(), 'Listen to the count-in. Try again with that beat.');
   },
+  'a wrong saved offset is measured again and replaced': async browser => {
+    const page = await open(browser, { preferences: { mode: 'tap', playStyle: 'hold', bpm: 100 } });
+    await page.evaluate(() => sessionStorage.setItem('tuno.rhythm-walk.timing.v1', JSON.stringify({ version: 1, seconds: .32, input: 'pointer', method: 'estimated', samples: 8, spread: .02 })));
+    await page.reload();
+    const offset = await play(page, .1, { hold: true, bpm: 100 });
+    await scored(page);
+    assert(Math.abs(offset.seconds - .1) < .05, JSON.stringify(offset));
+    await btn(page, 'Perform').tap();
+    await page.locator('.timing-evidence > summary').tap();
+    assert.match(await page.locator('.timing-evidence').textContent(), /this take was measured and the new offset saved/);
+  },
+  'an audio stall in the count-in does not become a delay': async browser => {
+    const page = await open(browser, { stall: .2, preferences: { mode: 'tap', bpm: 100 } });
+    const offset = await play(page, .06, { bpm: 100 });
+    await scored(page);
+    assert(offset && Math.abs(offset.seconds - .06) < .08, 'saved ' + JSON.stringify(offset));
+    await play(page, .06, { hold: true, bpm: 100, start: false });
+    await scored(page);
+  },
+  'steady displaced taps disclose the correction only in See details': async browser => {
+    const page = await open(browser, { preferences: { mode: 'tap', bpm: 100 } });
+    const offset = await play(page, .22, { bpm: 100 });
+    await scored(page);
+    assert(Math.abs(offset.seconds - .22) < .05);
+    const details = page.locator('.treat-details');
+    const note = details.locator('.timing-adjustment');
+    assert.equal(await page.locator('.performance-guide .timing-adjustment').count(), 0);
+    assert.equal(await page.locator('.timing-adjustment').count(), 1);
+    assert.equal(await note.textContent(), 'Timing adjusted to match the beat.');
+    assert.equal(await note.isVisible(), false);
+    await details.locator('summary').tap();
+    for (const { id, viewport } of primaryViewports) {
+      await page.setViewportSize(viewport);
+      await details.scrollIntoViewIfNeeded();
+      assert(await note.isVisible());
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id + ' overflow');
+      await reviewScreenshot(page, { path: `${output}/adjusted-${id}.png` });
+    }
+    await details.locator('summary').tap();
+    assert.equal(await note.isVisible(), false);
+    await btn(page, 'Perform').tap();
+    await page.locator('.timing-evidence > summary').tap();
+    assert((await page.locator('.timing-evidence').innerText()).includes(`${Math.round(offset.seconds * 1000)} ms timing offset`));
+  },
 };
 let passed = false;
 try {
   const only = process.env.TUNO_SCENARIO;
-  // One at a time: these takes are played in real time.
-  for (const name of Object.keys(scenarios)) if (!only || name.startsWith(only)) await scenarios[name]();
+  // One visit per browser at a time. Sharing a browser can blur a pad mid-take.
+  // The scheduler still reserves the whole machine for the two engines together.
+  const visits = Object.entries(scenarios).filter(([name]) => !only || name.startsWith(only));
+  assert.ok(visits.length, 'Unknown delay scenario: ' + only);
+  const size = Math.max(1, Math.min(3, Math.floor(availableParallelism() / 6)));
+  await workers(visits.map(([name, visit]) => ({ name, async run(browser) {
+    try { await visit(browser); }
+    catch (error) { await captureFailure(browser, error); throw error; }
+    finally { await Promise.all(browser.contexts().map(context => context.close())); }
+  } })), launch, { size });
   assert.deepEqual(errors, []);
   passed = true;
-} catch (error) { await captureFailure(browser, error); throw error; } finally {
+} finally {
   await writeFile(`${output}/report.json`, JSON.stringify({ passed, engine, input: 'simulated touch', takes, errors }, null, 2));
-  await browser.close(); await host.close();
+  await host.close();
 }
 console.log(engine, 'changing sound delay passed');

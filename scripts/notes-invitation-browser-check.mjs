@@ -69,7 +69,10 @@ try {
     const base = { mode: 'practice', ranges: [range], pace: 'instant', intro: false, rules: defaultTimed, format: 'turns' };
     const link = await activityUrl(new URL('/notes/', host.url).href, notesAdapter, base);
     const page = await open({ url: link });
-    await button(page, 'Start Practice').click(); await playing(page); await answer(page, 20); await finish(page);
+    await button(page, 'Start Practice').click(); await playing(page); await answer(page, 20);
+    // Otherwise the lack of an invitation could just be a score below the threshold.
+    assert.match(await page.locator('#practice-counts').textContent(), /20 correct \/ 20 attempts/);
+    await finish(page);
     assert.deepEqual(await invitations(page), []);
     assert.equal(await message(page), 'Ready for more? Try a broader preset next time.');
     await page.context().close();

@@ -431,7 +431,7 @@ scenario('hand-off', async h => {
   await h.play('flute');
   assert.equal(await h.said.textContent(), 'What note is this? Tap its name.');
   await h.right(); await h.pass.waitFor(); await h.page.clock.runFor(3000); await student('a finished ticket');
-  await h.play('flute'); await h.page.clock.runFor(20100); await student('the 20 second reset');
+  await h.play('flute'); await h.page.clock.fastForward(20100); await student('the 20 second reset');
   await h.press('Exit full screen ticket'); await h.page.locator('.dock').waitFor(); await student('leaving full screen');
   // Neither does the board: a card that was never answered is gone after hiding or a reload.
   const again = async () => { await h.control('Change parts and range'); await h.press('Match the others'); await h.press('Good to go'); await title.waitFor(); };
@@ -471,10 +471,10 @@ scenario('one-part', async h => {
   await h.press('Good to go'); await h.press('Start here');
   assert.equal(await h.ticket.locator('.ticket-player').count(), 0, 'one part needs no picker');
   const first = await h.note();
-  await h.page.clock.runFor(60000);
+  await h.page.clock.fastForward(60000);
   assert.equal(await h.note(), first, 'an untouched note waits all day');
   await h.wrong();
-  await h.page.clock.runFor(20100);
+  await h.page.clock.fastForward(20100);
   assert.equal(await h.ticket.locator('.ticket-theirs').count(), 0);
   assert.notEqual(await h.note(), first, 'the next student gets another note');
 }, { clock: true });
@@ -570,7 +570,7 @@ for (const [id, size] of [['', 0], ['-smallest', [322, 340]], ['-below-wide', [6
   for (const part of Object.keys(approved)) for (const pick of [0, .999]) {
     await h.page.evaluate(pick => { window.pick = pick; }, pick);
     await h.play(part);
-    const { letter } = await h.answer();
+    const { letter, accidental } = await h.answer();
     seen.add(part + letter + (pick ? ' high' : ' low'));
     const place = () => h.ticket.locator('.answers').evaluate(n => Math.round(n.getBoundingClientRect().top));
     places.add(await place());
@@ -580,10 +580,13 @@ for (const [id, size] of [['', 0], ['-smallest', [322, 340]], ['-below-wide', [6
       places.add(await place());
       problems.push(...(await audit(h.ticket)).map(issue => `${part} ${pick ? 'high' : 'low'} ${letter}, guess ${guess}: ${issue}`));
     }
-    await h.key({ letter, accidental: (await h.answer()).accidental ? 0 : letter === 'B' || letter === 'E' ? -1 : 1 }).dispatchEvent('click');
+    await h.key({ letter, accidental: accidental ? 0 : letter === 'B' || letter === 'E' ? -1 : 1 }).dispatchEvent('click');
     assert.equal(await h.said.textContent(), 'Right letter. Now check the key signature.');
     places.add(await place());
-    await h.page.clock.runFor(20100);
+    // The turn scenario exercises the actual idle timer and its reset. Here
+    // cross that deadline once, without animating 1,250 unrelated frames.
+    await h.page.clock.fastForward(20100);
+    await h.ticket.getByText('Tap your instrument').waitFor();
   }
   assert(seen.has('horn-fF low'), 'the horn starts on its low F');
   assert.deepEqual(problems, []);

@@ -1,4 +1,4 @@
-import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
+import { captureFailure, reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 import { checkDock, checkPersonalFit, openMethods } from './notes-hand-checks.mjs';
 import { adjustHand } from './hand-stage-helpers.mjs';
 import assert from 'node:assert/strict';
@@ -389,48 +389,75 @@ async function checkInstrumentLayouts(instruments) {
     await context.close();
   }
 
-  for (const instrument of instruments) for (const profile of layoutProfiles) {
-    const context=await browser.newContext({viewport:profile.viewport,hasTouch:profile.hasTouch});
-    const screen=await context.newPage();
+  // A phone on its side starts with a different dock. The other layouts
+  // can share a round within one input type, including the live menu and keys.
+  const groups = [
+    layoutProfiles.filter(p => !p.hasTouch),
+    layoutProfiles.filter(p => p.hasTouch && p.viewport.height >= p.viewport.width),
+    layoutProfiles.filter(p => p.hasTouch && p.viewport.height < p.viewport.width),
+  ];
+  for (const instrument of instruments) for (const group of groups) {
+    const [start] = group;
+    const context = await browser.newContext({viewport:start.viewport, hasTouch:start.hasTouch});
+    const screen = await context.newPage();
+    screen.on('pageerror', e => errors.push(e.message));
+    const resize = async viewport => {
+      const current = screen.viewportSize();
+      if (viewport.width === current.width && viewport.height === current.height) return;
+      await screen.setViewportSize(viewport);
+      await screen.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    };
     await screen.goto(new URL('/notes/',host.url).href);
-    await choosePreset(screen,`${instrument}-starter`);
-    // Chromium full-page capture resets touch emulation, including maxTouchPoints.
-    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-setup-${name}.png`,fullPage:!profile.hasTouch});
+    await choosePreset(screen,`${instrument}-starter`,false,{commit:false});
+    const capture = async state => {
+      if (!savesPictures()) return;
+      for (const profile of group) {
+        await resize(profile.viewport);
+        // Chromium full-page capture resets touch emulation.
+        await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-${state}-${name}.png`,fullPage:!profile.hasTouch});
+      }
+      await resize(start.viewport);
+    };
+    await capture('setup');
     await startPractice(screen); await chooseMethod(screen,'fingering');
     if (['tuba','euphonium'].includes(instrument)) { await selectInstrument(screen,`${instrument}-4`); await screen.getByRole('dialog',{name:'Rest your hand',exact:true}).waitFor(); await acknowledgeTip(screen); }
-    console.log(`Checking ${instrument} ${profile.id}`);
-    const edge = profile.id === 'phone-landscape' ? instrument === 'horn-f' ? 'left' : 'right' : 'bottom';
-    if (strings.includes(instrument)) await checkStringPads(screen, instrument + ' ' + profile.id);
-    else {
-      await checkDock(screen,edge);
-      await checkBottomMusic(screen, `${instrument} ${profile.id} default`);
+    for (const profile of group) {
+      await resize(profile.viewport);
+      console.log(`Checking ${instrument} ${profile.id}`);
+      const edge = profile.id === 'phone-landscape' ? instrument === 'horn-f' ? 'left' : 'right' : 'bottom';
+      if (strings.includes(instrument)) await checkStringPads(screen, instrument + ' ' + profile.id);
+      else {
+        await checkDock(screen,edge);
+        await checkBottomMusic(screen, `${instrument} ${profile.id} default`);
+      }
+      if (instrument === 'horn-f' && edge === 'bottom') {
+        const [one,two,three,trigger] = await screen.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
+          const r = button.getBoundingClientRect(); return {x:r.x,y:r.y};
+        }));
+        assert.ok(three.x < two.x && two.x < one.x && trigger.x > one.x && trigger.y > one.y, `${profile.id}: horn opens as 3–2–1 with the trigger at bottom right`);
+        await reviewScreenshot(screen, {path:`dist/validation/horn-default-${profile.id}-${name}.png`});
+      }
+      const keys=instrument==='horn-f' ? ['e','w','v'] : strings.includes(instrument) ? ['f','d'] : ['j','k'];
+      for(const key of keys) await screen.keyboard.down(key);
+      if (strings.includes(instrument)) assert.equal(await screen.locator('.string-stop[aria-pressed="true"]').count(),2);
+      else assert.equal(await screen.locator('.fingering-input').getAttribute('data-code'),instrument==='horn-f' ? '00111|00000' : '00000|01100');
+      await screen.waitForTimeout(410);
+      for(const key of keys) await screen.keyboard.up(key);
+      assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-input-${name}.png`,fullPage:!profile.hasTouch});
+      await openMethods(screen);
+      await instrumentPill(screen).click();
+      const menu=await screen.getByRole('dialog',{name:'Choose instrument',exact:true}).boundingBox();
+      assert.ok(menu.x>=0 && menu.y>=0 && menu.x+menu.width<=profile.viewport.width && menu.y+menu.height<=profile.viewport.height);
+      await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-menu-${name}.png`,fullPage:!profile.hasTouch});
+      await screen.keyboard.press('Escape');
+      await screen.getByRole('dialog',{name:'Choose instrument',exact:true}).waitFor({state:'hidden'});
+      await screen.keyboard.press('Escape');
+      await screen.locator('.music-stand[data-tools]').waitFor({state:'detached'});
     }
-    if (instrument === 'horn-f' && edge === 'bottom') {
-      const [one,two,three,trigger] = await screen.locator('.fingering-valve').evaluateAll(buttons => buttons.map(button => {
-        const r = button.getBoundingClientRect(); return {x:r.x,y:r.y};
-      }));
-      assert.ok(three.x < two.x && two.x < one.x && trigger.x > one.x && trigger.y > one.y, `${profile.id}: horn opens as 3–2–1 with the trigger at bottom right`);
-      await reviewScreenshot(screen, {path:`dist/validation/horn-default-${profile.id}-${name}.png`});
-    }
-    const keys=instrument==='horn-f' ? ['e','w','v'] : strings.includes(instrument) ? ['f','d'] : ['j','k'];
-    for(const key of keys) await screen.keyboard.down(key);
-    if (strings.includes(instrument)) assert.equal(await screen.locator('.string-stop[aria-pressed="true"]').count(),2);
-    else assert.equal(await screen.locator('.fingering-input').getAttribute('data-code'),instrument==='horn-f' ? '00111|00000' : '00000|01100');
-    await screen.waitForTimeout(410);
-    for(const key of keys) await screen.keyboard.up(key);
-    assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-input-${name}.png`,fullPage:!profile.hasTouch});
-    await openMethods(screen);
-    await instrumentPill(screen).click();
-    const menu=await screen.getByRole('dialog',{name:'Choose instrument',exact:true}).boundingBox();
-    assert.ok(menu.x>=0 && menu.y>=0 && menu.x+menu.width<=profile.viewport.width && menu.y+menu.height<=profile.viewport.height);
-    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-menu-${name}.png`,fullPage:!profile.hasTouch});
-    await screen.keyboard.press('Escape');
-    await screen.getByRole('dialog',{name:'Choose instrument',exact:true}).waitFor({state:'hidden'});
-    await screen.keyboard.press('Escape');
-    await screen.locator('.music-stand[data-tools]').waitFor({state:'detached'});
+    await resize(start.viewport);
     await screen.getByRole('button',{name:'Finish',exact:true}).click();
-    await reviewScreenshot(screen, {path:`dist/validation/${instrument}-${profile.id}-results-${name}.png`,fullPage:!profile.hasTouch});
+    await capture('results');
     if (instrument === 'horn-f') {
       await notesMode(screen,'Challenge');
       await screen.getByRole('button',{name:'Start Challenge',exact:true}).click();
@@ -445,47 +472,46 @@ async function checkInstrumentLayouts(instruments) {
       await screen.getByRole('button',{name:'Resume',exact:true}).click();
       for (const position of ['right','left','bottom']) {
         await adjustHand(screen,{side:position}); await screen.clock.runFor(100);
-        assert.equal(await screen.locator('.note-entry').getAttribute('data-grip-position'),position,'The game takes the side');
-        await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-${name}.png`});
-        const scene = await screen.locator('.challenge-scene').boundingBox();
-        const pause = await screen.getByRole('button',{name:'Pause',exact:true}).boundingBox();
-        assert.ok(scene.width >= 100 && scene.height >= 80,`Challenge notation needs room: ${profile.id} ${position} ${JSON.stringify(scene)}`);
-        assert.ok(pause.y + pause.height <= profile.viewport.height + 1, `Challenge Pause offscreen: ${profile.id} ${position} ${JSON.stringify(pause)}`);
+        for (const profile of group) {
+          await resize(profile.viewport);
+          assert.equal(await screen.locator('.note-entry').getAttribute('data-grip-position'),position,profile.id + ' keeps the selected side');
+          await screen.getByRole('button',{name:'Pause',exact:true}).click({trial:true});
+          await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-${name}.png`});
+          const scene = await screen.locator('.challenge-scene').boundingBox();
+          const pause = await screen.getByRole('button',{name:'Pause',exact:true}).boundingBox();
+          assert.ok(scene.width >= 100 && scene.height >= 80,`Challenge notation needs room: ${profile.id} ${position} ${JSON.stringify(scene)}`);
+          assert.ok(pause.y + pause.height <= profile.viewport.height + 1, `Challenge Pause offscreen: ${profile.id} ${position} ${JSON.stringify(pause)}`);
+        }
+        await resize(start.viewport);
         const prompt = await screen.locator('.challenge-notation .notehead').getAttribute('transform');
         await screen.getByRole('button',{name:'Pause',exact:true}).click();
         assert.equal(await screen.locator('.challenge-cue').evaluate(cue=>cue===document.activeElement),true);
-        if (profile.id === 'classroom') await checkSizes(screen, instrument+' classroom '+position, position);
+        if (start.id === 'classroom') await checkSizes(screen, instrument+' classroom '+position, position);
         const order = () => screen.locator('.fingering-input').getAttribute('data-flipped');
         await adjustHand(screen,{side:position,reverse:true,sliders:[['Target size','ArrowLeft']]});
         assert.equal(await order(),'true','Reverse order reaches a paused Challenge');
         await adjustHand(screen,{reset:true,side:position});
         assert.equal(await order(),'false','Reset restores the default order while paused');
-        assert.equal(await screen.locator('.fingering-valve:enabled').count(),0);
-        assert.equal(await screen.getByRole('button',{name:'Open (Space)',exact:true}).isDisabled(),true);
         const resume = screen.getByRole('button',{name:'Resume',exact:true});
         const reachable = () => resume.evaluate(button=>{
           const bounds = button.getBoundingClientRect();
           return button.contains(document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2));
         });
-        assert.ok(await reachable(),`Challenge Resume clipped: ${profile.id} ${position}`);
-        await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-paused-${name}.png`});
-        if (profile.id === 'phone-landscape' && position === 'bottom') {
-          const resizePausedStage = async viewport => {
-            await screen.setViewportSize(viewport);
-            // Native resize notifications schedule the stage fit on the
-            // virtual clock. Wait for layout before advancing those frames.
-            await screen.evaluate(() => new Promise(resolve => {
-              const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
-              observer.observe(document.documentElement);
-            }));
-            await screen.clock.runFor(100);
-          };
+        for (const profile of group) {
+          await resize(profile.viewport);
+          assert.ok(await reachable(),`Challenge Resume clipped: ${profile.id} ${position}`);
+          assert.equal(await screen.locator('.fingering-valve:enabled').count(),0);
+          assert.equal(await screen.getByRole('button',{name:'Open (Space)',exact:true}).isDisabled(),true);
+          await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${profile.id}-${position}-paused-${name}.png`});
+        }
+        await resize(start.viewport);
+        if (start.id === 'phone-landscape' && position === 'bottom') {
           for (const viewport of [{width:667,height:375},{width:683,height:325}]) {
-            await resizePausedStage(viewport);
+            await resize(viewport);
             assert.ok(await reachable(),`Challenge Resume clipped: ${viewport.width}×${viewport.height}`);
             await reviewScreenshot(screen, {path:`dist/validation/grip-challenge-${viewport.width}-bottom-paused-${name}.png`});
           }
-          await resizePausedStage(profile.viewport);
+          await resize(start.viewport);
         }
         // Escape leaves the sizes, then the hand screen. Both leave the round paused.
         const placing = screen.getByRole('dialog',{name:'Fit my hand',exact:true});

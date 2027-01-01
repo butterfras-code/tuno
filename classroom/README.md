@@ -78,7 +78,7 @@ Wrangler watches Worker changes. For client changes, stop Wrangler, run `npm run
 
 ### Classroom integration checks
 
-To run all of them, use one command. It starts its own class servers on dynamically assigned loopback ports, runs up to four rehearsals side by side and stops the servers afterwards. Logs go to `dist/validation/rehearsals/`.
+To run all of them, use one command. It starts its own class servers on dynamically assigned loopback ports, runs up to four browser rehearsals side by side and stops the servers afterwards. With ten or more logical processors, the five-minute bell rehearsal can wait on its own server alongside them. Set `TUNO_SCREENSHOTS=1` to keep every review picture. Logs go to `dist/validation/rehearsals/`.
 
 ```sh
 npm run build:official

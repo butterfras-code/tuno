@@ -5,7 +5,6 @@ import { mkdir } from 'node:fs/promises';
 import { misfits } from '../studio/commentary/fit.js';
 import { bannerOf, commentary, greet, welcome } from '../src/official/watch/booth/commentary.ts';
 import { areas, journeyById } from '../src/watch/catalog.ts';
-import { neighbor } from '../src/watch/program.ts';
 import { community } from './built-brand.mjs';
 import { catalog, playlist } from './journeys/built-catalog.mjs';
 import { saved, watchHost } from './journeys/front.mjs';
@@ -148,7 +147,7 @@ const playing = journey => ({ name: 'play ' + journey.id, async run(browser) {
   assert.deepEqual(await page.evaluate(id => window.heard.filter(item => item.journey === id && item.milestone).map(item => item.milestone), journey.id),
     journey.milestones.map(item => item.id), 'Every milestone, in order');
   if (journey.id === 'count-then-play') assert.match(await frame.locator('.performance-guide').textContent(), /Rhythm accuracy 100%/, 'A pause costs the performer nothing');
-  const next = neighbor(list, journey, 1);
+  const next = list[list.indexOf(journey) + 1] ?? list[0];
   if (!community) {
     // The announcers have the screen alone, look back at this one, introduce the next one and leave when it is there.
     const after = commentary[journey.id].takes[0].after.turns, before = commentary[next.id].takes[0].before.turns, all = [...after, ...before].flatMap(turn => turn.says ?? []);
@@ -392,13 +391,19 @@ const sections = {
   /** Everything keeps its place at another speed: time, animation, and a rhythm tapped against the beat. */
   async speed(browser) {
     const watch = await viewer(browser), { page } = watch;
-    const pass = async () => {
-      const frame = page.frames().at(-1), read = () => frame.evaluate(() => [performance.now(), Date.now()]);
-      const before = await read(), began = performance.now();
-      await wait(1500);
-      const after = await read(), real = performance.now() - began;
-      return after.map((time, index) => (time - before[index]) / real);
-    };
+    // Capture real time before the frame installs its playback clock. Sample both
+    // in the same task so Playwright round trips never count as playback.
+    await page.addInitScript(() => {
+      window.realNow = performance.now.bind(performance);
+      window.realWait = window.setTimeout.bind(window);
+    });
+    const pass = () => page.frames().at(-1).evaluate(async () => {
+      const read = () => [window.realNow(), performance.now(), Date.now()];
+      const before = read();
+      await new Promise(resolve => window.realWait(resolve, 750));
+      const after = read();
+      return [1, 2].map(i => (after[i] - before[i]) / (after[0] - before[0]));
+    });
     const near = (rates, wanted) => { for (const rate of rates) assert.ok(Math.abs(rate - wanted) < wanted * .08, `${rate} is not ${wanted}`); };
     await page.goto(home + '?journey=note-names');
     await enableSound(page);
@@ -408,8 +413,13 @@ const sections = {
     await press(page, 'Speed 1×. Change to 1.5×');
     await press(page, 'Speed 1.5×. Change to 2×');
     assert.equal(new URL(page.url()).search, '?mode=explore&journey=note-names&speed=2');
+    // Include an animation started after the change, even between the app's own gestures.
+    await page.frames().at(-1).evaluate(() => { window.probe = document.body.animate([], 60_000); });
     near(await pass(), 2);
-    assert.ok(await page.frames().at(-1).evaluate(() => document.getAnimations().every(item => item.playbackRate === 2)), 'Animation keeps up');
+    assert.ok(await page.frames().at(-1).evaluate(() => {
+      const animations = document.getAnimations();
+      return animations.includes(window.probe) && animations.every(item => item.playbackRate === 2);
+    }), 'Animation keeps up');
     await press(page, 'Speed 2×. Change to 0.5×');
     near(await pass(), .5);
     // Slow and fast performances are both in time with the app's beat.
@@ -528,7 +538,7 @@ const sections = {
     await page.goto(home + '?mode=showcase&lock=1');
     assert.equal(await page.locator('#interlude, iframe').count(), 0);
     await hidden(false);
-    assert.equal(await booth.locator('p').textContent(), greet(welcome, true).banner.about, 'Locked controls are not on offer');
+    assert.equal(await booth.locator('p').textContent(), welcome.locked, 'Locked controls are not on offer');
     await hidden(true); await hidden(false);
     assert.equal(await booth.locator('strong').textContent(), opening.title, 'Once');
     // A choice comes first.
@@ -537,7 +547,10 @@ const sections = {
     assert.equal(await booth.locator('strong').textContent(), welcome.title);
     await page.locator('#browse[open] [data-journey=mutt-merge]').click();
     assert.equal(await booth.locator('strong').textContent(), journeyById('mutt-merge').title);
-    await settles(page, true, 1500);
+    // A mouse move just after the choice shows the bar for 1.6 seconds.
+    // It must leave while the introduction is still readable.
+    await settles(page, true, 2500);
+    assert.ok(await booth.locator('.broadcast-third').isVisible(), 'The banner outlasts the controls');
     await onScreen(page, 'mutt-merge');
     await watch.close();
   },
@@ -640,6 +653,9 @@ const sections = {
       await link.click();
       await page.waitForURL(url => url.pathname === areas[journey.area].page);
       await arrives[journey.id]().catch(error => { throw Error(`Your turn for ${journey.id}: ${error.message}`); });
+      // Uno234's controls appear before its artwork finishes loading. Leaving
+      // immediately can abort the service worker's in-flight image fetch in Firefox.
+      if (journey.area === 'rhythm') await page.waitForLoadState('networkidle');
       await reviewScreenshot(page, { path: `${evidence}/turn-${journey.id}.png` });
       await page.goto(home + 'notes/');
       const now = await saved(page);

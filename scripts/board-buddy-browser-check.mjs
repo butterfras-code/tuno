@@ -85,9 +85,7 @@ async function look(h, kind, step, problems) {
   if (covered.length) problems.push(`${kind} ${step}: covers ${covered.join(' and ')}`);
 }
 // The dial can crop a torso, but both faces must clear the progress bar.
-async function checkHuddle(h, step, cents) {
-  const { needle, pitch } = await steady(h.page, cents, step);
-  near(needle, pitch, .3, `${step} needle points at the marker`);
+async function checkHuddle(h, step) {
   const margins = await h.widget('tuner').evaluate(panel => {
     const friend = panel.querySelector('.tuner-friend');
     const floor = friend.getBoundingClientRect().bottom;
@@ -311,32 +309,55 @@ try {
     });
     await Promise.all(buddies.map(who => scenario('frames-' + who, { who, viewport: { width: 1920, height: 1080 }, reducedMotion: 'no-preference' }, async h => {
       const problems = [], { page } = h, away = () => page.mouse.move(1900, 1000);
-      const sized = async (kind, run) => { for (const [w, ht] of sizes[kind]) { await h.size(kind, w, ht); await away(); await page.waitForTimeout(700); await run(`${w}x${ht}`); } };
+      const sized = async (kind, run) => {
+        await away();
+        for (const [w, ht] of sizes[kind]) {
+          await h.size(kind, w, ht); // Includes two frames for the widget to fit.
+          await run(`${w}x${ht}`);
+        }
+      };
       await h.press('Metronome');
+      await page.waitForTimeout(700); // Let the initial entrance finish once.
       await sized('metronome', at => look(h, 'metronome', at + ' still', problems));
       await h.press('Start');
       // The browser's sound can take a while on a busy computer, and nothing moves until it is on.
       await page.getByRole('button', { name: 'Stop', exact: true }).waitFor({ timeout: 30000 });
       // Several moments of one beat, and a nod.
       await sized('metronome', async at => {
+        await away();
+        await page.waitForTimeout(700); // Let the preceding nod end before sampling a beat.
         for (let i = 0; i < 4; i++) { await page.waitForTimeout(40); await look(h, 'metronome', `${at} beat ${i}`, problems); }
         await h.widget('metronome').locator('.tap-friend').click(); await page.waitForTimeout(60);
         await look(h, 'metronome', at + ' nod', problems);
       });
       await h.press('Stop');
       await h.press('Metronome'); await h.press('Tuner'); await singer(page);
+      await page.waitForTimeout(700);
       await sized('tuner', async at => { await look(h, 'tuner', at + ' asleep', problems); await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}.png` }); });
       await h.press('Start mic'); await page.waitForFunction(() => window.sing, null, { timeout: 30000 });
-      await sized('tuner', async at => {
-        for (const cents of [-45, 45, 0]) {
-          const step = `${at} at ${cents}`;
-          await page.evaluate(cents => window.sing(cents), cents);
-          await page.waitForTimeout(700);
-          if (who === 'Squirrels') await checkHuddle(h, step, cents);
+      // Hold each note across the six sizes. Check the signed pitch on the
+      // actual dial before inspecting the artwork, including after a resize.
+      for (const cents of [-45, 45, 0]) {
+        await page.evaluate(cents => window.sing(cents), cents);
+        if (cents !== 0) await page.waitForTimeout(700);
+        await sized('tuner', async at => {
+          const step = `${who} ${at} at ${cents}`;
+          // A steady marker can precede the catch by several seconds. The
+          // incoming biscuit crosses the panel edge. Measure the buddy once
+          // the catch and the glide back to the dial have finished.
+          await page.waitForFunction(onTarget => {
+            const dog = document.querySelector('[data-kind=tuner] .tuner-friend .pitch-dog');
+            return dog?.dataset.pose === (onTarget ? 'happy' : 'rest') &&
+              !dog.getAnimations().some(a => a.playState === 'running' || a.pending);
+          }, cents === 0, { timeout: 15000 });
+          const { needle, pitch } = await steady(page, cents, step);
+          near(pitch, cents, 1.5, step + ' marker follows the note');
+          near(needle, pitch, .3, step + ' needle points at the marker');
+          if (who === 'Squirrels') await checkHuddle(h, step);
           await look(h, 'tuner', step, problems);
-        }
-        await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}-awake.png` });
-      });
+          if (cents === 0) await reviewScreenshot(h.widget('tuner'), { path: `${out}/dial-${who}-${at}-awake.png` });
+        });
+      }
       assert.deepEqual(problems, []);
     })));
     for (const { id, viewport, hasTouch } of primaryViewports)
