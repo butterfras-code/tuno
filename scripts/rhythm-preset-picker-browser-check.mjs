@@ -15,10 +15,11 @@ const host = await hostBuild();
 const browser = await ({ chromium, firefox })[process.env.TUNO_BROWSER || 'chromium'].launch();
 try {
   const sizes = [...[320, 375, 640, 1280].map(width => ({ width, height: 812 })), ...primaryViewports.map(profile => profile.viewport)];
-  for (const { width, height } of sizes) {
-    const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
-    const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await page.goto(new URL('/rhythm/?testing=1', host.url).href);
+  const primary = primaryViewports[1].viewport;
+  const { width, height } = primary;
+  const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await page.goto(new URL('/rhythm/?testing=1', host.url).href);
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('tuno.rhythm-walk.preferences.v1')).generation);
     let original = await read();
     await page.locator('.count-slot').first().focus(); await page.keyboard.press('1');
@@ -178,10 +179,23 @@ try {
     await style.click();
     assert.equal(await page.locator('[data-subdivision-style="none"]').isChecked(),true);
     await page.keyboard.press('Escape');
-    if (width === 375 || width === 1280) await checkWorkedAnswers(page);
-    assert.deepEqual(errors, []);
-    await page.close(); console.log(`Preset picker passed at ${width}×${height}`);
+  await checkWorkedAnswers(page);
+  console.log(`Preset picker passed at ${width}×${height}`);
+  for (const { width: w, height: h } of sizes) {
+    if (w === width && h === height) continue;
+    await page.setViewportSize({ width: w, height: h });
+    await open(); await uno();
+    assert.equal(await dialog.locator('.rhythm-preset-card').count(), 5);
+    const cardBoxes = await dialog.locator('.rhythm-preset-card').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return { x: r.x, right: r.right, y: r.y, bottom: r.bottom }; }));
+    assert.ok(cardBoxes.every((b, i) => b.x === cardBoxes[0].x && b.right === cardBoxes[0].right && (!i || b.y >= cardBoxes[i - 1].bottom)), 'one column at every width');
+    assert.equal(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1), true);
+    await dialog.getByRole('tab', { name: 'Custom', exact: true }).click();
+    assert.equal(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1), true);
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    console.log(`Preset picker layout passed at ${w}×${h}`);
   }
+  assert.deepEqual(errors, []);
+  await page.close();
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

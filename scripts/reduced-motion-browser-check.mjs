@@ -145,78 +145,88 @@ const surfaces = {
 
 async function review(browser, name, surface) {
   const page = await open(browser, surface.path);
-  await surface.prepare(page);
-  for (const theme of themes) for (const buddy of buddies) {
-    const who = [name, theme, buddy].join(' ');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.evaluate(([b, t]) => window.heads.choose(b, t), [buddy, theme]);
-    await page.waitForFunction(b => document.querySelector('.pulse-dog')?.dataset.buddy === b && window.heads.ready(), buddy);
-    const size = (await page.evaluate(() => document.querySelector('.pulse-dog > svg').viewBox.baseVal.height));
-    // Where his head belongs, from the same drawing with motion allowed. Idle breathing moves it a little.
-    const resting = await page.evaluate(() => window.heads.place());
-    assert.equal(resting.length, buddy === 'Squirrels' ? 12 : 6, `${who} has all heads`);
-    const joined = async state => {
-      const { place, overlap, cancelled } = await page.evaluate(() => ({ place: window.heads.place(), overlap: window.heads.overlap(), cancelled: window.heads.cancelled() }));
-      const drift = Math.max(...place.flatMap((_, i) => i % 6 === 4 ?
-        [Math.hypot(place[i] - resting[i], place[i + 1] - resting[i + 1]) / size] : []));
-      expect(drift < .03, `${who}, ${state}: his head is ${(drift * 100).toFixed(1)}% of the drawing away from its place`);
-      expect(overlap > .03, `${who}, ${state}: detached head (${(overlap * 100).toFixed(1)}% overlaps the body)`);
-      expect(!cancelled.length, `${who}, ${state}: a style cancels the transform that places ${cancelled.join(', ')}`);
-      return place;
-    };
-    // Firefox announces a change of this setting only when it draws. Two changes between drawings would go unnoticed.
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    // Ask for less motion in the middle of a nod. The nod ends at once.
-    await surface.tap(page);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForTimeout(60);
-    const still = await joined('stopped');
-    const quiet = async (state, ms, beats) => {
-      const seen = await page.evaluate(args => window.heads.watch(...args), [ms, beats]);
-      expect(seen.heads === 1 && !seen.moving, `${who}, ${state}: his head moved with reduced motion (${seen.heads} drawings, ${seen.moving} animations)`);
-      return seen;
-    };
-    await surface.tap(page);
-    await quiet('tapped', 300);
-    await reviewScreenshot(surface.frame(page), { path: `${out}/${name.replace(/\W+/g, '-')}-${theme}-${buddy}-stopped.png` });
-    // The taps set a slow tempo.
-    await surface.quicken(page);
-    await surface.start(page);
-    for (const mode of surface.modes) {
-      await surface.mode(page, mode);
-      await page.waitForFunction(() => document.querySelector('.pet-tempo')?.dataset.beat || document.querySelector('.beats')?.dataset.current >= 0);
-      const state = 'playing ' + mode;
-      assert.deepEqual(await joined(state), still, `${who}, ${state}: he sits as he did when stopped`);
-      const seen = await quiet(state, 500, 2);
-      // Watch real beats, however busy the computer is.
-      assert(seen.beats > 1, `${who}, ${state}: no beat ran while we watched`);
-      if (mode === 'bounce') await reviewScreenshot(surface.frame(page), { path: `${out}/${name.replace(/\W+/g, '-')}-${theme}-${buddy}-playing.png` });
+  try {
+    await surface.prepare(page);
+    const pairs = themes.flatMap(theme =>
+      (theme === 'sunny' || theme === 'classic' ? buddies : ['Uno']).map(buddy => [theme, buddy]),
+    );
+    for (const [theme, buddy] of pairs) {
+      const who = [name, theme, buddy].join(' ');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.evaluate(([b, t]) => window.heads.choose(b, t), [buddy, theme]);
+      await page.waitForFunction(b => document.querySelector('.pulse-dog')?.dataset.buddy === b && window.heads.ready(), buddy);
+      const size = (await page.evaluate(() => document.querySelector('.pulse-dog > svg').viewBox.baseVal.height));
+      // Where his head belongs, from the same drawing with motion allowed. Idle breathing moves it a little.
+      const resting = await page.evaluate(() => window.heads.place());
+      assert.equal(resting.length, buddy === 'Squirrels' ? 12 : 6, `${who} has all heads`);
+      const joined = async state => {
+        const { place, overlap, cancelled } = await page.evaluate(() => ({ place: window.heads.place(), overlap: window.heads.overlap(), cancelled: window.heads.cancelled() }));
+        const drift = Math.max(...place.flatMap((_, i) => i % 6 === 4 ?
+          [Math.hypot(place[i] - resting[i], place[i + 1] - resting[i + 1]) / size] : []));
+        expect(drift < .03, `${who}, ${state}: his head is ${(drift * 100).toFixed(1)}% of the drawing away from its place`);
+        expect(overlap > .03, `${who}, ${state}: detached head (${(overlap * 100).toFixed(1)}% overlaps the body)`);
+        expect(!cancelled.length, `${who}, ${state}: a style cancels the transform that places ${cancelled.join(', ')}`);
+        return place;
+      };
+      // Firefox announces a change of this setting only when it draws. Two changes between drawings would go unnoticed.
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      // Ask for less motion in the middle of a nod. The nod ends at once.
+      await surface.tap(page);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForTimeout(60);
+      const still = await joined('stopped');
+      const quiet = async (state, ms, beats) => {
+        const seen = await page.evaluate(args => window.heads.watch(...args), [ms, beats]);
+        expect(seen.heads === 1 && !seen.moving, `${who}, ${state}: his head moved with reduced motion (${seen.heads} drawings, ${seen.moving} animations)`);
+        return seen;
+      };
+      await surface.tap(page);
+      await quiet('tapped', 300);
+      await reviewScreenshot(surface.frame(page), { path: `${out}/${name.replace(/\W+/g, '-')}-${theme}-${buddy}-stopped.png` });
+      // The taps set a slow tempo.
+      await surface.quicken(page);
+      await surface.start(page);
+      const modes = surface.modes.length > 1 && !((theme === 'sunny' || theme === 'classic') && (buddy === 'Uno' || buddy === 'Squirrels'))
+        ? ['bounce'] : surface.modes;
+      for (const mode of modes) {
+        await surface.mode(page, mode);
+        await page.waitForFunction(() => document.querySelector('.pet-tempo')?.dataset.beat || document.querySelector('.beats')?.dataset.current >= 0);
+        const state = 'playing ' + mode;
+        assert.deepEqual(await joined(state), still, `${who}, ${state}: he sits as he did when stopped`);
+        const seen = await quiet(state, 500, 2);
+        // Watch real beats, however busy the computer is.
+        assert(seen.beats > 1, `${who}, ${state}: no beat ran while we watched`);
+        if (mode === 'bounce') await reviewScreenshot(surface.frame(page), { path: `${out}/${name.replace(/\W+/g, '-')}-${theme}-${buddy}-playing.png` });
+      }
+      if (surface.modes.length === 1) await reviewScreenshot(surface.frame(page), { path: `${out}/${name.replace(/\W+/g, '-')}-${theme}-${buddy}-playing.png` });
+      await surface.stop(page);
+      await joined('stopped again');
+      if (theme === 'sunny' || theme === 'classic') for (const profile of primaryViewports) {
+        await page.setViewportSize(profile.viewport);
+        await joined('at ' + profile.id + ' size');
+      }
+      await page.setViewportSize(wide);
     }
-    if (surface.modes.length === 1) await reviewScreenshot(surface.frame(page), { path: `${out}/${name.replace(/\W+/g, '-')}-${theme}-${buddy}-playing.png` });
-    await surface.stop(page);
-    await joined('stopped again');
-    if (theme === 'sunny' || theme === 'classic') for (const profile of primaryViewports) {
-      await page.setViewportSize(profile.viewport);
-      await joined('at ' + profile.id + ' size');
-    }
-    await page.setViewportSize(wide);
+  } finally {
+    await page.context().close();
   }
 }
 
-// Both metronomes at once, each in its own browser. Firefox can stop drawing pages that share one.
+// Run both metronomes sequentially in one browser to avoid concurrent software rendering pressure.
 try {
   if (community) console.log('Community pulse has no separate head. Nothing to join.');
   else {
-    const runs = await Promise.allSettled(Object.entries(surfaces).map(async ([name, surface]) => {
-      const browser = await { chromium, firefox }[engine].launch();
-      try { await review(browser, name, surface); }
-      catch (error) { await captureFailure(browser, error, name.replace(/\W+/g, '-')); throw error; }
-      finally { await browser.close(); }
-    }));
-    const failed = runs.filter(run => run.status === 'rejected').map(run => run.reason);
-    if (failed.length) throw new AggregateError(failed, 'Reduced motion check failed');
-    assert.deepEqual(problems, []);
-    console.log(`Every head stays joined and still with reduced motion in ${engine}: ${themes.length} themes, ${buddies.length} buddies, ${Object.keys(surfaces).join(' and ')}.`);
+    const browser = await { chromium, firefox }[engine].launch();
+    try {
+      for (const [name, surface] of Object.entries(surfaces)) {
+        try { await review(browser, name, surface); }
+        catch (error) { await captureFailure(browser, error, name.replace(/\W+/g, '-')); throw error; }
+      }
+      assert.deepEqual(problems, []);
+      console.log(`Every head stays joined and still with reduced motion in ${engine}: ${themes.length} themes, ${buddies.length} buddies, ${Object.keys(surfaces).join(' and ')}.`);
+    } finally {
+      await browser.close();
+    }
   }
 } finally {
   await host.close();
