@@ -27,6 +27,27 @@ function withoutOfflineCopy(browser, check = basename(process.argv[1] ?? '')) {
   return browser;
 }
 
+// Firefox on Linux can lock up its whole audio service when one page asks how late its sound is while another page's
+// sound is starting. Every clock then stops and pages that need sound freeze, until the check runs out of time.
+// Answer from the clock instead. Nothing here measures the real delay.
+function withSteadyLatency(browser) {
+  for (const open of ['newContext', 'newPage']) {
+    const original = browser[open].bind(browser);
+    browser[open] = async options => {
+      const opened = await original(options);
+      await opened.addInitScript(() => {
+        const late = .03;
+        Object.defineProperty(AudioContext.prototype, 'outputLatency', { configurable: true, get() { return this.state === 'running' ? late : 0; } });
+        AudioContext.prototype.getOutputTimestamp = function () {
+          return { contextTime: Math.max(0, this.currentTime - late), performanceTime: performance.now() };
+        };
+      });
+      return opened;
+    };
+  }
+  return browser;
+}
+
 // Chromium's headless launch already mutes speaker output. Apply the Firefox
 // playback preference before launch so it also covers the first audio frame.
 import { chromium as playwrightChromium, firefox as playwrightFirefox } from 'playwright';
@@ -44,10 +65,11 @@ export const firefox = {
     if (!/^(?:\d{1,2}|100)$/.test(percent)) {
       throw new Error('TUNO_TEST_VOLUME must be a whole percentage from 0 to 100');
     }
-    return withoutOfflineCopy(await playwrightFirefox.launch({
+    const browser = withoutOfflineCopy(await playwrightFirefox.launch({
       ...options,
       firefoxUserPrefs: { ...options.firefoxUserPrefs, 'media.volume_scale': String(Number(percent) / 100) },
     }));
+    return process.platform === 'linux' ? withSteadyLatency(browser) : browser;
   },
 };
 
