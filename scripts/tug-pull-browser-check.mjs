@@ -36,7 +36,16 @@ async function pulls(browser, start, touch, mode, share) {
   for (const size of sizes.filter((_, i) => i % 3 === share)) {
     await page.setViewportSize(size);
     const handle = await tug.locator('.tug-handle').elementHandle();
-    await handle.evaluate(node => { node.scrollIntoView({ block: 'center' }); return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))); });
+    // Firefox can move the page by one more pixel a moment after this. Watch from when it rests.
+    await handle.evaluate(async node => {
+      node.scrollIntoView({ block: 'center' });
+      for (let last, same = 0, frames = 0; same < 6; frames++) {
+        if (frames > 300) throw Error('The page never came to rest');
+        await new Promise(requestAnimationFrame);
+        const at = node.getBoundingClientRect().top + ' ' + scrollY;
+        same = at === last ? same + 1 : 0; last = at;
+      }
+    });
     const box = await handle.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
     // Every frame counts, not only the ones between two moves.
     await tug.locator('.tug-yard').evaluate(yard => {

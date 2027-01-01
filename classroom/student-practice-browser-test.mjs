@@ -124,8 +124,11 @@ try {
   for (const {id,viewport} of viewportProfiles) {
     await capture('assigned-'+id,viewport.width,viewport.height);
     assert(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id);
-    const prompt = await staff.boundingBox();
-    const keys = await student.locator('.answers:visible').boundingBox();
+    // Both in one moment, because a new prompt can replace the staff between two looks.
+    const [prompt, keys] = await (await student.waitForFunction(() => {
+      const shown = ['.practice-play .doghouse-chart', '.answers'].map(name => [...document.querySelectorAll(name)].map(node => node.checkVisibility() && node.getBoundingClientRect().toJSON()).filter(box => box?.height));
+      return shown.every(boxes => boxes.length === 1) && shown.flat();
+    })).jsonValue();
     assert(prompt.y + prompt.height <= keys.y+1 || prompt.x + prompt.width <= keys.x+1,id+' staff clear of keys');
   }
   assert.equal(await pitch(),assigned);

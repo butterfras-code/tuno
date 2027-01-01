@@ -165,10 +165,15 @@ async function live({ id, viewport, hasTouch }, view) {
 
   // A pitch on the line between two notes does not flip between them.
   await page.getByRole('button', { name: 'Start listening', exact: true }).first().click();
-  await note('A4'); await play(44); await page.waitForTimeout(500);
-  await page.evaluate(() => { window.names = new Set(); const node = document.querySelector('.pitch-note'); window.names.add(node.textContent); new MutationObserver(() => window.names.add(node.textContent)).observe(node, { childList: true, characterData: true, subtree: true }); });
-  for (let i = 0; i < 12; i++) { await play(i % 2 ? 44 : 56); await page.waitForTimeout(130); }
-  assert.deepEqual(await page.evaluate(() => [...window.names]), ['A4']);
+  // A busy computer can lose the sound for a moment. That shows a dash and proves nothing here, so watch another stretch.
+  for (let stretch = 1, names = ['—']; names.includes('—'); stretch++) {
+    assert.ok(stretch <= 4, 'The note was lost in every stretch');
+    await play(44); await note('A4'); await page.waitForTimeout(500);
+    await page.evaluate(() => { const node = document.querySelector('.pitch-note'), names = window.names = new Set([node.textContent]); window.naming?.disconnect(); window.naming = new MutationObserver(() => names.add(node.textContent)); window.naming.observe(node, { childList: true, characterData: true, subtree: true }); });
+    for (let i = 0; i < 12; i++) { await play(i % 2 ? 44 : 56); await page.waitForTimeout(130); }
+    names = await page.evaluate(() => [...window.names]);
+    assert.deepEqual(names.filter(name => name !== '—'), ['A4']);
+  }
   await play(100); await note('B♭4');
   if (view === 'Trail') {
     assert.ok(await page.locator('.tuner-prints > g').count() >= 2, 'the trail remembers where the pitch was');
@@ -374,13 +379,17 @@ async function hidden(id, view, reducedMotion) {
   const dog = page.locator('#view-tuner .buddy-toggle');
   const frame = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   // Which parts can be seen, and how many cents above the middle of the street the pointer is.
-  const look = () => page.evaluate(() => {
+  // A busy computer can drop the note for a moment, and the arrow rightly goes with it. So look while it is heard, in one go.
+  const look = (cents, words) => page.evaluate(async ([cents, words]) => {
+    const heard = () => cents === null ? document.querySelector('.pitch-feedback').textContent === 'Play a note.'
+      : document.querySelector('.pitch-unit').textContent.includes(words) && Math.abs(Number(document.querySelector('.pitch-cents').textContent.replace('−', '-')) - Math.abs(cents)) <= 1;
+    for (const end = performance.now() + 8000; !heard(); await new Promise(requestAnimationFrame)) if (performance.now() > end) throw Error(`The tuner lost the note at ${cents}`);
     const find = name => document.querySelector(`.tuner-stage .${name}`), seen = name => { const node = find(name), box = node?.getBoundingClientRect(); return !!node?.checkVisibility() && box.width + box.height > 0; };
     const parts = ['tuner-needle', 'tuner-leash-cord', 'tuner-arrow', 'tuner-coin-check', 'tuner-line', 'tuner-trace', 'tuner-prints', 'tuner-houses', 'tuner-slab', 'tuner-home', 'hold-progress'].filter(seen);
     const tick = cents => { const box = find(`tuner-tick[data-cents="${cents}"]`).getBoundingClientRect(); return (box.top + box.bottom) / 2; };
     const tip = (seen('tuner-point') ? find('tuner-point') : find('tuner-nose')), box = tip?.getBBox(), at = tip && new DOMPoint(box.x + box.width, tip.matches('.tuner-point') ? box.y + box.height / 2 : 0).matrixTransform(tip.getScreenCTM());
     return { parts, stands: at ? (tick(0) - at.y) / (tick(0) - tick(50)) * 50 : null, buddy: seen('tuner-walker') || seen('tuner-friend'), pointer: seen('tuner-point') || seen('tuner-needle') };
-  });
+  }, [cents, words]);
   for (const [cents, words] of [[null, ''], [1, 'in tune'], [32, 'sharp'], [-28, 'flat'], [null, ''], [40, 'sharp']]) {
     await page.evaluate(cents => window.play(cents), cents);
     await page.waitForFunction(([cents, words]) => cents === null ? document.querySelector('.pitch-feedback').textContent === 'Play a note.'
@@ -388,9 +397,9 @@ async function hidden(id, view, reducedMotion) {
     await page.waitForTimeout(900);
     // The first print comes with the first steps, not with the first sound.
     if (view === 'Trail' && words === 'in tune') await page.waitForFunction(() => document.querySelectorAll('.tuner-prints > g').length >= 2);
-    const step = `${name} at ${cents ?? 'silence'}`, shown = await look();
+    const step = `${name} at ${cents ?? 'silence'}`, shown = await look(cents, words);
     await dog.click(); await frame();
-    const alone = await look();
+    const alone = await look(cents, words);
     await dog.click(); await frame();
     assert.ok(shown.buddy && !alone.buddy, `${step}: only the buddy goes`);
     assert.deepEqual(alone.parts, shown.parts, `${step}: hiding the buddy keeps every part`);

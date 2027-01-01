@@ -238,8 +238,15 @@ async function playCFlat(page) {
   await page.locator('.memory-staff .notehead').waitFor();
   assert.equal(await printedNote(page, '.memory-staff .staff'), 'C♭4');
   await page.locator('.memory-view[data-phase="response"]').waitFor();
+  // A finished round shows for less than a second and then the next note comes. On a busy computer that can pass between
+  // the press and the next look from outside, so the page itself keeps what came after the press.
+  await page.evaluate(() => {
+    const game = document.querySelector('.memory-view');
+    window.afterwards = [];
+    new MutationObserver(() => window.afterwards.push(game.dataset.phase)).observe(game, { attributeFilter: ['data-phase'] });
+  });
   await btn(page.locator('.memory-play'), answerName('C♭4')).and(page.locator('[data-repeat="false"]')).click();
-  await page.locator('.memory-view[data-phase="complete"]').waitFor();
+  assert.equal(await page.waitForFunction(() => window.afterwards.find(phase => phase !== 'response')).then(handle => handle.jsonValue()), 'complete', 'C♭ is the right answer');
 }
 
 async function submitCount(page, round) {
