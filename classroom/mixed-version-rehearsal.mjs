@@ -47,10 +47,12 @@ const releases = new Map([
   ['5fbe8726e868d3005f652fa246ed944ad99997ab', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1']],
   // The same file there. It adds trombone slide positions and Mutt Merge's beats goal.
   ['1f0f8a19c7005f70031825f6dc51f2498aa65ebb', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1', 'slide-positions-1', 'merge-beats-1']],
+  // The same file and the same class server as 1f0f8a19.
+  ['fa07cba401528a47cc1640795fa7e934fa063951', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1', 'slide-positions-1', 'merge-beats-1']],
 ]);
 if (options.releases) { console.log(JSON.stringify([...releases.keys()])); process.exit(); }
 // These have sending.ts: their pages and class servers pass a whole key on. All the ones before shortened F♯ major.
-const sendWhole = new Set(['5fbe8726e868d3005f652fa246ed944ad99997ab', '1f0f8a19c7005f70031825f6dc51f2498aa65ebb']);
+const sendWhole = new Set(['5fbe8726e868d3005f652fa246ed944ad99997ab', '1f0f8a19c7005f70031825f6dc51f2498aa65ebb', 'fa07cba401528a47cc1640795fa7e934fa063951']);
 if (!/^[0-9a-f]{8,40}$/i.test(options.previous ?? '')) throw Error('Pass --previous <release SHA> (8–40 hex digits), never a branch name.');
 const matches = [...releases.keys()].filter(sha => sha.startsWith(options.previous.toLowerCase()));
 if (matches.length !== 1) throw Error('Unknown or ambiguous previous release ' + options.previous + '. Check its class formats and add evidence to the releases table.');
