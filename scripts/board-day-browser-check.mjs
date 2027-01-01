@@ -45,6 +45,17 @@ async function ready() {
 async function scenario(id, run, theme = 'sunny', dpr = 1) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) return;
   if (!mine()) return;
+  const started = performance.now();
+  let outcome = 'failed';
+  try {
+    await perform(id, run, theme, dpr);
+    outcome = 'passed';
+  } finally {
+    // From opening the browser context to closing it, so runs can be compared scenario by scenario.
+    console.log('Timing:', engine, id, 'shard ' + (process.env.TUNO_SHARD ?? '1/1'), Math.round(performance.now() - started) + ' ms', outcome);
+  }
+}
+async function perform(id, run, theme, dpr) {
   // Headless Chromium normally hides the scrollbar that can steal a word's worth of width.
   const runner = id === 'message' ? await { chromium, firefox }[engine].launch(
     engine === 'chromium' ? { ignoreDefaultArgs: ['--hide-scrollbars'] } :
