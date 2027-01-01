@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, releaseRunners, requireLocks, defaultPool } from '../scripts/verification-runner.mjs';
+import { runJobs, VerificationPool, TASK_RUNNERS, GLOBAL_RUNNERS, physicalCores, releaseRunners, requireLocks, defaultPool } from '../scripts/verification-runner.mjs';
 import { shard } from '../scripts/shard.mjs';
 import { browserChecks } from '../scripts/browser-checks.mjs';
 import { selectedBrowserPlan, browserJobs, releaseBrowserJobs, releaseShards } from '../scripts/verification-browser.mjs';
@@ -308,6 +308,23 @@ test('release runners follow physical cores, then leave room for memory and smal
   assert.equal(releaseRunners({ threads: 16, cores: 8, memory: 8 * GiB }), 4);
   assert.equal(releaseRunners({ threads: 4, cores: 4, memory: 16 * GiB }), 2);
   assert.equal(releaseRunners({ threads: 2, cores: 1, memory: 4 * GiB }), 1);
+});
+
+test('slow cores do not count as room for another browser', t => {
+  const devices = mkdtempSync(join(tmpdir(), 'tuno-cores-'));
+  t.after(() => rmSync(devices, { recursive: true, force: true }));
+  // Two fast cores with two threads each, then three slow ones.
+  for (const [cpu, siblings] of ['0-1', '0-1', '2-3', '2-3', '4', '5', '6'].entries()) {
+    const topology = join(devices, `system/cpu/cpu${cpu}/topology`);
+    mkdirSync(topology, { recursive: true });
+    writeFileSync(join(topology, 'thread_siblings_list'), siblings + '\n');
+  }
+  assert.equal(physicalCores(devices), 5, 'one kind of core');
+  mkdirSync(join(devices, 'cpu_core'));
+  for (const list of ['0-3', '0-1,2,3']) {
+    writeFileSync(join(devices, 'cpu_core/cpus'), list + '\n');
+    assert.equal(physicalCores(devices), 2, list);
+  }
 });
 
 test('browser checks never give waitForFunction an async predicate, which it accepts without waiting', () => {

@@ -11,11 +11,16 @@ export const TASK_RUNNERS = 3;
 
 // Each runner keeps about one core busy with a browser. A second thread on the same core adds
 // little speed but delays timers and frames, which fails checks that depend on real time.
-function physicalCores() {
+// Intel's efficiency cores do not count: a browser on one is slower, and a 14700K with 8 fast and 12 slow cores
+// failed checks at 10 and 14 runners that passed at 8, and finished no sooner.
+export function physicalCores(devices = '/sys/devices') {
   try {
-    const cpus = readdirSync('/sys/devices/system/cpu').filter(name => /^cpu\d+$/.test(name));
+    const fast = join(devices, 'cpu_core/cpus'); // Only on a processor with both kinds, as a list like 0-15.
+    const ranges = existsSync(fast) ? readFileSync(fast, 'utf8').trim().split(',').map(range => range.split('-').map(Number)) : null;
+    const counts = cpu => !ranges || ranges.some(([first, last = first]) => cpu >= first && cpu <= last);
+    const cpus = readdirSync(join(devices, 'system/cpu')).filter(name => /^cpu\d+$/.test(name) && counts(Number(name.slice(3))));
     const cores = new Set(cpus.flatMap(cpu => {
-      const siblings = `/sys/devices/system/cpu/${cpu}/topology/thread_siblings_list`;
+      const siblings = join(devices, 'system/cpu', cpu, 'topology/thread_siblings_list');
       return existsSync(siblings) ? [readFileSync(siblings, 'utf8').trim()] : []; // Absent for an offline CPU.
     }));
     if (cores.size) return cores.size;
