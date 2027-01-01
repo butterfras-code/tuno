@@ -345,12 +345,11 @@ try {
           // A steady marker can precede the catch by several seconds. The
           // incoming biscuit crosses the panel edge. Measure the buddy once
           // the catch and the glide back to the dial have finished.
-          if (cents === 0) {
-            await page.waitForFunction(() => {
-              const dog = document.querySelector('[data-kind=tuner] .tuner-friend .pitch-dog');
-              return dog?.dataset.pose === 'happy' && !dog.getAnimations().some(a => a.playState === 'running');
-            }, null, { timeout: 15000 });
-          }
+          await page.waitForFunction(onTarget => {
+            const dog = document.querySelector('[data-kind=tuner] .tuner-friend .pitch-dog');
+            return dog?.dataset.pose === (onTarget ? 'happy' : 'rest') &&
+              !dog.getAnimations().some(a => a.playState === 'running' || a.pending);
+          }, cents === 0, { timeout: 15000 });
           const { needle, pitch } = await steady(page, cents, step);
           near(pitch, cents, 1.5, step + ' marker follows the note');
           near(needle, pitch, .3, step + ' needle points at the marker');
