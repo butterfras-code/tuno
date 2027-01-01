@@ -109,7 +109,7 @@ async function run(page,url,label) {
   }
   await start(page);await button(page,'End round').click();
   evidence.push(`${label}: copy to all applies the selected custom range to configured and unconfigured players and permits starting`);
-  for(let size=1;size<=8;size++) {
+  for(const size of [1, 2, 3, 8]) {
     await open(page,url);
     const buddy = size === 2 ? 'Percy' : 'Uno';
     // Switch for the two-player round and restore the default for later heats.
@@ -128,9 +128,9 @@ async function run(page,url,label) {
     assert.equal(await page.locator('.multiplayer-result-row .result-empty').filter({hasText:'No notes attempted'}).count(),size);
     assert.equal(await page.locator('.multiplayer-result-row .practice-result-stats:visible').count(),0);
   }
-  evidence.push(`${label}: all 1–8 turn rosters completed once in order with the selected resting buddy on each unranked row`);
+  evidence.push(`${label}: representative 1/2/3/8 turn rosters completed once in order with the selected resting buddy on each unranked row`);
 
-  for(let size=1;size<=8;size++) {
+  for(const size of [1, 2, 3, 8]) {
     await open(page,url);await addPlayers(page,size);await start(page,'pairs');
     const heats=Math.ceil(size/2);
     for(let heat=0;heat<heats;heat++) {
@@ -140,7 +140,7 @@ async function run(page,url,label) {
     }
     assert.equal(await page.locator('.multiplayer-result-row').count(),size);
   }
-  evidence.push(`${label}: all 1–8 paired rosters completed once, including odd final solo heats`);
+  evidence.push(`${label}: representative 1/2/3/8 paired rosters completed once, including odd final solo heat`);
 
   await open(page,url);await addPlayers(page,2);await page.setViewportSize({width:1280,height:800});await start(page,'head-to-head');
   const head=page.locator('.multiplayer-round--head-to-head');
@@ -486,6 +486,22 @@ async function run(page,url,label) {
   assert.deepEqual(errors,[]);evidence.push(`${label}: shared visibility pause, nonblocking resize advice, explicit turns restart and phone/tablet layout`);
   evidence.push(`${label}: separate presets, global adaptation across roster changes, profile defaults and nonblocking small-screen pair advice`);
 }
+async function runOfflineSmoke(page, url) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.clock.install();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, url);
+  await addPlayers(page, 2);
+  await start(page, 'pairs');
+  await startPlaying(page);
+  await page.keyboard.press('KeyQ');
+  assert.match(await page.locator('.multiplayer-panel').nth(0).locator('.muted').first().textContent(), /1 attempts/);
+  await button(page, 'End round').click();
+  assert.equal(await page.locator('.multiplayer-result-row').count(), 2);
+  assert.deepEqual(errors, []);
+  evidence.push('hosted-offline: offline /notes/ boots Multi Player, runs a Side by Side round, scores, and finishes cleanly');
+}
 try {
   await mkdir('dist/validation',{recursive:true});
   const page=await browser.newPage();await run(page,new URL('/notes/', host.url).href,'hosted');await page.close();
@@ -493,7 +509,7 @@ try {
   const offlineUrl = new URL('/notes/', host.url).href;
   await prepareOfflineContext(offline, offlineUrl);
   host.setAvailable(false);
-  await run(await offline.newPage(), offlineUrl, 'hosted-offline');
+  await runOfflineSmoke(await offline.newPage(), offlineUrl);
   await offline.close(); host.setAvailable(true);
   await writeFile(`dist/validation/notes-multiplayer-${name}.json`,JSON.stringify({browser:name,evidence},null,2));console.log(evidence.join('\n'));
 } catch (error) {

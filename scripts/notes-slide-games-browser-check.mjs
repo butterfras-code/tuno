@@ -123,29 +123,55 @@ async function clear(page, music) {
   }, music), []);
 }
 
-const scenes = Object.entries(activities).flatMap(([name, activity]) => viewportProfiles.map(profile => ({ name, activity, ...profile })))
-  .filter(({ name, id }) => `${id} ${name}`.includes(only)).filter(shard().mine);
+const byTouch = [
+  ['desktop', [viewportProfiles.find(profile => profile.id === 'chromebook'), ...viewportProfiles.filter(profile => !profile.hasTouch && profile.id !== 'chromebook')]],
+  ['touch', [viewportProfiles.find(profile => profile.id === 'phone'), ...viewportProfiles.filter(profile => profile.hasTouch && profile.id !== 'phone')]],
+];
+const scenes = Object.entries(activities).flatMap(([name, activity]) =>
+  byTouch.map(([group, groupProfiles]) => ({
+    name, activity, group,
+    profiles: groupProfiles.filter(profile => `${profile.id} ${name}`.includes(only)),
+  })).filter(scene => scene.profiles.length > 0),
+).filter(shard().mine);
 const total = scenes.length;
-async function play({ name, activity, id, viewport, hasTouch }) {
-  const page = await browser.newPage({ viewport, hasTouch, reducedMotion: 'reduce', serviceWorkers: 'block' });
+const settleResize = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+async function sweepClear(page, name, activity, profiles, start, restore) {
+  let currentId = start.id;
+  for (const profile of profiles) {
+    if (profile.id !== currentId) {
+      await page.setViewportSize(profile.viewport);
+      await settleResize(page);
+      currentId = profile.id;
+    }
+    await clear(page, activity.music);
+    await reviewScreenshot(page, { path: `${folder}/${name}-${profile.id}.png` });
+  }
+  if (restore && currentId !== start.id) {
+    await page.setViewportSize(start.viewport);
+    await settleResize(page);
+  }
+}
+async function play({ name, activity, group, profiles }) {
+  const start = profiles[0];
+  const page = await browser.newPage({ viewport: start.viewport, hasTouch: start.hasTouch, reducedMotion: 'reduce', serviceWorkers: 'block' });
   page.setDefaultTimeout(10000); page.on('pageerror', error => errors.push(error.message));
   try {
     await page.goto(new URL('/notes/' + (activity.path ?? ''), host.url).href);
     await activity.setup(page); await chooseSlide(page);
     await activity.start(page);
-    if (hasTouch) await useDefault(page);
+    if (start.hasTouch) await useDefault(page);
     await activity.ready?.(page);
     const note = await activity.before?.(page);
     await page.locator(activity.playing).first().waitFor();
     assert.equal(await page.locator('.fingering-open:visible').count(), 0, 'trombone has no Open');
-    if (name !== 'relay') await clear(page, activity.music);
+    if (name !== 'relay') await sweepClear(page, name, activity, profiles, start, true);
     await activity.answer(page, note);
-    if (name !== 'memory') await clear(page, activity.music);
-    await reviewScreenshot(page, { path: `${folder}/${name}-${id}.png` });
-    console.log(`${engine}: ${id} ${name} passed`);
+    if (name === 'relay') await sweepClear(page, name, activity, profiles, start, false);
+    else if (name !== 'memory') await clear(page, activity.music);
+    console.log(`${engine}: ${group} (${profiles.length} sizes) ${name} passed`);
   } catch (error) {
-    failures.push(error); console.error(`${engine}: ${id} ${name} FAILED. ${error.stack}`);
-    await page.screenshot({ path: `${folder}/FAILED-${name}-${id}.png` }).catch(() => {});
+    failures.push(error); console.error(`${engine}: ${group} ${name} FAILED. ${error.stack}`);
+    await page.screenshot({ path: `${folder}/FAILED-${name}-${group}.png` }).catch(() => {});
   }
   await page.close();
 }
