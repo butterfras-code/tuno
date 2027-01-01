@@ -12,7 +12,7 @@ const notes = 'src/apps/tunotes', rhythm = 'src/apps/rhythm-walk', craft = 'src/
 export const parts = {
   // Games and modes in tuNotes
   'tug': { name: 'Chromatic Tug', files: [`${notes}/ui/{chromatic-tug,tug-}*`, `${notes}/domain/tug-*`, `${notes}/ui/string-region.ts`, `${official}/{tug-pose,percy-tug,percy-wrestle}*`] },
-  'yard-guard': { name: 'Yard Guard', own: [`${notes}/**/yard-guard*`], files: [`${notes}/yard-sharing.ts`, `${notes}/engine/yard-expansion.ts`, `${official}/**/guard*`, 'src/official/apps/tunotes/**'] },
+  'yard-guard': { name: 'Yard Guard', own: [`${notes}/**/yard-guard*`, `${notes}/persistence/yard-best.ts`], files: [`${notes}/yard-sharing.ts`, `${notes}/engine/yard-expansion.ts`, `${official}/**/guard*`, 'src/official/apps/tunotes/**'] },
   'yard-sweeper': { name: 'Yard Sweeper', own: [`${notes}/**/yard-sweeper*`] },
   'hot-dog': { name: 'Hot Dog', own: [`${notes}/**/*hot-dog*`], files: [`${notes}/engine/doghouse.ts`] },
   'mutt-merge': { name: 'Mutt Merge', own: [`${notes}/**/double-whole*`] },
@@ -69,8 +69,8 @@ export const parts = {
   'resources': { name: 'Resources', files: ['src/site/{resources,packet}*', 'src/official/resources/**'] },
   'worksheets': { name: 'Worksheets', own: ['src/worksheets/**'] },
   'lessons': { name: 'Lessons', files: ['src/watch/lessons/**', 'src/site/learn.*', 'src/shared/lesson.ts', 'src/watch/frame/**'] },
-  'journeys': { name: 'Journeys', files: ['src/watch/journeys/**'] },
-  'watch': { name: 'Watch', files: ['src/watch/*', 'src/official/watch/**'] },
+  'journeys': { name: 'Journeys', files: ['src/watch/journeys/**', 'src/watch/frame/**'] },
+  'watch': { name: 'Watch', files: ['src/watch/*', 'src/watch/frame/**', 'src/official/watch/**'] },
   'mic-lab': { name: 'The microphone lab', own: ['src/labs/mic/**'] },
   'offline': { name: 'Working offline and updating', files: ['src/distribution/**', 'src/site/sw.js'] },
   'brand': { name: 'Names and editions', files: ['src/shared/brand/**'] },
