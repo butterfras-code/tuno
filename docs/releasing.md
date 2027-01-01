@@ -94,7 +94,7 @@ Four `count-writing-*` endpoint-editor runners are historical; the current edito
 - **New code file**: if no pattern covers it, add it to its part, or add a part. Until then a quick check only mentions it.
 - **Renamed or removed file**: a pattern that finds no file is refused.
 - **`own` files** are used by one part alone. A change to them runs only that part's checks in `smart`, so list a file there only when nothing else uses it.
-- **Shared pieces**, such as buttons, are marked `shared`. They get a direct check of their own instead of a few screens that happen to use them. A shared piece without one is named in the result.
+- **Shared pieces**, such as buttons, are marked `shared`. They get a direct check of their own instead of a few screens that happen to use them. [The shared controls check](../scripts/shared-controls-browser-check.mjs) is the first. A shared piece without one is named in the result.
 
 ## Verification scheduling and focused checks
 

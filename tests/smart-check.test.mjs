@@ -187,6 +187,7 @@ test('the checks of a changed part are added and go first', () => {
   const tug = pick('src/apps/tunotes/ui/chromatic-tug.ts');
   assert.deepEqual(firstChecks(tug).slice(0, 3), ['tug-start-browser-check.mjs', 'tug-pull-browser-check.mjs', 'tug-contrast-browser-check.mjs']);
   assert.ok(tug.checks.includes('tug-start-browser-check.mjs') && tug.checks.includes('notes-challenge-browser-check.mjs'), 'other users of the rope are still checked');
+  assert.equal(firstChecks(pick('src/shared/ui/controls.css'))[0], 'shared-controls-browser-check.mjs');
   // What only the parts add must not shorten the Firefox list of a small selection.
   const small = Array.from({ length: 12 }, (_, i) => `c${i}.mjs`);
   assert.equal(firefoxChecks(['src/styles.css'], { checks: [...small, 'extra.mjs'], closest: [], added: ['extra.mjs'] }).length, 13);
