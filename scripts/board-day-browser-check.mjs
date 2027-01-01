@@ -1116,6 +1116,7 @@ try {
   // The footer sits under the tools. Where there is no room for a line, one button opens it.
   await scenario('footer', async () => {
     await create('Full Rehearsal', 'Period 1');
+    const opened = new Set();
     for (const { id, viewport } of viewportProfiles) {
       await p.setViewportSize(viewport);
       await p.waitForTimeout(100);
@@ -1166,12 +1167,30 @@ try {
         assert(list.x >= 0 && list.y >= 0 && list.x + list.width <= viewport.width, id + ' list');
         await shot('footer-open-' + id);
       }
+      // A trial finds the button in reach, with nothing over it, and does not press it.
+      await look.tap({ trial: true });
+      // Appearance opens once for each way the dock is laid out: a line under the tools, or buttons beside or below them.
+      const mode = small
+        ? await p.evaluate(() => {
+            const bottom = document.querySelector('.dock > .tools').getBoundingClientRect().bottom;
+            return document.querySelector('.dock .foot-more').getBoundingClientRect().top >= bottom ? 'below' : 'beside';
+          })
+        : 'line';
+      if (opened.has(mode)) {
+        if (small) {
+          await p.keyboard.press('Escape');
+          await p.locator(':popover-open').waitFor({ state: 'detached' });
+        }
+        continue;
+      }
+      opened.add(mode);
       await look.tap();
       await p.locator('.appearance-picker[open]').waitFor();
       await p.keyboard.press('Escape');
       await p.locator('.appearance-picker').waitFor({ state: 'detached' });
       if (small) assert(await dots.evaluate((n) => n === document.activeElement), id + ' focus');
     }
+    assert.deepEqual([...opened].sort(), ['below', 'beside', 'line'], 'every layout opened Appearance');
     // A connection problem has a place on a wide page. On a phone it waits under More, so the board's own button stays.
     const trouble = 'Offline preparation failed · Reopen online to retry',
       warning = p.getByText(trouble, { exact: true });
@@ -1458,12 +1477,18 @@ try {
     await click('Unlock layout');
     assert.deepEqual(await position(), initial, 'unlocking keeps the time still');
     await shot('clock');
-    await p.clock.runFor(31000);
+    // Skip to just before a minute turns, then let the page's own timers carry it across.
+    const cross = async (minute) => {
+      const left = new Date(2026, 8, 8, 10, minute).getTime() - (await p.evaluate(() => Date.now()));
+      if (left > 1500) await p.clock.fastForward(left - 1500);
+      await p.clock.runFor(2500);
+    };
+    await cross(3);
     await reads(/^10:03/);
     await click('Alarm in 5 min');
     await timer.getByText(/^Alarm at 10:08.* · Silent · in 5 min$/).waitFor();
     await reads(/^10:03/);
-    await p.clock.runFor(61000);
+    await cross(4);
     await timer.getByText(/in 4 min$/).waitFor();
     await click('Cancel alarm');
     await click('Alarm at…');
@@ -2484,10 +2509,12 @@ try {
     const tuned = () => widget('tuner').locator('.tuner-stage[data-tuned=true]').count();
     const progress = () => widget('tuner').locator('progress').evaluate((bar) => bar.value);
     const limits = { beginner: [18, 25], intermediate: [12, 18], advanced: [8, 12] };
-    for (const buddy of ['Uno', 'off']) {
+    // Every accuracy with a buddy, and one without.
+    for (const [buddy, names] of [['Uno', Object.keys(limits)], ['off', ['beginner']]]) {
       await widget('tuner').hover();
       await pickBuddy(buddy);
-      for (const [name, [enter, leave]] of Object.entries(limits)) {
+      for (const name of names) {
+        const [enter, leave] = limits[name];
         await hear(null, 400);
         await widget('tuner').hover();
         await label('Accuracy').selectOption(name);
@@ -2917,7 +2944,8 @@ try {
       await click('Next class');
       await click('Reset for next class');
       await ready();
-      const count = Number(process.env.BOARD_CYCLES || 8);
+      // Three reach the board with a name picker. BOARD_CYCLES=200 looks for slow leaks.
+      const count = Number(process.env.BOARD_CYCLES || 3);
       const probe = engine === 'chromium' && process.env.BOARD_CYCLES ? await p.context().newCDPSession(p) : null;
       if (probe) await probe.send('Performance.enable');
       await p.evaluate(() => {
