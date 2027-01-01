@@ -124,6 +124,7 @@ export function commentator(all: Readonly<Record<string, Commentary>> = { ...com
   const take = (id: string) => { const list = all[id]!.takes; return list[takes.get(id)! % list.length]!; };
   return {
     knows: (id: string) => Boolean(all[id]),
+    knowsOutro: (id: string) => Boolean(all[id]?.takes.some(item => item.after?.turns.length)),
     /** The break before `id`, after `last` played to its end. Watch opens with a greeting instead. */
     between({ id, title }: { id: string; title: string }, last?: string, greeting?: ReturnType<typeof greet>): Break {
       const known = last !== undefined && all[last] ? last : undefined;
@@ -133,6 +134,14 @@ export function commentator(all: Readonly<Record<string, Commentary>> = { ...com
       next(id);
       introduced = id;
       return planBreak(after, take(id).before, bannerOf(title, all[id]!), greeting);
+    },
+    /** The optional closing beat after a lesson finishes, matching the take that introduced it. */
+    outro({ id, title }: { id: string; title: string }): Break | undefined {
+      const entry = all[id];
+      if (!entry) return undefined;
+      if (introduced !== id) { next(id); introduced = id; }
+      const after = take(id).after;
+      return after?.turns.length ? planBreak(undefined, after, bannerOf(title, entry)) : undefined;
     },
   };
 }

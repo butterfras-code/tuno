@@ -53,6 +53,41 @@ try {
     await keep(journey.id, journey.thumbnail, picture);
     await context.close();
   }), ...lessons.filter(asks).map(async lesson => {
+    if (lesson.id === 'tune-one-note') {
+      const page = await browser.newPage({ viewport: { width: 640, height: 620 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+      await page.goto(`${origin}/watch/lesson/?lesson=${lesson.id}&cutscenes=off`);
+      const frame = page.frameLocator('#stage iframe');
+      await frame.locator('.tuner-mic, .wake-uno-button').filter({ visible: true }).first().click();
+      await frame.locator('.pitch-detail', { hasText: 'sharp' }).waitFor();
+      await page.waitForTimeout(1500);
+      const box = await frame.locator('.tuner-stage').boundingBox();
+      const height = Math.min(box.height, 620 - box.y);
+      const width = Math.min(box.width, height * 8 / 5);
+      const clipHeight = width * 5 / 8;
+      const x = Math.max(0, box.x + (box.width - width) / 2);
+      const y = Math.max(0, box.y + (box.height - clipHeight) / 2);
+      await keep(lesson.id, 'out of tune', await page.screenshot({ clip: { x, y, width, height: clipHeight } }));
+      await page.close();
+      return;
+    }
+    if (lesson.id === 'set-your-beat') {
+      const page = await browser.newPage({ viewport: { width: 640, height: 620 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+      await page.goto(`${origin}/watch/lesson/?lesson=${lesson.id}&cutscenes=off`);
+      const frame = page.frameLocator('#stage iframe');
+      await frame.locator('.metronome-play').click();
+      await frame.locator('.tempo-controls[data-lesson-here]').waitFor();
+      await page.waitForTimeout(400);
+      const box = await frame.locator('.metronome-body').boundingBox();
+      const target = await frame.locator('.tempo-and-uno').boundingBox();
+      const height = Math.min(Math.max(target.height + 24, box.height), 620 - box.y);
+      const width = Math.min(640, height * 8 / 5);
+      const clipHeight = width * 5 / 8;
+      const x = Math.max(0, Math.min(640 - width, target.x + (target.width - width) / 2));
+      const y = Math.max(0, Math.min(620 - clipHeight, target.y + (target.height - clipHeight) / 2));
+      await keep(lesson.id, 'change speed', await page.screenshot({ clip: { x, y, width, height: clipHeight } }));
+      await page.close();
+      return;
+    }
     const page = await browser.newPage({ viewport: { width: 400, height: 760 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
     await page.goto(`${origin}/watch/lesson/?lesson=${lesson.id}&cutscenes=off`);
     const here = page.frameLocator('#stage iframe').locator('[data-lesson-here]').first();

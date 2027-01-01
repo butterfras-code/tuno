@@ -5,7 +5,7 @@ import { el } from '../shared/ui/components.ts';
 import { backLink } from '../shared/ui/go-back.ts';
 import { areas } from '../watch/areas.ts';
 import { lessons } from '../watch/lessons/catalog.ts';
-import { demonstrationAddress, lessonAddress, libraryAddress, readVisit, saveCutscenes, tour, tourAddress, wayBack, type Visit } from '../watch/library.ts';
+import { demonstrationAddress, lessonAddress, libraryAddress, pickLeadLesson, readVisit, saveCutscenes, tour, tourAddress, wayBack, type Visit } from '../watch/library.ts';
 import { playlist } from '../watch/program.ts';
 
 const kinds = {
@@ -22,9 +22,10 @@ function icon(kind: keyof typeof kinds) {
 
 interface Entry { id: string; title: string; about: string; /** The app, or several. */ where: string }
 /** `address` is asked again whenever the visit changes. */
-function card(entry: Entry, kind: keyof typeof kinds, address: () => string, changes: (() => void)[], leading = false) {
+function card(entry: Entry, kind: keyof typeof kinds, address: () => string, changes: (() => void)[], leading = false, domId = entry.id) {
   const node = el('a', `launcher-card lesson-card lesson-card--${kind}${leading ? ' lesson-card--leading' : ''}`), picture = el('span', 'lesson-picture'), label = el('span', 'lesson-kind');
-  node.id = entry.id;
+  node.id = domId;
+  node.dataset.entry = entry.id;
   const update = () => { node.href = address(); };
   update();
   changes.push(update);
@@ -80,16 +81,18 @@ export function mountLibrary(main: HTMLElement) {
   }
 
   // The first lesson is about the setup sentence, so it is here only while that is.
-  const [first, ...more] = (CHROMATIC_TUG_OPEN ? lessons : []).map((lesson, index) =>
-    card({ ...lesson, where: areas[lesson.area].name }, 'do', () => lessonAddress(lesson.id, visit), changes, !index));
+  const available = lessons.filter(lesson => CHROMATIC_TUG_OPEN || !lesson.needsTug);
+  const featured = pickLeadLesson(available);
+  const tryCards = available.map(lesson => card({ ...lesson, where: areas[lesson.area].name }, 'do', () => lessonAddress(lesson.id, visit), changes));
   // The Tour's own list, so the two never differ.
   const list = playlist('library');
   const watching = list.map(journey => card({ ...journey, where: areas[journey.area].name }, 'watch', () => demonstrationAddress(journey.id, visit), changes));
-  // Two ways to begin, side by side: sit back, or have a go. Everything is below them.
+  // Two ways to begin, side by side: sit back, or have a go. Every lesson sits below under Try it yourself.
   const lead = el('section', 'lesson-lead');
   lead.ariaLabel = 'Start here';
-  lead.append(card({ ...tour, where: [...new Set(list.map(journey => areas[journey.area].name))].join(' · ') }, 'watch', () => tourAddress(visit), changes, true), ...(first ? [first] : []));
-  main.append(hero, bar, lead, ...(more.length ? [shelf('lessons', 'Try it yourself', more)] : []),
+  lead.append(card({ ...tour, where: [...new Set(list.map(journey => areas[journey.area].name))].join(' · ') }, 'watch', () => tourAddress(visit), changes, true),
+    ...(featured ? [card({ ...featured, where: areas[featured.area].name }, 'do', () => lessonAddress(featured.id, visit), changes, true, 'try-it')] : []));
+  main.append(hero, bar, lead, ...(tryCards.length ? [shelf('lessons', 'Try it yourself', tryCards)] : []),
     shelf('demonstrations', 'Watch how it goes', watching), createAppFooter());
   mountLandscape(hero);
   // Someone who comes back goes on from the card they chose. A browser that kept this page kept its place as well.

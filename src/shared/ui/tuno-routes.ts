@@ -19,7 +19,7 @@ export function connectToolRoutes(store: PracticeStore) {
     if (state.focus === previous) return;
     previous = state.focus;
     document.title = titles[state.focus];
-    if (focusForPath(location.pathname) !== state.focus) {
+    if (self.origin !== 'null' && focusForPath(location.pathname) !== state.focus) {
       // The original assignment belongs to its entry route. Keep temporary state
       // in memory when switching tools, and avoid a mismatched payload on reload.
       const search = new URLSearchParams(location.search); search.delete('activity');

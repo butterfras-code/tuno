@@ -214,7 +214,7 @@ const watch = {
   entryPoints: { watch: 'src/watch/watch.ts', 'watch-style': 'src/watch/watch.css', frame: 'src/watch/frame/frame.ts',
     'frame-style': 'src/watch/frame/frame.css', 'lesson/lesson': 'src/watch/lessons/lesson.ts', 'lesson/lesson-style': 'src/watch/lessons/lesson.css' },
   outdir: path.join(hostedRoot, 'watch'), bundle: true, write: false, loader: { '.svg': 'dataurl' },
-  define: { ...brandDefines, WATCH_TURNS: JSON.stringify(await turns()) }, metafile: true, minify: !dev,
+  define: { ...brandDefines, CHROMATIC_TUG_OPEN: String(tugOpen), WATCH_TURNS: JSON.stringify(await turns()) }, metafile: true, minify: !dev,
   plugins: [sharedFontsPlugin('/'), ...brandPlugins, { name: 'watch-page', setup(build) {
     build.onEnd(async result => {
       if (result.errors.length) return;
