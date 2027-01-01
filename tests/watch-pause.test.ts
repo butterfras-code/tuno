@@ -6,7 +6,7 @@ import { speakers, type Speakers } from '../src/watch/frame/sound.ts';
 
 /** A browser whose sound needs `stopping` ms to stop and `starting` ms to say that it runs again. Its clock moves `step` ms
  * at a time, and jumps `burst` ms soon after it starts, as real ones do. */
-async function frame({ stopping, starting, step = 10, burst = 8 }: { stopping: number; starting: number; step?: number; burst?: number }) {
+async function frame({ stopping, starting, step = 10, burst = 8, late = false }: { stopping: number; starting: number; step?: number; burst?: number; late?: boolean }) {
   let time = 1000;
   const alarms: { at: number; run: () => void }[] = [];
   const later = (run: () => void, ms = 0) => { alarms.push({ at: time + ms, run }); return alarms.length; };
@@ -18,9 +18,12 @@ async function frame({ stopping, starting, step = 10, burst = 8 }: { stopping: n
     get exact() { return this.played + (this.since === undefined ? 0 : time - this.since); }
     get currentTime() { return Math.floor(this.exact / step) * step / 1000; }
     createGain() { return { gain: { value: 0, setTargetAtTime() {} }, connect() {} }; }
-    suspend() { return new Promise<void>(done => later(() => { this.played = this.exact; this.since = undefined; done(); }, stopping)); }
+    stuck = false;
+    suspend() { if (this.stuck) return Promise.reject(Error('Busy')); return new Promise<void>(done => later(() => { this.played = this.exact; this.since = undefined; done(); }, stopping)); }
     resume() { this.since ??= time; later(() => { this.played += burst; }, starting + 5); return new Promise<void>(done => later(done, starting)); }
     async close() {}
+    stall() { this.played = this.exact; this.since = undefined; }
+    recover() { this.since ??= time; }
   }
   class Param {}
   for (const name of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'setValueCurveAtTime', 'cancelScheduledValues']) Object.assign(Param.prototype, { [name]() {} });
@@ -51,10 +54,12 @@ async function frame({ stopping, starting, step = 10, burst = 8 }: { stopping: n
   const audio = new output.Context(), now = () => inside('performance.now()') as number;
   /** How far the sound is ahead of the picture, in the middle of its steps. */
   const lead = async () => { const all: number[] = []; for (let i = 0; i < 60; i++) { await pass(1); all.push(audio.currentTime * 1000 - now()); } return all.reduce((sum, one) => sum + one) / all.length; };
+  const device = audio as unknown as FakeAudio;
+  if (late) device.stall();
   const together = pausing(clock, output);
   together.learn();
   await pass(400);
-  return { clock, output, pass, now, together, lead };
+  return { clock, output, pass, now, together, lead, device };
 }
 const near = (actual: number, wanted: number, what: string) => assert.ok(Math.abs(actual - wanted) < 7, `${what}: ${actual} is not about ${wanted}`);
 
@@ -90,5 +95,57 @@ test('a pause while the sound is still starting holds', async () => {
   void together.go();
   await pass(300);
   assert.ok(now() > held + 200, 'It goes on');
+  near(await lead(), before, 'The lead');
+});
+
+/** Pauses, goes on, and says how far the picture came in the 500 ms after that. */
+async function pauseOnce({ together, pass, now }: Awaited<ReturnType<typeof frame>>) {
+  together.stop();
+  await pass(1000);
+  const held = now();
+  void together.go();
+  await pass(500);
+  return now() - held;
+}
+const goesOn = (came: number) => assert.ok(came > 400 && came < 600, `The picture came ${came} ms in 500 ms`);
+
+test('the picture goes on after a pause when the sound had stood still for five seconds', async () => {
+  const all = await frame({ stopping: 35, starting: 20 });
+  all.device.stall();
+  await all.pass(5000);
+  all.device.recover();
+  await all.pass(1000);
+  const before = await all.lead();
+  for (let i = 0; i < 4; i++) { goesOn(await pauseOnce(all)); near(await all.lead(), before, 'The new lead'); }
+});
+
+test('the picture goes on after a pause when the sound started late', async () => {
+  const all = await frame({ stopping: 35, starting: 20, late: true });
+  await all.pass(3000);
+  all.device.recover();
+  await all.pass(1000);
+  const before = await all.lead();
+  for (let i = 0; i < 4; i++) { goesOn(await pauseOnce(all)); near(await all.lead(), before, 'The new lead'); }
+});
+
+test('the picture does not leap when the sound could not be stopped', async () => {
+  const all = await frame({ stopping: 35, starting: 20 });
+  all.device.stuck = true;
+  all.together.stop();
+  await all.pass(5000);
+  const held = all.now();
+  void all.together.go();
+  await all.pass(500);
+  goesOn(all.now() - held);
+});
+
+test('many quick pauses, each before the sound has started again, do not add up', async () => {
+  const { together, pass, lead } = await frame({ stopping: 35, starting: 20 });
+  const before = await lead();
+  for (let i = 0; i < 20; i++) { together.stop(); await pass(60); void together.go(); await pass(15); }
+  together.stop();
+  await pass(500);
+  void together.go();
+  await pass(500);
   near(await lead(), before, 'The lead');
 });

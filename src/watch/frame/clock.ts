@@ -105,51 +105,62 @@ export function stoppableClock() {
 }
 export type StoppableClock = ReturnType<typeof stoppableClock>;
 
+/** In shown ms. One stop or start moved the sound by about 20 ms at most on a calm computer, and by 65 ms on an overloaded one.
+ * More than this is no pause: the sound stalled, started late or would not stop, and the picture must not wait or leap for that. */
+const pauseLimit = 250;
+
 /** Stops the picture and its sound, and lets them go on together. Sound takes a moment to stop and to start, and its
  * clock runs on meanwhile, so every pause would put taps further behind the beat. Each audio clock has a usual distance
  * to the picture. After a pause the picture takes that distance again, so that small errors cannot add up. */
 export function pausing(clock: Pick<StoppableClock, 'stop' | 'go' | 'now' | 'skip'>, output?: Pick<Speakers, 'stop' | 'go' | 'clocks'>) {
-  let turn = 0;
+  let turn = 0, held = false, ahead = 0;
   const usual = new Map<object, number>();
-  const gaps = () => (output?.clocks() ?? []).map(({ owner, now }) => ({ owner, gap: now - clock.now() }));
-  /** How far the sound is further ahead than usual. */
-  const slip = (found = gaps()) => found.reduce<number | undefined>((most, { owner, gap }) => {
-    const wanted = usual.get(owner);
-    return wanted === undefined ? most : Math.max(most ?? -Infinity, gap - wanted);
-  }, undefined) ?? 0;
+  const gaps = () => (output?.clocks() ?? []).map(({ owner, now }) => ({ owner, gap: now - clock.now() - ahead }));
+  /** How far the sound is further ahead than usual. A new clock, or one beyond the limit, makes its distance the usual one. */
+  function slip(found = gaps()) {
+    const slips = found.flatMap(({ owner, gap }) => {
+      const off = gap - (usual.get(owner) ?? Infinity);
+      if (Math.abs(off) <= pauseLimit) return off;
+      usual.set(owner, gap);
+      return [];
+    });
+    return slips.length ? Math.max(...slips) : 0;
+  }
+  /** While the picture is held, the sound can only have run on. Looking before and after every start keeps each step small, so
+   * that many quick pauses never reach the limit together. The picture catches up when it goes on. */
+  const follow = () => { ahead += Math.max(0, slip()); };
   /** An audio clock moves in small steps, and in a larger one when it starts. The middle of some frames is steadier than one look. */
   async function settle(own: number) {
-    const looks: ReturnType<typeof gaps>[] = [];
-    while (looks.length < 15) {
+    const seen = new Map<object, number[]>();
+    for (let look = 0; look < 15; look++) {
       await new Promise(requestAnimationFrame);
       if (own !== turn) return;
-      looks.push(gaps());
+      if (look > 3) for (const { owner, gap } of gaps()) seen.set(owner, [...seen.get(owner) ?? [], gap]);
     }
-    const middle = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1]!;
-    const steady = looks.slice(4);
-    const off = middle(steady.map(look => slip(look)));
+    const off = slip([...seen].map(([owner, all]) => ({ owner, gap: all.sort((a, b) => a - b)[all.length >> 1]! })));
     if (off) clock.skip(off);
-    for (const { owner } of steady.at(-1)!) if (!usual.has(owner)) {
-      const seen = steady.flatMap(look => look.filter(item => item.owner === owner).map(item => item.gap));
-      usual.set(owner, middle(seen) - off);
-    }
   }
   return {
     /** Learns the usual distances while both run. */
     learn() { if (output) void settle(turn); },
     stop() {
       turn++;
-      // Made since the last look.
-      for (const { owner, gap } of gaps()) if (!usual.has(owner)) usual.set(owner, gap);
+      // While both run, this only learns. The next start corrects what is small.
+      if (!held) slip();
+      held = true;
       clock.stop();
       output?.stop();
     },
     async go() {
       const own = ++turn;
+      follow();
       await output?.go();
       // Paused again while the sound was still starting.
       if (own !== turn) return;
-      clock.skip(Math.max(0, slip()));
+      follow();
+      held = false;
+      clock.skip(ahead);
+      ahead = 0;
       clock.go();
       if (output) void settle(own);
     },
