@@ -547,7 +547,10 @@ const sections = {
     assert.equal(await booth.locator('strong').textContent(), welcome.title);
     await page.locator('#browse[open] [data-journey=mutt-merge]').click();
     assert.equal(await booth.locator('strong').textContent(), journeyById('mutt-merge').title);
-    await settles(page, true, 1500);
+    // A mouse move just after the choice shows the bar for 1.6 seconds.
+    // It must leave while the introduction is still readable.
+    await settles(page, true, 2500);
+    assert.ok(await booth.locator('.broadcast-third').isVisible(), 'The banner outlasts the controls');
     await onScreen(page, 'mutt-merge');
     await watch.close();
   },
@@ -650,6 +653,9 @@ const sections = {
       await link.click();
       await page.waitForURL(url => url.pathname === areas[journey.area].page);
       await arrives[journey.id]().catch(error => { throw Error(`Your turn for ${journey.id}: ${error.message}`); });
+      // Uno234's controls appear before its artwork finishes loading. Leaving
+      // immediately can abort the service worker's in-flight image fetch in Firefox.
+      if (journey.area === 'rhythm') await page.waitForLoadState('networkidle');
       await reviewScreenshot(page, { path: `${evidence}/turn-${journey.id}.png` });
       await page.goto(home + 'notes/');
       const now = await saved(page);
