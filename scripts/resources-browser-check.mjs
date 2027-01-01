@@ -77,6 +77,9 @@ try {
         await page.setViewportSize(profile.viewport);
         const name = [profile.id, theme, route === '/' ? 'home' : route === '/resources/' ? 'hub' : 'resources'].join('-');
         await decodeVisible();
+        // The landing page repaints its scenery in a ResizeObserver. Cached
+        // images may decode before the browser delivers that resize.
+        if (route === '/') await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         if (!keepSelected) await reviewScreenshot(page, { path: output + '/' + name + '.png' });
         if (route === '/') assert.equal(await page.locator('.resource-shortcuts').isVisible(), profile.viewport.width > 900);
         if (route === '/resources/coloring/') {
