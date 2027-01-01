@@ -120,7 +120,7 @@ Worker options: `--hub <url>`, `--ac-only`, `--standby <minutes>`, `--name <labe
 - **Runners**: every job uses as many runners as a release (`--whole-machine` on `browser-suite.mjs` and `smart-check.mjs`). For a commit from before that option, `more-runners.mjs` raises its limits in memory. Without that option, checks run by hand stay at three at a time so that worktrees can share a computer.
 - **Reuse**: a saved pass counts until a file that check used changes. Opening a page saves the whole suite for offline use, which would tie every check to every app. Only the checks in `offlineCopyChecks` (`scripts/test-browsers.mjs`) get an offline copy; in the others, saving never finishes, as on a first visit. Add a check there when it tests offline use or updates. A unit test catches the usual signs of one that is missing.
 - **After a failure**: a pass from before the latest failure on the same code no longer counts, so a second try really runs.
-- **Closest checks first**: a `smart` job starts with up to eight checks that are most specific to the diff, before the timing checks that must run alone (`closestChecks` in `smart-check.mjs`).
+- **Closest checks first**: a `smart` job starts with up to eight checks: those that test the changed parts, then the most specific of the rest, before the timing checks that must run alone (`firstChecks` in `smart-check.mjs`).
 - **Turns**: a job's turn is when it was queued plus how long it should take (`turns.mjs`). Small jobs pass big ones, but only when queued that soon after, so nothing waits forever.
 - **A free computer**: while a second computer is online, big jobs run one at a time, so quick checks do not wait for them. A big job is held for ten minutes at most, so that a slow computer does not hold up the rest.
 - **Passing lane**: when the hub is busy with a longer job, one `quick` at a time runs beside it, in `~/.cache/tuno-verifyd/worktree-passing/`. A free second computer gets five seconds to take it first. It waits for a check that must run alone to end, and then goes through in one turn; the longer job's next such check waits for it. It runs three browser checks at a time, and its typecheck, unit tests and build at low priority. After 40 minutes it is stopped and says that it ran out of time.
@@ -134,11 +134,11 @@ Three levels, so that working stays fast and nothing reaches tuno.cc unchecked:
 
 | When | Kind | What it covers |
 | --- | --- | --- |
-| Every commit | `quick` (the default) | Typecheck, related unit tests, build, preview and up to eight closest Chromium checks for what the branch changed since it last passed. No class rehearsals and none of the checks that must run alone. |
+| Every commit | `quick` (the default) | Typecheck, related unit tests, build, preview and up to eight Chromium checks that test the [parts](releasing.md#parts-of-tuno) the branch changed since it last passed. No class rehearsals and none of the checks that must run alone. |
 | Once, before merging into `dev` | `smart` | Everything the whole branch can affect, with class rehearsals. In Chromium; a change to `src/board` or any stylesheet also runs its closest checks in Firefox. |
 | After merges into `dev`, and before a release | `dev-train` / `full` | Everything, in both engines. `dev-train` is automatic. |
 
-A quick pass can miss a break in a distant part of the app. It is not enough for a merge.
+A quick pass can miss a break in a distant part of the app. It is not enough for a merge. Its last line names what it did not test: a changed piece without a check of its own, files that belong to no part, and checks that must run alone or had no room. Only a change that no part covers gets a small general sample.
 
 Commit first, because the daemon tests commits. Then queue with `--wait` as a background command and keep working. It returns at the first failed check with the end of that check's log, while the job goes on. Start fixing it: a newer commit replaces the job. If the failure is not yours, `npm run verify:status -- <job>` waits for the rest. Queueing a newer commit of the same branch replaces the older job. Bring your branch up to date with `dev` now and then: a job runs the check scripts of the commit it tests, so an older branch misses later speedups. The client reads `TUNO_VERIFYD_URL` and `TUNO_VERIFYD_TOKEN` from the environment, then from `~/.config/tuno-verifyd.env`. It sends the token in that file only to the address in that file.
 

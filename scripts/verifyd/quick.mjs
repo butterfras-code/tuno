@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { browserChecks as ownChecks } from '../browser-checks.mjs';
+import { parts } from '../parts.mjs';
 import { planSmartCheck, selectBrowserChecks } from '../smart-check.mjs';
 import { VerificationPool } from '../verification-runner.mjs';
 import { canMovePool } from './more-runners.mjs';
@@ -18,14 +20,36 @@ export const PASSING_MINUTES = 40;
 export const OUT_OF_TIME = 124;
 
 /**
- * At most eight checks. Checks this change edits come first, then ones the branch edits, then the most specific.
- * A change that reaches many checks equally still gets a sample of four. Checks that must run alone wait for `smart`.
+ * At most eight checks. Checks this change edits come first, then ones the branch edits, then the ones that test the
+ * changed parts of tUno (parts.mjs). Only a change that no part covers gets a general sample: the most specific checks,
+ * and at least four. Checks that must run alone wait for `smart`.
  */
-export function quickChecks({ checks, closest, sources }, { own = [], alone = new Set() } = {}) {
+export function quickChecks({ checks, closest, sources, claims = NO_CLAIMS }, { own = [], alone = new Set() } = {}) {
   const usable = names => names.filter(name => checks.includes(name) && !alone.has(name));
-  const chosen = new Set(usable([...sources.direct, ...own, ...closest]));
-  for (const name of usable([...sources.evidence, ...checks])) if (chosen.size < ENOUGH) chosen.add(name);
+  const chosen = new Set(usable([...sources.direct, ...own, ...claims.checks]));
+  if (needsSample(claims)) {
+    for (const name of usable(closest)) chosen.add(name);
+    for (const name of usable([...sources.evidence, ...checks])) if (chosen.size < ENOUGH) chosen.add(name);
+  }
   return [...chosen].slice(0, MOST);
+}
+
+const NO_CLAIMS = { parts: [], checks: [], untested: [], unlisted: [] };
+const appFiles = files => files.filter(file => file.startsWith('src/'));
+// A shared piece without a check of its own is reported instead: four screens at random would say little about it.
+const needsSample = ({ checks, untested, unlisted }) => appFiles(unlisted).length > 0 || untested.some(id => !parts[id].shared) || (!checks.length && !untested.length);
+
+/** What a pass does not say, in plain words. `ran` are the checks that quickChecks chose. */
+export function quickNotes({ claims = NO_CLAIMS }, ran, alone = new Set()) {
+  const notes = [], name = id => parts[id].name, unlisted = appFiles(claims.unlisted);
+  const rehearsed = claims.untested.filter(id => parts[id].rehearsed), bare = claims.untested.filter(id => !parts[id].rehearsed);
+  if (bare.length) notes.push(`No browser check directly tests: ${bare.map(name).join(', ')}.`);
+  if (rehearsed.length) notes.push(`Only the class rehearsals directly test: ${rehearsed.map(name).join(', ')}.`);
+  if (unlisted.length) notes.push(`Nothing here directly tests: ${unlisted.slice(0, 5).join(', ')}${unlisted.length > 5 ? ` and ${unlisted.length - 5} more` : ''}. If it is a part of tUno, list it in scripts/parts.mjs.`);
+  const left = claims.checks.filter(check => !ran.includes(check)), tooSlow = left.filter(check => alone.has(check)), noRoom = left.filter(check => !alone.has(check));
+  if (tooSlow.length) notes.push(`Tests this change but must run alone, so it waits for smart: ${tooSlow.join(', ')}.`);
+  if (noRoom.length) notes.push(`Tests this change too, but there was no room: ${noRoom.join(', ')}.`);
+  return notes;
 }
 
 /** What the branch itself changed since `base`. Leaves out what came in by merging dev, which was checked there. */
@@ -76,10 +100,12 @@ async function main() {
   const { browserChecks } = await load('browser-checks.mjs');
   const { exclusiveChecks } = await load('verification-browser.mjs');
   const active = browserChecks.filter(entry => entry.status === 'active').map(entry => entry.file);
+  // A commit from before parts.mjs does not say what its checks test. This copy knows most of them.
+  const entries = browserChecks.some(entry => entry.parts) ? browserChecks : ownChecks;
   const { files, branch } = changedSince(root, values.base);
   // A deleted file has no tests of its own, and would otherwise select them all.
   const present = files.filter(file => existsSync(join(root, file)));
-  const plan = planSmartCheck(root, present, { active });
+  const plan = planSmartCheck(root, present, { active, entries });
   console.log(`Quick check: ${files.length} file${files.length === 1 ? '' : 's'} changed since ${values.base ? `the last pass (${values.base.slice(0, 10)})` : 'dev'}.`);
 
   const run = (command, ...args) => {
@@ -104,9 +130,11 @@ async function main() {
   yielding('npm', 'run', 'build:official');
 
   // The build tells which pages a file ends up in, so choose after it.
-  const selected = selectBrowserChecks(root, present, { active });
+  const selected = selectBrowserChecks(root, present, { active, entries });
   const own = branch.filter(file => file.startsWith('scripts/')).map(file => file.slice('scripts/'.length));
   const checks = quickChecks(selected, { own, alone: exclusiveChecks });
+  const notes = quickNotes(selected, checks, exclusiveChecks);
+  if (selected.claims.parts.length) console.log(`Changed: ${selected.claims.parts.map(id => parts[id].name).join(', ')}.`);
   if (checks.length) {
     const suite = readFileSync(join(root, 'scripts/browser-suite.mjs'), 'utf8');
     if (process.env.TUNO_VERIFYD_POOL) {
@@ -116,7 +144,7 @@ async function main() {
     run(process.execPath, 'scripts/browser-suite.mjs', '--engine', 'chromium',
       ...(values.fresh ? ['--fresh'] : []), ...(!values.passing && suite.includes('wholeMachine') ? ['--whole-machine'] : []), ...checks.flatMap(name => ['--check', name]));
   }
-  done(`Ran ${checks.length} of the ${selected.checks.length} browser checks this change can affect, and no class rehearsals.`);
+  done([`Ran ${checks.length} of the ${selected.checks.length} browser checks this change can affect, and no class rehearsals.`, ...notes].join(' '));
 }
 
 if (import.meta.main) await main();
