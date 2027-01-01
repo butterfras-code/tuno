@@ -79,6 +79,13 @@ try {
     const profiles = [...primaryViewports.map((p) => ({ ...p, whole: true })), ...secondaryViewports];
     const each = async (profile) => {
       const page = await open(profile);
+      // Each picture comes from elapsed time. Play one complete sequence
+      // frame by frame, then jump between the same measured poses elsewhere.
+      const advance = async ms => {
+        if (profile.id === 'chromebook') return page.clock.runFor(ms);
+        await page.clock.fastForward(ms - 50);
+        await page.clock.runFor(50);
+      };
       const seen = new Set();
       // Super deals everyone once a round.
       for (let turn = 0; turn < names.length; turn++) {
@@ -88,7 +95,7 @@ try {
         const film = films[name];
         let last = 0;
         for (const ms of profile.whole ? film.at : film.at.slice(0, 3)) {
-          await page.clock.runFor(ms - last);
+          await advance(ms - last);
           last = ms;
           const now = await read(page, ms), { act, title, width, height } = now, where = `${profile.id} ${name} at ${ms}`;
           assert.equal(now.message, film.reveal && ms < film.reveal ? 'hidden' : 'visible', `${where}: the message`);
@@ -108,7 +115,7 @@ try {
           last += 500;
           await reviewScreenshot(page, { path: `${out}/${profile.id}-${name}-message.png` });
         }
-        await page.clock.runFor(film.end + 100 - last);
+        await advance(film.end + 100 - last);
         await page.locator(stage).waitFor({ state: 'detached' });
       }
       assert.equal(seen.size, names.length, `${profile.id}: everyone had a turn`);

@@ -99,7 +99,15 @@ async function play(page, delay, { hold = false, start = true, bpm = 180, at = [
   lastTake.set(page, take);
   return offset;
 }
-const scored = async page => assert.match(await summary(page), /You (kept|matched)/, JSON.stringify(lastTake.get(page)));
+async function scored(page, { exact = false } = {}) {
+  const take = lastTake.get(page);
+  assert.match(take.summary, /You (kept|matched)/, JSON.stringify(take));
+  // A tempo compliment alone can hide an ungraded rhythm. The five-note
+  // fixture also supplies exact touch timestamps, even at the release cutoff.
+  take.grade = await page.locator('.feedback-snapshot:visible .rhythm-grade').innerText();
+  if (exact) assert.equal(take.grade, 'Rhythm accuracy 100%', JSON.stringify(take));
+  else assert.match(take.grade, /^Rhythm accuracy (?:9\d|100)%$/, JSON.stringify(take));
+}
 
 const scenarios = {
   'count, tap, invitation, hold and retries while the delay moves': async browser => {
@@ -109,9 +117,14 @@ const scenarios = {
     for (const [i, key] of ['1', '2', '3', '4', '1', '2', '3', '4'].entries()) { await page.locator('.count-slot').nth(i).focus(); await page.keyboard.press(key); }
     await page.locator('.count-check').click();
     await btn(page, 'Now tap it!').tap();
-    await play(page, .02, { bpm: 120 }); await scored(page);
+    const corrected = async (delay, options = {}) => {
+      const offset = await play(page, delay, { bpm: 120, ...options });
+      await scored(page);
+      assert.ok(offset && Math.abs(offset.seconds - delay) < .05, JSON.stringify(lastTake.get(page)));
+    };
+    await corrected(.02);
     await btn(page, 'Try Tap + Hold').tap();
-    for (const [i, delay] of [.2, .02, .2].entries()) { await play(page, delay, { hold: true, bpm: 120, start: i === 0 }); await scored(page); }
+    for (const [i, delay] of [.2, .02, .2].entries()) await corrected(delay, { hold: true, start: i === 0 });
   },
   'a last note held to its end keeps its release when the sound is late': async browser => {
     // Five sounds, too few to have been measured before. The last quarter ends 320 ms after the written end.
@@ -125,7 +138,7 @@ const scenarios = {
     };
     const page = await open100();
     await play(page, five.delay, five);
-    await scored(page);
+    await scored(page, { exact: true });
     const text = await evidence(page);
     assert.match(text, /this take uses its own measurement/);
     assert.doesNotMatch(text, /no release observed/);
@@ -139,7 +152,7 @@ const scenarios = {
       // Without a release, recording closes 300 ms after the corrected ending. Scoring then takes a moment.
       assert.equal(waited.closedAtOnce, action !== 'nothing', action);
       assert(waited.closedAfter < 1, action + ' ' + JSON.stringify(waited));
-      await scored(page);
+      await scored(page, { exact: true });
       const text = await evidence(page);
       assert.match(text, /no release observed/, action);
       assert.doesNotMatch(text, /not graded/, action);
