@@ -777,6 +777,8 @@ export function createVerifydServer({
 
     for (const job of inTurn(state.jobs)) {
       if (lane && job.kind === 'preview') continue;
+      // Once it is its turn, the class test waits for the check beside the last job. Nothing starts meanwhile, so more quick checks cannot hold it up.
+      if (job.kind === 'releases' && passingJob) return { job: null, waitMs: shortestWait };
       const held = holdFor(job, ts);
       if (held > 0) {
         shortestWait = shortestWait === null ? held : Math.min(shortestWait, held);
@@ -797,10 +799,11 @@ export function createVerifydServer({
 
   /**
    * A quick check passes a longer job that is running here: it runs beside it, in a folder of its own. One at a time,
-   * and a free computer gets the first chance, because it would not have to share.
+   * and a free computer gets the first chance, because it would not have to share. The class test with old and new pages
+   * runs alone: its steps have 12 seconds each, and a busy computer makes them fail by chance.
    */
   function pickPassingJob() {
-    if (!activeJob || activeJob.kind === 'quick' || passingJob) return { job: null, waitMs: null };
+    if (!activeJob || ['quick', 'releases'].includes(activeJob.kind) || passingJob) return { job: null, waitMs: null };
     const ts = now();
     let waitMs = null;
     for (const job of inTurn(state.jobs)) {
