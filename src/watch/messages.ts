@@ -13,6 +13,8 @@ export interface ToFrame { watch: 'begin' | 'pause' | 'resume' | 'sound' | 'spee
 export type FromLesson =
   | { lesson: 'ready' }
   | { lesson: 'sounding' }
+  /** The learner tapped, clicked or typed inside the app. */
+  | { lesson: 'touched' }
   /** Where the learner is now, in the words of the lower third. Away is anywhere that the lesson does not need. */
   | { lesson: 'at'; step: string; words: string; away?: boolean; next?: boolean; pitch?: number }
   /** It is learned. `setup` is an address of the app with the learner's own setup, if it could make one. */
