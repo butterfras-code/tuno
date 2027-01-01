@@ -64,7 +64,7 @@ const reads = format => releases.get(previous).includes(format);
 const teamSurvival = reads('team-survival-1');
 const sentWhole = sendWhole.has(previous);
 
-const cache = path.join(tmpdir(), 'tuno-releases');
+const cache = process.env.TUNO_RELEASE_CACHE || path.join(tmpdir(), 'tuno-releases');
 const resolveCommit = ref => run('git', ['rev-parse', '--verify', ref + '^{commit}']).toString().trim();
 function release(session, sha) {
   const locks = new Map(releaseParts.map(part => [part, run('git', ['show', sha + ':' + path.posix.join(part, 'package-lock.json')])]));

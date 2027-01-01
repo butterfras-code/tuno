@@ -594,9 +594,13 @@ export function createDefaultRunner({
         }
       } else if (job.kind === 'releases') {
         // The earlier releases it builds are kept here. The system's temporary folder is cleared piece by piece.
-        env.TMPDIR = join(home, 'class-releases');
-        mkdirSync(env.TMPDIR, { recursive: true });
-        const res = await step('old and new', process.execPath, [CLASS_RELEASES, '--live', String(job.against)]);
+        const kept = join(home, 'class-releases');
+        mkdirSync(kept, { recursive: true });
+        // Only those: a slow disk must not hold up the browsers and the class data. Older commits keep everything there.
+        if (supportsOption(join(worktreeDir, 'classroom/mixed-version-rehearsal.mjs'), 'TUNO_RELEASE_CACHE')) env.TUNO_RELEASE_CACHE = join(kept, 'tuno-releases');
+        else env.TMPDIR = kept;
+        const again = (job.firstFailures ?? []).flatMap(check => ['--only', check]);
+        const res = await step('old and new', process.execPath, [CLASS_RELEASES, '--live', String(job.against), ...again]);
         cancelled = res.cancelled;
         if (!cancelled && res.code !== 0) failed = 'Classes with old and new pages failed';
       } else if (job.kind === 'verify-only') {
