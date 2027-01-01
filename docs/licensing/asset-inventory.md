@@ -584,3 +584,7 @@ At Justin’s request, Codex reused the seated Storybook practice portraits betw
 - **AI assistance.** Claude wrote the code.
 - **Third parties.** No stock image, font or outside artwork.
 - **Rights.** The open questions in the existing entries for Uno, Trooper and Daisy apply here too.
+
+## Trombone slide underlay · January 1, 2027
+
+Justin requested a fixed bell between third and fourth position and a moving slide behind the input. Codex redrew the shared [position indicator](../../src/apps/tunotes/ui/trombone.ts) as a close view of the grip, inner tubes, outer sleeves and bell. The return bow is outside this view. The [University of Mississippi trombone reading](https://olemiss.edu/lowbrass/lowbrassmethods/readings/trombonereading.pdf) was consulted for position landmarks. No outside artwork or path data was copied. Spacing models nominal semitone travel. Instrument proportions and tuning vary. This functional diagram uses the existing project grant, with no separate rights clearance claimed.
