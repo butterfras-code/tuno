@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { cachedRelease, releaseParts } from './release-cache.mjs';
+import { openReleaseCache, releaseParts } from './release-cache.mjs';
 import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -62,17 +62,17 @@ const reads = format => releases.get(previous).includes(format);
 const teamSurvival = reads('team-survival-1');
 const sentWhole = sendWhole.has(previous);
 
-function release(ref) {
-  const sha = run('git', ['rev-parse', '--verify', ref + '^{commit}']).toString().trim();
-  const folder = path.join(tmpdir(), 'tuno-releases', 'isolated', sha);
+const cache = path.join(tmpdir(), 'tuno-releases');
+const resolveCommit = ref => run('git', ['rev-parse', '--verify', ref + '^{commit}']).toString().trim();
+function release(session, sha) {
   const locks = new Map(releaseParts.map(part => [part, run('git', ['show', sha + ':' + path.posix.join(part, 'package-lock.json')])]));
-  return cachedRelease(folder, locks, work => {
+  return session.release(sha, locks, work => {
     console.log('Building', sha.slice(0, 7));
     execFileSync('tar', ['x', '-C', work], { input: run('git', ['archive', sha]) });
-    // A checkout can change or disappear while the cached server still needs Wrangler.
-    for (const part of releaseParts) run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], path.join(work, part));
-    run('npm', ['run', 'build:official'], work);
-  });
+  }, (source, dir) => {
+    for (const name of ['package.json', 'package-lock.json']) writeFileSync(path.join(dir, name), readFileSync(path.join(source, name)));
+    run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], dir);
+  }, work => run('npm', ['run', 'build:official'], work));
 }
 /** The candidate with everything in sending.ts turned off, as the release that stops sending would have it. */
 function stoppedRelease(source) {
@@ -84,10 +84,12 @@ function stoppedRelease(source) {
   run('npm', ['run', 'build:official'], work); return work;
 }
 const freePort = () => new Promise(resolve => { const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
-async function classServer(folder, state) {
+async function classServer(folder, state, readerFd) {
   const port = await freePort();
   const child = spawn('./node_modules/.bin/wrangler', ['dev', '--assets', '../dist/hosted', '--port', String(port), '--inspector-port', '0', '--persist-to', state],
-    { cwd: path.join(folder, 'classroom'), detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+    // A detached server can outlive its parent. Keep its cache lease until it exits.
+    { cwd: path.join(folder, 'classroom'), detached: true, stdio: ['ignore', 'pipe', 'pipe', readerFd],
+      env: { ...process.env, CI: '1', MINIFLARE_CACHE_DIR: path.join(state, 'miniflare-cache'), WRANGLER_SEND_METRICS: 'false' } });
   let log = ''; for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { log += data; });
   for (const start = Date.now(); ; await delay(150)) {
     if (await fetch(`http://localhost:${port}/class-api/none`).then(response => response.status === 404, () => false)) break;
@@ -472,11 +474,15 @@ const needsOldServer = new Set([stopping, 'new teacher page, old class server: a
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'tuno-mixed-')), results = [], cleanup = [];
 try {
-  const folders = { previous: release(previous), candidate: options.candidate ? release(options.candidate) : root };
+  const candidate = options.candidate && resolveCommit(options.candidate);
+  const session = openReleaseCache(cache, new Set([...releases.keys(), candidate]));
+  cleanup.push(() => session.close());
+  const folders = { previous: release(session, previous), candidate: candidate ? release(session, candidate) : root };
+  session.start();
   const selected = Object.entries(cases).filter(([name]) => name.includes(options.case));
   if (selected.some(([name]) => name === stopping)) folders.stopped = stoppedRelease(folders.candidate);
   let shared;
-  const servers = selected.some(([name]) => !needsOldServer.has(name)) ? (shared = await classServer(folders.candidate, path.join(scratch, 'shared'))) : undefined;
+  const servers = selected.some(([name]) => !needsOldServer.has(name)) ? (shared = await classServer(folders.candidate, path.join(scratch, 'shared'), session.readerFd)) : undefined;
   if (servers) cleanup.push(() => shared.stop());
   // More classes at once than this make Firefox miss its timeouts.
   const waiting = [...selected], next = async () => { for (let item; (item = waiting.shift());) await rehearse(item); };
@@ -484,9 +490,9 @@ try {
     const started = Date.now(), own = needsOldServer.has(name), state = path.join(scratch, String(selected.findIndex(([other]) => other === name)));
     let host, group, server;
     try {
-      server = own ? await classServer(folders.previous, state) : shared;
+      server = own ? await classServer(folders.previous, state, session.readerFd) : shared;
       host = await site(folders, server); group = people(host);
-      const swap = async version => { host.state.server = undefined; await server.stop(); server = await classServer(folders[version], state); host.state.server = server; };
+      const swap = async version => { host.state.server = undefined; await server.stop(); server = await classServer(folders[version], state, session.readerFd); host.state.server = server; };
       const pages = await check({ ...group, swap });
       const broken = [...new Set(pages.flatMap(page => page.errors))]; assert.equal(broken.length, 0, 'script errors: ' + broken.join(' | '));
       results.push({ name, result: 'passed', seconds: (Date.now() - started) / 1000 });
@@ -500,4 +506,4 @@ try {
   for (const { name, result, reason, seconds } of results) console.log(result === 'passed' ? '✔' : '✖', name, reason ?? `(${seconds.toFixed(0)} s)`);
   console.log(`Previous ${report.previous}, candidate ${report.candidate}: ${results.filter(item => item.result === 'passed').length} of ${results.length} cases passed.`);
   if (results.some(item => item.result !== 'passed')) process.exitCode = 1;
-} finally { await browser.close(); for (const stop of cleanup) await stop(); rmSync(scratch, { recursive: true, force: true }); }
+} finally { await browser.close(); for (const stop of cleanup.reverse()) await stop(); rmSync(scratch, { recursive: true, force: true }); }

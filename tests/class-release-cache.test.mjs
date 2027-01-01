@@ -1,48 +1,79 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { cachedRelease } from '../classroom/release-cache.mjs';
+import { openReleaseCache } from '../classroom/release-cache.mjs';
 
-test('mixed releases reuse only complete, independent installs for the requested locks', t => {
-  const base = mkdtempSync(path.join(tmpdir(), 'release-test-'));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
-  const folder = path.join(base, 'release');
-  const locks = new Map([['', Buffer.from('root')], ['classroom', Buffer.from('class')]]);
-  let builds = 0;
-  function build(work) {
-    builds++;
-    for (const [part, lock] of locks) {
-      mkdirSync(path.join(work, part, 'node_modules/.bin'), { recursive: true });
-      writeFileSync(path.join(work, part, 'package-lock.json'), lock);
-      writeFileSync(path.join(work, part, 'node_modules/.package-lock.json'), '{}');
-    }
-    writeFileSync(path.join(work, 'classroom/node_modules/.bin/wrangler'), '');
-    mkdirSync(path.join(work, 'dist/hosted'), { recursive: true });
-    writeFileSync(path.join(work, 'dist/hosted/index.html'), '');
+const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
+const link = (dir, part = '') => path.join(dir, part, 'node_modules');
+
+function fixture(t) {
+  const cache = mkdtempSync(path.join(tmpdir(), 'release-test-'));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const counts = { installs: 0, builds: 0 };
+  function load(session, sha, root = 'root', classroom = 'class', fail = false) {
+    const locks = new Map([['', Buffer.from(root)], ['classroom', Buffer.from(classroom)]]);
+    return session.release(sha, locks, work => {
+      mkdirSync(path.join(work, 'classroom'));
+      for (const [part, lock] of locks) writeFileSync(path.join(work, part, 'package-lock.json'), lock);
+    }, (source, dir) => {
+      counts.installs++;
+      copyFileSync(path.join(source, 'package-lock.json'), path.join(dir, 'package-lock.json'));
+      mkdirSync(path.join(dir, 'node_modules/.bin'), { recursive: true });
+      if (fail) throw Error('install interrupted');
+      writeFileSync(path.join(dir, 'node_modules/.package-lock.json'), '{}');
+      writeFileSync(path.join(dir, 'node_modules/.bin/wrangler'), '');
+    }, work => {
+      counts.builds++;
+      mkdirSync(path.join(work, 'dist/hosted'), { recursive: true });
+      writeFileSync(path.join(work, 'dist/hosted/index.html'), '');
+    });
   }
-  const load = () => cachedRelease(folder, locks, build);
-  assert.equal(load(), folder);
-  load();
-  assert.equal(builds, 1);
-  for (const part of locks.keys()) {
-    const modules = path.join(folder, part, 'node_modules');
-    const external = path.join(base, part || 'root');
-    renameSync(modules, external);
-    symlinkSync(external, modules, 'dir');
-    if (part) rmSync(external, { recursive: true });
-    const before = builds;
-    load();
-    assert.equal(builds, before + 1);
-    assert.equal(existsSync(external), !part);
-    writeFileSync(path.join(folder, part, 'package-lock.json'), 'changed');
-    load();
-    assert.equal(builds, before + 2);
+  return { cache, counts, load };
+}
+
+test('releases share each matching lock independently and never accept an outside link', t => {
+  const { cache, counts, load } = fixture(t);
+  const session = openReleaseCache(cache, new Set([a, b, c]));
+  t.after(() => session.close());
+  assert.throws(() => load(session, a, 'root', 'class', true), /interrupted/);
+  const first = load(session, a), second = load(session, b), third = load(session, c, 'different');
+  assert.equal(readlinkSync(link(first)), readlinkSync(link(second)));
+  assert.notEqual(readlinkSync(link(first)), readlinkSync(link(third)));
+  assert.equal(readlinkSync(link(first, 'classroom')), readlinkSync(link(third, 'classroom')));
+  assert.deepEqual(counts, { installs: 4, builds: 3 });
+  load(session, a);
+  assert.equal(counts.builds, 3);
+  const outside = mkdtempSync(path.join(tmpdir(), 'outside-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  for (const part of ['', 'classroom']) {
+    const file = link(first, part), expected = readlinkSync(file);
+    rmSync(file);
+    symlinkSync(outside, file);
+    load(session, a);
+    assert.equal(readlinkSync(file), expected);
+    assert.ok(existsSync(outside));
   }
-  rmSync(path.join(folder, 'classroom/node_modules/.bin/wrangler'));
-  assert.throws(() => cachedRelease(folder, locks, () => {}), /Incomplete/);
-  assert.equal(existsSync(folder), false);
-  load();
-  assert.equal(builds, 6);
+  rmSync(path.join(first, 'classroom/node_modules/.bin/wrangler'));
+  load(session, a);
+  assert.deepEqual(counts, { installs: 5, builds: 6 });
+});
+
+test('cleanup waits for readers, preserves shared packages and ignores unrelated and legacy folders', t => {
+  const { cache, load } = fixture(t);
+  const untouched = [path.join(cache, a), path.join(cache, 'isolated', b), path.join(cache, 'builds', 'notes')];
+  for (const dir of untouched) mkdirSync(dir, { recursive: true });
+  const active = openReleaseCache(cache, new Set([a, b]));
+  const first = load(active, a), second = load(active, b, 'different');
+  const unused = readlinkSync(link(first)), shared = readlinkSync(link(first, 'classroom'));
+  active.start();
+  try {
+    openReleaseCache(cache, new Set([b])).close();
+    assert.ok(existsSync(first) && existsSync(unused));
+  } finally { active.close(); }
+  openReleaseCache(cache, new Set([b])).close();
+  assert.ok(!existsSync(first) && !existsSync(unused));
+  assert.ok(existsSync(second) && existsSync(shared));
+  for (const dir of untouched) assert.ok(existsSync(dir));
 });
