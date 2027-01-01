@@ -1,4 +1,5 @@
 // Run against the Pages build served by the local classroom Worker.
+import { reviewScreenshot } from '../scripts/verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '../scripts/test-browsers.mjs';
@@ -13,7 +14,7 @@ await mkdir(output, { recursive: true });
 const browser = await chromium.launch();
 const errors = [];
 const btn = (p, name) => p.getByRole('button', { name, exact: true });
-const shot = (p, name) => p.screenshot({ path: new URL(name + '.png', output).pathname });
+const shot = (p, name) => reviewScreenshot(p, { path: new URL(name + '.png', output).pathname });
 async function seat(range) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true });
   await ctx.addInitScript((range) => {
@@ -67,7 +68,7 @@ async function reviewProfiles(page, screen) {
       screen + ' ' + profile.id,
     );
     if (primaryViewports.includes(profile)) {
-      await page.screenshot({ path: new URL(screen + '-' + profile.id + '.png', directory).pathname });
+      await reviewScreenshot(page, { path: new URL(screen + '-' + profile.id + '.png', directory).pathname });
     }
   }
   await page.setViewportSize({ width: 1366, height: 768 });

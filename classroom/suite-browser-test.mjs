@@ -1,3 +1,4 @@
+import { reviewScreenshot } from '../scripts/verification-screenshots.mjs';
 import { classroomButton } from './teacher-test-actions.mjs';
 // Run with the local Worker serving the built Pages site.
 import assert from 'node:assert/strict';
@@ -38,7 +39,7 @@ let teacherPage;
 const state = (p) => p.evaluate(() => window.roomView);
 const wait = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 9000 });
 async function shot(p, name) {
-  await p.screenshot({ path: new URL(name + '.png', output).pathname });
+  await reviewScreenshot(p, { path: new URL(name + '.png', output).pathname });
 }
 async function layout(p, selector, name) {
   for (const profile of viewportProfiles) {
