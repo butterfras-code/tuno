@@ -85,7 +85,8 @@ try {
         await startRound(page,mode);
       }
       const label=`${engine} ${width}×${height} ${mode}`;
-      await check(page,`${label} ready`);
+      // Practice is already playing. The other modes have a separate ready screen.
+      if (mode !== 'Practice') await check(page,`${label} ready`);
       if (mode==='Pass and Play') {
         const lane = page.locator('.multiplayer-panel');
         await page.clock.fastForward(65000);
@@ -163,7 +164,9 @@ try {
         if (await button(page,'Resume').isVisible()) await button(page,'Resume').click();
         await check(page,`${label} exited fullscreen`);
       }
-      if (mode==='Side by Side') {
+      // Same destination at every size. Cover shrinking from a large display,
+      // growing from a narrow phone and turning a landscape phone.
+      if (mode==='Side by Side' && ['1920x1080','320x568','844x390'].includes(`${width}x${height}`)) {
         await page.setViewportSize({width:760,height:600});await page.clock.runFor(100);
         assert.equal(await button(page,'Pause').isVisible(),true,'Resize must not pause or disable Side by Side');
         assert.equal(await page.locator('.multiplayer-fit-warning').isVisible(),true);
