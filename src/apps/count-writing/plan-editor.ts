@@ -1,4 +1,5 @@
 import { countingProblems } from '../rhythm-walk/counting-feedback.ts';
+import type { CountingDimension } from '../rhythm-walk/counting-feedback.ts';
 import { button, el } from '../../shared/ui/components.ts';
 import type { RhythmMeasure } from '../../music/measure.ts';
 import { compare, divide, subtract } from '../../music/fraction.ts';
@@ -10,6 +11,7 @@ import type { CountToken } from '../../music/counting/vocabulary.ts';
 import { renderMeasure, responsiveNotation } from '../rhythm-walk/shared/notation.ts';
 import { countGrid, slotX } from './grid.ts';
 import { measurePalette } from './palette.ts';
+import { markPicture } from './mark-picture.ts';
 import { countKey, displayCount, syllableBuffer } from './input.ts';
 
 /** Project full inferred extents into bars. Pieces contain no student state. */
@@ -45,7 +47,9 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   hidden: () => boolean; check: () => void; navigate: (id: CountId, delta: number) => void;
   classroom?: boolean; action?: HTMLButtonElement;
   /** A question about what is still wrong at a count. It replaces messages that name the problem. */
-  clue?: (id: CountId) => string | null;
+  clue?: (id: CountId, left: readonly CountingDimension[]) => string | null;
+  /** While correcting: where to go after a change here. 'stay' keeps this count, 'check' means nothing is left. */
+  correct?: (id: CountId) => CountId | 'stay' | 'check' | null;
   /** What to do first, beside this count, after Check with nothing written. */
   invite?: (id: CountId) => string | null;
   reveal: (target: HTMLElement) => void;
@@ -91,6 +95,10 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     active = true; options.activated();
     const fillingBlank = !options.answer().counts[selected];
     buffer.clear(); options.change(enterToken(plan, options.answer(), selected, token));
+    const go = options.correct?.(selected);
+    if (go === 'stay') return;
+    if (go === 'check') return finished();
+    if (go) return options.navigate(go, 0);
     advance(selected, fillingBlank);
   }
   function advance(id: CountId, fillingBlank = false) {
@@ -101,19 +109,20 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
       const answer = options.answer();
       const blank = plan.counts.find(count => !answer.counts[count.id]);
       if (atEnd && blank) return options.navigate(blank.id, 0);
-      const action = options.action;
-      if (!blank && action && !action.disabled) {
-        suspend();
-        options.palette.onkeydown = null;
-        const prompt = el('p', 'palette-context count-ready', options.classroom ? 'Select a count or press Left Arrow to edit.' : `Choose ${action.textContent} or select a count to edit.`);
-        prompt.setAttribute('role', 'status');
-        options.palette.querySelector('.palette-context')?.replaceWith(prompt);
-        action.focus();
-        return;
-      }
+      if (!blank && options.action && !options.action.disabled) return finished();
     }
     options.navigate(id, 1);
   }
+  function finished() {
+    const action = options.action!;
+    suspend();
+    options.palette.onkeydown = null;
+    const prompt = el('p', 'palette-context count-ready', options.classroom ? 'Select a count or press Left Arrow to edit.' : `Choose ${action.textContent} or select a count to edit.`);
+    prompt.setAttribute('role', 'status');
+    options.palette.querySelector('.palette-context')?.replaceWith(prompt);
+    action.focus();
+  }
+  const leftAt = (problems: ReturnType<typeof countingProblems>, id: CountId) => problems.filter(p => p.state !== 'edited' && p.item.countIds.includes(id)).map(p => p.dimension);
   function toggle(control: keyof UnitAnswer) {
     buffer.clear();
     if (!selected || options.hidden()) return;
@@ -148,7 +157,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     const title = el('p', 'palette-context', positionLabel(count));
     title.append(el('span', 'palette-keyboard-hint', options.classroom ? ' · arrows move' : ' · arrows move · Enter checks'));
     const problems = countingProblems(plan, options.result(), options.checked?.() ?? null, options.answer()).filter(p => p.item.countIds.includes(selected!));
-    const question = problems.some(p => p.state !== 'edited') ? options.clue?.(selected) ?? null : null;
+    const left = leftAt(problems, selected), question = left.length ? options.clue?.(selected, left) ?? null : null;
     const explanation = el('p', 'count-correction-context');
     const full = el('span', 'correction-full', question ?? problems.map(p => p.message).join(' '));
     const remaining = problems.filter(p => p.state !== 'edited').map(p => p.name);
@@ -158,16 +167,19 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     explanation.id = `count-correction-${measureIndex}`; explanation.setAttribute('role', 'status');
     explanation.hidden = !problems.length;
     // The question is beside the count already. Here it is only read aloud.
-    explanation.classList.toggle('sr-only', Boolean(question));
+    explanation.classList.toggle('is-question', Boolean(question));
     const row = el('div', 'plan-token-palette');
     tokens.forEach(token => { const b = button(displayCount(token, prefs.offbeat), () => commit(token)); b.setAttribute('aria-label', `Enter ${displayCount(token, prefs.offbeat)}`); row.append(b); });
     const controls = el('div', 'plan-unit-controls');
     for (const [control, name, shortcut] of [['restMarked', 'Rest', 'r'], ['durationIndicated', 'Connect', 'c']] as const) {
-      const b = button(name, () => { toggle(control); buttons.get(selected!)?.focus({ preventScroll: true }); });
-      b.append(el('span', 'unit-shortcut', ` (${shortcut.toUpperCase()})`));
+      const b = button('', () => { toggle(control); buttons.get(selected!)?.focus({ preventScroll: true }); });
+      const label = el('span', '', name); label.append(el('span', 'unit-shortcut', ` (${shortcut.toUpperCase()})`));
+      b.append(markPicture(control, prefs), label);
       b.title = `${name} for the selected unit`;
       b.dataset.unitControl = control; b.setAttribute('aria-pressed', String(state[control])); b.setAttribute('aria-keyshortcuts', shortcut); b.setAttribute('aria-label', `${name} for entire unit at ${positionLabel(unit.counts[0]!)}`); controls.append(b);
     }
+    const next = problems.length && !left.length ? options.correct?.(selected) : null;
+    if (next && next !== 'stay' && next !== 'check') { const b = button('Next Spot', () => options.navigate(next, 0)); b.classList.add('next-spot'); controls.append(b); }
     const restoreFocus = options.palette.contains(options.palette.ownerDocument.activeElement);
     options.palette.replaceChildren(title, explanation, row, controls, el('p', 'setting-hint', 'Rest (R) and Connect (C) affect the whole written unit, including tied notes.'));
     // Refresh removes palette buttons. Keep keyboard entry alive, including at
@@ -229,12 +241,12 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
       b.toggleAttribute('data-correction', relevant.some(p => p.state !== 'edited'));
       b.toggleAttribute('data-awaiting-check', relevant.some(p => p.state === 'edited'));
       if (relevant.length) {
-        const message = relevant.some(p => p.state !== 'edited') && options.clue?.(count.id) || relevant.map(p => p.message).join(' ');
+        const message = relevant.some(p => p.state !== 'edited') && options.clue?.(count.id, leftAt(relevant, count.id)) || relevant.map(p => p.message).join(' ');
         b.setAttribute('aria-label', `${b.getAttribute('aria-label')}. ${message}`);
         b.title = message;
       } else b.removeAttribute('title');
     });
-    const asked = active && selected && problems.some(p => p.state !== 'edited' && p.item.countIds.includes(selected!)) ? options.clue?.(selected) : active && selected && options.invite?.(selected);
+    const asked = active && selected && leftAt(problems, selected).length ? options.clue?.(selected, leftAt(problems, selected)) : active && selected && options.invite?.(selected);
     if (asked) { ask.textContent = asked; const at = x(counts.find(c => c.id === selected)!.localPosition); ask.style.left = `clamp(126px, ${at}%, calc(100% - 126px))`; area.append(ask); } else ask.remove();
     marks.replaceChildren();
     unitPieces(plan, measureIndex).forEach(piece => {

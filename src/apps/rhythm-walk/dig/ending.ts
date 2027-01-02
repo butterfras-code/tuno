@@ -5,6 +5,7 @@ import type { CountId, CountingPlan } from '../../../music/counting/plan.ts';
 import type { CountingAnswer, CountingEvaluation } from '../../../music/counting/answer.ts';
 import type { CountingPreferences } from '../../../music/counting/preferences.ts';
 import { countingScore } from '../counting-feedback.ts';
+import type { CountingDimension } from '../counting-feedback.ts';
 import { clueFor, spotsLeft } from '../clues.ts';
 import type { Spot } from '../clues.ts';
 import type { GenerationSettings } from '../shared/generation.ts';
@@ -123,7 +124,10 @@ export function createEnding(options: {
     /** The same rhythm was just played well. Back to the dig, where the other way to play it waits. */
     played: returned,
     /** What to ask beside a count while the student edits. */
-    clue(id: CountId): string | null { const spot = spots.find(s => s.count.id === id || s.count.unitId === plan.counts.find(c => c.id === id)?.unitId && !s.problems.includes('tokens')); return spot ? clue(spot) : null; },
+    clue(id: CountId, left: readonly CountingDimension[]): string | null { const spot = spots.find(s => s.count.id === id || s.count.unitId === plan.counts.find(c => c.id === id)?.unitId && !s.problems.includes('tokens'));
+      const problems = spot?.problems.filter(p => left.includes(p)); if (!spot || !problems?.length) return null;
+      return clueFor(plan, answer, { count: spot.count, problems }, (misses.get(spot.count.id) ?? 0) > 1, problems.includes('tokens') || !spot.problems.includes('tokens'));
+    },
     forget() { checks = 0; whole = false; played.clear(); misses.clear(); spots = []; unearth.forget(); close(); },
   };
 }

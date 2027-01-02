@@ -41,6 +41,8 @@ test('a missing rest mark and a missing connection ask different questions, in o
   assert.deepEqual(clues(noLine), ['These counts are right. But they’re missing something.']);
   assert.deepEqual(clues(noRest, true), ['How would you show a silence?']);
   assert.deepEqual(clues(noLine, true), ['How would you show one long note?']);
+  // Once the count was changed, nothing says it is right until the next Check.
+  assert.equal(clueFor(plan, noRest, spotsLeft(plan, evaluateAnswer(plan, noRest))[0]!, false, false), 'It’s missing something.');
   const both = enterToken(plan, noRest, at(2).id, '1');
   assert.deepEqual(spotsLeft(plan, evaluateAnswer(plan, both)).map(s => s.problems), [['tokens', 'rests']]);
 });

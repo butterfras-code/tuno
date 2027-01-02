@@ -38,7 +38,7 @@ import '../rhythm-craft/perform.css';
 import './appearance.css';
 import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
-import { correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
+import { correctionGuide, countingProblems, type CountingDimension, type CountingFeedbackContext } from './counting-feedback.ts';
 import { createInvitation, earnedInvitation } from './invitation.ts';
 import { createPerformance } from './performance.ts';
 import { createHelpPage } from './help.ts';
@@ -57,6 +57,8 @@ import { createWritingWorkspace } from './writing-workspace.ts';
 import { openTheDig } from './dig/entry.ts';
 import { createEnding } from './dig/ending.ts';
 import { isBlank } from './clues.ts';
+import { keepBeside } from './beside.ts';
+import './beside.css';
 import { keepCountingDockClear } from './counting-dock.ts';
 
 import { classroomEntry, openClassroom, preparing, pendingKey } from './classroom.ts';
@@ -280,6 +282,15 @@ function focusCounts() {
   const first = initialCountPosition(activity.countingPlan, activity.countingAnswer);
   if (first) editors[first.measure]?.focusPosition(first.id);
 }
+/** After a change, stay until this count has nothing left to fix. Then go to the next one that does. */
+function nextCorrection(id: CountId): CountId | 'stay' | 'check' | null {
+  const problems = countingProblems(activity.countingPlan, activity.countingResult, activity.checkedCountingAnswer, activity.countingAnswer);
+  const left = (at: CountId) => problems.some(p => p.state !== 'edited' && p.item.countIds.includes(at));
+  if (!problems.some(p => p.item.countIds.includes(id))) return null;
+  if (left(id)) return 'stay';
+  const { counts } = activity.countingPlan, at = counts.findIndex(c => c.id === id);
+  return [...counts.slice(at + 1), ...counts.slice(0, at)].find(c => left(c.id))?.id ?? 'check';
+}
 function focusProblem(id: CountId) {
   const details = feedbackSnapshot.querySelector<HTMLDetailsElement>('.treat-details');
   if (details) details.open = false;
@@ -375,6 +386,11 @@ interactionBody.append(countPalette, actions, performance.section, feedbackSnaps
 const playArea = el('div', 'practice-workspace');
 playArea.append(passage, interaction);
 keepCountingDockClear(playArea, passage, interaction);
+const correcting = () => Boolean(activity.countingResult) && countingProblems(activity.countingPlan, activity.countingResult, activity.checkedCountingAnswer, activity.countingAnswer).length > 0;
+const beside = room || preparing || preparingLesson ? null : keepBeside(playArea, interactionBody, {
+  allowed: () => responsePanel === 'counts' && !feedbackOpen && !performing && correcting(),
+  closed: () => editors.forEach(editor => editor.suspend()),
+});
 practiceView.append(playArea, writeResponse);
 const settings = createSettingsPage({
   initialGeneration: generation, levelMeters: true,
@@ -520,9 +536,9 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
         selectResponsePanel('counts');
       },
       hidden: () => responsePanel === 'perform' || performing || feedbackOpen,
-      reveal: target => workspace.reveal(target),
+      reveal: target => { workspace.reveal(target); beside?.to(target); },
       change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; started(); refreshCounting(); },
-      check: evaluateAnswer, action: check, invite: id => startHere && id === activity.countingPlan.counts[0]!.id ? startMessage : null, ...ending ? { clue: (id: CountId) => ending!.clue(id) } : {},
+      check: evaluateAnswer, action: check, invite: id => startHere && id === activity.countingPlan.counts[0]!.id ? startMessage : null, ...ending ? { clue: (id: CountId, left: readonly CountingDimension[]) => ending!.clue(id, left), correct: nextCorrection } : {},
       navigate: (id, delta) => {
         const counts = activity.countingPlan.counts, target = counts[counts.findIndex(c => c.id === id) + delta];
         if (target) editors[target.measure]!.focusPosition(target.id);
@@ -644,7 +660,7 @@ function updateResponseView() {
   passageStrip.querySelectorAll<HTMLElement>('.answer-area').forEach(area => { area.hidden = hideCounts; area.inert = performing || !writing; });
   editors.forEach(editor => editor.refresh());
   decoratePerformance(responsePanel === 'perform' && !performing ? performance.record() : null);
-  tieNotation?.refresh();
+  tieNotation?.refresh(); beside?.sync();
 }
 function decoratePerformance(record: AttemptRecord | null) {
   if (responsePanel === 'perform') practiceView.dataset.phase = performing ? 'input' : record?.status === 'completed' ? 'review' : 'setup';

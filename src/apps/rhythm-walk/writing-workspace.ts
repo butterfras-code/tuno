@@ -127,7 +127,7 @@ export function createWritingWorkspace(passage: HTMLElement, scroll: HTMLElement
     const boundary = bounds.left + scroll.clientWidth - lookAhead;
     // A question beside the count must fit on screen with it.
     const ask = target.closest('.answer-area')?.querySelector('.count-clue')?.getBoundingClientRect();
-    const left = Math.min(rect.left, ask?.left ?? rect.left);
+    const left = ask?.width ? Math.min(rect.left, ask.left) : rect.left;
     if (left < bounds.left + 8) move(scroll.scrollLeft + left - bounds.left - 8);
     else if (rect.right > boundary) move(scroll.scrollLeft + rect.right - boundary);
   }
