@@ -161,8 +161,9 @@ test('the last range comes back exactly for a guest, and reaches a class whole w
       assert.equal(back.id, workingRange, 'not the student’s other custom range'); assert.equal(labels(back), labels(working)); assert.equal(back.collection!.version, version);
       const saved = openSaved(store.savePreset(storedForm(source), 'Mine')); rememberRange(store, saved, true);
       back = restoredPreset(store, personalChoice(store)!); assert.deepEqual([back.id, back.name, labels(back)], [saved.id, 'Mine', labels(saved)]);
-      if (version === 2) assert.equal(personalRange(store, true), undefined);
-      else assert.deepEqual([personalRange(store, true)!.pool, personalRange(store, false)!.pool], [working.pool.map(pitchLabel), working.pool.map(pitchLabel)], 'a class gets the student’s own notes');
+      assert.deepEqual(personalRange(store, true)!.pool, working.pool.map(pitchLabel), 'a class gets the student’s own notes');
+      if (version === 2) assert.equal(personalRange(store, false), undefined, 'games ask for another range');
+      else assert.deepEqual(personalRange(store, false)!.pool, working.pool.map(pitchLabel));
       store.removePreset(saved.id); assert.equal(restoredPreset(store, personalChoice(store)!).id, workingRange);
     }
     rememberRange(store, openSaved(storedForm({ ...fMajor(), instrument: 'trumpet-bb' })), true);
