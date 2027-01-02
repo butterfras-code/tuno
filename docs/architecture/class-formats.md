@@ -33,6 +33,8 @@ The declaration is not stored in the room. It disappears with the connection. It
 - **The page can read all of it:** it gets the normal message.
 - **It cannot:** it gets a *held* message with `classMode.held` and no music, scores or standings. Never a shortened activity. The seat, nickname and connection stay.
 
+**A range that the page would not play holds nobody.** With **Keep each student’s range**, a Practice or Challenge page takes only the expansion and the key signature setting from the teacher’s range. This is so in every release since the baseline. A student page that cannot read the teacher’s range gets C major in its place, with those two settings, and plays the student’s own notes. Projectors show the teacher’s range and can still be held. So can games, and anyone whose page cannot read another part of the activity.
+
 | Who is held | What happens |
 |---|---|
 | Student | Stays in the class and can warm up. The teacher's roster marks the seat `held`, and nobody waits for its answer |
@@ -76,7 +78,7 @@ To stop new sharing, set the relevant switch (`completeKeys`, `noteChoices` or `
 2. **Complete keys and version 1 note choices** are sent whole. `uncommon-names-1` and `range-collection-1` already had the meaning they needed. `needsUncommonNames()` now also finds these notes in Practice and Challenge with movable Do. Baseline pages refuse them there too, and until then nothing sent them. The name means what it always meant.
 3. **Double accidentals have their own name**, `range-collection-2`. A page that reads E♯ does not read F𝄪. Release `5fbe8726` put the reader on tuno.cc and its class server before sending was enabled for Practice and Challenge.
 
-**Mixed releases.** An older teacher page on a new class server sends what it always sent, and says what it leaves out. A new teacher page on an older class server would have been shortened there, so it refuses until the server names what it sends. A teacher who keeps **Keep each student’s range** still sends their own range with the settings. Older pages may be held for it although they would have used the student’s. They update by themselves.
+**Mixed releases.** An older teacher page on a new class server sends what it always sent, and says what it leaves out. A new teacher page on an older class server would have been shortened there, so it refuses until the server names what it sends.
 
 `tests/class-delivery.test.ts` checks every path with the real class server, and `classroom/mixed-version-rehearsal.mjs` with real builds of older releases.
 

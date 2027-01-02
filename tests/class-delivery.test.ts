@@ -10,7 +10,7 @@ import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
 import { pitchLabel, spelling } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { openSaved, storedForm } from '../src/apps/tunotes/domain/saved-range.ts';
-import { captureRange } from '../src/apps/tunotes/sharing.ts';
+import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { captureYardRange } from '../src/apps/tunotes/yard-sharing.ts';
 import { sending } from '../src/shared/sharing/sending.ts';
 import { classFormats } from '../src/shared/classroom/formats.ts';
@@ -93,6 +93,28 @@ test('no page receives a format that it did not declare: launch, reconnect, late
     for (const seat of teacher.view.roster ?? []) assert.equal(!!seat.held, !pages.some(p => p.role === 'student' && p.page.view.name === seat.name && canRead(p.reads, required)), `${name}: ${seat.name}`);
     await teacher.send('end'); // Stops the relay clock.
   }
+});
+test('with each student’s own range, nobody waits for a teacher’s range that they would not play', async () => {
+  for (const preset of [collected, doubles, sharp]) for (const mode of ['practice', 'challenge'] as const) for (const extra of [{}, { solfege: 'movable' }]) for (const rangePolicy of ['personal', 'assigned']) {
+    const about = `${preset.name} ${mode} ${rangePolicy}`, settings = { ...notes(preset, mode), ...extra };
+    const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), wall = await c.projector();
+    const old = await c.connect('student'), current = await c.connect('student', undefined, classFormats), projector = await c.connect('projector', wall);
+    await plant(c.room, { mode, settings, rangePolicy, collective: mode === 'challenge' });
+    const late = await c.connect('student');
+    assert.deepEqual(current.view.classMode.notes, settings, about); assert.deepEqual(teacher.view.classMode.notes, settings, about);
+    for (const page of [old, late]) {
+      assert.equal(!!page.view.classMode.held, rangePolicy === 'assigned', about);
+      assert.equal(!!teacher.view.roster.find((seat: Frame) => seat.name === page.view.name).held, rangePolicy === 'assigned', about);
+      if (rangePolicy === 'assigned') continue;
+      const { ranges: [given], ...rest } = notesAdapter.validate(page.view.classMode.notes), { ranges: [sent], ...kept } = settings;
+      assert.deepEqual(rest, kept, 'the rest of the activity is the teacher’s'); assert.deepEqual([given!.adaptive, given!.showKeySignature], [sent!.adaptive, sent!.showKeySignature]);
+      assert.deepEqual(requiredFormats(page.view.classMode), []); assert.equal(page.view.classMode.rangePolicy, 'personal');
+    }
+    assert.ok(projector.view.classMode.held || !projector.view.classMode.notes, about);
+  }
+  // A game still needs the formats of its own settings.
+  const c = await classRoom(Room), old = await c.connect('student');
+  await plant(c.room, { mode: 'memory', settings: memory(collected), rangePolicy: 'personal' }); assert.ok(old.view.classMode.held);
 });
 test('a held demo and a student’s own relay range follow the same rule', async () => {
   const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), wall = await c.projector();
