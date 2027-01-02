@@ -34,7 +34,7 @@ const size = (node: SVGElement, width: number, height: number) => { node.setAttr
 const frame = () => new Promise<void>(done => requestAnimationFrame(() => done()));
 
 /** Pixels a second past the parts that are right. A long rhythm goes faster, so no run takes long. */
-const hurry = (distance: number) => Math.max(700, distance / 2.2);
+const hurry = (distance: number) => Math.max(460, distance / 3.4);
 /** Seconds at each wrong spot. Many spots share about three seconds. */
 const sniff = (spots: number) => Math.max(.16, Math.min(.5, 3 / spots));
 

@@ -482,7 +482,7 @@ const dig = dug ? openTheDig({
 }) : null;
 // A teacher's own preview keeps the plain feedback. In Class Mode the teacher chooses what comes next.
 const ending = preparing || preparingLesson || room?.role === 'teacher' ? null : createEnding({
-  ways: solo ? ['tap', 'clap'] : [], deeper: solo, hold: solo && linked.kind === 'none', late: performance.oftenUnaligned,
+  ways: solo ? ['tap', 'clap'] : [], deeper: solo, hold: solo && linked.kind === 'none', hear: !room, late: performance.oftenUnaligned,
   current: () => ({ generation: activity.exerciseGeneration, counting: activity.countingPlan.preferences, generated: fixtureId === 'generated' }),
   edit: focusProblem,
   next: () => newExercise(),

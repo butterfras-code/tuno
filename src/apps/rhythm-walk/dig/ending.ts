@@ -29,6 +29,8 @@ export function createEnding(options: {
   deeper: boolean;
   /** Offer Tap + Hold after a good Tap. */
   hold: boolean;
+  /** Offer to play the rhythm after a try that needs work. In a class the teacher decides what is played. */
+  hear: boolean;
   /** Takes keep missing the sound, so it may be late on this device. */
   late: () => boolean;
   current: () => { generation: GenerationSettings; counting: CountingPreferences; generated: boolean };
@@ -131,7 +133,7 @@ export function createEnding(options: {
     const { summary, suggestion } = musicalFeedback(record, assessment), late = unalignedTake(record, assessment);
     const step = late && options.late() ? lateSound('Check Timing') : suggestion;
     said.replaceChildren(el('b', '', summary), ...step ? [` ${step}`] : []);
-    const { generation, counting } = options.current(), help: Help[] = [...assessment.expectedAttacks ? ['hear' as const] : [], ...late ? ['timing' as const] : []];
+    const { generation, counting } = options.current(), help: Help[] = [...options.hear && assessment.expectedAttacks ? ['hear' as const] : [], ...late ? ['timing' as const] : []];
     unearth.surface(); below.node.hidden = false; below.show(choiceFrom(generation, counting, 'write'), help, false, 0, new Set(), true);
     go.textContent = 'Try Again'; go.removeAttribute('disabled');
   }
