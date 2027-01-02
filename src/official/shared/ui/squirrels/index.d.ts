@@ -19,6 +19,8 @@ export interface SquirrelOptions {
   working?: 'crew' | 'drum';
   /** Follow the needle together with just the two heads in frame. */
   huddle?: boolean;
+  /** Frame both players beside the tempo controls. */
+  metronome?: boolean;
   /** A blink supplied by a host when holding a pose. */
   blink?: number;
   /** -50 to 50, for `pitch`. */
