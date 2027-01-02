@@ -206,8 +206,8 @@ try {
   await page.reload();
   assert.equal(await page.locator('h1').textContent(), 'Play Time');
   const games = page.getByRole('navigation', {name:'Arcade games'});
-  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Mutt Merge', 'Yard Sweeper', 'Rhythm Craft', names.explorer, names.tutorials]);
-  assert.equal(await games.getByRole('link').count(), 8);
+  assert.deepEqual(await games.getByRole('heading').allTextContents(), ['Uno Says', 'Hot Dog', 'Yard Guard', 'Mutt Merge', 'Yard Sweeper', 'Rhythm Craft', names.zoomies, names.explorer, names.tutorials]);
+  assert.equal(await games.getByRole('link').count(), 9);
   await games.getByRole('link', {name:'Play ' + names.explorer}).click();
   await page.getByRole('heading', {name:names.explorer, exact:true}).waitFor();
   assert.equal(new URL(page.url()).searchParams.get('game'), 'fingering-explorer');

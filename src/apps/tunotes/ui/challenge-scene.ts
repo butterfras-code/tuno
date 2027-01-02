@@ -1,3 +1,4 @@
+import { Zoomies } from '../engine/zoomies.ts';
 import { resultReward } from './result-reward.ts';
 import { resultOverview, scoreHint } from './results.ts';
 import { actionButton, el } from '../../../shared/ui/components.ts';
@@ -46,7 +47,7 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
   const correct = metric('Correct','challenge-correct'), accuracy = metric('Accuracy','challenge-accuracy'), streak = metric('Best streak','challenge-streak');
   const message = el('p','scoreboard-message result-message');
   const reward = resultReward();
-  const controls = el('div','control-row result-controls'); controls.append(button('Play again',actions.retry,true),button('Change setup',actions.edit));
+  const controls = el('div','control-row result-controls'); const retry = button('Play again',actions.retry,true); controls.append(retry,button('Change setup',actions.edit));
   const details = el('details','round-details practice-result-details');
   const detailList = el('dl'); details.append(el('summary','','Round details'),detailList);
   const overview = resultOverview(statsOverview,reward.node,metrics);
@@ -102,6 +103,7 @@ export function challengeScene(actions: { ready: () => void; resume: () => void;
     },
     finish(s: Challenge, treats = 0, name?: string, reminders: [string,string][] = []) {
       this.update(s,0);
+      retry.textContent = s instanceof Zoomies ? 'Race Again' : 'Play again';
       overview.update(s.attempts);
       reward.update(treats,s.qualified ? 'treat' : 'rest');
       title.textContent = s.end === 'timeout' ? 'Time’s up!' : s.end === 'partial' ? 'Round ended early' : 'Challenge complete';

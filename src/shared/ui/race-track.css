@@ -1,0 +1,45 @@
+.race-track {
+  container-type: size;
+  display: grid; grid-template-rows: repeat(4,minmax(0,1fr));
+  background: var(--color-surface); color: var(--color-ink); font-variant-numeric: tabular-nums;
+  --token: min(23cqh,10cqw);
+}
+.race-lane {
+  display: grid; grid-template-columns: 5em minmax(0,1fr) 3.8em;
+  align-items: center; text-align: center; min-height: 0;
+  font-size: clamp(10px,min(15cqh,4cqw),20px); line-height: 1;
+  --paint: var(--color-teal);
+  background: color-mix(in srgb,var(--paint) 8%,var(--color-surface));
+  border-bottom: 1px solid var(--color-surface);
+  &:nth-child(even) { background: color-mix(in srgb,var(--paint) 14%,var(--color-surface)); }
+  &.is-player {
+    color: #3d2915; --paint: #a14c18;
+    background: linear-gradient(105deg,#ffcf60,#ffebaa);
+  }
+}
+.race-course {
+  position: relative; height: 100%; margin-inline: calc(var(--token) / 2);
+  display: flex; align-items: center;
+  background: linear-gradient(color-mix(in srgb,currentColor 14%,transparent) 0 0) center / 100% 14% no-repeat;
+  &::before { content: ''; position: absolute; inset: 0 -5px 0 auto; width: 10px; background: repeating-conic-gradient(#203444 0 25%,white 0 50%) 0/10px 10px; }
+}
+.race-trail {
+  position: relative; width: 0; height: 14%; background: var(--paint); border-radius: 99px;
+  img {
+    position: absolute; left: 100%; top: 50%; translate: -50% -50%;
+    width: var(--token); height: var(--token); max-width: none; object-fit: contain;
+    border-radius: 50%; background: #fffaf0; box-shadow: 0 0 0 1px var(--paint);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .race-track:not(.finished) .race-trail {
+    transition: width .26s linear;
+    &.moving img { animation: race-stride .48s ease-in-out infinite alternate; }
+  }
+  .race-track.last-stretch:not(.finished) .race-trail.moving img { animation-duration: .29s; }
+  .race-lane:nth-child(even) .race-trail.moving img { animation-delay: -.21s; }
+}
+@keyframes race-stride {
+  from { transform: translateY(2%) rotate(1deg); }
+  to { transform: translateY(-4%) rotate(6deg); }
+}

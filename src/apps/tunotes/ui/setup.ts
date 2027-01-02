@@ -422,7 +422,7 @@ export function localData(store: NotesStore, reload: () => void, playerChanged: 
       profilePreset.set(p.defaultPresetId,findPresetSource(p.defaultPresetId, store.data.customPresets, 'custom')?.name ?? unreadPreset(store.data,p.defaultPresetId)?.name ?? 'Unavailable range');
       previous.disabled = index === 0; next.disabled = index === store.data.profiles.length-1;
     }
-    history.textContent = p ? `${p.results.length} recent sessions · ${p.results.reduce((sum,r) => sum+r.correct,0)} correct notes in retained history. Last session: ${p.results.at(-1)?.correct ?? 0} correct / ${p.results.at(-1)?.attempts ?? 0} attempts.` : 'Guest: progress stays in this session only.';
+    history.textContent = p ? `${p.results.length} recent sessions · ${p.results.reduce((sum,r) => sum+r.correct,0)} correct notes in retained history. Last session: ${p.results.at(-1)?.challenge?.raceInput ? brandNames.zoomies + ' · ' : ''}${p.results.at(-1)?.correct ?? 0} correct / ${p.results.at(-1)?.attempts ?? 0} attempts.` : 'Guest: progress stays in this session only.';
     status.textContent = store.message; kept.textContent = unreadNotice(store.data,brandNames.tunotes); kept.hidden = !kept.textContent; playerChanged();
   };
   profiles.input.addEventListener('change',() => { store.update(data => { data.configuration.profileId = profiles.input.value; const p = data.profiles.find(p => p.id === data.configuration.profileId); if (p && data.configuration.remember) data.configuration.presetId = p.defaultPresetId; }); refresh(); saved.textContent = ''; });

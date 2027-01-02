@@ -1,3 +1,4 @@
+import { Zoomies } from '../engine/zoomies.ts';
 import { notePlayer } from './note-player.ts';
 import { subscribeTheme } from '../../../shared/theme/state.ts';
 import { el } from '../../../shared/ui/components.ts';
@@ -253,6 +254,7 @@ export function roundOutro(actions: { retry: () => void; practice: (next: NextRo
       dialog.classList.toggle('challenge-outro', !!finished.challenge);
       done.hidden = !!finished.challenge;
       retry.hidden = !finished.challenge;
+      retry.textContent = context.session instanceof Zoomies ? 'Race Again' : 'Play again';
       change.textContent = finished.challenge ? 'Change setup' : 'Change notes';
       praise.textContent = finished.praise; say(sentence, finished.sentence);
       const rows = [...finished.details, ...finished.tally.placementDetails()];

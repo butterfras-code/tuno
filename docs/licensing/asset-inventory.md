@@ -495,6 +495,10 @@ The maintainer settled a new Tuner look over four rounds of private prototypes a
 - **References.** None beyond the project's own artwork. No photograph, tracing, third-party art, font or dependency was used.
 - **Permissions.** Existing GPL grant. Not proposed for separate licensing.
 
+## Zoomies (TUNODEVELO-150)
+
+The [Arcade badge](../../src/official/shared/ui/arcade-badges.ts) reuses Uno’s hurrying portrait in both illustration families. The track, speed lines and checked flag are new inline geometry. The [race and podium](../../src/apps/tunotes/ui/zoomies.ts) reuse the existing buddy portraits. The community edition uses the neutral flag tile and Pip. The maintainer specified a four-lane dog race and illustrated podium. Codex composed the badge and layout in code, with no outside art or reference images. Existing source permissions and the current GPL grant apply. Separate rights in the new arrangement have not been assessed. Codex added a small CSS stride and a finish podium with full portraits, pennants and place ribbons using the same approved artwork. No new character drawings or external sources were used.
+
 ## Trombone position indicator · December 26, 2026
 
 Justin requested a small moving slide for keyboard and touch. Codex wrote the schematic SVG paths in [trombone.ts](../../src/apps/tunotes/ui/trombone.ts) and [CSS movement](../../src/apps/tunotes/ui/trombone.css) for both editions. The bell stays fixed while the outer slide travels. The existing instrument picker icon was inspected for context. No path data was taken from it, a photograph or the educational charts. The graphic uses simple tubing, a bell flare and a brace. It is a functional input indicator under the existing project terms. No separate licensing or independent rights clearance is claimed.

@@ -39,6 +39,7 @@ import './ui/memory.css';
 import './ui/yard-guard.css';
 import './ui/yard-sweeper.css';
 import './music-stand.css';
+import './ui/zoomies.css';
 import { el } from '../../shared/ui/components.ts';
 import { practiceView } from './ui/practice-view.ts';
 import { tugParts } from './ui/tug-parts.ts';
@@ -63,7 +64,8 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return root.isConnected ? mountExplorer(root) : () => {};
   }
   // The setup is drawn once, with Tug in it. Fetch it now, so the older setup never shows first and then jumps.
-  const tugSetup = CHROMATIC_TUG_OPEN && !arcadeParam ? tugParts().catch(console.error) : undefined;
+  const zoomies = arcadeParam === 'zoomies' && !mountingRoom && linked.kind === 'none';
+  const tugSetup = CHROMATIC_TUG_OPEN && (!arcadeParam || zoomies) ? tugParts().catch(console.error) : undefined;
   const arcadeLoad = isNotesArcadeActivity(arcadeParam ?? '') ? import('./ui/arcade-games.ts') : undefined;
   arcadeLoad?.catch(() => {});
   const suspend = () => { unloading = true; void session?.store.flush(); };
@@ -287,12 +289,14 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     return cleanup(game.dispose);
   }
   if (tugSetup) { await tugSetup; if (cancelled()) return () => {}; }
-  const header = createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
+  if (zoomies) document.title = brandNames.zoomies + ' · ' + brandNames.arcade;
+  const header = zoomies ? createAppHeader(brandNames.zoomies, 'Race three buddies in 60 seconds.')
+    : createAppHeader(brandNames.tunotes, 'Read Notes with a friend.');
   const workspace = el('div', 'notes-workspace');
   const workspaceHeader = el('div', 'notes-workspace-header');
   /** Someone made this setup out of the sentence, so they get it back as a sentence. */
   const sentence = linked.kind === 'loaded' && linked.value.mode === 'practice' ? linkedSentence(location.href) : undefined;
-  const practice = practiceView(session.store, linked.kind === 'loaded', false, () => links[0]!.click(), !!sentence);
+  const practice = practiceView(session.store, linked.kind === 'loaded', false, () => links[0]!.click(), !!sentence, zoomies);
   const saving = savingNotice(session.store);
   header.append(saving.node);
   const practicePanel = el('section'); practicePanel.append(practice.node);
@@ -305,6 +309,7 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
   let selection = 0;
   let activityIndex = 0;
   function updateClassAction() {
+    if (zoomies) return;
     setClassActivity(current === 0 ? 'practice' : current === 1 ? 'challenge' : null, practice.captureActivity, { host: workspace, demo: practice.startDemo, endDemo: practice.endDemo, commit: practice.rememberClassSetup });
   }
   updateClassAction();
@@ -340,8 +345,13 @@ export async function mountNotes(root: HTMLElement, linked: ActivityLink<NotesAc
     });
     navigation.append(control); return control;
   });
+  if (zoomies) {
+    links[1]!.textContent = brandNames.zoomies;
+    links[2]!.hidden = true;
+    links[1]!.click();
+  }
   workspaceHeader.append(navigation,practice.roundBar);
-  addActivityShare(header, shareControl(notesAdapter,() => activityIndex === 2 && multiplayer ? multiplayer.captureActivity() : practice.captureActivity()));
+  if (!zoomies) addActivityShare(header, shareControl(notesAdapter,() => activityIndex === 2 && multiplayer ? multiplayer.captureActivity() : practice.captureActivity()));
   const fullscreen = el('button','control notes-fullscreen','Enter fullscreen'); fullscreen.type = 'button';
   fullscreen.hidden = true;
   const fullscreenStatus = el('p','fullscreen-status'); fullscreenStatus.setAttribute('role','status');

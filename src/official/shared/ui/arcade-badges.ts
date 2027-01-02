@@ -222,6 +222,16 @@ const explorer = (classic:boolean) => `
   ${shine(44,125,.85)}${shine(155,107,.72)}`;
 
 const badges = {
+  zoomies: ['#73c9d0', (classic:boolean) => `
+    <path d="M0 124L200 98V200H0" fill="#db704d"/>
+    <path d="M0 139L200 113M0 183L200 157" stroke="#fff2cd" stroke-width="5"/>
+    <path d="M133 28L153 143" stroke="#513133" stroke-width="7"/>
+    <g transform="translate(134 30) rotate(-10)">
+      <rect width="60" height="45" fill="#fff6dc"/>
+      <path fill="#352e38" d="M0 0h15v15H0zM30 0h15v15H30zM15 15h15v15H15zM45 15h15v15H45zM0 30h15v15H0zM30 30h15v15H30z"/>
+    </g>
+    ${portrait(86, 101, .25, 'hurry',classic)}
+    <path d="M0 89h34M6 106h36M0 123h30" stroke="#fff6dc" stroke-width="6"/>`],
   'note-sheet': ['#6ac9aa', noteSheet],
   'rhythm-sheet': ['#397aaf', rhythmSheet],
   'staff-sheet': ['#b598df', staffSheet],
