@@ -167,6 +167,8 @@
   #rhythm-dig > .dig-start { position:static; grid-column:2; grid-row:1 }
   .dig-paper { margin-block:var(--gap-sibling) var(--gap-related) }
   .dig-scroll { max-height:max(300px,100dvh - var(--dig-above,300px) - 12px); overflow:hidden auto; scroll-padding-block:68px 8px; scrollbar-width:none }
+  /* A page that scrolls even a little makes a tablet's browser bar slide away and push everything back down. */
+  @media(pointer:coarse) { .dig-scroll { max-height:max(300px,100dvh - var(--dig-above,300px) - 82px) } }
   /* The ground scrolls under the plywood, which stays as it is. */
   .dig-roof { display:block; position:absolute; inset:0 0 auto; z-index:4; width:100%; border-radius:18px 18px 0 0; pointer-events:none }
   #rhythm-dig .dig-yard { height:clamp(500px,100dvh - var(--dig-above,300px) - 64px,760px) }

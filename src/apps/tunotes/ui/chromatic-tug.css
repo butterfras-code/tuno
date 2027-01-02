@@ -939,6 +939,8 @@ html[data-theme='under'] .tug-paper {
     --rope-height: clamp(122px, 26dvh - 44px, 225px);
     font-size: clamp(16px, 2.4dvh, 20px);
   }
+  /* On a tablet the page must not scroll at all, or the browser bar slides away and pushes everything back down. */
+  @media (pointer: coarse) { .chromatic-tug.tug-inline { --rope-height: clamp(122px, min(26dvh - 44px, 71dvh - 418px), 225px); } }
   .chromatic-tug.tug-inline:has(.tug-grid:not([hidden])) {
     --staff-height: clamp(92px, 26dvh - 77px, 184px);
     --rope-height: clamp(122px, 36dvh - 148px, 260px);
