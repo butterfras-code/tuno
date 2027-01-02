@@ -27,7 +27,7 @@
   background: repeating-conic-gradient(from 12deg at 50% 64%, #fffbe454 0 10deg, transparent 10deg 24deg);
 }
 .celebration h2 {
-  font: 1000 min(11vw, 14vh)/1.1 var(--font-heading);
+  font: 1000 min(11vw, 14dvh)/1.1 var(--font-heading);
   letter-spacing: -0.05em;
   text-align: center;
   text-shadow: 0 0.045em white;
@@ -36,8 +36,8 @@
   transform: rotate(-3deg);
 }
 .celebration .uno {
-  width: min(82vw, 65vh);
-  height: min(82vw, 65vh);
+  width: min(82vw, 65dvh);
+  height: min(82vw, 65dvh);
   filter: drop-shadow(0 12px 0 #693e221f);
   z-index: 1;
 }
@@ -46,15 +46,15 @@
   flex: none;
 }
 .celebration.super .uno {
-  width: min(100vw, 76vh);
-  height: min(100vw, 76vh);
+  width: min(100vw, 76dvh);
+  height: min(100vw, 76dvh);
   min-height: 0;
   flex-shrink: 1;
 }
 .celebration .wide-act {
   width: 96vw;
   /* A scene may say how tall it is for its width. */
-  height: min(96vw * var(--tall, 0.625), 76vh);
+  height: min(96vw * var(--tall, 0.625), 76dvh);
   min-height: 0;
   z-index: 1;
 }
@@ -129,7 +129,7 @@
   }
   .celebration.super.loud .wide-act {
     width: 50vw;
-    height: 76vh;
+    height: 76dvh;
     /* The scene has empty floor on both sides, which may run under the edge of the words and off the screen. */
     overflow: visible;
   }
@@ -186,11 +186,11 @@
 }
 @keyframes scatter {
   from {
-    translate: 0 -26vh;
+    translate: 0 -26dvh;
     transform: rotate(-90deg);
   }
   to {
-    translate: 0 20vh;
+    translate: 0 20dvh;
     transform: rotate(60deg);
   }
 }

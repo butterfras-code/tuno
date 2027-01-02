@@ -123,7 +123,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
       .practice-companion .treat-progress { display: none; }
     }
     .practice-play-header { margin: 0; }
-    .practice-help summary { font-size: 13px; }
     .horn-side { margin: 0; font-size: 12px; }
     .control-row .control, .fingering-actions .control { padding-inline: 5px; font-size: 13px; }
   }
@@ -182,10 +181,6 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   flex-wrap: nowrap; justify-self: stretch; container: round-actions / inline-size;
 }
 #home.is-playing.music-stand[data-tight] .play-stage.practice-view:not(.class-practice, .challenge-active) .practice-play > .control-row { container-type: normal; }
-@container round-actions (width < 270px) {
-  #home.is-playing.music-stand .practice-play > .control-row > .practice-help summary { font-size: 0; min-width: 40px; text-align: center; }
-  #home.is-playing.music-stand .practice-play > .control-row > .practice-help summary::after { content: '?'; font-size: 16px; }
-}
 @container round-actions (width < 360px) {
   #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) { gap: 4px; }
   #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .control { padding-inline: 6px; flex-shrink: 0; }
@@ -196,18 +191,10 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     &::after { content: '♩'; font-size: 20px; line-height: 1; }
   }
 }
-@container round-actions (width < 430px) {
-  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary { font-size: 0; min-width: 40px; text-align: center; }
-  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary::after { content: '?'; font-size: 16px; }
-}
 @container round-actions (width < 200px) {
   #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) { gap: 2px; }
   #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .control { padding-inline: 2px; }
-  #home.is-playing.music-stand .practice-play > .control-row:has(> :is(.practice-sound-toggle, .practice-continue):not([hidden])) > .practice-help summary { min-width: 24px; }
 }
-/* In the one row a small phone leaves, help is always the short one. */
-#home.is-playing.music-stand[data-tight] .practice-help summary { font-size: 0; min-width: 24px; text-align: center; }
-#home.is-playing.music-stand[data-tight] .practice-help summary::after { content: '?'; font-size: 16px; }
 #home.music-stand:is([data-short],[data-compact]) {
   .answer-rows { display: block; }
   .answer-key-hints { display: none; }
@@ -292,6 +279,76 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   .round-identity { display: grid; gap: 0; line-height: 1.2; font-size: 13px; padding: 0; }
   #home .round-bar { gap: 4px; }
   #home .round-bar .control { padding-inline: 8px; }
+}
+
+/* The paper holds everything about the round: its name and score over the clef, Pause, Finish and Sound in the foot.
+   Only very high and low notes reach those edges, near the middle. The dog has the whole height beside it. */
+#home#home.is-playing.music-stand:not([data-hand], [data-short]) .play-stage.practice-view:not(.challenge-active) {
+  --friend: clamp(256px,27vw,520px);
+  grid-template-columns: auto minmax(0,1fr) var(--friend);
+  grid-template-rows: auto auto minmax(72px,1fr) auto auto;
+  grid-template-areas: 'title title friend' 'counts counts friend' '. . friend' 'actions feedback friend' 'entry entry entry';
+  row-gap: 0;
+  .practice-play > :is(.staff-panel, .notes-pause) { grid-area: 1 / 1 / 5 / 3; }
+  .practice-play > .staff-panel > .staff { box-sizing: border-box; padding-block: var(--space-2) var(--space-6); }
+  /* While the music is put away, Paused and Resume stand in its place, so nothing else moves. */
+  .practice-play > .notes-pause { display: grid; place-content: center; justify-items: center; align-self: stretch; margin: 0; }
+  .practice-play > .notes-pause[hidden] { display: none; }
+  .practice-play > :is(.practice-play-header, .counts, .feedback, .control-row) { z-index: 1; }
+  .practice-play-header { justify-content: start; padding: var(--gap-sibling) var(--pad-card) 0; }
+  .counts { max-width: 22em; padding: 0 var(--pad-card); text-align: start; font-size: 13px; }
+  .practice-play > .control-row { container-type: normal; flex-wrap: nowrap; justify-content: start; padding: 0 var(--gap-sibling) var(--gap-sibling); .control, .ui-control { white-space: nowrap; } }
+  .practice-play > .feedback { min-height: 44px; align-content: center; align-self: end; padding: 0 var(--pad-card) var(--gap-sibling) 0; text-align: start; }
+  .note-entry { margin-top: var(--gap-label); }
+}
+#home#home.is-playing.music-stand[data-compact]:not([data-hand], [data-short]) .play-stage.practice-view:not(.challenge-active) {
+  --friend: clamp(88px,35%,200px);
+  grid-template-columns: minmax(0,1fr) var(--friend);
+  grid-template-rows: auto auto minmax(72px,1fr) auto auto auto;
+  grid-template-areas: 'title friend' 'counts friend' '. friend' 'feedback friend' 'actions friend' 'entry entry';
+  .practice-play > :is(.staff-panel, .notes-pause) { grid-area: 1 / 1 / 6 / 2; }
+  .practice-play > .staff-panel > .staff { padding-block: 56px 84px; }
+  .practice-play-header { padding: var(--gap-label) var(--gap-sibling) 0; h2 { overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; } }
+  .counts { padding: 0 var(--gap-sibling); font-size: 12px; letter-spacing: -.015em; min-height: 2.3em; }
+  .practice-play > .control-row { container-type: inline-size; justify-self: stretch; gap: var(--gap-label); padding: 0 var(--gap-label) var(--gap-label); }
+  .practice-play > .feedback { min-height: 36px; align-content: end; padding: 0 var(--gap-sibling) var(--gap-label); text-align: center; line-height: 1.2; }
+  /* The button that changes the dog stands over it, so the dog gets the whole narrow column. */
+  > .practice-companion { display: grid; width: 100%; height: auto; padding: 44px 0 0; grid-template-columns: minmax(0,1fr); }
+  > .practice-companion .uno:has(.change-buddy) { max-width: none; }
+  > .practice-companion .uno { width: min(100cqw, max(44px, 100cqh - 38px)); }
+  > .practice-companion .notes-dog .change-buddy { left: auto; right: 0; top: auto; bottom: 100%; }
+  > .practice-companion .treat-progress { display: block; width: auto; justify-self: center; text-align: center; font-size: 12px; }
+  /* A class, the beats or Continue add more than the foot of a narrow paper can hold. They take rows of their own. */
+  &:is(.class-practice, :has(:is(.practice-sound-toggle, .practice-continue):not([hidden]))) {
+    grid-template-areas: 'title friend' 'counts friend' '. friend' 'feedback friend' 'actions actions' 'entry entry';
+    .practice-play > :is(.staff-panel, .notes-pause) { grid-area: 3 / 1 / 5 / 2; }
+    .practice-play > .staff-panel > .staff { padding-block: 0 36px; }
+    .practice-play > .control-row { justify-content: center; padding: var(--gap-label) 0 0; }
+    @media (max-width: 380px) {
+      .practice-play > .control-row :is(button.control, .staff-audio .ui-control) { padding-inline: 5px; font-size: 13px; white-space: normal; }
+      .practice-play > .control-row > .practice-help { margin-inline: -6px; }
+    }
+  }
+}
+
+/* An upright screen has height to spare, so the dog sits over a paper as wide as the screen. */
+@media (max-aspect-ratio: 4/5) and (min-height: 760px) {
+  #home#home#home.is-playing.music-stand:not([data-hand], [data-short]) .play-stage.practice-view:not(.challenge-active) {
+    grid-template-columns: auto minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) auto auto minmax(96px,1fr) auto auto auto;
+    grid-template-areas: 'friend friend' 'title title' 'counts counts' '. .' 'feedback feedback' 'actions actions' 'entry entry';
+    .practice-play > :is(.staff-panel, .notes-pause) { grid-area: 2 / 1 / 7 / 3; }
+    .practice-play > .staff-panel > .staff { padding-block: 48px; }
+    .counts { max-width: none; min-height: 0; }
+    /* Words rise from the foot of the paper and take no height, so the note stays where it is while a student reads. */
+    .practice-play > .feedback { min-height: 0; margin-top: -200px; align-self: end; padding: 0 var(--gap-sibling) var(--gap-label); text-align: center; }
+    > .practice-companion { padding: 0 0 var(--gap-label); .uno { width: min(100cqw - 104px, 100cqh - 26px); } .notes-dog .change-buddy { left: 100%; right: auto; top: 0; bottom: auto; } }
+    &:is(.class-practice, :has(:is(.practice-sound-toggle, .practice-continue):not([hidden]))) {
+      .practice-play > :is(.staff-panel, .notes-pause) { grid-area: 2 / 1 / 6 / 3; }
+      .practice-play > .staff-panel > .staff { padding-block: 48px 16px; }
+      .practice-play > .control-row { justify-content: center; padding-top: var(--gap-label); }
+    }
+  }
 }
 
 /* One paper. The first row is reserved for time, separate from every SVG mark. */
@@ -419,3 +476,15 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 #home.is-playing.music-stand[data-string-region] .play-stage.practice-view {
   background: var(--color-surface); border-radius: 16px;
 }
+
+/* Help beside "Tap a note to answer": a small mark that takes a full tap. */
+.answer-foot { display: flex; align-items: center; gap: var(--gap-label); padding: 0 var(--gap-label) var(--gap-label); }
+.answer-foot > .answer-preview { flex: none; max-width: calc(100% - 48px); }
+#home .play-stage .practice-help { position: relative; flex: none; margin: 0; }
+#home .play-stage .practice-help > summary {
+  display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; min-height: 0; padding: 0; margin-block: -8px; font-size: 0; list-style: none; cursor: pointer; color: var(--color-accent);
+  &::-webkit-details-marker { display: none; }
+  &::after { content: '?'; display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid currentColor; border-radius: 50%; font: 800 15px/1 var(--font-body); }
+}
+#home .play-stage .control-row > .practice-help > summary { margin-block: 0; }
+#home .play-stage .answer-foot > .practice-help[open] p { left: 0; right: auto; z-index: 5; }

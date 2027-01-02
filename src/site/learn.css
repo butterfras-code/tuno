@@ -1,5 +1,5 @@
 body > main[data-page=learn] { padding: 0 0 24px; max-width: none }
-main[data-page=learn] > .launcher-brand { margin-bottom: clamp(12px, 2vh, 20px) }
+main[data-page=learn] > .launcher-brand { margin-bottom: clamp(12px, 2svh, 20px) }
 .lesson-bar, .lesson-lead, .lesson-shelf, main[data-page=learn] > .suite-footer { width: min(1160px, 92%); margin-inline: auto }
 .lesson-bar {
   box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; padding: 2px 16px;
@@ -24,7 +24,7 @@ main[data-page=learn] > .launcher-brand { margin-bottom: clamp(12px, 2vh, 20px) 
   .lesson-cutscenes input { appearance: auto; width: 24px; height: 24px }
 }
 
-.lesson-shelf { margin-top: clamp(14px, 2.4vh, 26px) }
+.lesson-shelf { margin-top: clamp(14px, 2.4svh, 26px) }
 /* On its own ground, clear of the grass. */
 .lesson-shelf h2 {
   width: fit-content; margin-bottom: 10px; padding: 5px 16px 6px; border-radius: 30px; background: var(--color-surface); color: var(--color-ink);
@@ -45,7 +45,7 @@ main[data-page=learn] > .launcher-brand { margin-bottom: clamp(12px, 2vh, 20px) 
 .lesson-card small { margin-top: auto; padding-top: 6px; font: 700 14px/1.2 var(--font-body); color: var(--color-muted) }
 
 /* The first row: the Tour and the first lesson share it, with bigger pictures. */
-.lesson-lead { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--launcher-gap); margin-top: clamp(12px, 2vh, 20px) }
+.lesson-lead { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--launcher-gap); margin-top: clamp(12px, 2svh, 20px) }
 .lesson-card--leading.launcher-card { border: 3px solid var(--color-teal) }
 .lesson-card--leading .lesson-picture { aspect-ratio: 2 / 1 }
 .lesson-card--leading .lesson-words { gap: 7px; padding: 16px clamp(16px, 2vw, 28px) 20px }

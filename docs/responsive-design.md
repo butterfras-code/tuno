@@ -33,6 +33,41 @@ The [handoff review](../scripts/pass-and-play-review.mjs) rotates a live turn ac
 
 On a phone, tap the tempo steps and Tap tempo quickly, then try the beat accents, octave buttons and piano keys. Repeated taps should stay at the same zoom level. Check that two fingers can still pinch to zoom.
 
+## Spacing roles
+
+Choose a gap by the relationship it shows. The roles in [tokens.css](../src/tokens.css) name the shared scale.
+
+| Role | Size | Use it between |
+| --- | --- | --- |
+| `--gap-label` | 4px | a label and its control |
+| `--gap-sibling` | 8px | controls in one decision |
+| `--gap-related` | 12px | the music and the controls that answer it |
+| `--gap-group` | 24px | separate decisions |
+| `--pad-card` | 16px | the edge of an activity or setup card and its contents |
+| `--pad-browse` | 24px | the edge of a card on pages for browsing |
+
+Height has its own roles, because it runs out first:
+
+| Role | Size | Use it for |
+| --- | --- | --- |
+| `--vertical-tap` | 44px | the height every control takes a tap in |
+| `--vertical-size-segment` | 36px | the visible height of a secondary choice, such as modes and ways to answer |
+| `--vertical-size-sentence` | 32px | the visible height of a field inside a sentence |
+| `--vertical-pad-segment`, `--vertical-pad-sentence` | 3px, 6px | the empty space above and below it that still takes the tap |
+| `--vertical-gap-sentence` | 4px | between the lines of a sentence |
+
+A secondary control looks slim and still takes a 44px tap. Its clear edge reaches into the gaps beside it, so those gaps cost nothing. See [input-workspace.css](../src/shared/ui/input-workspace.css). Give the height this saves to the music and the dogs: students play for the treats, so the dog ranks almost level with the staff and the controls. Put a message in space that is already there, such as the foot of the paper or the sky over the dig, before giving it a row. Use the width beside a control before adding a row below it.
+
+Use a plain length when a drawing, a measured fit or a touch target sets the size. Most older styles still use plain lengths, and that is fine. Change them when you work on that screen anyway. [A test](../tests/spacing-roles.test.mjs) fails when a stylesheet gains plain spacing lengths. Use a role, or run `node scripts/spacing-lengths.mjs --write` and say why in the pull request.
+
+Spend spare height on the music and the dog first, then on the answers. An activity fills its screen: in Practice the staff and Uno share the height beside each other, or stacked on a tall screen, and in Perform the music grows, the drummer plays beside or above the pad, and the pad keeps one size near the hand. Never stretch a button to fill a screen. Only pages for browsing scroll.
+
+Never size a student’s screen with plain `vh`. On a tablet or phone it counts the space behind the browser’s own bar, so the bottom of the screen ends up out of sight. Use `dvh` for a screen that fills the visible area and does not scroll. Use `svh` for a part of a page that scrolls: it is the height with the bar showing, so nothing changes size during a scroll. On a computer all three are the same, so desktop checks cannot catch this mistake.
+
+## Short screens
+
+New height rules use `max-height` of 700, 620 or 500 pixels: a Chromebook, a short laptop window and a phone on its side. They are design targets, not new test sizes: check them in the sizes a suite already visits. Older rules use many other heights. Move one to the nearest of these when you change it, and check both sides of the new limit.
+
 ## Target profiles
 
 - Classroom: 1920 × 1080; secondary 1280 × 720. Prioritize large notation and
@@ -62,7 +97,7 @@ profiles. Screens must adapt between targets as well as at their exact sizes.
   controls remain reachable. Ordinary page scrolling is allowed.
 - Preserve the existing 48px control-height design guidance for primary touch
   controls. Other touch targets, including tuNotes answer buttons, are at least
-  44px. Color is never the only signal. Keep visible keyboard focus and equivalent keyboard actions; do not
+  44px. Color is never the only signal. Keep visible keyboard focus and equivalent keyboard actions. The focus ring shows while someone moves with the keyboard, and a tap or click hides it ([focus-ring.ts](../src/shared/ui/focus-ring.ts)); do not
   depend on hover. See [design handoff](https://github.com/butterfras-code/tuno/blob/8964e7890caf3bb097877291f0117f83db3b5d01/docs/design-handoff.md).
 - Keep exercise and primary response controls visible together where feasible;
   short screens must not require repeatedly scrolling between stimulus and input.

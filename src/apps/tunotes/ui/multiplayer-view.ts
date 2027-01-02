@@ -20,7 +20,7 @@ import { defaultPreset, fingerprint, clefForPitch, findPresetSource, normalizePr
 import type { Preset } from '../domain/presets.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import type { ChallengeRules } from '../engine/challenge.ts';
-import { MAX_PLAYERS, canPair, displayNames, schedule, standings } from '../engine/multiplayer.ts';
+import { MAX_PLAYERS, canPair, tooSmallToPair, displayNames, schedule, standings } from '../engine/multiplayer.ts';
 import type { Format, PlayerEntry } from '../engine/multiplayer.ts';
 import { PressGate } from '../engine/practice.ts';
 import type { PromptToken } from '../engine/practice.ts';
@@ -74,17 +74,26 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
   const setupDog = animatedUno(); setupDog.pose('rest'); presetUI.companion.append(setupDog.node);
   editor.append(presetUI.node);
   const rules = challengeSetup('Multi Player Mode',true); rules.node.hidden = false;
-  const format = segments<Format>('Play Style',[['turns','Pass and Play'],['pairs','Side by Side'],['head-to-head','Head to Head']],value => { selectedFormat = value; refreshFormat(); refreshSetupInfo(); });
+  const format = segments<Format>('Play Style',[['turns','Pass and Play'],['pairs','Side by Side'],['head-to-head','Head to Head']],value => { selectedFormat = value; pairsWaiting = false; refreshFormat(); refreshSetupInfo(); });
   let linkedStyle = false;
+  // Side by Side was chosen, but the screen is too small now. It returns when there is room.
+  let pairsWaiting = false;
   let selectedFormat: Format = 'pairs';
   format.node.className = 'practice-mode-choices';
   format.buttons.forEach(control => control.classList.add('range-content-button'));
+  const phoneSized = () => tooSmallToPair(window.innerWidth, window.innerHeight);
+  let phone = phoneSized();
   function refreshFormat() {
+    // A shared activity keeps the style its sender chose, with the notice during play.
+    const unavailable = phone && !linkedStyle;
+    if (unavailable && selectedFormat === 'pairs') { selectedFormat = 'turns'; pairsWaiting = true; }
+    else if (!unavailable && pairsWaiting) { selectedFormat = 'pairs'; pairsWaiting = false; }
     format.update([selectedFormat]);
     format.buttons.forEach(control => {
       const mark = el('span','range-content-mark',control.getAttribute('aria-pressed') === 'true' ? '✓' : '');
       mark.setAttribute('aria-hidden','true');
       const heading = el('span','multiplayer-style-heading'); heading.append(el('span','',control.getAttribute('aria-label')!),mark);
+      control.hidden = unavailable && control.dataset.value === 'pairs';
       const hintText = { turns: 'Take turns', pairs: 'Sit together', 'head-to-head': 'Face each other' }[control.dataset.value as Format];
       const hint = el('span','multiplayer-style-hint',hintText);
       hint.id = `multiplayer-style-hint-${control.dataset.value}`; control.setAttribute('aria-describedby',hint.id);
@@ -127,20 +136,24 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     if (remembered === 'solfege' || remembered === 'names') roundInput.value = remembered;
     if (!solo?.solfege && localStorage.getItem(systemPreference) === 'fixed') preferredSystem = 'fixed';
   } catch { /* Session-only settings. */ }
-  const systems = segments<DoSystem>('Solfège system',[['fixed','Fixed Do'],['movable','Movable Do']],value => {
-    preferredSystem = value;
-    try { localStorage.setItem(systemPreference,value); } catch { /* Session-only settings. */ }
+  const systems = el('select','control');
+  systems.setAttribute('aria-label','Solfège system');
+  systems.append(new Option('Fixed Do','fixed'),new Option('Movable Do','movable'));
+  systems.onchange = () => {
+    preferredSystem = systems.value as DoSystem;
+    try { localStorage.setItem(systemPreference,preferredSystem); } catch { /* Session-only settings. */ }
     refreshInput();
-  });
+  };
   const inputHint = el('p','muted');
-  roundSetup.append(inputLabel,systems.node,inputHint);
+  // The sentence above the notes takes these in. Without it, they stand on their own.
+  roundSetup.append(inputLabel,systems,inputHint);
   const setupAdaptive = () => tug?.adaptive() ?? adaptive;
   const supportsMovable = (preset: Preset) => movableReady(preset,setupAdaptive() ? expansionPlan(preset) : []);
   function refreshInput() {
     const available = players.some(player => supportsMovable(player.preset));
-    systems.node.hidden = inputHint.hidden = roundInput.value !== 'solfege';
-    systems.update([available ? preferredSystem : 'fixed']);
-    systems.buttons[1]!.disabled = !available;
+    systems.hidden = inputHint.hidden = roundInput.value !== 'solfege';
+    systems.value = available ? preferredSystem : 'fixed';
+    systems.options[1]!.disabled = !available;
     inputHint.textContent = 'Each player uses their written key. Keyless ranges and unsupported alterations use Fixed Do.';
   }
   roundInput.onchange = () => {
@@ -192,7 +205,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
   const fitWarning = el('div','multiplayer-fit-warning'); fitWarning.hidden = true;
   const fitWarningText = el('p','','This screen may work better with Pass and Play. Switching starts a new round.');
   fitWarning.setAttribute('role','status');
-  const restart = button('Switch to Pass and Play',() => { finishActive(true); selectedFormat = 'turns'; refreshFormat(); startRound(); });
+  const restart = button('Switch to Pass and Play',() => { finishActive(true); selectedFormat = 'turns'; pairsWaiting = false; refreshFormat(); startRound(); });
   fitWarning.append(fitWarningText,restart);
   const panels = el('div','multiplayer-panels');
   roundHeader.append(roundTitle,roundSummary,roundActions,fullscreenHelp);
@@ -706,6 +719,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
       control.textContent = vertical ? previous ? '↑' : '↓' : previous ? '←' : '→';
       control.setAttribute('aria-label',(control.getAttribute('aria-label') ?? '').replace(/ (up|down|left|right)$/,` ${vertical ? previous ? 'up' : 'down' : previous ? 'left' : 'right'}`));
     });
+    if (phone !== phoneSized()) { phone = !phone; if (round.hidden) refreshFormat(); }
     refreshSetupInfo();
     updateKeyHelp();
     if (!round.hidden) fitWarning.hidden = selectedFormat !== 'pairs' || pairFits();
@@ -737,6 +751,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
       if (disposed) return;
       tug = chromaticTug(presetUI, {
         adapt: () => adaptive,
+        shared: { choices: [roundInput,systems], hint: inputHint },
         preview: (preset, valid) => {
           const player = players.find(p => p.id === selectedId)!;
           if (valid && preset) {
@@ -747,10 +762,11 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
           updateSetupSummary();
         },
       });
+      inputLabel.remove();
       tug.top.append(setupUtilities);
       setupUI.node.classList.add('tug-layout');
       start.removeAttribute('aria-haspopup');
-      if (!pairFits()) selectedFormat = 'turns';
+      if (!pairFits()) { selectedFormat = 'turns'; pairsWaiting = false; }
       refreshFormat();
       roundSetup.prepend(formatGroup);
       renderSetup();
@@ -781,7 +797,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
       });
       selectedId = players[0]!.id; adaptive = value.ranges[0]!.adaptive;
       store.data.configuration.showKeySignature = value.ranges[0]!.showKeySignature;
-      selectedFormat = value.format; linkedStyle = true; rules.load(value.rules); refreshFormat(); renderSetup();
+      selectedFormat = value.format; linkedStyle = true; pairsWaiting = false; rules.load(value.rules); refreshFormat(); renderSetup();
     }, enter: () => { node.hidden = false; if (!tug) renderSetup(); renderRound(); }, leave: (pauseOnly = false) => {
     styleDialog.close(); closePlayerEditor(); leaveFullscreen(); resetInput(); if (pauseOnly) { active.forEach(l => l.session.pause()); renderRound(); } else if (!round.hidden) finishRound(); store.flush(); node.hidden = true;
   }, dispose: () => {

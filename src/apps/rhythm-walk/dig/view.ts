@@ -22,6 +22,8 @@ export interface DigResult { choice: Choice; settings: GenerationSettings }
 
 /** The way into the music. One draft holds every choice until Start. */
 export function createDig(options: {
+  /** Offer to answer by clapping. */
+  clap: boolean;
   /** Start with these choices. Always a new rhythm. */
   start: (result: DigResult) => void;
   /** Back to the exercise that is already open. */
@@ -42,7 +44,7 @@ export function createDig(options: {
     tab.dataset.track = track; tracks.append(tab); return tab;
   });
 
-  const answer = select([{ value: 'write', label: 'count' }, { value: 'tap', label: 'tap' }], value => update({ ...choice, mode: value as Choice['mode'] }));
+  const answer = select([{ value: 'write', label: 'count' }, { value: 'tap', label: 'tap' }, ...options.clap ? [{ value: 'clap', label: 'clap' }] : []], value => update({ ...choice, mode: value as Choice['mode'] }));
   answer.setAttribute('aria-label', 'How to answer');
   const preset = el('strong');
   const scope = select([{ value: 'general', label: 'general' }, { value: 'percussion', label: 'percussion' }], value => { choice = { ...choice, scope: value as Choice['scope'] }; reopen(); });
@@ -67,8 +69,9 @@ export function createDig(options: {
   const trouble = el('p', 'dig-problem'); trouble.setAttribute('role', 'status');
   const undo = button('Undo my changes', () => { scene.finishRun(); choice = undone(choice); fresh = []; say(choice.track === 'custom' ? 'Your changes are undone.' : 'Tunnels filled in.'); update(choice);
     (choice.track === 'custom' ? trackButtons[2]! : scene.hole).focus({ preventScroll: true }); });
-  undo.className = 'dig-undo';
-  const notes = el('div', 'dig-notes'); notes.append(status, trouble, undo);
+  undo.className = 'dig-undo'; undo.setAttribute('aria-label', 'Undo my changes'); undo.title = 'Undo my changes'; undo.replaceChildren(el('span', '', '↶'), el('span', 'dig-undo-word', 'Undo'));
+  // One place in the sky for what to do, what just happened and what is in the way.
+  const notes = el('div', 'dig-notes'); notes.append(hint, status, trouble);
 
   const start = actionButton('cta', 'Start Practice', () => {
     if (resumable && sameChoice(choice, opened)) options.resume(); else options.start({ choice, settings });
@@ -81,7 +84,7 @@ export function createDig(options: {
   }
 
   const rows = el('div', 'dig-rows');
-  let perLine = 6, passing: number | undefined;
+  let held = false, perLine = 6, passing: number | undefined;
   /** How many finds fit on a line, beside the layer's name on wide screens. */
   const fitting = (track: Way, room: number, small: boolean) => Math.max(3, Math.floor((room - (small ? 0 : track === 'custom' ? 124 : 80) + 3) / 47));
   const scene = createScene({
@@ -103,13 +106,14 @@ export function createDig(options: {
       say(deeper ? `${who} dug down to ${label}.` : `${scene.helpers().map(name => companionNames[name]).join(' and ')} helped ${who} up to ${label}.`);
       fresh = deeper ? lines.flat().map(keyOf) : [];
       update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }, true, deeper);
+      if (!held) follow();
     },
     moved({ kind, left, next }) {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
       if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
       if (kind === 'bottom') { say(choice.track === 'uil' ? `${who} hit bottom. Tap a note below ${labels[at - 1]} to add it.` : `${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
     },
-    touched: stepAside,
+    touched(on) { stepAside(on); held = on; if (!on) follow(); },
   });
 
   function drawRows() {
@@ -163,10 +167,10 @@ export function createDig(options: {
       item.setAttribute('aria-pressed', String(isOut(choice, key)));
     }
   }
-  /** On a phone a message takes the place of “Not how you count?”, so it makes way again. */
+  /** A message lies over the question on a phone and over the yard elsewhere, so it makes way again. */
   function say(text: string) {
     clearTimeout(passing); status.textContent = text;
-    if (phone.matches && text) passing = window.setTimeout(() => say(''), 6000);
+    if (text) passing = window.setTimeout(() => say(''), 6000);
   }
 
   function update(next: Choice, redrawExample = true, light = false): { fits: ReturnType<typeof featuredExample>['fits'] } {
@@ -179,8 +183,7 @@ export function createDig(options: {
     preset.textContent = name; scene.hole.setAttribute('aria-valuetext', name);
     for (const tab of trackButtons) tab.setAttribute('aria-pressed', String(tab.dataset.track === choice.track));
     answer.value = choice.mode; length.value = String(choice.measures); scope.value = choice.scope; scope.hidden = !uil;
-    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Dig to what you want to include. Drag up/down or tap to change difficulty levels.${
-      uil ? ' Tap any buried note to add it.' : ' Tap any note to add or bury it.'}`;
+    instruct();
     trouble.textContent = problem; start.disabled = Boolean(problem);
     nameStart();
     undo.hidden = !(choice.track === 'custom' ? customChanged(choice) : uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
@@ -190,6 +193,10 @@ export function createDig(options: {
     if (example) counting.show(example.source, light ? example.marks : [], [strip.music]);
     options.changed();
     return { fits: example?.fits ?? true };
+  }
+  function instruct() {
+    const tap = choice.track === 'uil' ? phone.matches ? 'Tap notes to add.' : 'Tap any buried note to add it.' : 'Tap any note to add or bury it.';
+    hint.textContent = choice.track === 'custom' ? `Tap what you want to include.${phone.matches ? '\n' : ' '}Tap it again to bury it.` : `${phone.matches ? 'Dig to change levels.\n' : 'Drag or tap to change levels. '}${tap}`;
   }
   function nameStart() {
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : phone.matches ? `Start ${levelName(choice)}` : 'Start Practice';
@@ -202,15 +209,33 @@ export function createDig(options: {
   }
   function reopen() {
     fresh = [];
-    drawRows(); scene.open(choice.track, depthOf(choice), layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
+    drawRows(); scene.open(choice.track, depthOf(choice), layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice); follow('instant');
   }
-  scene.node.prepend(tracks);
-  /** A phone's sentence has one line. The level is on Start, and the UIL instruments join the pill that brings them. */
-  function seat() { if (phone.matches) tracks.after(scope); else preset.after(' ', scope); }
+  const ground = el('div', 'dig-scroll'); ground.append(scene.node);
+  const yard = el('div', 'dig-window'); yard.append(ground, scene.roofing);
+  ground.addEventListener('scroll', () => yard.classList.toggle('is-deep', ground.scrollTop > 24), { passive: true });
+  /** Leave the ground still while Uno and both grips are in the window. Once they are not, bring Uno to the middle. */
+  function follow(behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth') {
+    if (phone.matches || ground.scrollHeight <= ground.clientHeight) return;
+    if (choice.track === 'custom') { ground.scrollTo({ top: 0, behavior }); return; }
+    const uno = scene.around(depthOf(choice)), { scrollTop, clientHeight } = ground;
+    if (uno.top >= scrollTop + uno.roof && uno.bottom <= scrollTop + clientHeight) return;
+    const top = (uno.top + uno.bottom - uno.roof - clientHeight) / 2;
+    ground.scrollTo({ top: top < 40 ? 0 : top, behavior });
+  }
+  // The window reaches to the bottom of the screen from wherever the music above it ends.
+  const fit = () => { if (yard.offsetWidth) yard.style.setProperty('--dig-above', `${Math.round(yard.getBoundingClientRect().top + scrollY)}px`); };
+  const above = new ResizeObserver(fit); for (const part of [header, paper]) above.observe(part);
+  /** A phone's sentence has one line. The level is on Start, the UIL instruments join the pill that brings them, what to
+   * do hangs in the sky beside the friend, and a message takes the question's line. Wider screens put the question on the paper and the messages over the yard. */
+  function seat() {
+    if (phone.matches) { scene.node.prepend(tracks, scope, hint); paper.after(counting.ask, notes); notes.append(undo); return; }
+    preset.after(' ', scope); paper.append(counting.ask); notes.prepend(hint); yard.append(tracks, undo, notes);
+  }
   // The window can change size before the dig has ever opened, when there is no level to name.
-  phone.addEventListener('change', () => { seat(); if (choice) nameStart(); });
+  phone.addEventListener('change', () => { seat(); if (choice) { nameStart(); instruct(); } });
+  node.append(header, paper, yard, start, strip.node);
   seat();
-  node.append(header, paper, counting.ask, hint, notes, scene.node, start, strip.node);
 
   return {
     node,

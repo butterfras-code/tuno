@@ -110,6 +110,8 @@ export function chromaticTug(
     adapt: () => boolean;
     // Only solo modes own an input per range. Multiplayer owns one input for the round.
     answers?: ReturnType<typeof noteEntry>;
+    /** One way to answer for everyone in the round, in the same place in the sentence as a solo player's own. */
+    shared?: { choices: HTMLElement[]; hint: HTMLElement };
     canPractice?: () => boolean;
     reference?: HTMLButtonElement;
     preview: (preset: Preset | undefined, valid: boolean) => void;
@@ -520,8 +522,10 @@ export function chromaticTug(
   naming.onclose = () => {
     if (dialog.open) render(), store.focus({ preventScroll: true });
   };
-  const methodRow = row('method', 'I’ll answer with', method, string, '.');
-  methodRow.hidden = !answers;
+  const methodRow = host.shared
+    ? row('method', 'We’ll answer with', ...host.shared.choices, '.')
+    : row('method', 'I’ll answer with', method, string, '.');
+  methodRow.hidden = !answers && !host.shared;
   const title = el('strong');
   const who = row('who', row('subject', 'I', mode, part, '.', toolbox), methodRow), notation = row('switch', sign, inline);
   // The notes chosen by the sentence: their name, their number and the ways back. They sit right above the staff.
@@ -529,7 +533,7 @@ export function chromaticTug(
   who.hidden = toolbox.hidden = notation.hidden = !!only;
   const notesRow = row('notation', notation, respell, labelToggle, continuation, ...(host.reference ? [host.reference] : []), edit);
   dialog.append(
-    row('sentence', who, phrase, regular),
+    row('sentence', who, ...(host.shared ? [host.shared.hint] : []), phrase, regular),
     keys,
     top,
     row('paper', notesRow, score.node, grid.node),

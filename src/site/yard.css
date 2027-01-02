@@ -1,8 +1,8 @@
 body>main:has(>.launcher-cards){padding:0 0 16px;max-width:none}
 .launcher-heading-row,main>.launcher-brand {
-  height:clamp(158px,25vh,240px);display:grid;grid-template-columns:1fr auto 1fr;
+  height:clamp(158px,25svh,240px);display:grid;grid-template-columns:1fr auto 1fr;
   align-items:center;position:relative;isolation:isolate;background:var(--sky);
-  border-bottom:var(--rim);margin:0 0 clamp(24px,4vh,42px);
+  border-bottom:var(--rim);margin:0 0 clamp(24px,4svh,42px);
 }
 
 .yard{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
@@ -28,7 +28,7 @@ main>.launcher-brand p{align-self:start}
 .launcher-card{
   --hue:#158477;--wash:#c8eddb;
   background:var(--color-surface);border:var(--rim);box-shadow:var(--lift);
-  padding:clamp(16px,3vh,32px) 16px 19px;position:relative;
+  padding:clamp(16px,3svh,32px) 16px 19px;position:relative;
   transition:transform .16s,box-shadow .16s;
 }
 .launcher-card:nth-child(2){--hue:#b44829;--wash:#ffd7bf}
@@ -37,7 +37,7 @@ main>.launcher-brand p{align-self:start}
 .launcher-card:nth-child(5){--hue:#256a93;--wash:#cde5fa}
 .launcher-card:nth-child(6){--hue:#a73658;--wash:#ffd8e5}
 
-.art{position:relative;isolation:isolate;width:min(100%,clamp(132px,23vh,194px));aspect-ratio:1;display:grid;place-items:center;margin-bottom:14px}
+.art{position:relative;isolation:isolate;width:min(100%,clamp(132px,23svh,194px));aspect-ratio:1;display:grid;place-items:center;margin-bottom:14px}
 .launcher-card .art img,.launcher-card .art img.arcade-artwork{width:95%;height:95%;position:absolute;margin:0;object-fit:contain}
 
 .launcher-card h2{font-weight:950;color:var(--color-ink);letter-spacing:-.035em}
@@ -186,7 +186,7 @@ html[data-theme=under] .launcher-cards .story{
 }
 html[data-theme=wonderland] .launcher-cards .story{outline:none}
 /* The decorative stitch must yield to keyboard focus on both launchers. */
-html[data-theme=wonderland] .launcher-cards .launcher-card:focus-visible{
+html[data-theme=wonderland]:not([data-pointer]) .launcher-cards .launcher-card:focus-visible{
   outline:3px solid var(--color-surface);outline-offset:3px;
   box-shadow:0 0 0 7px var(--color-ink)
 }

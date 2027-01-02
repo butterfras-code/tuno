@@ -24,6 +24,8 @@ export function openTheDig(options: {
   land: boolean;
   /** Whether the student ever chose the saved rhythms. A newcomer starts at the second layer. */
   chosen: boolean;
+  /** Whether the microphone can listen here. */
+  clap: boolean;
   leaving: () => void;
   shown: (open: boolean) => void;
   start: (result: DigResult) => void;
@@ -31,6 +33,7 @@ export function openTheDig(options: {
   const { trigger, practice } = options;
   let open = false, played = !options.land;
   const dig = createDig({
+    clap: options.clap,
     start(result) {
       played = true; show(false); options.start(result); forget();
     },
@@ -75,7 +78,7 @@ export function openTheDig(options: {
     },
     capture(): RhythmActivity {
       const { settings: generation, choice, score } = dig.draft();
-      return captureRhythm(new Activity({ ...options.activity.preferences, generation, counting: choice.counting, mode: choice.mode }, score));
+      return captureRhythm(new Activity({ ...options.activity.preferences, generation, counting: choice.counting, mode: choice.mode === 'clap' ? 'tap' : choice.mode }, score));
     },
   };
 }

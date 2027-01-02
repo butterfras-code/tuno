@@ -1,6 +1,6 @@
 import { el } from '../../../shared/ui/components.ts';
 import { cast } from './cast.ts';
-import { depthToY, drawFill, drawGrass, drawGround, drawHole, drawTunnel, pulled, trunkOf, tunnelWay } from './ground.ts';
+import { depthToY, drawFill, drawGrass, drawGround, drawHole, drawTunnel, plywood, pulled, trunkOf, tunnelWay } from './ground.ts';
 import type { Ground, Point } from './ground.ts';
 import type { FindKey } from './layers.ts';
 
@@ -41,6 +41,8 @@ export function createScene(options: SceneOptions) {
   const { rows } = options;
   const node = el('div', 'dig-yard');
   const soil = document.createElementNS(ns, 'svg'); soil.setAttribute('class', 'dig-soil'); soil.setAttribute('aria-hidden', 'true');
+  /** The same plywood again, over the window, so it stays when the ground scrolls under it. */
+  const roofing = document.createElementNS(ns, 'svg'); roofing.setAttribute('class', 'dig-roof'); roofing.setAttribute('aria-hidden', 'true');
   // A tunnel's edge lies behind the hole and its floor in front, so the two open into each other.
   const group = () => soil.appendChild(document.createElementNS(ns, 'g'));
   const groundArt = group(), backArt = group(), grassArt = group(), edgeArt = group(), holeArt = group(), tunnelArt = group(), pileArt = group();
@@ -80,6 +82,8 @@ export function createScene(options: SceneOptions) {
   let flat = false;
   const total = () => levels;
   const bottom = () => depthToY(ground, depth) - 4;
+  /** The grip sits right over Uno's head. The top quarter of the drawing is empty, for the shovel. */
+  const overhead = (floor: number) => floor - unoSize * .76 - 42;
   const present = () => friends.filter(({ image }) => !image.classList.contains('is-absent'));
   const finds = () => rows.querySelectorAll<HTMLElement>('[data-key]');
 
@@ -120,7 +124,9 @@ export function createScene(options: SceneOptions) {
       friend.place(wide, middle + side * (half + room - wide / 2), sky + 4);
     }
     hole.style.top = `${roof}px`; hole.style.left = `${middle - half - 5}px`; hole.style.width = `${half * 2 + 10}px`;
-    rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
+    roofing.setAttribute('viewBox', `0 0 ${width} ${roof}`); roofing.style.height = `${roof}px`; roofing.innerHTML = plywood(ground);
+    // The notes hang over the yard, in the window around it, midway between the friend beside the hole and the blocks.
+    node.closest<HTMLElement>('.dig-window')?.style.setProperty('--sky-left', `${middle + half + Math.min(98, middle - half - 2)}px`); rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
     [...rows.children].forEach((row, i) => { (row as HTMLElement).style.height = `${ground.layers[i]}px`; (row as HTMLElement).style.setProperty('--lane', `${gap(i, flat)}px`); });
     groundArt.innerHTML = drawGround(ground, tones[palette]); grassArt.innerHTML = drawGrass(ground);
     // A wrapped Notes group can extend well below its first branch.
@@ -187,8 +193,8 @@ export function createScene(options: SceneOptions) {
       solo.show((now - run.start) / 1000);
       solo.place(Math.max(38, half * .5), spot.x, spot.y + 9);
     }
-    down.style.top = `${Math.min(floor + 2, height - 46) - roof}px`; down.hidden = depth > total() - .02;
-    up.style.top = `${Math.max(-12, floor - unoSize - 53 - roof)}px`; up.hidden = depth < 1.02;
+    down.style.top = `${Math.min(floor - 3, height - 46) - roof}px`; down.hidden = depth > total() - .02;
+    up.style.top = `${Math.max(-12, overhead(floor) - roof)}px`; up.hidden = depth < 1.02;
 
     [...rows.children].forEach((row, i) => {
       const clean = flat ? 1 : Math.max(0, Math.min(1, depth - i));
@@ -378,7 +384,9 @@ export function createScene(options: SceneOptions) {
   new ResizeObserver(measure).observe(node);
 
   return {
-    node, hole, goTo, fetch, finishRun, repaint: paint,
+    node, hole, roofing, goTo, fetch, finishRun, repaint: paint,
+    /** From the grip over Uno's head to the one under the paws, when Uno stands at this depth. */
+    around(at: number) { const floor = depthToY(ground, at) - 4; return { roof: ground.roof, top: overhead(floor), bottom: floor + 34 }; },
     /** Who stands by the hole at this size. */
     helpers: () => present().map(({ name }) => name),
     /** Start over on a track, with the hole already dug to this depth. */

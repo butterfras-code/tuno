@@ -6,3 +6,26 @@
 .input-workspace [hidden] { display: none; }
 @media (max-width: 768px) { .input-workspace .interaction-body { padding: 8px; } }
 @media (max-width: 380px) { .input-workspace .interaction-selector .control { font-size: 12px; padding-inline: 2px; } }
+
+/* Slim choices. What you see is only as tall as the words. The empty space above and below it still takes the tap.
+   The music and the dogs get the height this saves. */
+:is(#home .notes-workspace-header .focus-navigation, :is(#home:not([data-beside]), #editor) .input-workspace .interaction-selector, #editor .rest-style-options) {
+  --clear: calc((var(--vertical-tap) - var(--vertical-size-segment)) / 2 + var(--vertical-pad-segment));
+  height: var(--vertical-size-segment); min-height: 0; padding-block: 0; align-content: center; overflow: visible;
+}
+:is(#home .notes-workspace-header .focus-navigation .control, :is(#home:not([data-beside]), #editor) .input-workspace .interaction-selector .control, #editor .rest-style-options .pill-option) {
+  box-sizing: border-box; height: var(--vertical-tap); min-height: var(--vertical-tap); padding-block: 0; line-height: 1.15;
+  border: 0 solid transparent; border-block-width: var(--clear); border-radius: 11px / calc(11px + var(--clear));
+  background-clip: padding-box !important; /* The chosen color is set as a shorthand, which would fill the clear edge. */
+}
+html:not([data-theme=classic]) :is(#home .notes-workspace-header .focus-navigation .control, :is(#home:not([data-beside]), #editor) .input-workspace .interaction-selector .control, #editor .rest-style-options .pill-option) { box-shadow: none; }
+/* Fullscreen and Tools keep the line of the modes beside them. */
+#home:not(:has(.round-bar:not([hidden]))) .notes-workspace-header > :is(.notes-fullscreen, .stand-tools) {
+  box-sizing: border-box; min-height: var(--vertical-tap); margin-block: calc((var(--vertical-size-segment) - var(--vertical-tap)) / 2); padding-block: 0;
+  border: 0 solid transparent; border-block-width: calc((var(--vertical-tap) - var(--vertical-size-segment)) / 2); border-radius: 12px / 16px;
+  background-clip: padding-box; box-shadow: none;
+}
+/* On the shortest phones the setup's rows are measured to end whole at the screen's edge. Keep them where they are. */
+@media (max-height: 340px) {
+  #home:not(.is-playing) .notes-workspace-header { margin-bottom: calc(var(--vertical-tap) - var(--vertical-size-segment) + 2 * var(--vertical-pad-segment)); }
+}

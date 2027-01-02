@@ -125,7 +125,13 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
     const shown = [...document.querySelectorAll('#home button, #home select, #home summary, .staff-panel')]
       .filter(node => node.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && node.getClientRects().length);
     const name = node => (node.ariaLabel || node.textContent || node.className).trim().slice(0, 24), found = [];
-    const boxes = new Map(shown.map(node => [node, node.getBoundingClientRect()]));
+    // The paper holds the score and the actions. What they may not touch is the music drawn on it.
+    const marks = [...document.querySelectorAll('.staff-panel > svg.staff:not(.upcoming-note) *')].map(node => node.getBoundingClientRect()).filter(box => box.width || box.height);
+    const drawn = () => {
+      const left = Math.min(...marks.map(box => box.left)), top = Math.min(...marks.map(box => box.top)), right = Math.max(...marks.map(box => box.right)), bottom = Math.max(...marks.map(box => box.bottom));
+      return { left, top, right, bottom };
+    };
+    const boxes = new Map(shown.map(node => [node, node.matches('.staff-panel') ? drawn() : node.getBoundingClientRect()]));
     for (const [node, box] of boxes)
       if (box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) found.push('off the screen: ' + name(node));
     shown.forEach((a, i) => shown.slice(i + 1).forEach(b => {
@@ -139,8 +145,8 @@ async function run({ size, layout: [part, method, keys, valves, edge], pace }) {
     if (score.height && score.top < reach - 1 && score.left < title.getBoundingClientRect().right) found.push('the name of the notes covers the score');
     // Nor may the music cover the score, or the bottom of the page cut off the actions.
     const text = document.createRange(); text.selectNodeContents(document.querySelector('.practice-play .counts'));
-    const line = text.getBoundingClientRect(), music = document.querySelector('.staff-panel').getBoundingClientRect(), page = document.querySelector('.play-viewport').getBoundingClientRect();
-    if (line.height && Math.min(line.bottom, music.bottom) - Math.max(line.top, music.top) > 2 && line.left < music.right && line.right > music.left) found.push('the music covers the score');
+    const line = text.getBoundingClientRect(), page = document.querySelector('.play-viewport').getBoundingClientRect();
+    if (line.height && marks.some(mark => Math.min(line.bottom, mark.bottom) - Math.max(line.top, mark.top) > 2 && line.left < mark.right && line.right > mark.left)) found.push('the music covers the score');
     if (document.querySelector('.practice-play > .control-row').getBoundingClientRect().bottom > page.bottom + 1) found.push('the actions run off the page');
     const row = document.querySelector('.practice-play > .control-row'), edge = row.getBoundingClientRect();
     const items = [...row.children].filter(node => shown.includes(node) || node.matches('.practice-help')).map(node => node.getBoundingClientRect());

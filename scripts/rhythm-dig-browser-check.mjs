@@ -66,7 +66,7 @@ const checks = {
   async 'scoops, chevrons, layers and keys all move the hole, and the text says so'() {
     const v = await visit(), box = await v.hole.boundingBox();
     const tapUno = async () => { const b = await v.page.locator('.dig-digger').boundingBox(); await v.page.mouse.click(b.x + b.width / 2, b.y + b.height * .75); };
-    await v.page.evaluate(() => document.querySelector('.dig-yard').scrollIntoView({ block: 'end' }));
+    await v.page.evaluate(() => document.querySelector('.dig-digger').scrollIntoView({ block: 'nearest' }));
     await tapUno(); await soon(v.said, `2 more scoops to ${who}3.`);
     await tapUno(); await tapUno(); await soon(v.name, `${who}3`); await soon(v.said, /dug down to .*3/);
     await v.page.locator('.dig-up').click(); await soon(v.name, `${who}2`); await soon(v.said, /^\S+ and \S+ helped .* up to .*2\.$/);
@@ -122,7 +122,7 @@ const checks = {
   },
   async 'Custom has groups instead of levels, and one tap digs or buries'() {
     const v = await visit({ motion: 'no-preference' }), pill = name => v.dig.locator('.dig-pill').getByRole('button', { name, exact: true });
-    assert.ok(await v.dig.locator('.dig-yard .dig-pill').isVisible(), 'The pill stands in the yard');
+    assert.ok(await v.dig.locator('.dig-window .dig-pill').isVisible(), 'The pill stands over the yard');
     await pill('Custom').click(); await soon(v.name, 'Custom');
     assert.deepEqual(await v.dig.locator('.dig-rows [role=group]').evaluateAll(all => all.map(n => n.getAttribute('aria-label'))), ['Notes', 'Dotted notes', 'Rests', 'Sixteenths', 'Ties and syncopation', 'Time signatures']);
     assert.equal(await v.hole.count(), 0); assert.equal(await v.dig.locator('button.dig-layer, .dig-grip:visible').count(), 0, 'No depth to change');
@@ -161,7 +161,7 @@ const checks = {
         await v.dig.locator('.dig-pill').getByRole('button', { name, exact: true }).click();
         await v.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         seen.push(await v.dig.evaluate(node => { const box = q => node.querySelector(q).getBoundingClientRect(), yard = box('.dig-yard'), pill = box('.dig-pill'), hole = box('.dig-digger');
-          return { top: Math.round(yard.top), height: Math.round(yard.height), pill: Math.round(pill.left), clear: pill.left > hole.right || pill.bottom < hole.top, inside: pill.left >= yard.left && pill.right <= yard.right,
+          return { top: Math.round(box('.dig-window').top + scrollY), height: Math.round(yard.height), pill: Math.round(pill.left), clear: pill.left > hole.right || pill.bottom < hole.top, inside: pill.left >= yard.left && pill.right <= yard.right,
             over: document.documentElement.scrollWidth - innerWidth, spill: Math.max(...[...node.querySelectorAll('.dig-find')].map(n => Math.max(n.getBoundingClientRect().right - yard.right, n.getBoundingClientRect().bottom - yard.bottom))) > 0,
             small: [...node.querySelectorAll('.dig-find, .dig-pill button')].filter(n => n.offsetHeight < 44 || n.offsetWidth < 44).length }; }));
       }
@@ -210,7 +210,7 @@ const checks = {
       assert.ok(await zone('syllable').evaluate(node => node === document.activeElement));
       assert.notEqual(await counts(), original);
       await zone('syllable').click(); await soon(counts, original);
-      await v.dig.locator('.dig-ask').click();
+      await v.dig.locator('.dig-top').click({ position: { x: 3, y: 3 } });
       const half = v.dig.locator('.dig-symbol[data-part=long]').first();
       for (const label of ['Below', 'Level', 'Off', 'Above']) {
         await half.click(); await soon(selected, label);
@@ -220,7 +220,7 @@ const checks = {
       await v.dig.locator('.dig-symbol[data-part=rest]').first().click();
       await soon(() => pick.inputValue(), 'rest');
       const slash = await counts();
-      await v.dig.locator('.dig-ask').click(); await panel.waitFor({ state: 'hidden' });
+      await v.dig.locator('.dig-top').click({ position: { x: 3, y: 3 } }); await panel.waitFor({ state: 'hidden' });
       assert.equal(await counts(), slash);
       await zone('rest').click(); await soon(selected, 'Blank');
       await zone('rest').click(); await soon(counts, original);
@@ -297,7 +297,7 @@ const checks = {
     const strip = page => page.evaluate(() => { const node = document.querySelector('.dig-strip'), box = node.getBoundingClientRect(), css = getComputedStyle(node);
       return { shown: css.display !== 'none' && css.visibility === 'visible' && !node.inert && box.top === 0, height: Math.round(box.height) }; });
     for (const [width, height, phone] of [[390, 844, true], [393, 660, true], [360, 600, true], [844, 390, false], [1366, 650, false]]) {
-      const v = await visit({ viewport: { width, height } }), yard = () => v.page.evaluate(() => Math.round(document.querySelector('.dig-yard').getBoundingClientRect().top + scrollY));
+      const v = await visit({ viewport: { width, height } }), yard = () => v.page.evaluate(() => Math.round(document.querySelector('.dig-window').getBoundingClientRect().top + scrollY));
       assert.equal((await strip(v.page)).shown, false, 'Not while the example is in sight'); const was = await yard();
       // Just past the paper's edge, before a note is cut off.
       await v.page.evaluate(() => scrollBy(0, document.querySelector('.dig-paper').getBoundingClientRect().top + 1));
@@ -342,7 +342,7 @@ const checks = {
   },
   async 'a note that cannot fit says so once, without moving the yard'() {
     for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1366, height: 650 }]) {
-      const v = await visit({ viewport }), top = () => v.page.evaluate(() => Math.round(document.querySelector('.dig-yard').getBoundingClientRect().top + scrollY));
+      const v = await visit({ viewport }), top = () => v.page.evaluate(() => Math.round(document.querySelector('.dig-window').getBoundingClientRect().top + scrollY));
       const words = () => v.page.locator('.dig-strip-words').textContent(), was = await top();
       await v.hole.press('Home'); await soon(v.name, `${who}1`);
       await v.find('Dotted quarter notes').click();
@@ -435,7 +435,8 @@ const checks = {
       await v.page.waitForFunction(() => { const yard = document.querySelector('.dig-yard').getBoundingClientRect(); return [...document.querySelectorAll('.dig-friend')].every(n => n.getContext('2d').getImageData(0, 0, n.width, n.height).data.some(Boolean) && n.getBoundingClientRect().width < yard.width / 4); });
       const cast = await v.dig.evaluate(node => ({
         facing: [...node.querySelectorAll('.dig-friend')].map(n => Math.sign(new DOMMatrix(getComputedStyle(n).transform).a)),
-        clear: node.querySelector('.dig-up').getBoundingClientRect().bottom <= node.querySelector('.dig-digger').getBoundingClientRect().top,
+        // The top quarter of the drawing is empty.
+        clear: (({ top, height }) => node.querySelector('.dig-up').getBoundingClientRect().bottom <= top + height * .26)(node.querySelector('.dig-digger').getBoundingClientRect()),
       }));
       assert.deepEqual(cast, { facing: [1, -1], clear: true });
       const seen = await v.dig.evaluate(node => { const hits = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, box = n => n.getBoundingClientRect(), yard = box(node.querySelector('.dig-yard'));
@@ -489,16 +490,23 @@ const checks = {
       await v.close();
     }));
   },
-  async 'a phone shows every level of Uno’s Choice at once, with Start and one short instruction'() {
+  async 'clap opens Perform with the microphone ready, and tap puts it away again'() {
+    const v = await visit(), how = v.page.getByLabel('How to answer'), mic = v.page.locator('.mic-choice');
+    await how.selectOption('clap'); await v.dig.locator('.dig-start').click(); assert.equal(await mic.getAttribute('aria-pressed'), 'true');
+    await v.page.locator('.dig-chip').click(); assert.equal(await how.inputValue(), 'clap');
+    await how.selectOption('tap'); await v.dig.locator('.dig-start').click(); assert.equal(await mic.getAttribute('aria-pressed'), 'false');
+    await v.close();
+  },
+  async 'a phone shows every level of Uno’s Choice at once, with Start and two short instructions'() {
     const v = await visit({ viewport: { width: 390, height: 844 } });
     const seen = () => v.dig.evaluate(node => { const box = q => node.querySelector(q).getBoundingClientRect(), shown = q => node.querySelector(q).getClientRects().length > 0;
       const finds = [...node.querySelectorAll('.dig-find')].map(n => n.getBoundingClientRect().bottom);
       return { inSight: Math.max(...finds) <= box('.dig-start').top && box('.dig-start').bottom <= innerHeight && scrollY === 0, hint: shown('.dig-hint'), ask: getComputedStyle(node.querySelector('.dig-ask')).visibility,
         lines: Math.round(box('.dig-sentence').height / 44), words: node.querySelector('.dig-start').textContent }; });
-    assert.deepEqual(await seen(), { inSight: true, hint: false, ask: 'visible', lines: 1, words: `Start ${who}2` });
-    // A message takes the instruction's place for a moment, and nothing moves.
+    assert.deepEqual(await seen(), { inSight: true, hint: true, ask: 'visible', lines: 1, words: `Start ${who}2` });
+    // A message takes the question's place for a moment, and nothing moves.
     const top = () => v.dig.locator('.dig-yard').evaluate(n => n.getBoundingClientRect().top), was = await top();
-    await v.find(`Dig to ${who}5`).click(); await soon(v.said, /dug down to/); assert.deepEqual(await seen(), { inSight: true, hint: false, ask: 'hidden', lines: 1, words: `Start ${who}5` }); assert.equal(await top(), was);
+    await v.find(`Dig to ${who}5`).click(); await soon(v.said, /dug down to/); assert.deepEqual(await seen(), { inSight: true, hint: true, ask: 'hidden', lines: 1, words: `Start ${who}5` }); assert.equal(await top(), was);
     await v.page.waitForTimeout(6200); assert.equal((await seen()).ask, 'visible'); assert.equal(await top(), was);
     // Only the friend beside the hole is thanked.
     await v.find(`Dig to ${who}1`).click(); await soon(v.said, new RegExp(`^\\S+ helped ${who} up to ${who}1\\.$`));
@@ -506,6 +514,17 @@ const checks = {
     await v.dig.locator('.dig-yard').getByRole('combobox', { name: 'UIL instruments' }).selectOption('percussion');
     await v.page.setViewportSize({ width: 1366, height: 650 });
     await v.dig.locator('.dig-sentence').getByRole('combobox', { name: 'UIL instruments' }).waitFor(); await v.dig.getByRole('button', { name: 'Start Practice', exact: true }).waitFor();
+    await v.close();
+  },
+  async 'on a short, wide screen the ground scrolls in its window, follows Uno down, and the page stays still'() {
+    const v = await visit({ viewport: { width: 1366, height: 650 } });
+    const seen = () => v.dig.evaluate(node => { const box = q => node.querySelector(q).getBoundingClientRect(), view = box('.dig-window'), deep = [...node.querySelectorAll('.dig-row')].at(-1).getBoundingClientRect();
+      return { page: scrollY, whole: view.bottom <= innerHeight, uno: box('.dig-digger').bottom <= view.bottom + 8, last: deep.bottom <= view.bottom + 1, pill: box('.dig-pill').top >= view.top, up: box('.dig-up').top >= box('.dig-roof').bottom };
+    });
+    assert.deepEqual(await seen(), { page: 0, whole: true, uno: true, last: false, pill: true, up: true });
+    await v.hole.focus(); await v.page.keyboard.press('End'); await soon(async () => (await seen()).last, true);
+    assert.deepEqual(await seen(), { page: 0, whole: true, uno: true, last: true, pill: true, up: true });
+    await v.page.keyboard.press('Home'); await soon(() => v.dig.locator('.dig-scroll').evaluate(n => n.scrollTop), 0);
     await v.close();
   },
   async 'every primary size fits, with 44 px targets around the hole'() {

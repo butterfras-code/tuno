@@ -51,7 +51,7 @@ main.rhythm-app {
   font: 700 13px/1 var(--font-heading);
   flex-shrink: 0;
 }
-.score-tempo:focus-within {
+:where(html:not([data-pointer])) .score-tempo:focus-within {
   border-color: var(--color-teal);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-teal) 20%, transparent);
 }
@@ -733,8 +733,11 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 @media (hover: none) and (pointer: coarse), (max-width: 540px) {
   .pad-space-hint { display: none; }
 }
-.pad-tools { position: static; flex-direction: row; justify-content: flex-start; margin-top: 8px; }
-.rhythm-app .pad-tools .control { min-height: 38px; padding: 6px 14px; font-size: 13px; border-radius: 11px; }
+/* Stop and Calibrate stand beside the pad. A row below it would push Stop off a short screen. */
+.performance-surface { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap-sibling); }
+.pad-tools { position: static; display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--gap-label); min-width: 104px; }
+.rhythm-app .pad-tools .control { width: 100%; min-height: 44px; padding: 6px 12px; font-size: 14px; border-radius: 11px; }
+.pad-tools .mic-sensitivity { max-width: 104px; }
 .rhythm-app .pad-tools .pad-stop:not(:disabled) {
   background: var(--color-destructive-tint);
   border-color: var(--color-destructive-line);
@@ -747,8 +750,8 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 @media (max-width: 760px) {
   .performance-surface > .pad { height: 108px; min-height: 108px; padding: 10px 12px; border-radius: 14px; }
   .pad-action { font-size: 19px; }
-  .pad-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
-  .rhythm-app .pad-tools .control { width: 100%; min-height: 38px; padding: 6px 8px; }
+  .pad-tools { min-width: 76px; }
+  .rhythm-app .pad-tools .control { padding-inline: 6px; font-size: 13px; }
 }
 /* Lifecycle emphasis never changes target geometry during entry. */
 #practice-view[data-phase='input'] .interaction-body { border-color: var(--color-teal); }
@@ -925,7 +928,8 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .class-room[data-role='projector'] h2 { font-size: clamp(2rem,4vw,4rem); }
 .class-room[data-role='projector'] .activity-surface > p { font-size: clamp(1rem,1.8vw,2rem); }
 
-main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
+/* As wide as the class controls above it. */
+main.class-room[data-role='teacher'] { max-width: none; margin-inline: var(--gap-sibling); }
 .teacher-header, .teacher-header-tools, .teacher-toolbar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem;
 }
@@ -959,8 +963,8 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 .class-room[data-role='teacher'] .passage { max-inline-size: var(--teacher-score-width); margin-inline: auto; }
 
 .teacher-controls { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); grid-template-areas: 'responses projector' 'next next'; gap: .8rem; align-items: start; }
-.teacher-control-group { min-width: 0; padding: .8rem; border: 1px solid var(--color-line); border-radius: var(--radius-control); }
-.class-room .teacher-control-group h2 { margin: 0 0 .6rem; font-size: 1rem; }
+.teacher-control-group { min-width: 0; padding: var(--gap-sibling) var(--gap-related); border: 1px solid var(--color-line); border-radius: var(--radius-control); }
+.class-room .teacher-control-group h2 { margin: 0 0 var(--gap-label); font-size: 1rem; }
 .teacher-responses { grid-area: responses; }
 .teacher-projection { grid-area: projector; }
 .teacher-next-exercise { grid-area: next; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
@@ -970,12 +974,12 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 .teacher-mode .teacher-suite-heading { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .teacher-control-group .teacher-toolbar { display: flex; gap: .3rem; }
 .teacher-control-group .control { font-size: .9rem; padding: .45rem .6rem; }
-.teacher-control-group .teacher-toolbar .control-row { margin-block: .2rem; }
+.teacher-control-group .teacher-toolbar .control-row { margin-block: 0; }
 .teacher-control-group .teacher-projector-preview, .teacher-control-group .teacher-projector-status { padding: 0; background: transparent; }
 .teacher-control-group .teacher-projector-preview { border-top: 1px solid var(--color-line); padding-top: .6rem; margin-top: .6rem; }
 .teacher-control-group .teacher-projector-preview strong { flex-basis: 100%; font-size: .9rem; }
-.teacher-control-group .teacher-roster-filters { gap: .3rem; margin-block: .6rem; }
-.teacher-control-group .teacher-roster { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+.teacher-control-group .teacher-roster-filters { gap: .3rem; margin-block: 0 var(--gap-label); }
+.teacher-control-group .teacher-roster { grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
 .class-student-actions { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem; border-top: 1px solid var(--color-line); background: var(--color-surface); }
 /* Keep the action row in place so a second tap cannot hit Check or Submit. */
 .count-ready { font-weight: 700; }
@@ -1040,7 +1044,7 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
   }
   .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .write-actions, .class-student-actions) button:is(.control, .count-check) {
     min-width: clamp(56px, 4.5vw, 68px);
-    min-height: clamp(52px, 6vh, 60px);
+    min-height: clamp(52px, 6svh, 60px);
     padding-inline: 16px;
     font-size: 16px;
   }
@@ -1051,13 +1055,11 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 .play-style-segmented:has(.mic-choice) { grid-template-columns:auto auto auto }
 .mic-beta { font-size:.8em; margin-left:4px; color:var(--color-teal); font-weight:800 }
 .mic-message { margin:8px 0 0; font-size:14px; font-weight:650 }
-.mic-sensitivity:not([hidden]) { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; min-width:0 }
-.mic-sensitivity input { min-width:0; width:110px; accent-color:var(--color-teal) }
+.mic-sensitivity:not([hidden]) { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; font-size:13px; font-weight:700; min-width:0 }
+.mic-sensitivity input { min-width:0; width:100%; accent-color:var(--color-teal) }
 .mic-level { width:40%; max-width:170px; height:12px }
 .mic-mode .pad:disabled { opacity:1 }
-.mic-mode .pad-tools { grid-template-columns:auto minmax(0,1fr) }
 @media(max-width:540px) {
-  .mic-mode .pad .rhythm-drummer { display:none }
   .play-style-segmented:has(.mic-choice) { grid-template-columns:.65fr 1.3fr 1.15fr }
   .mic-choice .mic-beta { margin-left:2px }
 }
@@ -1072,3 +1074,72 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
   .play-style-segmented:has(.mic-choice) { flex:1; min-width:0 }
   .play-style-segmented:has(.mic-choice) .play-style-option { font-size:12px; padding-inline:4px }
 }
+
+/* Perform puts the music, the drummer and the pad on one stage. A small screen stands the drummer on the left of
+   the pad, in front of it. Where there is room, the drummer leaves the pad and drums beside or above it. */
+#performance-panel:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'setup' 'pad'; }
+#performance-panel > .performance-setup { grid-area: setup; }
+#performance-panel > .performance-surface { grid-area: pad; }
+#performance-panel > .rhythm-drummer { grid-area: pad; place-self: center start; z-index: 1; width: 64px; margin-left: var(--gap-sibling); }
+#performance-panel:has(> .rhythm-drummer) .pad { padding-left: 80px; }
+@media (max-width: 760px), (max-height: 500px) {
+  #performance-panel:is(.mic-mode, :has(.count-in-display:not([hidden]))) {
+    & > .rhythm-drummer { display: none; }
+    & .pad { padding-left: var(--gap-related); }
+  }
+}
+@media (min-height: 501px) {
+  /* The spare height goes to the music. It grows with music-size.ts and stands in the middle of its paper. */
+  #editor.standalone-practice[data-view='practice']:has(#performance-panel:not([hidden])) {
+    box-sizing: border-box;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    & :is(.activity-surface, #practice-view, .practice-workspace, .passage) {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    & .passage { justify-content: center; }
+  }
+  /* Uno is as tall as the screen can spare, and the pad keeps one size a hand can find. */
+  @media (min-width: 761px) {
+    #performance-panel:not([hidden]):has(> .rhythm-drummer) {
+      --uno: clamp(150px, min(42dvh - var(--beside, 124px), var(--wide, 24vw)), 300px);
+      grid-template-columns: auto minmax(0, 760px);
+      grid-template-rows: 1fr auto;
+      grid-template-areas: 'uno setup' 'uno pad';
+      justify-content: center;
+      column-gap: var(--gap-group);
+      & > :not(.rhythm-drummer, .performance-setup, .performance-surface) { grid-column: 2; }
+      & > .performance-setup { align-self: end; }
+      & .pad { padding-left: var(--gap-related); }
+    }
+    .passage:not(.counts-hidden) ~ .shared-interaction #performance-panel:has(> .rhythm-drummer) { --beside: 194px; }
+    #performance-panel > .rhythm-drummer { grid-area: uno; place-self: end center; width: auto; height: var(--uno); margin: 0 0 var(--gap-label); aspect-ratio: 256 / 218; }
+  }
+  /* A second buddy keeps the beat on the other side. The two share what the full pad leaves of the width. */
+  @media (min-width: 1280px) {
+    #performance-panel:not([hidden]):has(> .beat-friend) {
+      --wide: calc((100vw - 916px) / 2.03);
+      grid-template-columns: auto minmax(0, 760px) auto;
+      grid-template-areas: 'uno setup friend' 'uno pad friend';
+      & > .beat-friend { display: block; grid-area: friend; place-self: end center; width: calc(var(--uno) * .85); height: var(--uno); margin-bottom: var(--gap-label); pointer-events: none; }
+    }
+  }
+  /* With the written counts on show, only a very tall phone still has the height for this. */
+  @media (max-width: 760px) and (min-height: 740px) {
+    .passage.counts-hidden ~ .shared-interaction #performance-panel:has(> .rhythm-drummer) {
+      --uno: clamp(90px, 100dvh - 694px, 260px);
+      grid-template-areas: 'setup' 'uno' 'pad';
+      & .pad { padding-left: var(--gap-related); }
+      & > .rhythm-drummer { display: block; grid-area: uno; place-self: end center; width: auto; height: var(--uno); margin: 0 0 var(--gap-label); aspect-ratio: 256 / 218; }
+    }
+  }
+}
+#performance-panel > .beat-friend { display: none; }
+#performance-panel > .beat-friend > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* These drawings keep room for a wagging tail. Without it the buddy sits level with the drum. */
+#performance-panel > .beat-friend:not([data-buddy='Squirrels']) > svg { width: 120%; height: 120%; margin: -12% 0 0 -10%; }
+#performance-panel > .rhythm-drummer > svg { overflow: visible; }

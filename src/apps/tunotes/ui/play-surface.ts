@@ -104,7 +104,7 @@ export function playSurface(home: HTMLElement, options: HTMLElement, dock?: Retu
       }
       home.style.setProperty('--tools-top',top+'px');
       const width = viewport.clientWidth, height = viewport.clientHeight;
-      home.toggleAttribute('data-short',height < 330 && width >= 440);
+      home.toggleAttribute('data-short',height < 344 && width >= 440);
       home.toggleAttribute('data-compact',width < 720);
       home.toggleAttribute('data-slim',width < 300);
       // A hand that needs half of a small phone. The buttons share one row so the notes stay readable.

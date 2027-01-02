@@ -67,8 +67,13 @@
   color: var(--color-ink);
   cursor: pointer;
 }
-#app .chromatic-tug .control:is(:hover, :focus-visible):not(:disabled) {
+:where(html:not([data-pointer])) #app .chromatic-tug .control:focus-visible:not(:disabled) {
   box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+@media (hover: hover) {
+  #app .chromatic-tug .control:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
 }
 #app .chromatic-tug .control:disabled {
   opacity: 0.55;
@@ -121,6 +126,20 @@
 .tug-method select + select {
   width: 7.2em;
 }
+/* Everyone in the round answers in the same way, and both choices stay on the line. */
+.multiplayer-setup .tug-method select:has(+ select:not([hidden])) {
+  width: 6.1em;
+}
+.multiplayer-setup .tug-method select + select {
+  width: 7em;
+}
+.tug-sentence > .muted {
+  margin: 0;
+  padding: 0 var(--pad) var(--gap-label);
+  font-size: 0.8em;
+  font-weight: 600;
+  text-align: center;
+}
 @media (min-width: 760px) {
   .tug-subject select:nth-child(2) {
     width: 10.2em;
@@ -161,7 +180,7 @@
   color: var(--color-accent);
   box-shadow: inset 0 0 0 1.5px var(--edge-green);
 }
-#app .chromatic-tug.tug-inline :is(.tug-who .control, .tug-paper .control:not([aria-pressed='true'])):is(:hover, :focus-visible):not(:disabled) {
+:where(html:not([data-pointer])) #app .chromatic-tug.tug-inline :is(.tug-who .control, .tug-paper .control:not([aria-pressed='true'])):focus-visible:not(:disabled) {
   box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 #app .chromatic-tug.tug-inline :is(.tug-step, .tug-link, .tug-step .control, .tug-top .control) {
@@ -222,7 +241,7 @@
 #app .chromatic-tug .tug-arrows .control {
   min-height: 0;
   height: calc(var(--line) / 2);
-  width: 30px;
+  width: 32px;
 }
 /* Both arrows stay inside the color, and each keeps its half of the line. */
 #app .chromatic-tug .tug-arrows svg {
@@ -517,7 +536,7 @@ html[data-theme='under'] .tug-paper {
   grid-column: 1/-1;
 }
 .tug-yard {
-  height: clamp(186px, 29vh, 294px);
+  height: clamp(186px, 29svh, 294px);
   position: relative;
   overflow: hidden;
   background: linear-gradient(var(--color-surface), var(--color-tint));
@@ -580,7 +599,7 @@ html[data-theme='under'] .tug-paper {
   cursor: pointer;
   touch-action: manipulation;
 }
-.tug-buddy:focus-visible {
+:where(html:not([data-pointer])) .tug-buddy:focus-visible {
   outline: 3px solid var(--music-ink);
   outline-offset: -4px;
   box-shadow: inset 0 0 0 6px var(--music-paper);
@@ -672,6 +691,16 @@ html[data-theme='under'] .tug-paper {
 @media (pointer: coarse) {
   .chromatic-tug { --line: 40px; }
 }
+/* A finger gets a taller line here, because each arrow has only half of it. The outline stays as slim as the words. */
+@media (pointer: coarse) and (min-height: 500px) {
+  .tug-inline .tug-phrase {
+    --line: 50px;
+    --above: calc((var(--line) - var(--color-height)) / 2);
+  }
+  #app .chromatic-tug .tug-arrows .control {
+    width: clamp(32px, 29vw - 73px, 40px);
+  }
+}
 @media (max-width: 600px) {
   .chromatic-tug {
     width: 100vw;
@@ -679,8 +708,11 @@ html[data-theme='under'] .tug-paper {
     border-radius: 0;
     font-size: clamp(14px, 4vw, 17px);
   }
-  #app .chromatic-tug .tug-arrows .control {
-    width: 26px;
+  .multiplayer-setup .tug-method select:has(+ select:not([hidden])) {
+    width: 5.6em;
+  }
+  .multiplayer-setup .tug-method select + select {
+    width: 6.3em;
   }
   #app .chromatic-tug .tug-marks .control {
     width: clamp(28px, 8.1vw, 36px);
@@ -870,8 +902,8 @@ html[data-theme='under'] .tug-paper {
   --pad: 4px;
   /* The lines stand apart, and further apart on taller screens. */
   --line: clamp(34px, 6dvh, 2.4em);
-  --staff-height: clamp(110px, 18vh, 190px);
-  --rope-height: clamp(150px, 25vh, 280px);
+  --staff-height: clamp(110px, 18svh, 190px);
+  --rope-height: clamp(150px, 25svh, 280px);
 }
 @media (pointer: coarse) {
   .chromatic-tug.tug-inline { --line: 40px; }
@@ -895,6 +927,7 @@ html[data-theme='under'] .tug-paper {
   .multiplayer-round-setup .multiplayer-style-panel .practice-mode-choices {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .multiplayer-round-setup .multiplayer-style-panel .practice-mode-choices:has(> [hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .multiplayer-round-setup .multiplayer-style-panel .range-content-button.control {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -906,6 +939,8 @@ html[data-theme='under'] .tug-paper {
     --rope-height: clamp(122px, 26dvh - 44px, 225px);
     font-size: clamp(16px, 2.4dvh, 20px);
   }
+  /* On a tablet the page must not scroll at all, or the browser bar slides away and pushes everything back down. */
+  @media (pointer: coarse) { .chromatic-tug.tug-inline { --rope-height: clamp(122px, min(26dvh - 44px, 71dvh - 418px), 225px); } }
   .chromatic-tug.tug-inline:has(.tug-grid:not([hidden])) {
     --staff-height: clamp(92px, 26dvh - 77px, 184px);
     --rope-height: clamp(122px, 36dvh - 148px, 260px);

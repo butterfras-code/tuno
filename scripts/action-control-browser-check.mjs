@@ -112,6 +112,8 @@ async function exercise(page, theme, touch, full = true) {
     const a = await start.boundingBox(), b = await toggle.boundingBox();
     assert(Math.abs(a.x + a.width - b.x) < .01);
     assert.equal(a.height, b.height);
+    await page.keyboard.press('Tab'); // The ring is for the keyboard, and a tap put it away.
+    await start.focus();
     assert(await start.evaluate(el => {
       const css = getComputedStyle(el);
       return css.outlineOffset === '-3px' && css.outlineColor === css.color && css.boxShadow === 'none';

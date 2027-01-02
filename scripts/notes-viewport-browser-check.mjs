@@ -1,3 +1,4 @@
+import { tooSmallToPair } from '../src/apps/tunotes/engine/multiplayer.ts';
 import { startRound, startPractice, configureMultiplayerNotes, openIntro } from './notes-setup-helpers.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
@@ -93,7 +94,22 @@ try {
         await button(page,'Add player').click();await button(page.getByRole('dialog'),'Save').click();
         await configureMultiplayerNotes(page);
         assert.equal(await button(page,'Start round').isDisabled(),false);
+        // A phone cannot start Side by Side, but a round that started on a larger screen must still fit there.
+        const tooSmall = mode === 'Side by Side' && tooSmallToPair(width,height);
+        if (tooSmall) {
+          if (!await page.locator('.multiplayer-setup .tug-inline:visible').isVisible()) await button(page,'Start round').click();
+          const choice = page.getByRole('group',{name:'Play Style',exact:true}).getByRole('button',{name:mode,exact:true});
+          assert.equal(await choice.count(),0,`${width}×${height}: Side by Side needs a larger screen`);
+          if (await button(page,'Cancel').isVisible()) await button(page,'Cancel').click();
+          await page.setViewportSize({width:1366,height:768});
+          await page.waitForFunction(() => innerWidth === 1366);
+        }
         await startRound(page,mode);
+        await page.locator('.multiplayer-round').waitFor();
+        if (tooSmall) {
+          await page.setViewportSize({width,height});
+          await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        }
       }
       const labelAt = ([w,h]) => `${engine} ${w}×${h} ${mode}`;
       const resize = async ([width,height]) => {

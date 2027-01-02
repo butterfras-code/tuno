@@ -102,7 +102,7 @@
   align-content: center;
   gap: 1rem;
   text-align: center;
-  min-height: 65vh;
+  min-height: 65svh;
 }
 main:has(> .student-lobby) { padding: 1rem; }
 .student-lobby {
@@ -230,7 +230,7 @@ html[data-theme=wonderland] .projector-board { outline:2px dashed var(--stroke);
   font:800 clamp(1rem,1.4vw,1.5rem)/1.2 var(--font-body);
   border-radius:var(--radius-control); cursor:pointer;
 }
-.projector-lobby .theme-toggle:focus-visible {
+html:not([data-pointer]) .projector-lobby .theme-toggle:focus-visible {
   outline:3px solid var(--color-surface); outline-offset:3px; box-shadow:0 0 0 7px var(--color-ink);
 }
 
@@ -565,7 +565,7 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - var(--stand
 .teacher-paused { flex-basis: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .65rem; border-radius: var(--radius-control); background: var(--color-cream); color: var(--color-ink); }
 .teacher-paused[hidden] { display: none; }
 
-.teacher-mode .class-launch { justify-content: start; align-items: start; display: grid; gap: .6rem; width: min(100%, 68rem); box-sizing: border-box; padding: 1rem; margin: .75rem auto; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
+.teacher-mode .class-launch { justify-content: start; align-items: start; display: grid; gap: .6rem; width: 100%; box-sizing: border-box; padding: var(--gap-related) var(--pad-card); margin: .75rem auto; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
 .teacher-mode .class-launch h2 { margin: 0; font: 700 1.25rem/1.2 var(--font-heading); }
 .teacher-delivery, .teacher-launch-actions, .teacher-roster-filters { display: flex; flex-wrap: wrap; gap: .5rem; }
 .teacher-delivery .control[aria-pressed='true'], .teacher-roster-filters .control[aria-pressed='true'] { background: var(--color-tint); border-color: var(--color-accent); }
@@ -580,11 +580,9 @@ body:has(.class-student-bar) #home.is-playing { height:calc(100dvh - var(--stand
 .teacher-mode:not([data-teacher-delivery='demo']) :is(.practice-setup, .memory-setup, .relay-setup) .start-split {
   width: fit-content;
 }
-.teacher-mode .class-round-results { max-width: 68rem; }
+.teacher-mode .class-round-results { max-width: none; margin: var(--gap-sibling); padding: var(--gap-related) var(--pad-card); }
 .teacher-mode .class-round-results ul { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
 .teacher-seat { text-align: left; overflow-wrap: anywhere; }
-.teacher-seat--correct { border-inline-start: 4px solid var(--color-teal) !important; }
-.teacher-seat--review { border-inline-start: 4px solid var(--color-accent) !important; }
 .teacher-seat--offline { border: 1px dashed var(--color-muted) !important; }
 .teacher-roster-filters { margin-block: .75rem; }
 .teacher-lobby { display: grid; justify-items: center; text-align: center; gap: .7rem; margin: 1rem 0; }
@@ -656,15 +654,13 @@ body.teacher-mode .class-round-results .control { min-height: 44px; padding: .5r
 body.teacher-mode .class-round-results .control--primary { background: var(--color-accent); color: var(--color-surface); }
 
 /* Keep the familiar area navigation available in every teacher workspace. */
-.teacher-area-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; max-width: 70rem; margin: .75rem auto; padding-inline: 1rem; }
+.teacher-area-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .75rem auto; padding-inline: 1rem; }
 .teacher-area-navigation .area-link { min-height: 48px; font-size: 1rem; padding: .25rem .7rem; gap: .4rem; border-radius: var(--radius-control); }
 .teacher-area-navigation img { width: 32px; height: 32px; flex-basis: 32px; }
 .teacher-area-navigation [aria-current='page'] { border-color: var(--color-accent); background: var(--color-tint); }
 .teacher-browse-hint { margin-left: auto; color: var(--color-muted); font-size: .8rem; }
 .teacher-launch-summary { margin: 0; font-size: .9rem; font-weight: 600; }
 body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'] .practice-mode-section { display: none; }
-.teacher-seat--getting-ready, .teacher-seat--updating { border-inline-start: 4px solid var(--color-muted) !important; }
-.teacher-seat--ready { border-inline-start: 4px solid var(--color-teal) !important; }
 .class-student-instruction { padding: .75rem 1rem; background: var(--color-tint); border-radius: var(--radius-control); margin-block: 0 1rem; }
 .practice-view:not([data-screen='setup']) > .class-student-instruction { display: none; }
 .class-assigned-setup .preset-preview-scene, .class-assigned-setup .practice-mode-section { display: none; }
@@ -682,18 +678,37 @@ body.teacher-mode[data-teacher-delivery='live'][data-teacher-activity='practice'
 
 .doghouse-pitch-label { paint-order: stroke; stroke: var(--music-paper); stroke-width: 4px; stroke-linejoin: round; }
 
+/* One student, one tile: the name, what they are doing, and the way to remove them. The words say the status. */
 .teacher-response-row:not([hidden]), .class-round-results li:has(.teacher-remove) {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: .4rem;
-}
-.teacher-response-row .teacher-seat, .class-round-results li > span {
-  flex: 1 1 9rem;
   min-width: 0;
-  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
 }
-.teacher-remove.control { min-height: 44px; margin-inline-start: auto; }
+.teacher-response-row:has(.teacher-seat:enabled) { background: var(--color-tint); }
+body.teacher-mode .teacher-response-row .control.teacher-seat, .class-round-results li:has(.teacher-remove) > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--gap-label) var(--gap-related);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+body.teacher-mode .teacher-response-row .control.teacher-seat { border-color: transparent; background: transparent; box-shadow: none; }
+body.teacher-mode :is(.teacher-response-row, .class-round-results li) .teacher-remove.control {
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--gap-related);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-muted);
+  font-size: .8rem;
+}
 .projector-lobby .projector-count {
   position: absolute;
   bottom: .6rem;
@@ -725,6 +740,17 @@ body .student-lobby { min-height:min(70dvh, 680px) }
   .suite-toolbar .shell-bar .suite-menu > summary::before { content:'Room'; font-size:13px }
   html body .shell-bar .teacher-primary > button.control { max-width:100px; white-space:normal }
   .class-student-bar .student-room { max-width:40vw; font-size:12px }
+}
+/* What students and the projector show shares the controls' row. The pressed Live class or
+   Change exercise already says what this screen shows, so only a demo or a problem repeats it. */
+body.teacher-mode .suite-toolbar .teacher-context { flex:0 1 auto; align-items:center; font-size:13px; gap:0 var(--gap-related) }
+body.teacher-mode .suite-toolbar .teacher-context > :is([data-repeats-view], .teacher-browse-hint) {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+@media (min-width:1000px) { body.teacher-mode .suite-toolbar > .teacher-context { order:-1 } body.teacher-mode .suite-toolbar > :is(.shell-bar, .teacher-joined) { order:-2 } }
+@media (max-width:700px) {
+  body.teacher-mode .suite-toolbar > .teacher-context { flex:1 0 100% }
+  html body .shell-bar .teacher-primary.shell-actions > button.control { max-width:150px }
 }
 /* Room identity and the active route already occupy the shared row. */
 body:has(.class-student-bar) .suite-header > .brand,
@@ -788,7 +814,7 @@ html:not([data-theme=classic]) #app .suite-header > .brand .tagline { color:var(
   max-width:min(25rem, 92vw);
   max-height:92dvh;
   overflow-wrap:anywhere;
-  padding:min(1.5rem, 5vw, 5vh);
+  padding:min(1.5rem, 5vw, 5svh);
 }
 .class-confirm[open] { display:flex; flex-direction:column }
 .class-confirm-body { overflow:auto }
@@ -826,3 +852,18 @@ li.survival-check {border-inline-start:5px solid #de8d21}
   z-index: 2;
 }
 .lesson-editor .control { max-width: 100%; min-height: 44px; }
+
+/* Everything here but the one gold action is a secondary control. What is drawn is slim, and the clear edge above
+   and below it still takes the tap. */
+body.teacher-mode :is(
+  .suite-toolbar > button.control, .suite-toolbar > a.control, .teacher-workspace-nav .control,
+  .teacher-control-group :is(.teacher-toolbar, .teacher-roster-filters) .control, .teacher-next-exercise .control, .class-launch .teacher-delivery .control
+):not(.control--primary) {
+  --clear: calc((var(--vertical-tap) - var(--vertical-size-segment)) / 2);
+  box-sizing: border-box; min-height: var(--vertical-tap); padding-block: 0; line-height: 1.15;
+  border: 0 solid transparent; border-block-width: var(--clear); border-radius: 11px / calc(11px + var(--clear));
+  background-clip: padding-box !important; box-shadow: inset 0 0 0 1px var(--color-line);
+}
+html body.teacher-mode :is(.teacher-delivery, .teacher-roster-filters, .teacher-workspace-nav) .control[aria-pressed='true']:not(.control--primary) { box-shadow: inset 0 0 0 2px var(--color-accent); }
+html body.teacher-mode .suite-toolbar > button.class-destructive:not(.control--primary) { box-shadow: inset 0 0 0 1px var(--color-destructive); }
+body.teacher-mode .teacher-workspace-nav { padding: 0 3px; background: linear-gradient(var(--color-surface) 0 0) center / 100% calc(var(--vertical-size-segment) + 6px) no-repeat; }

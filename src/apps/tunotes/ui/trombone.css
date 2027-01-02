@@ -33,7 +33,7 @@
   width: 100%; max-width: none; height: 100%; max-height: none; border-radius: 0;
   background: color-mix(in srgb,var(--color-surface) 70%,var(--color-tint)); color: var(--color-ink);
   touch-action: none; user-select: none; overflow: hidden;
-  .slide-invite { margin: 5vh auto; text-align: center; width: min(94%,580px); }
+  .slide-invite { margin: 5svh auto; text-align: center; width: min(94%,580px); }
   strong { font-size: clamp(18px,3vw,26px); }
   p { margin: 8px 0; }
   button { margin: 4px; min-height: 44px; }
@@ -51,7 +51,7 @@
   justify-content: safe center; text-align: center; overflow: auto; padding: 6px;
   & > strong { font-size: clamp(18px,3vw,26px); }
   & > span { font-size: 14px; }
-  .slide-paper { position: relative; background: var(--color-surface); width: min(100%,600px); height: min(35vh,240px); min-height: 82px; border-radius: 18px; }
+  .slide-paper { position: relative; background: var(--color-surface); width: min(100%,600px); height: min(35svh,240px); min-height: 82px; border-radius: 18px; }
 }
 .slide-input .control { flex-shrink: 0; }
 @media (max-height: 480px) {

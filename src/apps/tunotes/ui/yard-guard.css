@@ -185,7 +185,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
   position: relative;
   width: 100%;
   aspect-ratio: 1000 / 540;
-  max-height: clamp(14rem, 43vh, 25rem);
+  max-height: clamp(14rem, 43svh, 25rem);
   background: var(--color-uno-window-sky);
   user-select: none;
 }
@@ -461,7 +461,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
 
 .yard-queue-staff .staff-queue {
   width: 100%;
-  height: clamp(6.2rem, 19vh, 11.5rem);
+  height: clamp(6.2rem, 19svh, 11.5rem);
   min-height: 0;
 }
 
@@ -697,11 +697,11 @@ body:has(#home.yard-guard-playing) .theme-garland {
   }
 
   .yard-scene {
-    max-height: clamp(8rem, 22vh, 13.5rem);
+    max-height: clamp(8rem, 22svh, 13.5rem);
   }
 
   .yard-queue-staff .staff-queue {
-    height: clamp(4.6rem, 13vh, 7.5rem);
+    height: clamp(4.6rem, 13svh, 7.5rem);
   }
 }
 
@@ -774,7 +774,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
   }
 
   .yard-scene {
-    max-height: clamp(5rem, 17vh, 10rem);
+    max-height: clamp(5rem, 17svh, 10rem);
   }
 
   .yard-upgrades {
@@ -834,7 +834,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
   }
 
   .yard-queue-staff .staff-queue {
-    height: clamp(4.2rem, 11.5vh, 6rem);
+    height: clamp(4.2rem, 11.5svh, 6rem);
   }
 }
 
@@ -886,7 +886,7 @@ body:has(#home.yard-guard-playing) .theme-garland {
   }
 
   .yard-queue-staff .staff-queue {
-    height: clamp(7rem, 24vh, 20rem);
+    height: clamp(7rem, 24svh, 20rem);
   }
 
   .yard-arena {
@@ -906,11 +906,11 @@ body:has(#home.yard-guard-playing) .theme-garland {
   }
 
   .yard-play .answers {
-    grid-template-rows: repeat(3, clamp(48px, 7vh, 82px));
+    grid-template-rows: repeat(3, clamp(48px, 7svh, 82px));
   }
 
   .yard-play .answer {
-    font-size: clamp(18px, 2.5vh, 26px);
+    font-size: clamp(18px, 2.5svh, 26px);
   }
 }
 @media (min-width: 760px) and (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {

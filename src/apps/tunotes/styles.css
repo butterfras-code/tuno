@@ -19,8 +19,8 @@ a { color: var(--color-accent); }
 .activities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .activities article { padding: 20px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
 .control-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.notes-saving-notice { flex: 1 0 100%; grid-column: 1 / -1; order: 3; width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); font-size: 14px; }
-.notes-saving-notice p { margin: 0 0 8px; }
+.notes-saving-notice { flex: 1 0 100%; grid-column: 1 / -1; order: 3; width: 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gap-group); box-sizing: border-box; padding: 0 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); font-size: 14px; }
+.notes-saving-notice p { margin: 0; }
 .control { touch-action: manipulation; display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); font-size: inherit; cursor: pointer; }
 summary { padding: 12px 0; cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
@@ -419,12 +419,14 @@ fieldset { min-width: 0; border: 1px solid var(--color-line); border-radius: var
 /* A phone keyboard has one column per letter, with accidentals above/below.
    Repeated octave endpoints are redundant when answering a note name. */
 @media (max-width: 600px) {
-  #notes-practice .answer-rows { display: block; }
-  #notes-practice .answer-key-hints { display: none; }
-  #notes-practice .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); grid-template-rows: repeat(3,44px); gap: 4px 2px; }
-  #notes-practice .answer { min-width: 0; min-height: 44px; padding: 8px 0; font-size: 15px; }
-  #notes-practice .answer[data-repeat='true'] { display: none; }
-  #notes-practice .answer { grid-column: var(--answer-compact-column) !important; }
+  :is(#notes-practice, #home .relay-play) .answer-rows { display: block; }
+  :is(#notes-practice, #home .relay-play) .answer-key-hints { display: none; }
+  :is(#notes-practice, #home .relay-play) .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); grid-template-rows: repeat(3,44px); gap: 4px 2px; }
+  :is(#notes-practice, #home .relay-play) .answer { min-width: 0; min-height: 44px; padding: 8px 0; font-size: 15px; }
+  :is(#notes-practice, #home .relay-play) .answer[data-repeat='true'] { display: none; }
+  :is(#notes-practice, #home .relay-play) .answer { grid-column: var(--answer-compact-column) !important; }
+  /* A sharp or flat is as wide as its letter, so all seven letters fit the narrowest phones. */
+  :is(#notes-practice, #home .relay-play) .answer-input .answer:is(.answer-sharp, .answer-flat) { width: 100%; min-width: 0; padding-inline: 2px; }
 }
 
 :is(#notes-practice,#notes-challenge,#notes-multi-player) .activity-setup .adjust-range { min-height: 44px; padding: 8px 12px; font-size: 14px; }

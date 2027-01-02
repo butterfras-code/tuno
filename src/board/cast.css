@@ -41,7 +41,7 @@
 .visitor .pet-handle.symbol:enabled { background: transparent; color: #172926; }
 .visitor .pet-handle svg { stroke-width: 2.6; }
 .visitor .pet-handle path:first-child { stroke: #fff; stroke-width: 5; }
-.visitor .pet-handle:focus-visible { outline: 3px solid #172926; box-shadow: 0 0 0 6px white; }
+:where(html:not([data-pointer])) .visitor .pet-handle:focus-visible { outline: 3px solid #172926; box-shadow: 0 0 0 6px white; }
 /* Keyboard and screen reader access to the double-tap action, even when locked. */
 .visitor .pet-super {
   position: absolute;

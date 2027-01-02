@@ -10,7 +10,7 @@
 .relay-next { overflow-wrap: anywhere; }
 .relay-stage { display: grid; grid-template-columns: minmax(3rem,1fr) minmax(0,4fr) minmax(4rem,1fr); align-items: center; background: var(--color-tint); border-radius: var(--radius-card); padding: .25rem; }
 .relay-stage .uno, .relay-result .uno { width: 100%; max-width: 8rem; height: auto; aspect-ratio: 1; }
-.relay-staff .staff { width: 100%; height: clamp(7rem,20vh,15rem); min-height: 0; }
+.relay-staff .staff { width: 100%; height: clamp(7rem,20svh,15rem); min-height: 0; }
 .relay-beats { text-align: center; font-size: clamp(1.3rem,4vw,3.6rem); color: var(--color-accent); overflow-wrap: anywhere; }
 .relay-beats::after { content: attr(data-label); display: block; font-size: 1rem; }
 @container (max-width: 260px) {
@@ -196,7 +196,11 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
   .relay-play .relay-staff .staff { height: 7rem; }
   .relay-play .relay-stage { grid-template-columns: 2.5rem minmax(0,1fr) 3rem; }
 }
-@media (max-width: 600px), (max-height: 480px) {
+/* On a phone held upright the answers are laid out with Practice's, in styles.css. */
+@media (max-width: 600px) {
+  .relay-play .input-workspace { margin-block: 0; }
+}
+@media (max-height: 480px) and (min-width: 601px) {
   .relay-play .answer-rows { display: block; }
   .relay-play .answer-key-hints, .relay-play .answer[data-repeat='true'] { display: none; }
   .relay-play .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
@@ -205,9 +209,6 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
 }
 @media (max-height: 480px) and (min-width: 650px) {
   .relay-play .arcade-fingering-stimulus { display: block; }
-}
-@media (max-width: 600px), (max-height: 480px) {
-  #home .relay-play .answer-input .answer:is(.answer-sharp,.answer-flat) { min-width: 0; max-width: 100%; padding-inline: 2px; }
 }
 
 /* Leave room for the shared navigation above the active relay. */

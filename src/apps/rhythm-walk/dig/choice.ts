@@ -18,7 +18,8 @@ export interface Choice {
   readonly first: 1 | 2;
   readonly scope: InstrumentScope;
   readonly measures: number;
-  readonly mode: 'write' | 'tap';
+  /** Clapping is tapping with the microphone. A link or a class gets it as tapping. */
+  readonly mode: 'write' | 'tap' | 'clap';
   readonly counting: CountingPreferences;
   /** Notes dug out or buried by hand. They stay that way at every depth. */
   readonly mix: Readonly<Partial<Record<FindKey, boolean>>>;

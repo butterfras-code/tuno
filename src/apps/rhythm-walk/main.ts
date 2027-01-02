@@ -27,6 +27,8 @@ import '../../shared/ui/controls.css';
 import './styles.css';
 import './workspace.css';
 import { mountLandscape } from '../../official/site/landscape.ts';
+import { musicSize } from './music-size.ts';
+import { createBeatFriend } from './beat-friend.ts';
 import { createDrummer } from '../../official/shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
@@ -154,6 +156,7 @@ const header = createAppHeader(brandNames.rhythm, 'Practice rhythm with a friend
 const brand = header.querySelector<HTMLElement>('.brand')!;
 // A static replacement can provide just the element. Motion stays with the illustration.
 const drummer: (HTMLElement & { strike?: () => void; cancel?: () => void }) | null = room ? null : createDrummer();
+const beatFriend = room ? null : createBeatFriend();
 const offlineStatus = el('p', 'small'); offlineStatus.id = 'offline-status';
 prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
 const pageTitle = el('h2', 'sr-only', 'Practice'); pageTitle.id = 'page-title'; pageTitle.tabIndex = -1;
@@ -171,6 +174,7 @@ const activitySurface = el('section', 'card activity-surface'); activitySurface.
 const passage = el('section', 'passage'); passage.setAttribute('aria-label', 'Exercise passage');
 const passageScroll = el('div', 'score-scroll passage-scroll');
 const passageStrip = el('div', 'passage-strip');
+const sizeMusic = musicSize(passage, passageStrip);
 passageScroll.append(passageStrip);
 passage.append(passageScroll);
 const workspace = createWritingWorkspace(passage, passageScroll, passageStrip, () => currentMeasures);
@@ -226,7 +230,10 @@ const countingFeedback = (): CountingFeedbackContext => ({
 const performance = createPerformance({
   microphone: !room && !preparing,
   strike: drummer?.strike,
-  follow: (clock, duration) => clock ? workspace.startFollowing(clock, duration) : workspace.stopFollowing(),
+  follow: (clock, duration, capture) => {
+    if (clock) workspace.startFollowing(clock, duration); else workspace.stopFollowing();
+    beatFriend?.follow(clock, capture);
+  },
   treatBag: feedbackSnapshot,
   countingFeedback, exercise: () => activity.exercise, preferences, changed: persist,
   busy: active => {
@@ -360,6 +367,7 @@ const performanceToggles = el('div', 'performance-setup-toggles');
 performanceToggles.append(performance.metronomeField, showCountsField);
 performanceSetup.append(performancePrimary, performanceToggles);
 performance.section.prepend(performanceSetup);
+if (beatFriend) performance.section.append(beatFriend.node);
 performance.section.id = 'performance-panel'; performButton.setAttribute('aria-controls', performance.section.id);
 interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot); interaction.append(panelSelector, interactionBody);
 const playArea = el('div', 'practice-workspace');
@@ -445,7 +453,8 @@ if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);
 main.append(header, activitySurface, footer, ...(chooser ? [chooser.customDialog] : []), dialogs.style.dialog, dialogs.guide.dialog); app.append(main);
 const dig = dug ? openTheDig({
   activity, surface: activitySurface, practice: practiceView, trigger: settings.presetTrigger,
-  current: () => ({ generation, counting: preferences.counting, mode: responsePanel === 'perform' ? 'tap' : 'write' }),
+  current: () => ({ generation, counting: preferences.counting, mode: responsePanel !== 'perform' ? 'write' : performance.clapping() ? 'clap' : 'tap' }),
+  clap: solo,
   land: linked.kind === 'none' && !preferenceSession.dug(), chosen: preferenceSession.rhythmsChosen(),
   leaving: () => { performance.cancel('Changing rhythms'); editors.forEach(editor => editor.suspend()); },
   shown: open => { main.dataset.view = open ? 'dig' : 'practice'; tieNotation?.refresh(); refreshClassLaunch(); },
@@ -453,9 +462,11 @@ const dig = dug ? openTheDig({
     preferenceSession.finishDig();
     generation = chosen; settings.adoptGeneration(chosen);
     preferences.counting = choice.counting;
-    selectResponsePanel(choice.mode === 'tap' ? 'perform' : 'counts');
+    selectResponsePanel(choice.mode === 'write' ? 'counts' : 'perform');
     newExercise();
-    if (choice.mode === 'tap') performance.pad.focus({ preventScroll: true });
+    if (choice.mode === 'write') return;
+    if (choice.mode === 'clap') performance.readyToClap(); else if (performance.clapping()) performance.ready();
+    performance.pad.focus({ preventScroll: true });
   },
 }) : null;
 // A teacher's own preview keeps the plain feedback. In Class Mode the teacher chooses what comes next.
@@ -610,7 +621,7 @@ function updateResponseView() {
   const showPerformance = responsePanel === 'perform' && !feedbackOpen;
   performance.section.hidden = !showPerformance;
   if (drummer) {
-    const stage = showPerformance ? performance.pad : brand;
+    const stage = showPerformance ? performance.section : brand;
     if (drummer.parentElement !== stage) { drummer.cancel?.(); stage.prepend(drummer); }
   }
   countPalette.hidden = !writing;
@@ -624,6 +635,7 @@ function updateResponseView() {
   const hideCounts = responsePanel === 'perform' && !preferences.showCounts;
   passage.classList.toggle('counts-hidden', hideCounts);
   passage.classList.toggle('counts-readonly', !writing || performing);
+  sizeMusic(showPerformance);
   passageStrip.querySelectorAll<SVGGElement>('g[data-event]').forEach(glyph => {
     glyph.setAttribute('role', writing && !performing && glyph.dataset.entryLabel ? 'button' : 'group'); glyph.setAttribute('tabindex', writing && !performing && glyph.dataset.entryLabel ? '0' : '-1');
     if (writing && !performing && glyph.dataset.entryLabel) { glyph.setAttribute('aria-label', glyph.dataset.entryLabel!); glyph.removeAttribute('aria-haspopup'); glyph.setAttribute('aria-controls', countPalette.id); }

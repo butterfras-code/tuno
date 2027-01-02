@@ -135,7 +135,7 @@ async function exercise(theme) {
     const target = await picker.boundingBox();
     const art = await dog.locator('svg').first().boundingBox();
     assert.ok(target.width>=44 && target.height>=44 && target.x+target.width<=width);
-    assert.ok(target.x>=art.x+art.width-0.5, 'Keep picker beyond the moving dog at '+width);
+    assert.ok(target.x>=art.x+art.width-0.5 || target.y+target.height<=art.y+0.5, 'Keep picker beside or above the moving dog at '+width);
   }
   await page.setViewportSize({width:1366,height:650});
   await tick(240);

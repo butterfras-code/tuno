@@ -102,7 +102,7 @@ try {
         assert.ok(box.left >= 0 && box.right <= wide && box.top >= 0 && box.bottom <= high, `${where}: fits ${JSON.stringify(box)}`);
         assert.ok(box.right <= face.left || box.bottom <= face.top, `${where}: clear of his face ${JSON.stringify({ box, face })}`);
         assert.ok(box.right <= close.left || box.top >= close.bottom, `${where}: clear of the close button`);
-        // The usual size is min(11vw, 14vh).
+        // The usual size is min(11vw, 14dvh).
         if (!words.includes(',')) assert.ok(size >= Math.min(wide * 0.11, high * 0.14) * 1.3, `${where}: clearly larger, ${size}`);
       }
       await page.clock.runFor(2000);

@@ -281,7 +281,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   const layoutNotation = responsiveNotation(notation);
   const gaps = counts.slice(1).map((c, i) => (x(c.localPosition) - x(counts[i]!.localPosition)) / 100);
   const closest = Math.min(1, ...gaps);
-  const layoutObserver = new ResizeObserver(() => {
+  const layout = () => {
     const width = measure.getBoundingClientRect().width;
     if (!width) return;
     const desktop = window.matchMedia('(min-width: 1000px)').matches;
@@ -294,7 +294,9 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     card.style.setProperty('--rest-bracket-width', `${target * .22}px`);
     const scale = Number(getComputedStyle(measure).getPropertyValue('--practice-note-scale')) || .6;
     layoutNotation(width, card.closest('[data-role=projector]') && desktop ? 1 : scale);
-  });
+  };
+  const layoutObserver = new ResizeObserver(layout);
+  card.addEventListener('music-size', layout);
   layoutObserver.observe(measure);
   // A fixed-width bar may survive orientation changes without resizing.
   if (!options.classroom) layoutObserver.observe(document.documentElement);

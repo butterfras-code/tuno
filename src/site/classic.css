@@ -2,7 +2,7 @@
 html[data-theme=classic] {
   & body > main:has(.story) { max-width:1660px; padding:0 4vw 16px }
   & .launcher-heading-row {
-    display:flex; justify-content:center; height:clamp(146px,24vh,255px); margin:0 0 10px;
+    display:flex; justify-content:center; height:clamp(146px,24svh,255px); margin:0 0 10px;
   }
   & .launcher-heading-row .launcher-brand { width:auto }
   & .launcher-brand h1 { text-shadow:0 .05em var(--cta) }
@@ -19,14 +19,14 @@ html[data-theme=classic] {
   }
   & .launcher-cards .story {
     --wash:#d0efdf; --edge:#78617b;
-    min-height:clamp(348px,56vh,530px); padding:13px 13px 18px;
+    min-height:clamp(348px,56svh,530px); padding:13px 13px 18px;
     background:var(--color-surface); box-shadow:0 3px #806783; border-radius:29px;
   }
   & .story:nth-child(2) { --wash:#ffdbc2 }
   & .story:nth-child(3) { --wash:#e7daf9 }
   & .story:nth-child(4) { --wash:#ffe99f }
   & .story .art {
-    height:clamp(198px,32vh,310px); aspect-ratio:auto; margin-bottom:clamp(12px,2.4vh,28px);
+    height:clamp(198px,32svh,310px); aspect-ratio:auto; margin-bottom:clamp(12px,2.4svh,28px);
     overflow:visible; border:0;
   }
   & .story .art::before {
@@ -53,7 +53,7 @@ html[data-theme=classic] {
   & .story:active .classic-arrow { box-shadow:none; transform:translate(3px,2px) }
   & body main .suite-footer {
     background:none; box-shadow:none; border:0; border-radius:0; border-top:1px solid #5e314c33;
-    padding:4px 0; margin-top:clamp(25px,5vh,55px);
+    padding:4px 0; margin-top:clamp(25px,5svh,55px);
   }
   & .launcher-heading-row ~ .suite-footer { width:100% }
   @media(hover:hover) {
@@ -64,7 +64,7 @@ html[data-theme=classic] {
     & .classic-arrow { transition:transform .16s }
   }
   @media(min-width:1101px) and (min-height:780px) {
-    & .launcher-cards .story { min-height:clamp(420px,52vh,530px); padding:22px 21px 16px }
+    & .launcher-cards .story { min-height:clamp(420px,52svh,530px); padding:22px 21px 16px }
     & .story .art img { width:99% }
   }
   @media(max-width:1100px) {
@@ -89,7 +89,7 @@ html[data-theme=classic] {
     & .launcher-cards:has(.story) { grid-template-columns:1fr; gap:15px }
     & .launcher-cards .story {
       grid-template-columns:36% minmax(0,1fr); grid-template-rows:1fr 1fr; gap:0 10px;
-      padding:4px 13px 4px 5px; min-height:clamp(109px,14.9vh,148px); border-radius:21px;
+      padding:4px 13px 4px 5px; min-height:clamp(109px,14.9svh,148px); border-radius:21px;
     }
     & .story .art { height:95%; min-height:0; margin:0 }
     & .story h2 { padding:0; font-size:clamp(19px,6vw,26px); justify-content:space-between }
@@ -100,7 +100,7 @@ html[data-theme=classic] {
     & .launcher-heading-row h1 { font-size:38px }
     & .launcher-heading-row .launcher-brand p { margin:0; font-size:13px }
     & .launcher-cards:has(.story) { gap:11px }
-    & .launcher-cards .story { min-height:clamp(93px,17vh,103px); padding-block:2px }
+    & .launcher-cards .story { min-height:clamp(93px,17svh,103px); padding-block:2px }
     & .story p { font-size:13px }
   }
   @media(max-height:500px) and (min-width:701px) {

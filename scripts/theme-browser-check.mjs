@@ -168,8 +168,8 @@ try {
           assert(await drummer.evaluate(n=>!!n.closest('.brand') && n.getAttribute('aria-hidden')==='true'),tag+' header Uno');
           await p.getByRole('button',{name:'Perform',exact:true}).click();
           assert(await drummer.evaluate(n=>{
-            const action=n.closest('.pad')?.querySelector('.pad-action');
-            return action && n.getBoundingClientRect().right<=action.getBoundingClientRect().left &&
+            const action=n.parentElement.querySelector('.pad-action')?.getBoundingClientRect(), uno=n.getBoundingClientRect();
+            return action && (uno.right<=action.left || uno.bottom<=action.top) &&
               getComputedStyle(n).pointerEvents==='none';
           }),tag+' pad Uno clear of instructions');
           await p.getByRole('button',{name:'Counts',exact:true}).click();

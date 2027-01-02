@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { tooSmallToPair } from '../src/apps/tunotes/engine/multiplayer.ts';
 import { adjustHand } from './hand-stage-helpers.mjs';
 import { openMethods } from './notes-hand-checks.mjs';
-import { choosePreset, startPractice, notesMode, configureMultiplayerNotes, openRange, openCustom, rangeDialog, setKey, setModifiers } from './notes-setup-helpers.mjs';
+import { choosePreset, startPractice, notesMode, configureMultiplayerNotes, startRound, openRange, openCustom, rangeDialog, setKey, setModifiers } from './notes-setup-helpers.mjs';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -44,13 +45,11 @@ async function multiplayer(page, format) {
   await button(page.getByRole('dialog'), 'Save').click();
   await configureMultiplayerNotes(page);
   await page.locator('.multiplayer-view').getByLabel('Duration (seconds)').fill('60');
-  await button(page, 'Start round').click();
-  await page.getByRole('group', { name: 'Play Style' }).getByRole('button', { name: format, exact: true }).click();
-  await button(page, 'Continue to round').click();
+  await startRound(page, format);
   await page.clock.runFor(100);
   // The genuine small-screen fit warning can cover the pointer target. Use the
   // button's keyboard action and retain the warning in the screenshot.
-  await button(page, 'Ready').press('Enter');
+  await page.getByRole('button', { name: /^(Ready|I’m ready!)$/ }).press('Enter');
   await page.clock.runFor(3200);
   assert.equal(await page.locator('.multiplayer-panel:visible').count(), format === 'Pass and Play' ? 1 : 2);
 }
@@ -82,7 +81,9 @@ export const screenshotScenarios = [
     await startPractice(page);
   }),
   scenario('notes-pass-and-play', 'tuNotes — Pass and Play', '/notes/', page => multiplayer(page, 'Pass and Play')),
-  scenario('notes-side-by-side', 'tuNotes — Side by Side', '/notes/', page => multiplayer(page, 'Side by Side')),
+  scenario('notes-side-by-side', 'tuNotes — Side by Side', '/notes/', page => multiplayer(page, 'Side by Side'), {
+    matches: ({ viewport }) => !tooSmallToPair(viewport.width, viewport.height),
+  }),
   scenario('notes-head-to-head', 'tuNotes — Head to Head', '/notes/', page => multiplayer(page, 'Head to Head')),
   scenario('trumpet', 'Trumpet — valves 1, 2, 3 bottom to top; input on right', '/notes/', page => fingering(page, 'trumpet-bb', 3), {
     matches: profile => profile.id === 'phone-landscape',
@@ -91,14 +92,14 @@ export const screenshotScenarios = [
     matches: profile => profile.hasTouch && profile.viewport.height > profile.viewport.width,
   }),
   scenario('uno234-counts', 'Uno234 — counting input', '/rhythm/', async page => {
-    await button(page, 'Start Practice').click();
+    await page.locator('#rhythm-dig .dig-start').click(); // Phones name the level here, such as "Start Uno2".
     await button(page, 'Counts').click();
     const cells = page.locator('[data-count-id]');
     await cells.first().click();
     await page.keyboard.press('1');
   }),
   scenario('uno234-performance', 'Uno234 — Perform with written counts', '/rhythm/', async page => {
-    await button(page, 'Start Practice').click();
+    await page.locator('#rhythm-dig .dig-start').click(); // Phones name the level here, such as "Start Uno2".
     await page.locator('[data-count-id]').first().click();
     await page.keyboard.press('1');
     await button(page, 'Perform').click();
@@ -106,7 +107,7 @@ export const screenshotScenarios = [
     await button(page, 'Performance pad').waitFor();
   }),
   scenario('uno234-settings', 'Uno234 — settings', '/rhythm/', async page => {
-    await button(page, 'Start Practice').click();
+    await page.locator('#rhythm-dig .dig-start').click(); // Phones name the level here, such as "Start Uno2".
     await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     await page.locator('#settings-view').waitFor({ state: 'visible' });
   }),

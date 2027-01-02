@@ -48,9 +48,30 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 40px;
+  /* Spacing roles. Choose by what the gap says, not by its size. See docs/responsive-design.md#spacing-roles. */
+  --gap-label: var(--space-1);
+  --gap-sibling: var(--space-2);
+  --gap-related: var(--space-3);
+  --gap-group: var(--space-5);
+  --pad-card: var(--space-4);
+  --pad-browse: var(--space-5);
+  /* Vertical roles. A secondary control looks slim and still takes a 44px tap: the extra height is clear. */
+  --vertical-tap: 44px;
+  --vertical-size-segment: 36px;
+  --vertical-size-sentence: 32px;
+  --vertical-pad-segment: 3px;
+  --vertical-pad-sentence: calc((var(--vertical-tap) - var(--vertical-size-sentence)) / 2);
+  --vertical-gap-sentence: var(--space-1);
   --radius-control: 16px;
   --radius-card: 20px;
   --radius-surface: 32px;
   --control-height: 49px;
   --content-width: 1040px;
 }
+
+/* The ring is for the keyboard. After a tap or a click it stays away until a key moves the focus (focus-ring.ts).
+   A chosen count, count unit or sign uses an outline to say that it is chosen, so those keep theirs. */
+html[data-pointer] :focus-visible:not(.count-slot, .plan-unit-controls *, .tug-marks *) { outline-color: transparent !important; }
+/* These draw the ring around a menu or switch that lies invisibly on top of them. */
+html[data-pointer] :is(.auto-duration, .auto-toggle, .outro-goal-swap, .pill-option, .rhythm-toggle, .segmented-option, #pitch-mode label):focus-within,
+html[data-pointer] .mute-all:focus-visible::before { outline-color: transparent !important; }

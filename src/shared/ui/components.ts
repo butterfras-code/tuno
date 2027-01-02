@@ -1,3 +1,5 @@
+import './focus-ring.ts';
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.className = className;

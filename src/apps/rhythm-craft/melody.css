@@ -161,8 +161,8 @@
   outline: none;
 }
 
-.rc-bp-block:focus-visible .rc-bp-note,
-.rc-bp-block:focus-visible .rc-bp-staccato-slot {
+:where(html:not([data-pointer])) .rc-bp-block:focus-visible .rc-bp-note,
+:where(html:not([data-pointer])) .rc-bp-block:focus-visible .rc-bp-staccato-slot {
   stroke: var(--color-accent);
   stroke-width: 3.5;
 }

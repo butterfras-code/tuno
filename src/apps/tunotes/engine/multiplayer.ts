@@ -15,6 +15,8 @@ export function schedule<T>(roster: readonly T[], format: Format): T[][] {
   return heats;
 }
 
+/** A phone. Two full answer rows side by side leave buttons of about 18px there. */
+export function tooSmallToPair(width: number, height: number) { return width < 600 || height < 450; }
 export function canPair(width: number, height: number) { return width >= 960 && height >= 600; }
 
 /** Exact, unrounded ties share rank; participation rows retain roster order. */
