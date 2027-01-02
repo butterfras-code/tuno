@@ -267,8 +267,15 @@ const performance = createPerformance({
   decorate: decoratePerformance,
   next: () => newExercise(),
   nextIssue: () => generationIssue(generation),
-  completed: () => showFeedback(),
+  completed: () => { showFeedback(); backToTheDig(); },
 });
+/** A rhythm that was counted and then played well returns to the dig. Any other take keeps its feedback. */
+function backToTheDig() {
+  const take = performance.successful() ? performance.taken() : null;
+  if (!take || !ending || !solo || activity.checkedCountingAnswer !== activity.countingAnswer) return;
+  const treats = take.rewards.categories.find(category => category.metric === 'rhythm')?.bones ?? 0;
+  void ending.played(take.record.microphone ? 'clap' : 'tap', treats, take.assessment.rhythm!);
+}
 function focusCounts() {
   const first = initialCountPosition(activity.countingPlan, activity.countingAnswer);
   if (first) editors[first.measure]?.focusPosition(first.id);

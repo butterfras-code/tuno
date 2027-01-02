@@ -11,6 +11,7 @@ import { drawField, phone } from './unearth.ts';
 export type Way = 'tap' | 'clap';
 const icons = {
   tap: '<path d="M9 20 4 13q-2-3 1-4l3 2V4q0-2 2-2t2 2v6l6 2q3 1 2 4l-2 4Z"/>',
+  done: '<path d="m4 13 5 5L20 6"/>',
   clap: '<rect x="8.500" y="2" width="7" height="12" rx="3.500"/><path d="M5 10q0 7 7 7t7-7M12 17v4M8 21h8"/>',
   down: '<path d="m5 5 7 6 7-6M5 13l7 6 7-6"/>', up: '<path d="m5 14 7-7 7 7"/>',
 };
@@ -32,10 +33,15 @@ export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way
   const node = el('div', 'deeper'), still = matchMedia('(prefers-reduced-motion: reduce)');
   const soil = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); soil.setAttribute('class', 'unearth-soil'); soil.setAttribute('aria-hidden', 'true');
   const rows = el('div', 'deeper-rows'), treats = el('div', 'deeper-treats'); treats.setAttribute('aria-hidden', 'true');
-  let path: Choice[] = [], ways: readonly Way[] = [], ground: Ground, depth = 1, busy = false, offered = false;
+  let path: Choice[] = [], ways: readonly Way[] = [], played: ReadonlySet<Way> = new Set(), ground: Ground, depth = 1, busy = false, offered = false;
 
   function make(name: keyof typeof icons, label: string, act: () => void, quiet = false) {
     const b = button('', act); b.className = quiet ? 'deeper-up' : 'deeper-way'; b.innerHTML = `${icon(name)}<span>${label}</span>`; return b;
+  }
+  /** A way already played well keeps working, but the one still to try stands out. */
+  function waysTo(way: Way, label: string) {
+    const done = played.has(way), b = make(done ? 'done' : way, label, () => void leave(way));
+    b.dataset.way = way; b.classList.toggle('is-played', done); if (done) b.setAttribute('aria-label', `${label} again`); return b;
   }
   const finds = (choice: Choice) => layersOf(choice.track, choice.scope)[depthOf(choice) - 1]!.lines.flat();
   function cards(choice: Choice, clean: boolean) {
@@ -64,8 +70,8 @@ export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way
     shown.forEach((line, i) => { line.classList.toggle('has-ways', !i && ways.length > 0); line.style.top = `${depthToY(ground, i)}px`; line.style.height = `${ground.layers[i]}px`; });
     node.querySelectorAll('.deeper-way, .deeper-up').forEach(b => b.remove());
     const spots: { b: HTMLElement; x: number; y: number }[] = [];
-    if (ways.includes('tap')) spots.push({ b: make('tap', 'Tap', () => void leave('tap')), x: small ? 58 : 288, y: sky + 46 });
-    if (ways.includes('clap')) spots.push({ b: make('clap', 'Clap', () => void leave('clap')), x: small ? width - 58 : 404, y: sky + 46 });
+    if (ways.includes('tap')) spots.push({ b: waysTo('tap', 'Tap'), x: small ? 58 : 288, y: sky + 46 });
+    if (ways.includes('clap')) spots.push({ b: waysTo('clap', 'Clap'), x: small ? width - 58 : 404, y: sky + 46 });
     if (below) { const b = make('down', 'Dig Deeper', () => void dig()); b.classList.add('is-down'); b.setAttribute('aria-label', `Dig Deeper to ${levelName(below)}`); spots.push({ b, x: middle, y: depthToY(ground, path.length) + 32 }); }
     if (path.length > 1) { const b = make('up', `Back to ${levelName(path.at(-2)!)}`, () => void climb(), true); spots.push({ b, x: small ? width - 66 : width - 84, y: depthToY(ground, path.length - 1) + (small ? 20 : 39) }); }
     for (const { b, x, y } of spots) { b.style.left = `${x}px`; b.style.top = `${y}px`; node.append(b); }
@@ -99,18 +105,18 @@ export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way
   }
   async function leave(way: Way) {
     if (busy) return; busy = true;
-    const b = [...node.querySelectorAll<HTMLElement>('.deeper-way')].find(n => n.textContent === (way === 'tap' ? 'Tap' : 'Clap'))!, to = parseFloat(b.style.left), y = parseFloat(b.style.top), from = ground.middle;
+    const b = node.querySelector<HTMLElement>(`[data-way=${way}]`)!, to = parseFloat(b.style.left), y = parseFloat(b.style.top), from = ground.middle;
     const floor = depthToY(ground, 1);
     if (y < floor) { node.append(dogs.solo.image); dogs.solo.image.hidden = false; dogs.pair.show(null, true); dogs.solo.image.style.transform = to < from ? 'scaleX(-1)' : ''; await tween(420, t => { dogs.solo.place(50, from + (to - from) * t, y + 12); dogs.solo.show(t * .42); }); dogs.solo.image.hidden = true; dogs.solo.image.style.transform = ''; }
     busy = false; options.way(way);
   }
   return {
     node,
-    show(choice: Choice, may: readonly Way[], further: boolean, count: number) {
-      path = [choice]; ways = may; offered = further; depth = 1; busy = false;
+    show(choice: Choice, may: readonly Way[], further: boolean, count: number, done: ReadonlySet<Way>) {
+      path = [choice]; ways = may; played = done; offered = further; depth = 1; busy = false;
       node.replaceChildren(soil, rows, dogs.pair.image, dogs.friends[0]!.image, treats);
-      dogs.pair.show(null); const daisy = dogs.friends[0]!; daisy.image.hidden = phone.matches;
-      draw(); daisy.place(104, 54, ground.sky + 5); daisy.show(null);
+      dogs.pair.show(null); const daisy = dogs.friends[0]!;
+      draw(); daisy.place(104, 54, ground.sky + 5); daisy.show(null); daisy.image.hidden = phone.matches;
       treats.replaceChildren(...Array.from({ length: count }, (_, i) => { const b = el('span'); b.innerHTML = bone; b.style.setProperty('--i', String(i)); return b; }));
       treats.style.top = `${ground.sky - 21}px`;
     },

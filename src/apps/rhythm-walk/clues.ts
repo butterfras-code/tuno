@@ -35,8 +35,12 @@ export function clueFor(plan: CountingPlan, answer: CountingAnswer, { count, pro
     return again ? 'Say all four parts of this beat. Which one lands here?' : 'This beat has four parts. Which part is this?';
   }
   const token = answer.counts[count.id], yes = unit.counts.length > 1 ? 'These counts are right.' : token ? 'The count is right.' : '';
-  if (problems.includes('rests')) return again ? `${yes} Look at the symbol. Do you play here, or wait?` : `${yes} Do you hear a sound here, or silence?`;
-  const thing = unit.expectedRest ? 'rest' : 'note';
+  // The counts are finished but a mark is not there yet. First say that, and only then name what to show.
+  const missing = `${yes} But ${unit.counts.length > 1 ? 'they’re' : 'it’s'} missing something.`, thing = unit.expectedRest ? 'rest' : 'note';
+  if (problems.includes('rests')) {
+    if (unit.expectedRest) return again ? 'How would you show a silence?' : missing;
+    return again ? `${yes} Look at the symbol. Do you play here, or wait?` : `${yes} Do you hear a sound here, or silence?`;
+  }
   if (!unit.durationApplicable) return `${yes} How long does this ${thing} last?`;
-  return again ? `${yes} How can you show that they belong to one ${thing}?` : `${yes} Are they separate ${thing}s, or one long ${thing}?`;
+  return again ? `How would you show one long ${thing}?` : missing;
 }

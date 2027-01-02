@@ -48,24 +48,28 @@ export function createEnding(options: {
     scheduleClick(sound, { time: sound.currentTime + .005, beat: 1, part: 0, downbeat: false }, { accent: false, clickVolume: 80, clickSound: 'wood' });
   }
   const unearth = createUnearth(dogs, { knock, choose: id => point(id) });
+  /** Taps can run on past the last note, so a popup that follows a take ignores them at first. */
+  const afterTake = 900; let guard = 350, fresh = 0;
   let choice: Choice, home: Choice;
   const below = createDeeper(dogs, { way: way => { close(); options.perform(way); }, changed: next => { choice = next; label(); } });
   stage.append(unearth.map, unearth.scroll, below.node); dialog.append(said, mute, go, stage, spoken, details);
 
+  // What this rhythm has earned so far: all its counts, and the ways it was played well.
+  let whole = false; const played = new Set<Way>();
   let state: 'run' | 'result' | 'done' = 'run', spots: readonly Spot[] = [], plan: CountingPlan, answer: CountingAnswer, checks = 0, opened = 0;
   const misses = new Map<CountId, number>();
   const clue = (spot: Spot) => clueFor(plan, answer, spot, (misses.get(spot.count.id) ?? 0) > 1);
   function point(id: CountId, smooth = true) { const spot = spots.find(s => s.count.id === id)!; unearth.say(id, clue(spot), smooth); spoken.textContent = clue(spot); }
   function label() { go.textContent = sameChoice(choice, home) ? home.track === 'custom' || !options.current().generated ? 'Next Exercise' : `Another ${levelName(home)}` : `Start ${levelName(choice)}`; }
   function act() {
-    if (performance.now() - opened < 350) return;
+    if (performance.now() - opened < guard) return;
     if (state === 'result') { const id = unearth.chosen() ?? spots[0]!.count.id; close(); options.edit(id); }
     else if (state === 'done') { const moved = !sameChoice(choice, home), settings = settingsOf(choice); close(); if (moved) options.start(settings); else options.next(); }
   }
   function close() { if (dialog.open) dialog.close(); }
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    if (state === 'run') unearth.skip(); else if (state === 'result') act(); else { close(); options.edit(plan.counts[0]!.id); }
+    if (state === 'run') unearth.skip(); else if (state === 'result') act(); else { close(); if (!played.size) options.edit(plan.counts[0]!.id); }
   });
   stage.addEventListener('pointerdown', () => { if (state === 'run') unearth.skip(); });
   dialog.addEventListener('keydown', event => { if (state === 'run' && (event.key === ' ' || event.key === 'Enter') && !event.repeat && performance.now() - opened > 350) { event.preventDefault(); unearth.skip(); } });
@@ -76,7 +80,7 @@ export function createEnding(options: {
       ...tally('Connected', result.duration.items.filter(i => i.verdict !== 'not-applicable'))].join(' · ') + ` · ${correct} of ${total} in all`;
   }
   async function open(next: { plan: CountingPlan; answer: CountingAnswer; result: CountingEvaluation }) {
-    plan = next.plan; answer = next.answer; spots = spotsLeft(plan, next.result); checks++; opened = performance.now();
+    plan = next.plan; answer = next.answer; spots = spotsLeft(plan, next.result); checks++; opened = performance.now(); guard = 350; whole = false; played.clear();
     for (const { count } of spots) misses.set(count.id, (misses.get(count.id) ?? 0) + 1);
     state = 'run'; dialog.dataset.state = state; go.hidden = true; details.hidden = true; details.open = false; below.node.hidden = true; unearth.scroll.hidden = false; unearth.bury(); spoken.textContent = '';
     said.innerHTML = `${names.character} is digging… <small>Tap to skip</small>`;
@@ -91,15 +95,25 @@ export function createEnding(options: {
       state = 'result'; const n = spots.length;
       said.innerHTML = `${n === 1 ? 'Almost!' : n * 2 > plan.counts.length ? 'Keep digging!' : 'Nice digging!'} <b>${n} ${n === 1 ? 'spot' : 'spots'}</b> left to dig up.`;
       go.textContent = 'Edit Counts'; point(spots[0]!.count.id, !still);
-    } else finish();
+    } else { whole = true; finish('You dug up <b>the whole rhythm</b>!', 5); }
     dialog.dataset.state = state; go.focus({ preventScroll: true });
   }
-  function finish() {
+  function finish(words: string, earned: number) {
     state = 'done'; dialog.dataset.state = state;
     const { generation, counting, generated } = options.current(); home = choice = choiceFrom(generation, counting, 'write');
-    said.innerHTML = 'You dug up <b>the whole rhythm</b>!'; unearth.surface(); below.node.hidden = false;
-    below.show(home, options.ways, options.deeper && generated, 5); label();
-    go.toggleAttribute('disabled', Boolean(options.issue())); spoken.textContent = `You dug up the whole rhythm! 5 treats earned.`;
+    said.innerHTML = words; unearth.surface(); below.node.hidden = false;
+    below.show(home, options.ways, options.deeper && generated, earned, played); label();
+    go.toggleAttribute('disabled', Boolean(options.issue())); spoken.textContent = `${said.textContent} ${earned} ${earned === 1 ? 'treat' : 'treats'} earned.`;
+  }
+  async function returned(way: Way, earned: number, accuracy: number) {
+    if (!whole || dialog.open) return;
+    played.add(way); opened = performance.now(); guard = afterTake;
+    stage.inert = true; clearTimeout(fresh); fresh = window.setTimeout(() => { stage.inert = false; }, afterTake);
+    below.node.hidden = true; unearth.scroll.hidden = go.hidden = details.hidden = false; details.open = false;
+    totals.textContent = `Rhythm accuracy ${Math.round(accuracy)}%`; said.textContent = '';
+    dialog.showModal(); said.focus({ preventScroll: true });
+    if (!await unearth.build({ plan, answer, spots })) return;
+    unearth.settle(); finish(`You ${way === 'tap' ? 'tapped' : 'clapped'} <b>the whole rhythm</b>!`, earned);
   }
   let wait = 0;
   addEventListener('resize', () => { if (!dialog.open || state === 'run') return; clearTimeout(wait); wait = window.setTimeout(async () => {
@@ -109,8 +123,10 @@ export function createEnding(options: {
   dialog.addEventListener('close', () => { unearth.scroll.querySelector('.passage-strip')?.replaceChildren(); });
   return {
     dialog, open,
+    /** The same rhythm was just played well. Back to the dig, where the other way to play it waits. */
+    played: returned,
     /** What to ask beside a count while the student edits. */
     clue(id: CountId): string | null { const spot = spots.find(s => s.count.id === id || s.count.unitId === plan.counts.find(c => c.id === id)?.unitId && !s.problems.includes('tokens')); return spot ? clue(spot) : null; },
-    forget() { checks = 0; misses.clear(); spots = []; unearth.forget(); close(); },
+    forget() { checks = 0; whole = false; played.clear(); misses.clear(); spots = []; unearth.forget(); close(); },
   };
 }

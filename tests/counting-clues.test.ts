@@ -37,10 +37,16 @@ test('a wrong count after the beat asks where the note starts', () => {
 });
 test('a missing rest mark and a missing connection ask different questions, in one spot for each note', () => {
   const noRest = toggleUnit(plan, right(), at(2).id, 'restMarked'), noLine = toggleUnit(plan, right(), at(1).id, 'durationIndicated');
-  assert.deepEqual(clues(noRest), ['The count is right. Do you hear a sound here, or silence?']);
-  assert.deepEqual(clues(noLine), ['These counts are right. Are they separate notes, or one long note?']);
+  assert.deepEqual(clues(noRest), ['The count is right. But it’s missing something.']);
+  assert.deepEqual(clues(noLine), ['These counts are right. But they’re missing something.']);
+  assert.deepEqual(clues(noRest, true), ['How would you show a silence?']);
+  assert.deepEqual(clues(noLine, true), ['How would you show one long note?']);
   const both = enterToken(plan, noRest, at(2).id, '1');
   assert.deepEqual(spotsLeft(plan, evaluateAnswer(plan, both)).map(s => s.problems), [['tokens', 'rests']]);
+});
+test('a rest mark on a note that sounds is not called missing', () => {
+  const extra = toggleUnit(plan, right(), at(3).id, 'restMarked');
+  for (const again of [false, true]) assert.doesNotMatch(clues(extra, again)[0]!, /missing|show a silence/);
 });
 test('no clue gives the count away, and another miss changes the question', () => {
   for (const [index, count] of plan.counts.entries()) {

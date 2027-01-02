@@ -383,6 +383,8 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),
     successful: () => !!treatBag.completed && result === treatBag.completed.record && successfulTake(result, treatBag.completed.assessment),
+    /** The latest finished take, with what it earned. */
+    taken: () => treatBag.completed,
     refreshFeedback: () => renderFeedback(result?.status === 'interrupted'),
     reset,
   };
