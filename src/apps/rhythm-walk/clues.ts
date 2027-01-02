@@ -19,8 +19,9 @@ export const isBlank = (answer: CountingAnswer): boolean => !Object.values(answe
   && !Object.values(answer.units).some(unit => unit.restMarked || unit.durationIndicated);
 
 /** A question the student can answer by looking at the music. It never says the answer. After another miss at the same
- * spot, `again` asks a more pointed one. */
-export function clueFor(plan: CountingPlan, answer: CountingAnswer, { count, problems }: Spot, again = false): string {
+ * spot, `again` asks a more pointed one.
+ * `checked` is false once the count itself was changed, because nobody has looked at it yet. */
+export function clueFor(plan: CountingPlan, answer: CountingAnswer, { count, problems }: Spot, again = false, checked = true): string {
   const unit = plan.units.find(u => u.id === count.unitId)!, symbol = plan.symbols.find(s => s.source.id === count.symbolId)!;
   const compound = plan.source.measures[count.measure]!.meter[1] === 8, right = !problems.includes('tokens');
   if (!right) {
@@ -34,9 +35,10 @@ export function clueFor(plan: CountingPlan, answer: CountingAnswer, { count, pro
     if (place[1] === 2) return again ? 'This is halfway through the beat. What do you say there?' : 'Is this on the beat, or between two beats?';
     return again ? 'Say all four parts of this beat. Which one lands here?' : 'This beat has four parts. Which part is this?';
   }
-  const token = answer.counts[count.id], yes = unit.counts.length > 1 ? 'These counts are right.' : token ? 'The count is right.' : '';
-  if (problems.includes('rests')) return again ? `${yes} Look at the symbol. Do you play here, or wait?` : `${yes} Do you hear a sound here, or silence?`;
+  const token = answer.counts[count.id], yes = !checked ? '' : unit.counts.length > 1 ? 'These counts are right.' : token ? 'The count is right.' : '';
+  const ask = (question: string) => `${yes} ${question}`.trim();
+  if (problems.includes('rests')) return again ? ask('Look at the symbol. Do you play here, or wait?') : ask('Do you hear a sound here, or silence?');
   const thing = unit.expectedRest ? 'rest' : 'note';
-  if (!unit.durationApplicable) return `${yes} How long does this ${thing} last?`;
-  return again ? `${yes} How can you show that they belong to one ${thing}?` : `${yes} Are they separate ${thing}s, or one long ${thing}?`;
+  if (!unit.durationApplicable) return ask(`How long does this ${thing} last?`);
+  return again ? ask(`How can you show that they belong to one ${thing}?`) : ask(`Are they separate ${thing}s, or one long ${thing}?`);
 }
