@@ -10,12 +10,11 @@ import type { Choice } from './choice.ts';
 import { countingTuner } from './counting-view.ts';
 import { featuredExample, helpfulAddition } from './example.ts';
 import { createStrip } from './strip.ts';
-import { helpers } from './cast.ts';
 import { drawFind } from './finds.ts';
 import { keyOf, layerOf, layersOf, uilLayerOf, uilLayers } from './layers.ts';
 import type { Find, FindKey, Way } from './layers.ts';
 import { scatter } from './ground.ts';
-import { createScene } from './scene.ts';
+import { createScene, phone } from './scene.ts';
 import './dig.css';
 
 const levelsOf = (track: Way) => track === 'custom' ? 1 : track === 'uil' ? uilLayers.length : unoPresets.length;
@@ -51,7 +50,7 @@ export function createDig(options: {
   const length = select([1, 2, 3, 4].map(value => ({ value, label: value === 1 ? '1 measure' : `${value} measures` })), value => update({ ...choice, measures: Number(value) }));
   length.setAttribute('aria-label', 'Length');
   const sentence = el('p', 'dig-sentence');
-  sentence.append('I’ll ', answer, ' ', preset, ' ', scope, el('br'), ' for ', length);
+  sentence.append('I’ll ', answer, ' ', preset, ' for ', length);
   const header = el('div', 'dig-top'); header.append(back, sentence);
 
   const paper = el('div', 'dig-paper');
@@ -83,7 +82,7 @@ export function createDig(options: {
   }
 
   const rows = el('div', 'dig-rows');
-  let perLine = 6;
+  let held = false, perLine = 6, passing: number | undefined;
   /** How many finds fit on a line, beside the layer's name on wide screens. */
   const fitting = (track: Way, room: number, small: boolean) => Math.max(3, Math.floor((room - (small ? 0 : track === 'custom' ? 124 : 80) + 3) / 47));
   const scene = createScene({
@@ -102,16 +101,17 @@ export function createDig(options: {
     reached(depth) {
       const deeper = depth > depthOf(choice);
       const { label, lines } = layersOf(choice.track, choice.scope)[depth - 1]!;
-      say(deeper ? `${who} dug down to ${label}.` : `${helpers.map(({ name }) => companionNames[name]).join(' and ')} helped ${who} up to ${label}.`);
+      say(deeper ? `${who} dug down to ${label}.` : `${scene.helpers().map(name => companionNames[name]).join(' and ')} helped ${who} up to ${label}.`);
       fresh = deeper ? lines.flat().map(keyOf) : [];
       update({ ...choice, depth: { ...choice.depth, [choice.track]: depth } }, true, deeper);
+      if (!held) follow();
     },
     moved({ kind, left, next }) {
       const labels = layersOf(choice.track, choice.scope).map(layer => layer.label), at = depthOf(choice);
       if (kind === 'scoop') { say(`${left} more ${left === 1 ? 'scoop' : 'scoops'} to ${labels[next! - 1]}.`); return; }
       if (kind === 'bottom') { say(choice.track === 'uil' ? `${who} hit bottom. Tap a note below ${labels[at - 1]} to add it.` : `${who} hit bottom. ${labels.at(-1)} is the deepest layer.`); return; }
     },
-    touched: stepAside,
+    touched(on) { stepAside(on); held = on; if (!on) follow(); },
   });
 
   function drawRows() {
@@ -128,14 +128,17 @@ export function createDig(options: {
         lines.append(group);
       }
       if (flat) { row.setAttribute('role', 'group'); row.setAttribute('aria-label', layer.label); }
+      // The bare dirt around the cards belongs to the level too.
+      if (go.tagName === 'BUTTON') row.addEventListener('click', event => { if (event.target === row) go.click(); });
       row.append(go, lines); return row;
     }));
     press();
   }
   function drawButton(find: Find, layer: number, index: number) {
+    // A phone's rows are close together, so its buried cards lie flatter and leave the names free.
     const item = button('', () => pick(item, find)); item.className = 'dig-find'; item.title = find.name; item.setAttribute('aria-label', find.name);
     item.dataset.key = keyOf(find);
-    item.style.setProperty('--tilt', `${(scatter(layer * 9 + index + 2) - .5) * 15}deg`); item.style.setProperty('--sink', `${(scatter(layer * 5 + index) - .7) * 5}px`);
+    item.style.setProperty('--tilt', `${(scatter(layer * 9 + index + 2) - .5) * (phone.matches ? 6 : 15)}deg`); item.style.setProperty('--sink', `${(scatter(layer * 5 + index) - .7) * (phone.matches ? 2 : 5)}px`);
     item.append(drawFind(find)); return item;
   }
   function pick(item: HTMLElement, find: Find) {
@@ -146,7 +149,7 @@ export function createDig(options: {
     }
     const out = !isOut(choice, key);
     say(out ? `${who} dug out ${name}${result.also ? ' and the eighth notes it needs' : ''}.` : `${who} buried ${name}.`);
-    if (choice.track === 'uil' && !isMixed(choice) && isMixed(result.choice)) say(`${status.textContent} ${levelName(result.choice)} goes beyond the official figures.`);
+    if (choice.track === 'uil' && !isMixed(choice) && isMixed(result.choice)) say(`${phone.matches ? '' : `${status.textContent} `}${levelName(result.choice)} goes beyond the official figures.`);
     choice = result.choice; scene.fetch(item, out);
     fresh = out ? [key, ...result.also ? [result.also] : []] : fresh.filter(other => other !== key);
     const { fits } = update(choice, true, out);
@@ -162,7 +165,11 @@ export function createDig(options: {
       item.setAttribute('aria-pressed', String(isOut(choice, key)));
     }
   }
-  function say(text: string) { status.textContent = text; }
+  /** A message lies over the question on a phone and over the yard elsewhere, so it makes way again. */
+  function say(text: string) {
+    clearTimeout(passing); status.textContent = text;
+    if (text) passing = window.setTimeout(() => say(''), 6000);
+  }
 
   function update(next: Choice, redrawExample = true, light = false): { fits: ReturnType<typeof featuredExample>['fits'] } {
     choice = next;
@@ -177,7 +184,7 @@ export function createDig(options: {
     hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Drag or tap to change levels. ${
       uil ? 'Tap any buried note to add it.' : 'Tap any note to add or bury it.'}`;
     trouble.textContent = problem; start.disabled = Boolean(problem);
-    start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : 'Start Practice';
+    nameStart();
     undo.hidden = !(choice.track === 'custom' ? customChanged(choice) : uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
     press(); scene.repaint();
     strip.explain(problem);
@@ -185,6 +192,9 @@ export function createDig(options: {
     if (example) counting.show(example.source, light ? example.marks : [], [strip.music]);
     options.changed();
     return { fits: example?.fits ?? true };
+  }
+  function nameStart() {
+    start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : phone.matches ? `Start ${levelName(choice)}` : 'Start Practice';
   }
   function turn(track: Way) {
     const { top } = scene.node.getBoundingClientRect();
@@ -194,11 +204,32 @@ export function createDig(options: {
   }
   function reopen() {
     fresh = [];
-    drawRows(); scene.open(choice.track, depthOf(choice), layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
+    drawRows(); scene.open(choice.track, depthOf(choice), layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice); follow('instant');
   }
-  scene.node.prepend(tracks, undo, notes);
-  paper.append(counting.ask);
-  node.append(header, paper, scene.node, start, strip.node);
+  const ground = el('div', 'dig-scroll'); ground.append(scene.node);
+  const yard = el('div', 'dig-window'); yard.append(ground);
+  ground.addEventListener('scroll', () => yard.classList.toggle('is-deep', ground.scrollTop > 24), { passive: true });
+  /** Keep the bottom of the hole in the window, with the level below it where there is one. */
+  function follow(behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth') {
+    if (phone.matches || ground.scrollHeight <= ground.clientHeight) return;
+    const at = depthOf(choice), row = rows.children[Math.min(at, rows.children.length - 1)] as HTMLElement | undefined;
+    if (choice.track === 'custom' || at < 2 || !row) { ground.scrollTo({ top: 0, behavior }); return; }
+    const top = rows.offsetTop + row.offsetTop + row.offsetHeight - ground.clientHeight;
+    ground.scrollTo({ top: top < 40 ? 0 : top, behavior });
+  }
+  // The window reaches to the bottom of the screen from wherever the music above it ends.
+  const fit = () => { if (yard.offsetWidth) yard.style.setProperty('--dig-above', `${Math.round(yard.getBoundingClientRect().top + scrollY)}px`); };
+  const above = new ResizeObserver(fit); for (const part of [header, paper]) above.observe(part);
+  /** A phone's sentence has one line. The level is on Start, the UIL instruments join the pill that brings them, and a
+   * message takes the question's line. Wider screens put the question on the paper and the messages over the yard. */
+  function seat() {
+    if (phone.matches) { scene.node.prepend(tracks, scope); paper.after(counting.ask, notes); notes.append(undo); return; }
+    preset.after(' ', scope); paper.append(counting.ask); yard.append(tracks, undo, notes);
+  }
+  // The window can change size before the dig has ever opened, when there is no level to name.
+  phone.addEventListener('change', () => { seat(); if (choice) nameStart(); });
+  node.append(header, paper, yard, start, strip.node);
+  seat();
 
   return {
     node,

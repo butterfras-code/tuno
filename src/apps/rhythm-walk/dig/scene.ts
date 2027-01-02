@@ -11,6 +11,9 @@ const tones = { uno: ['#8d6240', '#7c5338', '#6b4532', '#5a3a30', '#49302d'], ui
 const chevrons = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const scoopsPerLayer = 3, gravity = 900;
 
+/** An upright phone. dig.css changes the page at the same width. */
+export const phone = matchMedia('(max-width:700px)');
+
 export interface SceneOptions {
   /** The rows of finds lie over the ground. The scene sizes them and shows how clean each one is. */
   rows: HTMLElement;
@@ -77,29 +80,31 @@ export function createScene(options: SceneOptions) {
   let flat = false;
   const total = () => levels;
   const bottom = () => depthToY(ground, depth) - 4;
+  const present = () => friends.filter(({ image }) => !image.classList.contains('is-absent'));
   const finds = () => rows.querySelectorAll<HTMLElement>('[data-key]');
 
   function measure() {
     const { width } = node.getBoundingClientRect();
     if (!width) return;
-    const small = width < 620;
-    // On a phone the hole is narrow enough to leave a friend some ground on its left, and a full line of notes on its right.
-    // Give Daisy more grass without taking a card out of a full row at 360px.
-    const half = small ? Math.min(48, width * .098 - 5) : 84;
-    const middle = small ? half + Math.max(36, width * .074 + 10) : Math.max(118, width * .2);
-    const left = middle + half + (small ? 6 : 26), roof = small ? 57 : 60, sky = roof + (small ? 58 : 72);
-    lane = small ? 15 : 18;
+    const small = phone.matches;
+    // On a phone every level shows at once, so the hole is only as wide as a finger and the notes get the rest.
+    const half = small ? 17 : 84;
+    const middle = small ? 22 : Math.max(118, width * .2);
+    const left = middle + half + (small ? 7 : 26), roof = small ? 41 : 60, sky = roof + (small ? 32 : 72);
+    lane = small ? 7 : 18;
     const { lines, others } = options.arrange(width - left - 6, small), sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
     // Custom can tunnel to the very first line. Only the first preset layer is always above the tunnels.
     const gap = (i: number, custom: boolean) => custom || i ? lane : 5;
-    // Reserve a full tap above the notes, including clearance for tilted, buried cards.
-    const labelSpace = (custom: boolean) => custom ? 20 : 52;
-    rows.style.setProperty('--label-space', `${labelSpace(flat)}px`);
+    // The level's name, clear of tilted, buried cards.
+    const labelSpace = 22;
+    // Start floats over bare dirt at the end of the yard.
+    const below = small ? 74 : 10;
+    rows.style.setProperty('--label-space', `${labelSpace}px`);
     const needsOf = (list: readonly number[], custom: boolean) => list.map((n, i) =>
-      (i ? 0 : small ? 9 : 6) + (small ? labelSpace(custom) : 6) + n * ((small ? 45 : 46) + gap(i, custom)));
+      (i ? 0 : 6) + (small ? labelSpace : 6) + n * ((small ? 45 : 46) + gap(i, custom)));
     const needs = needsOf(lines, flat), need = sum(needs);
-    node.style.minHeight = `${sky + Math.max(need, ...others.map((list, i) => sum(needsOf(list, i === others.length - 1)))) + 10}px`;
-    const { height } = node.getBoundingClientRect(), room = (height - sky - 10) / need;
+    node.style.minHeight = `${sky + Math.max(need, ...others.map((list, i) => sum(needsOf(list, i === others.length - 1)))) + below}px`;
+    const { height } = node.getBoundingClientRect(), room = small ? 1 : (height - sky - below) / need;
     ground = { width, height, roof, sky, layers: needs.map(n => n * room), middle, half, small };
     soil.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const ratio = Math.min(devicePixelRatio, 2);
@@ -107,13 +112,16 @@ export function createScene(options: SceneOptions) {
     unoSize = pair.place(half * 1.94, middle, 0);
     for (const friend of friends) {
       const { side } = friend;
-      const room = Math.min(98, middle - half - 2);
+      // Left of a phone's hole there is no ground to stand on.
+      const room = small ? side < 0 ? 0 : 44 : Math.min(98, middle - half - 2);
+      friend.image.classList.toggle('is-absent', !room);
       // The film leaves a transparent quarter beyond the kicking foot.
       const wide = Math.min(small ? 68 : 122, room * friend.margin);
       friend.place(wide, middle + side * (half + room - wide / 2), sky + 4);
     }
     hole.style.top = `${roof}px`; hole.style.left = `${middle - half - 5}px`; hole.style.width = `${half * 2 + 10}px`;
-    node.style.setProperty('--sky-left', `${middle + half + (small ? 40 : 84)}px`); rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
+    // The notes beside the hole hang over the yard, in the window around it.
+    node.closest<HTMLElement>('.dig-window')?.style.setProperty('--sky-left', `${middle + half + 84}px`); rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
     [...rows.children].forEach((row, i) => { (row as HTMLElement).style.height = `${ground.layers[i]}px`; (row as HTMLElement).style.setProperty('--lane', `${gap(i, flat)}px`); });
     groundArt.innerHTML = drawGround(ground, tones[palette]); grassArt.innerHTML = drawGrass(ground);
     // A wrapped Notes group can extend well below its first branch.
@@ -130,7 +138,7 @@ export function createScene(options: SceneOptions) {
     for (let at: HTMLElement | null = find; at && at !== node; at = at.offsetParent as HTMLElement | null) { x += at.offsetLeft; y += at.offsetTop; }
     return { x, y, height: find.offsetHeight };
   }
-  const wide = () => ground.small ? 12.5 : 15;
+  const wide = () => ground.small ? 7 : 15;
   const mouthAt = (floor: number) => flat ? firstMouth : floor - 18;
   function tunnelTo(find: HTMLElement) {
     const key = find.dataset.key as FindKey; let tunnel = tunnels.get(key);
@@ -225,7 +233,7 @@ export function createScene(options: SceneOptions) {
     digStart = 0;
     helping = now + 150;
     const { middle, half, sky } = ground;
-    for (const { side } of friends) {
+    for (const { side } of present()) {
       const phase = (now - kickStart) / (side < 0 ? 700 : 840) % 1;
       if (phase < .13 || phase > .38) continue;
       const x = middle + side * (half + 2 + Math.random() * 7), wall = middle + side * half * (.76 + Math.random() * .08), vy = -120 - Math.random() * 70;
@@ -372,6 +380,8 @@ export function createScene(options: SceneOptions) {
 
   return {
     node, hole, goTo, fetch, finishRun, repaint: paint,
+    /** Who stands by the hole at this size. */
+    helpers: () => present().map(({ name }) => name),
     /** Start over on a track, with the hole already dug to this depth. */
     open(track: keyof typeof tones, at: number, count: number, reach: number) {
       flat = track === 'custom'; hole.hidden = flat; rows.classList.toggle('is-flat', flat);
