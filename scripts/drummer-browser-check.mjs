@@ -20,6 +20,10 @@ async function check(theme,buddy='Uno') {
   const pad = page.locator('.performance-surface .pad');
   const dog = page.locator('#performance-panel > .rhythm-drummer');
   assert.equal(await dog.getAttribute('data-buddy'),buddy);
+  // Somebody else keeps the beat beside the pad: the count-in, and then only what the metronome clicks.
+  const friend = page.locator('#performance-panel > .beat-friend');
+  assert.notEqual(await friend.getAttribute('data-buddy'),buddy);
+  await page.locator('.rhythm-toggle',{hasText:'Metronome'}).click();
   // Observe synchronous starts and pause only decorative animations for frame inspection.
   await dog.evaluate(node=>{
     window.strokes = [];
@@ -64,9 +68,11 @@ async function check(theme,buddy='Uno') {
   const strokes = ()=>page.evaluate(()=>window.strokes);
   await pad.click();
   await page.locator('.count-in-display:visible').waitFor();
+  await page.locator('.beat-friend.uno-playing').waitFor();
   await page.keyboard.press('Space');
   assert.deepEqual(await strokes(),[],'Start and count-in are not strikes');
   await page.locator('.count-in-display').waitFor({state:'hidden',timeout:10000});
+  await page.locator('.beat-friend:not(.uno-playing)').waitFor();
   await page.waitForTimeout(80);
   const box = await pad.boundingBox();
   const x = box.x + box.width/2, y = box.y + box.height/2;

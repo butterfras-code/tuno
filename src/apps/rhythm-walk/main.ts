@@ -28,6 +28,7 @@ import './styles.css';
 import './workspace.css';
 import { mountLandscape } from '../../official/site/landscape.ts';
 import { musicSize } from './music-size.ts';
+import { createBeatFriend } from './beat-friend.ts';
 import { createDrummer } from '../../official/shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
@@ -152,6 +153,7 @@ const header = createAppHeader(brandNames.rhythm, 'Practice rhythm with a friend
 const brand = header.querySelector<HTMLElement>('.brand')!;
 // A static replacement can provide just the element. Motion stays with the illustration.
 const drummer: (HTMLElement & { strike?: () => void; cancel?: () => void }) | null = room ? null : createDrummer();
+const beatFriend = room ? null : createBeatFriend();
 const offlineStatus = el('p', 'small'); offlineStatus.id = 'offline-status';
 prepareOffline(offlineStatus, { id: 'rhythm', name: brandNames.rhythm }, { worker: '/rhythm/sw.js', scope: '/rhythm/' });
 const pageTitle = el('h2', 'sr-only', 'Practice'); pageTitle.id = 'page-title'; pageTitle.tabIndex = -1;
@@ -246,7 +248,10 @@ const countingFeedback = (): CountingFeedbackContext => ({
 const performance = createPerformance({
   microphone: !room && !preparing,
   strike: drummer?.strike,
-  follow: (clock, duration) => clock ? workspace.startFollowing(clock, duration) : workspace.stopFollowing(),
+  follow: (clock, duration, capture) => {
+    if (clock) workspace.startFollowing(clock, duration); else workspace.stopFollowing();
+    beatFriend?.follow(clock, capture);
+  },
   treatBag: feedbackSnapshot,
   countingFeedback, exercise: () => activity.exercise, preferences, changed: persist,
   busy: active => {
@@ -346,6 +351,7 @@ const performanceToggles = el('div', 'performance-setup-toggles');
 performanceToggles.append(performance.metronomeField, showCountsField);
 performanceSetup.append(performancePrimary, performanceToggles);
 performance.section.prepend(performanceSetup);
+if (beatFriend) performance.section.append(beatFriend.node);
 performance.section.id = 'performance-panel'; performButton.setAttribute('aria-controls', performance.section.id);
 interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot, invitation.live); interaction.append(panelSelector, interactionBody);
 const playArea = el('div', 'practice-workspace');

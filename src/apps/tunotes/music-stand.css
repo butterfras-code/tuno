@@ -340,7 +340,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .practice-play > :is(.staff-panel, .notes-pause) { grid-area: 2 / 1 / 7 / 3; }
     .practice-play > .staff-panel > .staff { padding-block: 48px; }
     .counts { max-width: none; min-height: 0; }
-    .practice-play > .feedback { min-height: 0; padding: 0 var(--gap-sibling) var(--gap-label); text-align: center; }
+    /* Words rise from the foot of the paper and take no height, so the note stays where it is while a student reads. */
+    .practice-play > .feedback { min-height: 0; margin-top: -200px; align-self: end; padding: 0 var(--gap-sibling) var(--gap-label); text-align: center; }
     > .practice-companion { padding: 0 0 var(--gap-label); .uno { width: min(100cqw - 104px, 100cqh - 26px); } .notes-dog .change-buddy { left: 100%; right: auto; top: 0; bottom: auto; } }
     &:is(.class-practice, :has(:is(.practice-sound-toggle, .practice-continue):not([hidden]))) {
       .practice-play > :is(.staff-panel, .notes-pause) { grid-area: 2 / 1 / 6 / 3; }

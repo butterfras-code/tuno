@@ -198,11 +198,11 @@
   .dig-ask, .dig-notes { grid-area:3/1; box-sizing:border-box; height:38px; margin:0; padding:0 2px; font-size:14px; line-height:1.15 }
   .dig-ask { display:flex; align-items:center; text-wrap:balance; #rhythm-dig:has(.dig-undo:not([hidden])) & { padding-right:88px } }
   #rhythm-dig:has(:is(.dig-said,.dig-problem):not(:empty)) .dig-ask { visibility:hidden }
-  /* What to do takes the second of two lines. With Undo beside them, the question needs both. */
-  #rhythm-dig .dig-hint { position:absolute; inset:19px 2px auto; white-space:nowrap }
-  #rhythm-dig:not(:has(.dig-undo:not([hidden]))) .dig-ask { align-items:flex-start; padding-top:1px; white-space:nowrap; font-size:13px }
-  #rhythm-dig:has(.dig-undo:not([hidden])) .dig-hint { display:none }
-  @media(max-width:349px) { #rhythm-dig .dig-hint { display:none } }
+  /* What to do hangs in the sky, beside the friend on the grass. */
+  .dig-hint { position:absolute; top:44px; left:84px; z-index:4; margin:0; padding:3px 9px; border-radius:9px; background:color-mix(in srgb,var(--color-surface) 92%,transparent); color:var(--color-ink); font-size:13px; font-weight:700; line-height:1.15; white-space:pre; pointer-events:none }
+  /* The UIL instruments share the sky. */
+  @media(max-width:389px) { #rhythm-dig .dig-yard:has(select:not([hidden])) .dig-hint { padding-inline:6px; font-size:12px } }
+  @media(max-width:349px) { #rhythm-dig .dig-yard:has(select:not([hidden])) .dig-hint { display:none } }
   /* Three lines are rare, and may reach a little over both edges. */
   .dig-notes { position:relative; z-index:1; pointer-events:none; & p { font-size:13px; line-height:1.15 } }
   #rhythm-dig .dig-undo { width:78px; padding:0; font-size:13px; line-height:1.2; pointer-events:auto }

@@ -17,7 +17,7 @@ import type { Plan } from './timing.ts';
 import { createMicSession, microphoneAttempt } from './microphone.ts';
 import { createPadTake } from './pad-take.ts';
 
-export function createPerformance(options: { microphone?: boolean; strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
+export function createPerformance(options: { microphone?: boolean; strike?: () => void; completed?: () => void; follow: (clock: (() => number) | null, duration: number, capture?: Capture) => void; treatBag: HTMLElement; countingFeedback?: () => CountingFeedbackContext; exercise: () => Exercise; preferences: Preferences; changed: () => void; busy: (active: boolean) => void; decorate: (record: AttemptRecord | null) => void; next: () => void; nextIssue: () => string | null }) {
   const main = el('section', 'tap-response'); main.setAttribute('aria-label', 'Tap Rhythms');
   const treatBag = new TreatBagState();
   // Count finished takes once per visit, independent of exercise changes and redraws.
@@ -172,7 +172,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     mic = createMicSession(plan, capture.metronome, sensitivity.valueAsNumber, {
       follow: (clock, duration) => {
         micMessage.textContent = 'Mic on · Clap each attack after the count-in. Stay quiet on rests.';
-        options.follow(clock, duration);
+        options.follow(clock, duration, capture);
       },
       tick: (time, heard, peak) => {
         tickPlan(plan, time);
@@ -244,7 +244,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
       result = null; review.replaceChildren(); download.hidden = true;
       options.decorate(null);
     },
-    started: playing => options.follow(() => playing.time(), playing.capture.plan.duration),
+    started: playing => options.follow(() => playing.time(), playing.capture.plan.duration, playing.capture),
     tick: (playing, time) => tick(playing.capture, time),
     ...(options.strike ? { strike: options.strike } : {}),
     finish,

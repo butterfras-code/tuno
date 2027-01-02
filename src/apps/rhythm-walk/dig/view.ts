@@ -193,8 +193,8 @@ export function createDig(options: {
     return { fits: example?.fits ?? true };
   }
   function instruct() {
-    const tap = choice.track === 'uil' ? 'Tap any buried note to add it.' : 'Tap any note to add or bury it.';
-    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `${phone.matches ? 'Dig to change levels.' : 'Drag or tap to change levels.'} ${tap}`;
+    const tap = choice.track === 'uil' ? phone.matches ? 'Tap notes to add.' : 'Tap any buried note to add it.' : 'Tap any note to add or bury it.';
+    hint.textContent = choice.track === 'custom' ? `Tap what you want to include.${phone.matches ? '\n' : ' '}Tap it again to bury it.` : `${phone.matches ? 'Dig to change levels.\n' : 'Drag or tap to change levels. '}${tap}`;
   }
   function nameStart() {
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : phone.matches ? `Start ${levelName(choice)}` : 'Start Practice';
@@ -224,11 +224,11 @@ export function createDig(options: {
   // The window reaches to the bottom of the screen from wherever the music above it ends.
   const fit = () => { if (yard.offsetWidth) yard.style.setProperty('--dig-above', `${Math.round(yard.getBoundingClientRect().top + scrollY)}px`); };
   const above = new ResizeObserver(fit); for (const part of [header, paper]) above.observe(part);
-  /** A phone's sentence has one line. The level is on Start, the UIL instruments join the pill that brings them, and a
-   * message takes the question's line. Wider screens put the question on the paper and the messages over the yard. */
+  /** A phone's sentence has one line. The level is on Start, the UIL instruments join the pill that brings them, what to
+   * do hangs in the sky beside the friend, and a message takes the question's line. Wider screens put the question on the paper and the messages over the yard. */
   function seat() {
-    if (phone.matches) { scene.node.prepend(tracks, scope); paper.after(counting.ask, notes); notes.append(undo); return; }
-    preset.after(' ', scope); paper.append(counting.ask); yard.append(tracks, undo, notes);
+    if (phone.matches) { scene.node.prepend(tracks, scope, hint); paper.after(counting.ask, notes); notes.append(undo); return; }
+    preset.after(' ', scope); paper.append(counting.ask); notes.prepend(hint); yard.append(tracks, undo, notes);
   }
   // The window can change size before the dig has ever opened, when there is no level to name.
   phone.addEventListener('change', () => { seat(); if (choice) { nameStart(); instruct(); } });

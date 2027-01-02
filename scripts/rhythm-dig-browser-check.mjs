@@ -497,9 +497,9 @@ const checks = {
       return { inSight: Math.max(...finds) <= box('.dig-start').top && box('.dig-start').bottom <= innerHeight && scrollY === 0, hint: shown('.dig-hint'), ask: getComputedStyle(node.querySelector('.dig-ask')).visibility,
         lines: Math.round(box('.dig-sentence').height / 44), words: node.querySelector('.dig-start').textContent }; });
     assert.deepEqual(await seen(), { inSight: true, hint: true, ask: 'visible', lines: 1, words: `Start ${who}2` });
-    // A message takes the instructions' place for a moment, and nothing moves.
+    // A message takes the question's place for a moment, and nothing moves.
     const top = () => v.dig.locator('.dig-yard').evaluate(n => n.getBoundingClientRect().top), was = await top();
-    await v.find(`Dig to ${who}5`).click(); await soon(v.said, /dug down to/); assert.deepEqual(await seen(), { inSight: true, hint: false, ask: 'hidden', lines: 1, words: `Start ${who}5` }); assert.equal(await top(), was);
+    await v.find(`Dig to ${who}5`).click(); await soon(v.said, /dug down to/); assert.deepEqual(await seen(), { inSight: true, hint: true, ask: 'hidden', lines: 1, words: `Start ${who}5` }); assert.equal(await top(), was);
     await v.page.waitForTimeout(6200); assert.equal((await seen()).ask, 'visible'); assert.equal(await top(), was);
     // Only the friend beside the hole is thanked.
     await v.find(`Dig to ${who}1`).click(); await soon(v.said, new RegExp(`^\\S+ helped ${who} up to ${who}1\\.$`));

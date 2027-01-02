@@ -52,6 +52,12 @@ export function answerFeedback() {
   // prompt has a different viewBox or the controls change the staff's height.
   const printedMarks = (svg: SVGSVGElement) =>
     [...svg.querySelectorAll<SVGGraphicsElement>(':scope > :not(.answer-feedback-layer)')];
+  // Practice keeps Pause, Finish and Sound on the same paper as the music.
+  const buttonsOnPaper = (svg: SVGSVGElement) => {
+    const paper = svg.getBoundingClientRect();
+    return [...svg.closest('.practice-play')?.querySelectorAll('.control-row button') ?? []].map(button => button.getBoundingClientRect())
+      .filter(b => b.width && b.top < paper.bottom && b.bottom > paper.top && b.left < paper.right && b.right > paper.left);
+  };
   const restorePosition = () => {
     const matrix = staff?.getScreenCTM();
     const frame = staff?.parentElement?.getBoundingClientRect();
@@ -62,10 +68,8 @@ export function answerFeedback() {
     // A new ledger note can occupy the old praise position. Keep the
     // original anchor only while it is safe on the replacement staff.
     const box = text.getBoundingClientRect();
-    const overlaps = printedMarks(staff).some(mark => {
-      const b = mark.getBoundingClientRect();
-      return box.left < b.right+2 && box.right > b.left-2 && box.top < b.bottom+2 && box.bottom > b.top-2;
-    });
+    const overlaps = [...printedMarks(staff).map(mark => mark.getBoundingClientRect()), ...buttonsOnPaper(staff)]
+      .some(b => box.left < b.right+2 && box.right > b.left-2 && box.top < b.bottom+2 && box.bottom > b.top-2);
     // A resize can leave praise at its old screen coordinates, behind the
     // sound controls or beyond the staff. Refit it to the new music area.
     const paper = staff.getBoundingClientRect();
@@ -87,7 +91,12 @@ export function answerFeedback() {
     const lines = [...text.querySelectorAll('tspan')];
     const angle = chart || text.dataset.correct === 'false' ? 0 : variation.angle;
     const center = view.width / 2;
-    const marks = printedMarks(staff).map(boundsOf);
+    const toStaff = staff.getScreenCTM()?.inverse();
+    const buttons = toStaff ? buttonsOnPaper(staff).map(b => {
+      const from = new DOMPoint(b.left, b.top).matrixTransform(toStaff), to = new DOMPoint(b.right, b.bottom).matrixTransform(toStaff);
+      return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+    }) : [];
+    const marks = [...printedMarks(staff).map(boundsOf), ...buttons];
     // Try the center first, then the space to the right of the clef. Measure
     // the actual glyphs, including stems, key signatures and read-ahead.
     for (let size = 30; size >= 10; size--) {
