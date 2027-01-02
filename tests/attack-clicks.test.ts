@@ -7,7 +7,7 @@ const rate = 48000, beat = .75, interval = 100, delay = .09;
 const clicks = Array.from({ length: 12 }, (_, i) => ({ time: (i - 4) * beat, countIn: i < 4 }));
 
 /** What the microphone hears: room noise, every click through a speaker with one echo, and the claps. */
-function take(claps: number[], { heard = clicks, loud = 1, knock = false } = {}) {
+function take(claps: number[], { heard = clicks, loud = 1, knock = false, ring = 0 } = {}) {
   const lead = 1.5 + 4 * beat, room = new Float32Array(Math.round(rate * (lead + 8 * beat + .5)));
   let seed = 25;
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5;
@@ -20,6 +20,8 @@ function take(claps: number[], { heard = clicks, loud = 1, knock = false } = {})
   for (const { time } of heard) { add(sweep, time + delay, loud); add(sweep, time + delay + .045, loud * .8); }
   for (const time of claps) add(Float32Array.from({ length: rate * .02 }, (_, i) => .5 * Math.exp(-250 * i / rate)
     * (knock ? Math.sin(2 * Math.PI * 700 * i / rate) : noise())), time, 1);
+  // A lively room keeps each clap ringing under the click that follows.
+  if (ring) for (const time of claps) add(Float32Array.from({ length: rate * .3 }, (_, i) => ring * Math.exp(-12 * i / rate) * noise()), time, 1);
   const filter = createClickFilter(heard, interval), live: number[] = [];
   const detector = new Detector(rate, { sensitivity: 65, intervalMs: interval });
   for (let i = 0; i < room.length; i += 128) detector.push(room.subarray(i, i + 128), i, (event, samples) => {
@@ -54,6 +56,13 @@ test('claps before, on top of and soon after a heard click still count', () => {
   const { claps: counted } = take(claps);
   assert.equal(counted.length, claps.length);
   counted.forEach((t, i) => assert.ok(Math.abs(t - claps[i]!) < .01));
+});
+
+test('a click under the ring of the last clap is still a click, and a new clap there still counts', () => {
+  const claps = [0, 2, 4, 6, 7].map(i => i * beat + delay - .12);
+  for (const loud of [.5, .7, 1]) same(take(claps, { ring: .4, loud }).claps, claps);
+  const again = [beat - .1, beat + delay + .002];
+  assert.equal(take(again, { ring: .1 }).claps.length, 2);
 });
 
 test('clapping along with the count-in teaches nothing wrong', () => {

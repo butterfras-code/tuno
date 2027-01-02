@@ -28,6 +28,17 @@ function compare(a: Float32Array, b: Float32Array, rate: number) {
   return { score, shift: at / rate };
 }
 
+/** The sound in `a` without `b`, against what already rang in the 5 ms before the onset. */
+function newSound(a: Float32Array, b: Float32Array, rate: number, shift: number) {
+  const lag = Math.round(shift * rate), onset = Math.round(.005 * rate), end = Math.min(a.length, b.length + lag);
+  let cross = 0, right = 0, ringing = 0, left = 0;
+  for (let i = onset; i < end; i++) { const y = b[i - lag]!; cross += a[i]! * y; right += y * y; }
+  const level = Math.max(0, cross / (right + 1e-20));
+  for (let i = 0; i < onset; i++) ringing += a[i]! ** 2;
+  for (let i = onset; i < end; i++) left += (a[i]! - level * b[i - lag]!) ** 2;
+  return Math.sqrt(left / (end - onset) / (ringing / onset + 1e-20));
+}
+
 /**
  * Tells tUno's own clicks from claps when the microphone hears the speaker.
  * Every click is the same sound. What comes back with the same wave at exactly the same moment after
@@ -55,21 +66,27 @@ export function createClickFilter(clicks: readonly { time: number; countIn: bool
       learned.push({ delay: first.delay, samples: first.samples, alike });
     past.push({ samples, click, delay: event.time - click.time });
   }
-  function isClick(heard: Heard) {
-    const { event, samples, rate } = heard;
-    return learned.some(l => {
+  function check({ event, samples, rate }: Heard) {
+    let clickMatch = 0;
+    const click = learned.some(l => {
       if (!clicks.some(c => Math.abs(event.time - c.time - l.delay) < .006)) return false;
       const match = compare(samples, l.samples, rate);
-      return match.score >= Math.max(.7, Math.min(.96, l.alike - .03))
+      clickMatch = Math.max(clickMatch, match.score);
+      // The last clap can still ring and blur the click. With the click taken away, only that ring is left.
+      return (match.score >= Math.max(.7, Math.min(.96, l.alike - .03))
+        || match.score >= .35 && newSound(samples, l.samples, rate, match.shift) < 1.5)
         && clicks.some(c => Math.abs(event.time + match.shift - c.time - l.delay) < .002);
     });
+    return { click, clickMatch };
   }
   /** Marks clicks. The minimum gap is measured from the last clap, never from a click. */
   function judge() {
     let lastClap = -Infinity;
     return (heard: Heard): Observed => {
-      const { suppressed: _, ...event } = heard.event;
-      if (isClick(heard)) return { ...event, click: true };
+      const { click, clickMatch } = check(heard);
+      const { suppressed: _, ...rest } = heard.event;
+      const event = { ...rest, clickMatch, level: heard.samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0) };
+      if (click) return { ...event, click };
       const suppressed = (event.time - lastClap) * 1000 < intervalMs;
       if (!suppressed) lastClap = event.time;
       return { ...event, suppressed };
