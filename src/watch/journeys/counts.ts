@@ -34,7 +34,7 @@ export const counts: Script = async stage => {
   if (beats !== 8) throw Error('Expected two measures of four beats');
   await stage.reach('counted');
   await stage.press('Check');
-  // Uno digs up the rhythm in time, and then the ways to play it wait in the ground.
+  // Uno digs up the rhythm, and then the ways to play it wait in the ground.
   await until(stage, 'the whole rhythm', async () => (await stage.see('.deeper-way[data-way=tap]')).some(item => item.shown), 15_000);
   await stage.reach('checked');
   await stage.linger(1500);

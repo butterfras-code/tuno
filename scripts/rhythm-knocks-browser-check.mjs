@@ -1,4 +1,4 @@
-/** Check is silent. After a try that needs work, Hear It plays the written rhythm in time at the student's tempo. */
+/** Check is silent, and Uno stops only at wrong spots. After a try that needs work, Hear It plays the written rhythm in time at the student's tempo. */
 import assert from 'node:assert/strict';
 import { chromium, firefox } from './test-browsers.mjs';
 import { hostBuild } from './test-host.mjs';
@@ -34,7 +34,20 @@ async function measure(fixture, wrong) {
   const reached = state => page.waitForFunction(state => document.querySelector('.dig-ending').open && document.querySelector('.dig-ending').dataset.state === state, state);
   async function check(state) {
     await page.evaluate(() => { knocks.length = 0; });
+    // How long he stands still at each place, from the run's own frames.
+    await page.evaluate(() => {
+      window.stands = []; let left = null, before = 0;
+      const watch = now => {
+        const dog = document.querySelector('.dig-ending .dig-runner'), dialog = document.querySelector('.dig-ending');
+        if (dialog.open && dialog.dataset.state !== 'run') return;
+        if (dog && !dog.hidden) { if (dog.style.left === left) stands.at(-1).ms += now - before; else stands.push({ left: left = dog.style.left, ms: 0 }); }
+        before = now; requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
     await page.locator('.count-check').click(); await reached(state);
+    const stops = await page.evaluate(() => stands.slice(1, -1).filter(stand => stand.ms > 250).length), spots = await page.locator('.unearth-lump').count();
+    assert.equal(stops, spots, `${fixture}: Uno stops once at each wrong spot and nowhere else`);
     assert.equal(await page.evaluate(() => knocks.length), 0, `${fixture}: Check makes no sound`);
     assert.equal(await page.locator('[data-way=hear]').count(), 0, `${fixture}: nothing to hear before a try`);
   }
@@ -64,5 +77,5 @@ async function measure(fixture, wrong) {
 }
 try {
   await Promise.all([measure('triplet-mixed'), measure('triplet-isolated', 1), measure('six-quarter-eighth', 1), measure('tie-across-bar'), measure('uil-percussion')]);
-  console.log('Check is silent, and Hear It keeps the written rhythm.');
+  console.log('Check is silent, Uno stops only at wrong spots, and Hear It keeps the written rhythm.');
 } finally { await browser.close(); await host.close(); }

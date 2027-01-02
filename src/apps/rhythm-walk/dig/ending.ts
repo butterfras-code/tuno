@@ -46,9 +46,9 @@ export function createEnding(options: {
   const said = el('h2', 'ending-said'); said.id = 'dig-ending-title'; said.tabIndex = -1;
   const go = actionButton('cta', '', () => act()); go.classList.add('ending-go');
   const spoken = el('p', 'sr-only'); spoken.setAttribute('role', 'status');
-  // The last strip of dirt holds the scores and the details.
+  // The scores stand on the grass under the music. The last strip of dirt holds the details.
   const band = el('div', 'ending-band'), scores = el('ul', 'ending-scores'); scores.setAttribute('aria-label', 'Treats earned by skill');
-  const details = el('details', 'ending-details'), totals = el('div', 'ending-totals'); details.append(el('summary', '', 'Details'), totals); band.append(scores, details);
+  const details = el('details', 'ending-details'), totals = el('div', 'ending-totals'); details.append(el('summary', '', 'Details'), totals); band.append(details);
   const dogs = cast(), stage = el('div', 'ending-stage');
   const knocks = createKnocks();
   // The chosen lump already shows its question, so pressing it again goes to that count.
@@ -56,7 +56,7 @@ export function createEnding(options: {
   /** Taps can run on past the last note, so a popup that follows a take ignores them at first. */
   const afterTake = 900; let guard = 350, fresh = 0;
   let choice: Choice, home: Choice;
-  const below = createDeeper(dogs, { way: way => { if (way === 'hear') void hear(); else { close(); if (way === 'timing') options.timing(); else options.perform(way); } }, changed: next => { choice = next; label(); } });
+  const below = createDeeper(dogs, { scores, way: way => { if (way === 'hear') void hear(); else { close(); if (way === 'timing') options.timing(); else options.perform(way); } }, changed: next => { choice = next; label(); } });
   stage.append(unearth.map, unearth.scroll, below.node, band); dialog.append(said, go, spoken);
 
   /** The ways this rhythm was played well since its last Check. */
@@ -145,7 +145,7 @@ export function createEnding(options: {
       for (const part of [label, row, count]) part.setAttribute('aria-hidden', 'true');
       item.append(el('span', 'sr-only', `${name}: ${bones} out of 5 treats`), label, row, count); return [item];
     }));
-    scores.hidden = !scores.childElementCount; totals.replaceChildren(assessmentLines(record, assessment, rewards));
+    totals.replaceChildren(assessmentLines(record, assessment, rewards));
   }
   /** Every finished take ends here. The counts show only when all of them were checked and right. */
   async function returned(take: Taken, next: { plan: CountingPlan; answer: CountingAnswer }, counted: boolean) {

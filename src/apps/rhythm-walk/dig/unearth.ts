@@ -16,10 +16,11 @@ import type { Knocks } from './knocks.ts';
 export const soil = ['#7c5338', '#6b4532', '#573a30'] as const;
 const pale = '#f0d9ae', ns = 'http://www.w3.org/2000/svg';
 export const phone = matchMedia('(max-width:700px)');
-/** The grass, a low hill and dotted earth, without the yard's plywood. */
-export function drawField(ground: Ground): string {
+/** The grass, a low hill and dotted earth, without the yard's plywood. `rise` lifts the hill, to hold the scores. */
+export function drawField(ground: Ground, rise = 0): string {
   const { width, height, sky } = ground;
-  let art = `<rect y="${sky - 30}" width="${width}" height="60" fill="#cfe3c4"/><path d="M0 ${sky - 24}Q${width * .25} ${sky - 42} ${width * .5} ${sky - 18}T${width} ${sky - 24}V${sky + 14}H0Z" fill="#9dbf83"/>`, y = sky;
+  const hill = sky - rise;
+  let art = `<rect y="${hill - 30}" width="${width}" height="${60 + rise}" fill="#cfe3c4"/><path d="M0 ${hill - 24}Q${width * .25} ${hill - 42} ${width * .5} ${hill - 18}T${width} ${hill - 24}V${sky + 14}H0Z" fill="#9dbf83"/>`, y = sky;
   ground.layers.forEach((tall, i) => {
     let edge = `M0 ${y}`;
     for (let x = 60; x <= width + 60; x += 60) edge += ` Q${x - 30} ${y + (scatter(x + i * 31) - .5) * 11} ${x} ${y}`;
@@ -31,6 +32,11 @@ export function drawField(ground: Ground): string {
 const svg = (name: string) => { const node = document.createElementNS(ns, 'svg'); node.setAttribute('class', name); node.setAttribute('aria-hidden', 'true'); return node; };
 const size = (node: SVGElement, width: number, height: number) => { node.setAttribute('width', String(width)); node.setAttribute('height', String(height)); node.setAttribute('viewBox', `0 0 ${width} ${height}`); };
 const frame = () => new Promise<void>(done => requestAnimationFrame(() => done()));
+
+/** Pixels a second past the parts that are right. A long rhythm goes faster, so no run takes long. */
+const hurry = (distance: number) => Math.max(700, distance / 2.2);
+/** Seconds at each wrong spot. Many spots share about three seconds. */
+const sniff = (spots: number) => Math.max(.16, Math.min(.5, 3 / spots));
 
 /** A note, a count, a rest mark or a connection. Each comes up on its own. */
 interface Part { nodes: { node: HTMLElement | SVGElement; scale: number }[]; key: string; time: number; right: boolean; dips: boolean; spot?: CountId; up: number; tie?: number; struck?: boolean }
@@ -201,12 +207,11 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
   }
   const spring = (t: number) => t >= 1 ? 1 : 1 + 1.9 * (t - 1) ** 3 + .9 * (t - 1) ** 2;
   function xAt(time: number) {
-    if (time <= 0) return place.from + (points[0]!.x - place.from) * Math.max(0, 1 + time / runUp);
     const i = points.findIndex(p => p.time >= time); if (i < 0) return points.at(-1)!.x; if (!i) return points[0]!.x;
     const a = points[i - 1]!, b = points[i]!; return a.x + (b.x - a.x) * (time - a.time) / (b.time - a.time);
   }
-  /** Everything sinks the first time. After that, only what was wrong goes back down. Every Check runs through the whole
-   * rhythm in time without sound, and a part that stayed up hops in its place. */
+  /** Everything sinks the first time. After that, only what was wrong goes back down. Uno hurries past what is right at
+   * one speed and stops to sniff at each wrong spot, so the run shows where to look and never how the rhythm goes. */
   async function run(first: boolean) {
     skip = false; flying = []; mounds.replaceChildren(); lumps.replaceChildren(); say(null, '');
     const down = parts.filter(part => first || !part.right || buriedBefore.has(part.key)), up = parts.filter(part => !down.includes(part));
@@ -214,24 +219,39 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
     const start = performance.now(), last = points.at(-1)!.time;
     const sunk = await tween(() => (performance.now() - start) / 600, (t, now) => down.forEach(part => { const p = t === 1 ? 1 : Math.max(0, Math.min(1, (now - start - part.time / last * 240) / 360)); part.up = 1 - p * p; paint(part); }));
     if (!sunk) return false;
-    const burstAt = new Set<Part>(), after = .32;
     dogs.pair.show(null, true); dogs.solo.image.hidden = false;
-    const clock = skip ? () => last : options.knocks.start([]);
-    let at = -runUp;
-    const finished = await tween(() => { at = clock(); return (at + runUp) / (last + after + runUp); }, (t, now) => {
-      const time = t === 1 ? last : Math.min(last, at), x = xAt(time);
-      dogs.solo.place(phone.matches ? 44 : 56, x, place.tunnel + place.lane / 2 + 1); dogs.solo.show(at + runUp);
-      if (first) dig(x + 8);
-      for (const part of up) { const since = (at - part.time) / .22; part.up = t < 1 && since > 0 && since < 1 ? 1 + .09 * Math.sin(Math.PI * since) : 1; paint(part); }
-      for (const part of down) {
-        if (part.time > time) continue;
-        if (!burstAt.has(part)) { burstAt.add(part); if (part.key.startsWith('count:')) burst(xAt(part.time), part.right ? 9 : 4, now); }
-        if (part.right) { part.up = t === 1 ? 1 : spring(Math.min(1, (at - part.time) / .26)); paint(part); }
+    const wide = phone.matches ? 44 : 56, from = place.from, end = points.at(-1)!.x, pace = hurry(end - from);
+    // His nose, not his middle, stops over the spot.
+    const stops = checked!.spots.map(({ count }, i) => ({ x: centre(count.id).x - wide * .36, lump: mound(count.id, i), found: false })).sort((a, b) => a.x - b.x);
+    const pause = sniff(stops.length), after = .26, whole = (end - from) / pace + stops.length * pause + after;
+    /** Where he is after this many seconds, and how long he has been sniffing there. */
+    const at = (seconds: number) => {
+      let x = from, left = seconds;
+      for (const stop of stops) {
+        const way = Math.max(0, stop.x - x) / pace; if (left < way) return { x: x + left * pace, sniffing: null };
+        left -= way; x = Math.max(x, stop.x); if (left < pause) return { x, sniffing: left }; left -= pause;
+      }
+      return { x: Math.min(end, x + left * pace), sniffing: null };
+    };
+    const begun = performance.now(), passed = new Map<Part, number>();
+    const finished = await tween(() => (performance.now() - begun) / 1000 / whole, (t, now) => {
+      const gone = (now - begun) / 1000, { x, sniffing } = t === 1 ? { x: end, sniffing: null } : at(gone);
+      dogs.solo.place(wide, x, place.tunnel + place.lane / 2 + 1);
+      // Nose down, he rocks between two frames of the same film.
+      dogs.solo.show(sniffing === null ? gone : Math.floor(sniffing * 9) % 2 * .06);
+      if (first) dig(x + wide * .14);
+      for (const stop of stops) if (!stop.found && x >= stop.x) { stop.found = true; mounds.insertAdjacentHTML('beforeend', stop.lump); burst(stop.x + wide * .36, 4, now); }
+      for (const part of parts) {
+        if (xAt(part.time) > x + wide * .36 && t < 1) continue;
+        if (!passed.has(part)) { passed.set(part, now); if (part.right && part.key.startsWith('count:') && down.includes(part)) burst(xAt(part.time), 6, now); }
+        if (!part.right) continue;
+        const since = t === 1 ? 1 : Math.min(1, (now - passed.get(part)!) / 240);
+        part.up = up.includes(part) ? 1 + .09 * Math.sin(Math.PI * since) : spring(since); paint(part);
       }
       if (place.width > scroll.clientWidth) { scroll.scrollLeft = x - scroll.clientWidth * .55; }
     });
     if (!finished) return false;
-    options.knocks.stop(); skip = false; settle(); return true;
+    skip = false; settle(); return true;
   }
   /** Play the whole rhythm as written, at the student's tempo. Each note hops as it sounds. True when it reached the end. */
   async function hear(tempo: number) {
@@ -274,7 +294,7 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
   });
   return {
     scroll, map, build, run, settle, say, hear, hushed,
-    skip() { skip = true; options.knocks.stop(); }, cancel, chosen: () => chosen,
+    skip() { skip = true; }, cancel, chosen: () => chosen,
     /** Only the music, for the top of the ending. */
     surface() { say(null, ''); scroll.classList.add('is-done'); const top = strip.getBoundingClientRect().top - land.getBoundingClientRect().top; land.style.height = `${Math.round(place.sky - 18 - Math.min(0, top))}px`; scroll.scrollLeft = 0; follow(); },
     bury() { scroll.classList.remove('is-done'); },

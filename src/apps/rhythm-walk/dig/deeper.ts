@@ -33,10 +33,12 @@ export function deeper(choice: Choice): Choice | null {
 }
 
 /** When everything is right, the ground opens up again: this level, and the one below it. */
-export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way: Spot) => void; changed: (choice: Choice) => void }) {
+export function createDeeper(dogs: ReturnType<typeof cast>, options: { scores: HTMLElement; way: (way: Spot) => void; changed: (choice: Choice) => void }) {
   const node = el('div', 'deeper'), still = matchMedia('(prefers-reduced-motion: reduce)');
   const soil = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); soil.setAttribute('class', 'unearth-soil'); soil.setAttribute('aria-hidden', 'true');
   const rows = el('div', 'deeper-rows'), treats = el('div', 'deeper-treats'); treats.setAttribute('aria-hidden', 'true');
+  /** The treats of a take stand on the hill, under the music. */
+  const { scores } = options; let rise = 0;
   let path: Choice[] = [], ways: readonly Spot[] = [], played: ReadonlySet<Spot> = new Set(), ground: Ground, depth = 1, busy = false, offered = false, bare = false, hearing = false;
 
   function make(name: keyof typeof icons, label: string, act: () => void, quiet = false) {
@@ -61,7 +63,8 @@ export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way
     if (custom || bare) shown[0]!.querySelector('.deeper-finds')!.replaceChildren();
     rows.replaceChildren(...shown); node.classList.toggle('is-small', small);
     if (bare) shown[0]!.querySelector('.deeper-name')!.textContent = '';
-    const width = node.clientWidth, sky = small ? 50 : 62, half = small ? 42 : 56, middle = small ? width / 2 : 142;
+    rise = scores.childElementCount ? scores.offsetHeight : 0;
+    const width = Math.ceil(node.getBoundingClientRect().width), sky = (small ? 50 : 62) + rise, half = small ? 42 : 56, middle = small ? width / 2 : 142;
     const layers = shown.map((line, i) => {
       const kind = line.className, finds_ = line.querySelector<HTMLElement>('.deeper-finds')!;
       // On a phone the hole runs down the middle, so what was dug out lies on both sides of it.
@@ -87,6 +90,8 @@ export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way
     if (below) { const b = make('down', 'Dig Deeper', () => void dig()); b.classList.add('is-down'); b.setAttribute('aria-label', `Dig Deeper to ${levelName(below)}`); spots.push({ b, x: middle, y: depthToY(ground, path.length) + 32 }); }
     if (path.length > 1) { const b = make('up', `Back to ${levelName(path.at(-2)!)}`, () => void climb(), true); spots.push({ b, x: small ? width - 66 : width - 84, y: depthToY(ground, path.length - 1) + (small ? 20 : 39) }); }
     for (const { b, x, y } of spots) { b.style.left = `${x}px`; b.style.top = `${y}px`; node.append(b); }
+    scores.style.top = `${sky - rise - 25}px`;
+    const daisy = dogs.friends[0]!; daisy.place(104, 54, sky + 5); daisy.show(null); daisy.image.hidden = small;
     paint();
   }
   function paint() {
@@ -96,7 +101,7 @@ export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way
       for (let at = ground.middle + sign * ground.half * .7; (x - at) * sign > 0; at += 4 * sign) way.push({ x: at, y });
       const dug = drawTunnel(way, 24, undefined); return dug.wall + dug.floor;
     }).join('');
-    soil.innerHTML = drawField(ground) + drawGrass(ground) + art.shaft + sides + art.pile;
+    soil.innerHTML = drawField(ground, rise) + drawGrass(ground) + art.shaft + sides + art.pile;
     dogs.pair.place(ground.half * 1.85, ground.middle, floor + 1);
   }
   function tween(ms: number, step: (t: number) => void) {
@@ -128,9 +133,8 @@ export function createDeeper(dogs: ReturnType<typeof cast>, options: { way: (way
     /** `plain` leaves out the level, for a try that needs more work. */
     show(choice: Choice, may: readonly Spot[], further: boolean, count: number, done: ReadonlySet<Spot>, plain = false) {
       path = [choice]; ways = may; played = done; offered = further; depth = 1; busy = false; bare = plain; hearing = false;
-      node.replaceChildren(soil, rows, dogs.pair.image, dogs.friends[0]!.image, treats);
-      dogs.pair.show(null); const daisy = dogs.friends[0]!;
-      draw(); daisy.place(104, 54, ground.sky + 5); daisy.show(null); daisy.image.hidden = phone.matches;
+      node.replaceChildren(soil, rows, dogs.pair.image, dogs.friends[0]!.image, scores, treats);
+      dogs.pair.show(null); draw();
       treats.replaceChildren(...Array.from({ length: count }, (_, i) => { const b = el('span'); b.innerHTML = bone; b.style.setProperty('--i', String(i)); return b; }));
       treats.style.top = `${ground.sky - 21}px`;
     },

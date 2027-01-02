@@ -9,13 +9,17 @@
   & .ending-go { grid-area:go; min-width:190px; min-height:48px; margin:0 18px 0 0 }
   & .ending-stage { grid-area:stage; min-width:0; overflow:hidden; background:var(--music-paper); color:var(--music-ink); border-top:1px solid var(--music-paper-edge) }
 }
+/* The treats of a take, on the hill between the music and the dirt. The hill is light in every theme. */
+#editor .ending-scores {
+  position:absolute; z-index:3; inset-inline:0; box-sizing:border-box; display:flex; flex-wrap:wrap; gap:0 26px; margin:0; padding:0 22px 0 200px; list-style:none; color:#1d3a2c; font-size:15px; pointer-events:none;
+  & li { display:flex; align-items:center; gap:8px; min-height:30px }
+  & .score-name { font-weight:800 } & .score-bones { display:flex; gap:3px } & .score-count { display:none; font-weight:900 }
+  & .bone-slot { width:24px; height:16px; fill:none; stroke:#1d3a2c99; stroke-width:1.5; stroke-dasharray:none; &.earned { fill:#fff3d6; stroke:#6b4532; animation:score-pop .32s calc(.05s*var(--i) + .15s) cubic-bezier(.3,1.5,.6,1) backwards } }
+}
 /* The last strip of dirt, under the tunnel. It stays in place while a long rhythm scrolls. */
 #editor .ending-band {
-  display:flex; flex-wrap:wrap; align-items:center; gap:2px 26px; padding:0 22px 10px; background:var(--dirt); color:#fff; font-size:15px;
-  & .ending-scores { display:flex; flex-wrap:wrap; gap:4px 26px; margin:0; padding:0; list-style:none; & li { display:flex; align-items:center; gap:8px; min-height:32px } }
-  & .score-name { font-weight:750 } & .score-bones { display:flex; gap:3px } & .score-count { display:none; font-weight:900 }
-  & .bone-slot { width:24px; height:16px; fill:none; stroke:#fff8; stroke-width:1.5; stroke-dasharray:none; &.earned { fill:#fff3d6; stroke:#8b6140; animation:score-pop .32s calc(.05s*var(--i) + .15s) cubic-bezier(.3,1.5,.6,1) backwards } }
-  & .ending-details { min-width:0; &[open] { flex-basis:100% } & summary { width:max-content; min-height:32px; line-height:32px; cursor:pointer; font-weight:750; &:focus-visible { outline:3px solid #ffc974; outline-offset:2px; border-radius:6px } } }
+  padding:0 22px 10px; background:var(--dirt); color:#fff; font-size:15px;
+  & .ending-details { min-width:0; & summary { width:max-content; min-height:32px; line-height:32px; cursor:pointer; font-weight:750; &:focus-visible { outline:3px solid #ffc974; outline-offset:2px; border-radius:6px } } }
   & .ending-totals { padding-bottom:4px; line-height:1.5; & :is(p,ul) { margin:0; padding:0; list-style:none } }
 }
 @keyframes score-pop { 0% { scale:0; opacity:0 } }
@@ -80,10 +84,14 @@
     & .ending-said { padding:8px 14px; font-size:19px }
     & .ending-go { position:sticky; bottom:8px; z-index:7; justify-self:stretch; margin:8px }
   }
-  /* One treat and its number stand for the row of five. */
-  #editor .ending-band { padding:0 12px 8px; gap:0 14px; & .ending-scores { gap:0 14px; & li { gap:5px } } & .score-bones .bone-slot:not(:first-child) { display:none } & .score-count { display:inline; order:1 } & .score-bones { order:2 } }
+  #editor .ending-band { padding:0 12px 8px }
+  #editor .ending-scores { gap:0 14px; padding:0 12px }
 }
-@media(prefers-reduced-motion:reduce) { #editor .deeper-way, .deeper-treats span, #editor .ending-band .bone-slot.earned { animation:none } #editor .deeper-way { box-shadow:0 3px 0 #c9a24e,0 0 12px 3px #ffe37a99 } }
+/* One treat and its number stand for the row of five, so the scores fit on one line. */
+@media(max-width:900px),(max-height:520px) {
+  #editor .ending-scores { & li { gap:5px } & .score-bones .bone-slot:not(:first-child) { display:none } & .score-count { display:inline; order:1 } & .score-bones { order:2 } }
+}
+@media(prefers-reduced-motion:reduce) { #editor .deeper-way, .deeper-treats span, #editor .ending-scores .bone-slot.earned { animation:none } #editor .deeper-way { box-shadow:0 3px 0 #c9a24e,0 0 12px 3px #ffe37a99 } }
 
 /* Back in the counts, the same question waits under the count it is about. */
 #editor .count-clue { position:absolute; top:83px; z-index:4; width:min(250px,96%); margin:0; translate:-50% 0; color:var(--color-ink); font-size:14px; font-weight:750; line-height:1.2; text-align:center; text-wrap:balance; pointer-events:none }

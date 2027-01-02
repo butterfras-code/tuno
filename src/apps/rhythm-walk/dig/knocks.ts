@@ -7,7 +7,7 @@ import { mixedOutput } from '../../../shared/audio/mix.ts';
 import { sourcePolicy } from '../shared/meter.ts';
 import { musicalSeconds } from '../timing.ts';
 
-/** Uno always runs at 120, whatever the tempo in Perform. */
+/** Times are worked out at 120. Hear It stretches them to the student's tempo. */
 export const bpm = 120;
 /** One beat of run-up before the first note. */
 export const runUp = 60 / bpm;
@@ -28,8 +28,8 @@ export function onsetsOf(plan: CountingPlan): Onset[] {
 const stalled = .25;
 
 /** Knocks for one run at a time. All of them are scheduled ahead on the audio clock, and the picture reads its place
- * from that clock. Without working sound the picture runs on the ordinary clock. Only Hear It knocks: after Check the
- * run is silent, so the student plays the rhythm from the page and not from memory. */
+ * from that clock. Without working sound the picture runs on the ordinary clock. Only Hear It knocks: after Check
+ * Uno's run is silent, so the student plays the rhythm from the page and not from memory. */
 export function createKnocks() {
   let context: AudioContext | undefined, stop = () => {};
   return {
