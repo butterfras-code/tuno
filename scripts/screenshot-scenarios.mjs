@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { tooSmallToPair } from '../src/apps/tunotes/engine/multiplayer.ts';
 import { adjustHand } from './hand-stage-helpers.mjs';
 import { openMethods } from './notes-hand-checks.mjs';
 import { choosePreset, startPractice, notesMode, configureMultiplayerNotes, startRound, openRange, openCustom, rangeDialog, setKey, setModifiers } from './notes-setup-helpers.mjs';
@@ -80,7 +81,9 @@ export const screenshotScenarios = [
     await startPractice(page);
   }),
   scenario('notes-pass-and-play', 'tuNotes — Pass and Play', '/notes/', page => multiplayer(page, 'Pass and Play')),
-  scenario('notes-side-by-side', 'tuNotes — Side by Side', '/notes/', page => multiplayer(page, 'Side by Side')),
+  scenario('notes-side-by-side', 'tuNotes — Side by Side', '/notes/', page => multiplayer(page, 'Side by Side'), {
+    matches: ({ viewport }) => !tooSmallToPair(viewport.width, viewport.height),
+  }),
   scenario('notes-head-to-head', 'tuNotes — Head to Head', '/notes/', page => multiplayer(page, 'Head to Head')),
   scenario('trumpet', 'Trumpet — valves 1, 2, 3 bottom to top; input on right', '/notes/', page => fingering(page, 'trumpet-bb', 3), {
     matches: profile => profile.id === 'phone-landscape',
