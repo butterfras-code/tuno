@@ -3,6 +3,6 @@
 if (typeof document !== 'undefined') {
   const root = document.documentElement;
   const moves = /^(Tab|Arrow.*|Home|End|Page.*|Enter|Escape| )$/;
-  document.addEventListener('pointerdown', () => { root.dataset.pointer = ''; }, true);
-  document.addEventListener('keydown', event => { if (moves.test(event.key)) delete root.dataset.pointer; }, true);
+  window.addEventListener('pointerdown', () => { root.dataset.pointer = ''; }, true);
+  window.addEventListener('keydown', event => { if (moves.test(event.key)) delete root.dataset.pointer; }, true);
 }
