@@ -1,3 +1,4 @@
+import type { Observed } from '../../shared/audio/attacks/signal.ts';
 import { onUnmount } from '../../shared/ui/unmount.ts';
 import { buddyName, subscribeBuddy } from '../../shared/theme/buddy.ts';
 import { countingScore, correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
@@ -87,7 +88,22 @@ export function assessmentLines(record: AttemptRecord, assessment: Assessment, r
   metrics.append(el('li', '', assessment.steadiness === null || !assessment.tempo ? 'Steady beat: Not enough evidence' : `Steady beat: ${steadinessDescription(assessment.steadiness, assessment)} · ${Math.round(assessment.steadiness)}% typical variation`));
   const adjustment = timingAdjustment(record, assessment);
   if (adjustment) metrics.append(el('li', 'timing-adjustment', adjustment));
+  if (record.microphone) for (const line of micLines(record, record.microphone)) metrics.append(el('li', 'mic-heard', line));
   return metrics;
+}
+/** What the microphone made of the take, short enough to read or send as a picture. */
+function micLines(record: AttemptRecord, mic: NonNullable<AttemptRecord['microphone']>) {
+  const delay = mic.clicks?.delay ?? 0;
+  const percent = (part = 0) => `${Math.round(part * 100)}%`;
+  const say = (sounds: readonly Observed[], late = 0) => sounds.map(x =>
+    `${((x.time - late) / record.plan.pulseSeconds + 1).toFixed(2)} (${percent(x.level)}, ${percent(Math.max(x.clickMatch ?? 0, x.correlation ?? 0))})`).join(' · ');
+  const skipped = mic.candidates.filter(x => x.suppressed && x.time - delay >= 0);
+  return [
+    ...(mic.clicks ? [delay ? `Mic: heard ${mic.clicks.heard} of ${mic.clicks.played} clicks, ${Math.round(delay * 1000)} ms late. That delay is taken off your timing.`
+      : `Mic: did not hear the ${mic.clicks.played} clicks clearly.`] : []),
+    `Claps by beat (loudness, like a click): ${say(mic.detected) || 'none'}`,
+    ...(skipped.length ? [`Left out, too close to a clap: ${say(skipped, delay)}`] : []),
+  ];
 }
 export function createResults(record: AttemptRecord, assessment: Assessment, retry: () => void, next: () => void, nextIssue: string | null) {
   const panel = el('section', 'performance-results'); panel.setAttribute('aria-labelledby', 'performance-results-heading');
@@ -243,7 +259,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   const message = el('div','feedback-guide');
   if (record.microphone) message.append(el('span', 'feedback-location', record.microphone.clickLike
     ? 'Mic Beta · Possible metronome bleed. Try headphones.'
-    : 'Mic Beta · Timing includes device delay'));
+    : record.microphone.clicks?.delay ? 'Mic Beta' : 'Mic Beta · Timing includes device delay'));
   if (state.previous) message.append(el('span','feedback-location','Previous completed attempt'));
   const summary = el('strong','feedback-headline result-summary',feedback.summary);
   const offerTimingCheck = counting?.checkTiming && !state.previous && !interrupted && unalignedTake(record, assessment);

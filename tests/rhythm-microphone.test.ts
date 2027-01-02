@@ -24,10 +24,10 @@ test('mic uses written attacks in compound meter, skipping tied continuations an
   assert.equal(review.raw.extra, 0);
 });
 
-test('mic reports potential click interference alongside raw matches and unmatched sounds', () => {
+test('mic warns about click-like sounds only when they count as extra claps', () => {
   const music = score([{ meter: [2, 4], notes: [note('quarter'), note('quarter')] }]);
   const plan = planPassage(music.measures, 60);
-  const review = microphoneReview(plan, [{ time: .08, correlation: .9 }, { time: .5 }]);
+  const review = microphoneReview(plan, [{ time: .08, correlation: .9 }, { time: .5, correlation: .9 }, { time: 1, click: true }]);
   assert.equal(review.clickLike, 1);
   assert.equal(review.raw.matched, 1);
   assert.equal(review.raw.missed, 1);
@@ -99,4 +99,15 @@ test('compound timing can lose rhythm credit even with a full raw match count', 
   const result = assessAttempt(record);
   assert.equal(result.matchedNotes, 12);
   assert.ok(result.rhythm !== null && result.rhythm < 100);
+});
+
+test('a delay measured from the clicks comes off the claps, so a late tablet can still be graded', () => {
+  const capture = new Capture(exercises.find(x => x.id === 'quarters') ?? exercises[0]!, 80, true);
+  const candidates = capture.plan.notes.map((n, i) => ({ time: n.start + .184 + (i % 2 ? .02 : -.02) }));
+  const review = microphoneReview(capture.plan, candidates, .184);
+  assert.equal(review.raw.matched, candidates.length);
+  assert.ok(review.raw.ms!.largest < 21);
+  const graded = assessAttempt(clap(capture, review.detected.map(x => x.time)));
+  assert.equal(graded.missing, 0);
+  assert.ok(graded.rhythm! > 95);
 });

@@ -2,6 +2,12 @@ export interface Detection { sensitivity: number; intervalMs: number }
 export interface Observed {
   time: number; release?: number; pitchHz?: number; confidence?: number;
   correlation?: number; brightness?: number; suppressed?: boolean;
+  /** tUno's own click, heard through the speaker. */
+  click?: boolean;
+  /** The soft ring of the clap before it. */
+  ring?: boolean;
+  /** Peak from 0 to 1, and how closely it matched the nearest learned click. For the downloaded evidence. */
+  level?: number; clickMatch?: number;
 }
 
 // The same 12 ms sweep is the audible pulse and the matched-filter template.
@@ -57,7 +63,7 @@ export class Detector {
   }
 
   // Only a rolling 22 ms of samples lives inside the detector.
-  push(samples: Float32Array, frame: number, emit: (event: Observed) => void) {
+  push(samples: Float32Array, frame: number, emit: (event: Observed, samples: Float32Array) => void) {
     for (let i = 0; i < samples.length; i++) {
       const x = samples[i]!;
       this.window[this.position++] = x;
@@ -73,7 +79,7 @@ export class Detector {
 
       if (this.pending && --this.remaining === 0) {
         this.pending.correlation = similarity(this.window, this.template, this.rate);
-        emit(this.pending);
+        emit(this.pending, this.window.slice());
         this.pending = undefined;
       }
       const threshold = Math.max(.002, this.floor * (8 - .06 * this.settings.sensitivity));

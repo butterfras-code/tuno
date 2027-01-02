@@ -1,5 +1,6 @@
 import { Capture } from '../../shared/audio/attacks/capture.ts';
 import type { AudioInfo } from '../../shared/audio/attacks/capture.ts';
+import { createClickFilter } from '../../shared/audio/attacks/clicks.ts';
 import { evaluate } from '../../shared/audio/attacks/matching.ts';
 import { similarityThreshold } from '../../shared/audio/attacks/signal.ts';
 import type { Observed } from '../../shared/audio/attacks/signal.ts';
@@ -13,20 +14,24 @@ function endTime(plan: Plan) {
   return Math.max(plan.duration, last ? last.start + windowMs / 1000 : 0);
 }
 function inPassage(plan: Plan, event: Observed) {
-  return !event.suppressed && event.time >= -windowMs / 1000 && event.time < endTime(plan);
+  return !event.suppressed && !event.click && event.time >= -windowMs / 1000 && event.time < endTime(plan);
 }
 
 // Keep attack evidence independent of pad holds, rewards and input calibration.
-export function microphoneReview(plan: Plan, candidates: Observed[]) {
+// Students clap with the clicks they hear. Speaker and microphone make both late, so the clicks' own delay comes off.
+export function microphoneReview(plan: Plan, candidates: Observed[], delay = 0) {
   const expected = plan.notes.map(n => ({ time: n.start, duration: n.end - n.start }));
-  const detected = candidates.filter(x => inPassage(plan, x));
+  const detected = candidates.map(x => ({ ...x, time: x.time - delay })).filter(x => inPassage(plan, x));
   const raw = evaluate(expected, detected, 0, windowMs);
-  const clickLike = detected.filter(x => (x.correlation ?? 0) >= similarityThreshold).length;
+  // Clicks that were recognized are gone already. Warn about any that still count against the student.
+  const clickLike = raw.extras.filter(i => (detected[i]!.correlation ?? 0) >= similarityThreshold).length;
   return { expected, detected, raw, clickLike };
 }
 
 export type MicEvidence = ReturnType<typeof microphoneReview> & {
   candidates: Observed[];
+  /** Clicks played and heard, and their delay in seconds, taken off `detected`. */
+  clicks?: { played: number; heard: number; delay: number | null };
   settings: { processing: boolean; intervalMs: number; sensitivity: number };
   audio: AudioInfo;
   windowMs: number;
@@ -54,7 +59,9 @@ export function createMicSession(plan: Plan, metronome: boolean, sensitivity: nu
   // Keep the gap below a sixteenth at fast tempi.
   const intervalMs = Math.min(100, Math.floor(plan.pulseSeconds * 1000 / 5));
   const settings = { processing: false, intervalMs, sensitivity };
-  const candidates: Observed[] = [];
+  const clicks = plan.pulses.filter(p => p.countIn || metronome);
+  // The microphone hears these from the speaker too. They must not count as claps.
+  const filter = createClickFilter(clicks, intervalMs);
   let start: number | undefined;
   let heard = 0;
   let stopped = false;
@@ -69,20 +76,21 @@ export function createMicSession(plan: Plan, metronome: boolean, sensitivity: nu
     ui.finish(message, details);
   }
   function complete(audio: AudioInfo) {
-    finish('Mic off · Timing includes device delay.', {
-      ...microphoneReview(plan, candidates), candidates, settings, audio, windowMs,
-      units: 'Seconds from the first beat, signed raw timing errors in ms. Positive means late.',
+    const candidates = filter.review(), delay = filter.delay();
+    const heard = delay === undefined ? 0 : clicks.filter(c => candidates.some(x => x.click && Math.abs(x.time - c.time - delay) < .01)).length;
+    finish(delay === undefined ? 'Mic off · Timing includes device delay.' : 'Mic off', {
+      ...microphoneReview(plan, candidates, delay), candidates, clicks: { played: clicks.length, heard, delay: delay ?? null }, settings, audio, windowMs,
+      units: 'Seconds from the first beat, signed raw timing errors in ms. Positive means late. Candidates keep the time they were heard.',
     });
   }
   async function begin() {
     try {
       await capture.open(settings, {
         fail: message => finish(message),
-        attack(event) {
+        attack(event, samples) {
           if (start === undefined) return;
-          const candidate = { ...event, time: event.time - start };
-          candidates.push(candidate);
-          if (inPassage(plan, candidate)) {
+          const candidate = filter.hear({ event: { ...event, time: event.time - start }, samples, rate: capture.rate });
+          if (inPassage(plan, { ...candidate, time: candidate.time - (filter.delay() ?? 0) })) {
             heard++;
             ui.strike();
           }
@@ -90,12 +98,12 @@ export function createMicSession(plan: Plan, metronome: boolean, sensitivity: nu
         meter(meter, now) {
           if (start === undefined) {
             const origin = start = now + .6 + plan.countIn;
-            capture.play(plan.pulses.filter(p => p.countIn || metronome).map(p => origin + p.time));
+            capture.play(clicks.map(p => origin + p.time));
             ui.follow(() => capture.time - origin, plan.duration);
           }
           ui.tick(now - start, heard, meter.peak);
           // Drain pending correlation windows before reviewing the written passage.
-          if (meter.time - start >= endTime(plan) + .04) complete(capture.info());
+          if (meter.time - start >= endTime(plan) + (filter.delay() ?? 0) + .04) complete(capture.info());
         },
       }, '/rhythm/attack-worklet.js');
     } catch (error) {
