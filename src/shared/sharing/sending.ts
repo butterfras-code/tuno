@@ -9,9 +9,9 @@ export const sending = {
   completeKeys: true,
   /** Ranges with individual note choices, version 1. */
   noteChoices: true,
-  /** Version 2: double sharps and flats, and keys past seven signs. Turn it on only after a release that reads
-   * `range-collection-2` is live on tuno.cc and its class server. */
-  doubles: false,
+  /** Version 2: double sharps and flats, and keys past seven signs, in Practice and Challenge. Its reader,
+   * `range-collection-2`, reached tuno.cc and its class server in 5fbe8726. */
+  doubles: true,
   /** Two of a UIL level's three time signatures. Released pages turn that into a customized level or refuse it. Turn it on
    * only after a release that reads it is live, and after `format-needs.ts` gives it a name of its own for classes. */
   someLevelMeters: false,

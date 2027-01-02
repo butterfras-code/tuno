@@ -79,7 +79,7 @@ export const hasFigure=(id:Buddy)=>getTheme()==='classic' || id in companions;
 // A broad seated silhouette can also reach the cent labels below the arc.
 // Keep both smiles above the hold bar. The needle ends behind the huddle
 // and clears the meeting paws when they pull apart.
-const pairSeat:Seat={head:[.5,.58],ground:[.5,.835],rise:.01,awake:1.32,asleep:1.15,reach:.5,labelReach:.49,needleInset:.54};
+const pairSeat:Seat={head:[.5,.58],ground:[.5,.87],rise:.01,awake:1.32,asleep:1.15,reach:.5,labelReach:.49,needleInset:.54};
 const seats:Record<Buddy,{storybook:Seat;classic:Seat}>={
  Squirrels:{storybook:pairSeat,classic:pairSeat},
  Uno:{storybook:{head:[.483,.335],ground:[.528,.8755],rise:.12,awake:2.385,asleep:1.48},classic:{head:[.453,.358],ground:[.5,.847],rise:.03,awake:2.1,asleep:1.35}},
