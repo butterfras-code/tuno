@@ -93,8 +93,8 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
       const mark = el('span','range-content-mark',control.getAttribute('aria-pressed') === 'true' ? '✓' : '');
       mark.setAttribute('aria-hidden','true');
       const heading = el('span','multiplayer-style-heading'); heading.append(el('span','',control.getAttribute('aria-label')!),mark);
-      control.disabled = unavailable && control.dataset.value === 'pairs';
-      const hintText = control.disabled ? 'Needs a larger screen' : { turns: 'Take turns', pairs: 'Sit together', 'head-to-head': 'Face each other' }[control.dataset.value as Format];
+      control.hidden = unavailable && control.dataset.value === 'pairs';
+      const hintText = { turns: 'Take turns', pairs: 'Sit together', 'head-to-head': 'Face each other' }[control.dataset.value as Format];
       const hint = el('span','multiplayer-style-hint',hintText);
       hint.id = `multiplayer-style-hint-${control.dataset.value}`; control.setAttribute('aria-describedby',hint.id);
       const illustration = el('img','multiplayer-style-icon');

@@ -294,19 +294,34 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   #home .round-bar .control { padding-inline: 8px; }
 }
 
-/* A short, wide screen gives the music every row beside the heading. The staff draws to its
-   height, so a row above it costs more than a narrower title does. */
-@media (min-width: 900px) and (max-height: 700px) {
+/* On a wide screen the music and the dog share every row above the answers. The name and the score take one line,
+   and what Uno says about an answer lies along the foot of the paper. */
+@media (min-width: 900px) {
   #home.is-playing.music-stand:not([data-hand], [data-short], [data-compact]) .play-stage.practice-view:not(.challenge-active) {
-    grid-template-areas: 'paper title' 'paper counts' 'paper friend' 'feedback actions' 'entry entry';
-    grid-template-rows: auto auto minmax(60px,1fr) auto auto;
-    .practice-play-header { flex-wrap: wrap; row-gap: 0; }
-    .practice-play-header h2 { flex: 0 1 auto; font-size: 18px; line-height: 1.15; white-space: normal; }
-    /* The score grows to two lines with the first answers. Keep both from the start. */
-    .counts { min-height: 2.6em; font-size: 14px; line-height: 1.3; align-content: center; }
-    .staff-audio { gap: var(--gap-label); }
-    .staff-audio .ui-control { padding-inline: var(--gap-label); }
-    .staff-audio .ui-control:has(svg) { font-size: 0; gap: 0; }
+    grid-template-columns: auto minmax(0,1fr) clamp(256px,22vw,390px);
+    grid-template-rows: auto minmax(88px,1fr) auto auto;
+    grid-template-areas: 'title counts friend' 'paper paper friend' 'paper paper actions' 'entry entry entry';
+    .counts { align-self: center; text-align: start; }
+    .staff-audio .ui-control { min-height: 44px; }
+    .practice-play > .staff-panel { padding-bottom: var(--space-6); background: var(--music-paper); box-shadow: inset 0 0 0 1px var(--music-paper-edge), var(--music-paper-shadow); }
+    .practice-play > .staff-panel > .staff { border: 0; box-shadow: none; background: none; }
+    .practice-play > .feedback { grid-area: paper; align-self: end; z-index: 1; min-height: 32px; padding: 0 var(--pad-card) var(--gap-label); text-align: center; }
+  }
+}
+
+/* An upright phone has height to spare. The dog takes some of it, and the foot of the paper holds what Uno says. */
+@media (max-width: 560px) and (min-height: 760px) {
+  #home.is-playing.music-stand[data-compact][data-compact]:not([data-hand], [data-short], [data-fold], [data-tight]) .play-stage.practice-view:not(.challenge-active) {
+    grid-template-columns: minmax(0,1fr) 152px;
+    grid-template-rows: auto minmax(90px,auto) minmax(76px,1fr) auto auto;
+    grid-template-areas: 'title friend' 'counts friend' 'paper paper' 'actions actions' 'entry entry';
+    > .practice-companion { width: 152px; }
+    .practice-companion .uno:has(.change-buddy) { max-width: 104px; }
+    .practice-play-header { flex-wrap: wrap; h2 { flex: 1 1 6em; white-space: normal; } }
+    .counts { letter-spacing: 0; font-size: 13px; }
+    .practice-play > .staff-panel { padding-bottom: var(--space-6); background: var(--music-paper); box-shadow: inset 0 0 0 1px var(--music-paper-edge), var(--music-paper-shadow); }
+    .practice-play > .staff-panel > .staff { border: 0; box-shadow: none; background: none; }
+    .practice-play > .feedback { grid-area: paper; align-self: end; z-index: 1; min-height: 32px; padding: 0 var(--gap-sibling) var(--gap-label); text-align: center; line-height: 1.2; }
   }
 }
 

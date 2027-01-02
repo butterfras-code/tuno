@@ -55,6 +55,13 @@
   --gap-group: var(--space-5);
   --pad-card: var(--space-4);
   --pad-browse: var(--space-5);
+  /* Vertical roles. A secondary control looks slim and still takes a 44px tap: the extra height is clear. */
+  --vertical-tap: 44px;
+  --vertical-size-segment: 36px;
+  --vertical-size-sentence: 32px;
+  --vertical-pad-segment: 3px;
+  --vertical-pad-sentence: calc((var(--vertical-tap) - var(--vertical-size-sentence)) / 2);
+  --vertical-gap-sentence: var(--space-1);
   --radius-control: 16px;
   --radius-card: 20px;
   --radius-surface: 32px;

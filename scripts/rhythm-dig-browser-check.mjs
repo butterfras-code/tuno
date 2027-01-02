@@ -207,7 +207,7 @@ const checks = {
       assert.ok(await zone('syllable').evaluate(node => node === document.activeElement));
       assert.notEqual(await counts(), original);
       await zone('syllable').click(); await soon(counts, original);
-      await v.dig.locator('.dig-ask').click();
+      await v.dig.locator('.dig-sentence strong').click();
       const half = v.dig.locator('.dig-symbol[data-part=long]').first();
       for (const label of ['Below', 'Level', 'Off', 'Above']) {
         await half.click(); await soon(selected, label);
@@ -217,7 +217,7 @@ const checks = {
       await v.dig.locator('.dig-symbol[data-part=rest]').first().click();
       await soon(() => pick.inputValue(), 'rest');
       const slash = await counts();
-      await v.dig.locator('.dig-ask').click(); await panel.waitFor({ state: 'hidden' });
+      await v.dig.locator('.dig-sentence strong').click(); await panel.waitFor({ state: 'hidden' });
       assert.equal(await counts(), slash);
       await zone('rest').click(); await soon(selected, 'Blank');
       await zone('rest').click(); await soon(counts, original);

@@ -46,13 +46,25 @@ Choose a gap by the relationship it shows. The roles in [tokens.css](../src/toke
 | `--pad-card` | 16px | the edge of an activity or setup card and its contents |
 | `--pad-browse` | 24px | the edge of a card on pages for browsing |
 
+Height has its own roles, because it runs out first:
+
+| Role | Size | Use it for |
+| --- | --- | --- |
+| `--vertical-tap` | 44px | the height every control takes a tap in |
+| `--vertical-size-segment` | 36px | the color of a secondary choice, such as modes and ways to answer |
+| `--vertical-size-sentence` | 32px | the color of a field inside a sentence |
+| `--vertical-pad-segment`, `--vertical-pad-sentence` | 3px, 6px | the clear edge around that color |
+| `--vertical-gap-sentence` | 4px | between the lines of a sentence |
+
+A secondary control looks slim and still takes a 44px tap. Its clear edge reaches into the gaps beside it, so those gaps cost nothing. See [input-workspace.css](../src/shared/ui/input-workspace.css). Give the height this saves to the music and the dogs: students play for the treats, so the dog ranks almost level with the staff and the controls. Put a message in space that is already there, such as the foot of the paper or the sky over the dig, before giving it a row. Use the width beside a control before adding a row below it.
+
 Use a plain length when a drawing, a measured fit or a touch target sets the size. Most older styles still use plain lengths, and that is fine. Change them when you work on that screen anyway. [A test](../tests/spacing-roles.test.mjs) fails when a stylesheet gains plain spacing lengths. Use a role, or run `node scripts/spacing-lengths.mjs --write` and say why in the pull request.
 
 Spend spare height on the music first, then on the answers. Space that helps neither belongs outside the activity, where the yard shows.
 
 ## Short screens
 
-New height rules use `max-height` of 700, 620 or 500 pixels: a Chromebook, a short laptop window and a phone on its side. Older rules use many other heights. Move one to the nearest of these when you change it, and check both sides of the new limit.
+New height rules use `max-height` of 700, 620 or 500 pixels: a Chromebook, a short laptop window and a phone on its side. They are design targets, not new test sizes: check them in the sizes a suite already visits. Older rules use many other heights. Move one to the nearest of these when you change it, and check both sides of the new limit.
 
 ## Target profiles
 

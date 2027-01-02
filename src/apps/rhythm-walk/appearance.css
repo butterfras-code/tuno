@@ -137,7 +137,6 @@ html[data-theme=under] .rhythm-drummer {
 }
 
 /* The community edition has no landscape canvas. Both editions share practice geometry. */
-#editor :is(.input-workspace .interaction-selector .control,.rest-style-options .pill-option) { min-height:44px }
 :where(body:has(#editor.standalone-practice)) {
   /* Keep the score's horizontal scale and 44px count slots. Recover space from
      the surrounding chrome and let longer palettes wrap in normal flow. */
@@ -174,7 +173,7 @@ html[data-theme=under] .rhythm-drummer {
     /* Keep secondary page links accessible below short-screen practice. */
     #editor[data-view=practice] .activity-surface { display:flex; flex-direction:column }
     #editor .rhythm-overview { height:34px }
-    #editor .performance-surface > .pad { min-height:84px; height:84px }
+    #editor .performance-surface > .pad { min-height:94px; height:94px }
     #editor .plan-unit-controls button.control { padding-inline:4px }
     #editor .editing-counts .write-actions > .count-check { padding-inline:5px }
     #editor .editing-counts .interaction-body { column-gap:3px }
@@ -185,26 +184,22 @@ html[data-theme=under] .rhythm-drummer {
     }
     #editor .practice-workspace > .shared-interaction { position:static; margin:0 }
     #editor .performance-setup { gap:4px; margin-bottom:6px }
-    #editor .performance-surface > .pad { height:80px; min-height:80px }
-    #editor .pad .rhythm-drummer { width:66px; left:14% }
+    #editor .performance-surface > .pad { height:94px; min-height:94px }
+    #editor .pad .rhythm-drummer { width:52px; left:13% }
+    #editor .pad-action { font-size:17px }
     #editor .palette-keyboard-hint { display:none }
     #editor .activity-share .control { padding-inline:8px }
   }
   @media (min-width:651px) and (max-width:980px) and (max-height:380px) {
     #editor .rhythm-overview { height:24px }
-    #editor .performance-surface > .pad { height:68px; min-height:68px }
+    #editor .performance-surface > .pad { height:92px; min-height:92px }
     #editor .pad-tools .control { min-height:44px }
     #editor .performance-setup { margin-bottom:2px }
     #editor .interaction-body { padding-block:2px }
   }
   @media (min-width:981px) and (max-height:700px) {
-    /* Counts, Perform and Feedback share one answer row, so the music keeps its size between them
-       and Stop stays on a 650px screen before the count-in. */
-    #editor .passage .plan-answer { min-height:110px }
-    #editor .exercise-overview-row { margin-bottom:var(--gap-label) }
-    #editor .exercise-overview-row .level-configuration { padding-bottom:var(--gap-label) }
-    #editor .performance-surface > .pad { height:84px; min-height:84px }
-    #editor .pad .rhythm-drummer { width:88px }
+    #editor .performance-surface > .pad { height:106px; min-height:106px }
+    #editor .pad .rhythm-drummer { width:112px }
     #editor .pad-tools .control { min-height:44px }
     #editor .performance-setup { margin-bottom:6px }
   }

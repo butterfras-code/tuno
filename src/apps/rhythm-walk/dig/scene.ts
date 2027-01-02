@@ -113,7 +113,7 @@ export function createScene(options: SceneOptions) {
       friend.place(wide, middle + side * (half + room - wide / 2), sky + 4);
     }
     hole.style.top = `${roof}px`; hole.style.left = `${middle - half - 5}px`; hole.style.width = `${half * 2 + 10}px`;
-    rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
+    node.style.setProperty('--sky-left', `${middle + half + (small ? 40 : 84)}px`); rows.style.left = `${left}px`; rows.style.top = `${sky}px`; rows.classList.toggle('is-small', small);
     [...rows.children].forEach((row, i) => { (row as HTMLElement).style.height = `${ground.layers[i]}px`; (row as HTMLElement).style.setProperty('--lane', `${gap(i, flat)}px`); });
     groundArt.innerHTML = drawGround(ground, tones[palette]); grassArt.innerHTML = drawGrass(ground);
     // A wrapped Notes group can extend well below its first branch.

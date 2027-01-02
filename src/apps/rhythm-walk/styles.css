@@ -733,8 +733,11 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 @media (hover: none) and (pointer: coarse), (max-width: 540px) {
   .pad-space-hint { display: none; }
 }
-.pad-tools { position: static; flex-direction: row; justify-content: flex-start; margin-top: 8px; }
-.rhythm-app .pad-tools .control { min-height: 38px; padding: 6px 14px; font-size: 13px; border-radius: 11px; }
+/* Stop and Calibrate stand beside the pad. A row below it would push Stop off a short screen. */
+.performance-surface { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap-sibling); }
+.pad-tools { position: static; display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--gap-label); min-width: 104px; }
+.rhythm-app .pad-tools .control { width: 100%; min-height: 44px; padding: 6px 12px; font-size: 14px; border-radius: 11px; }
+.pad-tools .mic-sensitivity { max-width: 104px; }
 .rhythm-app .pad-tools .pad-stop:not(:disabled) {
   background: var(--color-destructive-tint);
   border-color: var(--color-destructive-line);
@@ -747,8 +750,8 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 @media (max-width: 760px) {
   .performance-surface > .pad { height: 108px; min-height: 108px; padding: 10px 12px; border-radius: 14px; }
   .pad-action { font-size: 19px; }
-  .pad-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
-  .rhythm-app .pad-tools .control { width: 100%; min-height: 38px; padding: 6px 8px; }
+  .pad-tools { min-width: 76px; }
+  .rhythm-app .pad-tools .control { padding-inline: 6px; font-size: 13px; }
 }
 /* Lifecycle emphasis never changes target geometry during entry. */
 #practice-view[data-phase='input'] .interaction-body { border-color: var(--color-teal); }

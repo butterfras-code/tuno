@@ -68,8 +68,9 @@ export function createDig(options: {
   const trouble = el('p', 'dig-problem'); trouble.setAttribute('role', 'status');
   const undo = button('Undo my changes', () => { scene.finishRun(); choice = undone(choice); fresh = []; say(choice.track === 'custom' ? 'Your changes are undone.' : 'Tunnels filled in.'); update(choice);
     (choice.track === 'custom' ? trackButtons[2]! : scene.hole).focus({ preventScroll: true }); });
-  undo.className = 'dig-undo';
-  const notes = el('div', 'dig-notes'); notes.append(status, trouble, undo);
+  undo.className = 'dig-undo'; undo.setAttribute('aria-label', 'Undo my changes'); undo.title = 'Undo my changes'; undo.replaceChildren(el('span', '', '↶'), el('span', 'dig-undo-word', 'Undo'));
+  // One place in the sky for what to do, what just happened and what is in the way.
+  const notes = el('div', 'dig-notes'); notes.append(hint, status, trouble);
 
   const start = actionButton('cta', 'Start Practice', () => {
     if (resumable && sameChoice(choice, opened)) options.resume(); else options.start({ choice, settings });
@@ -173,8 +174,8 @@ export function createDig(options: {
     preset.textContent = name; scene.hole.setAttribute('aria-valuetext', name);
     for (const tab of trackButtons) tab.setAttribute('aria-pressed', String(tab.dataset.track === choice.track));
     answer.value = choice.mode; length.value = String(choice.measures); scope.value = choice.scope; scope.hidden = !uil;
-    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Dig to what you want to include. Drag up/down or tap to change difficulty levels.${
-      uil ? ' Tap any buried note to add it.' : ' Tap any note to add or bury it.'}`;
+    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Drag up or down, or tap, to change levels. ${
+      uil ? 'Tap any buried note to add it.' : 'Tap any note to add or bury it.'}`;
     trouble.textContent = problem; start.disabled = Boolean(problem);
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : 'Start Practice';
     undo.hidden = !(choice.track === 'custom' ? customChanged(choice) : uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
@@ -195,8 +196,9 @@ export function createDig(options: {
     fresh = [];
     drawRows(); scene.open(choice.track, depthOf(choice), layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice);
   }
-  scene.node.prepend(tracks);
-  node.append(header, paper, counting.ask, hint, notes, scene.node, start, strip.node);
+  scene.node.prepend(tracks, undo, notes);
+  paper.append(counting.ask);
+  node.append(header, paper, scene.node, start, strip.node);
 
   return {
     node,
