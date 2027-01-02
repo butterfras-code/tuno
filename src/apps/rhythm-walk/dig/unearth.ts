@@ -87,7 +87,8 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
     ties = renderPassageTies(measures, strip);
     // The notation settles its width on the next frames.
     await frame(); await frame(); await frame();
-    if (turn !== generation) return false;
+    // A popup that is closing has no layout, and its close event comes a little later.
+    if (turn !== generation || !scroll.clientWidth) return false;
     ties.refresh(); collect(small); return true;
   }
   const within = (node: Element) => { const a = node.getBoundingClientRect(), b = land.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, width: a.width, height: a.height }; };

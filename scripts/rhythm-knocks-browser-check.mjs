@@ -75,7 +75,22 @@ async function measure(fixture, wrong) {
   await page.keyboard.press('Escape'); assert.equal(await page.locator('.dig-ending').evaluate(node => node.open), false);
   assert.deepEqual(errors, []); await context.close();
 }
+/** Closing while the popup is still laying out its music leaves no error behind. */
+async function closeEarly() {
+  const page = await browser.newPage(), errors = []; page.on('pageerror', error => errors.push(error.message));
+  await page.goto(`${origin}/rhythm/?fixture=quarters`); await page.locator('.count-slot').first().focus(); await page.keyboard.press('1');
+  const closed = await page.evaluate(async () => {
+    const dialog = document.querySelector('.dig-ending'), check = document.querySelector('.count-check'); let closed = 0;
+    for (let turn = 0; turn < 15; turn++) {
+      let left = 1 + turn % 5;
+      const shut = () => { if (--left) requestAnimationFrame(shut); else if (dialog.open) { dialog.close(); closed++; } };
+      requestAnimationFrame(shut); check.click(); for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+    }
+    return closed;
+  });
+  assert.equal(closed, 15); assert.deepEqual(errors, []); await page.close();
+}
 try {
-  await Promise.all([measure('triplet-mixed'), measure('triplet-isolated', 1), measure('six-quarter-eighth', 1), measure('tie-across-bar'), measure('uil-percussion')]);
+  await Promise.all([closeEarly(), measure('triplet-mixed'), measure('triplet-isolated', 1), measure('six-quarter-eighth', 1), measure('tie-across-bar'), measure('uil-percussion')]);
   console.log('Check is silent, Uno stops only at wrong spots, and Hear It keeps the written rhythm.');
 } finally { await browser.close(); await host.close(); }
