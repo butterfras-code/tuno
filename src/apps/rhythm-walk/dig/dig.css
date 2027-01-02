@@ -164,6 +164,8 @@
   .dig-example { padding-top:0; overflow-y:hidden }
   #rhythm-dig .dig-example .counting-preview-strip { padding-block:0; & > svg { margin-bottom:-11px } }
   /* Firefox draws the notes a little higher, so the panel starts above the paper to stay clear of them. */
+  .dig-paper { overflow:visible }
+  .dig-example { border-radius:inherit }
   .dig-counting { top:-5px }
   .dig-sentence { font-size:17px; line-height:44px; white-space:nowrap; & strong { display:none } }
   #rhythm-dig .dig-sentence select { padding:0 4px }
