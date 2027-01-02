@@ -240,6 +240,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   options.append(dataUI.node);
   rulesUI.onChange(refreshSettingsSummary);
   const play = el('section','practice-play'); play.hidden = true;
+  const narrow = matchMedia('(max-width:560px) and (max-height:759px)');
   const playHeader = el('div','practice-play-header');
   const heading = el('h2'); heading.tabIndex = -1;
   const beats = el('span','practice-beats');
@@ -508,7 +509,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       }
     }
   };
-  const promptIdentity = (s: Practice) => [s.session,s.prompt,store.data.configuration.showKeySignature ?? false,s.countingIn].join(':');
+  const promptIdentity = (s: Practice) => [s.session,s.prompt,store.data.configuration.showKeySignature ?? false,s.countingIn,narrowStaff()].join(':');
+  /** Beside the dog on a phone there is less empty staff after the note, so the notes keep their size. */
+  const narrowStaff = () => narrow.matches && !(session instanceof Challenge) && !answers.isFingering;
   const render = (redraw = false) => {
     if (!session || session.state === 'finished') return;
     const paused = session.state === 'paused';
@@ -523,7 +526,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     const focused = session instanceof Challenge && session.phase !== 'ready' && !paused && roundBar.isConnected;
     roundBar.hidden = !focused;
     if (focused && pause.parentNode !== roundBar) roundBar.append(ear,pause);
-    if (!focused && pause.parentNode !== controls) { controls.prepend(pause); playHeader.append(ear); }
+    if (!focused && pause.parentNode !== controls) controls.prepend(pause);
     controls.hidden = focused; pause.hidden = paused;
     pausedTask.node.hidden = isChallenge || !paused || classHold;
     if (session instanceof Challenge) {
@@ -554,7 +557,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       const sameClefUpcoming = upcoming && upcomingClef === clef ? { pitch: upcoming.pitch, clef: upcomingClef, value: upcoming.written } : undefined;
       staff.querySelectorAll(':scope > svg').forEach(svg => svg.remove());
       staff.prepend(renderStaff(session.pitch, clef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, session.currentEvent?.written, sameClefUpcoming,
-        studentPractice && !isChallenge ? { reference: session.activePreset, hideLabels: !labeled } : 'normal'));
+        studentPractice && !isChallenge ? { reference: session.activePreset, hideLabels: !labeled } : narrowStaff() ? 'turn' : 'normal'));
       if (upcoming && upcomingClef && upcomingClef !== clef) {
         const preview = renderStaff(upcoming.pitch, upcomingClef, session.preset.key, session.preset.keyless, store.data.configuration.showKeySignature, upcoming.written);
         preview.classList.add('upcoming-note'); preview.setAttribute('aria-label','Next note, ' + preview.getAttribute('aria-label'));
@@ -569,6 +572,7 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     staff.hidden = !isChallenge && paused;
     const locked = !session.inputOpen || waiting;
     answers.update(session.activePreset, session.inputToken, locked, session.earlyNext);
+    if (!focused) seatTools(); // After the update, which decides whether this part has fingerings.
     const movable = soloPractice() && answers.solfege.movableAvailable;
     hear.hidden = paused || !movable || !(answers.isMic || answers.isSolfege);
     ear.hidden = sounds.hidden && hear.hidden;
@@ -901,7 +905,6 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   sounds.classList.add('control--compact');
   const ear = el('div','staff-audio ui-controls');
   ear.append(sounds, hear);
-  playHeader.append(ear);
   const roundBar = el('div','round-bar'), inputLabel = el('span');
   roundBar.hidden = true;
   const identity = el('div','round-identity');
@@ -926,7 +929,17 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     labels.setAttribute('aria-pressed', 'true');
     controls.append(labels, createThemeControl());
   }
-  controls.append(keyboardHelp);
+  // Help stands beside what it explains. Inputs without that line keep it with Pause and Finish.
+  const hintLine = el('div','answer-foot'), hintText = answers.node.querySelector('.answer-preview')!;
+  hintText.replaceWith(hintLine); hintLine.append(hintText);
+  /** Sound and help, each in the nearest place that the way of answering leaves free. */
+  function seatTools() {
+    const beside = answers.isFingering ? playHeader : controls;
+    if (ear.parentNode !== beside) { if (beside === controls) continueButton.before(ear); else beside.append(ear); }
+    const line = answers.node.dataset.inputMethod === 'names' || answers.isSolfege ? hintLine : controls;
+    if (keyboardHelp.parentNode !== line) line.append(keyboardHelp);
+  }
+  seatTools();
   play.append(playHeader, counts, scene.node, pausedTask.node, staff, feedback, answers.node, controls);
   if (namesOnly) playHeader.after(controls);
   const resultControls = el('div', 'control-row result-controls');
@@ -990,7 +1003,10 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (disposed) return; disposed = true; endReference(); player.dispose(); autoClock.dispose(); answerNotice.clear(); closePreview(); startControl.dispose(); answers.dispose(); store.flush(); dataUI.dispose(); clearInterval(timer); warmUp?.dispose(); stopWatching(); dog.dispose();
     document.removeEventListener('keydown', keydown); document.removeEventListener('keyup', keyup); document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('blur', resetGestures);
+    narrow.removeEventListener('change', resized);
   };
+  const resized = () => { if (!node.hidden) render(); };
+  narrow.addEventListener('change', resized);
   const stopWatching = onUnmount(node, dispose);
 
   function pauseClass() {

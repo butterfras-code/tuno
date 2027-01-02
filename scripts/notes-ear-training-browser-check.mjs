@@ -70,14 +70,15 @@ async function screens(mode) {
     }
     const audio = page.locator('.staff-audio button:visible');
     assert.equal(await audio.count(), mode === 'solfege' ? 2 : 1);
-    const overlaps = await audio.evaluateAll(buttons => buttons.some(button => {
+    const overlaps = await audio.evaluateAll(buttons => buttons.flatMap(button => {
       const b = button.getBoundingClientRect();
-      return b.width < 48 || b.height < 48 || [...document.querySelectorAll('.staff-panel > .staff, .staff-panel > .staff *')].some(mark => {
+      if (b.width < 47.9 || b.height < 47.9) return [`${button.textContent} is ${b.width}x${b.height}`];
+      return [...document.querySelectorAll('.staff-panel > .staff *')].filter(mark => {
         const r = mark.getBoundingClientRect();
         return r.width && r.height && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
-      });
+      }).map(mark => `${button.textContent} over ${mark.getAttribute('class') ?? mark.tagName}`);
     }));
-    assert.equal(overlaps, false, id + ' ' + mode + ' clear of music and feedback');
+    assert.deepEqual(overlaps, [], id + ' ' + mode + ' clear of music and feedback');
     const bad = await page.locator('.practice-play > .control-row button:visible, .staff-audio button:visible').evaluateAll(items => items.filter(item => {
       const r = item.getBoundingClientRect();
       return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 ||

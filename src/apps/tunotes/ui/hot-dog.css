@@ -196,7 +196,11 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
   .relay-play .relay-staff .staff { height: 7rem; }
   .relay-play .relay-stage { grid-template-columns: 2.5rem minmax(0,1fr) 3rem; }
 }
-@media (max-width: 600px), (max-height: 480px) {
+/* On a phone held upright the answers are laid out with Practice's, in styles.css. */
+@media (max-width: 600px) {
+  .relay-play .input-workspace { margin-block: 0; }
+}
+@media (max-height: 480px) and (min-width: 601px) {
   .relay-play .answer-rows { display: block; }
   .relay-play .answer-key-hints, .relay-play .answer[data-repeat='true'] { display: none; }
   .relay-play .answers { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
@@ -205,9 +209,6 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
 }
 @media (max-height: 480px) and (min-width: 650px) {
   .relay-play .arcade-fingering-stimulus { display: block; }
-}
-@media (max-width: 600px), (max-height: 480px) {
-  #home .relay-play .answer-input .answer:is(.answer-sharp,.answer-flat) { width: 100%; min-width: 0; max-width: 100%; padding-inline: 2px; }
 }
 
 /* Leave room for the shared navigation above the active relay. */

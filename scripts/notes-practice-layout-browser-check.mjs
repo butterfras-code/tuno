@@ -58,10 +58,10 @@ try {
     if (width < 700) {
       const notation = await page.locator('.staff-panel > .staff').boundingBox();
       const companion = await page.locator('.practice-companion').boundingBox();
-      assert.ok(companion.y + companion.height <= notation.y + 1,`${width}: Uno sits above the notation`);
-      const audio = await page.locator('.staff-audio').boundingBox();
-      assert.ok(audio.y + audio.height <= notation.y + 1 && Math.abs(notation.width - staff.width) < 1,
-        `${width}: sound sits above the full-width staff`);
+      assert.ok(companion.y + companion.height <= staff.y + 1 || companion.x >= staff.x + staff.width - 1,`${width}: Uno stands over or beside the paper`);
+      assert.ok(companion.height >= 100 && Math.abs(notation.width - staff.width) < 3,`${width}: Uno and the staff share the room`);
+      const [audio, marks] = await Promise.all([page.locator('.staff-audio').boundingBox(), page.locator('.staff-panel > .staff *').evaluateAll(nodes => Math.max(...nodes.map(node => node.getBoundingClientRect().bottom)))]);
+      assert.ok(audio.y >= marks - 1 && audio.y + audio.height <= staff.y + staff.height + 1,`${width}: sound sits in the foot of the paper, clear of the notes`);
       assert.ok(Math.abs(notation.y + notation.height - staff.y - staff.height) < 1,`${width}: notation sits at the bottom of the staff area`);
     }
     const finish = await page.getByRole('button',{name:'Finish',exact:true}).boundingBox();
