@@ -34,10 +34,11 @@ export const counts: Script = async stage => {
   if (beats !== 8) throw Error('Expected two measures of four beats');
   await stage.reach('counted');
   await stage.press('Check');
-  await until(stage, 'perfect counts', async () => (await stage.see('.counting-totals')).some(item => item.text.includes('100%')));
+  // Uno digs up the rhythm in time, and then the ways to play it wait in the ground.
+  await until(stage, 'the whole rhythm', async () => (await stage.see('.deeper-way[data-way=tap]')).some(item => item.shown), 15_000);
   await stage.reach('checked');
   await stage.linger(1500);
-  await stage.press('Perform');
+  await stage.press('Tap');
   const pad = async () => (await stage.see('.pad'))[0]?.text ?? '';
   const tempo = Number((await stage.see('.score-tempo input'))[0]?.value);
   await stage.press('Performance pad');
@@ -52,5 +53,6 @@ export const counts: Script = async stage => {
     await stage.release('Space');
   }
   await until(stage, 'the performance results', async () => (await pad()).includes('Reviewing'), 8000);
+  await until(stage, 'the result in the dig', async () => (await stage.see('.ending-scores')).some(item => item.shown));
   await stage.reach('played');
 };

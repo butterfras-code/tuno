@@ -1,4 +1,5 @@
 // Invitations in Uno234: tap a rhythm you counted, then tap and hold it.
+import { toFeedback } from './dig-ending.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -58,6 +59,8 @@ async function open(path = quarters, { viewport = { width: 1366, height: 650 }, 
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
+/** A lesson preview has no dig. */
+const seeFeedback = async page => { await page.locator('.feedback-snapshot:visible, .dig-ending[open]').first().waitFor(); if (await page.locator('.dig-ending[open]').count()) await toFeedback(page); };
 async function count(page, counts = ['1', '2', '3', '4', '1', '2', '3', '4']) {
   await btn(page, 'Counts').click();
   for (const [index, key] of counts.entries()) {
@@ -65,7 +68,7 @@ async function count(page, counts = ['1', '2', '3', '4', '1', '2', '3', '4']) {
     await page.keyboard.press(key);
   }
   await page.locator('.count-check').click();
-  await page.locator('.feedback-snapshot:visible').waitFor();
+  await seeFeedback(page);
 }
 /** Start with a real key press, then place each tap on the beat. */
 async function tap(page, { beats = 8, hold = false } = {}) {
@@ -89,7 +92,7 @@ async function tap(page, { beats = 8, hold = false } = {}) {
     };
     for (let beat = 0; beat < beats; beat++) { send('keydown', beat / 3); send('keyup', beat / 3 + (hold ? .28 : .1)); }
   }, { beats, hold });
-  await page.locator('.feedback-snapshot:visible').waitFor();
+  await seeFeedback(page);
 }
 async function readyToTap(page, before, answers) {
   assert.equal(await btn(page, 'Perform').getAttribute('aria-pressed'), 'true');
@@ -128,7 +131,7 @@ const wantsTap = /wants to hear it!$/, wantsHold = /wants to hear it again!$/;
 
 try {
   for (const correct of [false, true]) {
-    scenarios[correct ? 'phone after Fix next count' : 'phone first try'] = async () => {
+    scenarios[correct ? 'phone after Edit Counts' : 'phone first try'] = async () => {
       const page = await open(quarters, { mobile: true, viewport: primaryViewports.find(p => p.id === 'phone').viewport,
         preferences: { preset: 'quarters', bpm: 92 } });
       const settings = () => page.evaluate(() => {
@@ -138,12 +141,12 @@ try {
       const id = await exerciseId(page);
       if (correct) {
         await count(page, ['1', '2', '3', '4', '1', '2', '1', '1']);
-        await btn(page, 'Fix next count').tap();
+        await btn(page, 'Edit Counts').tap();
         assert(await focused(page.locator('.count-slot').nth(6)));
         await page.keyboard.press('3');
         await page.locator('.count-slot').last().focus();
         await page.keyboard.press('4');
-        await page.locator('.count-check').tap();
+        await page.locator('.count-check').tap(); await toFeedback(page);
       } else await count(page);
       await offers(page, wantsTap, 'Now tap it!');
       const answers = await written(page), before = await settings();

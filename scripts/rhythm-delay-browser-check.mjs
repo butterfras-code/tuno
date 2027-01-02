@@ -1,4 +1,5 @@
 // One Uno234 visit on a device whose sound delay changes between takes. Input is simulated touch.
+import { toFeedback } from './dig-ending.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -92,7 +93,7 @@ async function play(page, delay, { hold = false, start = true, bpm = 180, at = [
       await wait(release); send('pointerup', release);
     }
   }, { delay, hold, at, bpm, ends, late });
-  await page.locator('.feedback-snapshot:visible').waitFor();
+  await toFeedback(page);
   const offset = await saved(page);
   const take = { delay, hold, offset: offset?.seconds, summary: await summary(page) };
   takes.push(take);
@@ -115,7 +116,7 @@ const scenarios = {
     const page = await open(browser, { preferences: { bpm: 120 } });
     await btn(page, 'Counts').click();
     for (const [i, key] of ['1', '2', '3', '4', '1', '2', '3', '4'].entries()) { await page.locator('.count-slot').nth(i).focus(); await page.keyboard.press(key); }
-    await page.locator('.count-check').click();
+    await page.locator('.count-check').click(); await toFeedback(page);
     await btn(page, 'Now tap it!').tap();
     const corrected = async (delay, options = {}) => {
       const offset = await play(page, delay, { bpm: 120, ...options });

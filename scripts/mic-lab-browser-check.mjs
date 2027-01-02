@@ -1,3 +1,4 @@
+import { toFeedback } from './dig-ending.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -140,7 +141,7 @@ try {
       await page.locator('.score-tempo input').fill('180');
       await page.getByRole('checkbox', { name: 'Metronome during exercise' }).check();
       await start.click();
-      await page.locator('#feedback-panel').waitFor();
+      await toFeedback(page);
       assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
       assert.match(await page.innerText('#feedback-panel'), /Possible metronome bleed/);
       assert.match(await page.innerText('.rhythm-grade'), /Rhythm accuracy/);

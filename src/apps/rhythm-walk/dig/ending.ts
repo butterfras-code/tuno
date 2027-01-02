@@ -57,14 +57,16 @@ export function createEnding(options: {
   const afterTake = 900; let guard = 350, fresh = 0;
   let choice: Choice, home: Choice;
   const below = createDeeper(dogs, { way: way => { if (way === 'hear') void hear(); else { close(); if (way === 'timing') options.timing(); else options.perform(way); } }, changed: next => { choice = next; label(); } });
-  stage.append(unearth.map, unearth.scroll, below.node, band); dialog.append(said, go, stage, spoken);
+  stage.append(unearth.map, unearth.scroll, below.node, band); dialog.append(said, go, spoken);
 
   /** The ways this rhythm was played well since its last Check. */
   const played = new Set<Way>();
   let taken: Taken | null = null, listening = false;
   let state: 'run' | 'result' | 'done' | 'retry' = 'run', spots: readonly Spot[] = [], plan: CountingPlan, answer: CountingAnswer, checks = 0, opened = 0;
   const misses = new Map<CountId, number>();
-  const clue = (spot: Spot) => clueFor(plan, answer, spot, (misses.get(spot.count.id) ?? 0) > 1);
+  /** Every count of the same note was right at the last Check. Only then may a question say so. */
+  const countsRight = ({ count }: Spot) => !spots.some(s => s.count.unitId === count.unitId && s.problems.includes('tokens'));
+  const clue = (spot: Spot) => clueFor(plan, answer, spot, (misses.get(spot.count.id) ?? 0) > 1, countsRight(spot));
   function point(id: CountId, smooth = true) { const spot = spots.find(s => s.count.id === id)!; unearth.say(id, clue(spot), smooth); spoken.textContent = clue(spot); }
   function label() { go.textContent = sameChoice(choice, home) ? home.track === 'custom' || !options.current().generated ? 'Next Exercise' : `Another ${levelName(home)}` : `Start ${levelName(choice)}`; }
   function act() {
@@ -101,7 +103,7 @@ export function createEnding(options: {
     for (const { count } of spots) misses.set(count.id, (misses.get(count.id) ?? 0) + 1);
     state = 'run'; dialog.dataset.state = state; go.hidden = true; band.hidden = true; details.open = false; scores.replaceChildren(); stage.style.setProperty('--dirt', soil[0]); below.node.hidden = true; unearth.scroll.hidden = false; unearth.bury(); spoken.textContent = '';
     said.innerHTML = `${names.character} is digging… <small>Tap to skip</small>`;
-    dialog.showModal(); said.focus({ preventScroll: true });
+    show();
     if (!await unearth.build({ plan, answer, spots })) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still) unearth.settle(); else if (!await unearth.run(checks === 1)) return;
@@ -148,16 +150,18 @@ export function createEnding(options: {
   /** Every finished take ends here. The counts show only when all of them were checked and right. */
   async function returned(take: Taken, next: { plan: CountingPlan; answer: CountingAnswer }, counted: boolean) {
     if (dialog.open) return;
-    const { record, assessment, rewards } = take, good = successfulTake(record, assessment), way: Way = record.microphone ? 'clap' : (record.playStyle ?? 'hold') === 'hold' ? 'hold' : 'tap';
+    const { record, assessment, rewards } = take, advice = musicalFeedback(record, assessment),
+      // Silence is the whole rhythm when every note is a rest.
+      silent = !assessment.expectedAttacks && !advice.suggestion, good = silent || successfulTake(record, assessment), way: Way = record.microphone ? 'clap' : (record.playStyle ?? 'hold') === 'hold' ? 'hold' : 'tap';
     plan = next.plan; answer = next.answer; spots = []; taken = take; if (good) { played.add(way); if (way === 'hold') played.add('tap'); }
     opened = performance.now(); guard = afterTake;
     stage.inert = true; clearTimeout(fresh); fresh = window.setTimeout(() => { stage.inert = false; }, afterTake);
     below.node.hidden = true; unearth.scroll.hidden = go.hidden = band.hidden = false; details.open = false; unearth.bury();
     state = good ? 'done' : 'retry'; dialog.dataset.state = state; rate(take); said.textContent = spoken.textContent = '';
-    dialog.showModal(); said.focus({ preventScroll: true });
+    show();
     if (!await unearth.build({ plan, answer, spots, counted, take: record })) return;
     unearth.settle();
-    if (good) finish(`You ${way === 'clap' ? 'clapped' : way === 'hold' ? 'tapped and held' : 'tapped'} <b>the whole rhythm</b>!`, rewards.categories.find(category => category.metric === 'rhythm')?.bones ?? 0);
+    if (good) finish(silent ? advice.summary : `You ${way === 'clap' ? 'clapped' : way === 'hold' ? 'tapped and held' : 'tapped'} <b>the whole rhythm</b>!`, rewards.categories.find(category => category.metric === 'rhythm')?.bones ?? 0);
     else { again(take); spoken.textContent = said.textContent; }
   }
   let wait = 0;
@@ -166,7 +170,9 @@ export function createEnding(options: {
     const id = unearth.chosen() ?? spots[0]!.count.id; if (await unearth.build({ plan, answer, spots })) { unearth.settle(); point(id, false); }
   }, 120); });
   dialog.addEventListener('close', () => { listening = false; unearth.cancel(); });
-  dialog.addEventListener('close', () => { unearth.scroll.querySelector('.passage-strip')?.replaceChildren(); });
+  // The copy of the music and the dogs leave the page with the popup, so the page holds only one of each.
+  dialog.addEventListener('close', () => stage.remove());
+  const show = () => { go.after(stage); dialog.showModal(); said.focus({ preventScroll: true }); };
   return {
     dialog, open,
     /** The student just played this rhythm. */
@@ -174,7 +180,7 @@ export function createEnding(options: {
     /** What to ask beside a count while the student edits. */
     clue(id: CountId, left: readonly CountingDimension[]): string | null { const spot = spots.find(s => s.count.id === id || s.count.unitId === plan.counts.find(c => c.id === id)?.unitId && !s.problems.includes('tokens'));
       const problems = spot?.problems.filter(p => left.includes(p)); if (!spot || !problems?.length) return null;
-      return clueFor(plan, answer, { count: spot.count, problems }, (misses.get(spot.count.id) ?? 0) > 1, problems.includes('tokens') || !spot.problems.includes('tokens'));
+      return clueFor(plan, answer, { count: spot.count, problems }, (misses.get(spot.count.id) ?? 0) > 1, countsRight(spot));
     },
     forget() { checks = 0; taken = null; played.clear(); misses.clear(); spots = []; unearth.forget(); close(); },
   };

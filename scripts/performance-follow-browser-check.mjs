@@ -1,3 +1,4 @@
+import { toFeedback } from './dig-ending.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { runIsolatedCases, chromium, firefox } from './test-browsers.mjs';
@@ -92,6 +93,7 @@ try {
     assert.ok(samples.every(p => Math.abs(p.overview - p.expected) < .1), 'Overview tracks viewport');
     assert.ok(samples.every(p => Math.abs(p.page - samples[0].page) < 1 && Math.abs(p.pad - samples[0].pad) < 1), 'Page and pad stay stationary during playback');
     assert.equal(samples.some(p => p.x > 50), overflow, 'Only overflowing notation moves');
+    await toFeedback(page);
     const end = await page.locator('.passage-scroll').evaluate(el => el.scrollLeft);
     await page.waitForTimeout(150);
     assert.equal(await page.locator('.passage-scroll').evaluate(el => el.scrollLeft), end, 'Completion stops following');

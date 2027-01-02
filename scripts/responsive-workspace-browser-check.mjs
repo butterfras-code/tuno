@@ -104,9 +104,11 @@ try {
       all('#custom-exercise button').find(b => b.textContent === 'Start practice').click();
       await settle();
       check(all('[data-count-id]').every(el => el.textContent === '·') && q('.passage').dataset.exerciseId !== identity && !q('.exercise-summary').textContent.includes('Pending settings'), 'Start practice generates the selected rhythm configuration and clears responses');
+      q('[data-count-id]').click(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true, cancelable: true }));
       all('.write-actions button').find(b => b.textContent === 'Check').click();
+      check(q('.dig-ending').open, 'Check shows its result in the dig'); q('.dig-ending').close(); await settle(); panel('Feedback');
       q('.treat-details').open = true; await settle();
-      check(visible(q('.treat-details .counting-problem-link, .treat-details p')) && q('.feedback-snapshot').contains(document.activeElement) && rect('.feedback-snapshot').top >= rect('.passage').bottom, 'Check opens feedback below the score');
+      check(visible(q('.treat-details .counting-problem-link, .treat-details p')) && q('.feedback-snapshot').contains(document.activeElement) && rect('.feedback-snapshot').top >= rect('.passage').bottom, 'Feedback sits below the score');
       q('.treat-details').open = false;
       return { width: innerWidth, assertions: checks.length, checks };
     });

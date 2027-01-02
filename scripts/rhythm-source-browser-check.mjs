@@ -1,3 +1,4 @@
+import { toFeedback } from './dig-ending.mjs';
 import { captureFailure } from './verification-screenshots.mjs';
 /** Cross-browser completed capture checks; not a physical latency/device test.
  * Uses the local build; optional COUNT_WRITING_URL overrides the hosted fixture. */
@@ -139,7 +140,7 @@ try {
    }
   }, style);
   await page.locator('.performance-results').waitFor({ state: 'attached' });
-  await page.locator('#feedback-panel').waitFor({ state: 'visible' });
+  await toFeedback(page);
   const result = await page.locator('.performance-results').textContent();
   assert.equal(await page.locator('.performance-results details').count(), 0, 'input area has no duplicate numerical review');
   assert.equal(await page.locator('.performance-setup .setting-hint').count(), 0, 'instructions live in Practice help');
