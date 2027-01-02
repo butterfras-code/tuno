@@ -181,8 +181,7 @@ export function createDig(options: {
     preset.textContent = name; scene.hole.setAttribute('aria-valuetext', name);
     for (const tab of trackButtons) tab.setAttribute('aria-pressed', String(tab.dataset.track === choice.track));
     answer.value = choice.mode; length.value = String(choice.measures); scope.value = choice.scope; scope.hidden = !uil;
-    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Drag or tap to change levels. ${
-      uil ? 'Tap any buried note to add it.' : 'Tap any note to add or bury it.'}`;
+    instruct();
     trouble.textContent = problem; start.disabled = Boolean(problem);
     nameStart();
     undo.hidden = !(choice.track === 'custom' ? customChanged(choice) : uil ? isMixed(choice) || depthOf(choice) > 1 && choice.closed.length : Object.keys(choice.mix).length);
@@ -192,6 +191,10 @@ export function createDig(options: {
     if (example) counting.show(example.source, light ? example.marks : [], [strip.music]);
     options.changed();
     return { fits: example?.fits ?? true };
+  }
+  function instruct() {
+    const tap = choice.track === 'uil' ? 'Tap any buried note to add it.' : 'Tap any note to add or bury it.';
+    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `${phone.matches ? 'Dig to change levels.' : 'Drag or tap to change levels.'} ${tap}`;
   }
   function nameStart() {
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : phone.matches ? `Start ${levelName(choice)}` : 'Start Practice';
@@ -207,14 +210,15 @@ export function createDig(options: {
     drawRows(); scene.open(choice.track, depthOf(choice), layersOf(choice.track, choice.scope).length, levelsOf(choice.track)); update(choice); follow('instant');
   }
   const ground = el('div', 'dig-scroll'); ground.append(scene.node);
-  const yard = el('div', 'dig-window'); yard.append(ground);
+  const yard = el('div', 'dig-window'); yard.append(ground, scene.roofing);
   ground.addEventListener('scroll', () => yard.classList.toggle('is-deep', ground.scrollTop > 24), { passive: true });
-  /** Keep the bottom of the hole in the window, with the level below it where there is one. */
+  /** Leave the ground still while Uno and both grips are in the window. Once they are not, bring Uno to the middle. */
   function follow(behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth') {
     if (phone.matches || ground.scrollHeight <= ground.clientHeight) return;
-    const at = depthOf(choice), row = rows.children[Math.min(at, rows.children.length - 1)] as HTMLElement | undefined;
-    if (choice.track === 'custom' || at < 2 || !row) { ground.scrollTo({ top: 0, behavior }); return; }
-    const top = rows.offsetTop + row.offsetTop + row.offsetHeight - ground.clientHeight;
+    if (choice.track === 'custom') { ground.scrollTo({ top: 0, behavior }); return; }
+    const uno = scene.around(depthOf(choice)), { scrollTop, clientHeight } = ground;
+    if (uno.top >= scrollTop + uno.roof && uno.bottom <= scrollTop + clientHeight) return;
+    const top = (uno.top + uno.bottom - uno.roof - clientHeight) / 2;
     ground.scrollTo({ top: top < 40 ? 0 : top, behavior });
   }
   // The window reaches to the bottom of the screen from wherever the music above it ends.
@@ -227,7 +231,7 @@ export function createDig(options: {
     preset.after(' ', scope); paper.append(counting.ask); yard.append(tracks, undo, notes);
   }
   // The window can change size before the dig has ever opened, when there is no level to name.
-  phone.addEventListener('change', () => { seat(); if (choice) nameStart(); });
+  phone.addEventListener('change', () => { seat(); if (choice) { nameStart(); instruct(); } });
   node.append(header, paper, yard, start, strip.node);
   seat();
 

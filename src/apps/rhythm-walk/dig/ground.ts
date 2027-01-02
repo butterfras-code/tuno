@@ -52,7 +52,7 @@ function blocks(x: number, wide: number, top: number, bottom: number) {
   }).join('');
 }
 /** The plywood over the yard: face grain, two knots, and the plies along its cut edge. */
-function plywood({ width, roof }: Ground) {
+export function plywood({ width, roof }: Pick<Ground, 'width' | 'roof'>) {
   const face = roof - 9;
   let grain = '';
   for (let i = 0; i < 6; i++) {

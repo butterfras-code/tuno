@@ -435,7 +435,8 @@ const checks = {
       await v.page.waitForFunction(() => { const yard = document.querySelector('.dig-yard').getBoundingClientRect(); return [...document.querySelectorAll('.dig-friend')].every(n => n.getContext('2d').getImageData(0, 0, n.width, n.height).data.some(Boolean) && n.getBoundingClientRect().width < yard.width / 4); });
       const cast = await v.dig.evaluate(node => ({
         facing: [...node.querySelectorAll('.dig-friend')].map(n => Math.sign(new DOMMatrix(getComputedStyle(n).transform).a)),
-        clear: node.querySelector('.dig-up').getBoundingClientRect().bottom <= node.querySelector('.dig-digger').getBoundingClientRect().top,
+        // The top quarter of the drawing is empty.
+        clear: (({ top, height }) => node.querySelector('.dig-up').getBoundingClientRect().bottom <= top + height * .26)(node.querySelector('.dig-digger').getBoundingClientRect()),
       }));
       assert.deepEqual(cast, { facing: [1, -1], clear: true });
       const seen = await v.dig.evaluate(node => { const hits = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, box = n => n.getBoundingClientRect(), yard = box(node.querySelector('.dig-yard'));
@@ -489,14 +490,14 @@ const checks = {
       await v.close();
     }));
   },
-  async 'a phone shows every level of Uno’s Choice at once, with Start and one short instruction'() {
+  async 'a phone shows every level of Uno’s Choice at once, with Start and two short instructions'() {
     const v = await visit({ viewport: { width: 390, height: 844 } });
     const seen = () => v.dig.evaluate(node => { const box = q => node.querySelector(q).getBoundingClientRect(), shown = q => node.querySelector(q).getClientRects().length > 0;
       const finds = [...node.querySelectorAll('.dig-find')].map(n => n.getBoundingClientRect().bottom);
       return { inSight: Math.max(...finds) <= box('.dig-start').top && box('.dig-start').bottom <= innerHeight && scrollY === 0, hint: shown('.dig-hint'), ask: getComputedStyle(node.querySelector('.dig-ask')).visibility,
         lines: Math.round(box('.dig-sentence').height / 44), words: node.querySelector('.dig-start').textContent }; });
-    assert.deepEqual(await seen(), { inSight: true, hint: false, ask: 'visible', lines: 1, words: `Start ${who}2` });
-    // A message takes the instruction's place for a moment, and nothing moves.
+    assert.deepEqual(await seen(), { inSight: true, hint: true, ask: 'visible', lines: 1, words: `Start ${who}2` });
+    // A message takes the instructions' place for a moment, and nothing moves.
     const top = () => v.dig.locator('.dig-yard').evaluate(n => n.getBoundingClientRect().top), was = await top();
     await v.find(`Dig to ${who}5`).click(); await soon(v.said, /dug down to/); assert.deepEqual(await seen(), { inSight: true, hint: false, ask: 'hidden', lines: 1, words: `Start ${who}5` }); assert.equal(await top(), was);
     await v.page.waitForTimeout(6200); assert.equal((await seen()).ask, 'visible'); assert.equal(await top(), was);
@@ -511,11 +512,11 @@ const checks = {
   async 'on a short, wide screen the ground scrolls in its window, follows Uno down, and the page stays still'() {
     const v = await visit({ viewport: { width: 1366, height: 650 } });
     const seen = () => v.dig.evaluate(node => { const box = q => node.querySelector(q).getBoundingClientRect(), view = box('.dig-window'), deep = [...node.querySelectorAll('.dig-row')].at(-1).getBoundingClientRect();
-      return { page: scrollY, whole: view.bottom <= innerHeight, uno: box('.dig-digger').bottom <= view.bottom + 8, last: deep.bottom <= view.bottom + 1, pill: box('.dig-pill').top >= view.top };
+      return { page: scrollY, whole: view.bottom <= innerHeight, uno: box('.dig-digger').bottom <= view.bottom + 8, last: deep.bottom <= view.bottom + 1, pill: box('.dig-pill').top >= view.top, up: box('.dig-up').top >= box('.dig-roof').bottom };
     });
-    assert.deepEqual(await seen(), { page: 0, whole: true, uno: true, last: false, pill: true });
+    assert.deepEqual(await seen(), { page: 0, whole: true, uno: true, last: false, pill: true, up: true });
     await v.hole.focus(); await v.page.keyboard.press('End'); await soon(async () => (await seen()).last, true);
-    assert.deepEqual(await seen(), { page: 0, whole: true, uno: true, last: true, pill: true });
+    assert.deepEqual(await seen(), { page: 0, whole: true, uno: true, last: true, pill: true, up: true });
     await v.page.keyboard.press('Home'); await soon(() => v.dig.locator('.dig-scroll').evaluate(n => n.scrollTop), 0);
     await v.close();
   },

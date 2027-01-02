@@ -60,7 +60,7 @@ A secondary control looks slim and still takes a 44px tap. Its clear edge reache
 
 Use a plain length when a drawing, a measured fit or a touch target sets the size. Most older styles still use plain lengths, and that is fine. Change them when you work on that screen anyway. [A test](../tests/spacing-roles.test.mjs) fails when a stylesheet gains plain spacing lengths. Use a role, or run `node scripts/spacing-lengths.mjs --write` and say why in the pull request.
 
-Spend spare height on the music and the dog first, then on the answers. An activity fills its screen: in Practice the staff and Uno share the height beside each other, or stacked on a tall screen, and in Perform the pad reaches down to where a thumb rests. Only pages for browsing scroll.
+Spend spare height on the music and the dog first, then on the answers. An activity fills its screen: in Practice the staff and Uno share the height beside each other, or stacked on a tall screen, and in Perform the music grows, the drummer plays beside or above the pad, and the pad keeps one size near the hand. Never stretch a button to fill a screen. Only pages for browsing scroll.
 
 ## Short screens
 

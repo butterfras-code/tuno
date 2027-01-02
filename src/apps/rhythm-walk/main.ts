@@ -27,6 +27,7 @@ import '../../shared/ui/controls.css';
 import './styles.css';
 import './workspace.css';
 import { mountLandscape } from '../../official/site/landscape.ts';
+import { musicSize } from './music-size.ts';
 import { createDrummer } from '../../official/shared/ui/drummer.ts';
 import '../rhythm-craft/blueprint.css';
 import '../rhythm-craft/styles.css';
@@ -168,6 +169,7 @@ const activitySurface = el('section', 'card activity-surface'); activitySurface.
 const passage = el('section', 'passage'); passage.setAttribute('aria-label', 'Exercise passage');
 const passageScroll = el('div', 'score-scroll passage-scroll');
 const passageStrip = el('div', 'passage-strip');
+const sizeMusic = musicSize(passage, passageStrip);
 passageScroll.append(passageStrip);
 passage.append(passageScroll);
 const workspace = createWritingWorkspace(passage, passageScroll, passageStrip, () => currentMeasures);
@@ -580,7 +582,7 @@ function updateResponseView() {
   const showPerformance = responsePanel === 'perform' && !feedbackOpen;
   performance.section.hidden = !showPerformance;
   if (drummer) {
-    const stage = showPerformance ? performance.pad : brand;
+    const stage = showPerformance ? performance.section : brand;
     if (drummer.parentElement !== stage) { drummer.cancel?.(); stage.prepend(drummer); }
   }
   countPalette.hidden = !writing;
@@ -594,6 +596,7 @@ function updateResponseView() {
   const hideCounts = responsePanel === 'perform' && !preferences.showCounts;
   passage.classList.toggle('counts-hidden', hideCounts);
   passage.classList.toggle('counts-readonly', !writing || performing);
+  sizeMusic(showPerformance);
   passageStrip.querySelectorAll<SVGGElement>('g[data-event]').forEach(glyph => {
     glyph.setAttribute('role', writing && !performing && glyph.dataset.entryLabel ? 'button' : 'group'); glyph.setAttribute('tabindex', writing && !performing && glyph.dataset.entryLabel ? '0' : '-1');
     if (writing && !performing && glyph.dataset.entryLabel) { glyph.setAttribute('aria-label', glyph.dataset.entryLabel!); glyph.removeAttribute('aria-haspopup'); glyph.setAttribute('aria-controls', countPalette.id); }

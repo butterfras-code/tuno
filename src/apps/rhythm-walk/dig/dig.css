@@ -90,6 +90,7 @@
 .dig-scroll { border-radius:18px }
 
 .dig-yard { position:relative; height:clamp(500px,54vh,580px); overflow:hidden; border-radius:18px; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+.dig-roof { display:none }
 .dig-soil, .dig-clods { position:absolute; inset:0; width:100%; height:100% }
 .dig-clods { z-index:3; pointer-events:none; &.is-behind { z-index:0 } }
 /* No dirt crosses a friend's face, whoever throws it. */
@@ -165,19 +166,20 @@
   #rhythm-dig > .dig-top { grid-column:1 }
   #rhythm-dig > .dig-start { position:static; grid-column:2; grid-row:1 }
   .dig-paper { margin-block:var(--gap-sibling) var(--gap-related) }
-  .dig-scroll { max-height:max(300px,100dvh - var(--dig-above,300px) - 12px); overflow:hidden auto; scroll-padding-block:56px 8px; scrollbar-width:thin; scrollbar-color:#fff1d499 transparent }
+  .dig-scroll { max-height:max(300px,100dvh - var(--dig-above,300px) - 12px); overflow:hidden auto; scroll-padding-block:68px 8px; scrollbar-width:none }
+  /* The ground scrolls under the plywood, which stays as it is. */
+  .dig-roof { display:block; position:absolute; inset:0 0 auto; z-index:4; width:100%; border-radius:18px 18px 0 0; pointer-events:none }
   #rhythm-dig .dig-yard { height:clamp(500px,100dvh - var(--dig-above,300px) - 64px,760px) }
   /* Beside the sliders it speaks for, along the top of the paper. */
   .dig-ask { position:absolute; top:0; left:46px; right:8px; display:flex; align-items:center; min-height:44px }
   /* Over the sky, beside the hole. Their paper keeps them easy to read there, and over the dirt once the ground has moved. */
-  .dig-notes { position:absolute; top:60px; left:var(--sky-left,140px); right:60px; z-index:5; min-height:46px; text-wrap:balance; pointer-events:none;
+  .dig-notes { position:absolute; top:64px; left:var(--sky-left,140px); right:58px; z-index:5; min-height:50px; display:grid; place-items:center; text-align:center; text-wrap:balance; pointer-events:none;
     & p:not(:empty) { padding:6px 12px; border-radius:12px; background:color-mix(in srgb,var(--color-surface) 88%,transparent); color:var(--color-ink) }
     & .dig-problem:not(:empty) { color:var(--color-destructive) }
     @media (width < 960px) { & .dig-hint { max-width:240px } }
     .dig-window.is-deep & .dig-hint { display:none }
     /* Once the sky has scrolled away, the plywood stays and the message moves onto it, so no note is covered. */
-    .dig-window.is-deep & { top:0; left:10px; right:calc(50% + 142px); & p:not(:empty) { padding:4px 10px; font-size:13px; line-height:1.15 } } }
-  .dig-window.is-deep::after { content:''; position:absolute; inset:0 0 auto; z-index:4; height:46px; border-radius:18px 18px 0 0; background:linear-gradient(#dcae74,#c99557); box-shadow:0 2px 6px #0006; pointer-events:none }
+    .dig-window.is-deep & { top:3px; left:10px; right:calc(50% + 142px); justify-items:start; text-align:left; & p:not(:empty) { padding:4px 10px; font-size:13px; line-height:1.15 } } }
   #rhythm-dig .dig-undo { position:absolute; top:2px; right:14px; z-index:5; padding-inline:12px; border:0 solid transparent; border-block-width:4px; border-radius:13px / 17px; background:var(--color-surface) padding-box }
 }
 /* On a phone every level shows at once, with Start over bare dirt at the end. It steps aside for the hole. */
@@ -192,11 +194,15 @@
   .dig-example { border-radius:inherit }
   .dig-counting { top:-5px }
   .dig-sentence { font-size:17px; line-height:44px; white-space:nowrap; & strong { display:none } }
-  #rhythm-dig .dig-hint { display:none }
   /* A message takes the place of the question for a moment, so the yard stays put. */
   .dig-ask, .dig-notes { grid-area:3/1; box-sizing:border-box; height:38px; margin:0; padding:0 2px; font-size:14px; line-height:1.15 }
   .dig-ask { display:flex; align-items:center; text-wrap:balance; #rhythm-dig:has(.dig-undo:not([hidden])) & { padding-right:88px } }
   #rhythm-dig:has(:is(.dig-said,.dig-problem):not(:empty)) .dig-ask { visibility:hidden }
+  /* What to do takes the second of two lines. With Undo beside them, the question needs both. */
+  #rhythm-dig .dig-hint { position:absolute; inset:19px 2px auto; white-space:nowrap }
+  #rhythm-dig:not(:has(.dig-undo:not([hidden]))) .dig-ask { align-items:flex-start; padding-top:1px; white-space:nowrap; font-size:13px }
+  #rhythm-dig:has(.dig-undo:not([hidden])) .dig-hint { display:none }
+  @media(max-width:349px) { #rhythm-dig .dig-hint { display:none } }
   /* Three lines are rare, and may reach a little over both edges. */
   .dig-notes { position:relative; z-index:1; pointer-events:none; & p { font-size:13px; line-height:1.15 } }
   #rhythm-dig .dig-undo { width:78px; padding:0; font-size:13px; line-height:1.2; pointer-events:auto }

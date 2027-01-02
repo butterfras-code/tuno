@@ -18,7 +18,7 @@ async function check(theme,buddy='Uno') {
   await page.goto(new URL('/prototypes/rhythm-walk/?fixture=dense-sixteenths&theme='+theme,host.url).href);
   await page.getByRole('button',{name:'Perform',exact:true}).click();
   const pad = page.locator('.performance-surface .pad');
-  const dog = pad.locator('.rhythm-drummer');
+  const dog = page.locator('#performance-panel > .rhythm-drummer');
   assert.equal(await dog.getAttribute('data-buddy'),buddy);
   // Observe synchronous starts and pause only decorative animations for frame inspection.
   await dog.evaluate(node=>{
@@ -48,7 +48,7 @@ async function check(theme,buddy='Uno') {
     performance.now = () => window.heldTime;
   });
   const follow = ()=>page.evaluate(async()=>{
-    const uno = document.querySelector('.performance-surface svg[data-uno=storybook]');
+    const uno = document.querySelector('#performance-panel svg[data-uno=storybook]');
     const head = uno.querySelector('.drumhead'), start = window.heldTime, near = [9,9];
     for (const t of [0,25,50,108,185,259]) {
       window.heldTime = start + t;

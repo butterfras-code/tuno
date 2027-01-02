@@ -101,13 +101,6 @@ body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
 #editor .performance-surface > .pad[aria-pressed=true] {
   background:var(--color-pad-active); box-shadow:inset 0 3px var(--color-shadow)
 }
-.pad .rhythm-drummer { position:absolute; width:min(22%,124px); left:18%; top:50%; translate:-50% -50% }
-@media(max-width:540px) {
-  /* Uno keeps the left of a narrow pad, and the words take the rest. */
-  .pad .rhythm-drummer { left:38px; width:56px }
-  #editor .performance-surface > .pad { padding-left:calc(2 * var(--space-7)) }
-  .pad:has(.count-in-display:not([hidden])) .rhythm-drummer { display:none }
-}
 @media(max-height:700px) and (min-width:761px) {
   #editor[data-view=practice] .activity-surface { padding-block:12px }
 }
@@ -187,7 +180,6 @@ html[data-theme=under] .rhythm-drummer {
     #editor .practice-workspace > .shared-interaction { position:static; margin:0 }
     #editor .performance-setup { gap:4px; margin-bottom:6px }
     #editor .performance-surface > .pad { height:94px; min-height:94px }
-    #editor .pad .rhythm-drummer { width:52px; left:13% }
     #editor .pad-action { font-size:17px }
     #editor .palette-keyboard-hint { display:none }
     #editor .activity-share .control { padding-inline:8px }
@@ -201,7 +193,6 @@ html[data-theme=under] .rhythm-drummer {
   }
   @media (min-width:981px) and (max-height:700px) {
     #editor .performance-surface > .pad { height:106px; min-height:106px }
-    #editor .pad .rhythm-drummer { width:112px }
     #editor .pad-tools .control { min-height:44px }
     #editor .performance-setup { margin-bottom:6px }
   }

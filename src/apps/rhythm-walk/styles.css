@@ -1061,7 +1061,6 @@ main.class-room[data-role='teacher'] { max-width: none; margin-inline: var(--gap
 .mic-mode .pad:disabled { opacity:1 }
 .mic-mode .pad-tools { grid-template-columns:auto minmax(0,1fr) }
 @media(max-width:540px) {
-  .mic-mode .pad .rhythm-drummer { display:none }
   .play-style-segmented:has(.mic-choice) { grid-template-columns:.65fr 1.3fr 1.15fr }
   .mic-choice .mic-beta { margin-left:2px }
 }
@@ -1077,27 +1076,58 @@ main.class-room[data-role='teacher'] { max-width: none; margin-inline: var(--gap
   .play-style-segmented:has(.mic-choice) .play-style-option { font-size:12px; padding-inline:4px }
 }
 
-/* Perform fills the screen. The music and the tabs stay where Counts has them, and the pad takes the height that is
-   left, down to the bottom edge where a thumb rests. Where nothing is left, the pad keeps its own height. */
+/* Perform puts the music, the drummer and the pad on one stage. A small screen stands the drummer on the left of
+   the pad, in front of it. Where there is room, the drummer leaves the pad and drums beside or above it. */
+#performance-panel:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'setup' 'pad'; }
+#performance-panel > .performance-setup { grid-area: setup; }
+#performance-panel > .performance-surface { grid-area: pad; }
+#performance-panel > .rhythm-drummer { grid-area: pad; place-self: center start; z-index: 1; width: 64px; margin-left: var(--gap-sibling); }
+#performance-panel:has(> .rhythm-drummer) .pad { padding-left: 80px; }
+@media (max-width: 760px), (max-height: 500px) {
+  #performance-panel:is(.mic-mode, :has(.count-in-display:not([hidden]))) {
+    & > .rhythm-drummer { display: none; }
+    & .pad { padding-left: var(--gap-related); }
+  }
+}
 @media (min-height: 501px) {
+  /* The spare height goes to the music. It grows with music-size.ts and stands in the middle of its paper. */
   #editor.standalone-practice[data-view='practice']:has(#performance-panel:not([hidden])) {
     box-sizing: border-box;
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    & :is(.activity-surface, #practice-view, .practice-workspace, .shared-interaction, .interaction-body, #performance-panel:not([hidden])) {
+    & :is(.activity-surface, #practice-view, .practice-workspace, .passage) {
       flex: 1 1 auto;
       display: flex;
       flex-direction: column;
       align-items: stretch;
     }
-    & .performance-surface { flex: 1 1 auto; }
-    & .performance-surface > .pad { height: auto; }
-    & .performance-surface .rhythm-drummer { width: auto; height: min(100%, 220px); aspect-ratio: 1; }
-    @media (max-width: 540px) { & .performance-surface .rhythm-drummer { height: min(100%, 64px); } }
-    @media (min-width: 380px) and (max-width: 540px) {
-      & .performance-surface > .pad { padding-left: 100px; }
-      & .performance-surface .rhythm-drummer { left: 52px; height: min(100%, 92px); }
+    & .passage { justify-content: center; }
+  }
+  /* Uno is as tall as the screen can spare, and the pad keeps one size a hand can find. */
+  @media (min-width: 761px) {
+    #performance-panel:not([hidden]):has(> .rhythm-drummer) {
+      --uno: clamp(150px, min(42dvh - 124px, 24vw), 300px);
+      grid-template-columns: auto minmax(0, 760px);
+      grid-template-rows: 1fr auto;
+      grid-template-areas: 'uno setup' 'uno pad';
+      justify-content: center;
+      column-gap: var(--gap-group);
+      & > :not(.rhythm-drummer, .performance-setup, .performance-surface) { grid-column: 2; }
+      & > .performance-setup { align-self: end; }
+      & .pad { padding-left: var(--gap-related); }
+    }
+    .passage:not(.counts-hidden) ~ .shared-interaction #performance-panel:has(> .rhythm-drummer) { --uno: clamp(150px, min(42dvh - 194px, 24vw), 300px); }
+    #performance-panel > .rhythm-drummer { grid-area: uno; place-self: end center; width: auto; height: var(--uno); margin: 0 0 var(--gap-label); aspect-ratio: 256 / 218; }
+  }
+  /* With the written counts on show, only a very tall phone still has the height for this. */
+  @media (max-width: 760px) and (min-height: 740px) {
+    .passage.counts-hidden ~ .shared-interaction #performance-panel:has(> .rhythm-drummer) {
+      --uno: clamp(90px, 100dvh - 694px, 260px);
+      grid-template-areas: 'setup' 'uno' 'pad';
+      & .pad { padding-left: var(--gap-related); }
+      & > .rhythm-drummer { display: block; grid-area: uno; place-self: end center; width: auto; height: var(--uno); margin: 0 0 var(--gap-label); aspect-ratio: 256 / 218; }
     }
   }
 }
+#performance-panel > .rhythm-drummer > svg { overflow: visible; }
