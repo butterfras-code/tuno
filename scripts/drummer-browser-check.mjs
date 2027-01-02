@@ -52,7 +52,7 @@ async function check(theme,buddy='Uno') {
     performance.now = () => window.heldTime;
   });
   const follow = ()=>page.evaluate(async()=>{
-    const uno = document.querySelector('#performance-panel svg[data-uno=storybook]');
+    const uno = document.querySelector('#performance-panel > .rhythm-drummer svg[data-uno=storybook]');
     const head = uno.querySelector('.drumhead'), start = window.heldTime, near = [9,9];
     for (const t of [0,25,50,108,185,259]) {
       window.heldTime = start + t;

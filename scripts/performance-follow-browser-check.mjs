@@ -121,7 +121,7 @@ try {
     const frozen = await viewport();
     const pad = await page.getByRole('button', { name: 'Performance pad', exact: true }).boundingBox();
     const resting = await page.evaluate(() => {
-      window.stickTips = () => [...document.querySelectorAll('#performance-panel svg[data-uno=storybook] .stick-tip')].map(tip => {
+      window.stickTips = () => [...document.querySelectorAll('#performance-panel > .rhythm-drummer svg[data-uno=storybook] .stick-tip')].map(tip => {
         const at = new DOMPoint(tip.cx.baseVal.value, tip.cy.baseVal.value).matrixTransform(tip.getCTM());
         return `${at.x.toFixed(1)},${at.y.toFixed(1)}`;
       }).join(' ');
@@ -146,7 +146,7 @@ try {
         return seen;
       }, count);
       assert.equal((await frames(3)).at(-1), resting, 'Reduced motion stops a stroke already under way');
-      assert.equal(await page.locator('#performance-panel svg[data-uno=storybook]').getAttribute('data-stroke'), null, 'The stroke was cancelled');
+      assert.equal(await page.locator('#performance-panel > .rhythm-drummer svg[data-uno=storybook]').getAttribute('data-stroke'), null, 'The stroke was cancelled');
       const quiet = frames(12);
       await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height / 2);
       assert.deepEqual([...new Set(await quiet)], [resting], `Reduced motion keeps ${buddy} still`);
