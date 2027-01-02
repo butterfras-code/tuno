@@ -511,8 +511,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
   };
   const promptIdentity = (s: Practice) => [s.session,s.prompt,store.data.configuration.showKeySignature ?? false,s.countingIn].join(':');
   let drawnNarrow = false;
-  /** Beside the dog on a phone there is less empty staff after the note, so the notes keep their size. */
-  const narrowStaff = () => narrow.matches && !(session instanceof Challenge) && !answers.isFingering;
+  /** Beside the dog on a phone there is less empty staff after the note, so the notes keep their size.
+   * A student's staff in a class has one drawing for every width, so turning a phone must not replace it. */
+  const narrowStaff = () => narrow.matches && !studentPractice && !(session instanceof Challenge) && !answers.isFingering;
   const render = (redraw = false) => {
     if (!session || session.state === 'finished') return;
     const paused = session.state === 'paused';
