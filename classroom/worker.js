@@ -7,7 +7,9 @@ import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.t
 import { arcadeAdapters } from '../src/apps/tunotes/arcade-sharing.ts';
 import { nextClassPrompt } from '../src/apps/tunotes/class-prompt.ts';
 import { degrees, syllables } from '../src/apps/tunotes/domain/solfege.ts';
-import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { captureRange, notesAdapter } from '../src/apps/tunotes/sharing.ts';
+import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
+import { normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { toolAdapter } from '../src/shared/sharing/tools.ts';
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { rhythmAdapter } from '../src/apps/rhythm-walk/sharing.ts';
@@ -23,6 +25,8 @@ const limit = 32768;
 const lifetime = 8 * 3600_000;
 // How long a relay passes over a student whose page left in order to update.
 const updateGrace = 30_000;
+// Every release reads this range, with or without expansion and movable Do.
+const ordinaryRange = normalizePreset({ id: 'custom-shared', name: 'C major', clef: 'treble', range: ['C4', 'C5'], content: 'lines-and-spaces', key: keySignature('C'), accidentals: 'key-only' });
 const names = [
   'Acoustic Akita', 'Alto Akita', 'Amplifido', 'Aretha Barklin',
   'B.B. Bark', 'Banjo Boxer', 'Barkarolle', 'Barkitone', 'Barkpeggio', 'Barkthoven',
@@ -155,9 +159,17 @@ export class Room {
     }
     return this.needed;
   }
+  /** What this connection would get of the round's settings. In Practice and Challenge with each student's own range, every
+   * release takes only the expansion and the key signature from the teacher's range. A student page that cannot read that
+   * range gets an ordinary one in its place, so nobody waits for notes that they would not play. */
+  settings(s, actor) {
+    if (actor.role !== 'student' || s.rangePolicy !== 'personal' || !s.settings || classActivities[s.mode]?.kind !== 'notes' || canRead(actor.reads, this.needs(s))) return s.settings;
+    return { ...s.settings, ranges: s.settings.ranges.map(range => captureRange(ordinaryRange, range.adaptive, range.showKeySignature)) };
+  }
   /** Whether this connection can show everything its next message would contain. */
   reads(s, actor) {
-    return canRead(actor.reads, this.needs(s)) &&
+    const settings = this.settings(s, actor);
+    return canRead(actor.reads, settings === s.settings ? this.needs(s) : requiredFormats(settings)) &&
       canRead(actor.reads, requiredFormats(actor.role === 'student' && s.relay?.ranges?.[actor.name],
         actor.role === 'projector' && s.projectorDemo?.settings));
   }
@@ -245,7 +257,7 @@ export class Room {
       activeMs: s.startedAt ? (s.pausedAt ?? common.now) - s.startedAt - s.pauseTotal : 0,
       showJoin: !!s.showJoin, mode: s.mode ?? 'rhythm', paused: s.paused, remainingMs: s.remainingMs, warmup: s.warmup,
       ...(s.mode === 'yard-guard' ? { yard: s.yard, rangePolicy: s.rangePolicy } : {}),
-      ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge' || s.mode === 'rhythm-craft') ? { [classActivities[s.mode].kind]: s.settings, rangePolicy: s.rangePolicy } : {}),
+      ...(s.settings && (actor.role !== 'projector' || !s.collective || s.mode === 'challenge' || s.mode === 'rhythm-craft') ? { [classActivities[s.mode].kind]: this.settings(s, actor), rangePolicy: s.rangePolicy } : {}),
     };
     if (actor.role !== 'student' && common.classMode) common.classMode.projectorDemo = s.projectorDemo && canRead(actor.reads, requiredFormats(s.projectorDemo.settings)) ? s.projectorDemo : null;
     if (actor.role === 'projector') return { ...common, projected: s.projected, connected: this.onlineStudents().size };

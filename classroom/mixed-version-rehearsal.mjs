@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util';
 import { printedNote, answerName, startPractice } from '../scripts/notes-setup-helpers.mjs';
 import { chromium, firefox } from '../scripts/test-browsers.mjs';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
-import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
+import { keySignature, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
@@ -389,6 +389,17 @@ const cases = {
     }
     assert.equal(await launch(teacher, practice), undefined); await plays(current);
     return [teacher, old, current, late, display, tab];
+  },
+  async 'each student’s own range: a teacher’s range that a page cannot read holds no student'({ room, person }) {
+    const { teacher, join, wall } = await room('candidate'), [old, current, display] = await Promise.all([person('previous'), person('candidate'), person('previous')]);
+    await Promise.all([join(old), join(current), wall(display)]);
+    assert.equal(await launch(teacher, { activity: 'practice', rangePolicy: 'personal', settings: chosen('practice') }), undefined);
+    await Promise.all([old, current].map(async page => {
+      await page.waitForFunction(() => location.pathname === '/notes/' && window.view?.classMode?.notes);
+      await page.locator('.notes-workspace-header').filter({ hasText: 'Your range · ' + defaultPreset.name }).waitFor(); await plays(page, 3, defaultPreset.pool.map(pitchLabel).join(' '));
+    }));
+    assert.equal(await teacher.evaluate(() => view.roster.some(seat => seat.held)), false);
+    return [teacher, old, current, display];
   },
   async 'a link with note choices: opened whole, or refused in words'({ room, person }) {
     const { teacher } = await room('candidate'), [old, current] = await Promise.all([person('previous'), person('candidate')]);
