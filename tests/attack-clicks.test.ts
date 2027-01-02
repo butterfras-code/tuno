@@ -31,7 +31,7 @@ function take(claps: number[], { heard = clicks, loud = 1, knock = false, ring =
     if (!x.click && !x.suppressed && x.time > -.18) live.push(x.time);
   });
   const all = filter.review();
-  return { live, clicks: all.filter(x => x.click).length,
+  return { live, delay: filter.delay(), clicks: all.filter(x => x.click).length,
     claps: all.filter(x => !x.click && !x.suppressed && x.time > -.18).map(x => x.time) };
 }
 function same(actual: number[], expected: number[]) {
@@ -44,6 +44,7 @@ test('a silent student is never credited with the metronome, not even with its e
     const result = take([], { loud });
     same(result.claps, []); same(result.live, []);
     assert.ok(result.clicks >= clicks.length);
+    assert.ok(Math.abs(result.delay! - delay) < .003);
   }
 });
 

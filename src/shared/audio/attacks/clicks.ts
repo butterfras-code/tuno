@@ -4,7 +4,7 @@ import type { Observed } from './signal.ts';
 /** An onset with the 22 ms of samples around it. Samples stay in memory and never join the evidence. */
 export interface Heard { event: Observed; samples: Float32Array; rate: number }
 /** A sound that repeats with the clicks: the click itself, or an echo of it. */
-interface Learned { delay: number; samples: Float32Array; alike: number; level: number }
+interface Learned { delay: number; samples: Float32Array; alike: number; level: number; likeClick: boolean }
 
 // Bluetooth can hold a click back. Nothing later than this is taken for its sound.
 const longestDelay = .45;
@@ -76,7 +76,7 @@ export function createClickFilter(clicks: readonly { time: number; countIn: bool
       const likeClick = middle(group.map(s => s.heard.event.correlation ?? 0)) >= similarityThreshold;
       // Claps are hardly ever like the click, so a few repeats are enough. Anything else must keep coming.
       if (group.length < played.length * (likeClick ? .25 : .6) || !likeClick && best < .75) continue;
-      learned.push({ delay, samples: sample[alike.indexOf(best)]!.heard.samples, alike: middle(alike),
+      learned.push({ delay, samples: sample[alike.indexOf(best)]!.heard.samples, alike: middle(alike), likeClick,
         level: middle(group.map(s => peak(s.heard.samples))) });
     }
   }
@@ -97,20 +97,24 @@ export function createClickFilter(clicks: readonly { time: number; countIn: bool
   }
   /** Marks clicks. The minimum gap is measured from the last clap, never from a click. */
   function judge() {
-    let lastClap = -Infinity, lastClick = { time: -Infinity, level: 0 };
+    let lastClap = { time: -Infinity, level: 0 }, lastClick = { time: -Infinity, level: 0 };
     return (heard: Heard): Observed => {
       const { suppressed: _, ...rest } = heard.event;
       const { click, ...found } = check(heard), event = { ...rest, ...found };
       if (click) { lastClick = { time: event.time, level: found.level }; return { ...event, click }; }
       // Too soft and too soon after a click to be anything but its echo.
       if ((event.time - lastClick.time) * 1000 < intervalMs && found.level < .7 * lastClick.level) return { ...event, click: true };
-      const suppressed = (event.time - lastClap) * 1000 < intervalMs;
-      if (!suppressed) lastClap = event.time;
+      const since = (event.time - lastClap.time) * 1000;
+      if (since < 1.6 * intervalMs && found.level < .35 * lastClap.level) return { ...event, suppressed: true, ring: true };
+      const suppressed = since < intervalMs;
+      if (!suppressed) lastClap = { time: event.time, level: found.level };
       return { ...event, suppressed };
     };
   }
   const live = judge();
   return {
+    /** Seconds from playing a click to hearing it, once known. A clap that lands with the heard click is as late. */
+    delay() { const heard = learned.filter(l => l.likeClick).map(l => l.delay); return heard.length ? Math.min(...heard) : undefined; },
     /** What to show while the student plays. */
     hear(heard: Heard) { all.push(heard); learn(heard.event.time); return live(heard); },
     /** The whole take again, with everything learned by its end. */

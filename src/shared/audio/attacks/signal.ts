@@ -4,6 +4,8 @@ export interface Observed {
   correlation?: number; brightness?: number; suppressed?: boolean;
   /** tUno's own click, heard through the speaker. */
   click?: boolean;
+  /** The soft ring of the clap before it. */
+  ring?: boolean;
   /** Peak from 0 to 1, and how closely it matched the nearest learned click. For the downloaded evidence. */
   level?: number; clickMatch?: number;
 }

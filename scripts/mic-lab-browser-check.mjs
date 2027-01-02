@@ -172,8 +172,10 @@ try {
       await control('Download mic evidence').click();
       const evidence = JSON.parse(await readFile(await (await saved).path(), 'utf8'));
       assert.equal(evidence.detected.length, 8);
-      // Clicks arrive 80 ms after each note, claps about 30 ms after.
-      assert.ok(evidence.raw.ms.max < 60);
+      // The 80 ms the clicks needed comes off the claps, which were about 50 ms ahead of them.
+      assert.ok(Math.abs(evidence.clicks.delay - .08) < .004);
+      assert.ok(evidence.raw.ms.min > -70 && evidence.raw.ms.max < -30);
+      assert.match(await page.locator('.treat-assessment').first().textContent(), /Mic: heard \d+ of 12 clicks, \d+ ms late/);
       assert.equal(evidence.raw.matched, 8);
       assert.ok(evidence.candidates.filter(x => x.click).length >= 8);
       assert.ok(!JSON.stringify(evidence).includes('samples'));

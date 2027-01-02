@@ -100,3 +100,14 @@ test('compound timing can lose rhythm credit even with a full raw match count', 
   assert.equal(result.matchedNotes, 12);
   assert.ok(result.rhythm !== null && result.rhythm < 100);
 });
+
+test('a delay measured from the clicks comes off the claps, so a late tablet can still be graded', () => {
+  const capture = new Capture(exercises.find(x => x.id === 'quarters') ?? exercises[0]!, 80, true);
+  const candidates = capture.plan.notes.map((n, i) => ({ time: n.start + .184 + (i % 2 ? .02 : -.02) }));
+  const review = microphoneReview(capture.plan, candidates, .184);
+  assert.equal(review.raw.matched, candidates.length);
+  assert.ok(review.raw.ms!.largest < 21);
+  const graded = assessAttempt(clap(capture, review.detected.map(x => x.time)));
+  assert.equal(graded.missing, 0);
+  assert.ok(graded.rhythm! > 95);
+});
