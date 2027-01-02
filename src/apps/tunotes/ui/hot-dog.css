@@ -207,7 +207,7 @@ body:has(.relay-play:not([hidden])) .app-header > .activity-share { display:none
   .relay-play .arcade-fingering-stimulus { display: block; }
 }
 @media (max-width: 600px), (max-height: 480px) {
-  #home .relay-play .answer-input .answer:is(.answer-sharp,.answer-flat) { min-width: 0; max-width: 100%; padding-inline: 2px; }
+  #home .relay-play .answer-input .answer:is(.answer-sharp,.answer-flat) { width: 100%; min-width: 0; max-width: 100%; padding-inline: 2px; }
 }
 
 /* Leave room for the shared navigation above the active relay. */
