@@ -170,9 +170,10 @@
   /* Beside the sliders it speaks for, along the top of the paper. */
   .dig-ask { position:absolute; top:0; left:46px; right:8px; display:flex; align-items:center; min-height:44px }
   /* Over the sky, beside the hole. Their paper keeps them easy to read there, and over the dirt once the ground has moved. */
-  .dig-notes { position:absolute; top:60px; left:var(--sky-left,140px); right:24px; z-index:5; min-height:46px; text-wrap:balance; pointer-events:none;
+  .dig-notes { position:absolute; top:60px; left:var(--sky-left,140px); right:60px; z-index:5; min-height:46px; text-wrap:balance; pointer-events:none;
     & p:not(:empty) { padding:6px 12px; border-radius:12px; background:color-mix(in srgb,var(--color-surface) 88%,transparent); color:var(--color-ink) }
     & .dig-problem:not(:empty) { color:var(--color-destructive) }
+    @media (width < 960px) { & .dig-hint { max-width:240px } }
     .dig-window.is-deep & .dig-hint { display:none }
     /* Once the sky has scrolled away, the plywood stays and the message moves onto it, so no note is covered. */
     .dig-window.is-deep & { top:0; left:10px; right:calc(50% + 142px); & p:not(:empty) { padding:4px 10px; font-size:13px; line-height:1.15 } } }
