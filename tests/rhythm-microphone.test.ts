@@ -24,10 +24,10 @@ test('mic uses written attacks in compound meter, skipping tied continuations an
   assert.equal(review.raw.extra, 0);
 });
 
-test('mic reports potential click interference alongside raw matches and unmatched sounds', () => {
+test('mic warns about click-like sounds only when they count as extra claps', () => {
   const music = score([{ meter: [2, 4], notes: [note('quarter'), note('quarter')] }]);
   const plan = planPassage(music.measures, 60);
-  const review = microphoneReview(plan, [{ time: .08, correlation: .9 }, { time: .5 }]);
+  const review = microphoneReview(plan, [{ time: .08, correlation: .9 }, { time: .5, correlation: .9 }, { time: 1, click: true }]);
   assert.equal(review.clickLike, 1);
   assert.equal(review.raw.matched, 1);
   assert.equal(review.raw.missed, 1);

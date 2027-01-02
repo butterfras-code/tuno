@@ -12,7 +12,7 @@ class Monitor extends AudioWorkletProcessor {
     super();
     this.detector = new Detector(sampleRate, options.processorOptions);
   }
-  private emit = (attack: unknown) => this.port.postMessage({ attack });
+  private emit = (attack: unknown, samples: Float32Array) => this.port.postMessage({ attack, samples }, [samples.buffer]);
   process(inputs: Float32Array[][]) {
     const samples = inputs[0]?.[0];
     if (!samples) return true;

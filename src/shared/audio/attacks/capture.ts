@@ -38,7 +38,7 @@ export class Capture {
 
   async open(settings: Detection & { processing: boolean }, callbacks: {
     ready?: (info: AudioInfo, inputChanged: boolean) => void;
-    meter: (m: Meter, now: number) => void; attack: (a: Observed) => void;
+    meter: (m: Meter, now: number) => void; attack: (a: Observed, samples: Float32Array) => void;
     fail: (message: string) => void;
   }, workletUrl: string) {
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext)
@@ -71,7 +71,7 @@ export class Capture {
     guard();
     node.port.onmessage = ({ data }) => {
       if (this.stopped) return;
-      if (data.attack) callbacks.attack(data.attack);
+      if (data.attack) callbacks.attack(data.attack, data.samples);
       else { guard(); callbacks.meter(data, context.currentTime); }
     };
     context.createMediaStreamSource(stream).connect(node).connect(context.destination);
@@ -82,6 +82,8 @@ export class Capture {
       callbacks.ready(diagnostics(context, track), inputChanged);
     }
   }
+
+  get rate() { return this.context!.sampleRate; }
 
   get time() { return this.context!.currentTime; }
 

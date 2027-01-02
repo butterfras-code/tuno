@@ -60,6 +60,19 @@ try {
           const source = create.call(this);
           // Listen plays stored sounds too, before any microphone is open.
           if (this.loop) source.connect(this.loop);
+          const away = this.loop && window.claps?.shift();
+          if (away !== undefined) {
+            const start = source.start;
+            source.start = time => {
+              start.call(source, time);
+              const clap = create.call(this);
+              const sound = this.createBuffer(1, this.sampleRate * .02, this.sampleRate);
+              sound.getChannelData(0).forEach((_, i, data) => { data[i] = Math.sin(i * i) * Math.exp(-250 * i / this.sampleRate); });
+              clap.buffer = sound;
+              clap.connect(this.loop);
+              clap.start(time + away);
+            };
+          }
           return source;
         };
       });
@@ -140,10 +153,12 @@ try {
       }
       await page.locator('.score-tempo input').fill('180');
       await page.getByRole('checkbox', { name: 'Metronome during exercise' }).check();
+      // The mic hears all twelve clicks. Clap the eight notes, each about 50 ms before its click is heard.
+      await page.evaluate(() => { window.claps = [, , , , -.05, -.042, -.053, -.06, -.047, -.051, -.039, -.056]; });
       await start.click();
       await toFeedback(page);
       assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
-      assert.match(await page.innerText('#feedback-panel'), /Possible metronome bleed/);
+      assert.doesNotMatch(await page.innerText('#feedback-panel'), /Possible metronome bleed/);
       assert.match(await page.innerText('.rhythm-grade'), /Rhythm accuracy/);
       assert.equal(await page.locator('.timing-timeline').count(), 2);
       for (const { id, viewport } of viewportProfiles) {
@@ -156,8 +171,13 @@ try {
       const saved = page.waitForEvent('download');
       await control('Download mic evidence').click();
       const evidence = JSON.parse(await readFile(await (await saved).path(), 'utf8'));
+      assert.equal(evidence.detected.length, 8);
+      // Clicks arrive 80 ms after each note, claps about 30 ms after.
+      assert.ok(evidence.raw.ms.max < 60);
       assert.equal(evidence.raw.matched, 8);
-      assert.equal(evidence.clickLike, 8);
+      assert.ok(evidence.candidates.filter(x => x.click).length >= 8);
+      assert.ok(!JSON.stringify(evidence).includes('samples'));
+      assert.equal(evidence.clickLike, 0);
       assert.equal(evidence.assessment.matchedNotes, 8);
       assert.equal(evidence.assessment.hold, null);
       assert.equal(evidence.playStyle, 'tap');
