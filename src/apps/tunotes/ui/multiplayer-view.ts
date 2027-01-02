@@ -20,7 +20,7 @@ import { defaultPreset, fingerprint, clefForPitch, findPresetSource, normalizePr
 import type { Preset } from '../domain/presets.ts';
 import { Challenge, describeRules } from '../engine/challenge.ts';
 import type { ChallengeRules } from '../engine/challenge.ts';
-import { MAX_PLAYERS, canPair, displayNames, schedule, standings } from '../engine/multiplayer.ts';
+import { MAX_PLAYERS, canPair, tooSmallToPair, displayNames, schedule, standings } from '../engine/multiplayer.ts';
 import type { Format, PlayerEntry } from '../engine/multiplayer.ts';
 import { PressGate } from '../engine/practice.ts';
 import type { PromptToken } from '../engine/practice.ts';
@@ -79,13 +79,19 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
   let selectedFormat: Format = 'pairs';
   format.node.className = 'practice-mode-choices';
   format.buttons.forEach(control => control.classList.add('range-content-button'));
+  const phoneSized = () => tooSmallToPair(window.innerWidth, window.innerHeight);
+  let phone = phoneSized();
   function refreshFormat() {
+    // A shared activity keeps the style its sender chose, with the notice during play.
+    const unavailable = phone && !linkedStyle;
+    if (unavailable && selectedFormat === 'pairs') selectedFormat = 'turns';
     format.update([selectedFormat]);
     format.buttons.forEach(control => {
       const mark = el('span','range-content-mark',control.getAttribute('aria-pressed') === 'true' ? '✓' : '');
       mark.setAttribute('aria-hidden','true');
       const heading = el('span','multiplayer-style-heading'); heading.append(el('span','',control.getAttribute('aria-label')!),mark);
-      const hintText = { turns: 'Take turns', pairs: 'Sit together', 'head-to-head': 'Face each other' }[control.dataset.value as Format];
+      control.disabled = unavailable && control.dataset.value === 'pairs';
+      const hintText = control.disabled ? 'Needs a larger screen' : { turns: 'Take turns', pairs: 'Sit together', 'head-to-head': 'Face each other' }[control.dataset.value as Format];
       const hint = el('span','multiplayer-style-hint',hintText);
       hint.id = `multiplayer-style-hint-${control.dataset.value}`; control.setAttribute('aria-describedby',hint.id);
       const illustration = el('img','multiplayer-style-icon');
@@ -706,6 +712,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
       control.textContent = vertical ? previous ? '↑' : '↓' : previous ? '←' : '→';
       control.setAttribute('aria-label',(control.getAttribute('aria-label') ?? '').replace(/ (up|down|left|right)$/,` ${vertical ? previous ? 'up' : 'down' : previous ? 'left' : 'right'}`));
     });
+    if (phone !== phoneSized()) { phone = !phone; if (round.hidden) refreshFormat(); }
     refreshSetupInfo();
     updateKeyHelp();
     if (!round.hidden) fitWarning.hidden = selectedFormat !== 'pairs' || pairFits();

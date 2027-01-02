@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { schedule, standings, displayNames, canPair } from '../src/apps/tunotes/engine/multiplayer.ts';
+import { schedule, standings, displayNames, canPair, tooSmallToPair } from '../src/apps/tunotes/engine/multiplayer.ts';
 import { Challenge } from '../src/apps/tunotes/engine/challenge.ts';
 import { defaultPreset } from '../src/apps/tunotes/domain/presets.ts';
 import { fingerprint } from '../src/apps/tunotes/domain/presets.ts';
@@ -85,4 +85,9 @@ test('Target ranks by recorded integer milliseconds and excludes interrupted com
   now=4124.2;sessions[2]!.answer(sessions[2]!.token,{letter:sessions[2]!.pitch.letter,accidental:sessions[2]!.pitch.accidental});
   const rows=standings(roster.map((player,i)=>({player,session:sessions[i]!})),rules);
   assert.deepEqual(rows.map(row=>row.rank),[1,1,undefined]);
+});
+
+test('Side by Side stays open on classroom laptops and tablets but not on phones', () => {
+  for (const [width, height] of [[1366, 650], [1280, 600], [768, 1024], [768, 800]] as const) assert.equal(tooSmallToPair(width, height), false, `${width}x${height}`);
+  for (const [width, height] of [[390, 844], [400, 650], [360, 640], [844, 390]] as const) assert.equal(tooSmallToPair(width, height), true, `${width}x${height}`);
 });
