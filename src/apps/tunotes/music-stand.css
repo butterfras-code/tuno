@@ -255,8 +255,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
 .staff-audio [aria-pressed=false] svg path:last-child { display: none; }
 #home.music-stand .practice-play-header { display: flex; align-items: center; gap: 5px; }
 #home.music-stand .practice-play-header h2 { min-width: 0; white-space: nowrap; }
-/* Start puts the focus on the name of the notes. Its frame stays inside, off the score below. */
-#home.is-playing.music-stand #notes-practice .practice-play .practice-play-header h2 { outline-width: 2px; outline-offset: -1px; }
+/* Start puts the focus on the name of the notes. Its frame stays inside, off the score below, in a class too. */
+#home.is-playing.music-stand .practice-play-header h2 { outline-width: 2px; outline-offset: -1px; }
 /* Beside the beats there is no room for the name of the notes. It takes a line of its own. */
 #home.is-playing.music-stand:is([data-compact],[data-short],[data-hand]) .practice-play-header:has(.practice-beats:not([hidden],:empty)) {
   flex-wrap: wrap; row-gap: 0;
