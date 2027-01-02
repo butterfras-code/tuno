@@ -33,6 +33,27 @@ The [handoff review](../scripts/pass-and-play-review.mjs) rotates a live turn ac
 
 On a phone, tap the tempo steps and Tap tempo quickly, then try the beat accents, octave buttons and piano keys. Repeated taps should stay at the same zoom level. Check that two fingers can still pinch to zoom.
 
+## Spacing roles
+
+Choose a gap by the relationship it shows. The roles in [tokens.css](../src/tokens.css) name the shared scale.
+
+| Role | Size | Use it between |
+| --- | --- | --- |
+| `--gap-label` | 4px | a label and its control |
+| `--gap-sibling` | 8px | controls in one decision |
+| `--gap-related` | 12px | the music and the controls that answer it |
+| `--gap-group` | 24px | separate decisions |
+| `--pad-card` | 16px | the edge of an activity or setup card and its contents |
+| `--pad-browse` | 24px | the edge of a card on pages for browsing |
+
+Use a plain length when a drawing, a measured fit or a touch target sets the size. Most older styles still use plain lengths, and that is fine. Change them when you work on that screen anyway. [A test](../tests/spacing-roles.test.mjs) fails when a stylesheet gains plain spacing lengths. Use a role, or run `node scripts/spacing-lengths.mjs --write` and say why in the pull request.
+
+Spend spare height on the music first, then on the answers. Space that helps neither belongs outside the activity, where the yard shows.
+
+## Short screens
+
+New height rules use `max-height` of 700, 620 or 500 pixels: a Chromebook, a short laptop window and a phone on its side. Older rules use many other heights. Move one to the nearest of these when you change it, and check both sides of the new limit.
+
 ## Target profiles
 
 - Classroom: 1920 × 1080; secondary 1280 × 720. Prioritize large notation and
