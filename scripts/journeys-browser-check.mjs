@@ -162,12 +162,12 @@ const checks = {
   }),
   'count-then-play': variant => {
     let exercise;
-    const same = async page => assert.equal(await page.locator('.passage').getAttribute('data-exercise-id'), exercise);
+    const same = async page => assert.equal(await page.locator('.passage[data-exercise-id]').getAttribute('data-exercise-id'), exercise);
     return {
       async style(page) { assert.ok(await page.getByRole('button', { name: 'Numbers and plus' }).isVisible()); },
       async level(page) { assert.match(await text(page, '.dig-sentence strong'), /\D1$/); },
       async counted(page) {
-        exercise = await page.locator('.passage').getAttribute('data-exercise-id');
+        exercise = await page.locator('.passage[data-exercise-id]').getAttribute('data-exercise-id');
         assert.ok(exercise);
         if (variant.id === 'another-rhythm') assert.equal(await page.locator('.notation [data-kind=rest][data-event]').count(), 1, 'Carl mentions one rest');
       },

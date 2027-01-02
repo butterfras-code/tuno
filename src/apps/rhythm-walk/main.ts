@@ -13,7 +13,7 @@ import { readActivityLink } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
 import { rhythmCraftAdapter } from '../rhythm-craft/sharing.ts';
 import { preparingLesson } from '../../shared/classroom/lesson-editor.ts';
-import { captureRhythm, hasPendingGeneration, hasTapInvitation, rhythmAdapter, withTapInvitation } from './sharing.ts';
+import { captureRhythm, hasPendingGeneration, rhythmAdapter } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
 import { addActivityShare } from '../../shared/ui/shell.ts';
@@ -38,13 +38,12 @@ import '../rhythm-craft/perform.css';
 import './appearance.css';
 import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
-import { correctionGuide, type CountingFeedbackContext } from './counting-feedback.ts';
-import { createInvitation, earnedInvitation } from './invitation.ts';
+import { correctionGuide, countingProblems, type CountingDimension, type CountingFeedbackContext } from './counting-feedback.ts';
 import { createPerformance } from './performance.ts';
 import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
-import { timingTimelines, renderTimingTimeline } from './timeline.ts';
-import { evaluateAttempt } from './evaluation.ts';
+import { markTake } from './take-marks.ts';
+import { spotsLeft } from './clues.ts';
 import { bindCountingAction, initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
 import { evaluateAnswer as evaluateCountingAnswer, initializeAnswer } from '../../music/counting/answer.ts';
 import { createPreferenceSession } from './counting-session.ts';
@@ -55,6 +54,10 @@ import { renderPassageTies } from './shared/notation.ts';
 import { chosenMeter, levelLabel, shortLevelLabel } from './shared/teaching-presets.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
 import { openTheDig } from './dig/entry.ts';
+import { createEnding } from './dig/ending.ts';
+import { isBlank } from './clues.ts';
+import { keepBeside } from './beside.ts';
+import './beside.css';
 import { keepCountingDockClear } from './counting-dock.ts';
 
 import { classroomEntry, openClassroom, preparing, pendingKey } from './classroom.ts';
@@ -211,35 +214,14 @@ countsButton.setAttribute('aria-controls', countPalette.id);
 const paletteEmpty = el('p', 'palette-empty', 'Select a count box above to enter counts or toggle Rest and Connect for its group.'); countPalette.append(paletteEmpty);
 const performanceSetup = el('div', 'performance-setup');
 
-// Class Mode, lessons and shared activities already chose how to respond.
-// A teacher can let a Counts link offer the tap, and only the tap.
+// Class Mode and lessons already chose how to respond.
 const solo = !room && !preparing && !preparingLesson;
-const linkInvitesTap = solo && linked.kind === 'loaded' && linked.value.preferences.mode === 'write' && hasTapInvitation(location.href);
-const invitation = createInvitation({
-  offers: solo && linked.kind === 'none' ? ['tap', 'hold'] : linkInvitesTap ? ['tap'] : [],
-  playStyle: () => preferences.playStyle,
-  accept: kind => {
-    performance.ready(kind === 'hold' ? 'hold' : undefined);
-    selectResponsePanel('perform');
-    performance.pad.focus();
-  },
-  // The feedback panel keeps the fresh Enter shortcut for the next exercise.
-  declined: () => feedbackSnapshot.focus({ preventScroll: true }),
-});
 const countingFeedback = (): CountingFeedbackContext => ({
   plan: activity.countingPlan, answer: activity.countingAnswer, checked: activity.checkedCountingAnswer,
   result: activity.countingResult, mode: preferences.mode,
   navigate: focusProblem, check: evaluateAnswer, next: () => newExercise(), nextIssue: generationIssue(generation),
   showPerformance: () => selectResponsePanel('perform'),
-  invitation: (state, interrupted, counting) => invitation.sync(earnedInvitation(state, interrupted, counting), activity.exercise.score),
-  retryPerformance: () => {
-    selectResponsePanel('perform');
-    void performance.start();
-  },
-  checkTiming: () => {
-    selectResponsePanel('perform');
-    performance.checkTiming();
-  },
+  retryPerformance: () => retryPerformance(), checkTiming: () => checkTiming(),
 });
 const performance = createPerformance({
   microphone: !room && !preparing,
@@ -265,11 +247,28 @@ const performance = createPerformance({
   decorate: decoratePerformance,
   next: () => newExercise(),
   nextIssue: () => generationIssue(generation),
-  completed: () => showFeedback(),
+  completed: () => { showFeedback(); backToTheDig(); },
 });
+/** Every finished take shows its result in the dig, over the same feedback. */
+function backToTheDig() {
+  const take = performance.taken(), { countingPlan: plan, countingAnswer: answer, countingResult: result } = activity;
+  if (!take || !ending) return;
+  void ending.played(take, { plan, answer }, Boolean(result) && activity.checkedCountingAnswer === answer && !spotsLeft(plan, result!).length);
+}
+const retryPerformance = () => { selectResponsePanel('perform'); void performance.start(); };
+const checkTiming = () => { selectResponsePanel('perform'); performance.checkTiming(); };
 function focusCounts() {
   const first = initialCountPosition(activity.countingPlan, activity.countingAnswer);
   if (first) editors[first.measure]?.focusPosition(first.id);
+}
+/** After a change, stay until this count has nothing left to fix. Then go to the next one that does. */
+function nextCorrection(id: CountId): CountId | 'stay' | 'check' | null {
+  const problems = countingProblems(activity.countingPlan, activity.countingResult, activity.checkedCountingAnswer, activity.countingAnswer);
+  const left = (at: CountId) => problems.some(p => p.state !== 'edited' && p.item.countIds.includes(at));
+  if (!problems.some(p => p.item.countIds.includes(id))) return null;
+  if (left(id)) return 'stay';
+  const { counts } = activity.countingPlan, at = counts.findIndex(c => c.id === id);
+  return [...counts.slice(at + 1), ...counts.slice(0, at)].find(c => left(c.id))?.id ?? 'check';
 }
 function focusProblem(id: CountId) {
   const details = feedbackSnapshot.querySelector<HTMLDetailsElement>('.treat-details');
@@ -280,12 +279,29 @@ function focusProblem(id: CountId) {
   const bounds = passage.getBoundingClientRect();
   if (bounds.top < 0 || bounds.bottom > innerHeight) passage.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
+function started() { if (startHere) { startHere = false; summary.textContent = ''; summary.classList.remove('sr-only'); } }
+/** Nothing was written, so there is nothing to score. Point to where the music starts. */
+let startHere = false;
+const startMessage = 'Write a count under each note first. Start with this one.';
 function evaluateAnswer() {
+  startHere = isBlank(activity.countingAnswer) && activity.countingPlan.counts.length > 0;
+  if (startHere) {
+    selectResponsePanel('counts');
+    const first = activity.countingPlan.counts[0]!;
+    editors[first.measure]!.focusPosition(first.id);
+    refreshCounting();
+    // Shown beside the count, and read aloud from here.
+    summary.classList.add('sr-only'); summary.textContent = startMessage;
+    return;
+  }
+  summary.textContent = '';
+  summary.classList.remove('sr-only');
   practiceView.dataset.phase = 'review';
   activity.countingResult = evaluateCountingAnswer(activity.countingPlan, activity.countingAnswer);
   activity.checkedCountingAnswer = activity.countingAnswer;
   refreshCounting();
-  showFeedback();
+  if (ending) void ending.open({ plan: activity.countingPlan, answer: activity.countingAnswer, result: activity.countingResult });
+  else showFeedback();
 }
 function refreshCounting() {
   editors.forEach(editor => editor.refresh());
@@ -345,10 +361,15 @@ performanceToggles.append(performance.metronomeField, showCountsField);
 performanceSetup.append(performancePrimary, performanceToggles);
 performance.section.prepend(performanceSetup);
 performance.section.id = 'performance-panel'; performButton.setAttribute('aria-controls', performance.section.id);
-interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot, invitation.live); interaction.append(panelSelector, interactionBody);
+interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot); interaction.append(panelSelector, interactionBody);
 const playArea = el('div', 'practice-workspace');
 playArea.append(passage, interaction);
 keepCountingDockClear(playArea, passage, interaction);
+const correcting = () => Boolean(activity.countingResult) && countingProblems(activity.countingPlan, activity.countingResult, activity.checkedCountingAnswer, activity.countingAnswer).length > 0;
+const beside = room || preparing || preparingLesson ? null : keepBeside(playArea, interactionBody, {
+  allowed: () => responsePanel === 'counts' && !feedbackOpen && !performing && correcting(),
+  closed: () => editors.forEach(editor => editor.suspend()),
+});
 practiceView.append(playArea, writeResponse);
 const settings = createSettingsPage({
   initialGeneration: generation, levelMeters: true,
@@ -397,14 +418,7 @@ if (testing.enabled) {
   chooser!.customDialog.append(fixtures);
 }
 practiceView.append(exerciseSummary, notices);
-const sharing = shareControl(rhythmAdapter,() => capture(),() => dig?.isOpen() ? 'This link opens a new rhythm made from these choices, with blank responses.' : 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''),
-solo ? { choice: {
-  label: `Let ${brandNames.character} invite them to tap it`,
-  detail: 'After they get every count right.',
-  checked: linkInvitesTap,
-  offered: value => value.preferences.mode === 'write',
-  apply: withTapInvitation,
-} } : {});
+const sharing = shareControl(rhythmAdapter,() => capture(),() => dig?.isOpen() ? 'This link opens a new rhythm made from these choices, with blank responses.' : 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''));
 
 const settingsSharing = shareControl({
   app: 'rhythm', version: 1, path: () => '/rhythm/',
@@ -444,6 +458,22 @@ const dig = dug ? openTheDig({
     if (choice.mode === 'tap') performance.pad.focus({ preventScroll: true });
   },
 }) : null;
+// A teacher's own preview keeps the plain feedback. In Class Mode the teacher chooses what comes next.
+const ending = preparing || preparingLesson || room?.role === 'teacher' ? null : createEnding({
+  ways: solo ? ['tap', 'clap'] : [], deeper: solo, hold: solo && linked.kind === 'none', hear: !room, late: performance.oftenUnaligned,
+  current: () => ({ generation: activity.exerciseGeneration, counting: activity.countingPlan.preferences, generated: fixtureId === 'generated' }),
+  edit: focusProblem,
+  next: () => newExercise(),
+  start: chosen => { generation = chosen; settings.adoptGeneration(chosen); newExercise(); },
+  perform: way => {
+    if (way === 'clap') performance.readyToClap(); else performance.ready(way === 'hold' ? 'hold' : undefined);
+    selectResponsePanel('perform');
+    performance.pad.focus();
+  },
+  retry: retryPerformance, timing: checkTiming,
+  issue: () => generationIssue(generation),
+});
+if (ending) main.append(ending.dialog);
 function capture() { return dig?.isOpen() ? dig.capture() : captureRhythm(activity); }
 if (!room) {
   main.classList.add('standalone-practice');
@@ -458,6 +488,7 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
   if (!keepPerformance) performance.cancel('Exercise changed');
   if (replace) { activity.preferences.preset = fixtureId; activity.replace(score); }
   feedbackOpen = false;
+  ending?.forget(); started();
   if (!keepPerformance) performance.reset();
   persist(); next.disabled = Boolean(generationIssue(generation));
   passage.dataset.exerciseId = activity.exercise.id;
@@ -478,9 +509,9 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
         selectResponsePanel('counts');
       },
       hidden: () => responsePanel === 'perform' || performing || feedbackOpen,
-      reveal: target => workspace.reveal(target),
-      change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; refreshCounting(); },
-      check: evaluateAnswer, action: check,
+      reveal: target => { workspace.reveal(target); beside?.to(target); },
+      change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; started(); refreshCounting(); },
+      check: evaluateAnswer, action: check, invite: id => startHere && id === activity.countingPlan.counts[0]!.id ? startMessage : null, ...ending ? { clue: (id: CountId, left: readonly CountingDimension[]) => ending!.clue(id, left), correct: nextCorrection } : {},
       navigate: (id, delta) => {
         const counts = activity.countingPlan.counts, target = counts[counts.findIndex(c => c.id === id) + delta];
         if (target) editors[target.measure]!.focusPosition(target.id);
@@ -558,7 +589,6 @@ function showFeedback() {
   feedbackOpen = true;
   updateResponseView();
   feedbackSnapshot.focus({ preventScroll: true });
-  invitation.announce();
 }
 function selectResponsePanel(panel: 'counts' | 'perform') {
   feedbackOpen = false;
@@ -602,32 +632,14 @@ function updateResponseView() {
   passageStrip.querySelectorAll<HTMLElement>('.answer-area').forEach(area => { area.hidden = hideCounts; area.inert = performing || !writing; });
   editors.forEach(editor => editor.refresh());
   decoratePerformance(responsePanel === 'perform' && !performing ? performance.record() : null);
-  tieNotation?.refresh();
+  tieNotation?.refresh(); beside?.sync();
 }
 function decoratePerformance(record: AttemptRecord | null) {
   if (responsePanel === 'perform') practiceView.dataset.phase = performing ? 'input' : record?.status === 'completed' ? 'review' : 'setup';
   if (responsePanel !== 'perform') record = null;
   passage.querySelectorAll('.timing-timeline').forEach(node => node.remove());
-  if (record && record.status === 'completed') {
-    timingTimelines(record).forEach((data, index) => editors[index]?.card.querySelector('.measure')!.append(renderTimingTimeline(data, Boolean(record.timingOffset), index === 0)));
-  }
   passageStrip.querySelectorAll<SVGElement>('g[data-event]').forEach(glyph => { glyph.removeAttribute('data-feedback'); glyph.removeAttribute('aria-describedby'); glyph.querySelector('title')!.textContent = `${glyph.dataset.kind} ${Number(glyph.dataset.event) + 1}`; });
-  if (!record || record.status !== 'completed') return;
-  const evaluation = evaluateAttempt(record);
-  function annotate(measure: number, event: number, feedback: string, text: string, description: string) {
-    const glyph = editors[measure]?.card.querySelector<SVGElement>(`g[data-event="${event}"]`);
-    if (glyph) { glyph.dataset.feedback = feedback; glyph.setAttribute('aria-describedby', description); glyph.querySelector('title')!.textContent = text; }
-  }
-  record.plan.notes.forEach((note, index) => {
-    const match = evaluation.matches.find(m => m.expected === index);
-    const accepted = match?.attackAccepted && ['accepted', 'not-graded', 'unavailable'].includes(match.durationFeedback);
-    note.sources.forEach(source => annotate(source.measure, source.event, match?.durationFeedback === 'unavailable' ? 'unavailable' : match ? accepted ? 'matched' : 'overlap' : evaluation.missing.includes(index) ? 'missing' : 'unavailable', match ? `Target-relative attack ${Math.round(match.onsetOffset * 1000)} ms${match.durationFeedback === 'not-graded' ? '; release not graded' : `; duration ${match.durationFeedback}; release ${match.releaseOffset === null ? 'not observed' : Math.round(match.releaseOffset * 1000) + ' ms'}`}` : evaluation.evidenceAvailable ? 'Missing attack' : 'Insufficient evidence for musical assessment', `feedback-note-${index}`));
-  });
-  record.plan.rests.forEach((rest, index) => {
-    const violations = evaluation.restViolations.filter(o => o.rest === index);
-    const early = evaluation.restAttacks.some(o => o.rest === index);
-    annotate(rest.source.measure, rest.source.event, !evaluation.evidenceAvailable ? 'unavailable' : violations.length ? 'overlap' : 'silent', !evaluation.evidenceAvailable ? 'Insufficient evidence for musical rest assessment; raw intersections retained' : violations.length ? 'Leave more silence in this rest' : record.playStyle === 'tap' ? early ? 'Raw target-relative rest intersection retained; musical timing accepted' : 'No attacks during rest' : 'Silent or within attack/release tolerance', `feedback-rest-${index}`);
-  });
+  if (record) markTake(record, editors.map(editor => editor.card));
 }
 loadExercise(activity.exercise.score, false, false);
 dig?.land();

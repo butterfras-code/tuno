@@ -44,6 +44,11 @@ try {
   await teacher.locator('.teacher-primary:visible .control--primary').click(); await confirm.locator('[data-confirm]').click();
   await student.waitForFunction(() => window.view?.classMode?.mode === 'rhythm-practice'); await button(student, 'Next Exercise').waitFor();
   for (let n = 0; n < 6; n++) { await button(student, 'Next Exercise').click(); assert.match(await student.locator('.exercise-summary').textContent(), /UIL III · 3\/4 .*· 3\/4\.$/); }
+  // After a try that needs work, a class offers only Try Again. The teacher decides what is played.
+  await button(student, 'Perform').click(); await button(student, 'Performance pad').focus(); await student.keyboard.press('Space');
+  await student.waitForFunction(() => document.querySelector('.performance-surface .status').textContent === 'Performing'); await student.waitForTimeout(300); await student.keyboard.press('Space');
+  await student.locator('.dig-ending[open][data-state=retry]').waitFor({ timeout: 40_000 });
+  assert.equal(await student.locator('.ending-go').textContent(), 'Try Again'); assert.equal(await student.locator('.dig-ending [data-way=hear]').count(), 0);
   assert.deepEqual([...teacher.errors, ...student.errors], []);
-  console.log('Class rounds and independent practice stay in UIL III · 3/4.');
+  console.log('Class rounds and independent practice stay in UIL III · 3/4, and a missed try offers no Hear It.');
 } finally { await browser.close(); }

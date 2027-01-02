@@ -52,9 +52,10 @@ const RHYTHM_CRAFT_CHECKS = [
 const COUNTING_CHECKS = ['counting-plan-browser-check.mjs', 'counting-corrections-browser-check.mjs'];
 const RHYTHM_WALK_CHECKS = [
   ...COUNTING_CHECKS,
-  'rhythm-invitation-browser-check.mjs',
+  'rhythm-next-way-browser-check.mjs',
   'rhythm-delay-browser-check.mjs',
   'rhythm-dig-browser-check.mjs',
+  'rhythm-knocks-browser-check.mjs',
   'performance-follow-browser-check.mjs',
   'drummer-browser-check.mjs',
   'rhythm-patterns-browser-check.mjs',

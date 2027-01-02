@@ -51,7 +51,7 @@ window.__assessmentCheck = (async () => {
     button('Reset timing').click();
     document.querySelector('.calibration input[type=checkbox]').checked=false;
     const slot=document.querySelector('.count-slot');slot.focus();slot.dispatchEvent(new KeyboardEvent('keydown',{key:'1',bubbles:true}));
-    if (scenario === 'accepted') button('Check').click();
+    if (scenario === 'accepted') { button('Check').click(); document.querySelector('.dig-ending').close(); await wait(()=>!document.querySelector('.ending-stage')); }
     const countingScore = document.querySelector('.counting-totals')?.textContent;
     const exercise=id(),answer=written();
     const start=await begin();
@@ -63,7 +63,7 @@ window.__assessmentCheck = (async () => {
       return {scenario,passed:['count-in cancellation, audio cleanup, ungraded evidence, retry, written response retained']};
     }
     if (scenario === 'no-input' || scenario === 'rest-silence') {
-      await wait(() => surface.hidden);
+      await wait(() => surface.hidden && document.querySelector('.dig-ending').open); document.querySelector('.dig-ending').close(); await wait(() => !document.querySelector('.ending-stage'));
       const bag = document.querySelector('.feedback-snapshot');
       assert(!bag.querySelector('.bone-slots'), 'silence never fabricates bone ratings');
       assert(bag.textContent.includes(scenario === 'rest-silence' ? 'You left the rests silent.' : 'No taps recorded.'), 'truthful silence/no-input feedback');
@@ -89,7 +89,8 @@ window.__assessmentCheck = (async () => {
     // Its late release goes to the
     // hidden pad or focused noninteractive heading, never to a result button.
     await wait(()=>surface.hidden);await sleep(40);
-    assert(document.activeElement.id==='feedback-panel' && button('Feedback').getAttribute('aria-pressed')==='true','completion displays and focuses Feedback');
+    const ending=document.querySelector('.dig-ending');assert(ending.open,'completion shows the result in the dig');await wait(()=>ending.querySelector('.ending-said').textContent);ending.close();await wait(()=>!document.querySelector('.ending-stage'));
+    assert(document.activeElement.id==='feedback-panel' && button('Feedback').getAttribute('aria-pressed')==='true','Feedback waits behind it with focus');
     const panel=document.querySelector('.performance-results'),text=panel.textContent;
     stamp('up',count*spacing*scale,start);pad.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:0}));
     document.activeElement.dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true}));
@@ -120,8 +121,7 @@ window.__assessmentCheck = (async () => {
     if(scenario==='slower') assert(Math.abs(record.assessment.tempo.bpm-180/1.1)<2 && record.assessment.extra===0,'drift beyond old window retains slow tempo association');
     if(scenario==='compound') assert(record.plan.pulseSeconds===1/3 && record.assessment.tempo===null,'short compound fixture has explicit tempo evidence limit');
     const bag = document.querySelector('.feedback-snapshot');
-    // The invitation follows the current How to play choice; the rating must not.
-    const rating = () => { const copy = bag.cloneNode(true); copy.querySelector('.play-invitation')?.remove(); return copy.textContent; };
+    const rating = () => bag.textContent;
     const bagText = rating();
     assert(bag.querySelectorAll('.bone-slots').length >= 1, 'Treat Bag has rated categories');
     assert([...bag.querySelectorAll('.bone-slots')].every(slots => slots.children.length === 5 && slots.getAttribute('aria-hidden') === 'true'), 'five decorative slots per rating');

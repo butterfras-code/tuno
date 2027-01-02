@@ -353,6 +353,12 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     showPad();
     renderFeedback();
   }
+  /** The same fresh pad, listening for claps. Nothing starts until the student asks. */
+  function readyToClap() {
+    treatBag.begin();
+    selectMic(true);
+    showPad();
+  }
   function showPad() {
     result = null; results?.panel.remove(); results = null;
     actions.append(sensitivityLabel);
@@ -372,10 +378,15 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     cancel,
     start: take.start,
     ready,
+    readyToClap,
     checkTiming,
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),
     successful: () => !!treatBag.completed && result === treatBag.completed.record && successfulTake(result, treatBag.completed.assessment),
+    /** The latest finished take, with what it earned. */
+    taken: () => treatBag.completed,
+    /** Two or more takes this visit could not be lined up with the sound. */
+    oftenUnaligned: () => unalignedTakes >= 2,
     refreshFeedback: () => renderFeedback(result?.status === 'interrupted'),
     reset,
   };

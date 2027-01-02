@@ -7,10 +7,7 @@ import { requireSendable } from './sending.ts';
 import type { ActivityAdapter, ActivityLink } from './activity-link.ts';
 import './sharing.css';
 
-/** An optional extra for the link, such as a parameter older copies ignore. */
-export interface ShareChoice<T> { label: string; detail: string; checked: boolean; offered: (value: T) => boolean; apply: (url: string) => string }
-
-export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, notice: () => string = () => '', options: { kind?: 'activity' | 'settings'; url?: (value: T) => string | Promise<string>; choice?: ShareChoice<T> } = {}) {
+export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, notice: () => string = () => '', options: { kind?: 'activity' | 'settings'; url?: (value: T) => string | Promise<string> } = {}) {
   const noun = options.kind ?? 'activity';
   const title = `Share ${noun}`;
   const linkLabel = noun === 'settings' ? 'Settings link' : 'Activity link';
@@ -54,22 +51,10 @@ export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, n
   const download = el('a','control activity-share-download','Download QR code'); download.hidden = true;
   download.download = `${adapter.app}-${noun}-qr.png`;
   qrSection.append(el('h3','','Scan to open'),qr,qrStatus,download);
-  const choice = options.choice;
-  const choiceRow = el('label','activity-share-choice'); choiceRow.hidden = true;
-  const choiceInput = el('input'); choiceInput.type = 'checkbox';
-  if (choice) {
-    const detail = el('small','',choice.detail); detail.id = 'activity-share-choice-detail';
-    const label = el('span','',choice.label); label.id = 'activity-share-choice-label';
-    choiceInput.checked = choice.checked;
-    choiceInput.setAttribute('aria-labelledby',label.id); choiceInput.setAttribute('aria-describedby',detail.id);
-    const text = el('span'); text.append(label,detail); choiceRow.append(choiceInput,text);
-  }
-  linkSection.append(el('h3','','Send a link'),instructions,...choice ? [choiceRow] : [],actions,details,status);
+  linkSection.append(el('h3','','Send a link'),instructions,actions,details,status);
   body.append(linkSection,qrSection); dialog.append(header,summary,body,hint);
   let generation = 0;
-  let plainUrl = '';
-  async function showLink(current: number) {
-    const url = choice && !choiceRow.hidden && choiceInput.checked ? choice.apply(plainUrl) : plainUrl;
+  async function showLink(current: number, url: string) {
     link.value = url;
     try {
       const png = await QRCode.toDataURL(url,{errorCorrectionLevel:'M',margin:4,scale:8});
@@ -81,11 +66,6 @@ export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, n
       qrStatus.textContent = `A QR code could not be created for ${noun === 'settings' ? 'these settings' : 'this activity'}. Use Copy link instead.`;
     }
   }
-  choiceInput.addEventListener('change',() => {
-    // A link copied a moment ago no longer matches.
-    status.textContent = 'Link and QR code updated.';
-    void showLink(++generation);
-  });
   dialog.addEventListener('close',() => { if (!dialog.open) generation++; });
   button.addEventListener('click',async () => {
     // Capture synchronously; compression must not capture subsequent edits.
@@ -96,12 +76,11 @@ export function shareControl<T>(adapter: ActivityAdapter<T>, capture: () => T, n
     try {
       const value = adapter.validate(structuredClone(capture())); requireSendable(value); summary.textContent = adapter.describe(value); hint.textContent = [notice(),!community && location.hostname !== 'tuno.cc' ? 'This link uses the current preview or local host. Create classroom links on tuno.cc.' : ''].filter(Boolean).join(' ');
       hint.hidden = !hint.textContent;
-      choiceRow.hidden = !choice?.offered(value);
       dialog.showModal();
       const url = (options.url ? await options.url(value) : await activityUrl(location.href,adapter,value));
       if (current !== generation) return;
-      plainUrl = url; copy.disabled = false; system.disabled = false; body.hidden = false;
-      await showLink(current);
+      copy.disabled = false; system.disabled = false; body.hidden = false;
+      await showLink(current, url);
     } catch (error) {
       if (current !== generation) return;
       if (!dialog.open) dialog.showModal();

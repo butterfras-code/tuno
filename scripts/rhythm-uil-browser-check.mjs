@@ -1,3 +1,4 @@
+import { toFeedback } from './dig-ending.mjs';
 import { captureFailure, reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -36,7 +37,7 @@ try {
   assert.equal(await page.locator('.count-slot').count(),tokens.length);
   for(let i=0;i<tokens.length;i++){await page.locator('.count-slot').nth(i).focus();await page.keyboard.type(tokens[i]);}
   assert.deepEqual(await page.locator('.count-slot').allTextContents(),tokens);
-  await page.getByRole('button',{name:'Check',exact:true}).click();
+  await page.getByRole('button',{name:'Check',exact:true}).click(); await toFeedback(page);
   assert.equal(await page.locator('.count-slot[data-tokens]').count(),0);
  }
  await reviewScreenshot(page, {path:`${output}/${width}.png`,fullPage:true});

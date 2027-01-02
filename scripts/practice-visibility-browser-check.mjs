@@ -1,3 +1,4 @@
+import { toFeedback } from './dig-ending.mjs';
 import { pastDig } from './rhythm-browser-controls.mjs';
 import { captureFailure, reviewScreenshot } from './verification-screenshots.mjs';
 // Measure the prompt and response as a pair before any locator can scroll them.
@@ -54,7 +55,8 @@ try {
     await page.getByRole('button',{name:'Stop',exact:true}).click();
     await page.evaluate(()=>scrollTo(0,0));
     await tab('Counts');
-    await tab('Check');
+    await page.locator('.count-slot').first().focus(); await page.keyboard.press('4');
+    await tab('Check'); await toFeedback(page);
     await inspect('feedback',{score:'.passage-scroll',feedback:'.counting-totals',action:'.feedback-action'});
     await page.locator('.feedback-action').evaluate(button=>button.click());
     await inspect('correcting',{score:'.passage-scroll',tokens:'.plan-token-palette button',recheck:'.write-actions > button'});

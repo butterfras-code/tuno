@@ -1,3 +1,4 @@
+import { toFeedback } from './dig-ending.mjs';
 import { captureFailure, reviewScreenshot, savesPictures } from './verification-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -109,7 +110,7 @@ try {
     await counts.nth(0).focus(); await page.keyboard.press('1');
     await counts.nth(1).focus(); await page.keyboard.press('2');
     await page.keyboard.press('c');
-    await page.getByRole('button', { name: 'Check', exact: true }).click();
+    await page.getByRole('button', { name: 'Check', exact: true }).click(); await toFeedback(page);
     const grading = await page.locator('.counting-totals').textContent();
     await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     const saved = page.locator('[data-save-counting]');
