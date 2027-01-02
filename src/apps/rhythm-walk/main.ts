@@ -282,18 +282,23 @@ function focusProblem(id: CountId) {
   const bounds = passage.getBoundingClientRect();
   if (bounds.top < 0 || bounds.bottom > innerHeight) passage.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
+function started() { if (startHere) { startHere = false; summary.textContent = ''; summary.classList.remove('sr-only'); } }
 /** Nothing was written, so there is nothing to score. Point to where the music starts. */
 let startHere = false;
+const startMessage = 'Write a count under each note first. Start with this one.';
 function evaluateAnswer() {
   startHere = isBlank(activity.countingAnswer) && activity.countingPlan.counts.length > 0;
   if (startHere) {
     selectResponsePanel('counts');
     const first = activity.countingPlan.counts[0]!;
     editors[first.measure]!.focusPosition(first.id);
-    summary.textContent = 'Write a count under each note first. Start with this one.';
+    refreshCounting();
+    // Shown beside the count, and read aloud from here.
+    summary.classList.add('sr-only'); summary.textContent = startMessage;
     return;
   }
   summary.textContent = '';
+  summary.classList.remove('sr-only');
   practiceView.dataset.phase = 'review';
   activity.countingResult = evaluateCountingAnswer(activity.countingPlan, activity.countingAnswer);
   activity.checkedCountingAnswer = activity.countingAnswer;
@@ -487,7 +492,7 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
   if (!keepPerformance) performance.cancel('Exercise changed');
   if (replace) { activity.preferences.preset = fixtureId; activity.replace(score); }
   feedbackOpen = false;
-  ending?.forget();
+  ending?.forget(); started();
   if (!keepPerformance) performance.reset();
   persist(); next.disabled = Boolean(generationIssue(generation));
   passage.dataset.exerciseId = activity.exercise.id;
@@ -509,8 +514,8 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
       },
       hidden: () => responsePanel === 'perform' || performing || feedbackOpen,
       reveal: target => workspace.reveal(target),
-      change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; refreshCounting(); },
-      check: evaluateAnswer, action: check, ...ending ? { clue: (id: CountId) => ending!.clue(id) } : {},
+      change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; started(); refreshCounting(); },
+      check: evaluateAnswer, action: check, invite: id => startHere && id === activity.countingPlan.counts[0]!.id ? startMessage : null, ...ending ? { clue: (id: CountId) => ending!.clue(id) } : {},
       navigate: (id, delta) => {
         const counts = activity.countingPlan.counts, target = counts[counts.findIndex(c => c.id === id) + delta];
         if (target) editors[target.measure]!.focusPosition(target.id);

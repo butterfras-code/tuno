@@ -46,6 +46,8 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   classroom?: boolean; action?: HTMLButtonElement;
   /** A question about what is still wrong at a count. It replaces messages that name the problem. */
   clue?: (id: CountId) => string | null;
+  /** What to do first, beside this count, after Check with nothing written. */
+  invite?: (id: CountId) => string | null;
   reveal: (target: HTMLElement) => void;
 }) {
   const plan = options.plan, prefs = plan.preferences;
@@ -232,7 +234,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
         b.title = message;
       } else b.removeAttribute('title');
     });
-    const asked = active && selected && problems.some(p => p.state !== 'edited' && p.item.countIds.includes(selected!)) ? options.clue?.(selected) : null;
+    const asked = active && selected && problems.some(p => p.state !== 'edited' && p.item.countIds.includes(selected!)) ? options.clue?.(selected) : active && selected && options.invite?.(selected);
     if (asked) { ask.textContent = asked; const at = x(counts.find(c => c.id === selected)!.localPosition); ask.style.left = `clamp(126px, ${at}%, calc(100% - 126px))`; area.append(ask); } else ask.remove();
     marks.replaceChildren();
     unitPieces(plan, measureIndex).forEach(piece => {
