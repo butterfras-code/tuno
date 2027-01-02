@@ -137,7 +137,7 @@ html[data-theme=under] .rhythm-drummer {
 }
 
 /* The community edition has no landscape canvas. Both editions share practice geometry. */
-#editor .input-workspace .interaction-selector .control { min-height:44px }
+#editor :is(.input-workspace .interaction-selector .control,.rest-style-options .pill-option) { min-height:44px }
 :where(body:has(#editor.standalone-practice)) {
   /* Keep the score's horizontal scale and 44px count slots. Recover space from
      the surrounding chrome and let longer palettes wrap in normal flow. */
