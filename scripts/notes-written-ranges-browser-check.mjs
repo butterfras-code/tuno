@@ -1,9 +1,11 @@
 import { applyDraft, answerName, notesMode, openRange, printedNote, rangeDialog, startPractice, useRange } from './notes-setup-helpers.mjs';
-/** Saved ranges in version 2, such as G♯ major: opened and practiced as written, named where they cannot be played, never sent and never rewritten.
+/** Saved ranges in version 2, such as G♯ major: opened and practiced as written, named where they cannot be played, shared without rewriting saved work.
  * WRITTEN_SCREENSHOTS=<folder> also saves the screens for review. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readActivityLink } from '../src/shared/sharing/activity-link.ts';
+import { notesAdapter } from '../src/apps/tunotes/sharing.ts';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
 import { readNotesData, waitNotesSaved } from './notes-storage-helpers.mjs';
 import { chromium, firefox } from './test-browsers.mjs';
@@ -46,7 +48,10 @@ try {
 
     await page.getByRole('button', { name: 'Share activity', exact: true }).click();
     const share = page.locator('.activity-share-dialog[open]');
-    assert.match(await share.locator('.activity-share-summary').textContent(), /can’t be shared yet/); assert.equal(await share.locator('textarea').inputValue(), '');
+    await page.waitForFunction(() => document.querySelector('.activity-share-dialog[open] textarea')?.value);
+    const link = await readActivityLink(await share.locator('textarea').inputValue(), notesAdapter);
+    assert.equal(link.kind, 'loaded');
+    assert.equal(link.value.ranges[0].pool.join(' '), study.notes);
     await share.getByRole('button', { name: 'Close', exact: true }).click();
 
     await startPractice(page); await shot('2-practice'); await round(page, study.notes.split(' '), 12);
@@ -94,7 +99,7 @@ try {
   const players = await open(options, together); await notesMode(players, 'Multi Player'); await players.locator('.multiplayer-setup').waitFor(); await untouched(players, 'multiplayer');
 
   assert.deepEqual(errors, []);
-  console.log(`${engine}: ${rows.length} version 2 ranges opened, practiced as written, named elsewhere, never sent and never rewritten, at ${primaryViewports.length} sizes`);
+  console.log(`${engine}: ${rows.length} version 2 ranges opened, practiced as written, named elsewhere, shared without rewriting saved work, at ${primaryViewports.length} sizes`);
 } catch (error) {
   await captureFailure(browser, error);
   throw error;

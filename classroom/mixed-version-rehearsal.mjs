@@ -83,7 +83,7 @@ function stoppedRelease(source) {
   const work = path.join(scratch, 'stopped'); mkdirSync(work);
   execFileSync('tar', ['x', '-C', work], { input: run('tar', ['c', ...['node_modules', 'dist', '.git', '.wrangler'].map(name => '--exclude=' + name), '.'], source) });
   for (const part of releaseParts) symlinkSync(path.join(source, part, 'node_modules'), path.join(work, part, 'node_modules'));
-  const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices)): true,$/gm, '$1: false,');
+  const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices|doubles)): true,$/gm, '$1: false,');
   assert.equal(off.match(/: false,$/gm).length, 4); writeFileSync(file, off);
   run('npm', ['run', 'build:official'], work); return work;
 }
