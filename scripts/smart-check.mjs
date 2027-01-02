@@ -55,6 +55,7 @@ const RHYTHM_WALK_CHECKS = [
   'rhythm-invitation-browser-check.mjs',
   'rhythm-delay-browser-check.mjs',
   'rhythm-dig-browser-check.mjs',
+  'rhythm-knocks-browser-check.mjs',
   'performance-follow-browser-check.mjs',
   'drummer-browser-check.mjs',
   'rhythm-patterns-browser-check.mjs',

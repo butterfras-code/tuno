@@ -99,6 +99,7 @@ export const browserChecks = [
   { file: 'rhythm-invitation-browser-check.mjs', status: 'active', parts: ['rhythm-invitation'], engines: ['chromium', 'firefox'] },
   { file: 'rhythm-delay-browser-check.mjs', status: 'active', parts: ['sound-delay'], engines: ['chromium', 'firefox'] },
   { file: 'rhythm-dig-browser-check.mjs', status: 'active', parts: ['dig'], engines: ['chromium', 'firefox'] },
+  { file: 'rhythm-knocks-browser-check.mjs', status: 'active', parts: ['dig'], engines: ['chromium', 'firefox'] },
   { file: 'performance-follow-browser-check.mjs', status: 'active', parts: ['perform'], engines: ['chromium', 'firefox'] },
   { file: 'responsive-workspace-browser-check.mjs', status: 'active', parts: ['rhythm-screen'], engines: ['chromium', 'firefox'] },
   { file: 'practice-visibility-browser-check.mjs', status: 'active', parts: ['rhythm-screen', 'rhythm-notation'], engines: ['chromium', 'firefox'] },
