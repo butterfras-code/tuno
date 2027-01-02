@@ -34,7 +34,7 @@ The running guide reads it again on every request.
   "thread": "set by new", "before": { "commit": "set by build" }, "after": { "commit": "set by build" },
   "items": [{
     "id": "TUNODEVELO-206", "group": "Quick fixes", "title": "The clock’s numbers sit over the date",
-    "url": "https://app.plane.so/…", "builtBy": "Opus",
+    "url": "https://…", "builtBy": "Opus",
     "changed": ["What is different"], "try": ["Steps, in order"], "untested": ["What nobody has checked"],
     "path": "/board/", "size": "chromebook",
     "seed": { "localStorage": { "key": "value" }, "boards": [{ "name": "Period 1", "board": {} }] },
@@ -45,7 +45,7 @@ The running guide reads it again on every request.
 }
 ```
 
-- Only `id`, `title` and the round are required. Any stable `id` works when there is no Plane item.
+- Only `id`, `title` and the round are required. Any stable `id` works when there is no task.
 - `size` is `classroom`, `chromebook`, `tablet`, `phone`, `phone-landscape` or `fold8-cover`.
 - `seed` resets the sample each time a side opens. `board` is a valid board from [the board model](../../src/board/model.ts), and it must be valid in the before version too. Leave `seed` out for pages that need none.
 - `shots` are files in `shots/`: png, jpg, webp, webm or mp4. Add `"live": false` to show only those, such as when the page does not exist in the before version.

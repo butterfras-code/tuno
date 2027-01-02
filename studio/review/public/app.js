@@ -136,7 +136,7 @@ $('send').onclick = async () => {
   try {
     await flushAll();
     const items = data.review.items, tally = (v) => items.filter((i) => (data.feedback.items[i.id]?.verdict ?? null) === v).length, sheet = $('sheet');
-    const go = el('button', { className: 'main', textContent: data.review.connected ? 'Send to the orchestrator' : 'Save feedback' }), close = el('button', { textContent: 'Keep reviewing', onclick: () => sheet.close() }), body = el('div', {}, el('p', { textContent: `${tally('accepted')} accepted, ${tally('change')} to change, ${tally('leave')} to leave out, ${tally(null)} not reviewed yet.` }), el('p', { textContent: 'Accepting updates Plane. It does not merge or publish anything.' }));
+    const go = el('button', { className: 'main', textContent: data.review.connected ? 'Send to the orchestrator' : 'Save feedback' }), close = el('button', { textContent: 'Keep reviewing', onclick: () => sheet.close() }), body = el('div', {}, el('p', { textContent: `${tally('accepted')} accepted, ${tally('change')} to change, ${tally('leave')} to leave out, ${tally(null)} not reviewed yet.` }), el('p', { textContent: 'Accepting updates the task. It does not merge or publish anything.' }));
     go.onclick = async () => {
       go.disabled = true;
       try {

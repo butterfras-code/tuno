@@ -20,14 +20,14 @@ See [hosting setup](docs/hosting.md) for deployment settings and preview behavio
 
 ## Shared backlog and agent handoffs
 
-Use the tUno Development project in Plane (`TUNODEVELO`) as the shared backlog across threads and environments. GitHub holds pull requests, implementation details and the [existing issues](https://github.com/butterfras-code/tuno/issues). Do not file new GitHub issues unless the maintainer asks. When work affects an existing GitHub issue, keep its status current too. See [the issue tracker guide](docs/agents/issue-tracker.md) for the Plane workflow.
+Use the maintainer’s private deck as the shared backlog across threads and environments. Its tUno tasks have numbers like `TUNODEVELO-12`. Plane is a read-only archive: do not change anything there. GitHub holds pull requests, implementation details and the [existing issues](https://github.com/butterfras-code/tuno/issues). Do not file new GitHub issues unless the maintainer asks. When work affects an existing GitHub issue, keep its status current too. See [the issue tracker guide](docs/agents/issue-tracker.md) for the workflow.
 
-- **Before substantial work**, read the assigned Plane item and search related items (including completed ones), GitHub issues (including closed ones) and open or merged PRs. Check current `dev` and local changes for existing fixes or work in progress. Flag overlap and stay within the requested scope.
-- **When you find follow-ups**, group them by area in short numbered batches. Give each a one-line student or teacher outcome and a suggested Plane priority. Recommend what to file or defer. Identify ideas and unverified reports separately from confirmed bugs.
+- **Before substantial work**, read the assigned task and search related items (including completed ones), GitHub issues (including closed ones) and open or merged PRs. Check current `dev` and local changes for existing fixes or work in progress. Flag overlap and stay within the requested scope.
+- **When you find follow-ups**, group them by area in short numbered batches. Give each a one-line student or teacher outcome and a suggested priority. Recommend what to file or defer. Identify ideas and unverified reports separately from confirmed bugs.
 - **Before filing**, get the maintainer’s approval for the proposed items. A direct request to file a specific item counts. Respect exclusions and deferrals. Recheck for duplicates, reuse matching items and return verified links. Approval to file only authorizes backlog work. Follow the branching and release rules above for implementation and publication.
-- **In each item**, preserve the instructional reason, scope, acceptance criteria and validation plan. Include reproduction steps for bugs or a test question for experiments. Set the relevant module, labels and priority. Omit student identifiers and private classroom data, including in screenshots.
-- **At handoff**, reference the Plane item by identifier, and related GitHub issues by number, in the PR. Report progress, blockers, checks run and outstanding musician, classroom or device testing. When authorized to update Plane, keep item status current and use `Classroom test` for pending classroom trials. Keep items open while acceptance criteria remain unmet.
-- **Without Plane access**, continue independent work and give the maintainer a concise draft or status update. Do not file on GitHub instead. Say which checks or writes remain pending. Keep durable design and architecture decisions in the relevant repo docs.
+- **In each item**, preserve the instructional reason, scope, acceptance criteria and validation plan. Include reproduction steps for bugs or a test question for experiments. Set the relevant category, labels and priority. Omit student identifiers and private classroom data, including in screenshots.
+- **At handoff**, reference the task by number, and related GitHub issues by number, in the PR. Report progress, blockers, checks run and outstanding musician, classroom or device testing. When authorized to update the deck, keep the task’s column current and use `Classroom test` for pending classroom trials. Keep items open while acceptance criteria remain unmet.
+- **Without access to the deck**, continue independent work and give the maintainer a concise draft or status update. Do not file on GitHub instead. Say which checks or writes remain pending. Keep durable design and architecture decisions in the relevant repo docs.
 
 ## Validation
 
@@ -79,11 +79,11 @@ Before changing rhythm notation, generation, counting or performance logic, read
 
 ### Issue tracker
 
-Work items live in Plane, in tUno Development (`TUNODEVELO`), under the approval rules in “Shared backlog and agent handoffs” above. See `docs/agents/issue-tracker.md`.
+Tasks live in the maintainer’s deck, with numbers like `TUNODEVELO-12`, under the approval rules in “Shared backlog and agent handoffs” above. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Four triage labels, used alongside existing Plane labels, modules and priorities; `wontfix` is the Cancelled state. See `docs/agents/triage-labels.md`.
+Four triage labels, used alongside the deck’s labels, categories and priorities; `wontfix` is the `Cancelled` label. See `docs/agents/triage-labels.md`.
 
 ### Review rounds
 
