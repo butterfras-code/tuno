@@ -302,10 +302,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     grid-template-rows: auto minmax(88px,1fr) auto auto;
     grid-template-areas: 'title counts friend' 'paper paper friend' 'paper paper actions' 'entry entry entry';
     .counts { align-self: center; text-align: start; }
-    .staff-audio .ui-control { min-height: 44px; }
-    .practice-play > .staff-panel { padding-bottom: var(--space-6); background: var(--music-paper); box-shadow: inset 0 0 0 1px var(--music-paper-edge), var(--music-paper-shadow); }
-    .practice-play > .staff-panel > .staff { border: 0; box-shadow: none; background: none; }
-    .practice-play > .feedback { grid-area: paper; align-self: end; z-index: 1; min-height: 32px; padding: 0 var(--pad-card) var(--gap-label); text-align: center; }
+    .practice-play > .staff-panel > .staff { box-sizing: border-box; padding-bottom: var(--space-6); }
+    .practice-play > .feedback { grid-area: paper; align-self: end; align-content: end; z-index: 1; padding: 0 var(--pad-card) var(--gap-label); text-align: center; }
   }
 }
 
@@ -319,8 +317,7 @@ html body #home.is-playing.music-stand:has(.suite-header) {
     .practice-companion .uno:has(.change-buddy) { max-width: 104px; }
     .practice-play-header { flex-wrap: wrap; h2 { flex: 1 1 6em; white-space: normal; } }
     .counts { letter-spacing: 0; font-size: 13px; }
-    .practice-play > .staff-panel { padding-bottom: var(--space-6); background: var(--music-paper); box-shadow: inset 0 0 0 1px var(--music-paper-edge), var(--music-paper-shadow); }
-    .practice-play > .staff-panel > .staff { border: 0; box-shadow: none; background: none; }
+    .practice-play > .staff-panel > .staff { box-sizing: border-box; padding-bottom: var(--space-6); }
     .practice-play > .feedback { grid-area: paper; align-self: end; z-index: 1; min-height: 32px; padding: 0 var(--gap-sibling) var(--gap-label); text-align: center; line-height: 1.2; }
   }
 }

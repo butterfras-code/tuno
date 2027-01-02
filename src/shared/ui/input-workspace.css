@@ -25,3 +25,7 @@ html:not([data-theme=classic]) :is(#home .notes-workspace-header .focus-navigati
   border: 0 solid transparent; border-block-width: calc((var(--vertical-tap) - var(--vertical-size-segment)) / 2); border-radius: 12px / 16px;
   background-clip: padding-box; box-shadow: none;
 }
+/* On the shortest phones the setup's rows are measured to end whole at the screen's edge. Keep them where they are. */
+@media (max-height: 340px) {
+  #home:not(.is-playing) .notes-workspace-header { margin-bottom: calc(var(--vertical-tap) - var(--vertical-size-segment) + 2 * var(--vertical-pad-segment)); }
+}

@@ -103,7 +103,9 @@ body:has(>.landscape) .rhythm-app { --honey-edge:#b57b29 }
 }
 .pad .rhythm-drummer { position:absolute; width:min(22%,124px); left:18%; top:50%; translate:-50% -50% }
 @media(max-width:540px) {
-  .pad .rhythm-drummer { left:14% }
+  /* Uno keeps the left of a narrow pad, and the words take the rest. */
+  .pad .rhythm-drummer { left:38px; width:56px }
+  #editor .performance-surface > .pad { padding-left:calc(2 * var(--space-7)) }
   .pad:has(.count-in-display:not([hidden])) .rhythm-drummer { display:none }
 }
 @media(max-height:700px) and (min-width:761px) {
