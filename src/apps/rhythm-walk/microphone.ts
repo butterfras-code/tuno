@@ -1,6 +1,7 @@
 import { Capture } from '../../shared/audio/attacks/capture.ts';
 import type { AudioInfo } from '../../shared/audio/attacks/capture.ts';
 import { createClickFilter } from '../../shared/audio/attacks/clicks.ts';
+import { listenFor, measureDelay } from '../../shared/audio/attacks/delay.ts';
 import { evaluate } from '../../shared/audio/attacks/matching.ts';
 import { similarityThreshold } from '../../shared/audio/attacks/signal.ts';
 import type { Observed } from '../../shared/audio/attacks/signal.ts';
@@ -62,6 +63,7 @@ export function createMicSession(plan: Plan, metronome: boolean, sensitivity: nu
   const clicks = plan.pulses.filter(p => p.countIn || metronome);
   // The microphone hears these from the speaker too. They must not count as claps.
   const filter = createClickFilter(clicks, intervalMs);
+  const afterClicks: Float32Array[] = [];
   let start: number | undefined;
   let heard = 0;
   let stopped = false;
@@ -76,7 +78,7 @@ export function createMicSession(plan: Plan, metronome: boolean, sensitivity: nu
     ui.finish(message, details);
   }
   function complete(audio: AudioInfo) {
-    const candidates = filter.review(), delay = filter.delay();
+    const candidates = filter.review(), delay = measureDelay(afterClicks, audio.sampleRate) ?? filter.delay();
     const heard = delay === undefined ? 0 : clicks.filter(c => candidates.some(x => x.click && Math.abs(x.time - c.time - delay) < .01)).length;
     finish(delay === undefined ? 'Mic off · Timing includes device delay.' : 'Mic off', {
       ...microphoneReview(plan, candidates, delay), candidates, clicks: { played: clicks.length, heard, delay: delay ?? null }, settings, audio, windowMs,
@@ -95,15 +97,17 @@ export function createMicSession(plan: Plan, metronome: boolean, sensitivity: nu
             ui.strike();
           }
         },
+        after: sound => afterClicks.push(sound),
         meter(meter, now) {
           if (start === undefined) {
             const origin = start = now + .6 + plan.countIn;
+            capture.listenAfter(clicks.map(p => origin + p.time), listenFor);
             capture.play(clicks.map(p => origin + p.time));
             ui.follow(() => capture.time - origin, plan.duration);
           }
           ui.tick(now - start, heard, meter.peak);
           // Drain pending correlation windows before reviewing the written passage.
-          if (meter.time - start >= endTime(plan) + (filter.delay() ?? 0) + .04) complete(capture.info());
+          if (meter.time - start >= endTime(plan) + (filter.delay() ?? .2) + .04) complete(capture.info());
         },
       }, '/rhythm/attack-worklet.js');
     } catch (error) {

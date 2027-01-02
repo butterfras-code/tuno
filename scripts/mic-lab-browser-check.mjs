@@ -59,7 +59,11 @@ try {
         proto.createBufferSource = function () {
           const source = create.call(this);
           // Listen plays stored sounds too, before any microphone is open.
-          if (this.loop) source.connect(this.loop);
+          if (this.loop) {
+            const volume = this.createGain();
+            volume.gain.value = window.clickVolume ?? 1;
+            source.connect(volume).connect(this.loop);
+          }
           const away = this.loop && window.claps?.shift();
           if (away !== undefined) {
             const start = source.start;
@@ -185,9 +189,17 @@ try {
       assert.equal(evidence.playStyle, 'tap');
       assert.equal(evidence.timingOffset, undefined);
       assert.ok(!JSON.stringify(evidence).includes('fixed-test-input'));
+      // Clicks too quiet to notice one by one still show how late this device is.
+      await page.evaluate(() => { window.clickVolume = .004; window.claps = [, , , , -.05, -.042, -.053, -.06, -.047, -.051, -.039, -.056]; });
       await control('Feedback').click();
       await control('Try again').click();
-      await page.waitForFunction(() => window.tracks.length === 2);
+      await toFeedback(page);
+      const quiet = await page.locator('.treat-assessment').first().textContent();
+      assert.match(quiet, /the clicks are very quiet, (7[6-9]|8[0-4]) ms late/);
+      await page.evaluate(() => { window.clickVolume = 1; });
+      await control('Feedback').click();
+      await control('Try again').click();
+      await page.waitForFunction(() => window.tracks.length === 3);
       await control('Stop').click();
       assert.ok(await page.evaluate(() => window.tracks.every(t => t.readyState === 'ended')));
       await page.evaluate(() => { window.deny = true; });
