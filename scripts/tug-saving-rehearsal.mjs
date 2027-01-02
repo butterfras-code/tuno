@@ -1,4 +1,4 @@
-/** Saving from Chromatic Tug as a student does it: save, play, reopen, edit, rename, delete, back up, and be told what cannot be sent.
+/** Saving from Chromatic Tug as a student does it: save, play, reopen, edit, rename, delete, back up, and share.
  * Needs a build with Chromatic Tug open: see `tugHost`. TUNO_BROWSER=firefox runs it there.
  * SAVING_SCREENSHOTS=<folder> keeps the pictures for review. */
 import assert from 'node:assert/strict';
@@ -71,8 +71,8 @@ const jobs = Object.fromEntries([
     const own = value => JSON.parse(value)[0] === id; let profile = await at.profile();
     assert.deepEqual(profile.results.filter(item => own(item.context)).map(item => [item.attempts, item.interrupted, JSON.parse(item.context)[1]]), [[12, false, 2]]); assert.equal(profile.contexts.filter(item => own(item.fingerprint)).length, 1);
     await page.getByRole('button', { name: 'Done', exact: true }).click();
-    // It cannot be sent, and says so.
-    await page.getByRole('button', { name: 'Share activity', exact: true }).click(); await page.getByText('These notes can’t be shared yet. Choose a range without double sharps or flats.').first().waitFor(); await at.shot('share-refused-doubles'); await page.keyboard.press('Escape');
+    // The saved theoretical key can be shared.
+    await page.getByRole('button', { name: 'Share activity', exact: true }).click(); await page.waitForFunction(() => document.querySelector('.activity-share-dialog[open] textarea')?.value); await at.shot('share-doubles'); await page.keyboard.press('Escape');
     // It comes back after a reload, from My Presets. An edit is another range until it is saved, and Undo returns to the saved one.
     await page.reload(); await page.locator('.chromatic-tug:not(.tug-outro)').waitFor({ state: 'attached' }); await at.change(); await at.mine(); await at.shot('my-presets');
     assert.equal(await picker.getByRole('button', { name: /^G♯ study/ }).count(), 1); assert.equal(await picker.locator('.range-picker-unread li').count(), 1); await page.keyboard.press('Escape'); await at.mine('G♯ study');

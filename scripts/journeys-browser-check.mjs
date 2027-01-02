@@ -186,10 +186,12 @@ const play = (journey, variant, profile) => ({ name: `${journey.id} (${variant.i
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Nothing scrolls sideways');
     await reviewScreenshot(page, { path: `${evidence}/${journey.id}-${variant.id}-${profile.id}.png` });
     // The same variant asks for the same things at every size, so a failure can be repeated.
+    // On a phone the dig's Start button names the level.
     // Without a touchscreen there is one more step before a hand can rest.
     // Three differ on purpose. Yard Guard runs on its own clock, so how many notes fit depends on the computer. A phone's
     // board leaves out the announcement, and Rhythm Craft pieces are tapped where they cannot be dragged.
-    const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Fit my hand').join(', ');
+    const asked = trail.filter(step => step.startsWith('press ') && step !== 'press Fit my hand')
+      .map(step => journey.id === 'count-then-play' ? step.replace(/^press Start \D+\d$/, 'press Start Practice') : step).join(', ');
     const key = journey.id + variant.id + (['yard-guard', 'rehearsal-board', 'rhythm-craft'].includes(journey.id) ? profile.id : '');
     if (presses.has(key)) assert.equal(asked, presses.get(key), 'One variant always plays the same');
     else presses.set(key, asked);

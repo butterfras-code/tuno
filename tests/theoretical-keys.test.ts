@@ -131,7 +131,7 @@ test('a theoretical range is played, and has no version 1 form, even when it has
     assert.throws(() => normalizePreset(source), /Invalid/);
     const sent = captureRange(p, false, true);
     assert.deepEqual([sent.source.collection!.version, sent.pool], [2, p.pool.map(pitchLabel)], 'a class or link would get its version 2 form, never other notes');
-    assert.throws(() => requireSendable(sent), /can’t be shared yet/);
+    assert.doesNotThrow(() => requireSendable(sent));
     assert.deepEqual(expansionPlan(p), []);
     const stored = normalizePreset(storedSource(source));
     assert.deepEqual(stored.key, conventionalKey(p.key));

@@ -7,7 +7,7 @@ So each page says what it can read. It names **formats**, not a version number.
 | Format | Data | Baseline pages without it |
 |---|---|---|
 | `range-collection-1` | Ranges with individual note choices ([format](range-collections.md)) | Ask notes the teacher removed, skip notes the teacher added, or show nothing |
-| `range-collection-2` | The same, version 2: double sharps and flats, and keys past seven signs ([format](range-collections.md#version-2)). Read, not sent yet | Refuse the range |
+| `range-collection-2` | The same, version 2: double sharps and flats, and keys past seven signs ([format](range-collections.md#version-2)). Sent in Practice and Challenge | Refuse the range |
 | `uncommon-names-1` | E♯, B♯, C♭ and F♭ to read and answer by name | Refuse a tuNotes range. In Uno Says and Yard Guard, leave the notes out without a word |
 | `team-survival-1` | Hot Dog Relay as Team Survival ([rules](../doghouse.md)) | Show a relay with no note and no buttons |
 | `chromatic-solfege-1` | Vocal drill ranges or movable Do with altered notes, including adaptive additions | Refuse the range or grade by letter alone |
@@ -32,6 +32,8 @@ The declaration is not stored in the room. It disappears with the connection. It
 
 - **The page can read all of it:** it gets the normal message.
 - **It cannot:** it gets a *held* message with `classMode.held` and no music, scores or standings. Never a shortened activity. The seat, nickname and connection stay.
+
+**A range that the page would not play holds nobody.** With **Keep each student’s range**, a Practice or Challenge page takes only the expansion and the key signature setting from the teacher’s range. This is so in every release since the baseline. A student page that cannot read the teacher’s range gets C major in its place, with those two settings, and plays the student’s own notes. Projectors show the teacher’s range and can still be held. So can games, and anyone whose page cannot read another part of the activity.
 
 | Who is held | What happens |
 |---|---|
@@ -68,15 +70,15 @@ The gate decides who can read a format. It does not decide whether tUno sends it
 
 ### Rolling back
 
-Classes send complete keys and note choices, so undo the *sending* only: set `completeKeys` or `noteChoices` to `false` in `src/shared/sharing/sending.ts` and release that. The gate, the readers and every open room go on. Teachers read that the range can’t be sent right now, and saved lessons stay on their boards. Never put a class server without this gate back while rooms from the last 8 hours can still be open: it would send the stored round to every page.
+To stop new sharing, set the relevant switch (`completeKeys`, `noteChoices` or `doubles`) to `false` in `src/shared/sharing/sending.ts` and release that. The gate, the readers and every open room go on. Teachers read that the range can’t be sent right now, and saved lessons stay on their boards. Never put a class server without this gate back while rooms from the last 8 hours can still be open: it would send the stored round to every page.
 
 ## How ranges reached classes
 
 1. **The gate was released** in `81ce5ca`, on tuno.cc since December 26, 2026. From then on every page in a class says what it reads.
 2. **Complete keys and version 1 note choices** are sent whole. `uncommon-names-1` and `range-collection-1` already had the meaning they needed. `needsUncommonNames()` now also finds these notes in Practice and Challenge with movable Do. Baseline pages refuse them there too, and until then nothing sent them. The name means what it always meant.
-3. **Double accidentals have their own name**, `range-collection-2`. A page that reads E♯ does not read F𝄪. This release reads them. A later one turns on `doubles`.
+3. **Double accidentals have their own name**, `range-collection-2`. A page that reads E♯ does not read F𝄪. Release `5fbe8726` put the reader on tuno.cc and its class server before sending was enabled for Practice and Challenge.
 
-**Mixed releases.** An older teacher page on a new class server sends what it always sent, and says what it leaves out. A new teacher page on an older class server would have been shortened there, so it refuses until the server names what it sends. A teacher who keeps **Keep each student’s range** still sends their own range with the settings. Older pages may be held for it although they would have used the student’s. They update by themselves.
+**Mixed releases.** An older teacher page on a new class server sends what it always sent, and says what it leaves out. A new teacher page on an older class server would have been shortened there, so it refuses until the server names what it sends.
 
 `tests/class-delivery.test.ts` checks every path with the real class server, and `classroom/mixed-version-rehearsal.mjs` with real builds of older releases.
 

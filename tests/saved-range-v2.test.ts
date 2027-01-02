@@ -23,6 +23,7 @@ import { captureRange, notesAdapter, rangePreset, validateRange, type NotesActiv
 import { yardAdapter } from '../src/apps/tunotes/yard-sharing.ts';
 import { canRead, requiredFormats } from '../src/shared/classroom/format-needs.ts';
 import { classFormats } from '../src/shared/classroom/formats.ts';
+import { requireClassSendable } from '../src/shared/classroom/class-sending.ts';
 import { lessonFor } from '../src/shared/classroom/lessons.ts';
 import { receiveActivity } from '../src/shared/classroom/receive.ts';
 import { validateProjectorDemo } from '../src/shared/classroom/projector-demo.ts';
@@ -184,7 +185,8 @@ function failingPut() {
   return state;
 }
 test('the last choice on this device opens in Practice, and reaches a class only when sending is on', async t => {
-  t.after(() => { sending.doubles = false; });
+  const original = sending.doubles; t.after(() => { sending.doubles = original; });
+  sending.doubles = false;
   const values = new Map<string, string>(); (globalThis as any).localStorage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
   try {
     const { store } = await connected({ ...copy(old), customPresets: rows.map(item => item.source), profiles: [], configuration: { ...old.configuration, remember: false, profileId: null, presetId: 'custom-choices' } });
@@ -221,8 +223,9 @@ const games = (source: PresetSource, notes: string[]): [string, ActivityAdapter<
     ['memory', arcadeAdapters.memory, { range: game, showKeySignature: true, micOffset: '0' }], ['hot-dog', arcadeAdapters['hot-dog'], { players: 2, seats: [{ ...game, instrument: '' }], showKeySignature: true, speed: 'Classic' }],
   ];
 };
-test('this version reads version 2 in Practice and Challenge, and sends none of it', async () => {
-  assert.equal(sending.doubles, false, 'turn it on only after a release that reads range-collection-2 is live');
+test('rollback keeps version 2 readable in Practice and Challenge and stops new sharing', async t => {
+  const original = sending.doubles; t.after(() => { sending.doubles = original; });
+  sending.doubles = false;
   for (const { source, about } of rows) for (const mode of ['practice', 'challenge'] as const) {
     const preset = openSaved(source), value = activity(preset, mode);
     assert.deepEqual(notesAdapter.validate(copy(value)), value, about); assert.deepEqual(value.ranges[0]!.pool, preset.pool.map(pitchLabel), about);
@@ -235,13 +238,20 @@ test('this version reads version 2 in Practice and Challenge, and sends none of 
     assert.throws(() => normalizePreset(source), UnknownFormat); assert.throws(() => normalizePreset(source, { legacySpellings: true }), UnknownFormat);
   }
 });
-test('with sending on, a link and a class carry every version 2 range whole', async t => {
-  t.after(() => { sending.doubles = false; }); sending.doubles = true;
+test('links and classes carry every version 2 range whole by default', async () => {
+  assert.equal(sending.doubles, true);
   const c = await classRoom(Room), teacher = await c.connect('teacher', c.token, classFormats), student = await c.connect('student', undefined, classFormats), older = await c.connect('student', undefined, classFormats.filter(name => name !== 'range-collection-2'));
   assert.ok(teacher.view.classMode.sends.includes('range-collection-2'));
   for (const { source, about } of rows) {
-    const preset = openSaved(source), value = activity(preset), url = await activityUrl('https://tuno.cc/', notesAdapter, value), back = await readActivityLink(url, notesAdapter);
-    assert.ok(back.kind === 'loaded', about); assert.deepEqual(back.value, value);
+    const preset = openSaved(source), value = activity(preset);
+    for (const mode of ['practice', 'challenge'] as const) {
+      const settings = activity(preset, mode);
+      assert.deepEqual(validateProjectorDemo(mode, settings).settings, settings);
+      assert.deepEqual(lessonFor(mode, settings, false, 'assigned').settings, settings);
+      assert.throws(() => requireClassSendable(mode, settings, ['uncommon-names-1', 'range-collection-1']), /Class Mode is updating/);
+      const url = await activityUrl('https://tuno.cc/', notesAdapter, settings), back = await readActivityLink(url, notesAdapter);
+      assert.ok(back.kind === 'loaded', about); assert.deepEqual(back.value, settings);
+    }
     await teacher.send('launch', { activity: 'practice', rangePolicy: 'assigned', collective: true, closeCurrent: true, settings: value });
     assert.deepEqual(student.view.classMode.notes, value, about); assert.deepEqual(receiveActivity(copy(student.view) as never), student.view, about);
     assert.deepEqual(older.view.classMode.held, { mode: 'practice' }, about); assert.doesNotMatch(JSON.stringify(older.view), /𝄪|𝄫|"version":2/u);
@@ -251,7 +261,7 @@ test('with sending on, a link and a class carry every version 2 range whole', as
   assert.deepEqual(teacher.errors, []);
 });
 test('games, relay turns and shared-device play refuse version 2 with a reason, with sending on or off', async t => {
-  t.after(() => { sending.doubles = false; });
+  const original = sending.doubles; t.after(() => { sending.doubles = original; });
   const { newRelay, relayCommand } = await import('../classroom/hot-dog.js' as string);
   for (const doubles of [false, true]) for (const { source, about } of rows) {
     sending.doubles = doubles;

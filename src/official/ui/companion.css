@@ -10,15 +10,30 @@ html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Percy"] + .pet-he
 html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Daisy"] + .pet-head { left: 16%; width: 78%; }
 html[data-theme="classic"] .pet-tempo > .pulse-dog[data-buddy="Ollie"] + .pet-head { left: 9%; width: 71%; }
 html[data-theme="classic"] .pet-tempo > .pulse-dog ~ .pet-body { top: 57%; height: 43%; }
-/* Their tails already reach the edge of the viewBox. The solo drawings' export
-   padding would put Steph over the dial and Carl outside a phone's card. */
-html[data-theme] #app .pet-tempo > .pulse-dog[data-buddy="Squirrels"] {
-  inset: -3% 0 auto; width: 100%; height: 100%;
+/* Let the two performers share a landscape stage. The dial keeps its own track. */
+@media (min-width: 651px) and (min-height: 501px) {
+  #app .tempo-and-uno:has(.pulse-dog[data-buddy="Squirrels"]) {
+    grid-template-columns: max-content 10.6px auto;
+    column-gap: 12px;
+  }
+  #app .pulse-friend:has(.pulse-dog[data-buddy="Squirrels"]) {
+    width: auto;
+    aspect-ratio: 864 / 662;
+  }
 }
+@media (max-width: 650px) {
+  #app .tempo-and-uno:has(.pulse-dog[data-buddy="Squirrels"]) { max-width: none; }
+}
+html[data-theme] #app .pet-tempo > .pulse-dog[data-buddy="Squirrels"],
+.tap-friend .pulse-dog[data-buddy="Squirrels"] > svg {
+  inset: 0; width: 100%; height: 100%;
+}
+/* The branch dips a little below its frame on an accent. */
+.pulse-dog[data-buddy="Squirrels"] > svg { overflow: visible; }
 html[data-theme] .pet-tempo > .pulse-dog[data-buddy="Squirrels"] + .pet-head {
-  top: 0; height: 60%; left: 8%; width: 84%;
+  top: 0; height: 58%; left: 10%; width: 80%;
 }
-html[data-theme] .pet-tempo > .pulse-dog[data-buddy="Squirrels"] ~ .pet-body { top: 60%; height: 40%; }
+html[data-theme] .pet-tempo > .pulse-dog[data-buddy="Squirrels"] ~ .pet-body { top: 58%; height: 42%; }
 /* Storybook Uno carries his head lower and a little to the left, so the boundary moves with it. */
 html:not([data-theme="classic"]) .pet-tempo > .pulse-dog[data-buddy="Uno"] + .pet-head {
   top: -3%; height: 59%; left: 14%; width: 66%;
