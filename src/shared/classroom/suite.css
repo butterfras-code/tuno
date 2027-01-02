@@ -726,6 +726,17 @@ body .student-lobby { min-height:min(70dvh, 680px) }
   html body .shell-bar .teacher-primary > button.control { max-width:100px; white-space:normal }
   .class-student-bar .student-room { max-width:40vw; font-size:12px }
 }
+/* What students and the projector show shares the controls' row. The pressed Live class or
+   Change exercise already says what this screen shows, so only a demo or a problem repeats it. */
+body.teacher-mode .suite-toolbar .teacher-context { flex:0 1 auto; align-items:center; font-size:13px; gap:0 var(--gap-related) }
+body.teacher-mode .suite-toolbar .teacher-context > :is([data-repeats-view], .teacher-browse-hint) {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+@media (min-width:1000px) { body.teacher-mode .suite-toolbar > .teacher-context { order:-1 } body.teacher-mode .suite-toolbar > :is(.shell-bar, .teacher-joined) { order:-2 } }
+@media (max-width:700px) {
+  body.teacher-mode .suite-toolbar > .teacher-context { flex:1 0 100% }
+  html body .shell-bar .teacher-primary.shell-actions > button.control { max-width:150px }
+}
 /* Room identity and the active route already occupy the shared row. */
 body:has(.class-student-bar) .suite-header > .brand,
 body.teacher-mode .suite-header > .brand {

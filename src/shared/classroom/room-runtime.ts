@@ -240,6 +240,7 @@ export function setActiveClassActivity(id: ClassActivity | null, capture?: (coll
   function update() {
     document.body.dataset.teacherDelivery = delivery;
     const workspaceState = document.querySelector('.teacher-workspace-state');
+    if (workspaceState) workspaceState.toggleAttribute('data-repeats-view', delivery !== 'demo' || !!document.querySelector('.suite-toolbar.show-live'));
     if (workspaceState) workspaceState.textContent = document.querySelector('.suite-toolbar.show-live') ? 'Your screen · Live controls' : delivery === 'demo' ? 'Your screen · Demonstration' : 'Your screen · Preparation';
     for (const choice of buttons) choice.control.setAttribute('aria-pressed', String(choice.mode === delivery));
     rangeField.hidden = !activity.personalRanges || delivery === 'demo' || delivery === 'live' && id === 'practice';
@@ -397,7 +398,7 @@ function teacherToolbar(
   function choose(show: boolean, userAction = true) {
     if (show && userAction && !showingLive) {
       try { stageTeacherNext?.(); }
-      catch (error) { workspaceState.textContent = (error as Error).message; return; }
+      catch (error) { workspaceState.removeAttribute('data-repeats-view'); workspaceState.textContent = (error as Error).message; return; }
     }
     if (document.body.dataset.teacherDelivery === 'demo' && (userAction && !show || show && !showingLive)) endTeacherDemo?.();
     const changed = showingLive !== show;
@@ -405,6 +406,7 @@ function teacherToolbar(
     if (!show) craftPlayer.stop();
     if (changed) window.dispatchEvent(new CustomEvent('class-live-change', { detail: { live: show } }));
     if (userAction) { try { sessionStorage.setItem(viewKey, show ? 'live' : 'prepare'); } catch { /* Keep the current view in memory. */ } }
+    workspaceState.toggleAttribute('data-repeats-view', show || document.body.dataset.teacherDelivery !== 'demo');
     workspaceState.textContent = show ? 'Your screen · Live controls' : document.body.dataset.teacherDelivery === 'demo' ? 'Your screen · Demonstration' : 'Your screen · Preparation';
     live.setAttribute('aria-pressed', String(show));
     prepare.setAttribute('aria-pressed', String(!show));
