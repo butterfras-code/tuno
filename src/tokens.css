@@ -55,6 +55,22 @@
   --gap-group: var(--space-5);
   --pad-card: var(--space-4);
   --pad-browse: var(--space-5);
+  /* Vertical layout. Keep the column gap and inline padding independent. */
+  --vertical-gap-label: var(--space-1);
+  --vertical-gap-text: var(--space-1);
+  --vertical-gap-sibling: var(--space-2);
+  --vertical-gap-sibling-compact: var(--space-1);
+  --vertical-gap-related: var(--space-3);
+  --vertical-gap-related-compact: var(--space-2);
+  --vertical-gap-section: var(--space-4);
+  --vertical-gap-group: var(--space-5);
+  --vertical-pad-control: var(--space-2);
+  --vertical-pad-control-compact: var(--space-1);
+  --vertical-pad-card: var(--space-4);
+  --vertical-pad-card-compact: var(--space-2);
+  --vertical-pad-browse: var(--space-5);
+  --vertical-pad-dialog: var(--space-5);
+  --vertical-pad-dialog-compact: var(--space-4);
   /* Vertical roles. A secondary control looks slim and still takes a 44px tap: the extra height is clear. */
   --vertical-tap: 44px;
   --vertical-size-segment: 36px;

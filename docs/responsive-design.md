@@ -46,6 +46,29 @@ Choose a gap by the relationship it shows. The roles in [tokens.css](../src/toke
 | `--pad-card` | 16px | the edge of an activity or setup card and its contents |
 | `--pad-browse` | 24px | the edge of a card on pages for browsing |
 
+### Vertical spacing
+
+Use the vertical roles for rows and for space above and below content. They draw directly from the scale so a vertical adjustment leaves horizontal layout alone. Keep the existing roles above for unchanged layouts and horizontal uses.
+
+| Role | Default | What it separates |
+| --- | --- | --- |
+| `--vertical-gap-label` | 4px | A label and its field |
+| `--vertical-gap-text` | 4px | A heading and its description, or a caption and its detail |
+| `--vertical-gap-sibling` | 8px | Options in one choice, or actions in one set |
+| `--vertical-gap-related` | 12px | A prompt and its response, such as music and the controls that answer it |
+| `--vertical-gap-section` | 16px | Sections of one task, such as a preview and its settings |
+| `--vertical-gap-group` | 24px | Separate decisions |
+| `--vertical-pad-control` | 8px | A button or field edge and its contents |
+| `--vertical-pad-card` | 16px | An activity or setup card edge and its contents |
+| `--vertical-pad-browse` | 24px | A browsing card edge and its contents |
+| `--vertical-pad-dialog` | 24px | A dialog edge and its contents |
+
+When space is tight, keep the same relationship. Use `--vertical-gap-sibling-compact` (4px) or `--vertical-gap-related-compact` (8px) to keep a set of controls or the music and its answers together. For compact surfaces use `--vertical-pad-control-compact` (4px), `--vertical-pad-card-compact` (8px) or `--vertical-pad-dialog-compact` (16px). Preserve the tap area.
+
+For a wrapping set of actions, `gap: var(--vertical-gap-sibling) 12px` changes only the row spacing when the old gap was 12px. A single horizontal row that never wraps needs no vertical gap. For a card, `padding-block` and `padding-inline` let the two axes vary independently. Check later shorthand overrides and preserve safe area insets. Keep measured distances shared with layout code local and document what depends on them.
+
+### Control height
+
 Height has its own roles, because it runs out first:
 
 | Role | Size | Use it for |
