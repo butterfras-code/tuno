@@ -928,7 +928,8 @@ g[data-counting-feedback="edited"] { outline-style: dotted; }
 .class-room[data-role='projector'] h2 { font-size: clamp(2rem,4vw,4rem); }
 .class-room[data-role='projector'] .activity-surface > p { font-size: clamp(1rem,1.8vw,2rem); }
 
-main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
+/* As wide as the class controls above it. */
+main.class-room[data-role='teacher'] { max-width: none; margin-inline: var(--gap-sibling); }
 .teacher-header, .teacher-header-tools, .teacher-toolbar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem;
 }
@@ -962,8 +963,8 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 .class-room[data-role='teacher'] .passage { max-inline-size: var(--teacher-score-width); margin-inline: auto; }
 
 .teacher-controls { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); grid-template-areas: 'responses projector' 'next next'; gap: .8rem; align-items: start; }
-.teacher-control-group { min-width: 0; padding: .8rem; border: 1px solid var(--color-line); border-radius: var(--radius-control); }
-.class-room .teacher-control-group h2 { margin: 0 0 .6rem; font-size: 1rem; }
+.teacher-control-group { min-width: 0; padding: var(--gap-sibling) var(--gap-related); border: 1px solid var(--color-line); border-radius: var(--radius-control); }
+.class-room .teacher-control-group h2 { margin: 0 0 var(--gap-label); font-size: 1rem; }
 .teacher-responses { grid-area: responses; }
 .teacher-projection { grid-area: projector; }
 .teacher-next-exercise { grid-area: next; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
@@ -973,12 +974,12 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
 .teacher-mode .teacher-suite-heading { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .teacher-control-group .teacher-toolbar { display: flex; gap: .3rem; }
 .teacher-control-group .control { font-size: .9rem; padding: .45rem .6rem; }
-.teacher-control-group .teacher-toolbar .control-row { margin-block: .2rem; }
+.teacher-control-group .teacher-toolbar .control-row { margin-block: 0; }
 .teacher-control-group .teacher-projector-preview, .teacher-control-group .teacher-projector-status { padding: 0; background: transparent; }
 .teacher-control-group .teacher-projector-preview { border-top: 1px solid var(--color-line); padding-top: .6rem; margin-top: .6rem; }
 .teacher-control-group .teacher-projector-preview strong { flex-basis: 100%; font-size: .9rem; }
-.teacher-control-group .teacher-roster-filters { gap: .3rem; margin-block: .6rem; }
-.teacher-control-group .teacher-roster { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+.teacher-control-group .teacher-roster-filters { gap: .3rem; margin-block: 0 var(--gap-label); }
+.teacher-control-group .teacher-roster { grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
 .class-student-actions { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem; border-top: 1px solid var(--color-line); background: var(--color-surface); }
 /* Keep the action row in place so a second tap cannot hit Check or Submit. */
 .count-ready { font-weight: 700; }
@@ -1074,4 +1075,29 @@ main.class-room[data-role='teacher'] { max-width: 68rem; margin-inline: auto; }
   .performance-setup-primary:has(.mic-choice) .tempo-bpm { display:none }
   .play-style-segmented:has(.mic-choice) { flex:1; min-width:0 }
   .play-style-segmented:has(.mic-choice) .play-style-option { font-size:12px; padding-inline:4px }
+}
+
+/* Perform fills the screen. The music and the tabs stay where Counts has them, and the pad takes the height that is
+   left, down to the bottom edge where a thumb rests. Where nothing is left, the pad keeps its own height. */
+@media (min-height: 501px) {
+  #editor.standalone-practice[data-view='practice']:has(#performance-panel:not([hidden])) {
+    box-sizing: border-box;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    & :is(.activity-surface, #practice-view, .practice-workspace, .shared-interaction, .interaction-body, #performance-panel:not([hidden])) {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    & .performance-surface { flex: 1 1 auto; }
+    & .performance-surface > .pad { height: auto; }
+    & .performance-surface .rhythm-drummer { width: auto; height: min(100%, 220px); aspect-ratio: 1; }
+    @media (max-width: 540px) { & .performance-surface .rhythm-drummer { height: min(100%, 64px); } }
+    @media (min-width: 380px) and (max-width: 540px) {
+      & .performance-surface > .pad { padding-left: 100px; }
+      & .performance-surface .rhythm-drummer { left: 52px; height: min(100%, 92px); }
+    }
+  }
 }
