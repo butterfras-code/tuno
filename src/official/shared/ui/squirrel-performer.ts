@@ -1,4 +1,5 @@
 // One practice buddy, two performers. The app's clocks supply every pose and pulse.
+import { branch } from './squirrels/branch.ts';
 import { anchors, durations, prize, sample, squirrels, type Point, type SquirrelAct, type SquirrelOptions } from './squirrels/index.js';
 import type { Beat, Call, Companion, Pose } from './storybook/contract.ts';
 import { finish, toss } from './storybook/shared.js';
@@ -27,10 +28,15 @@ export function pair(family: Family, scene: string, options: SquirrelOptions, pr
   return props ? svg.replace(/<\/svg>\s*$/, () => props + '</svg>') : svg;
 }
 
+// Insert behind the contact shadows, outside the cached figures so Tune can fade the oak.
+function perch(svg: string, bough: string) {
+  return svg.replace('>', () => '>' + bough);
+}
+
 export function squirrelPortrait(family: Family, framing: boolean | 'icon' = false, sleep = false) {
   const crop = framing === 'icon' ? 'icon' : framing ? 'portrait' : 'full';
   const image = squirrels({ family, who: 'pair', crop, act: sleep ? 'sleep' : framing ? 'idle' : 'front', still: true });
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sleep ? perch(image, branch(family)) : image);
 }
 
 const acts = { sleep: 'sleep', idle: 'idle', rest: 'idle', wag: 'listen', beg: 'expectant', catch: 'highFive', happy: 'delight' } as const;
@@ -141,7 +147,7 @@ function companion(family: Family): Companion {
   const biteMatrix = (pose: Pose) => new DOMMatrix().translate(...goal(pose));
   return {
     frameGap: 32,
-    FRAME: { practice: frame, bed: frame }, NECK: '50% 50%', cushion: () => '',
+    FRAME: { practice: frame, bed: frame }, NECK: '50% 50%', cushion: (opacity) => branch(family, opacity),
     asleep: state('sleep'), state, perform,
     shown(value) {
       return { ...state(value), still: true };
@@ -150,9 +156,10 @@ function companion(family: Family): Companion {
     headMatrix: () => new DOMMatrix(),
     biteMatrix, ...toss(biteMatrix, 170, [-80, 200]),
     listen,
-    picture(pose) {
+    picture(pose, _frame, cushion) {
       const { act, time, still, huddle, cents = 0, blink, transition } = pose as PairPose;
-      return pair(family, scene, { act, time, still, huddle, cents, blink, transition }, reward(pose.treat[3] ? goal(pose) : [0, 0], pose.treat));
+      const svg = pair(family, cushion ? scene + '/oak' : scene, { act, time, still, huddle, cents, blink, transition }, reward(pose.treat[3] ? goal(pose) : [0, 0], pose.treat));
+      return cushion ? perch(svg, cushion) : svg;
     },
   };
 }
@@ -170,7 +177,14 @@ export function pulseOptions({ playing, mode = 'bounce', fraction = 0, accent = 
 
 function beat(family: Family): Beat {
   const scene = family === 'classic' ? 'squirrels/classic-beat' : 'squirrels/beat';
-  const draw: Beat = (pulse) => pair(family, scene, pulseOptions(pulse));
+  const oak = branch(family);
+  const draw: Beat = (pulse) => {
+    const options = pulseOptions(pulse);
+    // The branch gives under an accent. Feet and oak share one group, so neither can slip.
+    const accent = options.act === 'beat' && !options.still ? options.accent ?? 0 : 0;
+    const dip = (20 * accent ** 2 * (3 - 2 * accent)).toFixed(1);
+    return perch(pair(family, scene, { ...options, metronome: true }, '</g>'), `<g data-part="bough" transform="translate(0 ${dip})">${oak}`);
+  };
   return Object.assign(draw, { frameGap: 32 });
 }
 
