@@ -4,12 +4,14 @@ import type { Observed } from './signal.ts';
 /** An onset with the 22 ms of samples around it. Samples stay in memory and never join the evidence. */
 export interface Heard { event: Observed; samples: Float32Array; rate: number }
 /** A sound that repeats with the clicks: the click itself, or an echo of it. */
-interface Learned { delay: number; samples: Float32Array; alike: number }
+interface Learned { delay: number; samples: Float32Array; alike: number; level: number }
 
 // Bluetooth can hold a click back. Nothing later than this is taken for its sound.
 const longestDelay = .45;
-// Clicks and microphone share one clock, so a click always comes back at the same moment. No player does.
-const sameMoment = .0006;
+// Onsets are found in blocks of 2 ms, and devices add a little. No player repeats a moment this well.
+const sameMoment = .005;
+
+const peak = (samples: Float32Array) => samples.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
 
 /** How alike two sounds are over everything both windows hold, and how far into `a` the start of `b` falls. */
 function compare(a: Float32Array, b: Float32Array, rate: number) {
@@ -39,65 +41,79 @@ function newSound(a: Float32Array, b: Float32Array, rate: number, shift: number)
   return Math.sqrt(left / (end - onset) / (ringing / onset + 1e-20));
 }
 
+const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1]!;
+
 /**
  * Tells tUno's own clicks from claps when the microphone hears the speaker.
- * Every click is the same sound. What comes back with the same wave at exactly the same moment after
- * several clicks is the click, or its echo, as this speaker, room and microphone carry it. The count-in
- * teaches it before the first clap is due. A clap on top of a click changes the wave, so it still counts.
+ * Clicks and microphone share one clock, so a click is always heard the same moment after it is played. A
+ * sound that keeps coming at one such moment, and is like the click or like itself each time, is the click or
+ * its echo. The count-in teaches it before the first clap is due. No two clicks are heard quite alike on a
+ * real device, so the usual difference between them decides how different a clap on top of a click must be.
  */
 export function createClickFilter(clicks: readonly { time: number; countIn: boolean }[], intervalMs: number) {
-  const past: { samples: Float32Array; delay: number; click: { time: number; countIn: boolean } }[] = [];
-  const learned: Learned[] = [];
+  const all: Heard[] = [];
+  let learned: Learned[] = [];
 
-  function learn(heard: Heard) {
-    const click = [...clicks].reverse().find(c => c.time <= heard.event.time);
-    if (!click || heard.event.time - click.time > longestDelay) return;
-    const { samples, rate, event } = heard;
-    let twins = 0, alike = 1, first: typeof past[number] | undefined;
-    for (const earlier of past) {
-      if (earlier.click === click || Math.abs(event.time - click.time - earlier.delay) > .006) continue;
-      const match = compare(samples, earlier.samples, rate);
-      if (match.score < .75 || Math.abs(event.time + match.shift - click.time - earlier.delay) > sameMoment) continue;
-      twins++; alike = Math.min(alike, match.score); first ??= earlier;
+  function learn(now: number) {
+    // Clicks that had time to be heard.
+    const played = clicks.filter(c => c.time <= now);
+    const sounds = all.flatMap((heard, index) => played.flatMap((c, click) => {
+      const delay = heard.event.time - c.time;
+      return delay >= 0 && delay < longestDelay ? [{ heard, index, click, delay }] : [];
+    }));
+    const groups = sounds.map(({ delay }) => {
+      const near = sounds.filter(s => Math.abs(s.delay - delay) <= sameMoment);
+      return near.filter((s, i) => near.findIndex(n => n.click === s.click) === i);
+    }).filter(group => group.length >= 2).sort((a, b) => b.length - a.length);
+    learned = [];
+    for (const group of groups) {
+      const delay = middle(group.map(s => s.delay));
+      if (learned.some(l => Math.abs(l.delay - delay) <= 2 * sameMoment)) continue;
+      const sample = group.slice(0, 6), rate = group[0]!.heard.rate;
+      // How alike each one is to the others. The most typical one stands for the click.
+      const alike = sample.map(a => middle(sample.filter(b => b !== a).map(b => compare(a.heard.samples, b.heard.samples, rate).score)));
+      const best = Math.max(...alike);
+      const likeClick = middle(group.map(s => s.heard.event.correlation ?? 0)) >= similarityThreshold;
+      // Claps are hardly ever like the click, so a few repeats are enough. Anything else must keep coming.
+      if (group.length < played.length * (likeClick ? .25 : .6) || !likeClick && best < .75) continue;
+      learned.push({ delay, samples: sample[alike.indexOf(best)]!.heard.samples, alike: middle(alike),
+        level: middle(group.map(s => peak(s.heard.samples))) });
     }
-    // Knocks on a desk can share a wave, and now and then a moment. Later in the music, ask for more proof.
-    const enough = click.countIn || (event.correlation ?? 0) >= similarityThreshold ? 1 : 3;
-    if (first && twins >= enough && !learned.some(l => Math.abs(l.delay - first.delay) <= sameMoment))
-      learned.push({ delay: first.delay, samples: first.samples, alike });
-    past.push({ samples, click, delay: event.time - click.time });
   }
   function check({ event, samples, rate }: Heard) {
     let clickMatch = 0;
+    const level = peak(samples);
     const click = learned.some(l => {
-      if (!clicks.some(c => Math.abs(event.time - c.time - l.delay) < .006)) return false;
+      if (!clicks.some(c => Math.abs(event.time - c.time - l.delay) <= 1.5 * sameMoment)) return false;
       const match = compare(samples, l.samples, rate);
       clickMatch = Math.max(clickMatch, match.score);
+      if (level > 2.5 * l.level) return false;
+      // Where clicks are heard very differently each time, being like the original has to do.
+      if (l.alike < .85 && (event.correlation ?? 0) >= similarityThreshold) return true;
       // The last clap can still ring and blur the click. With the click taken away, only that ring is left.
-      return (match.score >= Math.max(.7, Math.min(.96, l.alike - .03))
-        || match.score >= .35 && newSound(samples, l.samples, rate, match.shift) < 1.5)
-        && clicks.some(c => Math.abs(event.time + match.shift - c.time - l.delay) < .002);
+      return match.score >= Math.min(.93, l.alike - .15) || match.score >= .35 && newSound(samples, l.samples, rate, match.shift) < 1.5;
     });
-    return { click, clickMatch };
+    return { click, clickMatch, level };
   }
   /** Marks clicks. The minimum gap is measured from the last clap, never from a click. */
   function judge() {
-    let lastClap = -Infinity;
+    let lastClap = -Infinity, lastClick = { time: -Infinity, level: 0 };
     return (heard: Heard): Observed => {
-      const { click, clickMatch } = check(heard);
       const { suppressed: _, ...rest } = heard.event;
-      const event = { ...rest, clickMatch, level: heard.samples.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0) };
-      if (click) return { ...event, click };
+      const { click, ...found } = check(heard), event = { ...rest, ...found };
+      if (click) { lastClick = { time: event.time, level: found.level }; return { ...event, click }; }
+      // Too soft and too soon after a click to be anything but its echo.
+      if ((event.time - lastClick.time) * 1000 < intervalMs && found.level < .7 * lastClick.level) return { ...event, click: true };
       const suppressed = (event.time - lastClap) * 1000 < intervalMs;
       if (!suppressed) lastClap = event.time;
       return { ...event, suppressed };
     };
   }
-  const all: Heard[] = [];
   const live = judge();
   return {
     /** What to show while the student plays. */
-    hear(heard: Heard) { all.push(heard); learn(heard); return live(heard); },
+    hear(heard: Heard) { all.push(heard); learn(heard.event.time); return live(heard); },
     /** The whole take again, with everything learned by its end. */
-    review: () => all.map(judge()),
+    review() { learn(Infinity); return all.map(judge()); },
   };
 }

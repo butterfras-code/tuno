@@ -7,7 +7,7 @@ const rate = 48000, beat = .75, interval = 100, delay = .09;
 const clicks = Array.from({ length: 12 }, (_, i) => ({ time: (i - 4) * beat, countIn: i < 4 }));
 
 /** What the microphone hears: room noise, every click through a speaker with one echo, and the claps. */
-function take(claps: number[], { heard = clicks, loud = 1, knock = false, ring = 0 } = {}) {
+function take(claps: number[], { heard = clicks, loud = 1, knock = false, ring = 0, unsteady = 0 } = {}) {
   const lead = 1.5 + 4 * beat, room = new Float32Array(Math.round(rate * (lead + 8 * beat + .5)));
   let seed = 25;
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5;
@@ -17,7 +17,9 @@ function take(claps: number[], { heard = clicks, loud = 1, knock = false, ring =
     sound.forEach((x, i) => { room[at + i] = room[at + i]! + x * level; });
   };
   const sweep = chirp(rate);
-  for (const { time } of heard) { add(sweep, time + delay, loud); add(sweep, time + delay + .045, loud * .8); }
+  for (const { time } of heard) { add(sweep, time + delay, loud); add(sweep, time + delay + .045, loud * .8);
+    // Reflections that are new each time, as when the tablet moves in your hands.
+    for (let i = 0; i < 6; i++) add(sweep, time + delay + .001 + .006 * (noise() + .5), loud * unsteady * 2 * noise()); }
   for (const time of claps) add(Float32Array.from({ length: rate * .02 }, (_, i) => .5 * Math.exp(-250 * i / rate)
     * (knock ? Math.sin(2 * Math.PI * 700 * i / rate) : noise())), time, 1);
   // A lively room keeps each clap ringing under the click that follows.
@@ -42,6 +44,14 @@ test('a silent student is never credited with the metronome, not even with its e
     const result = take([], { loud });
     same(result.claps, []); same(result.live, []);
     assert.ok(result.clicks >= clicks.length);
+  }
+});
+
+test('clicks that sound a little different each time are still clicks', () => {
+  for (const loud of [.3, 1]) {
+    same(take([], { loud, unsteady: .6 }).claps, []);
+    const claps = [-.03, 4 * beat - .02];
+    same(take(claps, { loud, unsteady: .6 }).claps, claps);
   }
 });
 
