@@ -249,7 +249,6 @@ export function ticket(d: Of<'ticket'>, view: View) {
     pass.role = 'status';
     const twin = sameAnswer(written, answer) ? '' : ' It sounds like ' + spelling(answer) + '.';
     words.append(el('p', '', 'Yes, ' + name + '!' + twin), el('h3', '', 'Come on in!'));
-    // The bite out of the ticket goes here once its drawing is approved.
     pass.append(top('Admit one'), words);
     const focused = card.contains(document.activeElement);
     desk.append(pass);

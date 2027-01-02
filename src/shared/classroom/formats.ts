@@ -8,7 +8,7 @@
 export const classFormats = [
   /** Ranges with individual note choices, version 1. */
   'range-collection-1',
-  /** The same, version 2: keys past seven signs, and 𝄪 or 𝄫 among the choices. Read since this name exists. Not sent yet: see sending.ts. */
+  /** The same, version 2: keys past seven signs, and 𝄪 or 𝄫 among the choices. Read since this name exists, and sent in Practice and Challenge. */
   'range-collection-2',
   /** E♯, B♯, C♭ and F♭ as notes to read and answer by name. */
   'uncommon-names-1',

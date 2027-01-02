@@ -11,6 +11,7 @@ import { join, relative, resolve } from 'node:path';
 import { rehearsals, workerRuntimeFiles } from '../classroom/rehearse.mjs';
 import { browserChecks } from './browser-checks.mjs';
 import { buildReverseGraph, collectDependencies } from './import-graph.mjs';
+import { claimsFor, isOwnFile } from './parts.mjs';
 import { evidenceStore, normalizeChunkPath } from './verification-evidence.mjs';
 
 const FULL_UNIT_FILES = new Set(['package.json', 'package-lock.json', 'tsconfig.json', '.nvmrc', 'tests/tiny-dom.ts']);
@@ -293,34 +294,18 @@ function evidenceMatches(store, activeSet, changedSet, impactedOutputs) {
   return hits;
 }
 
+/** What a file that other parts use too can reach. A file of one part alone runs only what parts.mjs says. */
 function addFallbackChecksForFile(file, activeList, add) {
   const tunotesAll = () => {
     for (const name of activeList) if (name.startsWith('notes-') || name === 'note-preferences-browser-check.mjs' || name === 'trumpet-release-check.mjs' || name === 'piano-keys-browser-check.mjs') add(name);
     for (const name of ['yard-guard-browser-check.mjs', 'yard-sweeper-browser-check.mjs', 'hot-dog-browser-check.mjs', 'double-whole-browser-check.mjs', 'arcade-fit-browser-check.mjs', 'activity-sharing-browser-check.mjs']) add(name);
   };
   if (file.startsWith('src/apps/tunotes/')) {
-    if (/yard-guard/.test(file)) { add('yard-guard-browser-check.mjs'); add('notes-games-hand-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
-    if (/yard-sweeper/.test(file)) { add('yard-sweeper-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
-    if (/hot-dog/.test(file)) { add('hot-dog-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
-    if (/double-whole/.test(file)) { add('double-whole-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
-    if (/memory/.test(file)) { add('notes-memory-browser-check.mjs'); add('arcade-fit-browser-check.mjs'); return; }
-    if (/slide|trombone/.test(file)) { add('notes-slide-browser-check.mjs'); add('notes-slide-games-browser-check.mjs'); add('notes-fingering-browser-check.mjs'); return; }
-    if (/solfege/.test(file)) { add('notes-solfege-browser-check.mjs'); return; }
-    if (/ear-training/.test(file)) { add('notes-ear-training-browser-check.mjs'); return; }
-    if (/multiplayer/.test(file)) { add('notes-multiplayer-browser-check.mjs'); return; }
     tunotesAll();
     return;
   }
   if (file.startsWith('src/apps/rhythm-walk/')) {
-    if (/counting|writing/.test(file)) {
-      for (const name of COUNTING_CHECKS) add(name);
-      return;
-    }
     for (const name of RHYTHM_WALK_CHECKS) add(name);
-    return;
-  }
-  if (file.startsWith('src/apps/count-writing/') || file.startsWith('src/music/counting/')) {
-    for (const name of COUNTING_CHECKS) add(name);
     return;
   }
   if (file.startsWith('src/apps/rhythm-craft/')) {
@@ -331,19 +316,10 @@ function addFallbackChecksForFile(file, activeList, add) {
     for (const name of BOARD_CHECKS) add(name);
     return;
   }
-  if (file.startsWith('src/worksheets/')) {
-    add('worksheets-browser-check.mjs');
-    add('resources-browser-check.mjs');
-    return;
-  }
   if (/^src\/(official\/)?watch\//.test(file)) {
     add('watch-browser-check.mjs');
     add('lessons-browser-check.mjs');
     add('journeys-browser-check.mjs');
-    return;
-  }
-  if (file.startsWith('src/labs/mic/')) {
-    add('mic-lab-browser-check.mjs');
     return;
   }
   if (file.startsWith('src/audio/') || file.startsWith('src/shared/audio/')) {
@@ -400,11 +376,17 @@ export function closestChecks(selections, { most = 8 } = {}) {
   return [...scores].filter(([, score]) => score > lowest).sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).slice(0, most).map(([name]) => name);
 }
 
+/**
+ * `checks` is everything a change can affect, for `smart`. `claims` are the checks that test the changed parts of tUno
+ * (parts.mjs). They only ever add to `checks`.
+ */
 export function selectBrowserChecks(root, changedFiles, options = {}) {
   const store = options.store ?? process.env.TUNO_EVIDENCE ?? evidenceStore;
   // Another checkout can have checks that this one does not.
   const activeList = options.active ?? activeBrowserChecks();
   const activeSet = new Set(activeList);
+  const entries = (options.entries ?? browserChecks).filter(entry => activeSet.has(entry.file));
+  const claims = claimsFor(changedFiles, entries);
   const changedSet = new Set(changedFiles);
   const directHits = new Set();
   const graphHits = new Set();
@@ -440,15 +422,19 @@ export function selectBrowserChecks(root, changedFiles, options = {}) {
 
   for (const file of changedFiles) {
     const names = new Set();
-    addFallbackChecksForFile(file, activeList, name => { if (activeSet.has(name)) names.add(name); });
+    if (isOwnFile(file)) for (const name of claimsFor([file], entries).checks) names.add(name);
+    else addFallbackChecksForFile(file, activeList, name => { if (activeSet.has(name)) names.add(name); });
     for (const name of names) fallbackHits.add(name);
     selections.push({ checks: [...names] });
   }
 
-  const checks = [...new Set([...directHits, ...graphHits, ...evHits, ...fallbackHits])].sort();
+  const reached = new Set([...directHits, ...graphHits, ...evHits, ...fallbackHits]);
+  const checks = [...new Set([...reached, ...claims.checks])].sort();
   return {
     checks,
     closest: closestChecks(selections),
+    claims,
+    added: claims.checks.filter(name => !reached.has(name)),
     sources: {
       direct: [...directHits].sort(),
       graph: [...graphHits].sort(),
@@ -536,7 +522,7 @@ export function selectClassroomRehearsals(root, changedFiles) {
 }
 
 export function planSmartCheck(root, changedFiles, options = {}) {
-  const { allEngines = false, fresh = false, store, active } = options;
+  const { allEngines = false, fresh = false, store, active, entries } = options;
   const files = [...new Set(changedFiles.map(normalizeFile).filter(Boolean))].sort();
   if (!files.length) {
     return {
@@ -565,7 +551,7 @@ export function planSmartCheck(root, changedFiles, options = {}) {
 
   const typecheck = files.some(file => /\.(?:tsx?|d\.ts)$/.test(file) || ['tsconfig.json', 'package.json', 'package-lock.json'].includes(file));
   const unit = selectUnitTests(root, files);
-  const browser = selectBrowserChecks(root, files, { store, active });
+  const browser = selectBrowserChecks(root, files, { store, active, entries });
   const classroomFilters = selectClassroomRehearsals(root, files);
   const buildDeps = new Set(collectDependencies(root, ['scripts/build.mjs']));
   const needsBuildForChanges = files.some(file => file.startsWith('src/') || buildDeps.has(file) || file === 'package.json' || file === 'package-lock.json');
@@ -584,6 +570,9 @@ export function planSmartCheck(root, changedFiles, options = {}) {
   };
 }
 
+/** The checks that test the changed parts go first, then the most specific of the rest. */
+export const firstChecks = ({ claims, closest }, most = 8) => [...new Set([...claims?.checks ?? [], ...closest])].slice(0, most);
+
 const LAYOUT = /^src\/(?:board\/|.*\.css$)/;
 const LAYOUT_CHECKS = ['viewport-browser-check.mjs', 'layout-browser-check.mjs', 'notes-viewport-browser-check.mjs',
   'notes-mobile-layout-browser-check.mjs', 'notes-mode-layout-browser-check.mjs', 'notes-key-layout-browser-check.mjs', 'notes-practice-layout-browser-check.mjs',
@@ -593,10 +582,11 @@ const LAYOUT_CHECKS = ['viewport-browser-check.mjs', 'layout-browser-check.mjs',
  * Checks to run in Firefox too, because it lays pages out a little differently. Everything else waits for the full run
  * on dev. Takes the checks closest to the change, or all of a small selection, or the general layout ones.
  */
-export function firefoxChecks(files, { checks, closest }) {
+export function firefoxChecks(files, { checks, closest, added = [] }) {
   if (!files.some(file => LAYOUT.test(file))) return [];
   if (closest.length) return closest;
-  return checks.length <= 12 ? checks : checks.filter(name => LAYOUT_CHECKS.includes(name));
+  // What only parts.mjs adds must not make a small selection count as a large one.
+  return checks.length - added.length <= 12 ? checks : checks.filter(name => LAYOUT_CHECKS.includes(name));
 }
 
 function runCommand(command, args, cwd) {
@@ -623,10 +613,11 @@ function printPlan(plan, base) {
   console.log(`  - browser checks (${plan.browser.engines.join(', ')}${plan.browser.fresh ? ', fresh' : ', cached'}): ${plan.browser.checks.length ? `${plan.browser.checks.length} check(s)` : 'skip'}`);
   if (plan.browser.checks.length) {
     console.log(`      ${plan.browser.checks.join(', ')}`);
-    if (plan.browser.closest.length) console.log(`      first: ${plan.browser.closest.join(', ')}`);
+    const first = firstChecks(plan.browser);
+    if (first.length) console.log(`      first: ${first.join(', ')}`);
     const firefox = plan.browser.engines.includes('firefox') ? [] : firefoxChecks(plan.files, plan.browser);
     if (firefox.length) console.log(`      also in Firefox: ${firefox.join(', ')}`);
-    console.log(`      sources: direct=${plan.browser.sources.direct.length}, graph=${plan.browser.sources.graph.length}, evidence=${plan.browser.sources.evidence.length}, fallback=${plan.browser.sources.fallback.length}`);
+    console.log(`      sources: direct=${plan.browser.sources.direct.length}, graph=${plan.browser.sources.graph.length}, evidence=${plan.browser.sources.evidence.length}, fallback=${plan.browser.sources.fallback.length}, parts=${plan.browser.claims.checks.length}`);
   }
   console.log(`  - classroom rehearsals (${plan.classroom.fresh ? 'fresh' : 'cached'}): ${plan.classroom.filters.length ? `${plan.classroom.filters.length} filter(s)` : 'skip'}`);
   if (plan.classroom.filters.length) console.log(`      ${plan.classroom.filters.join(', ')}`);
@@ -682,7 +673,7 @@ export async function runSmartCheck(args = [], root = process.cwd()) {
     if (plan.browser.fresh) suiteArgs.push('--fresh');
     if (parsed.wholeMachine) suiteArgs.push('--whole-machine');
     for (const check of browserChecksToRun) suiteArgs.push('--check', check);
-    for (const check of plan.browser.closest) suiteArgs.push('--first', check);
+    for (const check of firstChecks(plan.browser)) suiteArgs.push('--first', check);
     if (!plan.browser.engines.includes('firefox')) for (const check of firefoxChecks(plan.files, { ...plan.browser, checks: browserChecksToRun })) suiteArgs.push('--also-firefox', check);
     const code = runCommand(process.execPath, suiteArgs, root);
     try {

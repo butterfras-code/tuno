@@ -325,7 +325,20 @@ try {
 
   // Scenario 2 & 5: Student A solves 100%, submits, earns materials, builds Painted Doghouse
   const roundId = (await state(studentA)).round;
+  // Block only the draft. The class connection and the student's score still work.
+  await studentA.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === sessionStorage && key.endsWith('.craft')) throw new DOMException('Full', 'QuotaExceededError');
+      return set.call(this, key, value);
+    };
+    window.restoreDraftWrites = () => { Storage.prototype.setItem = set; };
+  });
   const blocks = await solveFromBlueprint(studentA);
+  const warning = studentA.getByRole('status').filter({ hasText: 'Draft not saved. Refreshing may lose your work.' });
+  await warning.waitFor();
+  await reviewProfiles(studentA, 'student-unsaved');
+  assert.equal(await studentB.locator('.rc-draft-warning').isVisible(), false);
   const respAudioBefore = await studentA.evaluate(() => window.audioStarted);
   await btn(studentA, 'Play response').click();
   await btn(studentA, 'Stop response').waitFor();
@@ -335,6 +348,11 @@ try {
   await btn(studentA, 'Submit').click();
   await studentA.getByText(/Blueprint matched!/).waitFor();
   await studentA.locator('.rc-class-receipt').filter({ hasText: /Score submitted · 100%/ }).waitFor();
+
+  assert.ok(await warning.isVisible(), 'Score receipt does not imply a saved draft');
+  await studentA.evaluate(() => window.restoreDraftWrites());
+  await btn(studentA, 'Solved ✓').click();
+  await warning.waitFor({ state: 'hidden' });
 
   const aStructureAfter = Number(await studentA.locator('[data-material="structure"] .rc-material-count').textContent());
   assert.ok(aStructureAfter > initialMaterials.structure, 'Student A earned Structure materials');
@@ -404,7 +422,7 @@ try {
   await solveFromBlueprint(studentB);
   await studentB.evaluate(() => sessionStorage.setItem('dropSend', '1'));
   await btn(studentB, 'Submit').click();
-  await studentB.locator('.rc-class-receipt').filter({ hasText: /Reconnecting|Submitting|Score submitted · 100%/ }).waitFor();
+  await studentB.locator('.rc-class-receipt').filter({ hasText: /Draft saved in this tab. Reconnecting|Submitting|Score submitted · 100%/ }).waitFor();
   await teacher.getByText('2 of 2 submitted · 2 solved', { exact: true }).waitFor();
   await teacher.locator('.class-round-results li').filter({ hasText: new RegExp(`^${bName} · ✓ Solved · 100%.*Try 2`) }).waitFor();
 

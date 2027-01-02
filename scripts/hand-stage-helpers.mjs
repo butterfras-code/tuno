@@ -22,6 +22,12 @@ export async function hand(page, lesson, touch, engine, output) {
     shot: (name, options = { path: `${output}/${name}.png` }) => /^fail/i.test(name) ? page.screenshot(options) : reviewScreenshot(page, options),
     tap: name => page.locator('.hand-first').getByRole('button', { name, exact: true }).click(),
     async down(id, x, y, radius = 12) { const point = { id, x, y, radiusX: radius, radiusY: radius }; points.set(id, point); await (cdp ? send('touchStart', [...points.values()]) : script('pointerdown', [point])); },
+    /** Several fingers in one movement. One message each can be a third of a second apart on a busy computer, which is a slower hand. */
+    async land(spots) {
+      const fingers = spots.map(([x, y], id) => ({ id, x, y, radiusX: 12, radiusY: 12 }));
+      for (const point of fingers) points.set(point.id, point);
+      await (cdp ? send('touchStart', [...points.values()]) : script('pointerdown', fingers));
+    },
     async up(...ids) { const gone = ids.map(id => points.get(id)).filter(Boolean); for (const id of ids) points.delete(id); if (gone.length) await (cdp ? send('touchEnd', points.size ? gone : []) : script('pointerup', gone)); },
     async cancel() { const gone = [...points.values()]; points.clear(); await (cdp ? send('touchCancel', []) : script('pointercancel', gone)); },
     async rest(spots, ms = 420) { let i = 0; for (const [x, y] of spots) { await h.down(i++, x, y); await h.wait(30); } await h.wait(ms); },

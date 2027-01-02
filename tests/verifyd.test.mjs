@@ -17,7 +17,7 @@ import { commitIsPublished, createVerifydServer } from '../scripts/verifyd/serve
 import { loadState, slugifyBranch, validateEvidenceSegment, hasTraversalSequence } from '../scripts/verifyd/store.mjs';
 import { VerificationPool } from '../scripts/verification-runner.mjs';
 import { canMovePool, movePool } from '../scripts/verifyd/more-runners.mjs';
-import { changedSince, quickChecks, takeTurn } from '../scripts/verifyd/quick.mjs';
+import { changedSince, quickChecks, quickNotes, takeTurn } from '../scripts/verifyd/quick.mjs';
 import { holdMs, inTurn, lastPassedSha, LONGEST_HOLD_MS } from '../scripts/verifyd/turns.mjs';
 import { createVerifydWorker, isOnAcPower } from '../scripts/verifyd/worker.mjs';
 import { configuredToken, configuredUrl, runClient, syncEvidenceCache } from '../scripts/verifyd-client.mjs';
@@ -1130,6 +1130,79 @@ test('only commits that origin has go to another computer', async t => {
   assert.equal(record().status, 'passed');
 });
 
+test('the hub keeps the remote result when the streamed log cannot be saved', async t => {
+  const home = makeTempDir(t);
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const daemon = createVerifydServer({
+    home, evidenceStore: makeTempDir(t), host: '127.0.0.1', port: 0, previewPortStart: 0,
+    runner: async () => { await hold; return { status: 'passed' }; },
+  });
+  const srv = await daemon.start();
+  t.after(() => { release(); return srv.close(); });
+  await daemon.enqueueJob({ kind: 'preview', branch: 'busy', sha: 'a'.repeat(40) });
+  await waitFor(() => daemon.getState().activeJob);
+  const { jobId } = await daemon.enqueueJob({ kind: 'smart', branch: 'remote', sha: 'b'.repeat(40) });
+  const post = async (path, data) => {
+    const response = await fetch(new URL('/api/workers/' + path, srv.dashboardUrl), {
+      method: 'POST', body: JSON.stringify({ workerId: 'laptop', ...data }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  assert.equal((await post('claim', {})).job.id, jobId);
+  mkdirSync(join(home, 'logs', jobId + '.log'), { recursive: true });
+  const warnings = [];
+  t.mock.method(console, 'warn', text => warnings.push(text));
+  for (const logChunk of ['one', 'two']) await post('jobs/' + jobId + '/progress', { logChunk });
+  await post('jobs/' + jobId + '/complete', { status: 'failed', error: 'original failure', logTail: 'tail' });
+  const job = daemon.getState().recentJobs.find(item => item.id === jobId);
+  assert.equal(job.error, 'original failure');
+  assert.equal(job.incompleteHubLog, true);
+  assert.equal(warnings.length, 1);
+});
+
+test('incomplete job logs and artifacts do not change verification results', async t => {
+  const repo = makeTempDir(t), home = makeTempDir(t);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo }).toString().trim();
+  git('init', '-q', '-b', 'dev');
+  mkdirSync(join(repo, 'node_modules/.bin'), { recursive: true });
+  writeFileSync(join(repo, 'node_modules/.bin/esbuild'), '');
+  writeFileSync(join(repo, 'package-lock.json'), '{}');
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { 'build:official': 'node build.mjs' } }));
+  writeFileSync(join(repo, 'build.mjs'), `
+    import { mkdirSync, writeFileSync } from 'node:fs';
+    mkdirSync('dist/validation/failures', { recursive: true });
+    writeFileSync('dist/validation/failures/view.png', 'shot');
+    writeFileSync('dist/validation/summary.json', '{"results":[]}');
+    console.log('build output');
+  `);
+  git('add', '-Af');
+  git('commit', '-qm', 'one');
+  const job = { sha: git('rev-parse', 'HEAD'), kind: 'preview', slug: 'demo' };
+  const { createHash } = await import('node:crypto');
+  writeFileSync(join(home, 'worktree-deps.json'), JSON.stringify({ rootLock: createHash('sha256').update('{}').digest('hex') }));
+  const run = createDefaultRunner({ repoPath: repo, home, evidenceStore: makeTempDir(t) });
+  const warnings = [];
+  t.mock.method(console, 'warn', text => warnings.push(text));
+  mkdirSync(join(home, 'logs/broken.log'), { recursive: true });
+  mkdirSync(join(home, 'artifacts/broken'), { recursive: true });
+  writeFileSync(join(home, 'artifacts/broken/failures'), 'blocked');
+  const chunks = [];
+  const broken = await run({ ...job, id: 'broken' }, { onLogChunk: text => chunks.push(text) });
+  assert.equal(broken.status, 'passed', broken.error);
+  assert.match(chunks.join(''), /build output/);
+  assert.deepEqual(broken.progress.incompleteEvidence, ['job log', 'failure screenshots and files']);
+  assert.equal(warnings.length, 2);
+  assert.ok(broken.artifacts.files.includes('summary.json'));
+
+  const live = await run({ ...job, id: 'live' }, { onLogChunk() { throw Error('disconnected'); } });
+  assert.equal(live.status, 'passed');
+  assert.equal(live.progress.incompleteEvidence, undefined);
+  assert.match(readFileSync(join(home, 'logs/live.log'), 'utf8'), /build output/);
+  assert.deepEqual(live.artifacts.screenshots, ['failures/view.png']);
+});
+
 test('failure logs are kept with the job, outside the worktree that the next job clears', t => {
   const worktree = makeTempDir(t), artifacts = makeTempDir(t), outside = makeTempDir(t);
   const run = join(worktree, '.verification-runs/run/browser'), validation = join(worktree, 'dist/validation');
@@ -1151,6 +1224,11 @@ test('failure logs are kept with the job, outside the worktree that the next job
   const seen = new Set();
   assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 2);
   assert.equal(keepFailureLogs(worktree, artifacts, { seen }).length, 0, 'each failure is reported once');
+  const blocked = join(artifacts, 'blocked'), warnings = [], retry = new Set();
+  writeFileSync(blocked, 'not a directory');
+  keepFailureLogs(worktree, blocked, { seen: retry, warn: part => warnings.push(part) });
+  assert.deepEqual(warnings, ['failed check logs', 'failed check logs']);
+  assert.equal(keepFailureLogs(worktree, artifacts, { seen: retry }).length, 2, 'failed copies remain retryable');
   rmSync(worktree, { recursive: true });
   assert.match(readFileSync(join(artifacts, 'logs/firefox-bad.mjs-1-of-2-.log'), 'utf8'), /^line 0\n/);
   assert.equal(readFileSync(join(artifacts, 'logs/classroom-tug-class.mjs-turns.log'), 'utf8'), 'class failure');
@@ -1268,6 +1346,30 @@ test('quick runs a few close checks, never the ones that must run alone', () => 
   assert.deepEqual(quickChecks({ ...selected, closest: [], sources: { direct: [], evidence: [] } }), many.slice(0, 4), 'a broad change still gets a sample');
   assert.equal(quickChecks({ ...selected, closest: many }).length, 8);
   assert.deepEqual(quickChecks({ checks: [], closest: [], sources: { direct: [], evidence: [] } }), []);
+});
+
+test('quick runs what tests the changed parts, and says what it does not test', () => {
+  const many = Array.from({ length: 20 }, (_, i) => `c${String(i).padStart(2, '0')}`), sources = { direct: [], evidence: ['c19'] };
+  const claims = more => ({ parts: [], checks: [], untested: [], unlisted: [], ...more });
+  const run = (more, options) => { const selected = { checks: many, closest: ['c01'], sources, claims: claims(more) }, ran = quickChecks(selected, options); return [ran, quickNotes(selected, ran, options?.alone).join(' ')]; };
+
+  assert.deepEqual(run({ checks: ['c12', 'c07'] }), [['c12', 'c07'], ''], 'no random checks beside the right ones');
+  const [alone, tooSlow] = run({ checks: ['c12', 'c07'] }, { alone: new Set(['c12']) });
+  assert.deepEqual(alone, ['c07']);
+  assert.match(tooSlow, /must run alone.*c12/);
+  const [full, noRoom] = run({ checks: many.slice(0, 10) });
+  assert.equal(full.length, 8);
+  assert.match(noRoom, /no room: c08, c09/);
+
+  const [none, shared] = run({ untested: ['music-rules'] });
+  assert.deepEqual(none, [], 'a shared piece without its own check gets no random sample');
+  assert.match(shared, /No browser check directly tests: Shared music rules/);
+  const [sample, unlisted] = run({ unlisted: ['src/new.ts', 'tests/new.test.ts'] });
+  assert.deepEqual(sample, ['c01', 'c19', 'c00', 'c02']);
+  assert.match(unlisted, /Nothing here directly tests: src\/new\.ts\. /);
+  const [room, rehearsed] = run({ untested: ['class-mode'] });
+  assert.equal(room.length, 4);
+  assert.match(rehearsed, /Only the class rehearsals directly test: Class Mode/);
 });
 
 test('quick looks at what the branch changed since its last pass, not at what dev brought in', async t => {
@@ -1768,6 +1870,35 @@ test('a quick check passes a longer job on the hub, one at a time, once no other
   await waitFor(() => gates.has('smart'));
   gates.get('smart')();
   await waitFor(() => job('smart').status === 'passed');
+});
+
+test('the class test with old and new pages shares the computer with nothing', async t => {
+  const gates = new Map(), live = 'f'.repeat(40), dev = 'a'.repeat(40);
+  const daemon = createVerifydServer({
+    host: '127.0.0.1', port: 0, home: makeTempDir(t), evidenceStore: makeTempDir(t, 'ev-'), previewPortStart: 0, isPublished: () => true, estimateMinutes: async () => null,
+    desk: { sites: async () => ({ onLive: live, onBeta: dev }), branches: async () => ({ dev, main: live, forward: true, changes: [] }) },
+    runner: job => new Promise(resolve => { gates.set(job.branch, () => resolve({ status: 'passed', sha: job.sha })); }),
+  });
+  const srv = await daemon.start();
+  t.after(() => srv.close());
+  const settle = () => new Promise(resolve => setTimeout(resolve, 60));
+
+  await daemon.enqueueJob({ kind: 'full', branch: 'long', sha: '1'.repeat(40) });
+  await waitFor(() => gates.has('long'));
+  await daemon.enqueueJob({ kind: 'quick', branch: 'one', sha: '2'.repeat(40) });
+  await waitFor(() => gates.has('one'));
+  await daemon.enqueueJob({ kind: 'releases', branch: 'dev', sha: dev });
+  gates.get('long')();
+  await settle();
+  assert.equal(gates.has('dev'), false, 'it waits for the quick check that is still running');
+  gates.get('one')();
+  await waitFor(() => gates.has('dev'));
+  await daemon.enqueueJob({ kind: 'quick', branch: 'two', sha: '3'.repeat(40) });
+  await settle();
+  assert.equal(gates.has('two'), false, 'a quick check waits for it to end');
+  gates.get('dev')();
+  await waitFor(() => gates.has('two'));
+  gates.get('two')();
 });
 
 test('a commit that is not on GitHub reaches another computer through the hub', async t => {

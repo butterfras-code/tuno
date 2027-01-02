@@ -8,30 +8,65 @@ const browser=await ({chromium,firefox})[process.env.TUNO_BROWSER || 'chromium']
 await mkdir(`dist/validation/mobile-layout-${process.env.TUNO_BROWSER || 'chromium'}`,{recursive:true});
 const findings=[], errors=[];
 const b=(p,name)=>p.getByRole('button',{name,exact:true});
-async function inspect(page,label) {
- await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
- const result=await page.evaluate(()=>{
+function inspectLayout() {
   const root=[...document.querySelectorAll('dialog:modal')].at(-1) || document.documentElement;
   const visible=n=>n.getClientRects().length&&!n.closest('[hidden]');
   const problems=[];
+  for(const scroller of root.querySelectorAll('.multiplayer-roster,.answer-scroll')){
+   if(!visible(scroller))continue;
+   const box=scroller.getBoundingClientRect();
+   if(box.left< -1 || box.right>innerWidth+1)problems.push({class:scroller.className,issue:'Scroll area outside viewport'});
+  }
   for(const n of root.querySelectorAll('button,strong,h2,h3,h4,label,input,select')) {
    if(!visible(n))continue;
    const r=n.getBoundingClientRect();
    if(r.width<3||r.height<3)continue;
    if(n.matches('.focus-navigation .control') && (r.width<44 || r.height<44))problems.push({text:n.textContent,issue:'Mode navigation target is smaller than 44px',width:r.width,height:r.height});
-   // Rosters/keyboards scroll intentionally; ellipsis is explicit truncation.
-   // Inputs scroll their value; label scrollWidth may include a child's focus outline.
-   if(n.closest('.multiplayer-roster,.answer-scroll') || getComputedStyle(n).textOverflow==='ellipsis')continue;
-   if(r.right>innerWidth+1||r.left< -1||(!n.matches('input,select,label')&&n.scrollWidth>n.clientWidth+2))problems.push({text:(n.getAttribute('aria-label')||n.textContent).slice(0,80),class:n.className,left:Math.round(r.left),right:Math.round(r.right),width:n.clientWidth,scroll:n.scrollWidth});
+   // Ellipsis shortens the label. The control itself still needs to fit.
+   const clippedText=!n.matches('input,select,label') && getComputedStyle(n).textOverflow!=='ellipsis' && n.scrollWidth>n.clientWidth+2;
+   const scroller=n.closest('.multiplayer-roster,.answer-scroll');
+   let reachable=r.left>=-1 && r.right<=innerWidth+1;
+   if(scroller){
+    const box=scroller.getBoundingClientRect();
+    const overflow=getComputedStyle(scroller).overflowX;
+    if(overflow!=='visible'){
+     const left=box.left+scroller.clientLeft, right=left+scroller.clientWidth;
+     const before=scroller.scrollLeft;
+     try {
+      if((r.left<left || r.right>right) && ['auto','scroll'].includes(overflow)){
+       scroller.scrollTo({left:before+r.left-left,behavior:'instant'});
+      }
+      const after=n.getBoundingClientRect();
+      reachable=after.left>=left-1 && after.right<=right+1;
+     } finally {
+      if(scroller.scrollLeft!==before)scroller.scrollTo({left:before,behavior:'instant'});
+     }
+    }
+   }
+   if(!reachable || clippedText)problems.push({text:(n.getAttribute('aria-label')||n.textContent).slice(0,80),class:n.className,left:Math.round(r.left),right:Math.round(r.right),width:n.clientWidth,scroll:n.scrollWidth});
   }
   const full=document.querySelector('.notes-fullscreen:not([hidden])'), wordmark=document.querySelector('.wordmark');
   if(full&&wordmark&&getComputedStyle(wordmark.closest('.brand')).display!=='none'){const a=full.getBoundingClientRect(),b=wordmark.getBoundingClientRect();if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)problems.push({text:'Fullscreen overlaps wordmark'});}
   return {pageOverflow:document.documentElement.scrollWidth>innerWidth+1,dialogOverflow:root.tagName==='DIALOG'&&root.scrollWidth>root.clientWidth+1,problems};
- });
+}
+async function inspect(page,label) {
+ await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+ const result=await page.evaluate(inspectLayout);
  if(result.pageOverflow||result.dialogOverflow||result.problems.length)findings.push({label,...result});
  if(process.env.TUNO_SCREENSHOTS === '1' || result.pageOverflow || result.dialogOverflow || result.problems.length) await page.screenshot({path:`dist/validation/mobile-layout-${process.env.TUNO_BROWSER || 'chromium'}/${label}.png`,fullPage:true});
 }
 try{
+ // Exercise both ends of an overflowing row, then make its last button unreachable.
+ const probe=await browser.newPage({viewport:{width:320,height:480}});
+ await probe.setContent(`<div class="answer-scroll" style="width:120px;overflow-x:auto;white-space:nowrap">
+   <button>First</button><button style="margin-left:160px">Last</button></div>
+   <button style="position:fixed;left:-20px;text-overflow:ellipsis;overflow:hidden">Outside</button>`);
+ await probe.locator('.answer-scroll').evaluate(n=>n.scrollLeft=40);
+ assert.deepEqual((await probe.evaluate(inspectLayout)).problems.map(p=>p.text),['Outside']);
+ assert.equal(await probe.locator('.answer-scroll').evaluate(n=>n.scrollLeft),40);
+ await probe.locator('.answer-scroll').evaluate(n=>{n.scrollLeft=0;n.style.overflowX='hidden';});
+ assert.deepEqual((await probe.evaluate(inspectLayout)).problems.map(p=>p.text),['Last','Outside']);
+ await probe.close();
 for(const [width,height] of [[320,667],[360,800],[390,844],[600,800],[768,1024],[844,390]]){
  const page=await browser.newPage({viewport:{width,height},hasTouch:true});
  page.on('pageerror',error=>errors.push(error.message));

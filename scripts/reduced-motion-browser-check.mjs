@@ -171,9 +171,14 @@ async function review(browser, name, surface) {
       // Firefox announces a change of this setting only when it draws. Two changes between drawings would go unnoticed.
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
       // Ask for less motion in the middle of a nod. The nod ends at once.
+      // A busy browser can take longer than that nod to pass the setting on, so look one drawing after it arrived.
+      await page.evaluate(() => {
+        const wish = window.wish = matchMedia('(prefers-reduced-motion: reduce)');
+        window.calmed = new Promise(done => wish.addEventListener('change', () => requestAnimationFrame(() => requestAnimationFrame(done)), { once: true }));
+      });
       await surface.tap(page);
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.waitForTimeout(60);
+      await page.evaluate(() => window.calmed);
       const still = await joined('stopped');
       const quiet = async (state, ms, beats) => {
         const seen = await page.evaluate(args => window.heads.watch(...args), [ms, beats]);

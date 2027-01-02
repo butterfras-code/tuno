@@ -5,11 +5,12 @@
 //   node classroom/mixed-version-rehearsal.mjs --previous <SHA> [--candidate <ref>] [--case <text>]
 //   node classroom/mixed-version-rehearsal.mjs --releases   Lists the releases it knows.
 //
-// The named previous release is built once, outside the checkout.
+// The named previous release is cached outside the checkout.
 // The candidate is this checkout's dist/ and class server unless you name a ref. TUNO_BROWSER=firefox selects Firefox.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { openReleaseCache, releaseParts } from './release-cache.mjs';
 import http from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -19,7 +20,7 @@ import { parseArgs } from 'node:util';
 import { printedNote, answerName, startPractice } from '../scripts/notes-setup-helpers.mjs';
 import { chromium, firefox } from '../scripts/test-browsers.mjs';
 import { gameNotes } from '../src/apps/tunotes/arcade-sharing.ts';
-import { keySignature } from '../src/apps/tunotes/domain/notation.ts';
+import { keySignature, pitchLabel } from '../src/apps/tunotes/domain/notation.ts';
 import { defaultPreset, normalizePreset } from '../src/apps/tunotes/domain/presets.ts';
 import { defaultTimed } from '../src/apps/tunotes/engine/challenge.ts';
 import { emptySnapshot } from '../src/apps/tunotes/persistence/store.ts';
@@ -49,10 +50,14 @@ const releases = new Map([
   ['1f0f8a19c7005f70031825f6dc51f2498aa65ebb', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1', 'slide-positions-1', 'merge-beats-1']],
   // The same file and the same class server as 1f0f8a19.
   ['fa07cba401528a47cc1640795fa7e934fa063951', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1', 'slide-positions-1', 'merge-beats-1']],
+  // The same file and the same class server as fa07cba4.
+  ['1e840b8e5acec3bdd3db552488aff93db561224c', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1', 'slide-positions-1', 'merge-beats-1']],
+  // The same file and the same class server as 1e840b8e.
+  ['e2ee4e483170874638ca3be8a69ffba9f70fdc76', ['range-collection-1', 'range-collection-2', 'uncommon-names-1', 'team-survival-1', 'level-meter-1', 'chromatic-solfege-1', 'slide-positions-1', 'merge-beats-1']],
 ]);
 if (options.releases) { console.log(JSON.stringify([...releases.keys()])); process.exit(); }
 // These have sending.ts: their pages and class servers pass a whole key on. All the ones before shortened F♯ major.
-const sendWhole = new Set(['5fbe8726e868d3005f652fa246ed944ad99997ab', '1f0f8a19c7005f70031825f6dc51f2498aa65ebb', 'fa07cba401528a47cc1640795fa7e934fa063951']);
+const sendWhole = new Set(['5fbe8726e868d3005f652fa246ed944ad99997ab', '1f0f8a19c7005f70031825f6dc51f2498aa65ebb', 'fa07cba401528a47cc1640795fa7e934fa063951', '1e840b8e5acec3bdd3db552488aff93db561224c', 'e2ee4e483170874638ca3be8a69ffba9f70fdc76']);
 if (!/^[0-9a-f]{8,40}$/i.test(options.previous ?? '')) throw Error('Pass --previous <release SHA> (8–40 hex digits), never a branch name.');
 const matches = [...releases.keys()].filter(sha => sha.startsWith(options.previous.toLowerCase()));
 if (matches.length !== 1) throw Error('Unknown or ambiguous previous release ' + options.previous + '. Check its class formats and add evidence to the releases table.');
@@ -61,39 +66,34 @@ const reads = format => releases.get(previous).includes(format);
 const teamSurvival = reads('team-survival-1');
 const sentWhole = sendWhole.has(previous);
 
-/** Builds a release from its commit. The folder is reused, because a commit never changes. */
-function release(ref) {
-  const sha = run('git', ['rev-parse', '--verify', ref + '^{commit}']).toString().trim();
-  const folder = path.join(tmpdir(), 'tuno-releases', sha);
-  if (!existsSync(folder)) {
+const cache = process.env.TUNO_RELEASE_CACHE || path.join(tmpdir(), 'tuno-releases');
+const resolveCommit = ref => run('git', ['rev-parse', '--verify', ref + '^{commit}']).toString().trim();
+function release(session, sha) {
+  const locks = new Map(releaseParts.map(part => [part, run('git', ['show', sha + ':' + path.posix.join(part, 'package-lock.json')])]));
+  return session.release(sha, locks, work => {
     console.log('Building', sha.slice(0, 7));
-    mkdirSync(path.dirname(folder), { recursive: true });
-    const work = mkdtempSync(folder + '-');
     execFileSync('tar', ['x', '-C', work], { input: run('git', ['archive', sha]) });
-    for (const part of ['', 'classroom']) {
-      // The installed packages fit if both commits lock the same ones.
-      if (readFileSync(path.join(root, part, 'package-lock.json')).equals(readFileSync(path.join(work, part, 'package-lock.json')))) symlinkSync(path.join(root, part, 'node_modules'), path.join(work, part, 'node_modules'));
-      else run('npm', ['ci', '--no-audit', '--no-fund'], path.join(work, part));
-    }
-    run('npm', ['run', 'build:official'], work);
-    renameSync(work, folder);
-  }
-  return folder;
+  }, (source, dir) => {
+    for (const name of ['package.json', 'package-lock.json']) writeFileSync(path.join(dir, name), readFileSync(path.join(source, name)));
+    run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], dir);
+  }, work => run('npm', ['run', 'build:official'], work));
 }
 /** The candidate with everything in sending.ts turned off, as the release that stops sending would have it. */
 function stoppedRelease(source) {
   const work = path.join(scratch, 'stopped'); mkdirSync(work);
   execFileSync('tar', ['x', '-C', work], { input: run('tar', ['c', ...['node_modules', 'dist', '.git', '.wrangler'].map(name => '--exclude=' + name), '.'], source) });
-  for (const part of ['', 'classroom']) symlinkSync(path.join(root, part, 'node_modules'), path.join(work, part, 'node_modules'));
-  const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices)): true,$/gm, '$1: false,');
+  for (const part of releaseParts) symlinkSync(path.join(source, part, 'node_modules'), path.join(work, part, 'node_modules'));
+  const file = path.join(work, 'src/shared/sharing/sending.ts'), text = readFileSync(file, 'utf8'), off = text.replace(/^(  (?:completeKeys|noteChoices|doubles)): true,$/gm, '$1: false,');
   assert.equal(off.match(/: false,$/gm).length, 4); writeFileSync(file, off);
   run('npm', ['run', 'build:official'], work); return work;
 }
 const freePort = () => new Promise(resolve => { const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
-async function classServer(folder, state) {
+async function classServer(folder, state, readerFd) {
   const port = await freePort();
   const child = spawn('./node_modules/.bin/wrangler', ['dev', '--assets', '../dist/hosted', '--port', String(port), '--inspector-port', '0', '--persist-to', state],
-    { cwd: path.join(folder, 'classroom'), detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+    // A detached server can outlive its parent. Keep its cache lease until it exits.
+    { cwd: path.join(folder, 'classroom'), detached: true, stdio: ['ignore', 'pipe', 'pipe', readerFd],
+      env: { ...process.env, CI: '1', MINIFLARE_CACHE_DIR: path.join(state, 'miniflare-cache'), WRANGLER_SEND_METRICS: 'false' } });
   let log = ''; for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { log += data; });
   for (const start = Date.now(); ; await delay(150)) {
     if (await fetch(`http://localhost:${port}/class-api/none`).then(response => response.status === 404, () => false)) break;
@@ -236,8 +236,15 @@ async function playCFlat(page) {
   await page.locator('.memory-staff .notehead').waitFor();
   assert.equal(await printedNote(page, '.memory-staff .staff'), 'C♭4');
   await page.locator('.memory-view[data-phase="response"]').waitFor();
+  // A finished round shows for less than a second and then the next note comes. On a busy computer that can pass between
+  // the press and the next look from outside, so the page itself keeps what came after the press.
+  await page.evaluate(() => {
+    const game = document.querySelector('.memory-view');
+    window.afterwards = [];
+    new MutationObserver(() => window.afterwards.push(game.dataset.phase)).observe(game, { attributeFilter: ['data-phase'] });
+  });
   await btn(page.locator('.memory-play'), answerName('C♭4')).and(page.locator('[data-repeat="false"]')).click();
-  await page.locator('.memory-view[data-phase="complete"]').waitFor();
+  assert.equal(await page.waitForFunction(() => window.afterwards.find(phase => phase !== 'response')).then(handle => handle.jsonValue()), 'complete', 'C♭ is the right answer');
 }
 
 async function submitCount(page, round) {
@@ -383,6 +390,17 @@ const cases = {
     assert.equal(await launch(teacher, practice), undefined); await plays(current);
     return [teacher, old, current, late, display, tab];
   },
+  async 'each student’s own range: a teacher’s range that a page cannot read holds no student'({ room, person }) {
+    const { teacher, join, wall } = await room('candidate'), [old, current, display] = await Promise.all([person('previous'), person('candidate'), person('previous')]);
+    await Promise.all([join(old), join(current), wall(display)]);
+    assert.equal(await launch(teacher, { activity: 'practice', rangePolicy: 'personal', settings: chosen('practice') }), undefined);
+    await Promise.all([old, current].map(async page => {
+      await page.waitForFunction(() => location.pathname === '/notes/' && window.view?.classMode?.notes);
+      await page.locator('.notes-workspace-header').filter({ hasText: 'Your range · ' + defaultPreset.name }).waitFor(); await plays(page, 3, defaultPreset.pool.map(pitchLabel).join(' '));
+    }));
+    assert.equal(await teacher.evaluate(() => view.roster.some(seat => seat.held)), false);
+    return [teacher, old, current, display];
+  },
   async 'a link with note choices: opened whole, or refused in words'({ room, person }) {
     const { teacher } = await room('candidate'), [old, current] = await Promise.all([person('previous'), person('candidate')]);
     const link = await activityUrl(host(teacher), notesAdapter, chosen('practice'));
@@ -478,11 +496,15 @@ const needsOldServer = new Set([stopping, 'new teacher page, old class server: a
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'tuno-mixed-')), results = [], cleanup = [];
 try {
-  const folders = { previous: release(previous), candidate: options.candidate ? release(options.candidate) : root };
+  const candidate = options.candidate && resolveCommit(options.candidate);
+  const session = openReleaseCache(cache, new Set([...releases.keys(), candidate]));
+  cleanup.push(() => session.close());
+  const folders = { previous: release(session, previous), candidate: candidate ? release(session, candidate) : root };
+  session.start();
   const selected = Object.entries(cases).filter(([name]) => name.includes(options.case));
   if (selected.some(([name]) => name === stopping)) folders.stopped = stoppedRelease(folders.candidate);
   let shared;
-  const servers = selected.some(([name]) => !needsOldServer.has(name)) ? (shared = await classServer(folders.candidate, path.join(scratch, 'shared'))) : undefined;
+  const servers = selected.some(([name]) => !needsOldServer.has(name)) ? (shared = await classServer(folders.candidate, path.join(scratch, 'shared'), session.readerFd)) : undefined;
   if (servers) cleanup.push(() => shared.stop());
   // More classes at once than this make Firefox miss its timeouts.
   const waiting = [...selected], next = async () => { for (let item; (item = waiting.shift());) await rehearse(item); };
@@ -490,9 +512,9 @@ try {
     const started = Date.now(), own = needsOldServer.has(name), state = path.join(scratch, String(selected.findIndex(([other]) => other === name)));
     let host, group, server;
     try {
-      server = own ? await classServer(folders.previous, state) : shared;
+      server = own ? await classServer(folders.previous, state, session.readerFd) : shared;
       host = await site(folders, server); group = people(host);
-      const swap = async version => { host.state.server = undefined; await server.stop(); server = await classServer(folders[version], state); host.state.server = server; };
+      const swap = async version => { host.state.server = undefined; await server.stop(); server = await classServer(folders[version], state, session.readerFd); host.state.server = server; };
       const pages = await check({ ...group, swap });
       const broken = [...new Set(pages.flatMap(page => page.errors))]; assert.equal(broken.length, 0, 'script errors: ' + broken.join(' | '));
       results.push({ name, result: 'passed', seconds: (Date.now() - started) / 1000 });
@@ -506,4 +528,4 @@ try {
   for (const { name, result, reason, seconds } of results) console.log(result === 'passed' ? '✔' : '✖', name, reason ?? `(${seconds.toFixed(0)} s)`);
   console.log(`Previous ${report.previous}, candidate ${report.candidate}: ${results.filter(item => item.result === 'passed').length} of ${results.length} cases passed.`);
   if (results.some(item => item.result !== 'passed')) process.exitCode = 1;
-} finally { await browser.close(); for (const stop of cleanup) await stop(); rmSync(scratch, { recursive: true, force: true }); }
+} finally { await browser.close(); for (const stop of cleanup.reverse()) await stop(); rmSync(scratch, { recursive: true, force: true }); }

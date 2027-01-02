@@ -1,3 +1,4 @@
+import { saveBest } from '../persistence/yard-best.ts';
 import { sequenceProblem } from '../domain/playability.ts';
 import { reinforcement } from '../domain/enharmonic.ts';
 import { reinforcementLine } from './answer-feedback.ts';
@@ -41,7 +42,7 @@ import { startInputControl } from './start-input-control.ts';
 import { yardGuardScene } from './yard-guard-scene.ts';
 
 const SETTINGS_KEY = 'tunotes:yard-guard-settings';
-const BEST_PREFIX = 'tunotes:yard-guard-best:';
+
 const UPGRADE_ORDER: readonly UpgradeId[] = ['tempo', 'resonance', 'ensemble', 'dog-food', 'fermata', 'fortissimo'];
 
 // Compact buttons keep the full upgrade name and current cost in their accessible label.
@@ -77,13 +78,6 @@ interface SavedYardSettings {
   muted: boolean;
   presetId?: string;
   customSource?: PresetSource;
-}
-
-interface BestRecord {
-  wins: number;
-  bestTreats: number;
-  bestWave: number;
-  bestElapsedMs: number;
 }
 
 function formatClock(ms: number) {
@@ -123,32 +117,6 @@ function saveSettings(settings: SavedYardSettings) {
   } catch {
     /* Memory-only settings when storage is blocked. */
   }
-}
-
-function loadBest(mode: YardTimerMode): BestRecord {
-  try {
-    const raw = localStorage.getItem(BEST_PREFIX + mode);
-    if (raw) return JSON.parse(raw) as BestRecord;
-  } catch {
-    /* Ignore unavailable storage. */
-  }
-  return { wins: 0, bestTreats: 0, bestWave: 1, bestElapsedMs: 0 };
-}
-
-function saveBest(mode: YardTimerMode, game: YardGuard) {
-  const prev = loadBest(mode);
-  const next: BestRecord = {
-    wins: prev.wins + (game.phase === 'victory' ? 1 : 0),
-    bestTreats: Math.max(prev.bestTreats, game.treatsEarned),
-    bestWave: Math.max(prev.bestWave, game.wave),
-    bestElapsedMs: Math.max(prev.bestElapsedMs, Math.floor(game.elapsedMs)),
-  };
-  try {
-    localStorage.setItem(BEST_PREFIX + mode, JSON.stringify(next));
-  } catch {
-    /* Ignore unavailable storage. */
-  }
-  return next;
 }
 
 export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
@@ -812,9 +780,10 @@ export function yardGuardView(store: NotesStore, assigned?: YardSettings) {
     row('Pack size', `${game.activeDogs.length} / ${YARD_CONFIG.maxDogs}`);
 
     const best = saveBest(timerMode, game);
+    const label = best.persisted ? 'Personal best' : 'Best (not saved)';
     resultBest.textContent = timerMode === 'endless'
-      ? `Personal best · Wave ${best.bestWave} · ${best.bestTreats} Treats`
-      : `Personal best · ${best.wins} win${best.wins === 1 ? '' : 's'} · ${best.bestTreats} Treats`;
+      ? `${label} · Wave ${best.bestWave} · ${best.bestTreats} Treats`
+      : `${label} · ${best.wins} win${best.wins === 1 ? '' : 's'} · ${best.bestTreats} Treats`;
     resultTitle.focus({ preventScroll: true });
   }
 

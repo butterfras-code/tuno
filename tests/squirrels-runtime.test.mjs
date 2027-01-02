@@ -133,6 +133,48 @@ for (const [family, { companion: buddy, beat }] of Object.entries(families)) {
     assert.deepEqual(anchors(carried.at(carried.end).pose), anchors(buddy.state('happy')));
   });
 
+  test(`${family}: one branch supports the beat, the board and the sleeping portrait`, () => {
+    const seen = drawings();
+    const oak = 'data-part="branch"';
+    for (const pulse of [undefined, { playing: true, mode: 'bounce' },
+      { playing: true, mode: 'sides', barEdge: 'first' }, { playing: true, mode: 'edges', still: true }]) {
+      const svg = beat(pulse);
+      seen.see(svg, 'perched beat');
+      assert.equal(svg.split(oak).length, 2);
+      assert.ok(svg.indexOf(oak) < svg.indexOf('data-squirrel='));
+      const [, , width, height] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+      assert.ok(width < 1000 && height < 800, 'frame the metronome tighter than the full stage');
+    }
+    const rest = buddy.shown('sleep');
+    assert.ok(!draw(rest).includes(oak));
+    for (const opacity of [1, '0.350', 0, 1]) {
+      const svg = buddy.picture(rest, buddy.FRAME.bed, buddy.cushion(opacity));
+      seen.see(svg, 'tuner fade');
+      assert.ok(svg.includes(`${oak} opacity="${opacity}"`));
+    }
+    assert.ok(decodeURIComponent(squirrelPortrait(family, false, true)).includes(oak));
+    assert.ok(!decodeURIComponent(squirrelPortrait(family, true)).includes(oak));
+  });
+
+  test(`${family}: the branch and both pairs of feet dip together on an accent`, () => {
+    const seen = drawings();
+    const dip = (pulse) => {
+      const svg = beat({ playing: true, mode: 'bounce', index: 1, fraction: .1, ...pulse });
+      seen.see(svg, 'accented beat');
+      const [, y] = svg.match(/<g data-part="bough" transform="translate\(0 ([\d.]+)\)"><g data-part="branch"/);
+      assert.match(svg, /<\/g><\/svg>\s*$/, 'the group holds the pair as well as the oak');
+      return Number(y);
+    };
+    for (const mode of ['bounce', 'sides']) {
+      assert.equal(dip({ mode }), 0, 'an ordinary beat leaves the branch alone');
+      assert.ok(dip({ mode, accent: .5 }) > 0);
+      assert.ok(dip({ mode, accent: 1 }) > dip({ mode, accent: .5 }));
+      assert.equal(dip({ mode, accent: 1, still: true }), 0, 'reduced motion');
+    }
+    assert.equal(dip({ mode: 'edges', accent: 1 }), 0);
+    assert.equal(dip({ playing: false, accent: 1 }), 0);
+  });
+
   test(`${family}: pulse comes from the beat clock and edge mode stays quiet`, () => {
     const pulse = { playing: true, mode: 'bounce', index: 3, accent: 1, fraction: 0 };
     const down = beat(pulse);

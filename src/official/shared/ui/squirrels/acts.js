@@ -564,6 +564,13 @@ export function stage(o) {
       const close = (p, k) => ({ face: { lids: p.face.lids.map((lid) => mix(lid, 1, k)) } });
       pose = on(pose, close(pose.steph, o.blink), close(pose.carl, o.blink ** 2));
     }
+    if (o.metronome) {
+      // Curl the brushes up behind the ears so both players fit beside the BPM dial.
+      // Keep the planted feet, tapping heads and downbeat contact in stage coordinates.
+      const lift = [10, 17, 16, 9, 3, 0, 0];
+      const tuck = (p) => ({ ...p, tail: p.tail.map((angle, i) => angle + lift[i]) });
+      return { box: '72 138 864 662', pose: both(tuck(pose.steph), tuck(pose.carl)) };
+    }
     if (o.who === 'pair') return { box: FULL, pose };
     return { box: FULL, pose: both({ ...pose.steph, x: pose.steph.x + SOLO_SHIFT }, { ...pose.carl, x: pose.carl.x - LEAN.carl.x + 430 }) };
   }

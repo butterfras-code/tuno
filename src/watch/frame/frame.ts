@@ -3,7 +3,7 @@ import { scripts } from '../journeys/index.ts';
 import { whistle } from '../journeys/trail.ts';
 import { seedChance } from '../journeys/stage.ts';
 import type { FromFrame, ToFrame } from '../messages.ts';
-import { stoppableClock } from './clock.ts';
+import { pausing, stoppableClock } from './clock.ts';
 import { isolate } from './isolate.ts';
 import { teach } from './lesson.ts';
 import { musician } from './musician.ts';
@@ -22,7 +22,7 @@ async function play() {
   isolate(Context, { ...(output ? { 'tunotes:note-sounds': 'true' } : {}) }, player?.devices);
   // Offered where an ordinary visit would offer it, so that the tabs beside it have their usual width.
   if (asked.get('full')) Object.defineProperty(document, 'fullscreenEnabled', { value: true });
-  const clock = stoppableClock();
+  const clock = stoppableClock(), together = pausing(clock, output);
   const press = seedChance(variant.seed);
 
   let begin = () => {}, heard = false, wanted = true;
@@ -32,9 +32,8 @@ async function play() {
     if (event.source !== parent || event.origin !== new URL(location.href).origin) return;
     const { watch, on, rate } = event.data as ToFrame;
     if (watch === 'begin') begin();
-    if (watch === 'pause') { clock.stop(); output?.stop(); }
-    // Audio restarts first, so the beat and the picture leave together.
-    if (watch === 'resume') void Promise.resolve(output?.go()).then(() => clock.go());
+    if (watch === 'pause') together.stop();
+    if (watch === 'resume') void together.go();
     if (watch === 'speed' && rate) { clock.speed(rate); output?.speed(rate); }
     if (watch === 'sound') { wanted = Boolean(on); if (heard) output?.volume(wanted); }
   });
@@ -49,6 +48,7 @@ async function play() {
       heard = true;
       output?.volume(wanted);
       clock.go();
+      together.learn();
     },
     rush(times) {
       if (times > 1) say({ watch: 'preparing' });

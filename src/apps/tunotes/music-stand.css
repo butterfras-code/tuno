@@ -276,9 +276,8 @@ html body #home.is-playing.music-stand:has(.suite-header) {
   h2 { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .practice-beats { flex-wrap: wrap; justify-content: center; gap: 0 3px; max-width: 100%; }
 }
-/* A short, narrow column with the beats has no room for the slide's picture. The position stays. */
+/* Keep the position and hold cue on one line in a short column. */
 #home.is-playing.music-stand[data-short][data-compact] .practice-view:has(.practice-beats:not([hidden],:empty)) .slide-input {
-  .slide-horn { display: none; }
   .slide-cue { display: flex; align-items: baseline; justify-content: center; gap: 6px; line-height: 1; }
 }
 /* In the narrowest column the four beats stay together, under their label. */

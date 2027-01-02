@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { rehearsals } from '../classroom/rehearse.mjs';
 import { browserChecks } from '../scripts/browser-checks.mjs';
-import { firefoxChecks, closestChecks, parseSmartCheckArgs, planSmartCheck, selectBrowserChecks, selectClassroomRehearsals } from '../scripts/smart-check.mjs';
+import { firefoxChecks, firstChecks, closestChecks, parseSmartCheckArgs, planSmartCheck, selectBrowserChecks, selectClassroomRehearsals } from '../scripts/smart-check.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -99,6 +99,8 @@ test('cold-cache fallback rules cover every major application area', () => {
       ['src/apps/rhythm-craft/model.ts', 'rhythm-craft-browser-check.mjs'],
       ['src/board/main.ts', 'board-browser-check.mjs'],
       ['src/worksheets/pdf.ts', 'worksheets-browser-check.mjs'],
+      ['src/apps/tunotes/ui/hot-dog-view.ts', 'arcade-fit-browser-check.mjs'],
+      ['src/apps/rhythm-walk/counting-dock.ts', 'counting-corrections-browser-check.mjs'],
       ['src/watch/watch.ts', 'watch-browser-check.mjs'],
       ['src/watch/journeys/tug.ts', 'journeys-browser-check.mjs'],
       ['src/official/watch/rehearsal.ts', 'journeys-browser-check.mjs'],
@@ -178,4 +180,15 @@ test('the checks most specific to a change come first', () => {
   const { checks, closest } = selectBrowserChecks(repoRoot, ['scripts/drummer-browser-check.mjs', 'src/apps/rhythm-walk/main.ts'], { store: '/none' });
   assert.equal(closest[0], 'drummer-browser-check.mjs');
   assert.ok(closest.length <= 8 && closest.every(name => checks.includes(name)));
+});
+
+test('the checks of a changed part are added and go first', () => {
+  const pick = file => selectBrowserChecks(repoRoot, [file], { store: '/none' });
+  const tug = pick('src/apps/tunotes/ui/chromatic-tug.ts');
+  assert.deepEqual(firstChecks(tug).slice(0, 3), ['tug-start-browser-check.mjs', 'tug-pull-browser-check.mjs', 'tug-contrast-browser-check.mjs']);
+  assert.ok(tug.checks.includes('tug-start-browser-check.mjs') && tug.checks.includes('notes-challenge-browser-check.mjs'), 'other users of the rope are still checked');
+  assert.equal(firstChecks(pick('src/shared/ui/controls.css'))[0], 'shared-controls-browser-check.mjs');
+  // What only the parts add must not shorten the Firefox list of a small selection.
+  const small = Array.from({ length: 12 }, (_, i) => `c${i}.mjs`);
+  assert.equal(firefoxChecks(['src/styles.css'], { checks: [...small, 'extra.mjs'], closest: [], added: ['extra.mjs'] }).length, 13);
 });

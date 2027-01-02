@@ -837,8 +837,10 @@ const sections = {
   async silence(browser) {
     const watch = await viewer(browser, usual, { expectErrors: true }), { context, page } = watch;
     await context.route(/watch\/frame\.js/, route => page.frames().length > 1 && route.request().frame().url().includes('note-names') ? route.fulfill({ body: '', contentType: 'text/javascript' }) : route.fallback());
-    await visit(page, '?journey=note-names');
-    await onScreen(page, 'trumpet-warm-up', 20_000);
+    // The player gives each frame twelve seconds. First the silent one uses them up, and then the next one gets its own.
+    const gaveUp = page.waitForEvent('console', { predicate: message => /note-names \(treble\) stopped: the frame did not get ready/.test(message.text()), timeout: 15_000 });
+    await Promise.all([gaveUp, visit(page, '?journey=note-names')]);
+    await onScreen(page, 'trumpet-warm-up');
     assert.equal(await page.locator('iframe').count(), 1);
     await watch.close();
   },

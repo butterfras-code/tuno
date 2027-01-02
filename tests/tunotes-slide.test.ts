@@ -11,7 +11,7 @@ import { presets } from '../src/apps/tunotes/domain/presets.ts';
 import { parsePitch } from '../src/apps/tunotes/domain/notation.ts';
 import { Practice } from '../src/apps/tunotes/engine/practice.ts';
 import { Slide, SLIDE_GAME_SETTLE_MS } from '../src/apps/tunotes/engine/slide.ts';
-import { fitSlide, positionAt } from '../src/apps/tunotes/engine/slide-fit.ts';
+import { slideStops, bellRim, fitSlide, positionAt } from '../src/apps/tunotes/engine/slide-fit.ts';
 import { FINGERING_SETTLE_MS as settle } from '../src/shared/input/fingering-policy.ts';
 import { seeded } from './musical-model-support.ts';
 
@@ -110,11 +110,19 @@ test('in games a fresh correct press scores at once, and a sweep still has to se
   assert.ok(attacks.every(Boolean));
   s.update({session:1,prompt:2},true); s.release('4'); s.press('4',4); t.mock.timers.tick(500); assert.deepEqual(results,[6,4]);
 });
+test('the slide reaches farther per semitone and the bell separates third and fourth', () => {
+  assert.equal(slideStops[0], 0);
+  assert.equal(slideStops[6], 1);
+  assert.ok(slideStops[2]! < bellRim && bellRim < slideStops[3]!);
+  assert.ok(bellRim - slideStops[2]! < slideStops[3]! - bellRim);
+  const gaps = slideStops.slice(1).map((x,i) => x-slideStops[i]!);
+  for (let i=1; i<gaps.length; i++) assert.ok(Math.abs(gaps[i]!/gaps[i-1]! - 2**(1/12)) < 1e-10);
+});
 test('reverse, angled and vertical swipes fit, stay ordered and tolerate jitter',()=>{
   const b={width:390,height:844,top:110,touch:true,safe:{bottom:20,left:0,right:0},reading:{width:196,height:118}};
   for(const fit of [fitSlide(b),fitSlide(b,[[366,708],[17,796]]),fitSlide(b,[[28,180],[28,800]]),fitSlide(b,[[388,820],[387,701]])]){
     for(let n=1;n<=7;n++){
-      const x=fit.startX+fit.vx*fit.length*(n-1)/6, y=fit.startY+fit.vy*fit.length*(n-1)/6;
+      const x=fit.startX+fit.vx*fit.length*slideStops[n-1]!, y=fit.startY+fit.vy*fit.length*slideStops[n-1]!;
       assert.ok(x>=24&&x<=366&&y>=134&&y<=804);
       assert.equal(positionAt(fit,x,y),n);
       assert.equal(positionAt(fit,x+3,y-3,n),n);

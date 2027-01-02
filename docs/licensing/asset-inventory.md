@@ -115,6 +115,11 @@ balance and the Super ending. Codex redrew the [cottage](../../src/official/watc
 in SVG, planted Carl’s weight over his feet, and animated two answering tail flicks
 and a shared laugh. Three small leaves drawn from the project’s oak motif fall
 behind the pair. The acorn remains in the toss study and the practice reward.
+Justin requested a larger pair in UnoMet and a perch wherever the dogs have a bed.
+Codex drew the [branch](../../src/official/shared/ui/squirrels/branch.ts) in SVG using
+the booth oak’s palette and tucked the tails up for the metronome frame. On January 1,
+2027, Justin reviewed it and asked for the branch to bounce on accented beats; Claude
+added that motion. No new external assets or permissions were involved.
 
 On December 30, 2026, Justin asked for the generic squirrels in Yard Guard to become
 Steph and Carl. Claude posed the [existing figures](../../src/official/shared/ui/squirrels/perch.js)
@@ -584,3 +589,7 @@ At Justin’s request, Codex reused the seated Storybook practice portraits betw
 - **AI assistance.** Claude wrote the code.
 - **Third parties.** No stock image, font or outside artwork.
 - **Rights.** The open questions in the existing entries for Uno, Trooper and Daisy apply here too.
+
+## Trombone slide underlay · January 1, 2027
+
+Justin requested a fixed bell between third and fourth position and a moving slide behind the input. Codex redrew the shared [position indicator](../../src/apps/tunotes/ui/trombone.ts) as a close view of the grip, inner tubes, outer sleeves and bell. The return bow is outside this view. The [University of Mississippi trombone reading](https://olemiss.edu/lowbrass/lowbrassmethods/readings/trombonereading.pdf) was consulted for position landmarks. No outside artwork or path data was copied. Spacing models nominal semitone travel. Instrument proportions and tuning vary. This functional diagram uses the existing project grant, with no separate rights clearance claimed.

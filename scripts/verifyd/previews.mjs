@@ -170,17 +170,18 @@ function buildingPageHtml(entry) {
 }
 
 function loadConfig(dir) {
-  let redirects = [];
-  let headers = [];
-  const redirectsPath = join(dir, '_redirects');
-  if (existsSync(redirectsPath)) {
-    try { redirects = parseRedirects(readFileSync(redirectsPath, 'utf8')); } catch { /* ignore */ }
+  function rules(name, parse) {
+    const path = join(dir, name);
+    try {
+      return parse(readFileSync(path, 'utf8'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        console.warn(`[verifyd] Preview is serving without rules from ${path}: ${error.message}`);
+      }
+      return [];
+    }
   }
-  const headersPath = join(dir, '_headers');
-  if (existsSync(headersPath)) {
-    try { headers = parseHeaders(readFileSync(headersPath, 'utf8')); } catch { /* ignore */ }
-  }
-  return { redirects, headers };
+  return { redirects: rules('_redirects', parseRedirects), headers: rules('_headers', parseHeaders) };
 }
 
 function toPublicEntry(entry) {

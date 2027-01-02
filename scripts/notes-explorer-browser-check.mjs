@@ -195,6 +195,19 @@ try {
   const at = async n => { const b = await page.locator('.slide-rail span:nth-child('+n+')').boundingBox(); return [b.x+b.width/2,b.y+b.height/2]; };
   assert.equal(await pointed(),false);
   const placed = await still();
+  // In the default horizontal layout, project the grip onto its pad after travel settles.
+  for (const n of [3, 4]) {
+    await keys.down(String(n));
+    await page.waitForFunction(n => {
+      const mid = selector => {
+        const r = document.querySelector('.slide-rail ' + selector).getBoundingClientRect();
+        return r.x + r.width/2;
+      };
+      const grip = mid('.slide-grip'), rim = mid('.slide-rim');
+      return Math.abs(grip - mid('span:nth-child('+n+')')) < 1 && (n === 3 ? grip < rim : grip > rim);
+    }, n);
+    await keys.up(String(n));
+  }
   await keys.down('6'); assert.equal(await slideAt(),'6'); assert.equal(await current(),'F2'); await page.waitForTimeout(150);
   assert.equal(await pointed(),true); assert.equal(await hint(),'Hold a partial to blow');
   assert.deepEqual(await still(),placed,'the pointer to the partials moves nothing');

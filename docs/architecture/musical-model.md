@@ -32,9 +32,9 @@ Keep them separate. Vocabulary never chooses the next note. An input may hide a 
 | `transpose` B𝄪4 up a major second | Refused: it needs a triple sharp |
 | `spellSound(61)` in D♭ major, then in A major | D♭4, then C♯4 |
 
-`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental is refused everywhere except in [version 2 saved ranges](range-collections.md#version-2), which have their own reader.
+`notation.ts` is the adapter for the app. It keeps the names, messages and types that the app already uses, and adds clefs and staff places. Its `Accidental` type still ends at one sharp or flat. A double accidental is refused everywhere except in [version 2 ranges](range-collections.md#version-2), which have their own reader.
 
-Not included yet: sending double accidentals, minor scales, and spelled instrument intervals in the catalog.
+Minor scales and spelled instrument intervals in the catalog are still outside this model.
 
 ## Printed signs
 
@@ -51,7 +51,7 @@ A place is a letter and an octave: F♯4 does not change F5. A row of prompts re
 
 ### Double sharps and double flats
 
-Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. The answer board and every engine can ask and accept one. [Chromatic Tug](chromatic-tug.md#where-it-is-open) can choose one, as part of a [theoretical key](#theoretical-keys), and save it as a [version 2 range](range-collections.md#version-2). **Nothing can send one yet.** Links and class messages take `WrittenPitch`, which ends at one sharp or flat.
+Every staff can draw and describe 𝄪 and 𝄫: prompts, previews, queues, range cards, Chromatic Tug's staff and worksheets, in all five clefs. The answer board and every engine can ask and accept one. [Chromatic Tug](chromatic-tug.md#where-it-is-open) can choose one, as part of a [theoretical key](#theoretical-keys), and save it as a [version 2 range](range-collections.md#version-2). Practice and Challenge share these ranges in links and class messages.
 
 - **One new sign replaces the old one.** After F𝄪, F♯ prints ♯ and F prints ♮. The older ♮♯ and ♮♮ are not used.
 - **Clear space.** `signRoom()` moves the note right to make room for the wider sign. A double sign keeps the space that single signs have. Drawings without one did not change.
@@ -68,7 +68,7 @@ G♯ major has eight sharps: six single and F𝄪. D♯ major has nine and A♯ 
 - **`printedSignature()` places them** for every staff and for worksheets. Each letter keeps its usual line or space in each clef. A double flat gets 14 more units, because it reaches further left. The 15 ordinary signatures print exactly as before.
 - **Moving prefers ordinary keys** (R21) and **a chosen spelling stays** (R22).
 - **Note choices follow a respelling.** Removing G from A♭ major removes F𝄪 from G♯ major. The note editor shows a row for double signs only when the key or a choice uses one.
-- **It is saved, and not sent yet.** Saved work, history and backups hold one as a [version 2 range](range-collections.md#version-2). `fitsStorage()` is false for these keys, even for three notes without a double sign: version 1 cannot hold them. `normalizePreset()` still refuses them, so games cannot contain one. Practice and Challenge [read one from a link or class](range-collections.md#sending).
+- **Saving and sharing.** Saved work, history and backups hold one as a [version 2 range](range-collections.md#version-2). `fitsStorage()` is false for these keys, even for three notes without a double sign: version 1 cannot hold them. `normalizePreset()` still refuses them, so games cannot contain one. Practice and Challenge [share one by link or in class](range-collections.md#sending).
 - **Custom edits version 1 ranges**, so `storedSource()` opens it with the ordinary key and the same sounds. It does the same for a saved version 2 range, says so, and leaves the saved range alone.
 
 ## Names on screen and in speech
@@ -170,7 +170,7 @@ Every game message and version 1 range holds at most one sharp or flat. **Do not
 
 `tests/musical-spelling.test.ts` lists every file that may use the spelling module directly. Add a file there only with the change that opens that screen or format. Readers come first: a released version must be able to keep an unfamiliar range safely before any version writes one. Saved ranges, results and history now meet that rule: an unfamiliar row is [set aside, kept unchanged and never simplified](../architecture.md#tunotes-writer-ownership). Links and class messages refuse what they do not know.
 
-[Ranges with individual note choices](range-collections.md) are the first new format, in two versions. Version 2 adds 𝄪, 𝄫 and keys past seven signs. This release reads both. Chromatic Tug writes both. [Links and classes](range-collections.md#sending) carry version 1, and read version 2 before anything sends it.
+[Ranges with individual note choices](range-collections.md) are the first new format, in two versions. Version 2 adds 𝄪, 𝄫 and keys past seven signs. This release reads both. Chromatic Tug writes both. [Links and classes](range-collections.md#sending) carry both versions in Practice and Challenge.
 
 ## Safety net
 

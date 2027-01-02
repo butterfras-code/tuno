@@ -24,7 +24,7 @@ export class SilentClock extends EventTarget {
 export async function speakers() {
   const Real = window.AudioContext;
   if (!Real) return;
-  const made = new Set<{ out: GainNode; hold: () => Promise<void>; go: () => Promise<void>; mark: () => void }>();
+  const made = new Set<{ out: GainNode; hold: () => Promise<void>; go: () => Promise<void>; mark: () => void; owner: object; now: () => number }>();
   let level = 0, rate = 1;
   // The app plans its notes ahead in audio time. At another speed its plans move closer or further apart, and pitch stays.
   const owners = new WeakMap<AudioParam, Speaker>();
@@ -49,7 +49,7 @@ export async function speakers() {
       out.gain.value = level;
       out.connect(super.destination);
       Object.defineProperty(this, 'destination', { value: out });
-      const entry = { out, hold: () => super.suspend(), go: () => super.resume(), mark: () => {
+      const entry = { out, hold: () => super.suspend(), go: () => super.resume(), owner: this, now: () => this.currentTime * 1000, mark: () => {
         const real = super.currentTime;
         this.from = { real, shown: this.currentTime };
       } };
@@ -72,7 +72,7 @@ export async function speakers() {
     override createBiquadFilter() { return this.own(super.createBiquadFilter()); }
     override close() { this.closed(); return super.close(); }
   }
-  let holding = false;
+  let holding = false, turn = 0;
   const trial = new Real();
   const heard = await Promise.race([trial.resume().then(() => trial.state === 'running', () => false),
     new Promise<false>(done => setTimeout(() => done(false), 800))]);
@@ -83,8 +83,15 @@ export async function speakers() {
     /** Notes already planned keep their old time, so the player starts a demonstration with a beat again. */
     speed(value: number) { for (const item of made) item.mark(); rate = value; },
     volume(on: boolean) { level = on ? 1 : 0; for (const { out } of made) out.gain.setTargetAtTime(level, out.context.currentTime, .015); },
-    stop() { holding = true; for (const item of made) void item.hold().catch(() => {}); },
-    async go() { await Promise.all([...made].map(item => item.go().catch(() => {}))); holding = false; },
+    /** Each audio clock, in shown milliseconds. */
+    clocks: () => [...made].map(({ owner, now }) => ({ owner, now: now() })),
+    stop() { turn++; holding = true; for (const item of made) void item.hold().catch(() => {}); },
+    async go() {
+      const own = ++turn;
+      await Promise.all([...made].map(item => item.go().catch(() => {})));
+      // Stopped again meanwhile, so it is still held.
+      if (own === turn) holding = false;
+    },
   };
 }
 export type Speakers = NonNullable<Awaited<ReturnType<typeof speakers>>>;
