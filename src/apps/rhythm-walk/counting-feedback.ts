@@ -1,13 +1,15 @@
 import type { CountingAnswer, CountingEvaluation, FeedbackItem } from '../../music/counting/answer.ts';
 import type { CountingPlan, CountId, UnitId } from '../../music/counting/plan.ts';
-import type { TreatBagState } from './rewards.ts';
 export type CountingBones = 0 | 1 | 2 | 3 | 4 | 5;
 
 export const countingDimensions = ['tokens', 'rests', 'duration'] as const;
 export type CountingDimension = typeof countingDimensions[number];
-/** Each evaluator item is one point; a tied unit is never counted per bar. */
-export function countingScore(result: CountingEvaluation) {
-  const points = countingDimensions.flatMap(d => result[d].items.filter(i => i.verdict !== 'not-applicable'));
+/** Each count, real rest and connection is one point; a tied unit is never counted per bar. Leaving an ordinary note
+ * without a rest mark takes no work, so it earns nothing. Marking it as a rest is still a mistake. */
+export function countingScore(result: CountingEvaluation, plan: CountingPlan) {
+  const rests = new Set<string>(plan.units.filter(u => u.expectedRest).map(u => u.id));
+  const points = countingDimensions.flatMap(d => result[d].items.filter(i => i.verdict !== 'not-applicable'
+    && !(d === 'rests' && i.verdict === 'correct' && !rests.has(i.id))));
   const total = points.length, correct = points.filter(i => i.verdict === 'correct').length;
   const percent = total ? correct / total * 100 : null;
   // Counting has its own scale. Compare point totals, never rounded display percentages.
@@ -47,18 +49,16 @@ export interface CountingFeedbackContext {
   retryPerformance: () => void;
   /** Open Timing setup after a take that could not be lined up with the sound. */
   checkTiming?: () => void;
-  invitation?: (state: TreatBagState, interrupted: boolean, counting: CountingFeedbackContext) => HTMLElement | null;
 }
 
 /** Points and edits differ. One Rest or Connect affects a whole unit. */
 export function correctionGuide(context: CountingFeedbackContext) {
   const { plan, result, checked, answer } = context;
-  const score = result && countingScore(result);
+  const score = result && countingScore(result, plan);
   const problems = countingProblems(plan, result, checked, answer);
   const pending = problems.some(p => p.state === 'edited');
   const unresolved = problems.filter(p => p.state !== 'edited');
   const first = plan.counts.find(count => unresolved.some(p => p.item.countIds.includes(count.id)));
-  const issue = first && unresolved.find(p => p.item.countIds.includes(first.id));
   const individual = unresolved.every(p => p.dimension === 'tokens');
   const n = unresolved.length;
   const location = first?.label.split(', offset')[0]?.toLowerCase();
@@ -66,8 +66,7 @@ export function correctionGuide(context: CountingFeedbackContext) {
     : !n ? pending ? 'Check your changes.' : 'You got them all!'
     : pending ? 'Keep going!' : n === 1 ? 'One more!'
     : !individual ? 'Let’s check your counts.' : n <= 3 ? 'Just ' + n + ' to go!' : 'Let’s fix ' + n + ' counts.';
-  const hint = !first ? '' : issue?.dimension === 'rests' ? 'Check the rest in ' + location + '.'
-    : issue?.dimension === 'duration' ? 'Check connections in ' + location + '.'
-    : 'Start with ' + location + '.';
-  return { score, problems, first, pending, headline, hint, last: n === 1 && !pending };
+  // Say where, not what is wrong there. The count itself asks a question.
+  const hint = first ? 'Start with ' + location + '.' : '';
+  return { score, problems, first, pending, headline, hint };
 }

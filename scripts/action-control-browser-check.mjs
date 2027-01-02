@@ -1,3 +1,4 @@
+import { toFeedback } from './dig-ending.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { THEMES } from '../src/shared/theme/registry.ts';
@@ -148,11 +149,14 @@ async function exercise(page, theme, touch, full = true) {
     await page.getByRole('button', { name: 'Feedback', exact: true }).click();
     const feedback = await inspect('.feedback-action', 'cta');
     await activate(feedback);
+    // Nothing is written yet, so the first Check only points to the first count.
+    await page.locator('.passage .count-slot').first().focus(); await page.keyboard.press('4');
+    await page.locator('.count-check').click(); await toFeedback(page);
     await activate(await inspect('.feedback-action', 'cta'));
     const again = await inspect('.count-check', 'cta');
     assert.equal(await again.innerText(), 'Check Again');
-    await activate(again);
-    await page.getByRole('button', { name: /Fix .*count/ }).waitFor();
+    await activate(again); await toFeedback(page);
+    await page.locator('.feedback-snapshot').getByRole('button', { name: 'Edit Counts', exact: true }).waitFor();
     await inspect('.exercise-next', 'alternative');
     await activate(next);
     assert.equal(await (await inspect('.count-check', 'cta')).innerText(), 'Check');

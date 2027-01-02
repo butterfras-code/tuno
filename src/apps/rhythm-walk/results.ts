@@ -19,6 +19,8 @@ export function unalignedTake(record: AttemptRecord, a: Assessment) {
   return record.status === 'completed' && !record.microphone && a.expectedAttacks > 0 && a.capturedAttacks > 0 && a.rhythm === null
     && a.capturedAttacks <= a.policy.maximumCapturedAttacks;
 }
+/** After two takes that could not be lined up. */
+export const lateSound = (action: string) => `Sound can arrive late on some phones and headphones. Choose “${action}” to test it.`;
 /** Describe the correction actually used, without regrading or guessing why it was needed. */
 export function timingAdjustment(record: AttemptRecord, a: Assessment) {
   if (record.status !== 'completed' || record.microphone || !record.timingOffset || a.rhythm === null || !a.capturedAttacks) return null;
@@ -74,6 +76,19 @@ export function successfulTake(record: AttemptRecord, assessment: Assessment) {
   return record.status === 'completed' && assessment.basis !== 'unavailable'
     && assessment.rhythm !== null && !musicalFeedback(record, assessment).suggestion;
 }
+/** The same assessment snapshot as the review, in words. */
+export function assessmentLines(record: AttemptRecord, assessment: Assessment, rewards: NonNullable<TreatBagState['completed']>['rewards']) {
+  const mode = record.microphone ? 'Mic Beta' : (record.playStyle ?? 'hold') === 'hold' ? 'Tap + Hold' : 'Tap';
+  const metrics = el('ul', 'treat-assessment');
+  const lengthReason = rewards.categories.find(c => c.metric === 'hold')?.reason;
+  metrics.append(el('li', '', `Rhythm accuracy: ${assessment.rhythm === null || !assessment.capturedAttacks ? 'Unavailable' : `${Math.round(assessment.rhythm)}%`} · ${assessment.basis === 'performed' ? 'performed tempo' : assessment.basis === 'target' ? 'target tempo' : 'not enough evidence'}`));
+  metrics.append(el('li', '', (record.playStyle ?? 'hold') === 'tap' ? `Note lengths: Not assessed in ${mode}` : assessment.hold === null ? `Note lengths: ${lengthReason ?? 'Not enough evidence'}` : `Note lengths: ${Math.round(assessment.hold)}%`));
+  metrics.append(el('li', '', assessment.tempo ? `Tempo: ${Math.round(assessment.tempo.bpm)} BPM · target ${assessment.targetBpm} · ${tempoDescription(assessment.tempo.differencePercent, assessment)}` : 'Tempo: Not enough evidence'));
+  metrics.append(el('li', '', assessment.steadiness === null || !assessment.tempo ? 'Steady beat: Not enough evidence' : `Steady beat: ${steadinessDescription(assessment.steadiness, assessment)} · ${Math.round(assessment.steadiness)}% typical variation`));
+  const adjustment = timingAdjustment(record, assessment);
+  if (adjustment) metrics.append(el('li', 'timing-adjustment', adjustment));
+  return metrics;
+}
 export function createResults(record: AttemptRecord, assessment: Assessment, retry: () => void, next: () => void, nextIssue: string | null) {
   const panel = el('section', 'performance-results'); panel.setAttribute('aria-labelledby', 'performance-results-heading');
   const heading = el('h2', 'sr-only', record.status === 'completed' ? 'Performance results' : 'Interrupted attempt'); heading.id = 'performance-results-heading'; heading.tabIndex = -1;
@@ -97,14 +112,14 @@ export function createResults(record: AttemptRecord, assessment: Assessment, ret
 }
 
 /** A single accessible text rating; the five reusable SVG slots are decorative. */
-function boneIcon(earned: boolean) {
+export function boneIcon(earned: boolean) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 32 20'); svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', `bone-slot${earned ? ' earned' : ''}`);
   svg.innerHTML = '<path d="M8 6C7 1 1 1 1 5c0 2 1 3 3 5-2 2-3 3-3 5 0 4 6 4 7-1h16c1 5 7 5 7 1 0-2-1-3-3-5 2-2 3-3 3-5 0-4-6-4-7 1Z"/>';
   return svg;
 }
-const rewardLabels = {
+export const rewardLabels = {
   rhythm: 'Rhythm accuracy', hold: 'Note lengths', tempo: 'Tempo', steadiness: 'Steady beat',
 } as const;
 
@@ -116,17 +131,15 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   const details = el('details', 'treat-details'); details.open = wasOpen;
   details.append(el('summary', '', 'See details'));
   host.replaceChildren(heading, list, details);
-  const invitation = counting?.invitation?.(state, interrupted, counting);
-  if (invitation) details.before(invitation);
   if (counting && counting.mode !== 'tap') {
-    const { score, problems, first, pending, headline, hint, last } = correctionGuide(counting);
+    const { score, problems, first, pending, headline, hint } = correctionGuide(counting);
     const item = el('li', 'counting-rating');
     item.dataset.metric = 'counting';
     item.dataset.bones = score?.bones == null ? '' : String(score.bones);
     const message = el('div', 'feedback-guide');
     message.append(el('strong','feedback-headline',headline));
     if (hint) message.append(el('span','feedback-location',hint));
-    const action = first ? actionButton('cta', last ? 'Fix last count' : 'Fix next count', () => counting.navigate(first.id))
+    const action = first ? actionButton('cta', 'Edit Counts', () => counting.navigate(first.id))
       : !score || pending ? actionButton('cta', score ? 'Check Again' : 'Check counts', counting.check)
       : actionButton('cta', 'Next exercise', counting.next);
     item.classList.add('ui-controls');
@@ -179,7 +192,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   }
   if (counting?.mode === 'write') return;
   if (counting?.result && counting.mode === 'tap') {
-    const previous = countingScore(counting.result);
+    const previous = countingScore(counting.result, counting.plan);
     if (previous.total) details.append(el('p','other-result', 'Last checked counts · ' + previous.correct + ' of ' + previous.total + ' correct'));
   }
   if (!state.completed) {
@@ -234,9 +247,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   if (state.previous) message.append(el('span','feedback-location','Previous completed attempt'));
   const summary = el('strong','feedback-headline result-summary',feedback.summary);
   const offerTimingCheck = counting?.checkTiming && !state.previous && !interrupted && unalignedTake(record, assessment);
-  const suggestion = offerTimingCheck && repeatedUnaligned
-    ? 'Sound can arrive late on some phones and headphones. Choose “Check timing” to test it.'
-    : feedback.suggestion;
+  const suggestion = offerTimingCheck && repeatedUnaligned ? lateSound('Check timing') : feedback.suggestion;
   const step = suggestion && el('span','result-suggestion',suggestion);
   if (step && !assessment.capturedAttacks && assessment.expectedAttacks) {
     step.classList.add('feedback-headline');
@@ -275,14 +286,6 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
     }
   }
   host.insertBefore(guide,list);
-  // Same assessment snapshot as the performance review, never re-score for layout.
-  const metrics = el('ul', 'treat-assessment');
-  const lengthReason = rewards.categories.find(c => c.metric === 'hold')?.reason;
-  metrics.append(el('li', '', `Rhythm accuracy: ${assessment.rhythm === null || !assessment.capturedAttacks ? 'Unavailable' : `${Math.round(assessment.rhythm)}%`} · ${assessment.basis === 'performed' ? 'performed tempo' : assessment.basis === 'target' ? 'target tempo' : 'not enough evidence'}`));
-  metrics.append(el('li', '', (record.playStyle ?? 'hold') === 'tap' ? `Note lengths: Not assessed in ${mode}` : assessment.hold === null ? `Note lengths: ${lengthReason ?? 'Not enough evidence'}` : `Note lengths: ${Math.round(assessment.hold)}%`));
-  metrics.append(el('li', '', assessment.tempo ? `Tempo: ${Math.round(assessment.tempo.bpm)} BPM · target ${assessment.targetBpm} · ${tempoDescription(assessment.tempo.differencePercent, assessment)}` : 'Tempo: Not enough evidence'));
-  metrics.append(el('li', '', assessment.steadiness === null || !assessment.tempo ? 'Steady beat: Not enough evidence' : `Steady beat: ${steadinessDescription(assessment.steadiness, assessment)} · ${Math.round(assessment.steadiness)}% typical variation`));
-  const adjustment = timingAdjustment(record, assessment);
-  if (adjustment) metrics.append(el('li', 'timing-adjustment', adjustment));
+  const metrics = assessmentLines(record, assessment, rewards);
   details.append(metrics);
 }
