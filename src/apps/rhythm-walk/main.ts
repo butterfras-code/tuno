@@ -13,7 +13,7 @@ import { readActivityLink } from '../../shared/sharing/activity-link.ts';
 import { shareControl, sharedActivityNotice } from '../../shared/sharing/share-control.ts';
 import { rhythmCraftAdapter } from '../rhythm-craft/sharing.ts';
 import { preparingLesson } from '../../shared/classroom/lesson-editor.ts';
-import { captureRhythm, hasPendingGeneration, hasTapInvitation, rhythmAdapter, withTapInvitation } from './sharing.ts';
+import { captureRhythm, hasPendingGeneration, rhythmAdapter } from './sharing.ts';
 import { createAppFooter } from '../../shared/ui/app-footer.ts';
 import { prepareOffline } from '../../distribution/offline.ts';
 import { addActivityShare } from '../../shared/ui/shell.ts';
@@ -39,7 +39,6 @@ import './appearance.css';
 import { recommendAction, actionButton, button, el, field, select } from '../../shared/ui/components.ts';
 import { Activity, presets as practiceFixtures, preferenceKey, fixtureAccess } from './activity.ts';
 import { correctionGuide, countingProblems, type CountingDimension, type CountingFeedbackContext } from './counting-feedback.ts';
-import { createInvitation, earnedInvitation } from './invitation.ts';
 import { createPerformance } from './performance.ts';
 import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
@@ -215,27 +214,13 @@ countsButton.setAttribute('aria-controls', countPalette.id);
 const paletteEmpty = el('p', 'palette-empty', 'Select a count box above to enter counts or toggle Rest and Connect for its group.'); countPalette.append(paletteEmpty);
 const performanceSetup = el('div', 'performance-setup');
 
-// Class Mode, lessons and shared activities already chose how to respond.
-// A teacher can let a Counts link offer the tap, and only the tap.
+// Class Mode and lessons already chose how to respond.
 const solo = !room && !preparing && !preparingLesson;
-const linkInvitesTap = solo && linked.kind === 'loaded' && linked.value.preferences.mode === 'write' && hasTapInvitation(location.href);
-const invitation = createInvitation({
-  offers: solo && linked.kind === 'none' ? ['tap', 'hold'] : linkInvitesTap ? ['tap'] : [],
-  playStyle: () => preferences.playStyle,
-  accept: kind => {
-    performance.ready(kind === 'hold' ? 'hold' : undefined);
-    selectResponsePanel('perform');
-    performance.pad.focus();
-  },
-  // The feedback panel keeps the fresh Enter shortcut for the next exercise.
-  declined: () => feedbackSnapshot.focus({ preventScroll: true }),
-});
 const countingFeedback = (): CountingFeedbackContext => ({
   plan: activity.countingPlan, answer: activity.countingAnswer, checked: activity.checkedCountingAnswer,
   result: activity.countingResult, mode: preferences.mode,
   navigate: focusProblem, check: evaluateAnswer, next: () => newExercise(), nextIssue: generationIssue(generation),
   showPerformance: () => selectResponsePanel('perform'),
-  invitation: (state, interrupted, counting) => invitation.sync(earnedInvitation(state, interrupted, counting), activity.exercise.score),
   retryPerformance: () => retryPerformance(), checkTiming: () => checkTiming(),
 });
 const performance = createPerformance({
@@ -376,7 +361,7 @@ performanceToggles.append(performance.metronomeField, showCountsField);
 performanceSetup.append(performancePrimary, performanceToggles);
 performance.section.prepend(performanceSetup);
 performance.section.id = 'performance-panel'; performButton.setAttribute('aria-controls', performance.section.id);
-interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot, invitation.live); interaction.append(panelSelector, interactionBody);
+interactionBody.append(countPalette, actions, performance.section, feedbackSnapshot); interaction.append(panelSelector, interactionBody);
 const playArea = el('div', 'practice-workspace');
 playArea.append(passage, interaction);
 keepCountingDockClear(playArea, passage, interaction);
@@ -433,14 +418,7 @@ if (testing.enabled) {
   chooser!.customDialog.append(fixtures);
 }
 practiceView.append(exerciseSummary, notices);
-const sharing = shareControl(rhythmAdapter,() => capture(),() => dig?.isOpen() ? 'This link opens a new rhythm made from these choices, with blank responses.' : 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''),
-solo ? { choice: {
-  label: `Let ${brandNames.character} invite them to tap it`,
-  detail: 'After they get every count right.',
-  checked: linkInvitesTap,
-  offered: value => value.preferences.mode === 'write',
-  apply: withTapInvitation,
-} } : {});
+const sharing = shareControl(rhythmAdapter,() => capture(),() => dig?.isOpen() ? 'This link opens a new rhythm made from these choices, with blank responses.' : 'This link opens the displayed exercise with blank responses. Next Exercise continues with the shared preset or custom rhythms.' + (JSON.stringify(preferences.counting) !== JSON.stringify(activity.countingPlan.preferences) ? ' Pending counting changes are not included.' : ''));
 
 const settingsSharing = shareControl({
   app: 'rhythm', version: 1, path: () => '/rhythm/',
@@ -611,7 +589,6 @@ function showFeedback() {
   feedbackOpen = true;
   updateResponseView();
   feedbackSnapshot.focus({ preventScroll: true });
-  invitation.announce();
 }
 function selectResponsePanel(panel: 'counts' | 'perform') {
   feedbackOpen = false;

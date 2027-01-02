@@ -121,8 +121,7 @@ window.__assessmentCheck = (async () => {
     if(scenario==='slower') assert(Math.abs(record.assessment.tempo.bpm-180/1.1)<2 && record.assessment.extra===0,'drift beyond old window retains slow tempo association');
     if(scenario==='compound') assert(record.plan.pulseSeconds===1/3 && record.assessment.tempo===null,'short compound fixture has explicit tempo evidence limit');
     const bag = document.querySelector('.feedback-snapshot');
-    // The invitation follows the current How to play choice; the rating must not.
-    const rating = () => { const copy = bag.cloneNode(true); copy.querySelector('.play-invitation')?.remove(); return copy.textContent; };
+    const rating = () => bag.textContent;
     const bagText = rating();
     assert(bag.querySelectorAll('.bone-slots').length >= 1, 'Treat Bag has rated categories');
     assert([...bag.querySelectorAll('.bone-slots')].every(slots => slots.children.length === 5 && slots.getAttribute('aria-hidden') === 'true'), 'five decorative slots per rating');

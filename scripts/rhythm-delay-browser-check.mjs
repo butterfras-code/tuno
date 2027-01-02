@@ -111,21 +111,21 @@ async function scored(page, { exact = false } = {}) {
 }
 
 const scenarios = {
-  'count, tap, invitation, hold and retries while the delay moves': async browser => {
+  'count, tap, hold and retries while the delay moves': async browser => {
     // At 120 BPM a 180 ms change is under half a beat. At 180 it could also be playing off the beat.
     const page = await open(browser, { preferences: { bpm: 120 } });
     await btn(page, 'Counts').click();
     for (const [i, key] of ['1', '2', '3', '4', '1', '2', '3', '4'].entries()) { await page.locator('.count-slot').nth(i).focus(); await page.keyboard.press(key); }
-    await page.locator('.count-check').click(); await toFeedback(page);
-    await btn(page, 'Now tap it!').tap();
+    await page.locator('.count-check').click(); await page.locator('.dig-ending [data-way=tap]').tap({ timeout: 15_000 });
+    await page.locator('.dig-ending[open]').waitFor({ state: 'detached' });
     const corrected = async (delay, options = {}) => {
       const offset = await play(page, delay, { bpm: 120, ...options });
       await scored(page);
       assert.ok(offset && Math.abs(offset.seconds - delay) < .05, JSON.stringify(lastTake.get(page)));
     };
     await corrected(.02);
-    await btn(page, 'Try Tap + Hold').tap();
-    for (const [i, delay] of [.2, .02, .2].entries()) await corrected(delay, { hold: true, start: i === 0 });
+    await btn(page, 'Perform').tap(); await page.locator('.play-style-option[data-value=hold]').tap();
+    for (const delay of [.2, .02, .2]) await corrected(delay, { hold: true, start: false });
   },
   'a last note held to its end keeps its release when the sound is late': async browser => {
     // Five sounds, too few to have been measured before. The last quarter ends 320 ms after the written end.

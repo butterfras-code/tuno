@@ -42,7 +42,7 @@ export const parts = {
   'dig': { name: 'Digging up a rhythm level', files: [`${rhythm}/dig/**`, `${official}/dig/**`] },
   'rhythm-levels': { name: 'Rhythm levels', files: [`${rhythm}/shared/{preset-picker,settings,generation,teaching-presets,exercise-dialog}*`] },
   'rhythm-notation': { name: 'Rhythm notation', files: [`${rhythm}/shared/{notation,figures,meter}*`] },
-  'rhythm-invitation': { name: 'Invitations in Uno234', files: [`${rhythm}/{invitation,rewards}.ts`] },
+  'rhythm-treats': { name: 'Treats in Uno234', files: [`${rhythm}/rewards.ts`] },
   'rhythm-screen': { name: 'The Uno234 screen', files: [`${rhythm}/{main.ts,index.html,styles.css,workspace.css,appearance.css,activity.ts,help.ts,practice-dialogs.ts}`] },
   'craft-build': { name: 'Building in Rhythm Craft', files: [`${craft}/{view,entry,crafting,workshop,blueprint,generator,model,validator,symbols,staff,config,rewards,workspace-state,styles}.*`, `${craft}/art/**`, 'src/official/apps/rhythm-craft/**', `${official}/**/foreman*`, `${official}/hard-hat.ts`] },
   'craft-listen': { name: 'Listen First in Rhythm Craft', files: [`${craft}/listen*`] },

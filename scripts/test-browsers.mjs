@@ -8,7 +8,7 @@ import { hostBuild } from './test-host.mjs';
 // `serviceWorkers: 'block'` makes the app report a failure instead, which brings up a footer during practice.
 export const offlineCopyChecks = new Set(['animation', 'board', 'board-resources', 'buddy', 'dual-app', 'hot-dog', 'notes-adaptive', 'notes',
   'notes-challenge', 'notes-memory', 'notes-multiplayer', 'notes-saved-presets', 'notes-stage2', 'offline-status', 'pwa', 'release',
-  'rhythm-craft', 'rhythm-invitation', 'shared-fonts', 'site', 'suite', 'updates', 'watch', 'yard-sweeper',
+  'rhythm-craft', 'shared-fonts', 'site', 'suite', 'updates', 'watch', 'yard-sweeper',
 ].map(name => name + '-browser-check.mjs').concat('browser-check.mjs', 'offline-check.mjs'));
 
 function withoutOfflineCopy(browser, check = basename(process.argv[1] ?? '')) {

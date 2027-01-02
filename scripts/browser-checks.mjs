@@ -96,7 +96,7 @@ export const browserChecks = [
   { file: 'notes-multiplayer-browser-check.mjs', status: 'active', parts: ['multiplayer'], engines: ['chromium', 'firefox'] },
   { file: 'notes-viewport-browser-check.mjs', status: 'active', parts: ['notes-screen'], engines: ['chromium', 'firefox'] },
   { file: 'counting-corrections-browser-check.mjs', status: 'active', parts: ['counting'], engines: ['chromium', 'firefox'] },
-  { file: 'rhythm-invitation-browser-check.mjs', status: 'active', parts: ['rhythm-invitation'], engines: ['chromium', 'firefox'] },
+  { file: 'rhythm-next-way-browser-check.mjs', status: 'active', parts: ['dig', 'rhythm-treats'], engines: ['chromium', 'firefox'] },
   { file: 'rhythm-delay-browser-check.mjs', status: 'active', parts: ['sound-delay'], engines: ['chromium', 'firefox'] },
   { file: 'rhythm-dig-browser-check.mjs', status: 'active', parts: ['dig'], engines: ['chromium', 'firefox'] },
   { file: 'rhythm-knocks-browser-check.mjs', status: 'active', parts: ['dig'], engines: ['chromium', 'firefox'] },
