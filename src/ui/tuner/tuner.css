@@ -11,7 +11,7 @@
   --t-bar: #fffdf2; --t-fill: #356139; --t-bar-edge: var(--t-coin-edge);
 }
 .tuner-stage {
-  position: relative; height: clamp(300px, 49.5vh, 520px); overflow: hidden;
+  position: relative; height: clamp(300px, 49.5svh, 520px); overflow: hidden;
   border-top: 1px solid var(--stroke); color: var(--t-text); background: var(--t-ground);
 }
 /* At night the dial and the street stay lit, and the yard around them goes dark. */
@@ -172,7 +172,7 @@
 [data-layout=wide]:has(.tuner-reset:not([hidden])):not([data-short]) .hold-caption { padding-right: 0; }
 
 @media (max-width: 650px) {
-  .tuner-stage { height: clamp(268px, 52vh, 480px); }
+  .tuner-stage { height: clamp(268px, 52svh, 480px); }
   #app #view-tuner .tuner-options { padding-inline: 16px; }
   /* One main button, at the bottom right for a thumb: Wake while the buddy sleeps there, then Stop beside the treat bar. */
   #app #view-tuner .tuner-options .tuner-mic { position: absolute; right: 10px; bottom: 6px; z-index: 1; min-width: 0; min-height: 48px; padding: 4px 18px; }

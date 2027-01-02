@@ -62,6 +62,8 @@ Use a plain length when a drawing, a measured fit or a touch target sets the siz
 
 Spend spare height on the music and the dog first, then on the answers. An activity fills its screen: in Practice the staff and Uno share the height beside each other, or stacked on a tall screen, and in Perform the music grows, the drummer plays beside or above the pad, and the pad keeps one size near the hand. Never stretch a button to fill a screen. Only pages for browsing scroll.
 
+Never size a student’s screen with plain `vh`. On a tablet or phone it counts the space behind the browser’s own bar, so the bottom of the screen ends up out of sight. Use `dvh` for a screen that fills the visible area and does not scroll. Use `svh` for a part of a page that scrolls: it is the height with the bar showing, so nothing changes size during a scroll. On a computer all three are the same, so desktop checks cannot catch this mistake.
+
 ## Short screens
 
 New height rules use `max-height` of 700, 620 or 500 pixels: a Chromebook, a short laptop window and a phone on its side. They are design targets, not new test sizes: check them in the sizes a suite already visits. Older rules use many other heights. Move one to the nearest of these when you change it, and check both sides of the new limit.

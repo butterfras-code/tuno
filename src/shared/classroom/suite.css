@@ -102,7 +102,7 @@
   align-content: center;
   gap: 1rem;
   text-align: center;
-  min-height: 65vh;
+  min-height: 65svh;
 }
 main:has(> .student-lobby) { padding: 1rem; }
 .student-lobby {
@@ -814,7 +814,7 @@ html:not([data-theme=classic]) #app .suite-header > .brand .tagline { color:var(
   max-width:min(25rem, 92vw);
   max-height:92dvh;
   overflow-wrap:anywhere;
-  padding:min(1.5rem, 5vw, 5vh);
+  padding:min(1.5rem, 5vw, 5svh);
 }
 .class-confirm[open] { display:flex; flex-direction:column }
 .class-confirm-body { overflow:auto }

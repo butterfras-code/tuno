@@ -10,7 +10,7 @@
 .relay-next { overflow-wrap: anywhere; }
 .relay-stage { display: grid; grid-template-columns: minmax(3rem,1fr) minmax(0,4fr) minmax(4rem,1fr); align-items: center; background: var(--color-tint); border-radius: var(--radius-card); padding: .25rem; }
 .relay-stage .uno, .relay-result .uno { width: 100%; max-width: 8rem; height: auto; aspect-ratio: 1; }
-.relay-staff .staff { width: 100%; height: clamp(7rem,20vh,15rem); min-height: 0; }
+.relay-staff .staff { width: 100%; height: clamp(7rem,20svh,15rem); min-height: 0; }
 .relay-beats { text-align: center; font-size: clamp(1.3rem,4vw,3.6rem); color: var(--color-accent); overflow-wrap: anywhere; }
 .relay-beats::after { content: attr(data-label); display: block; font-size: 1rem; }
 @container (max-width: 260px) {

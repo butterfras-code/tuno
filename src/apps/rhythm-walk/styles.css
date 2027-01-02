@@ -1044,7 +1044,7 @@ main.class-room[data-role='teacher'] { max-width: none; margin-inline: var(--gap
   }
   .rhythm-app :is(.plan-token-palette, .plan-unit-controls, .write-actions, .class-student-actions) button:is(.control, .count-check) {
     min-width: clamp(56px, 4.5vw, 68px);
-    min-height: clamp(52px, 6vh, 60px);
+    min-height: clamp(52px, 6svh, 60px);
     padding-inline: 16px;
     font-size: 16px;
   }
