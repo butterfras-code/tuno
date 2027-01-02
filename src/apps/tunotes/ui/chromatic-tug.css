@@ -121,6 +121,20 @@
 .tug-method select + select {
   width: 7.2em;
 }
+/* Everyone in the round answers in the same way, and both choices stay on the line. */
+.multiplayer-setup .tug-method select:has(+ select:not([hidden])) {
+  width: 6.1em;
+}
+.multiplayer-setup .tug-method select + select {
+  width: 7em;
+}
+.tug-sentence > .muted {
+  margin: 0;
+  padding: 0 var(--pad) var(--gap-label);
+  font-size: 0.8em;
+  font-weight: 600;
+  text-align: center;
+}
 @media (min-width: 760px) {
   .tug-subject select:nth-child(2) {
     width: 10.2em;
@@ -222,7 +236,7 @@
 #app .chromatic-tug .tug-arrows .control {
   min-height: 0;
   height: calc(var(--line) / 2);
-  width: 30px;
+  width: 32px;
 }
 /* Both arrows stay inside the color, and each keeps its half of the line. */
 #app .chromatic-tug .tug-arrows svg {
@@ -672,6 +686,16 @@ html[data-theme='under'] .tug-paper {
 @media (pointer: coarse) {
   .chromatic-tug { --line: 40px; }
 }
+/* A finger gets a taller line here, because each arrow has only half of it. The outline stays as slim as the words. */
+@media (pointer: coarse) and (min-height: 500px) {
+  .tug-inline .tug-phrase {
+    --line: 50px;
+    --above: calc((var(--line) - var(--color-height)) / 2);
+  }
+  #app .chromatic-tug .tug-arrows .control {
+    width: clamp(32px, 29vw - 73px, 40px);
+  }
+}
 @media (max-width: 600px) {
   .chromatic-tug {
     width: 100vw;
@@ -679,8 +703,11 @@ html[data-theme='under'] .tug-paper {
     border-radius: 0;
     font-size: clamp(14px, 4vw, 17px);
   }
-  #app .chromatic-tug .tug-arrows .control {
-    width: 26px;
+  .multiplayer-setup .tug-method select:has(+ select:not([hidden])) {
+    width: 5.6em;
+  }
+  .multiplayer-setup .tug-method select + select {
+    width: 6.3em;
   }
   #app .chromatic-tug .tug-marks .control {
     width: clamp(28px, 8.1vw, 36px);

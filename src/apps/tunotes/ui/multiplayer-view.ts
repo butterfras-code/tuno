@@ -136,20 +136,24 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
     if (remembered === 'solfege' || remembered === 'names') roundInput.value = remembered;
     if (!solo?.solfege && localStorage.getItem(systemPreference) === 'fixed') preferredSystem = 'fixed';
   } catch { /* Session-only settings. */ }
-  const systems = segments<DoSystem>('Solfège system',[['fixed','Fixed Do'],['movable','Movable Do']],value => {
-    preferredSystem = value;
-    try { localStorage.setItem(systemPreference,value); } catch { /* Session-only settings. */ }
+  const systems = el('select','control');
+  systems.setAttribute('aria-label','Solfège system');
+  systems.append(new Option('Fixed Do','fixed'),new Option('Movable Do','movable'));
+  systems.onchange = () => {
+    preferredSystem = systems.value as DoSystem;
+    try { localStorage.setItem(systemPreference,preferredSystem); } catch { /* Session-only settings. */ }
     refreshInput();
-  });
+  };
   const inputHint = el('p','muted');
-  roundSetup.append(inputLabel,systems.node,inputHint);
+  // The sentence above the notes takes these in. Without it, they stand on their own.
+  roundSetup.append(inputLabel,systems,inputHint);
   const setupAdaptive = () => tug?.adaptive() ?? adaptive;
   const supportsMovable = (preset: Preset) => movableReady(preset,setupAdaptive() ? expansionPlan(preset) : []);
   function refreshInput() {
     const available = players.some(player => supportsMovable(player.preset));
-    systems.node.hidden = inputHint.hidden = roundInput.value !== 'solfege';
-    systems.update([available ? preferredSystem : 'fixed']);
-    systems.buttons[1]!.disabled = !available;
+    systems.hidden = inputHint.hidden = roundInput.value !== 'solfege';
+    systems.value = available ? preferredSystem : 'fixed';
+    systems.options[1]!.disabled = !available;
     inputHint.textContent = 'Each player uses their written key. Keyless ranges and unsupported alterations use Fixed Do.';
   }
   roundInput.onchange = () => {
@@ -747,6 +751,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
       if (disposed) return;
       tug = chromaticTug(presetUI, {
         adapt: () => adaptive,
+        shared: { choices: [roundInput,systems], hint: inputHint },
         preview: (preset, valid) => {
           const player = players.find(p => p.id === selectedId)!;
           if (valid && preset) {
@@ -757,6 +762,7 @@ export function multiplayerView(store: NotesStore, solo?: SoloSelection) {
           updateSetupSummary();
         },
       });
+      inputLabel.remove();
       tug.top.append(setupUtilities);
       setupUI.node.classList.add('tug-layout');
       start.removeAttribute('aria-haspopup');

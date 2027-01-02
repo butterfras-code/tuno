@@ -64,7 +64,7 @@ async function scoreAcrossActivities() {
   await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
   await configureMultiplayerNotes(page);
   await page.getByRole('combobox',{name:'Answer with',exact:true}).selectOption('solfege');
-  await page.getByRole('group',{name:'Solfège system'}).getByRole('button',{name:'Fixed Do'}).click();
+  await page.getByRole('combobox',{name:'Solfège system',exact:true}).selectOption('fixed');
   await startRound(page,'Side by Side');
   await page.getByRole('button',{name:'Ready',exact:true}).click();
   await page.clock.fastForward(3000);
