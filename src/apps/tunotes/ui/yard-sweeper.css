@@ -84,7 +84,7 @@ body:has(.sweeper) .theme-garland { display: none; }
 }
 /* Let the pressed edge show through when a pointer presses the keyboard target. */
 .sweeper-grid .sweeper-cell:focus-visible:active { outline-style: dashed; }
-.sweeper-cell:focus-visible::after {
+:where(html:not([data-pointer])) .sweeper-cell:focus-visible::after {
   content: ''; position: absolute; inset: 1px; z-index: -1; pointer-events: none;
   border: 2px solid white; border-radius: 2px;
 }

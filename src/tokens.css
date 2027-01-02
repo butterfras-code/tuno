@@ -72,3 +72,6 @@
 /* The ring is for the keyboard. After a tap or a click it stays away until a key moves the focus (focus-ring.ts).
    A chosen count, count unit or sign uses an outline to say that it is chosen, so those keep theirs. */
 html[data-pointer] :focus-visible:not(.count-slot, .plan-unit-controls *, .tug-marks *) { outline-color: transparent !important; }
+/* These draw the ring around a menu or switch that lies invisibly on top of them. */
+html[data-pointer] :is(.auto-duration, .auto-toggle, .outro-goal-swap, .pill-option, .rhythm-toggle, .segmented-option, #pitch-mode label):focus-within,
+html[data-pointer] .mute-all:focus-visible::before { outline-color: transparent !important; }

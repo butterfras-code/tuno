@@ -54,7 +54,7 @@
 .dig-zone { fill:transparent; cursor:pointer; outline:none; touch-action:manipulation }
 .dig-ghost { fill:none; stroke:#8b7c5c; stroke-width:2.5; stroke-dasharray:2 6; stroke-linecap:round; pointer-events:none }
 .dig-zone.is-lit { fill:#e79a2c2b; stroke:#c8761a; stroke-width:2; stroke-dasharray:5 4 }
-.dig-zone:focus-visible { stroke:#a84f0c; stroke-width:4 }
+:where(html:not([data-pointer])) .dig-zone:focus-visible { stroke:#a84f0c; stroke-width:4 }
 @media(hover:hover) { .dig-zone:hover { fill:#e79a2c3a } }
 .dig-ask { margin:0; font-size:15px; font-weight:700; line-height:1.15 }
 /* The sliders scroll with the first bar, in the space above its meter. */

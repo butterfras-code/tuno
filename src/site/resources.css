@@ -113,7 +113,7 @@ main[data-page=resources] .arcade-back { grid-row:1; margin-right:4vw }
   .selection-bar button:not(.resource-action) { min-height:44px; font-size:14px }
 }
 .resource-action:hover { text-decoration:underline }
-.selection-bar :focus-visible, .printables :focus-visible, .resource-card a:focus-visible {
+:where(html:not([data-pointer])) .selection-bar :focus-visible, :where(html:not([data-pointer])) .printables :focus-visible, :where(html:not([data-pointer])) .resource-card a:focus-visible {
   outline:3px solid var(--color-ink); outline-offset:2px; box-shadow:0 0 0 7px var(--color-surface);
 }
 .sheet-dialog { width:min(760px,96vw); max-height:94dvh; padding:0 12px 12px }

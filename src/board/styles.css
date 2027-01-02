@@ -515,7 +515,7 @@ button:disabled {
 [data-kind='announcement'] .message:focus {
   outline: none;
 }
-[data-kind='announcement'] .message:focus-visible {
+:where(html:not([data-pointer])) [data-kind='announcement'] .message:focus-visible {
   box-shadow: inset 0 -2px var(--color-accent);
 }
 .message b {

@@ -92,14 +92,14 @@ export const screenshotScenarios = [
     matches: profile => profile.hasTouch && profile.viewport.height > profile.viewport.width,
   }),
   scenario('uno234-counts', 'Uno234 — counting input', '/rhythm/', async page => {
-    await button(page, 'Start Practice').click();
+    await page.locator('#rhythm-dig .dig-start').click(); // Phones name the level here, such as "Start Uno2".
     await button(page, 'Counts').click();
     const cells = page.locator('[data-count-id]');
     await cells.first().click();
     await page.keyboard.press('1');
   }),
   scenario('uno234-performance', 'Uno234 — Perform with written counts', '/rhythm/', async page => {
-    await button(page, 'Start Practice').click();
+    await page.locator('#rhythm-dig .dig-start').click(); // Phones name the level here, such as "Start Uno2".
     await page.locator('[data-count-id]').first().click();
     await page.keyboard.press('1');
     await button(page, 'Perform').click();
@@ -107,7 +107,7 @@ export const screenshotScenarios = [
     await button(page, 'Performance pad').waitFor();
   }),
   scenario('uno234-settings', 'Uno234 — settings', '/rhythm/', async page => {
-    await button(page, 'Start Practice').click();
+    await page.locator('#rhythm-dig .dig-start').click(); // Phones name the level here, such as "Start Uno2".
     await page.getByRole('button', { name: 'Counting style', exact: true }).click();
     await page.locator('#settings-view').waitFor({ state: 'visible' });
   }),

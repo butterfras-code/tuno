@@ -186,7 +186,7 @@ html[data-theme=under] .launcher-cards .story{
 }
 html[data-theme=wonderland] .launcher-cards .story{outline:none}
 /* The decorative stitch must yield to keyboard focus on both launchers. */
-html[data-theme=wonderland] .launcher-cards .launcher-card:focus-visible{
+html[data-theme=wonderland]:not([data-pointer]) .launcher-cards .launcher-card:focus-visible{
   outline:3px solid var(--color-surface);outline-offset:3px;
   box-shadow:0 0 0 7px var(--color-ink)
 }

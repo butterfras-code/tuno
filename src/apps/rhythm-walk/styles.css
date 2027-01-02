@@ -51,7 +51,7 @@ main.rhythm-app {
   font: 700 13px/1 var(--font-heading);
   flex-shrink: 0;
 }
-.score-tempo:focus-within {
+:where(html:not([data-pointer])) .score-tempo:focus-within {
   border-color: var(--color-teal);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-teal) 20%, transparent);
 }
