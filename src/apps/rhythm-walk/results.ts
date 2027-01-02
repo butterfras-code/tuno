@@ -99,7 +99,7 @@ function micLines(record: AttemptRecord, mic: NonNullable<AttemptRecord['microph
     `${((x.time - late) / record.plan.pulseSeconds + 1).toFixed(2)} (${percent(x.level)}, ${percent(Math.max(x.clickMatch ?? 0, x.correlation ?? 0))})`).join(' · ');
   const skipped = mic.candidates.filter(x => x.suppressed && x.time - delay >= 0);
   return [
-    ...(mic.clicks ? [delay ? `Mic: heard ${mic.clicks.heard} of ${mic.clicks.played} clicks, ${Math.round(delay * 1000)} ms late. That delay is taken off your timing.`
+    ...(mic.clicks ? [delay ? `Mic: ${mic.clicks.heard ? `heard ${mic.clicks.heard} of ${mic.clicks.played} clicks` : 'the clicks are very quiet'}, ${Math.round(delay * 1000)} ms late. That delay is taken off your timing.`
       : `Mic: did not hear the ${mic.clicks.played} clicks clearly.`] : []),
     `Claps by beat (loudness, like a click): ${say(mic.detected) || 'none'}`,
     ...(skipped.length ? [`Left out, too close to a clap: ${say(skipped, delay)}`] : []),

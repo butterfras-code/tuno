@@ -39,6 +39,8 @@ export class Capture {
   async open(settings: Detection & { processing: boolean }, callbacks: {
     ready?: (info: AudioInfo, inputChanged: boolean) => void;
     meter: (m: Meter, now: number) => void; attack: (a: Observed, samples: Float32Array) => void;
+    /** A stretch asked for with `listenAfter`. */
+    after?: (sound: Float32Array) => void;
     fail: (message: string) => void;
   }, workletUrl: string) {
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext)
@@ -72,6 +74,7 @@ export class Capture {
     node.port.onmessage = ({ data }) => {
       if (this.stopped) return;
       if (data.attack) callbacks.attack(data.attack, data.samples);
+      else if (data.after) callbacks.after?.(data.after);
       else { guard(); callbacks.meter(data, context.currentTime); }
     };
     context.createMediaStreamSource(stream).connect(node).connect(context.destination);
@@ -88,6 +91,12 @@ export class Capture {
   get time() { return this.context!.currentTime; }
 
   info() { return diagnostics(this.context!, this.stream!.getAudioTracks()[0]!); }
+
+  /** Ask for the sound that follows each of these times. */
+  listenAfter(times: number[], seconds: number) {
+    const { rate } = this;
+    this.node!.port.postMessage({ from: times.map(t => Math.round(t * rate)), length: Math.round(seconds * rate) });
+  }
 
   play(clicks: number[]) {
     const context = this.context!;
