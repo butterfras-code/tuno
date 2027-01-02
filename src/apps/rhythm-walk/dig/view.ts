@@ -174,7 +174,7 @@ export function createDig(options: {
     preset.textContent = name; scene.hole.setAttribute('aria-valuetext', name);
     for (const tab of trackButtons) tab.setAttribute('aria-pressed', String(tab.dataset.track === choice.track));
     answer.value = choice.mode; length.value = String(choice.measures); scope.value = choice.scope; scope.hidden = !uil;
-    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Drag up or down, or tap, to change levels. ${
+    hint.textContent = choice.track === 'custom' ? 'Tap what you want to include. Tap it again to bury it.' : `Drag or tap to change levels. ${
       uil ? 'Tap any buried note to add it.' : 'Tap any note to add or bury it.'}`;
     trouble.textContent = problem; start.disabled = Boolean(problem);
     start.textContent = resumable && sameChoice(choice, opened) ? 'Keep Practicing' : 'Start Practice';

@@ -99,7 +99,7 @@ try {
         if (tooSmall) {
           if (!await page.locator('.multiplayer-setup .tug-inline:visible').isVisible()) await button(page,'Start round').click();
           const choice = page.getByRole('group',{name:'Play Style',exact:true}).getByRole('button',{name:mode,exact:true});
-          assert.equal(await choice.isDisabled(),true,`${width}×${height}: Side by Side needs a larger screen`);
+          assert.equal(await choice.count(),0,`${width}×${height}: Side by Side needs a larger screen`);
           if (await button(page,'Cancel').isVisible()) await button(page,'Cancel').click();
           await page.setViewportSize({width:1366,height:768});
           await page.waitForFunction(() => innerWidth === 1366);
