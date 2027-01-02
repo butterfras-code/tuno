@@ -1,7 +1,6 @@
 import './ending.css';
 import { actionButton, button, el } from '../../../shared/ui/components.ts';
 import { names } from '../../../shared/brand/names.ts';
-import { scheduleClick } from '../../../shared/audio/click.ts';
 import type { CountId, CountingPlan } from '../../../music/counting/plan.ts';
 import type { CountingAnswer, CountingEvaluation } from '../../../music/counting/answer.ts';
 import type { CountingPreferences } from '../../../music/counting/preferences.ts';
@@ -14,6 +13,7 @@ import { choiceFrom, levelName, sameChoice, settingsOf } from './choice.ts';
 import type { Choice } from './choice.ts';
 import { createDeeper } from './deeper.ts';
 import type { Way } from './deeper.ts';
+import { createKnocks } from './knocks.ts';
 import { createUnearth } from './unearth.ts';
 
 const muteKey = 'tuno.rhythm.dig-mute';
@@ -39,20 +39,16 @@ export function createEnding(options: {
   const details = el('details', 'ending-details'), totals = el('p'); details.append(el('summary', '', 'Details'), totals);
   const dogs = cast(), stage = el('div', 'ending-stage');
   let muted = false; try { muted = localStorage.getItem(muteKey) === 'true'; } catch { /* Lasts for the visit. */ }
-  const mute = button('', () => { muted = !muted; try { localStorage.setItem(muteKey, String(muted)); } catch { /* Lasts for the visit. */ } syncMute(); }); mute.className = 'ending-mute';
+  const mute = button('', () => { muted = !muted; try { localStorage.setItem(muteKey, String(muted)); } catch { /* Lasts for the visit. */ } syncMute(); knocks.hush(); }); mute.className = 'ending-mute';
   function syncMute() { mute.innerHTML = `${speaker(muted)}<span>${muted ? 'Muted' : 'Mute'}</span>`; mute.setAttribute('aria-label', muted ? 'Muted. Turn sound back on' : 'Mute'); mute.classList.toggle('on', muted); }
   syncMute();
-  let sound: AudioContext | undefined;
-  function knock() {
-    if (muted || !sound) return;
-    scheduleClick(sound, { time: sound.currentTime + .005, beat: 1, part: 0, downbeat: false }, { accent: false, clickVolume: 80, clickSound: 'wood' });
-  }
-  const unearth = createUnearth(dogs, { knock, choose: id => point(id) });
+  const knocks = createKnocks(() => muted);
+  const unearth = createUnearth(dogs, { knocks, choose: id => point(id) });
   let choice: Choice, home: Choice;
   const below = createDeeper(dogs, { way: way => { close(); options.perform(way); }, changed: next => { choice = next; label(); } });
   stage.append(unearth.map, unearth.scroll, below.node); dialog.append(said, mute, go, stage, spoken, details);
 
-  let state: 'run' | 'result' | 'done' = 'run', spots: readonly Spot[] = [], plan: CountingPlan, answer: CountingAnswer, checks = 0, opened = 0;
+  let state: 'run' | 'result' | 'done' = 'run', spots: readonly Spot[] = [], plan: CountingPlan, answer: CountingAnswer, opened = 0;
   const misses = new Map<CountId, number>();
   const clue = (spot: Spot) => clueFor(plan, answer, spot, (misses.get(spot.count.id) ?? 0) > 1);
   function point(id: CountId, smooth = true) { const spot = spots.find(s => s.count.id === id)!; unearth.say(id, clue(spot), smooth); spoken.textContent = clue(spot); }
@@ -76,15 +72,15 @@ export function createEnding(options: {
       ...tally('Connected', result.duration.items.filter(i => i.verdict !== 'not-applicable'))].join(' · ') + ` · ${correct} of ${total} in all`;
   }
   async function open(next: { plan: CountingPlan; answer: CountingAnswer; result: CountingEvaluation }) {
-    plan = next.plan; answer = next.answer; spots = spotsLeft(plan, next.result); checks++; opened = performance.now();
+    plan = next.plan; answer = next.answer; spots = spotsLeft(plan, next.result); opened = performance.now();
     for (const { count } of spots) misses.set(count.id, (misses.get(count.id) ?? 0) + 1);
     state = 'run'; dialog.dataset.state = state; go.hidden = true; details.hidden = true; details.open = false; below.node.hidden = true; unearth.scroll.hidden = false; unearth.bury(); spoken.textContent = '';
     said.innerHTML = `${names.character} is digging… <small>Tap to skip</small>`;
-    sound ??= typeof AudioContext === 'undefined' ? undefined : new AudioContext(); void sound?.resume();
+    knocks.wake();
     dialog.showModal(); said.focus({ preventScroll: true });
     if (!await unearth.build({ plan, answer, spots })) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (still) unearth.settle(); else await unearth.run(checks === 1);
+    if (still) unearth.settle(); else if (!await unearth.run()) return;
     if (!dialog.open) return;
     score(next.result); details.hidden = go.hidden = false;
     if (spots.length) {
@@ -106,11 +102,12 @@ export function createEnding(options: {
     if (state === 'done') { below.resize(); return; }
     const id = unearth.chosen() ?? spots[0]!.count.id; if (await unearth.build({ plan, answer, spots })) { unearth.settle(); point(id, false); }
   }, 120); });
+  dialog.addEventListener('close', () => unearth.cancel());
   dialog.addEventListener('close', () => { unearth.scroll.querySelector('.passage-strip')?.replaceChildren(); });
   return {
     dialog, open,
     /** What to ask beside a count while the student edits. */
     clue(id: CountId): string | null { const spot = spots.find(s => s.count.id === id || s.count.unitId === plan.counts.find(c => c.id === id)?.unitId && !s.problems.includes('tokens')); return spot ? clue(spot) : null; },
-    forget() { checks = 0; misses.clear(); spots = []; unearth.forget(); close(); },
+    forget() { misses.clear(); spots = []; unearth.forget(); close(); },
   };
 }

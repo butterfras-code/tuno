@@ -1,4 +1,3 @@
-import { divide, fraction, toNumber } from '../../../music/fraction.ts';
 import type { Fraction } from '../../../music/fraction.ts';
 import type { CountingAnswer } from '../../../music/counting/answer.ts';
 import type { CountId, CountingPlan } from '../../../music/counting/plan.ts';
@@ -9,12 +8,12 @@ import { renderPassageTies } from '../shared/notation.ts';
 import type { cast } from './cast.ts';
 import { drawGrass, drawHole, drawTunnel, scatter, trunkOf } from './ground.ts';
 import type { Ground, Point } from './ground.ts';
+import { heardOnsets, onsetsOf, runUp, secondsAt } from './knocks.ts';
+import type { Knocks } from './knocks.ts';
 
 export const soil = ['#7c5338', '#6b4532', '#573a30'] as const;
 const pale = '#f0d9ae', ns = 'http://www.w3.org/2000/svg';
 export const phone = matchMedia('(max-width:700px)');
-/** Uno always runs at 120, whatever the tempo in Perform. */
-const beatSeconds = .5;
 /** The grass, a low hill and dotted earth, without the yard's plywood. */
 export function drawField(ground: Ground): string {
   const { width, height, sky } = ground;
@@ -38,7 +37,7 @@ type Cast = ReturnType<typeof cast>;
 
 /** The student's own rhythm and counts over the dirt. Built from the same parts as the counting workspace, so every
  * rhythm and counting style looks the same in both. */
-export function createUnearth(dogs: Cast, options: { knock: () => void; choose: (id: CountId) => void }) {
+export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id: CountId) => void }) {
   const scroll = el('div', 'unearth-scroll'), land = el('div', 'unearth-land');
   const ground = svg('unearth-soil'), mounds = svg('unearth-mounds'), way = svg('unearth-tunnel'), clods = svg('unearth-clods');
   const workspace = el('div', 'practice-workspace'), passage = el('div', 'passage writing-workspace'), inner = el('div', 'passage-scroll'), strip = el('div', 'passage-strip');
@@ -52,19 +51,14 @@ export function createUnearth(dogs: Cast, options: { knock: () => void; choose: 
   let editors: ReturnType<typeof createPlanEditor>[] = [], ties: ReturnType<typeof renderPassageTies> | null = null;
   let parts: Part[] = [], points: { time: number; x: number }[] = [], checked: Checked | null = null;
   let place = { width: 0, sky: 0, deep: 0, lane: 0, tunnel: 0, from: 0, height: 0 }, generation = 0, chosen: CountId | null = null;
-  let buriedBefore = new Set<string>();
 
   function clear() {
     editors.forEach(editor => editor.destroy()); editors = []; ties?.destroy(); ties = null; parts = [];
     strip.replaceChildren(); lumps.replaceChildren(); clue.textContent = ''; clods.replaceChildren(); mounds.replaceChildren();
   }
-  /** Half a second for each beat. A dotted quarter is the beat in 6/8. */
-  function seconds(position: Fraction) {
-    const meter = checked!.plan.source.measures[0]!.meter;
-    return toNumber(divide(position, meter[1] === 8 ? fraction(3, 8) : fraction(1, 4))) * beatSeconds;
-  }
+  const seconds = (position: Fraction) => secondsAt(checked!.plan, position);
   async function build(next: Checked) {
-    const turn = ++generation; clear(); checked = next; chosen = null;
+    cancel(); const turn = generation; clear(); checked = next; chosen = null;
     const { plan, answer } = next, measures = plan.source.measures;
     land.append(dogs.pair.image, dogs.friends[0]!.image, dogs.solo.image);
     strip.style.setProperty('--measure-count', String(measures.length));
@@ -166,7 +160,7 @@ export function createUnearth(dogs: Cast, options: { knock: () => void; choose: 
       button.style.left = `${at.x}px`; button.style.top = `${place.tunnel - place.lane / 2 - 34}px`;
       button.onclick = () => options.choose(count.id); return button;
     }));
-    buriedBefore = new Set(parts.filter(p => !p.right).map(p => p.key)); drawMap(phone.matches);
+    drawMap(phone.matches);
   }
   function say(id: CountId | null, text: string, smooth = true) {
     chosen = id; clue.textContent = text;
@@ -179,52 +173,55 @@ export function createUnearth(dogs: Cast, options: { knock: () => void; choose: 
   // ---- the run
   let skip = false, flying: { x: number; y: number; vx: number; vy: number; r: number; at: number }[] = [];
   function burst(x: number, many: number, now: number) { for (let i = 0; i < many; i++) flying.push({ x: x + (Math.random() - .5) * 34, y: place.sky + 28, vx: (Math.random() - .5) * 150, vy: -90 - Math.random() * 170, r: 2 + Math.random() * 3.4, at: now }); }
-  function tween(ms: number, step: (t: number, now: number) => void) {
-    return new Promise<void>(done => {
-      const start = performance.now();
+  /** Draw each frame until `progress` reaches 1. False when the popup closed or another Check took over. */
+  function tween(progress: () => number, step: (t: number, now: number) => void) {
+    const turn = generation;
+    return new Promise<boolean>(done => {
       const next = () => {
-        const now = performance.now(), t = skip ? 1 : Math.min(1, (now - start) / ms); step(t, now);
+        if (turn !== generation) { done(false); return; }
+        const now = performance.now(), t = skip ? 1 : Math.min(1, progress()); step(t, now);
         flying = flying.filter(c => now - c.at < 850);
         clods.innerHTML = flying.map(c => { const a = (now - c.at) / 1000; return `<circle cx="${c.x + c.vx * a}" cy="${c.y + c.vy * a + 480 * a * a}" r="${c.r}" fill="#a77a52"/>`; }).join('');
-        if (t < 1) requestAnimationFrame(next); else done();
+        if (t < 1) requestAnimationFrame(next); else done(true);
       };
       next();
     });
   }
   const spring = (t: number) => t >= 1 ? 1 : 1 + 1.9 * (t - 1) ** 3 + .9 * (t - 1) ** 2;
   function xAt(time: number) {
-    if (time <= 0) return place.from + (points[0]!.x - place.from) * Math.max(0, 1 + time / beatSeconds);
+    if (time <= 0) return place.from + (points[0]!.x - place.from) * Math.max(0, 1 + time / runUp);
     const i = points.findIndex(p => p.time >= time); if (i < 0) return points.at(-1)!.x; if (!i) return points[0]!.x;
     const a = points[i - 1]!, b = points[i]!; return a.x + (b.x - a.x) * (time - a.time) / (b.time - a.time);
   }
-  /** Everything sinks the first time. After that, only what was wrong goes back down, and Uno hurries there. */
-  async function run(first: boolean) {
+  /** Everything sinks, then Uno runs through the whole rhythm in time. Every Check plays it the same way. */
+  async function run() {
     skip = false; flying = []; mounds.replaceChildren(); lumps.replaceChildren(); say(null, '');
-    const down = parts.filter(part => first || !part.right || buriedBefore.has(part.key));
-    dig(first ? 0 : place.width); scroll.scrollLeft = first ? 0 : scroll.scrollLeft;
-    const start = performance.now(), last = first ? points.at(-1)!.time : Math.max(...down.map(p => p.time)) + .25;
-    await tween(360 + 240, (t, now) => down.forEach(part => { const p = t === 1 ? 1 : Math.max(0, Math.min(1, (now - start - part.time / last * 240) / 360)); part.up = 1 - p * p; paint(part); }));
-    const onsets = new Set(checked!.plan.units.filter(u => !u.expectedRest).map(u => u.counts[0]!.id)), popped = new Map<Part, number>();
-    const from = -beatSeconds, lasting = first ? (last - from) * 1000 : 1000;
+    dig(0); scroll.scrollLeft = 0;
+    const start = performance.now(), last = points.at(-1)!.time, { plan } = checked!;
+    const sunk = await tween(() => (performance.now() - start) / 600, (t, now) => parts.forEach(part => { const p = t === 1 ? 1 : Math.max(0, Math.min(1, (now - start - part.time / last * 240) / 360)); part.up = 1 - p * p; paint(part); }));
+    if (!sunk) return false;
+    const wrong = new Set(parts.flatMap(part => !part.right && part.key.startsWith('count:') ? [part.key.slice(6) as CountId] : []));
+    const burstAt = new Set<Part>(), after = .32;
     dogs.pair.show(null, true); dogs.solo.image.hidden = false;
-    await tween(lasting + 320, (t, now) => {
-      const time = t === 1 ? last : Math.min(last, from + (last - from) * t * (lasting + 320) / lasting), x = xAt(time);
-      dogs.solo.place(phone.matches ? 44 : 56, x, place.tunnel + place.lane / 2 + 1); dogs.solo.show((now - start) / 1000);
-      if (first) dig(x + 8);
-      const landing = new Set<CountId>();
-      for (const part of down) {
+    // The knocks are already scheduled. Everything drawn takes its time from the sound.
+    const clock = skip ? () => last : options.knocks.start(heardOnsets(onsetsOf(plan), wrong));
+    let at = -runUp;
+    const finished = await tween(() => { at = clock(); return (at + runUp) / (last + after + runUp); }, (t, now) => {
+      const time = t === 1 ? last : Math.min(last, at), x = xAt(time);
+      dogs.solo.place(phone.matches ? 44 : 56, x, place.tunnel + place.lane / 2 + 1); dogs.solo.show(at + runUp);
+      dig(x + 8);
+      for (const part of parts) {
         if (part.time > time) continue;
-        if (!popped.has(part)) {
-          popped.set(part, now);
-          if (part.key.startsWith('count:')) { const id = part.key.slice(6) as CountId; burst(xAt(part.time), part.right ? 9 : 4, now); if (part.right && onsets.has(id)) landing.add(id); }
-        }
-        if (part.right) { part.up = t === 1 ? 1 : spring(Math.min(1, (now - popped.get(part)!) / 260)); paint(part); }
+        if (!burstAt.has(part)) { burstAt.add(part); if (part.key.startsWith('count:')) burst(xAt(part.time), part.right ? 9 : 4, now); }
+        if (part.right) { part.up = t === 1 ? 1 : spring(Math.min(1, (at - part.time) / .26)); paint(part); }
       }
-      if (landing.size && !skip) options.knock();
       if (place.width > scroll.clientWidth) { scroll.scrollLeft = x - scroll.clientWidth * .55; }
     });
-    skip = false; settle();
+    if (!finished) return false;
+    options.knocks.stop(); skip = false; settle(); return true;
   }
+  /** Leave the run without showing its result. Knocks not yet heard never sound. */
+  function cancel() { generation++; options.knocks.stop(); }
   // ---- the whole rhythm in small, when it does not fit
   function drawMap(small: boolean) {
     const overflow = place.width > scroll.clientWidth + 1; map.hidden = !overflow; if (!overflow) return;
@@ -249,10 +246,10 @@ export function createUnearth(dogs: Cast, options: { knock: () => void; choose: 
   });
   return {
     scroll, map, build, run, settle, say,
-    skip() { skip = true; }, chosen: () => chosen,
+    skip() { skip = true; options.knocks.stop(); }, cancel, chosen: () => chosen,
     /** Only the music, for the top of the ending. */
     surface() { say(null, ''); scroll.classList.add('is-done'); const top = strip.getBoundingClientRect().top - land.getBoundingClientRect().top; land.style.height = `${Math.round(place.sky - 18 - Math.min(0, top))}px`; scroll.scrollLeft = 0; follow(); },
     bury() { scroll.classList.remove('is-done'); },
-    forget() { buriedBefore.clear(); generation++; clear(); checked = null; },
+    forget() { cancel(); clear(); checked = null; },
   };
 }
