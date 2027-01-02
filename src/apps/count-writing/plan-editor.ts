@@ -255,11 +255,11 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
       const state = answer.units[piece.unit.id]!;
       const members = counts.filter(c => c.unitId === piece.unit.id);
       const first = members[0], last = members.at(-1);
-      const left = piece.continuesBefore ? 2 : x(first?.localPosition ?? piece.start);
-      const right = continuesAfter ? 98 : x(last?.localPosition ?? piece.start);
+      const left = piece.continuesBefore ? 0 : x(first?.localPosition ?? piece.start);
+      const right = continuesAfter ? 100 : x(last?.localPosition ?? piece.start);
       if (state.durationIndicated && prefs.showDurationLine) {
         const line = el('div', 'inferred-duration'); line.dataset.unitId = piece.unit.id;
-        line.dataset.continuesBefore = String(piece.continuesBefore); line.dataset.continuesAfter = String(continuesAfter);
+        // It runs to the barline on both sides, so the two pieces meet as one line.
         line.style.left = `${left}%`; line.style.width = `${Math.max(1, right - left)}%`; marks.append(line);
       }
       if (state.restMarked && prefs.restAppearance === 'parentheses') {

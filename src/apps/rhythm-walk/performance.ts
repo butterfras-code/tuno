@@ -385,6 +385,8 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     successful: () => !!treatBag.completed && result === treatBag.completed.record && successfulTake(result, treatBag.completed.assessment),
     /** The latest finished take, with what it earned. */
     taken: () => treatBag.completed,
+    /** Two or more takes this visit could not be lined up with the sound. */
+    oftenUnaligned: () => unalignedTakes >= 2,
     refreshFeedback: () => renderFeedback(result?.status === 'interrupted'),
     reset,
   };

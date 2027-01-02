@@ -3,12 +3,14 @@ import type { CountingAnswer } from '../../../music/counting/answer.ts';
 import type { CountId, CountingPlan } from '../../../music/counting/plan.ts';
 import { el } from '../../../shared/ui/components.ts';
 import { createPlanEditor } from '../../count-writing/plan-editor.ts';
+import type { AttemptRecord } from '../capture.ts';
 import type { Spot } from '../clues.ts';
+import { markTake } from '../take-marks.ts';
 import { renderPassageTies } from '../shared/notation.ts';
 import type { cast } from './cast.ts';
 import { drawGrass, drawHole, drawTunnel, scatter, trunkOf } from './ground.ts';
 import type { Ground, Point } from './ground.ts';
-import { heardOnsets, onsetsOf, runUp, secondsAt } from './knocks.ts';
+import { bpm, onsetsOf, runUp, secondsAt } from './knocks.ts';
 import type { Knocks } from './knocks.ts';
 
 export const soil = ['#7c5338', '#6b4532', '#573a30'] as const;
@@ -31,8 +33,9 @@ const size = (node: SVGElement, width: number, height: number) => { node.setAttr
 const frame = () => new Promise<void>(done => requestAnimationFrame(() => done()));
 
 /** A note, a count, a rest mark or a connection. Each comes up on its own. */
-interface Part { nodes: { node: HTMLElement | SVGElement; scale: number }[]; key: string; time: number; right: boolean; dips: boolean; spot?: CountId; up: number; tie?: number }
-export interface Checked { plan: CountingPlan; answer: CountingAnswer; spots: readonly Spot[] }
+interface Part { nodes: { node: HTMLElement | SVGElement; scale: number }[]; key: string; time: number; right: boolean; dips: boolean; spot?: CountId; up: number; tie?: number; struck?: boolean }
+/** Counts that were never checked stay off the page. A take adds its timing lines under the notes. */
+export interface Checked { plan: CountingPlan; answer: CountingAnswer; spots: readonly Spot[]; counted?: boolean; take?: AttemptRecord | undefined }
 type Cast = ReturnType<typeof cast>;
 
 /** The student's own rhythm and counts over the dirt. Built from the same parts as the counting workspace, so every
@@ -68,6 +71,8 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
       const editor = createPlanEditor(measure, index, { plan, answer: () => answer, result: () => null, palette: el('div'), activated() {}, hidden: () => true, check() {}, navigate() {}, reveal() {}, change() {} });
       editors.push(editor); strip.append(editor.card);
     });
+    strip.classList.toggle('is-uncounted', next.counted === false);
+    if (next.take) markTake(next.take, editors.map(editor => editor.card));
     const least = Math.max(280, ...editors.map(editor => Number.parseFloat(editor.card.style.getPropertyValue('--count-measure-width'))));
     strip.style.setProperty('--passage-measure-width', `${least}px`);
     const small = phone.matches, view = scroll.clientWidth, yard = small ? 84 : 200;
@@ -93,11 +98,11 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
       const triplet = glyph.parentElement!.querySelector<SVGElement>(`text[data-tuplet="${symbol.event}"]`);
       const nodes = [glyph, ...triplet ? [triplet] : []].map(node => ({ node: node as SVGElement, scale }));
       for (const { node } of nodes) { const ghost = node.cloneNode(true) as SVGElement; ghost.setAttribute('class', 'unearth-ghost'); ghost.removeAttribute('data-event'); ghosts.push([node, ghost]); }
-      parts.push({ nodes, key: `note:${symbol.source.id}`, time: seconds(symbol.start), right: true, dips: true, up: 1 });
+      parts.push({ nodes, key: `note:${symbol.source.id}`, time: seconds(symbol.start), right: true, dips: true, up: 1, struck: symbol.source.kind === 'note' && !symbol.tiedToPrevious });
       if (symbol.source.tieNext) parts.push({ nodes: [], key: `tie:${symbol.source.id}`, time: seconds(symbol.end), right: true, dips: true, up: 1, tie: tie++ });
     }
     for (const [node, ghost] of ghosts) node.before(ghost);
-    for (const count of plan.counts) {
+    if (checked!.counted !== false) { for (const count of plan.counts) {
       const slot = strip.querySelector<HTMLElement>(`.count-slot[data-count-id="${count.id}"]`)!, right = !wrong(count.id, 'tokens'), box = within(slot);
       const gap = el('span', 'unearth-gap'); gap.style.left = slot.style.left; gap.style.top = getComputedStyle(slot).top; slot.before(gap);
       slot.classList.toggle('is-blank', !answer.counts[count.id]);
@@ -110,12 +115,12 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
       // A slash is part of the count box, so a wrong one waits in the dirt like a missing mark.
       const spot = bad ? spotOf(unit.id) : undefined;
       parts.push({ nodes, key: `${kind}:${unit.id}`, time: seconds((kind === 'restMarked' ? unit.counts[0]! : unit.counts.at(-1)!).position), right: !bad, dips: true, up: 1, ...spot ? { spot } : {} });
-    }
+    } }
     const last = plan.symbols.at(-1)!, edge = within(strip);
     points.push({ time: seconds(last.end), x: edge.x + edge.width - 14 });
     points = points.sort((a, b) => a.time - b.time).filter((p, i, all) => !i || p.time > all[i - 1]!.time + 1e-6);
     // The hole starts where the counts end.
-    const slots = [...strip.querySelectorAll('.count-slot')].map(within), bottom = Math.max(...slots.map(s => s.y + s.height), edge.y + 130), top = Math.min(...[...strip.querySelectorAll('g[data-event]')].map(g => within(g).y));
+    const slots = [...strip.querySelectorAll(checked!.take ? '.timing-timeline' : '.count-slot')].map(within), bottom = Math.max(...slots.map(s => s.y + s.height), edge.y + 130), top = Math.min(...[...strip.querySelectorAll('g[data-event]')].map(g => within(g).y));
     const lane = small ? 15 : 18, sky = Math.round(bottom + (small ? 24 : 30)), deep = sky + 22 - top, tunnel = bottom + deep + lane / 2 + 5;
     place = { ...place, sky, deep, lane, tunnel, height: Math.round(tunnel + lane + 20) };
     land.style.height = `${place.height}px`; workspace.style.height = '0';
@@ -158,15 +163,20 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
     mounds.innerHTML = spots.map((s, i) => mound(s.count.id, i)).join('');
     lumps.replaceChildren(...spots.map(({ count }) => {
       const at = centre(count.id), button = el('button', 'unearth-lump'); button.type = 'button'; button.dataset.countId = count.id;
-      button.setAttribute('aria-label', `${count.label.split(', offset')[0]}: something is still buried`);
+      button.dataset.place = count.label.split(', offset')[0];
       button.style.left = `${at.x}px`; button.style.top = `${place.tunnel - place.lane / 2 - 34}px`;
+      // A wrong count stands on its lump, so both belong to the button.
+      button.classList.toggle('has-count', !!strip.querySelector(`.count-slot[data-count-id="${count.id}"].is-stuck:not(.is-blank)`));
       button.onclick = () => options.choose(count.id); return button;
     }));
     buriedBefore = new Set(parts.filter(p => !p.right).map(p => p.key)); drawMap(phone.matches);
   }
   function say(id: CountId | null, text: string, smooth = true) {
     chosen = id; clue.textContent = text;
-    lumps.querySelectorAll<HTMLElement>('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.countId === id)));
+    lumps.querySelectorAll<HTMLElement>('button').forEach(b => {
+      const on = b.dataset.countId === id; b.classList.toggle('is-chosen', on);
+      b.setAttribute('aria-label', `${b.dataset.place}: something is still buried${on ? '. Edit this count' : ''}`);
+    });
     if (!id) return;
     const { x } = centre(id), wide = Math.min(330, scroll.clientWidth - 20), least = phone.matches ? 82 : 210;
     clue.style.width = `${wide}px`; clue.style.left = `${Math.max(least + wide / 2 - (phone.matches ? 74 : 0), Math.min(place.width - wide / 2 - 6, x))}px`; clue.style.top = `${place.sky + 20}px`;
@@ -195,20 +205,18 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
     const i = points.findIndex(p => p.time >= time); if (i < 0) return points.at(-1)!.x; if (!i) return points[0]!.x;
     const a = points[i - 1]!, b = points[i]!; return a.x + (b.x - a.x) * (time - a.time) / (b.time - a.time);
   }
-  /** Everything sinks the first time. After that, only what was wrong goes back down. Every Check plays the whole rhythm
-   * in time, and a part that stayed up hops as it sounds. */
+  /** Everything sinks the first time. After that, only what was wrong goes back down. Every Check runs through the whole
+   * rhythm in time without sound, and a part that stayed up hops in its place. */
   async function run(first: boolean) {
     skip = false; flying = []; mounds.replaceChildren(); lumps.replaceChildren(); say(null, '');
     const down = parts.filter(part => first || !part.right || buriedBefore.has(part.key)), up = parts.filter(part => !down.includes(part));
     dig(first ? 0 : place.width); scroll.scrollLeft = 0;
-    const start = performance.now(), last = points.at(-1)!.time, { plan } = checked!;
+    const start = performance.now(), last = points.at(-1)!.time;
     const sunk = await tween(() => (performance.now() - start) / 600, (t, now) => down.forEach(part => { const p = t === 1 ? 1 : Math.max(0, Math.min(1, (now - start - part.time / last * 240) / 360)); part.up = 1 - p * p; paint(part); }));
     if (!sunk) return false;
-    const wrong = new Set(parts.flatMap(part => !part.right && part.key.startsWith('count:') ? [part.key.slice(6) as CountId] : []));
     const burstAt = new Set<Part>(), after = .32;
     dogs.pair.show(null, true); dogs.solo.image.hidden = false;
-    // The knocks are already scheduled. Everything drawn takes its time from the sound.
-    const clock = skip ? () => last : options.knocks.start(heardOnsets(onsetsOf(plan), wrong));
+    const clock = skip ? () => last : options.knocks.start([]);
     let at = -runUp;
     const finished = await tween(() => { at = clock(); return (at + runUp) / (last + after + runUp); }, (t, now) => {
       const time = t === 1 ? last : Math.min(last, at), x = xAt(time);
@@ -225,6 +233,21 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
     if (!finished) return false;
     options.knocks.stop(); skip = false; settle(); return true;
   }
+  /** Play the whole rhythm as written, at the student's tempo. Each note hops as it sounds. True when it reached the end. */
+  async function hear(tempo: number) {
+    cancel(); skip = false; flying = [];
+    const slower = bpm / tempo, last = points.at(-1)!.time, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clock = options.knocks.start(onsetsOf(checked!.plan).map(onset => ({ ...onset, time: onset.time * slower })));
+    const struck = parts.filter(part => part.struck);
+    // The run-up keeps its length, so the first note comes soon at any tempo.
+    let at = -runUp;
+    return tween(() => { at = clock() / slower; return (at + runUp) / (last + runUp); }, t => {
+      if (!still) for (const part of struck) { const since = (at - part.time) * slower / .22; part.up = t < 1 && since > 0 && since < 1 ? 1 + .09 * Math.sin(Math.PI * since) : 1; paint(part); }
+      if (place.width > scroll.clientWidth) scroll.scrollLeft = xAt(Math.max(0, at)) - scroll.clientWidth * .4;
+    });
+  }
+  /** Stop Hear It where it is. */
+  function hushed() { cancel(); for (const part of parts) if (part.struck) { part.up = 1; paint(part); } }
   /** Leave the run without showing its result. Knocks not yet heard never sound. */
   function cancel() { generation++; options.knocks.stop(); }
   // ---- the whole rhythm in small, when it does not fit
@@ -250,7 +273,7 @@ export function createUnearth(dogs: Cast, options: { knocks: Knocks; choose: (id
     scroll.scrollTo({ left: first + (event.clientX - box.left - 14) / (box.width - 28) * length - scroll.clientWidth / 2, behavior: 'smooth' });
   });
   return {
-    scroll, map, build, run, settle, say,
+    scroll, map, build, run, settle, say, hear, hushed,
     skip() { skip = true; options.knocks.stop(); }, cancel, chosen: () => chosen,
     /** Only the music, for the top of the ending. */
     surface() { say(null, ''); scroll.classList.add('is-done'); const top = strip.getBoundingClientRect().top - land.getBoundingClientRect().top; land.style.height = `${Math.round(place.sky - 18 - Math.min(0, top))}px`; scroll.scrollLeft = 0; follow(); },

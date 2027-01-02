@@ -43,8 +43,8 @@ import { createInvitation, earnedInvitation } from './invitation.ts';
 import { createPerformance } from './performance.ts';
 import { createHelpPage } from './help.ts';
 import type { AttemptRecord } from './capture.ts';
-import { timingTimelines, renderTimingTimeline } from './timeline.ts';
-import { evaluateAttempt } from './evaluation.ts';
+import { markTake } from './take-marks.ts';
+import { spotsLeft } from './clues.ts';
 import { bindCountingAction, initialCountPosition, createPlanEditor } from '../count-writing/plan-editor.ts';
 import { evaluateAnswer as evaluateCountingAnswer, initializeAnswer } from '../../music/counting/answer.ts';
 import { createPreferenceSession } from './counting-session.ts';
@@ -236,14 +236,7 @@ const countingFeedback = (): CountingFeedbackContext => ({
   navigate: focusProblem, check: evaluateAnswer, next: () => newExercise(), nextIssue: generationIssue(generation),
   showPerformance: () => selectResponsePanel('perform'),
   invitation: (state, interrupted, counting) => invitation.sync(earnedInvitation(state, interrupted, counting), activity.exercise.score),
-  retryPerformance: () => {
-    selectResponsePanel('perform');
-    void performance.start();
-  },
-  checkTiming: () => {
-    selectResponsePanel('perform');
-    performance.checkTiming();
-  },
+  retryPerformance: () => retryPerformance(), checkTiming: () => checkTiming(),
 });
 const performance = createPerformance({
   microphone: !room && !preparing,
@@ -271,13 +264,14 @@ const performance = createPerformance({
   nextIssue: () => generationIssue(generation),
   completed: () => { showFeedback(); backToTheDig(); },
 });
-/** A rhythm that was counted and then played well returns to the dig. Any other take keeps its feedback. */
+/** Every finished take shows its result in the dig, over the same feedback. */
 function backToTheDig() {
-  const take = performance.successful() ? performance.taken() : null;
-  if (!take || !ending || !solo || activity.checkedCountingAnswer !== activity.countingAnswer) return;
-  const treats = take.rewards.categories.find(category => category.metric === 'rhythm')?.bones ?? 0;
-  void ending.played(take.record.microphone ? 'clap' : 'tap', treats, take.assessment.rhythm!);
+  const take = performance.taken(), { countingPlan: plan, countingAnswer: answer, countingResult: result } = activity;
+  if (!take || !ending) return;
+  void ending.played(take, { plan, answer }, Boolean(result) && activity.checkedCountingAnswer === answer && !spotsLeft(plan, result!).length);
 }
+const retryPerformance = () => { selectResponsePanel('perform'); void performance.start(); };
+const checkTiming = () => { selectResponsePanel('perform'); performance.checkTiming(); };
 function focusCounts() {
   const first = initialCountPosition(activity.countingPlan, activity.countingAnswer);
   if (first) editors[first.measure]?.focusPosition(first.id);
@@ -488,16 +482,17 @@ const dig = dug ? openTheDig({
 }) : null;
 // A teacher's own preview keeps the plain feedback. In Class Mode the teacher chooses what comes next.
 const ending = preparing || preparingLesson || room?.role === 'teacher' ? null : createEnding({
-  ways: solo ? ['tap', 'clap'] : [], deeper: solo,
+  ways: solo ? ['tap', 'clap'] : [], deeper: solo, hold: solo && linked.kind === 'none', late: performance.oftenUnaligned,
   current: () => ({ generation: activity.exerciseGeneration, counting: activity.countingPlan.preferences, generated: fixtureId === 'generated' }),
   edit: focusProblem,
   next: () => newExercise(),
   start: chosen => { generation = chosen; settings.adoptGeneration(chosen); newExercise(); },
   perform: way => {
-    if (way === 'clap') performance.readyToClap(); else performance.ready();
+    if (way === 'clap') performance.readyToClap(); else performance.ready(way === 'hold' ? 'hold' : undefined);
     selectResponsePanel('perform');
     performance.pad.focus();
   },
+  retry: retryPerformance, timing: checkTiming,
   issue: () => generationIssue(generation),
 });
 if (ending) main.append(ending.dialog);
@@ -666,26 +661,8 @@ function decoratePerformance(record: AttemptRecord | null) {
   if (responsePanel === 'perform') practiceView.dataset.phase = performing ? 'input' : record?.status === 'completed' ? 'review' : 'setup';
   if (responsePanel !== 'perform') record = null;
   passage.querySelectorAll('.timing-timeline').forEach(node => node.remove());
-  if (record && record.status === 'completed') {
-    timingTimelines(record).forEach((data, index) => editors[index]?.card.querySelector('.measure')!.append(renderTimingTimeline(data, Boolean(record.timingOffset), index === 0)));
-  }
   passageStrip.querySelectorAll<SVGElement>('g[data-event]').forEach(glyph => { glyph.removeAttribute('data-feedback'); glyph.removeAttribute('aria-describedby'); glyph.querySelector('title')!.textContent = `${glyph.dataset.kind} ${Number(glyph.dataset.event) + 1}`; });
-  if (!record || record.status !== 'completed') return;
-  const evaluation = evaluateAttempt(record);
-  function annotate(measure: number, event: number, feedback: string, text: string, description: string) {
-    const glyph = editors[measure]?.card.querySelector<SVGElement>(`g[data-event="${event}"]`);
-    if (glyph) { glyph.dataset.feedback = feedback; glyph.setAttribute('aria-describedby', description); glyph.querySelector('title')!.textContent = text; }
-  }
-  record.plan.notes.forEach((note, index) => {
-    const match = evaluation.matches.find(m => m.expected === index);
-    const accepted = match?.attackAccepted && ['accepted', 'not-graded', 'unavailable'].includes(match.durationFeedback);
-    note.sources.forEach(source => annotate(source.measure, source.event, match?.durationFeedback === 'unavailable' ? 'unavailable' : match ? accepted ? 'matched' : 'overlap' : evaluation.missing.includes(index) ? 'missing' : 'unavailable', match ? `Target-relative attack ${Math.round(match.onsetOffset * 1000)} ms${match.durationFeedback === 'not-graded' ? '; release not graded' : `; duration ${match.durationFeedback}; release ${match.releaseOffset === null ? 'not observed' : Math.round(match.releaseOffset * 1000) + ' ms'}`}` : evaluation.evidenceAvailable ? 'Missing attack' : 'Insufficient evidence for musical assessment', `feedback-note-${index}`));
-  });
-  record.plan.rests.forEach((rest, index) => {
-    const violations = evaluation.restViolations.filter(o => o.rest === index);
-    const early = evaluation.restAttacks.some(o => o.rest === index);
-    annotate(rest.source.measure, rest.source.event, !evaluation.evidenceAvailable ? 'unavailable' : violations.length ? 'overlap' : 'silent', !evaluation.evidenceAvailable ? 'Insufficient evidence for musical rest assessment; raw intersections retained' : violations.length ? 'Leave more silence in this rest' : record.playStyle === 'tap' ? early ? 'Raw target-relative rest intersection retained; musical timing accepted' : 'No attacks during rest' : 'Silent or within attack/release tolerance', `feedback-rest-${index}`);
-  });
+  if (record) markTake(record, editors.map(editor => editor.card));
 }
 loadExercise(activity.exercise.score, false, false);
 dig?.land();
