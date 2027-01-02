@@ -1,0 +1,116 @@
+import './ending.css';
+import { actionButton, button, el } from '../../../shared/ui/components.ts';
+import { names } from '../../../shared/brand/names.ts';
+import { scheduleClick } from '../../../shared/audio/click.ts';
+import type { CountId, CountingPlan } from '../../../music/counting/plan.ts';
+import type { CountingAnswer, CountingEvaluation } from '../../../music/counting/answer.ts';
+import type { CountingPreferences } from '../../../music/counting/preferences.ts';
+import { countingScore } from '../counting-feedback.ts';
+import { clueFor, spotsLeft } from '../clues.ts';
+import type { Spot } from '../clues.ts';
+import type { GenerationSettings } from '../shared/generation.ts';
+import { cast } from './cast.ts';
+import { choiceFrom, levelName, sameChoice, settingsOf } from './choice.ts';
+import type { Choice } from './choice.ts';
+import { createDeeper } from './deeper.ts';
+import type { Way } from './deeper.ts';
+import { createUnearth } from './unearth.ts';
+
+const muteKey = 'tuno.rhythm.dig-mute';
+const speaker = (off: boolean) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3z"/><path d="${off ? 'M16 9l6 6M22 9l-6 6' : 'M16 8q4 4 0 8M19 4q7 8 0 16'}"/></svg>`;
+
+/** Check digs up the rhythm: right parts come up, wrong parts stay buried, and a whole rhythm opens the way down. */
+export function createEnding(options: {
+  /** Ways to play this rhythm next, and whether deeper levels can be chosen. Class Mode chooses for the student. */
+  ways: readonly Way[];
+  deeper: boolean;
+  current: () => { generation: GenerationSettings; counting: CountingPreferences; generated: boolean };
+  /** Go back to the counts, at this one. */
+  edit: (id: CountId) => void;
+  next: () => void;
+  start: (settings: GenerationSettings) => void;
+  perform: (way: Way) => void;
+  issue: () => string | null;
+}) {
+  const dialog = el('dialog', 'dig-ending ui-controls'); dialog.setAttribute('aria-labelledby', 'dig-ending-title');
+  const said = el('h2', 'ending-said'); said.id = 'dig-ending-title'; said.tabIndex = -1;
+  const go = actionButton('cta', '', () => act()); go.classList.add('ending-go');
+  const spoken = el('p', 'sr-only'); spoken.setAttribute('role', 'status');
+  const details = el('details', 'ending-details'), totals = el('p'); details.append(el('summary', '', 'Details'), totals);
+  const dogs = cast(), stage = el('div', 'ending-stage');
+  let muted = false; try { muted = localStorage.getItem(muteKey) === 'true'; } catch { /* Lasts for the visit. */ }
+  const mute = button('', () => { muted = !muted; try { localStorage.setItem(muteKey, String(muted)); } catch { /* Lasts for the visit. */ } syncMute(); }); mute.className = 'ending-mute';
+  function syncMute() { mute.innerHTML = `${speaker(muted)}<span>${muted ? 'Muted' : 'Mute'}</span>`; mute.setAttribute('aria-label', muted ? 'Muted. Turn sound back on' : 'Mute'); mute.classList.toggle('on', muted); }
+  syncMute();
+  let sound: AudioContext | undefined;
+  function knock() {
+    if (muted || !sound) return;
+    scheduleClick(sound, { time: sound.currentTime + .005, beat: 1, part: 0, downbeat: false }, { accent: false, clickVolume: 80, clickSound: 'wood' });
+  }
+  const unearth = createUnearth(dogs, { knock, choose: id => point(id) });
+  let choice: Choice, home: Choice;
+  const below = createDeeper(dogs, { way: way => { close(); options.perform(way); }, changed: next => { choice = next; label(); } });
+  stage.append(unearth.map, unearth.scroll, below.node); dialog.append(said, mute, go, stage, spoken, details);
+
+  let state: 'run' | 'result' | 'done' = 'run', spots: readonly Spot[] = [], plan: CountingPlan, answer: CountingAnswer, checks = 0, opened = 0;
+  const misses = new Map<CountId, number>();
+  const clue = (spot: Spot) => clueFor(plan, answer, spot, (misses.get(spot.count.id) ?? 0) > 1);
+  function point(id: CountId, smooth = true) { const spot = spots.find(s => s.count.id === id)!; unearth.say(id, clue(spot), smooth); spoken.textContent = clue(spot); }
+  function label() { go.textContent = sameChoice(choice, home) ? home.track === 'custom' || !options.current().generated ? 'Next Exercise' : `Another ${levelName(home)}` : `Start ${levelName(choice)}`; }
+  function act() {
+    if (performance.now() - opened < 350) return;
+    if (state === 'result') { const id = unearth.chosen() ?? spots[0]!.count.id; close(); options.edit(id); }
+    else if (state === 'done') { const moved = !sameChoice(choice, home), settings = settingsOf(choice); close(); if (moved) options.start(settings); else options.next(); }
+  }
+  function close() { if (dialog.open) dialog.close(); }
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (state === 'run') unearth.skip(); else if (state === 'result') act(); else { close(); options.edit(plan.counts[0]!.id); }
+  });
+  stage.addEventListener('pointerdown', () => { if (state === 'run') unearth.skip(); });
+  dialog.addEventListener('keydown', event => { if (state === 'run' && (event.key === ' ' || event.key === 'Enter') && !event.repeat && performance.now() - opened > 350) { event.preventDefault(); unearth.skip(); } });
+  function score(result: CountingEvaluation) {
+    const { correct, total } = countingScore(result, plan), rests = new Set<string>(plan.units.filter(u => u.expectedRest).map(u => u.id));
+    const tally = (name: string, items: readonly { verdict: string }[]) => items.length ? [`${name} ${items.filter(i => i.verdict === 'correct').length} of ${items.length}`] : [];
+    totals.textContent = [...tally('Counts', result.tokens.items), ...tally('Rests', result.rests.items.filter(i => i.verdict !== 'not-applicable' && (rests.has(i.id) || i.verdict === 'incorrect'))),
+      ...tally('Connected', result.duration.items.filter(i => i.verdict !== 'not-applicable'))].join(' · ') + ` · ${correct} of ${total} in all`;
+  }
+  async function open(next: { plan: CountingPlan; answer: CountingAnswer; result: CountingEvaluation }) {
+    plan = next.plan; answer = next.answer; spots = spotsLeft(plan, next.result); checks++; opened = performance.now();
+    for (const { count } of spots) misses.set(count.id, (misses.get(count.id) ?? 0) + 1);
+    state = 'run'; dialog.dataset.state = state; go.hidden = true; details.hidden = true; details.open = false; below.node.hidden = true; unearth.scroll.hidden = false; unearth.bury(); spoken.textContent = '';
+    said.innerHTML = `${names.character} is digging… <small>Tap to skip</small>`;
+    sound ??= typeof AudioContext === 'undefined' ? undefined : new AudioContext(); void sound?.resume();
+    dialog.showModal(); said.focus({ preventScroll: true });
+    if (!await unearth.build({ plan, answer, spots })) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) unearth.settle(); else await unearth.run(checks === 1);
+    if (!dialog.open) return;
+    score(next.result); details.hidden = go.hidden = false;
+    if (spots.length) {
+      state = 'result'; const n = spots.length;
+      said.innerHTML = `${n === 1 ? 'Almost!' : n * 2 > plan.counts.length ? 'Keep digging!' : 'Nice digging!'} <b>${n} ${n === 1 ? 'spot' : 'spots'}</b> left to dig up.`;
+      go.textContent = 'Edit Counts'; point(spots[0]!.count.id, !still);
+    } else finish();
+    dialog.dataset.state = state; go.focus({ preventScroll: true });
+  }
+  function finish() {
+    state = 'done'; dialog.dataset.state = state;
+    const { generation, counting, generated } = options.current(); home = choice = choiceFrom(generation, counting, 'write');
+    said.innerHTML = 'You dug up <b>the whole rhythm</b>!'; unearth.surface(); below.node.hidden = false;
+    below.show(home, options.ways, options.deeper && generated, 5); label();
+    go.toggleAttribute('disabled', Boolean(options.issue())); spoken.textContent = `You dug up the whole rhythm! 5 treats earned.`;
+  }
+  let wait = 0;
+  addEventListener('resize', () => { if (!dialog.open || state === 'run') return; clearTimeout(wait); wait = window.setTimeout(async () => {
+    if (state === 'done') { below.resize(); return; }
+    const id = unearth.chosen() ?? spots[0]!.count.id; if (await unearth.build({ plan, answer, spots })) { unearth.settle(); point(id, false); }
+  }, 120); });
+  dialog.addEventListener('close', () => { unearth.scroll.querySelector('.passage-strip')?.replaceChildren(); });
+  return {
+    dialog, open,
+    /** What to ask beside a count while the student edits. */
+    clue(id: CountId): string | null { const spot = spots.find(s => s.count.id === id || s.count.unitId === plan.counts.find(c => c.id === id)?.unitId && !s.problems.includes('tokens')); return spot ? clue(spot) : null; },
+    forget() { checks = 0; misses.clear(); spots = []; unearth.forget(); close(); },
+  };
+}

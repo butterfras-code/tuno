@@ -44,6 +44,8 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   change: (answer: CountingAnswer) => void; palette: HTMLElement; activated: () => void;
   hidden: () => boolean; check: () => void; navigate: (id: CountId, delta: number) => void;
   classroom?: boolean; action?: HTMLButtonElement;
+  /** A question about what is still wrong at a count. It replaces messages that name the problem. */
+  clue?: (id: CountId) => string | null;
   reveal: (target: HTMLElement) => void;
 }) {
   const plan = options.plan, prefs = plan.preferences;
@@ -78,6 +80,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   const area = el('div', 'answer-area plan-answer'); area.dataset.placement = prefs.linePlacement; area.dataset.appearance = prefs.internalAppearance;
   const positions = el('div', 'counts'); positions.setAttribute('role', 'group'); positions.setAttribute('aria-label', 'Count positions');
   const marks = el('div', 'unit-marks'); marks.setAttribute('aria-hidden', 'true');
+  const ask = el('p', 'count-clue'); ask.setAttribute('aria-hidden', 'true');
   const buffer = syllableBuffer(); let selected: CountId | null = null; let active = false;
   const buttons = new Map<CountId, HTMLButtonElement>();
   const tokens = measurePalette(source, plan);
@@ -143,14 +146,17 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
     const title = el('p', 'palette-context', positionLabel(count));
     title.append(el('span', 'palette-keyboard-hint', options.classroom ? ' · arrows move' : ' · arrows move · Enter checks'));
     const problems = countingProblems(plan, options.result(), options.checked?.() ?? null, options.answer()).filter(p => p.item.countIds.includes(selected!));
+    const question = problems.some(p => p.state !== 'edited') ? options.clue?.(selected) ?? null : null;
     const explanation = el('p', 'count-correction-context');
-    const full = el('span', 'correction-full', problems.map(p => p.message).join(' '));
+    const full = el('span', 'correction-full', question ?? problems.map(p => p.message).join(' '));
     const remaining = problems.filter(p => p.state !== 'edited').map(p => p.name);
     const brief = el('span', 'correction-brief', remaining.length ? 'Check ' + remaining.join(', ') : 'Check again');
     brief.setAttribute('aria-hidden','true');
     explanation.append(full, brief);
     explanation.id = `count-correction-${measureIndex}`; explanation.setAttribute('role', 'status');
     explanation.hidden = !problems.length;
+    // The question is beside the count already. Here it is only read aloud.
+    explanation.classList.toggle('sr-only', Boolean(question));
     const row = el('div', 'plan-token-palette');
     tokens.forEach(token => { const b = button(displayCount(token, prefs.offbeat), () => commit(token)); b.setAttribute('aria-label', `Enter ${displayCount(token, prefs.offbeat)}`); row.append(b); });
     const controls = el('div', 'plan-unit-controls');
@@ -183,6 +189,7 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
   function suspend() {
     active = false;
     buffer.clear();
+    ask.remove();
     if (selected) buttons.get(selected)?.setAttribute('aria-pressed', 'false');
   }
   counts.forEach(count => {
@@ -220,10 +227,13 @@ export function createPlanEditor(source: RhythmMeasure, measureIndex: number, op
       b.toggleAttribute('data-correction', relevant.some(p => p.state !== 'edited'));
       b.toggleAttribute('data-awaiting-check', relevant.some(p => p.state === 'edited'));
       if (relevant.length) {
-        b.setAttribute('aria-label', `${b.getAttribute('aria-label')}. ${relevant.map(p => p.message).join(' ')}`);
-        b.title = relevant.map(p => p.message).join(' ');
+        const message = relevant.some(p => p.state !== 'edited') && options.clue?.(count.id) || relevant.map(p => p.message).join(' ');
+        b.setAttribute('aria-label', `${b.getAttribute('aria-label')}. ${message}`);
+        b.title = message;
       } else b.removeAttribute('title');
     });
+    const asked = active && selected && problems.some(p => p.state !== 'edited' && p.item.countIds.includes(selected!)) ? options.clue?.(selected) : null;
+    if (asked) { ask.textContent = asked; const at = x(counts.find(c => c.id === selected)!.localPosition); ask.style.left = `clamp(126px, ${at}%, calc(100% - 126px))`; area.append(ask); } else ask.remove();
     marks.replaceChildren();
     unitPieces(plan, measureIndex).forEach(piece => {
       if (piece.unit.counts.at(-1)!.measure < measureIndex) return;

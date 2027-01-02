@@ -353,6 +353,12 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     showPad();
     renderFeedback();
   }
+  /** The same fresh pad, listening for claps. Nothing starts until the student asks. */
+  function readyToClap() {
+    treatBag.begin();
+    selectMic(true);
+    showPad();
+  }
   function showPad() {
     result = null; results?.panel.remove(); results = null;
     actions.append(sensitivityLabel);
@@ -372,6 +378,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     cancel,
     start: take.start,
     ready,
+    readyToClap,
     checkTiming,
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),

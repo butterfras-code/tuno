@@ -125,7 +125,10 @@ export function createWritingWorkspace(passage: HTMLElement, scroll: HTMLElement
     // large gaps so sparse bars do not demand excessive scrolling.
     const lookAhead = next ? Math.min(scroll.clientWidth * .3, Math.max(rect.width, next.right - rect.right)) : rect.width;
     const boundary = bounds.left + scroll.clientWidth - lookAhead;
-    if (rect.left < bounds.left + 8) move(scroll.scrollLeft + rect.left - bounds.left - 8);
+    // A question beside the count must fit on screen with it.
+    const ask = target.closest('.answer-area')?.querySelector('.count-clue')?.getBoundingClientRect();
+    const left = Math.min(rect.left, ask?.left ?? rect.left);
+    if (left < bounds.left + 8) move(scroll.scrollLeft + left - bounds.left - 8);
     else if (rect.right > boundary) move(scroll.scrollLeft + rect.right - boundary);
   }
   function stopFollowing() { cancelAnimationFrame(followFrame); followFrame = 0; }

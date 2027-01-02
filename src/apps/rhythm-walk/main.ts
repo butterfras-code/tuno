@@ -55,6 +55,8 @@ import { renderPassageTies } from './shared/notation.ts';
 import { chosenMeter, levelLabel, shortLevelLabel } from './shared/teaching-presets.ts';
 import { createWritingWorkspace } from './writing-workspace.ts';
 import { openTheDig } from './dig/entry.ts';
+import { createEnding } from './dig/ending.ts';
+import { isBlank } from './clues.ts';
 import { keepCountingDockClear } from './counting-dock.ts';
 
 import { classroomEntry, openClassroom, preparing, pendingKey } from './classroom.ts';
@@ -280,12 +282,24 @@ function focusProblem(id: CountId) {
   const bounds = passage.getBoundingClientRect();
   if (bounds.top < 0 || bounds.bottom > innerHeight) passage.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
+/** Nothing was written, so there is nothing to score. Point to where the music starts. */
+let startHere = false;
 function evaluateAnswer() {
+  startHere = isBlank(activity.countingAnswer) && activity.countingPlan.counts.length > 0;
+  if (startHere) {
+    selectResponsePanel('counts');
+    const first = activity.countingPlan.counts[0]!;
+    editors[first.measure]!.focusPosition(first.id);
+    summary.textContent = 'Write a count under each note first. Start with this one.';
+    return;
+  }
+  summary.textContent = '';
   practiceView.dataset.phase = 'review';
   activity.countingResult = evaluateCountingAnswer(activity.countingPlan, activity.countingAnswer);
   activity.checkedCountingAnswer = activity.countingAnswer;
   refreshCounting();
-  showFeedback();
+  if (ending) void ending.open({ plan: activity.countingPlan, answer: activity.countingAnswer, result: activity.countingResult });
+  else showFeedback();
 }
 function refreshCounting() {
   editors.forEach(editor => editor.refresh());
@@ -444,6 +458,21 @@ const dig = dug ? openTheDig({
     if (choice.mode === 'tap') performance.pad.focus({ preventScroll: true });
   },
 }) : null;
+// A teacher's own preview keeps the plain feedback. In Class Mode the teacher chooses what comes next.
+const ending = preparing || preparingLesson || room?.role === 'teacher' ? null : createEnding({
+  ways: solo ? ['tap', 'clap'] : [], deeper: solo,
+  current: () => ({ generation: activity.exerciseGeneration, counting: activity.countingPlan.preferences, generated: fixtureId === 'generated' }),
+  edit: focusProblem,
+  next: () => newExercise(),
+  start: chosen => { generation = chosen; settings.adoptGeneration(chosen); newExercise(); },
+  perform: way => {
+    if (way === 'clap') performance.readyToClap(); else performance.ready();
+    selectResponsePanel('perform');
+    performance.pad.focus();
+  },
+  issue: () => generationIssue(generation),
+});
+if (ending) main.append(ending.dialog);
 function capture() { return dig?.isOpen() ? dig.capture() : captureRhythm(activity); }
 if (!room) {
   main.classList.add('standalone-practice');
@@ -458,6 +487,7 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
   if (!keepPerformance) performance.cancel('Exercise changed');
   if (replace) { activity.preferences.preset = fixtureId; activity.replace(score); }
   feedbackOpen = false;
+  ending?.forget();
   if (!keepPerformance) performance.reset();
   persist(); next.disabled = Boolean(generationIssue(generation));
   passage.dataset.exerciseId = activity.exercise.id;
@@ -480,7 +510,7 @@ function loadExercise(score: RhythmScore, focus: boolean, replace = true, keepPe
       hidden: () => responsePanel === 'perform' || performing || feedbackOpen,
       reveal: target => workspace.reveal(target),
       change: answer => { if (practiceView.dataset.phase === 'review') practiceView.dataset.phase = 'input'; activity.countingAnswer = answer; refreshCounting(); },
-      check: evaluateAnswer, action: check,
+      check: evaluateAnswer, action: check, ...ending ? { clue: (id: CountId) => ending!.clue(id) } : {},
       navigate: (id, delta) => {
         const counts = activity.countingPlan.counts, target = counts[counts.findIndex(c => c.id === id) + delta];
         if (target) editors[target.measure]!.focusPosition(target.id);

@@ -119,14 +119,14 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   const invitation = counting?.invitation?.(state, interrupted, counting);
   if (invitation) details.before(invitation);
   if (counting && counting.mode !== 'tap') {
-    const { score, problems, first, pending, headline, hint, last } = correctionGuide(counting);
+    const { score, problems, first, pending, headline, hint } = correctionGuide(counting);
     const item = el('li', 'counting-rating');
     item.dataset.metric = 'counting';
     item.dataset.bones = score?.bones == null ? '' : String(score.bones);
     const message = el('div', 'feedback-guide');
     message.append(el('strong','feedback-headline',headline));
     if (hint) message.append(el('span','feedback-location',hint));
-    const action = first ? actionButton('cta', last ? 'Fix last count' : 'Fix next count', () => counting.navigate(first.id))
+    const action = first ? actionButton('cta', 'Edit Counts', () => counting.navigate(first.id))
       : !score || pending ? actionButton('cta', score ? 'Check Again' : 'Check counts', counting.check)
       : actionButton('cta', 'Next exercise', counting.next);
     item.classList.add('ui-controls');
@@ -179,7 +179,7 @@ export function renderTreatBag(host: HTMLElement, state: TreatBagState, interrup
   }
   if (counting?.mode === 'write') return;
   if (counting?.result && counting.mode === 'tap') {
-    const previous = countingScore(counting.result);
+    const previous = countingScore(counting.result, counting.plan);
     if (previous.total) details.append(el('p','other-result', 'Last checked counts · ' + previous.correct + ' of ' + previous.total + ' correct'));
   }
   if (!state.completed) {
