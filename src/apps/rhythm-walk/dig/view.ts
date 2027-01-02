@@ -207,7 +207,8 @@ export function createDig(options: {
   scene.node.prepend(tracks);
   /** A phone's sentence has one line. The level is on Start, and the UIL instruments join the pill that brings them. */
   function seat() { if (phone.matches) tracks.after(scope); else preset.after(' ', scope); }
-  phone.addEventListener('change', () => { seat(); nameStart(); });
+  // The window can change size before the dig has ever opened, when there is no level to name.
+  phone.addEventListener('change', () => { seat(); if (choice) nameStart(); });
   seat();
   node.append(header, paper, counting.ask, hint, notes, scene.node, start, strip.node);
 
