@@ -509,7 +509,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
       }
     }
   };
-  const promptIdentity = (s: Practice) => [s.session,s.prompt,store.data.configuration.showKeySignature ?? false,s.countingIn,narrowStaff()].join(':');
+  const promptIdentity = (s: Practice) => [s.session,s.prompt,store.data.configuration.showKeySignature ?? false,s.countingIn].join(':');
+  let drawnNarrow = false;
   /** Beside the dog on a phone there is less empty staff after the note, so the notes keep their size. */
   const narrowStaff = () => narrow.matches && !(session instanceof Challenge) && !answers.isFingering;
   const render = (redraw = false) => {
@@ -548,7 +549,8 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     if (paused) displayedBeat = '';
     stats.textContent = `${session.correct} correct / ${session.attempts} attempts · Accuracy ${accuracy(session)} · Streak ${session.streak} (best ${session.bestStreak})`;
     const identity = promptIdentity(session);
-    if (redraw || renderedPrompt !== identity) {
+    if (redraw || renderedPrompt !== identity || drawnNarrow !== narrowStaff()) {
+      drawnNarrow = narrowStaff();
       if (renderedPrompt !== identity) inputSince = performance.now() - (session.auto ? session.activeMs - session.inputStartMs : 0);
       renderedPrompt = identity;
       const clef = clefForPitch(session.preset, session.pitch);
@@ -572,7 +574,9 @@ export function practiceView(store: NotesStore, shared = false, namesOnly = fals
     staff.hidden = !isChallenge && paused;
     const locked = !session.inputOpen || waiting;
     answers.update(session.activePreset, session.inputToken, locked, session.earlyNext);
-    if (!focused) seatTools(); // After the update, which decides whether this part has fingerings.
+    // The update decides whether this part has fingerings. Those keep the full staff, so the note never jumps later.
+    if (drawnNarrow !== narrowStaff()) { render(); return; }
+    if (!focused) seatTools();
     const movable = soloPractice() && answers.solfege.movableAvailable;
     hear.hidden = paused || !movable || !(answers.isMic || answers.isSolfege);
     ear.hidden = sounds.hidden && hear.hidden;
