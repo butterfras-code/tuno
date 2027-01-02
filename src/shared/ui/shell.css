@@ -114,7 +114,7 @@ html body .shell-bar :is(.teacher-primary,.class-entry) button.control,
 html body .shell-bar .shell-choices button.control:last-of-type {
   background:var(--cta,#ffcf57); color:#33240d; border-color:#ac712b; box-shadow:0 2px #ac712b;
 }
-html body .shell-bar :is(a,button,summary):focus-visible,html body footer.suite-footer :is(button,a,summary):focus-visible {
+html:not([data-pointer]) body .shell-bar :is(a,button,summary):focus-visible,html:not([data-pointer]) body footer.suite-footer :is(button,a,summary):focus-visible {
   outline:3px solid #1966cf; outline-offset:2px; box-shadow:0 0 0 2px white;
 }
 @media(prefers-reduced-motion:no-preference) {

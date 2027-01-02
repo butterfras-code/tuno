@@ -68,3 +68,7 @@
   --control-height: 49px;
   --content-width: 1040px;
 }
+
+/* The ring is for the keyboard. After a tap or a click it stays away until a key moves the focus (focus-ring.ts).
+   A chosen count, count unit or sign uses an outline to say that it is chosen, so those keep theirs. */
+html[data-pointer] :focus-visible:not(.count-slot, .plan-unit-controls *, .tug-marks *) { outline-color: transparent !important; }
