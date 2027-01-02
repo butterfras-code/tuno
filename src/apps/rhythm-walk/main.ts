@@ -453,7 +453,8 @@ if (preparing && room?.role !== 'teacher') activitySurface.prepend(roomEntry);
 main.append(header, activitySurface, footer, ...(chooser ? [chooser.customDialog] : []), dialogs.style.dialog, dialogs.guide.dialog); app.append(main);
 const dig = dug ? openTheDig({
   activity, surface: activitySurface, practice: practiceView, trigger: settings.presetTrigger,
-  current: () => ({ generation, counting: preferences.counting, mode: responsePanel === 'perform' ? 'tap' : 'write' }),
+  current: () => ({ generation, counting: preferences.counting, mode: responsePanel !== 'perform' ? 'write' : performance.clapping() ? 'clap' : 'tap' }),
+  clap: solo,
   land: linked.kind === 'none' && !preferenceSession.dug(), chosen: preferenceSession.rhythmsChosen(),
   leaving: () => { performance.cancel('Changing rhythms'); editors.forEach(editor => editor.suspend()); },
   shown: open => { main.dataset.view = open ? 'dig' : 'practice'; tieNotation?.refresh(); refreshClassLaunch(); },
@@ -461,9 +462,11 @@ const dig = dug ? openTheDig({
     preferenceSession.finishDig();
     generation = chosen; settings.adoptGeneration(chosen);
     preferences.counting = choice.counting;
-    selectResponsePanel(choice.mode === 'tap' ? 'perform' : 'counts');
+    selectResponsePanel(choice.mode === 'write' ? 'counts' : 'perform');
     newExercise();
-    if (choice.mode === 'tap') performance.pad.focus({ preventScroll: true });
+    if (choice.mode === 'write') return;
+    if (choice.mode === 'clap') performance.readyToClap(); else if (performance.clapping()) performance.ready();
+    performance.pad.focus({ preventScroll: true });
   },
 }) : null;
 // A teacher's own preview keeps the plain feedback. In Class Mode the teacher chooses what comes next.

@@ -490,6 +490,13 @@ const checks = {
       await v.close();
     }));
   },
+  async 'clap opens Perform with the microphone ready, and tap puts it away again'() {
+    const v = await visit(), how = v.page.getByLabel('How to answer'), mic = v.page.locator('.mic-choice');
+    await how.selectOption('clap'); await v.dig.locator('.dig-start').click(); assert.equal(await mic.getAttribute('aria-pressed'), 'true');
+    await v.page.locator('.dig-chip').click(); assert.equal(await how.inputValue(), 'clap');
+    await how.selectOption('tap'); await v.dig.locator('.dig-start').click(); assert.equal(await mic.getAttribute('aria-pressed'), 'false');
+    await v.close();
+  },
   async 'a phone shows every level of Uno’s Choice at once, with Start and two short instructions'() {
     const v = await visit({ viewport: { width: 390, height: 844 } });
     const seen = () => v.dig.evaluate(node => { const box = q => node.querySelector(q).getBoundingClientRect(), shown = q => node.querySelector(q).getClientRects().length > 0;

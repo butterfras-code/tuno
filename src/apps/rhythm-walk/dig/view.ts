@@ -22,6 +22,8 @@ export interface DigResult { choice: Choice; settings: GenerationSettings }
 
 /** The way into the music. One draft holds every choice until Start. */
 export function createDig(options: {
+  /** Offer to answer by clapping. */
+  clap: boolean;
   /** Start with these choices. Always a new rhythm. */
   start: (result: DigResult) => void;
   /** Back to the exercise that is already open. */
@@ -42,7 +44,7 @@ export function createDig(options: {
     tab.dataset.track = track; tracks.append(tab); return tab;
   });
 
-  const answer = select([{ value: 'write', label: 'count' }, { value: 'tap', label: 'tap' }], value => update({ ...choice, mode: value as Choice['mode'] }));
+  const answer = select([{ value: 'write', label: 'count' }, { value: 'tap', label: 'tap' }, ...options.clap ? [{ value: 'clap', label: 'clap' }] : []], value => update({ ...choice, mode: value as Choice['mode'] }));
   answer.setAttribute('aria-label', 'How to answer');
   const preset = el('strong');
   const scope = select([{ value: 'general', label: 'general' }, { value: 'percussion', label: 'percussion' }], value => { choice = { ...choice, scope: value as Choice['scope'] }; reopen(); });

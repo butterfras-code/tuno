@@ -379,6 +379,7 @@ export function createPerformance(options: { microphone?: boolean; strike?: () =
     start: take.start,
     ready,
     readyToClap,
+    clapping: () => micMode,
     checkTiming,
     record: () => result,
     syncResults: () => results?.sync(options.nextIssue()),
